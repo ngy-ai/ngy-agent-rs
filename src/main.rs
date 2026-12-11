@@ -1176,6 +1176,19 @@ struct Shell {
     /// memories page uses.
     permission_write_error: Option<String>,
     confirm_permission_delete: Option<(String, String)>,
+    /// The whitelist's search box, its tool filter and its page. The three belong to
+    /// one another because the source resets the page whenever either of the others
+    /// changes: page 2 of the old list means nothing in the new one.
+    permission_search: Entity<InputState>,
+    /// Load-bearing like the memories page's: dropping it stops the repaint a
+    /// keystroke needs, and the list would lag one character behind.
+    _permission_search_subscription: Subscription,
+    /// `None` is the source's empty option — every tool.
+    permission_tool: Option<String>,
+    /// 1-based, like `page` in the .jsx, and *not* clamped here: the list can shrink
+    /// under it (a removal, a refresh), and the source clamps only for display. The
+    /// unclamped value is what makes clearing a filter land back where it was.
+    permission_page: usize,
     /// The blacklist form: the tool matcher, the argument rows, and the reason. Every
     /// row is an input entity, which is why adding one needs a window.
     deny_form_open: bool,
@@ -1489,6 +1502,16 @@ impl Shell {
         });
         let deny_reason_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("拒绝时告诉模型的理由（可留空）"));
+        let permission_search = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("搜索工具或目标")
+        });
+        // Typing is a new question, so it starts at page one — the same reset the
+        // source does in `changeSearch`, which is the only place it is observable.
+        let permission_search_subscription =
+            cx.subscribe(&permission_search, |this, _, _: &InputEvent, cx| {
+                this.permission_page = 1;
+                cx.notify();
+            });
         let deny_args = vec![DenyArgRow::new(window, cx)];
         let (agent_name_input, agent_icon_input, agent_description_input, agent_prompt_input) =
             agent_inputs(window, cx);
@@ -1504,6 +1527,10 @@ impl Shell {
             policy_root,
             permission_write_error: None,
             confirm_permission_delete: None,
+            permission_search,
+            _permission_search_subscription: permission_search_subscription,
+            permission_tool: None,
+            permission_page: 1,
             deny_form_open: false,
             deny_tool_input,
             deny_tool_match: policy_rs::deny::MATCH_FIXED.to_string(),
@@ -1682,6 +1709,16 @@ impl Shell {
         });
         let deny_reason_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("拒绝时告诉模型的理由（可留空）"));
+        let permission_search = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("搜索工具或目标")
+        });
+        // Typing is a new question, so it starts at page one — the same reset the
+        // source does in `changeSearch`, which is the only place it is observable.
+        let permission_search_subscription =
+            cx.subscribe(&permission_search, |this, _, _: &InputEvent, cx| {
+                this.permission_page = 1;
+                cx.notify();
+            });
         let deny_args = vec![DenyArgRow::new(window, cx)];
         let (agent_name_input, agent_icon_input, agent_description_input, agent_prompt_input) =
             agent_inputs(window, cx);
@@ -1735,6 +1772,10 @@ impl Shell {
             policy_root: PathBuf::new(),
             permission_write_error: None,
             confirm_permission_delete: None,
+            permission_search,
+            _permission_search_subscription: permission_search_subscription,
+            permission_tool: None,
+            permission_page: 1,
             deny_form_open: false,
             deny_tool_input,
             deny_tool_match: policy_rs::deny::MATCH_FIXED.to_string(),
@@ -2626,6 +2667,10 @@ impl Shell {
         self.data.permission_rules_path = permission.posix_path();
         self.data.permission_rules_present = permission.present;
         self.data.permission_rules = permission.rules;
+        // A filter that names a tool with no rules left is dropped here rather than
+        // kept: the source keeps it and its `<select>` then *displays* "all" while
+        // still filtering by the vanished tool (see `prune_permission_tool`).
+        self.permission_tool = prune_permission_tool(self.permission_tool.as_ref(), &self.data.permission_rules);
 
         let deny = policy_rs::deny::load(policy_rs::deny::resolve_path(&root));
         self.data.deny_path = deny.posix_path();
@@ -3166,25 +3211,28 @@ impl Shell {
     /// The whitelist: approvals the permission gate remembers, one tool plus one
     /// exact target each.
     ///
-    /// The source page is one searchable table with a tool dropdown and a remove
-    /// button per row. The desktop view keeps what the dropdown offered — one section
-    /// per tool, the tools that actually have rules — and adds the removal the page
-    /// needs to make the gate ask again; search and pagination stay in the web admin.
-    /// The timestamp is shown here although the source table omits it: a remembered
+    /// The source page is one table with a search box, a tool dropdown and ten rules
+    /// per page; this view keeps all three. It used to group the rules by tool instead
+    /// — that is what the dropdown offered — but a page of a grouped list is either a
+    /// page per section (which no one asked for) or a page over a list that is not
+    /// rendered in that order, and the counting chips say what the section headers
+    /// said. The timestamp is shown although the source table omits it: a remembered
     /// approval has no other way of looking stale.
     fn permissions_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let data = &self.data;
         let weak: WeakEntity<Self> = cx.weak_entity();
 
-        let mut tools: Vec<(&str, usize)> = Vec::new();
-        for rule in &data.permission_rules {
-            match tools.iter_mut().find(|(tool, _)| *tool == rule.tool) {
-                Some((_, count)) => *count += 1,
-                None => tools.push((rule.tool.as_str(), 1)),
-            }
-        }
-        tools.sort_by(|left, right| left.0.cmp(right.0));
+        let keyword = self.permission_search.read(cx).value();
+        // Built once per paint, like the source's `useMemo`: it owns the filtered rows
+        // and the page that survived them, so the render below never asks the list a
+        // second question with a different answer.
+        let view = permission_view(
+            &data.permission_rules,
+            &keyword,
+            self.permission_tool.as_deref(),
+            self.permission_page,
+        );
 
         let mut panel = v_flex()
             .flex_shrink_0()
@@ -3197,12 +3245,8 @@ impl Shell {
                 h_flex()
                     .flex_wrap()
                     .gap_6()
-                    .child(fact(
-                        theme,
-                        "记住的许可",
-                        format!("{} 条", data.permission_rules.len()),
-                    ))
-                    .child(fact(theme, "工具", format!("{} 个", tools.len())))
+                    .child(fact(theme, "记住的许可", format!("{} 条", view.total)))
+                    .child(fact(theme, "工具", format!("{} 个", view.options.len())))
                     .child(fact(theme, "规则文件", data.permission_rules_path.clone())),
             );
         if !data.permission_rules_present {
@@ -3226,16 +3270,47 @@ impl Shell {
                     .child(error.clone()),
             );
         }
-        if data.permission_rules.is_empty() {
-            content = content.child(empty_note(theme, "暂无记住的许可。"));
+
+        // The search box and the tool chips: the source's `ManagerSearch` here, its
+        // `<select>` of tools-and-counts there. The chips read from `view.options`,
+        // which counts the whole list — a tool whose rules the needle just hid still
+        // says how many it has, and that number is how the page answers "did I hide
+        // everything, or is this tool empty?".
+        content = content.child(manager_search_bar(
+            theme,
+            &self.permission_search,
+            view.matched,
+            view.total,
+        ));
+        let mut chips = h_flex().gap_1().flex_wrap();
+        chips = chips.child(permission_tool_chip(
+            theme,
+            weak.clone(),
+            None,
+            format!("全部命令 ({})", view.total),
+            self.permission_tool.is_none(),
+        ));
+        for (tool, count) in &view.options {
+            chips = chips.child(permission_tool_chip(
+                theme,
+                weak.clone(),
+                Some((*tool).to_string()),
+                format!("{tool} ({count})"),
+                self.permission_tool.as_deref() == Some(*tool),
+            ));
         }
-        for (tool, count) in &tools {
+        content = content.child(chips);
+
+        if view.total == 0 {
+            content = content.child(empty_note(theme, "暂无记住的许可。"));
+        } else if view.rows.is_empty() {
+            // The source's second branch: a list with rows that none of them matched is
+            // not an empty list, and saying "暂无" there would send the operator looking
+            // for a file problem that does not exist.
+            content = content.child(empty_note(theme, "没有匹配结果"));
+        } else {
             let mut rows = v_flex();
-            for rule in data
-                .permission_rules
-                .iter()
-                .filter(|rule| rule.tool == *tool)
-            {
+            for rule in &view.rows {
                 // One handler per row, armed on the pair: the pair is the identity the
                 // file keys on, so a refresh between the two clicks cannot move the
                 // confirmation to another rule.
@@ -3282,23 +3357,16 @@ impl Shell {
                 };
                 rows = rows.child(permission_rule_row(theme, rule, action));
             }
-            content = content.child(
-                v_flex()
-                    .gap_2()
-                    .child(
-                        h_flex()
-                            .items_center()
-                            .justify_between()
-                            .child(div().text_sm().child((*tool).to_string()))
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(theme.muted_foreground)
-                                    .child(format!("{count} 条")),
-                            ),
-                    )
-                    .child(table_frame(theme).child(rows)),
-            );
+            content = content.child(table_frame(theme).child(rows));
+        }
+
+        if view.total_pages > 1 {
+            content = content.child(permission_pager(
+                theme,
+                weak.clone(),
+                view.page,
+                view.total_pages,
+            ));
         }
         content = content.child(
             div()
@@ -8171,6 +8239,9 @@ const MEMORY_SELECT_WIDTH: f32 = 36.;
 /// as the memories page's single-action column (the label becomes 确认移除 when armed).
 const PERMISSION_TIME_WIDTH: f32 = 190.;
 const PERMISSION_ACTION_WIDTH: f32 = 96.;
+/// The whitelist's tool column. It exists because the page stopped grouping by tool:
+/// a flat table has to say on every row what the section header used to say once.
+const PERMISSION_TOOL_WIDTH: f32 = 160.;
 
 /// The skills table: the display name is what a person scans for, the folder name is
 /// the id and the only stable thing when two roots disagree about a display name, and
@@ -8529,6 +8600,17 @@ fn permission_rule_row(
         .py_2()
         .border_b_1()
         .border_color(theme.border)
+        // The tool the row approves. It used to live in a section header; the page is
+        // flat now (`permission_view` pages one list), so every row carries its own.
+        .child(
+            div()
+                .w(px(PERMISSION_TOOL_WIDTH))
+                .flex_shrink_0()
+                .text_sm()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .child(rule.tool.clone()),
+        )
         .child(target);
     if !rule.kind.is_empty() {
         line = line.child(status_badge(&rule.kind, theme.muted_foreground).into_any_element());
@@ -9427,6 +9509,116 @@ fn mcp_matches(keyword: &str, server: &McpServer) -> bool {
     keyword_matches(keyword, &mcp_fields(server))
 }
 
+/// `PermissionRulesManager.jsx` is the only admin panel in the source that pages. The
+/// constant is written there and nowhere else, so it is written once here.
+const PERMISSION_PAGE_SIZE: usize = 10;
+
+/// The whitelist filter reads two columns: `matchesKeyword(search, rule.tool,
+/// rule.target)`. The target is the exact command or path, which is why a needle like
+/// `test.py` is a useful thing to type.
+fn permission_matches(keyword: &str, rule: &PermissionRule) -> bool {
+    keyword_matches(keyword, &[&rule.tool, &rule.target])
+}
+
+/// The tool filter's chips, and which one a click lands on.
+///
+/// Clicking the active tool again goes back to "all", because the alternative — a
+/// filter you can only leave by finding the "all" chip among twenty — is the reason
+/// the source spends a whole `<select>` on this.
+fn toggle_permission_tool(current: Option<&str>, clicked: &str) -> Option<String> {
+    if current == Some(clicked) {
+        None
+    } else {
+        Some(clicked.to_string())
+    }
+}
+
+/// The filter after a reload: dropped when no rule names that tool any more.
+///
+/// This is the one place the port deliberately answers differently from the source.
+/// The `.jsx` keeps `toolFilter` when a refresh removes the last rule of that tool, and
+/// a `<select>` whose value has no option *displays the first option* — so the control
+/// says "all" while the list still filters by a tool that no longer exists. Keeping the
+/// filter would repeat that lie; the filter itself is untouched, only the control
+/// stops pointing at nothing.
+fn prune_permission_tool(tool: Option<&String>, rules: &[PermissionRule]) -> Option<String> {
+    let name = tool?;
+    rules
+        .iter()
+        .any(|rule| rule.tool == *name)
+        .then(|| name.clone())
+}
+
+/// One render of the whitelist: the counts the tool filter offers, the rows that
+/// survived the needle and the tool, and the page inside those rows.
+///
+/// `page` is 1-based and out of `Math.min(page, totalPages)`: the source keeps the raw
+/// number in state and clamps only for display, so a list that shrank (a removal, a
+/// refresh) leaves a page number past the end and the *view* is what moves back.
+struct PermissionView<'a> {
+    /// `(tool, count)` over **every** rule, sorted by name. The dropdown is built from
+    /// the list rather than from the filtered rows, which is why a tool keeps its entry
+    /// after a needle hides all of its rules.
+    options: Vec<(&'a str, usize)>,
+    matched: usize,
+    total: usize,
+    total_pages: usize,
+    page: usize,
+    rows: Vec<&'a PermissionRule>,
+}
+
+fn permission_view<'a>(
+    rules: &'a [PermissionRule],
+    keyword: &str,
+    tool: Option<&str>,
+    page: usize,
+) -> PermissionView<'a> {
+    let mut options: Vec<(&str, usize)> = Vec::new();
+    for rule in rules {
+        match options.iter_mut().find(|(name, _)| *name == rule.tool) {
+            Some((_, count)) => *count += 1,
+            None => options.push((rule.tool.as_str(), 1)),
+        }
+    }
+    // `localeCompare`, not `<` — and on this alphabet they agree: a tool name is
+    // lower-case ASCII and underscores, where ICU's default collation and byte order
+    // give the same answer. `tool_options` in the fixture is what holds that; a tool
+    // named `Bash` would sort before `bash` there and after it here.
+    options.sort_by(|left, right| left.0.cmp(right.0));
+
+    let filtered: Vec<&PermissionRule> = rules
+        .iter()
+        .filter(|rule| match tool {
+            Some(name) => rule.tool == name,
+            None => true,
+        })
+        .filter(|rule| permission_matches(keyword, rule))
+        .collect();
+
+    let total_pages = filtered.len().div_ceil(PERMISSION_PAGE_SIZE).max(1);
+    // The source's `Math.min`. The low end cannot happen through the control (上一页
+    // is disabled on page one and both filters reset to page one), and the port clamps
+    // it back rather than reproducing `slice(-10, 0)` — an empty page 0 that no click
+    // can reach.
+    let page = page.clamp(1, total_pages);
+    let start = (page - 1) * PERMISSION_PAGE_SIZE;
+    let rows = filtered
+        .iter()
+        .skip(start)
+        .take(PERMISSION_PAGE_SIZE)
+        .copied()
+        .collect();
+
+    PermissionView {
+        options,
+        matched: filtered.len(),
+        total: rules.len(),
+        total_pages,
+        page,
+        rows,
+    }
+}
+
 fn memory_type_label(kind: &str) -> &'static str {
     match kind {
         "feedback" => "工作反馈",
@@ -9738,6 +9930,141 @@ fn empty_note(theme: &Theme, text: impl Into<SharedString>) -> impl IntoElement 
         .text_sm()
         .text_color(theme.muted_foreground)
         .child(text)
+}
+
+/// One chip of the whitelist's tool filter. `tool: None` is the "all" chip, which is
+/// drawn for the same reason the dropdown's empty option exists: it is the only way
+/// back out of a filter.
+fn permission_tool_chip(
+    theme: &Theme,
+    weak: WeakEntity<Shell>,
+    tool: Option<String>,
+    label: String,
+    active: bool,
+) -> AnyElement {
+    div()
+        .id(SharedString::from(match &tool {
+            Some(name) => format!("permission-tool-{name}"),
+            None => "permission-tool-all".to_string(),
+        }))
+        .px_2()
+        .py_1()
+        .rounded_md()
+        .border_1()
+        .border_color(if active { theme.accent } else { theme.border })
+        .text_color(if active {
+            theme.accent
+        } else {
+            theme.muted_foreground
+        })
+        .text_xs()
+        .px_2()
+        .cursor_pointer()
+        .child(label)
+        .on_click(move |_, _, app| {
+            let tool = tool.clone();
+            let _ = weak.update(app, |this, cx| {
+                let next = match &tool {
+                    Some(name) => toggle_permission_tool(this.permission_tool.as_deref(), name),
+                    None => None,
+                };
+                this.permission_tool = next;
+                // A different filter is a different list, so it starts where the source
+                // starts it: `changeToolFilter` sets page 1.
+                this.permission_page = 1;
+                cx.notify();
+            });
+        })
+        .into_any_element()
+}
+
+/// One button of the pager: disabled at the ends rather than hidden, so the row does
+/// not change width between the first page and the second.
+fn permission_pager_button(
+    theme: &Theme,
+    weak: WeakEntity<Shell>,
+    id: &'static str,
+    label: &'static str,
+    enabled: bool,
+    delta: isize,
+    total_pages: usize,
+) -> AnyElement {
+    let color = if enabled {
+        theme.foreground
+    } else {
+        theme.muted_foreground
+    };
+    let mut button = div()
+        .id(id)
+        .px_3()
+        .py_1()
+        .rounded_md()
+        .border_1()
+        .border_color(theme.border)
+        .text_xs()
+        .text_color(color);
+    // Only an enabled page is a target: the disabled one keeps the shape and drops
+    // the hand, the way the source's `disabled` attribute does.
+    if enabled {
+        button = button.cursor_pointer();
+    }
+    button
+        .child(label)
+        .on_click(move |_, _, app| {
+            if !enabled {
+                return;
+            }
+            let _ = weak.update(app, |this, cx| {
+                this.permission_page = this
+                    .permission_page
+                    .saturating_add_signed(delta)
+                    .clamp(1, total_pages);
+                cx.notify();
+            });
+        })
+        .into_any_element()
+}
+
+/// `permissionRulesPrev` / `permissionRulesPage` / `permissionRulesNext`, and the row
+/// only exists when there is somewhere to go.
+///
+/// "页码 1 / 2" is the source's own wording — `permissionRulesPage` is the word `页码`,
+/// printed before the numbers — and the label is copied rather than improved, the same
+/// way `匹配 m/n` is.
+fn permission_pager(
+    theme: &Theme,
+    weak: WeakEntity<Shell>,
+    page: usize,
+    total_pages: usize,
+) -> AnyElement {
+    h_flex()
+        .items_center()
+        .gap_3()
+        .child(permission_pager_button(
+            theme,
+            weak.clone(),
+            "permission-prev",
+            "上一页",
+            page > 1,
+            -1,
+            total_pages,
+        ))
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(format!("页码 {page} / {total_pages}")),
+        )
+        .child(permission_pager_button(
+            theme,
+            weak,
+            "permission-next",
+            "下一页",
+            page < total_pages,
+            1,
+            total_pages,
+        ))
+        .into_any_element()
 }
 
 /// One `ManagerSearch`, the shape the providers / models / MCP pages share: the box,
@@ -10395,6 +10722,195 @@ mod manager_search {
     }
 }
 
+/// The whitelist's search, tool filter and pagination, judged against the panel that
+/// performs them.
+///
+/// `PermissionRulesManager.jsx` is the only admin panel in the source that pages, and
+/// the fixture runs the component itself: one render per case, with the state injected.
+/// So these assertions are not "does this look like the .jsx" but "same needle, same
+/// filter, same page number, same ten rows".
+#[cfg(test)]
+mod permission_paging {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn fixture() -> serde_json::Value {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("dao-rs")
+            .join("fixtures")
+            .join("permission_search.json");
+        let text = std::fs::read_to_string(path).expect("dao-rs/fixtures/permission_search.json");
+        serde_json::from_str(&text).expect("fixture is JSON")
+    }
+
+    fn text(value: &serde_json::Value, field: &str) -> String {
+        value[field].as_str().unwrap_or_default().to_string()
+    }
+
+    /// The rule as the file spells it: `kind` and `created_at` are not read by the
+    /// filter or the page, so they are carried only because the struct has them.
+    fn rule_from(value: &serde_json::Value) -> PermissionRule {
+        PermissionRule {
+            tool: text(value, "tool"),
+            target: text(value, "target"),
+            kind: text(value, "kind"),
+            created_at: text(value, "created_at"),
+        }
+    }
+
+    fn rules_of(fixture: &serde_json::Value) -> Vec<PermissionRule> {
+        let rules: Vec<PermissionRule> = fixture["rules"]
+            .as_array()
+            .expect("rules")
+            .iter()
+            .map(rule_from)
+            .collect();
+        assert!(rules.len() > PERMISSION_PAGE_SIZE, "two pages is the point");
+        rules
+    }
+
+    fn indices(value: &serde_json::Value) -> Vec<usize> {
+        value
+            .as_array()
+            .expect("an array of indices")
+            .iter()
+            .map(|index| index.as_u64().expect("an index") as usize)
+            .collect()
+    }
+
+    #[test]
+    fn every_case_pages_the_same_way() {
+        let fixture = fixture();
+        assert_eq!(
+            PERMISSION_PAGE_SIZE,
+            fixture["page_size"].as_u64().expect("page_size") as usize,
+            "the constant the .jsx prints"
+        );
+        let rules = rules_of(&fixture);
+        let expected_options: Vec<(String, usize)> = fixture["tool_options"]
+            .as_array()
+            .expect("tool_options")
+            .iter()
+            .map(|pair| {
+                (
+                    pair[0].as_str().expect("tool").to_string(),
+                    pair[1].as_u64().expect("count") as usize,
+                )
+            })
+            .collect();
+
+        let mut seen = 0;
+        for case in fixture["cases"].as_array().expect("cases") {
+            let keyword = case["keyword"].as_str().expect("keyword");
+            let filter = case["filter"].as_str().expect("filter");
+            // The source's "all tools" is the empty string; here it is `None`, which is
+            // also what a dropped filter becomes.
+            let filter = if filter.is_empty() {
+                None
+            } else {
+                Some(filter)
+            };
+            let page = case["page"].as_u64().expect("page") as usize;
+
+            let view = permission_view(&rules, keyword, filter, page);
+            let where_ = format!("{keyword:?} {filter:?} p{page}");
+
+            let options: Vec<(String, usize)> = view
+                .options
+                .iter()
+                .map(|(tool, count)| ((*tool).to_string(), *count))
+                .collect();
+            assert_eq!(options, expected_options, "{where_}: the tool counts");
+            assert_eq!(view.total, rules.len(), "{where_}: the unfiltered total");
+            assert_eq!(
+                view.matched,
+                indices(&case["filtered"]).len(),
+                "{where_}: how many the needle left"
+            );
+            assert_eq!(
+                view.total_pages,
+                case["total_pages"].as_u64().expect("total_pages") as usize,
+                "{where_}: pages"
+            );
+            assert_eq!(
+                view.page,
+                case["current_page"].as_u64().expect("current_page") as usize,
+                "{where_}: the clamped page"
+            );
+
+            // Compared by position: two rules can share a tool and a target, so the
+            // pair is not an identity here — the row's place in the file is.
+            let rows: Vec<usize> = view
+                .rows
+                .iter()
+                .map(|row| {
+                    rules
+                        .iter()
+                        .position(|rule| std::ptr::eq(rule, *row))
+                        .expect("a row is one of the list")
+                })
+                .collect();
+            assert_eq!(rows, indices(&case["rows"]), "{where_}: the rows on it");
+            seen += 1;
+        }
+
+        assert_eq!(
+            seen,
+            fixture["keywords"].as_array().expect("keywords").len()
+                * fixture["filters"].as_array().expect("filters").len()
+                * fixture["pages"].as_array().expect("pages").len(),
+            "every keyword × filter × page"
+        );
+    }
+
+    /// The one place the port answers differently, and the chip toggle that is the
+    /// only way out of a filter.
+    ///
+    /// The source keeps `toolFilter` after a refresh removes the last rule of a tool;
+    /// a `<select>` whose value has no option then *displays* the first option, so the
+    /// control says "all" while the list still filters by a tool that no longer exists.
+    /// The filter is dropped instead — the filter logic is the same, the control simply
+    /// stops lying.
+    #[test]
+    fn a_filter_that_lost_its_tool_is_dropped() {
+        let fixture = fixture();
+        let rules = rules_of(&fixture);
+        let present = Some("write_file".to_string());
+        let gone = Some("ghost_tool".to_string());
+        assert_eq!(
+            prune_permission_tool(present.as_ref(), &rules),
+            present,
+            "a tool with rules keeps its filter"
+        );
+        assert_eq!(prune_permission_tool(gone.as_ref(), &rules), None);
+        assert_eq!(prune_permission_tool(None, &rules), None);
+
+        // Clicking the active chip is what clears it; the "全部命令" chip is the other
+        // way out, and both land on `None`.
+        assert_eq!(
+            toggle_permission_tool(Some("write_file"), "write_file"),
+            None
+        );
+        assert_eq!(
+            toggle_permission_tool(Some("write_file"), "edit_file"),
+            Some("edit_file".to_string())
+        );
+        assert_eq!(
+            toggle_permission_tool(None, "edit_file"),
+            Some("edit_file".to_string())
+        );
+
+        // A filter that names a tool with no rules left matches nothing but is still a
+        // one-page list, not an empty one: the page has rows, they just all failed.
+        let ghost = permission_view(&rules, "", gone.as_deref(), 1);
+        assert_eq!(ghost.matched, 0);
+        assert_eq!(ghost.total_pages, 1);
+        assert_eq!(ghost.page, 1);
+        assert!(ghost.rows.is_empty());
+        assert_eq!(ghost.total, rules.len());
+    }
+}
+
 /// The layout budget, checked instead of eyeballed.
 ///
 /// A screenshot shows one window at one size; it cannot say whether the table still
@@ -10537,10 +11053,15 @@ mod layout_budget {
             &[SKILL_NAME_WIDTH, SKILL_DIR_WIDTH, SKILL_ACTION_WIDTH],
             200.,
         );
-        // The whitelist row in write mode: target (elastic), timestamp, remove button.
+        // The whitelist row in write mode: tool, target (elastic), kind badge,
+        // timestamp, remove button.
         fits(
             "白名单",
-            &[PERMISSION_TIME_WIDTH, PERMISSION_ACTION_WIDTH],
+            &[
+                PERMISSION_TOOL_WIDTH,
+                PERMISSION_TIME_WIDTH,
+                PERMISSION_ACTION_WIDTH,
+            ],
             200.,
         );
         fits(
