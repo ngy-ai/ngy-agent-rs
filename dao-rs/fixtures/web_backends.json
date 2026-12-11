@@ -1,0 +1,590 @@
+{
+  "search": {
+    "supported": [
+      "duckduckgo",
+      "deepseek",
+      "tavily",
+      "serper",
+      "bing"
+    ],
+    "providers": [
+      {
+        "name": "duckduckgo",
+        "endpoint": "https://html.duckduckgo.com/html/",
+        "needs_key": false
+      },
+      {
+        "name": "deepseek",
+        "endpoint": "https://api.deepseek.com/v1/tools/search",
+        "needs_key": true
+      },
+      {
+        "name": "tavily",
+        "endpoint": "https://api.tavily.com/search",
+        "needs_key": true
+      },
+      {
+        "name": "serper",
+        "endpoint": "https://google.serper.dev/search",
+        "needs_key": true
+      },
+      {
+        "name": "bing",
+        "endpoint": "https://api.bing.microsoft.com/v7.0/search",
+        "needs_key": true
+      }
+    ],
+    "default_provider": "duckduckgo"
+  },
+  "fetch": {
+    "supported": [
+      "builtin",
+      "deepseek"
+    ],
+    "providers": [
+      {
+        "name": "builtin",
+        "endpoint": "",
+        "needs_key": false
+      },
+      {
+        "name": "deepseek",
+        "endpoint": "https://api.deepseek.com/v1/tools/fetch",
+        "needs_key": true
+      }
+    ],
+    "default_provider": "builtin"
+  },
+  "cases": [
+    {
+      "label": "nothing stored, no environment",
+      "settings": {},
+      "env": {},
+      "expected": {
+        "search": {
+          "provider": "duckduckgo",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        },
+        "fetch": {
+          "provider": "builtin",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        }
+      }
+    },
+    {
+      "label": "search backend from the environment",
+      "settings": {},
+      "env": {
+        "WEB_SEARCH_PROVIDER": "  tavily  ",
+        "WEB_SEARCH_API_KEY": " tvly-1 ",
+        "WEB_SEARCH_BASE_URL": " https://gateway.example/v1 "
+      },
+      "expected": {
+        "search": {
+          "provider": "tavily",
+          "api_key": "tvly-1",
+          "base_url": "https://gateway.example/v1",
+          "source": "env"
+        },
+        "fetch": {
+          "provider": "builtin",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        }
+      }
+    },
+    {
+      "label": "search alias in the environment",
+      "settings": {},
+      "env": {
+        "WEB_SEARCH_PROVIDER": " DeepSearch ",
+        "WEB_SEARCH_API_KEY": "k"
+      },
+      "expected": {
+        "search": {
+          "provider": "deepseek",
+          "api_key": "k",
+          "base_url": "",
+          "source": "env"
+        },
+        "fetch": {
+          "provider": "builtin",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        }
+      }
+    },
+    {
+      "label": "search environment naming an unknown backend",
+      "settings": {},
+      "env": {
+        "WEB_SEARCH_PROVIDER": "serpapi",
+        "WEB_SEARCH_API_KEY": "k",
+        "WEB_SEARCH_BASE_URL": "https://elsewhere.example"
+      },
+      "expected": {
+        "search": {
+          "provider": "duckduckgo",
+          "api_key": "k",
+          "base_url": "https://elsewhere.example",
+          "source": "env"
+        },
+        "fetch": {
+          "provider": "builtin",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        }
+      }
+    },
+    {
+      "label": "search environment with a blank backend",
+      "settings": {},
+      "env": {
+        "WEB_SEARCH_PROVIDER": "   ",
+        "WEB_SEARCH_API_KEY": "k"
+      },
+      "expected": {
+        "search": {
+          "provider": "duckduckgo",
+          "api_key": "k",
+          "base_url": "",
+          "source": "env"
+        },
+        "fetch": {
+          "provider": "builtin",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        }
+      }
+    },
+    {
+      "label": "search row stored",
+      "settings": {
+        "web_search_config": "{\"provider\": \"deepseek\", \"api_key\": \"  sk-search  \", \"base_url\": \" https://gateway.example/search \"}"
+      },
+      "env": {},
+      "expected": {
+        "search": {
+          "provider": "deepseek",
+          "api_key": "sk-search",
+          "base_url": "https://gateway.example/search",
+          "source": "database"
+        },
+        "fetch": {
+          "provider": "builtin",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        }
+      }
+    },
+    {
+      "label": "search row storing an alias",
+      "settings": {
+        "web_search_config": "{\"provider\": \"DEEPSEARCH\", \"api_key\": \"k\"}"
+      },
+      "env": {},
+      "expected": {
+        "search": {
+          "provider": "deepseek",
+          "api_key": "k",
+          "base_url": "",
+          "source": "database"
+        },
+        "fetch": {
+          "provider": "builtin",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        }
+      }
+    },
+    {
+      "label": "search row naming an unknown backend",
+      "settings": {
+        "web_search_config": "{\"provider\": \"serpapi\", \"api_key\": \"k\"}"
+      },
+      "env": {},
+      "expected": {
+        "search": {
+          "provider": "duckduckgo",
+          "api_key": "k",
+          "base_url": "",
+          "source": "database"
+        },
+        "fetch": {
+          "provider": "builtin",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        }
+      }
+    },
+    {
+      "label": "search row with a blank backend",
+      "settings": {
+        "web_search_config": "{\"provider\": \"   \", \"api_key\": \"k\"}"
+      },
+      "env": {},
+      "expected": {
+        "search": {
+          "provider": "duckduckgo",
+          "api_key": "k",
+          "base_url": "",
+          "source": "database"
+        },
+        "fetch": {
+          "provider": "builtin",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        }
+      }
+    },
+    {
+      "label": "search row wins over the environment",
+      "settings": {
+        "web_search_config": "{\"provider\": \"serper\", \"api_key\": \"row-key\"}"
+      },
+      "env": {
+        "WEB_SEARCH_PROVIDER": "tavily",
+        "WEB_SEARCH_API_KEY": "env-key"
+      },
+      "expected": {
+        "search": {
+          "provider": "serper",
+          "api_key": "row-key",
+          "base_url": "",
+          "source": "database"
+        },
+        "fetch": {
+          "provider": "builtin",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        }
+      }
+    },
+    {
+      "label": "search row broken json",
+      "settings": {
+        "web_search_config": "{not json"
+      },
+      "env": {
+        "WEB_SEARCH_PROVIDER": "tavily",
+        "WEB_SEARCH_API_KEY": "env-key"
+      },
+      "expected": {
+        "search": {
+          "provider": "tavily",
+          "api_key": "env-key",
+          "base_url": "",
+          "source": "env"
+        },
+        "fetch": {
+          "provider": "builtin",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        }
+      }
+    },
+    {
+      "label": "search row not an object",
+      "settings": {
+        "web_search_config": "[1, 2]"
+      },
+      "env": {
+        "WEB_SEARCH_PROVIDER": "bing",
+        "WEB_SEARCH_API_KEY": "env-key"
+      },
+      "expected": {
+        "search": {
+          "provider": "bing",
+          "api_key": "env-key",
+          "base_url": "",
+          "source": "env"
+        },
+        "fetch": {
+          "provider": "builtin",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        }
+      }
+    },
+    {
+      "label": "search row empty object",
+      "settings": {
+        "web_search_config": "{}"
+      },
+      "env": {
+        "WEB_SEARCH_PROVIDER": "tavily",
+        "WEB_SEARCH_API_KEY": "env-key"
+      },
+      "expected": {
+        "search": {
+          "provider": "duckduckgo",
+          "api_key": "",
+          "base_url": "",
+          "source": "database"
+        },
+        "fetch": {
+          "provider": "builtin",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        }
+      }
+    },
+    {
+      "label": "search row with a numeric backend",
+      "settings": {
+        "web_search_config": "{\"provider\": 123}"
+      },
+      "env": {},
+      "expected": {
+        "search": {
+          "provider": "duckduckgo",
+          "api_key": "",
+          "base_url": "",
+          "source": "database"
+        },
+        "fetch": {
+          "provider": "builtin",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        }
+      }
+    },
+    {
+      "label": "search row with falsy fields",
+      "settings": {
+        "web_search_config": "{\"provider\": false, \"api_key\": 0}"
+      },
+      "env": {},
+      "expected": {
+        "search": {
+          "provider": "duckduckgo",
+          "api_key": "",
+          "base_url": "",
+          "source": "database"
+        },
+        "fetch": {
+          "provider": "builtin",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        }
+      }
+    },
+    {
+      "label": "search row with a numeric key",
+      "settings": {
+        "web_search_config": "{\"provider\": \"tavily\", \"api_key\": 424242}"
+      },
+      "env": {},
+      "expected": {
+        "search": {
+          "provider": "tavily",
+          "api_key": "424242",
+          "base_url": "",
+          "source": "database"
+        },
+        "fetch": {
+          "provider": "builtin",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        }
+      }
+    },
+    {
+      "label": "fetch row stored",
+      "settings": {
+        "web_fetch_config": "{\"provider\": \"deepseek\", \"api_key\": \"  sk-fetch  \", \"base_url\": \" https://gateway.example/fetch \"}"
+      },
+      "env": {},
+      "expected": {
+        "search": {
+          "provider": "duckduckgo",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        },
+        "fetch": {
+          "provider": "deepseek",
+          "api_key": "sk-fetch",
+          "base_url": "https://gateway.example/fetch",
+          "source": "database"
+        }
+      }
+    },
+    {
+      "label": "fetch row storing an alias",
+      "settings": {
+        "web_fetch_config": "{\"provider\": \"DeepSearch\", \"api_key\": \"k\"}"
+      },
+      "env": {},
+      "expected": {
+        "search": {
+          "provider": "duckduckgo",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        },
+        "fetch": {
+          "provider": "deepseek",
+          "api_key": "k",
+          "base_url": "",
+          "source": "database"
+        }
+      }
+    },
+    {
+      "label": "fetch row naming an unknown backend",
+      "settings": {
+        "web_fetch_config": "{\"provider\": \"jina\"}"
+      },
+      "env": {},
+      "expected": {
+        "search": {
+          "provider": "duckduckgo",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        },
+        "fetch": {
+          "provider": "builtin",
+          "api_key": "",
+          "base_url": "",
+          "source": "database"
+        }
+      }
+    },
+    {
+      "label": "fetch row wins over the environment",
+      "settings": {
+        "web_fetch_config": "{\"provider\": \"builtin\"}"
+      },
+      "env": {
+        "WEB_FETCH_PROVIDER": "deepseek",
+        "WEB_FETCH_API_KEY": "env-key"
+      },
+      "expected": {
+        "search": {
+          "provider": "duckduckgo",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        },
+        "fetch": {
+          "provider": "builtin",
+          "api_key": "",
+          "base_url": "",
+          "source": "database"
+        }
+      }
+    },
+    {
+      "label": "fetch backend from the environment",
+      "settings": {},
+      "env": {
+        "WEB_FETCH_PROVIDER": "deepseek",
+        "WEB_FETCH_API_KEY": " sk-env ",
+        "WEB_FETCH_BASE_URL": "https://gateway.example/fetch"
+      },
+      "expected": {
+        "search": {
+          "provider": "duckduckgo",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        },
+        "fetch": {
+          "provider": "deepseek",
+          "api_key": "sk-env",
+          "base_url": "https://gateway.example/fetch",
+          "source": "env"
+        }
+      }
+    },
+    {
+      "label": "fetch environment naming an unknown backend",
+      "settings": {},
+      "env": {
+        "WEB_FETCH_PROVIDER": "jina",
+        "WEB_FETCH_API_KEY": "k",
+        "WEB_FETCH_BASE_URL": " https://elsewhere.example "
+      },
+      "expected": {
+        "search": {
+          "provider": "duckduckgo",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        },
+        "fetch": {
+          "provider": "builtin",
+          "api_key": "k",
+          "base_url": "https://elsewhere.example",
+          "source": "env"
+        }
+      }
+    },
+    {
+      "label": "fetch row empty object",
+      "settings": {
+        "web_fetch_config": "{}"
+      },
+      "env": {},
+      "expected": {
+        "search": {
+          "provider": "duckduckgo",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        },
+        "fetch": {
+          "provider": "builtin",
+          "api_key": "",
+          "base_url": "",
+          "source": "database"
+        }
+      }
+    },
+    {
+      "label": "fetch row broken json",
+      "settings": {
+        "web_fetch_config": "}{"
+      },
+      "env": {
+        "WEB_FETCH_PROVIDER": "deepseek",
+        "WEB_FETCH_API_KEY": "env-key"
+      },
+      "expected": {
+        "search": {
+          "provider": "duckduckgo",
+          "api_key": "",
+          "base_url": "",
+          "source": "env"
+        },
+        "fetch": {
+          "provider": "deepseek",
+          "api_key": "env-key",
+          "base_url": "",
+          "source": "env"
+        }
+      }
+    }
+  ]
+}

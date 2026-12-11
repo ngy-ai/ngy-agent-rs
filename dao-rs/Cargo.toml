@@ -1,0 +1,25 @@
+[package]
+name = "dao-rs"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+rusqlite = { version = "0.41", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+# Parsed JSON columns: the agent table stores `skill_names` and the MCP presets
+# as text, and pydantic reads them back as lists.
+serde_json = "1"
+# The scheduled-task form validates its expression before storing it, and the
+# verdict is the Python search's (`validate_cron`), so this is a dependency of the
+# write path rather than of the tests only.
+cron-rs = { path = "../crates/cron-rs" }
+# `update` timestamps and the row ids the store assigns: both were the Python
+# store's job, and a mixed database must read the same either way.
+chrono = "0.4"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+# `normalize_roots` exists twice (this crate's write path and the file-system
+# crate's read path) because neither may depend on the other for it. One test
+# feeds the same paths to both, so the two copies cannot drift silently.
+skill-rs = { path = "../crates/skill-rs" }

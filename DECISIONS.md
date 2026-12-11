@@ -1,0 +1,1971 @@
+# DECISIONS — ngy-rust-agent
+
+每一节是一条 ADR，按编号顺序追加，永不重编号。被推翻的决定写一条新的 ADR 并标注 supersedes。
+
+---
+
+## ADR-001: 纯 GUI 形态，不保留 HTTP server
+
+Status: accepted (2026-12-10)
+
+Context: 原应用是 FastAPI + uvicorn 的 Web Admin（server 形态），所有功能经 HTTP API 暴露，前端
+React 通过 fetch/WebSocket 消费。目标是 Rust 原生 GUI（gpui-kit），不是同形态迁移。
+
+Decision: 产品形态是**纯 GUI 二进制**，不监听端口、不提供 HTTP 服务。GUI 直接调用 Rust service
+层（crates）。原 Python 代码只保留为行为参照，不作为运行时依赖。
+
+Consequences:
+- 放弃 rust-anything 的 `app record` / `app replay` / `app front-door` / `app lift`（这些都要求
+  CLI 或 HTTP 边界）。
+- 等价性证据降级为**单元级**：每个 crate 的 `record` → `diff` N/N → `gate`。没有端到端回放。
+- `obligations --check`（CLI/HTTP 义务清单）同样不适用，改用人工覆盖清单。
+
+## ADR-002: 移植产物全部落在 ngy-rust-agent
+
+Status: accepted (2026-12-10)
+
+Context: rust-anything 默认把 crate、MAP、用例写到 `<原repo>/rust/`；用户要求产物在
+`E:\projects\ngy-rust-agent`。
+
+Decision: 在 `E:\projects\ngy-py-agent\rust` 建立指向 `E:\projects\ngy-rust-agent` 的**目录
+junction**，工具按默认路径写入，物理落点在目标仓库。已验证读写透明。
+
+Consequences:
+- `ngy-py-agent/.gitignore` 必须排除 `rust/`，避免原仓库把 junction 内容当未跟踪文件。
+- 工具的路径假设全部成立，不需要 `--out` 补丁。
+- 目标仓库自身是独立 git 仓库，可单独提交。
+
+## ADR-003: 等价性标准 = JSON 结构等价
+
+Status: accepted (2026-12-10)
+
+Context: 纯 GUI 无 HTTP 响应可比，比较对象只能是函数级录制值的序列化形态。
+
+Decision: `record` 录 Python 侧函数的返回值 / 抛出的异常 / 标准输出，`diff` 按以下规则比较：
+- 键序归一（对象按键名排序后比较），数组顺序保持。
+- 时间戳、任务 ID、trace ID、自增主键按 `known-diffs` / 通配处理，不作为行为差异。
+- 业务字段（状态机、计数、文本内容、错误类型与消息）必须精确一致。
+- 浮点按 IoU 1e-9 容差（仅在确有浮点业务时启用）。
+
+Consequences:
+- 不接受「字段缺失但能跑」；缺失字段即差异。
+- 错误路径必须逐条录到，`gate` 会检查每个原始代码里有意抛错的位置都有用例覆盖。
+
+## ADR-004: GUI 验收 = gpui-kit headless 集成测试 + 手工走查
+
+Status: accepted (2026-12-10)
+
+Context: 界面从 Web 换成原生 GUI，`app replay` 无法覆盖；gpui-kit 提供
+`test-support` / `VisualTestContext` 可无头渲染并驱动输入。
+
+Decision: GUI 分两层验收：
+- 自动化：`#[gpui_kit::test]` 覆盖交互状态（点击、输入、面板切换、焦点、主题切换）。
+- 人工：每个页面出截图走查，结果记入 `rust/gui-checkpoints.md`。
+
+Consequences:
+- GUI 回归有下限保护，但视觉细节（间距、字体渲染）靠人工。
+- 布局截图作为验收物留档，不进入 `gate`。
+
+## ADR-005: 范围排除
+
+Status: accepted (2026-12-10)
+
+Context: 仓库含 641 个 Python 文件，其中大量非产品代码。
+
+Decision: 以下不参与移植：
+- `learn-claude-code/`（25,354 行教程与示例）
+- `test/`（29,646 行；等价性由录制用例替代，不移植测试代码）
+- `web-admin/`（32,167 行 React；被 gpui-kit GUI 整体替代，不逐文件移植）
+- `data/` 下的模型分词器与静态资源按需拷贝，不作为代码单元
+
+Consequences:
+- 规划实际覆盖约 46,697 行生产代码。
+- 原仓库的 `scripts/`、`.githooks/` 不移植；CI 由新仓库自己的配置承担。
+
+## ADR-006: Python 运行时语义抽成共享 crate `pycompat`
+
+Status: accepted (2026-12-10)
+
+Context: 第一个单元 `agent/telemetry/attributes.py` 里，`str()`、`repr()`、`repr(float)`、
+`json.dumps(..., sort_keys=True, ensure_ascii=False)`、按码点截断、`re.sub` 归一化这些不是业务逻辑，
+是 Python 运行时行为；Rust 没有对等 crate 能逐字节复现它们。若每个单元各写一份，既重复又会让
+`gate` 的 `size` 检查（3x 原行数）在每个单元都超限。
+
+Decision: 建立 `rust/crates/pycompat`，集中实现这些语义，单元 crate 通过 path 依赖复用。它的
+测试放在 `crates/pycompat/tests/`（集成测试），因为 `gate` 的 `size` 只统计 `src/`。
+
+Consequences:
+- `attributes-rs` 的 `port.rs` 降到 147 行（1.7x），`size` 检查通过（312 行 / 88 行 = 3.5x）。
+- 后续所有 Python 单元的 `str()`/`repr()`/`json.dumps` 行为共享同一份实现，一处修正全局生效。
+- `gate` 把 path dependency 的 `src/` 计入单元行数，所以 `pycompat` 只放通用语义，不放任何单元专有逻辑。
+- 已知边界：`serde_json::Value` 只能表达 JSON 类型；Python 独有的对象类型（任意对象、真实
+  `opentelemetry` Span）不在 `pycompat` 覆盖范围内，由各单元的注释说明。
+
+## ADR-007: 不可观察的错误分支记为已知限制（supersedes ADR-003 最后一条的部分适用）
+
+Status: accepted (2026-12-10)
+
+Context: ADR-003 要求「错误路径必须逐条录到，`gate` 会检查每个原始代码里有意抛错的位置都有用例
+覆盖」。第一个单元 `attributes-rs` 撞到反例：`set_error_status` 的 `except Exception: return` 分支
+吞掉一切异常，函数对外永远返回 `None`。它既无法从外部观察到失败，JSON 桥（ADR-001）也造不出真实
+`opentelemetry.Span`，因此这个 error path **在结构上不可录制**，不是用例输入不足。`gate` 因此
+稳定报 1 项 `error cases` 失败（19/20）。
+
+Decision: 对「异常被自身吞掉、外部无可观察差异」的分支，不做伪造用例，记为**已知限制**，
+在单元 crate 的源码注释与 MAP 状态栏注明，继续推进。判断标准（三条全满足才算）：
+1. 该分支抛出的异常在函数内被捕获且不向外传播；
+2. 函数的返回类型/返回值在所有入参下与无异常路径不可区分；
+3. 造成异常的条件在 JSON 桥的类型系统内无法构造（如需要真实运行时对象）。
+
+Consequences:
+- 此类单元状态记为 `gate 19/20（1 项结构上不可观察）`，不写「全绿」，也不虚报通过。
+- 该限制在后续集成中会自然消失：telemetry 整体改由 `tracing` 适配层承载时，函数签名重算，
+  吞异常分支不再存在。
+- 其它单元若出现同类分支，按本 ADR 处理并在 MAP 标注原因；不得用 `obligations waive` 静默抹平，
+  因为 waive 的 id 指向生成的 Python shim 而非原源码行，抹平后无法判断是否真的覆盖了。
+
+## ADR-008: `js_only` 的类由手工移植承载，不进入 record/diff
+
+Status: accepted (2026-12-10)
+
+Context: `agent/telemetry/config.py` 的 `TelemetryConfig` 继承 pydantic `BaseModel`，`bridge` 把它列
+进 `js_only`（"stays in Python"）。`record` 因此拒绝对它取用例——
+`inputs.jsonl` 里写 `{"fn": "load_config", "class": "TelemetryConfig"}` 会直接报
+`` `TelemetryConfig` is not a ported class of this unit, which has no ported classes ``。
+于是 `load_config`、`_read`、`_as_bool`、`_as_exporter`、`_as_ratio` 这 24 行（占该文件 68 行的 35%）
+在工具眼里不存在，`coverage` 停在 57%。
+
+Decision: 模型在同一 crate 里**手工移植**（`TelemetryConfig`，字段私有 + 访问器，等价于 pydantic 的
+`frozen=True`），行为的规格来源是原测试 `test/telemetry/config_test.py`（对原代码 12 passed /
+18 subtests 全绿），把它的断言逐条转写成 Rust 测试。模型不进 `record`，因此不受 `diff`/`gate`
+的 behavior 比对；但它的测试计入 `gate` 的 tests 基线，后续改动仍有回归保护。
+
+Consequences:
+- 该单元的证据分两层：三个导出函数由 `diff` 逐例比对，模型由转写测试覆盖。两层都在
+  `gate` 里，但强度不同，且这一点必须写在单元状态里，不能笼统说「全绿」。
+- pydantic 才有的行为（子类继承工厂、类型校验）不移植：Rust 没有对应的继承语义，
+  `test_a_subclass_inherits_the_factory` 无对等物，记为此单元的范围外。
+- telemetry 整体换成 `tracing` 适配层时，模型会退化成普通设置结构，这层手工成本一次性消失。
+
+## ADR-009: 基目录由应用注入，19 个用例记为 known-diffs
+
+Status: accepted (2026-12-10，用户已批准)
+
+Context: `repository_root()` 的返回值是 `Path(__file__).resolve().parents[2]`——**它自己源码所在的
+目录**。录制值因此是 `E:\projects\ngy-py-agent`，而端口没有任何合法途径得到它：
+- `env!("CARGO_MANIFEST_DIR")` 能凑出同一个值（crate 位于 `<repo>/rust/config-rs`），但 `gate` 的
+  `runtime` 检查明确拒绝「探测 crate 或仓库位置」，实测 FAIL；
+- `std::env::current_dir()` 实测在 `diff`/`gate` 下是 `%TEMP%\rust-anything-app-unit-<pid>-0`，
+  每次运行都不同，也不等于仓库根；
+- 读取 `cases.jsonl` 或原源码是 `runtime` 直接禁止的行为。
+
+Decision: `repository_root()` 改为**由调用方注入**的基目录，`set_repository_root` 在应用启动时设一次
+（首次设置生效）；未设置时返回 `Err`，而不是悄悄用工作目录凑一个值——telemetry 不该把
+`spans.jsonl` 写进进程碰巧启动的目录。19 个依赖该基目录的用例（`repository_root` 1、
+`default_jsonl_path` 1、`resolve_jsonl_path` 17）在 `known-diffs.jsonl` 里逐条记录，原因一致，
+用户已读并批准。
+
+Consequences:
+- `diff`/`gate` 首行固定显示 `comparison loosened: 19 known differences`，这是可见的，不是静默放宽。
+- 剩下 85 个用例精确比对，其中包含全部显式 `root` 的 pathlib 语义用例（盘符覆盖、UNC、
+  `..` 保留、`.` 折叠、尾分隔符），真正有逻辑的部分仍被逐例验证。
+- GUI 入口必须在创建 `TelemetryConfig` 之前 `set_repository_root(数据目录)`，否则启动即报错。
+- 这三条 `known-diffs` 会随 telemetry 换成 `tracing` 适配层一起消失，届时删除条目即可。
+
+## ADR-010: `agent/telemetry/config.py` 的 size 上限放宽到 6x
+
+Status: superseded by ADR-011 (2026-12-10) —— 决策文件在 junction 下读不到，放宽无法生效
+
+Context: 单元 414 行 Rust / 84 行 Python = 4.9x，超出 3x+50 的默认上限。多出来的两块都不是重复造轮子：
+- `pathlib` 在 Windows 上的构造/连接/渲染：`Path("a/./b")` 折叠 `.`、`Path("/x")` 无盘符、
+  右操作数带盘符时整段替换左操作数、UNC 与 `\\?\` 前缀的渲染。`std::path` 只做最后一项，
+  `path-slash`/`typed-path` 都不复现其余语义，而录制用例把这些差异逐条钉死了。
+- pydantic 的默认值与 env 解析（ADR-008），同样没有对等 crate。
+
+Decision: 在 `rust/obligations-decisions.toml` 写一条 `[[size]]`，`unit = "agent/telemetry/config.py"`，
+`max = 6`，引用本 ADR。整文件保持在一个 crate 里，模型与路径逻辑不拆散。
+
+Consequences:
+- `gate` 的 size 会显示 `allowed up to 6x by ADR-010: <reason>`，放宽是可见的。
+- 上限是 6x，不是无限：再涨到 554 行以上仍然 FAIL，逼着后续改动想清楚该不该进这个单元。
+- 不拆成两个 crate（`config-rs` + `telemetry-settings`）的理由是让模型的测试留在 `gate` 的
+  tests 基线内；拆开会让一个源文件横跨两处，且模型失去回归保护。
+
+## ADR-011: 模型拆成独立 crate；size 决策文件在 junction 下不可用（supersedes ADR-010）
+
+Status: accepted (2026-12-10)
+
+Context: ADR-010 的 `[[size]]` 放宽写进 `rust/obligations-decisions.toml` 后，`gate` 拒绝读取：
+``rust/obligations-decisions.toml is not opened: a link that leaves the repository``。原因是 ADR-002
+的 junction：`<原repo>/rust` 指向 `E:\projects\ngy-rust-agent`，工具把该路径解析成仓库外，遂拒绝。
+同一个不可读状态还把 `coverage` 从 pass 拖成 FAIL（"the waived obligations could not be read"）。
+换 cwd 从目标仓库一侧跑 `gate config-rs` 结果相同——这不是路径写法问题，是 junction 本身。
+用户已批准放宽，但**机制上无法生效**。
+
+Decision: 放弃放宽，改为结构上合规：
+- `TelemetryConfig`（ADR-008 的手工移植模型）搬到 `rust/crates/telemetry-config`，依赖 `config-rs`；
+- `config-rs` 只留 `repository_root` / `default_jsonl_path` / `resolve_jsonl_path` 与 pathlib 实现；
+- `rust/obligations-decisions.toml` 删除，不留一个工具读不了的文件。
+
+Consequences:
+- `size` 变成 203 行 / 84 行 = 2.4x，不再需要任何签字；代价是原文件横跨两个 crate
+  （`config-rs` 的路径逻辑 + `telemetry-config` 的设置模型），依赖方向单向：模型 → 路径。
+- 模型不再受 `gate` 的 tests 基线保护，但它在自家 crate 的 `cargo test` 里，9 个测试全部转写自
+  `test/telemetry/config_test.py`。
+- **ADDR-002 的 junction 有一个新发现的副作用**：任何放在 `<repo>/rust/` 下、由工具按仓库根定位的
+  文件（`obligations-decisions.toml`、以及将来可能的 `obligations waive`）都读不到。若以后确实需要
+  这类决策文件，只能把 `rust/` 换成真实目录（会让产物物理落在原仓库），或换一个不带 junction 的
+  组织方式。这条限制现在写进 MAP 的「已知限制」。
+
+## ADR-012: `agent/telemetry/` 的 opentelemetry 适配层整体不移植（用户决定，2026-12-10）
+
+Status: accepted
+
+Context: `exporters.py`（70）与 `spans.py`（256）的函数边界全是 opentelemetry 的 Python SDK 对象
+（`ReadableSpan`、`Span`、`Context`、`Token`、context manager）。实测两条录制路径都拿不到行为证据：
+
+- fuzz 生成：9 个用例 100% `AttributeError`，覆盖 36%，`span_to_record` 的核心行（24-38）一次没跑到；
+- `record --from-tests`（跑项目自带的 `exporters_test.py`，5 passed）：抓到 8 次真实 span 调用，
+  但参数过一遍 JSON 桥后变回 dict，原函数收到 dict，**8/8 同样 `AttributeError`，`ok` 全为 null**。
+
+根因是桥的能力边界：`ReadableSpan` 是任意类实例，`$object` 标记只能还原成 `dict`。
+`spans.py` 更彻底——12 个函数里 10 个的参数或返回值是 `Span` / `Context` / `Token` / context manager，
+剩下两个（`is_tracing_active`、`current_trace_ids`）的返回值只取决于进程里有没有 tracer。
+
+Decision: **不做这个子系统。** 删除 `exporters.py` / `spans.py` / `setup.py` / `attributes.py` /
+`config.py` / `__init__.py` 对应的全部移植产物；Rust 侧不引入任何 tracing 依赖。
+唯一保留的是 `usage.py`（`extract_token_usage`）——它物理上在 `agent/telemetry/`，语义上是业务函数，
+被 `agent/agent_loop/workflow.py:29,121` 与 `agent/usage.py:25,54,108` 直接使用。
+
+理由不是「难」，是「移植出来没有使用者」：这 700 行的存在意义是给 Python 补一层 opentelemetry 适配，
+而 Rust 的 `tracing` 是原生能力。逐函数复刻 `Span`/`Context`/`Token` 的 Python SDK 语义，除了换来
+一个绿色的 `diff`，产出物不会被任何代码调用。
+
+Consequences:
+- 撤销三个已完成的单元：`attributes-rs`（当时 321/321 diff）、`config-rs` + `crates/telemetry-config`
+  （当时 85/104 精确 + 19 条 known-diffs）。`crates/pycompat` 保留：它不依赖 telemetry，后续核心块
+  （41k 行）大量需要 Python 的 `str()`/`repr()`/float repr 语义。`usage-rs` 保留，gate 20/20 仍成立。
+- **事件流契约不变**：`EventEmitter._payload` 的 `payload.update(current_trace_ids())` 在 tracing
+  关闭时（`TelemetryConfig` 默认 `enabled=False`）合并的是 `{}`，事件 data 里本来就没有 `trace_id`
+  键。删掉这条路径不改变任何事件 JSON 的结构。
+- 移植调用点时的处理：`agent/agent_loop/tool_step.py:31,127` 的 `tool_span` / `set_error_status`、
+  `agent/agent_loop/events.py:17,94` 的 trace 合并、`workflow.py` 的 span 上下文，**一律删除**，
+  不留空壳。它们是 best-effort 可观测性，不影响业务结果。
+- 可观测性降级为日志。若 GUI 阶段确实需要 trace 面板，另立决策用 `tracing` 从零设计，不复用本 ADR
+  之前的移植产物。
+- ADR-007、ADR-009、ADR-011 只作用在这几个被撤销的单元上，随本 ADR 失效（保留记录，不再有代码依赖）。
+  ADR-008 的 `js_only` 处理规则本身仍然有效，将来其它单元的类还会用到。
+
+## ADR-013: G0 不建 Cargo workspace；工具链升到 1.100.1（用户批准，2026-12-10）
+
+Status: accepted
+
+Context: G0 要落地 GUI 壳，两个前提都需要决定。
+
+1. **workspace 与否**。G0 之后仓库里同时存在三类 crate：GUI 二进制（根 package）、移植单元的
+   record/diff crate（`usage-rs`）、共享库（`crates/pycompat`）。把它们放进一个 workspace 会让它们
+   共享同一份 `Cargo.lock`，而 `gate` 的 `lockfile` 项是按 crate 目录检查「`Cargo.lock` 与
+   `Cargo.toml` 一致」。一个共享 lock 会让每个移植单元的检查对象变成整个仓库的依赖图。
+2. **工具链版本**。`gpui-kit 0.13.0` 的 `gpui-pre-macros 0.3.16` 用了 `str::trim_prefix`
+   （tracking issue 142312，2026-09-17 合入稳定），本机 rustc 1.97.0 直接 `error[E0658]`。
+   换成 `gpui-fast` 后端绕不过：`gpui-component` 自己会拉 `gpui-pre-macros`。
+
+Decision:
+- **不建 workspace。** 根 package `ngy-rust-agent` 就是 GUI 二进制；`usage-rs`、`crates/pycompat`
+  保持各自独立的 crate 与各自的 `Cargo.lock`。等核心块（41k 行）拆成多 crate、确实需要统一依赖
+  版本时再回来评估。
+- **升级全局 stable 到 1.100.1**（用户已批准「直接升级全局 stable」）。不设 `rust-toolchain.toml`：
+  GUI 与移植单元都跑同一份 stable，固定版本号只会让以后升级多一步。
+
+Consequences:
+- 每个移植单元的 `gate` 保持现状：各自的 lock、各自的 size 基线，互不牵连。代价是没有统一的
+  依赖版本约束，`gpui-kit` 与移植 crate 可能各自解析出不同的间接依赖版本——目前两者不共享依赖，
+  无实际影响。
+- **环境已变**：本机 rustc/cargo/rustup 现在是 1.100.1 / 1.100.1 / 1.29.3。用户其它项目也在这份
+  工具链上编译，跨了 1.97 → 1.100 三个版本。
+- 安装 gpui-kit 的 60 个缺失包时走的是 `rsproxy.cn` 镜像（crates.io 直连约 15 KB/s）。仓库里
+  **不写** `.cargo/config.toml`，镜像只在命令行或环境变量里用，避免把镜像偏好固化进项目。
+- **验证结论**：gpui-kit 0.13 + GPUI 全套在 Windows/MSVC 上编译通过（3 分 07 秒，809 个包），
+  窗口能开（`gpui_kit::init` + `open_window` 均无 panic）。GUI 方案的技术风险解除。
+
+## ADR-014: `dao/` 层用 fixture 比对验证，不走 record/diff
+
+Status: accepted (2026-12-11)
+
+Context:
+`dao/sessions.py` 的导出全是 pydantic 模型（`SessionEntity`、`SessionCreate`、`WorkspaceEntity`…）
+加一个 mixin 类 `_SessionMixin`。`rust-anything bridge` 判定：
+
+```
+every export of `dao/sessions.py` must stay in Python: SessionEntity (class: inherits from
+BaseModel, Entity, ...), SessionCreate (...), ... 
+```
+
+即使 `--force` 越过 `Uses dynamic code`（`update_session` 里 `f"UPDATE sessions SET {…}"` 拼 SQL），
+也没有任何函数级边界可供录制：mixin 的方法全部需要一个已构造的实例，而实例持有
+`sqlite3.Connection` 与 `threading.Lock`，JSON 桥还原不出这两者。
+
+Decision:
+`dao` 层不用 `record/diff/gate`，改用**操作结果比对**：
+
+1. `rust/dao-rs/fixtures/dump_overview.py` 用**原 `_SqliteTaskStore`**（不是重写的等价物）在
+   `monitor_tasks.db` 的**副本**上跑真实查询，把结果按字段 dump 到 `fixtures/overview.json`。
+   用副本是因为构造函数会跑 `_init_schema()` 迁移，生产库归 Python 服务所有。
+2. `dao-rs` 的测试把自身查询序列化成 JSON，与 fixture 整体 `assert_eq`：
+   `sessions`、`workspaces`、`tasks_all`，以及**按 session 分组**的 17 组 `tasks_by_session`。
+3. 数据库路径由 `CARGO_MANIFEST_DIR/../../ngy-py-agent/monitor_tasks.db` 推出，`NGY_DB` 可覆盖；
+   库不存在时测试跳过而不是失败（别的 checkout 没有数据文件）。
+
+Consequences:
+- 证据强度**高于**函数级录制：比的是完整结果集（17 sessions / 4 workspaces / 68 tasks 逐字段），
+  而不是抽样的若干次调用。代价是它不在 `gate` 的 `behavior` 通道里，`MAP` 里标 `fixtures`。
+- fixture 与实现的输入是**同一个数据文件**，所以「两边跑的是同一份数据」这件事由构造保证，
+  不是靠约定。
+- 时间戳保持 `String`（数据库原文），不经 chrono 往返。理由：源侧把 TEXT 解析成 `datetime`
+  再序列化，只把空格分隔符规范化成 `T`；用字符串就不可能和数据库对某个它无需解释的值产生分歧。
+  代价是 GUI 侧要自己截取日期（`date_of`）。
+- 新增查询时先跑 `dump_overview.py` 重新生成 fixture，再写 Rust，再 `cargo test`。fixture 是
+  快照，不是手写期望值。
+
+## ADR-015: 概览页的五个计数，四个查库、一个查代码目录
+
+Status: accepted (2026-12-11)
+
+Context:
+`web-admin/src/pages/OverviewPage.jsx` 的五个 KPI 磁贴与「运行环境」三项不是同一类事实：
+
+| 页面上的数字 | 原实现 | 来源性质 |
+|---|---|---|
+| 会话 | `sessions.length` ← `GET /api/sessions` | 库 |
+| 智能体 | `agents.length` ← `GET /api/agents` → `list_agents()` | 库 |
+| 工具 | `tools.length` ← `GET /api/tools` → `ToolRegistry().describe_tools()` | **代码** |
+| 模型 | `models.length` ← `GET /api/models` → `list_models()` | 库 |
+| 提供商 | `providers.length` ← `GET /api/providers` → `list_providers()` | 库 |
+| 服务状态 | `GET /api/healthz` 的字面量 `ok` | 进程 |
+| MCP 服务 | `mcpServers.length` ← `GET /api/mcp-servers` | 库 |
+
+工具那条没有表可查：`agent/tools/catalog.py` 的 `_BUILDERS` 是一串 `build_spec` 函数，
+注册表在内存里，数量只在代码中存在。
+
+Decision:
+- 三个库表查询照抄 `dao/llm.py`、`dao/mcp.py`、`dao/agents.py` 的 SQL（含 `model_count` 子查询、
+  `LEFT JOIN` 与 `or ""` 回退），与 `list_agents` / `list_providers` / `list_models` / `list_servers`
+  逐字段对齐，由 ADR-014 的 fixture 流程验证。
+- 工具数量由 `dao-rs::catalog::TOOL_NAMES` 承载：32 个名字按注册顺序写死，`tool_count()` 返回
+  `len()`。fixture 里 `tool_names` 由真实 `ToolRegistry().describe_tools()` dump，测试比对整个
+  名字数组——Python 侧加一个工具，这个测试就红。不用裸常量，是为了让「漂移」有地方暴露。
+- 服务状态不移植 `/api/healthz`：GUI 没有可失败的套接字。等价物是「存储打开并回答了查询」，
+  即页面加载本身；加载失败时状态为「不可用」，与前端 `catch → unavailable` 同一语义。
+- `api_key` 不进 Rust 结构体，也不进 fixture。页面只显示计数，fixture 是仓库里的文件，
+  把凭据复制进去没有任何收益。
+
+Consequences:
+- `delta`：`dao-rs` 结构与 Python 实体的差异只有两处，都是**故意**的：
+  `Provider.api_key` 缺席；`Agent.skill_names` / `mcp_servers` 收窄成 `Vec<String>` /
+  `Vec<Value>`（pydantic 本来就只接受这两种形状，别的形状会直接拒绝该行，无行为可对）。
+- 概览页高度超过 1280×800 窗口，内容放进 `ScrollHandle` 跟踪的滚动容器，标题固定。
+- 加载失败从「整页替换成错误」改成「错误横幅 + 空数据页面」：前端在请求失败时仍然是渲染概览
+  （计数为 0、状态 unavailable），换页那套会让「服务状态」这一项永远没有机会显示。
+- 工具页（`routes/tool_api.py`）要的是参数 schema、权限门、实现文件，那时候 `TOOL_NAMES` 应该
+  变成对注册表移植物的查询，这个常量随之删除。
+
+## ADR-016: 事件日志的 fixture 只导出元数据
+
+Status: accepted (2026-12-11)
+
+Context:
+任务控制台要读 `get_events(task_id)`（`dao/tasks.py`）。生产库里 7,681 条事件的 `data` 列合计
+**154 MB**（整段工具结果、整段模型回复都塞在里面），而时间线一行只需要
+`timestamp` / `category` / `title` / `source`。
+
+Decision:
+- `dump_overview.py` 额外产出 `fixtures/events.json`：每个有事件的 task 一组元数据行
+  （`event_id`、`task_id`、`timestamp`、`category`、`title`、`source`、`collapsed`），
+  **不含 `data`**。2.3 MB，可比对 68 个 task、7,681 行。
+- `dao-rs` 的 `EventMeta` 同样不含 payload；`list_events(task_id)` 只选元数据列。
+  展开某条事件的详情时，按需读那一条的 `data`（还没做）。
+
+Consequences:
+- 证据覆盖的是「哪一轮记了哪些事件、什么顺序、什么类别」，不覆盖 payload 内容。
+  payload 是 `json.dumps` 的原文，Rust 侧将来按需读取时用 `serde_json` 解析，
+  不需要再有一份 154 MB 的 fixture。
+- `events.json` 独立于 `overview.json`：概览那五个查询的结果集保持可读，事件行不淹没它们。
+- 控制台一次渲染一个 task 的全部事件行（最大 1,764 行），没有虚拟化。窗口内滚动正常，
+  但打开最大那条会有一瞬的布局开销；如果手感差，再换成 `uniform_list`。
+
+## ADR-017: 侧栏照抄原信息架构，数据已就绪的页面先只读
+
+Status: accepted (2026-12-11)
+
+Context:
+GUI 侧栏先前只有四个平级入口（概览 / 任务 / 调度 / 代码模式），而原程序的
+`web-admin/src/components/shell/navigation.js` 是 **4 组 14 项**：
+
+| 组 | 项 |
+|---|---|
+| 工作台 | 概览、任务台、定时任务、工作区 |
+| 构建 | 智能体、工具、技能、记忆、MCP 服务 |
+| 模型服务 | 模型、提供商 |
+| 系统 | 全局配置、白名单、黑名单 |
+
+代码模式**不在**侧栏：它由工作区菜单打开（`OFF_NAV_LOCATIONS`），只有工作区页做出来之后才有入口。
+
+同时 `dao-rs` 已经持有 agents / workspaces / mcp_servers / models / providers 五类实体
+（ADR-014、ADR-015 的 fixtures 已逐字段对齐），把它们停在「待接线」没有道理。
+
+Decision:
+- 侧栏用 `SidebarGroup` × 4 渲染原 IA，label 直接取 `zh-CN.json` 的值（任务台、定时任务、
+  全局配置、白名单、黑名单……），不另起中文名。代码模式从页面枚举中删除，等有入口时再加。
+- 工作区、智能体、MCP、模型、提供商五页立刻接线，**只读**：与原来的 Manager 同列，
+  去掉「操作」列。写操作要事务、审计、并发校验，一次改一行数据的事不该顺手做。
+- 列口径照抄原实现，不重新设计：
+  `agent.is_builtin → "名称 · 内置"`；`tool_names == null → "全部工具"`（NULL 是全部工具，不是无工具）；
+  布尔一律 `是/否`；token 上下限按 `formatTokenCount`（整数千或整数 1024 才折成 K，0 显示 `-`）；
+  `rpm_limit == 0 → "不限"`；空字符串列显示 `-`。
+- 未接线的七页显示「尚未接入」+ 它将来要读的路由（`Page::source()`），
+  让缺口是工作项而不是空白面板。
+
+Consequences:
+- 侧栏一屏放不下，`Sidebar` 自身滚动；表格区域单独滚动（`settings-scroll`），表头随行滚走，
+  不做粘性表头——五行数据的页面不需要。
+- 五个页面共用一个 `table()` 与四个格式化辅助（`join_or_dash` / `count_or_dash` /
+  `dash_if_empty` / `yes_no` / `token_count`），不逐页复制。
+- 工作区行在原页面点击会跳到该工作区的任务台。GUI 暂不接：任务台的会话列表还没有按工作区
+  过滤的能力，先把跳转留给下一步，不做半截导航。
+- 工具页仍待接线：32 个名字在 `dao_rs::TOOL_NAMES`，但页面要的是参数 schema、权限门与实现文件，
+  这些在 `agent/tools/catalog.py` 的 builder 里，不在库里。
+
+## ADR-018: 工作区进入任务台，只过滤、不新建会话
+
+Status: accepted (2026-12-11)
+
+Context:
+原程序里工作区行是任务台入口：`WorkspaceManager` 的 `onOpenTasks` →
+`openWorkspaceConsole(workspaceId)`（`App.jsx`），做三件事：
+
+1. `setActiveMenu("tasks")`、清空搜索；
+2. `setWorkspaceScopeId(workspaceId)`，让会话树只显示该目录下的会话
+   （过滤条件是 `(session.workspace_id || "") === workspaceId`，没有归属的会话匹配不上）；
+3. `ensureWorkspaceSession(workspaceId)`：取该目录 `updated_at` 最新的会话并选中；
+   **一个都没有时新建一个会话**（`createSession("", workspaceId)`），再选中它。
+
+Decision:
+- 前两步照搬：GUI 有 `workspace_scope`，任务台的会话列按它过滤，并默认选中该目录
+  最近活跃的会话。
+- 第三步只做「选中」，**不新建**。只读端口不能写会话表，而「点开一个空目录就在库里
+  留一条会话」不是一个只读视图该做的事。空目录显示「这个工作区还没有会话」。
+- scope 必须可见可撤：会话列顶部有一枚 chip（`工作区：<名> ×`），点击清除；
+  从侧栏点「任务台」也清除。看不见的过滤器等于陷阱。
+- 入口两处：工作区页的表格行、概览页的工作区卡片（原程序两边都接了）。
+
+Consequences:
+- 概览的 `workspace_card` 返回类型从 `impl IntoElement` 改为 `Div`：要挂 `id` 才能点击。
+- 表格拆成 `table_frame` / `table_header` / `table_row`：`table()` 仍是整表，
+  工作区页用同样的 frame 与 header 包自定义的可点击行，不复制列宽逻辑。
+- 数据核对：4 个工作区分别 8 / 1 / 1 / 2 个会话，加上 5 个无归属会话共 17，
+  与概览的会话计数一致；跳转后会话列行数应分别为 8 / 1 / 1 / 2。
+
+## ADR-019: 工具目录由 fixture 生成，不再手写名字
+
+Status: accepted (2026-12-11)
+
+Context:
+ADR-015 把 32 个工具名写成 `catalog::TOOL_NAMES` 常量，只够概览显示一个数字，并约定
+「工具页要参数 schema、权限门、实现文件时，这个常量应该变成对注册表移植物的查询」。
+工具页到了。工具没有表可查：`agent/tools/catalog.py` 的 `_BUILDERS` 是一串 `build_spec`
+函数，规格在代码里。
+
+Decision:
+- `fixtures/dump_tools.py` 跑真注册表，输出 `fixtures/tools.json`（38 KB，32 条）：
+  `name`、`description`（有 zh-CN 翻译用翻译，否则英文原文——与原页面 `localizedText` 同规则）、
+  `permission`、`scopes`、`category`、`has_preview`、`source`、`parameter_count`
+  （`parameters.properties` 的键数）、`agent_ids`（`_agent_uses` 的 join 结果）。
+- `fixtures/gen_catalog.py` 把该 JSON 机械转写为 `src/catalog.rs`：`TOOLS: [ToolSpec; 32]`。
+  **这个文件是生成物**，手改没有意义——测试会把它比回 fixture。`TOOL_NAMES` 删除，
+  `tool_count()` 改为 `TOOLS.len()`。
+- 测试两项：
+  1. `tool_catalog_matches_the_python_registry` 逐条比 8 个字段（含描述全文）；
+  2. `tool_agent_bindings_match_the_python_join` 用 `list_agents()` + `ToolSpec::enabled_by`
+     复算 `agent_ids` 并与 fixture 比。`tool_names == None` 是「全部工具」、`[]` 是「没有工具」，
+     这个测试是唯一能区分两者的地方。
+- 页面按 `CATEGORY_ORDER` 分 8 组（文件读写 / 网络访问 / 命令与进程 / 桌面操作 /
+  计算与代码 / 用户交互 / 任务管理 / 其他），组标题带数量；行 = 名称 + 描述（截 140 字符）、
+  权限门禁、参数数、使用智能体。只有需要确认的权限着色：整列全高亮等于没有高亮。
+
+Consequences:
+- 描述进常量表，`catalog.rs` 371 行；这是「代码目录无法查询」的代价，换来的是一页真数据
+  和两项能变红的测试。
+- fixture 是快照：Python 侧改了描述不会自动反映，要重跑 `dump_tools.py` + `gen_catalog.py`。
+  这与 ADR-014 的其它 fixture 同一机制（人工刷新，测试守两边一致）。
+- 未做：工具详情（完整描述、参数 schema、权限范围、试运行）。列表页不需要它们，
+  详情要做时按需从 `tools.json` 再取字段，而不是把 schema 也塞进常量。
+
+## ADR-020: 记忆页读开关而不是读表，正文展开代替编辑对话框
+
+Status: accepted (2026-12-11)
+
+Context:
+`MemoryManager.jsx` 是这一页里唯一「写」多于「读」的管理页：增删改、批量删、搜索范围、
+配置表单。只读端口（ADR-017）不写库，但页面上有两块数据必须照抄：
+
+| 页面上的东西 | 原实现来源 |
+|---|---|
+| 19 条笔记 | `list_memories()`，**按 name 排序**（不是按更新时间——提示词索引要稳定） |
+| 四个开关 | `settings` 表的 `memory_config` 行，再由 `_load_memory_config()` 解析成 enabled / auto_extract / max_prompt_chars / source |
+| 类型文案 | `TYPE_LABEL_KEYS`，未知类型回落到 `用户偏好` |
+
+开关的关键不在行本身：`_load_memory_config` 里有一次 `or None` 往返，所以**存 0 报 4000**
+（默认值），而存负数被 clamp 成 0 且保持 0。直接读行会看起来正确，却与智能体真正用的提示词
+预算不一致。
+
+Decision:
+- `dao-rs/src/memories.rs`：`Memory` + `list_memories()` + `memory_config()`，
+  后者的 clamp 与 `truthy()`（Python `bool()` 对 null/0/""/[]/{} 为假）逐条复刻。
+- fixture `memories.json`：19 条笔记 + `config`。config **不是**读表得来，而是把
+  `commons.state.monitor_store` 指向副本后调 `routes.admin_api._load_memory_config()`——
+  唯一能证明「存 0 报 4000」这一条被复刻的地方。测试 `memories_match_the_python_store` 两项一起比。
+- 页面：配置面板显示四个事实 + 一句「只读视图，开关由 web 端写入」；表格
+  名称 / 类型 / 描述 / 更新时间。点一行展开正文（含创建时间与来源任务），再点收起。
+  正文是笔记本身，只读视图里「展开」就是原页面「编辑对话框」的等价物。
+- 时间列标题写「更新时间 (UTC)」：库里存的是 `+00:00`，原页面 `toLocaleString()` 会转本地，
+  Rust 侧原样显示。标出单位，比悄悄差八小时好。
+
+Consequences:
+- 未做：搜索（含 5 个搜索范围）、新增/编辑/删除、批量删除、配置写入。19 条一屏可浏览，
+  搜索等写功能一起做才有意义——搜索框是给 200 条用的。
+- 未做：`source_task_id` 到会话的跳转。任务台的会话列按 id 过滤的能力已经有了，
+  加一个入口即可，但同一件事留到任务台侧栏过滤统一处理。
+
+## ADR-021: 定时任务页读四张答案，`next_run_at` 由新 crate 算而不入库
+
+Status: accepted (2026-12-11)
+
+Context:
+`routes/schedule_api.py` 的一个响应里有三样东西不在 `schedules` 表里：
+
+| 页面上的东西 | 原实现来源 |
+|---|---|
+| `running` | `has_active_schedule_run()`：run 行 `status='started'` **且任务** `status IN ('running','waiting')` |
+| `last_run_status` / `last_run_task_id` | `list_schedule_runs(sid, limit=1)`，即最新一条 |
+| `next_run_at` | `next_fire_after(cron, datetime.now())`，`enabled=0` 时直接 `None` |
+
+库里 `schedules` / `schedule_runs` 都是 0 行，所以「照抄现库导出 fixture」等于导出一个空列表——
+空列表能让任何读不到表的实现通过。另外 `next_fire_after` 不是查询而是算法
+（`agent/runtime/scheduling/cron.py`，163 行：五字段解析、Vixie 的「日月任一命中即可」、
+366 天视界、报错文案）。
+
+Decision:
+- `dao-rs/src/schedules.rs`：`Schedule` + `ScheduleRun` + 四个读方法，SQL 与 `dao/scheduled.py`
+  逐句对应（`LEFT JOIN tasks ... AND r.task_id != ''` 的写法、`max(1, limit)`、
+  两条时间序方向不同：列表 DESC、运行中 ASC）。`*` 的 `SELECT *` 也保留，NULL 用 `or ""` 语义补空。
+- `crates/cron-rs`：直接移植 cron.py，包括错误文案（创建表单要显示的就是这些句子）。
+  `chrono::NaiveDateTime`，naive 本地时间；周日=0 与 `(weekday+1)%7` 同值，7 也算周日。
+- fixture `schedules.json` 由 `fixtures/gen_schedules.py` 生成，做法与其它 fixture 不同：
+  它**新开一个库**（真 `_SqliteTaskStore` 建表），用真写方法造 5 条定义 + 4 条运行记录
+  （覆盖空名、暂停、仅一次、pin 了确认方式、已经 fire 过、失败、跳过、任务已删除），
+  再由真读方法读回。行以 `iterdump()` 的 SQL 形式带出，Rust 侧 `execute_batch` 进内存库——
+  查询跑在真表上，而不是跑在手搭的 mock 上。
+- 同一 fixture 里有 84 条 cron 对照（14 个表达式 × 6 个时刻，含闰日与周日夜）与 19 条
+  校验文案对照，测试把 Rust 的答案逐条与 Python 的答案比。
+- 页面：三段（运行中 / 定时任务 / 运行记录）纵向排列而不是原页面的三个 tab。桌面窗口有纵向空间，
+  5 条定义的数据量下，把三分之二藏在 tab 后面等于让「现在在跑什么」多一次点击。
+  选中某条 → 才读它的运行记录（同任务台的日志按需读）。运行记录行、运行中的行可点，
+  跳到任务台并选中那个会话/任务（`onOpenRun` 的等价物）。
+- 时间两头不一致，就分别标出：`下次运行` 由本地 `now()` 算出，是本地时间；
+  `上次运行`/`开始时间` 是库里的 `+00:00` 文本，原样显示并标 `(UTC)`。
+  原页面两处都走 `toLocaleString()`，Rust 侧不做时区换算，标单位比悄悄差八小时好。
+
+Consequences:
+- 未做：新建 / 编辑 / 删除、暂停开关、立即运行（都是写操作，只读端不做）。
+  **（ADR-028/029/030/041 补上了：新建与编辑共用一张表单、暂停与两击删除都已接线；
+  「立即运行」最终没有做按钮——桌面端没有执行器，改为把 `launch_task` 会拒绝的那句话
+  标在卡片上，见 ADR-041。）**
+- 未做：cron 表达式在页面上的错误提示。只读视图里表达式来自库，写入口做的时候才需要
+  `validate_cron` 的文案——它已经在 `cron-rs` 里且被 19 条 fixture 守着。
+- fixture 的库是**每次重新造**的，schedule_id 是随机 uuid：重跑 `gen_schedules.py` 会让整份
+  JSON 变一次，diff 大但语义不变。这是有意换掉的稳定性——它换来的是「这些行由真写方法产生」。
+
+## ADR-022: 技能页读文件系统，fixture 里带的是文件树本身
+
+Status: accepted (2026-12-11)
+
+Context:
+`GET /api/skills`（`routes/agent_api.py`）是这个移植里第一条**数据不在 SQLite** 的读。
+它回答两件事：
+
+| 页面上的东西 | 原实现来源 |
+|---|---|
+| 根文件夹列表 | `resolve_skills_roots()`：库里的 `skills_roots` 行 → `SKILLS_ROOT` 环境变量 → `<ROOT_DIR>/skills` |
+| 技能列表 | `list_skills_in_roots()`：每个根下直接子目录，读 `SKILL.md` 取名与描述 |
+
+两者都能“跑通但错”：
+- 根来自三处，`get_skills_roots` 的三态容易做错（JSON 行坏了仍要落到 legacy 行；`Some([])` 不等于 `None`）。
+- 扫描的规则全是细节：目录按 `name.lower()` **稳定**排序、`.` 开头跳过、
+  `SKILL.md`/`skill.md`/`Skill.md` 依次尝试、frontmatter 的 key 小写化与引号剥离、
+  空值 falsy 回退、**未闭合的 frontmatter 整份丢弃**（于是 description 可能是 `---`）。
+
+Decision:
+- `dao-rs/src/skills.rs`：只做配置那半。`stored_skill_roots()` 返回 `Option<Vec<SkillRoot>>`，
+  `None` 与 `Some([])` 保持不同——前者才读 legacy 行。
+- `crates/skill-rs`：做扫描那半，不依赖 dao-rs（它只需要路径，不需要连接）。
+  复刻 `normalize_roots`（normcase/normpath 去重、默认唯一）、`resolve_roots`（三态顺序）、
+  `list_skills`（排序/跳过/回退）、`split_frontmatter`。默认根的兜底用
+  `database_path().parent()/skills`：Python 的 `ROOT_DIR` 就是库所在的目录。
+- fixture `skills.json` 由 `fixtures/gen_skills.py` 生成，**导出的不是扫描结果，是文件树**：
+  - `live`：本机 4 个真实根的 28 条技能 + 它们的 `SKILL.md` 内容；
+  - `synthetic`：现造一棵树覆盖 live 没碰到的分支（无 SKILL.md、未闭合 frontmatter、
+    引号值、大小写文件名、隐藏目录、根下普通文件、空根、根是文件）；
+  - 路径一律 `<rootN>` 占位，Rust 测试把树重建到临时目录再扫，扫完把前缀换回占位符比对。
+  这样测试是自洽的：不读本机目录，也不用 mock 文件系统。
+- `store_cases` 记录 11 组 settings 行（含**生产库真实那两行**）与真 `get_skills_roots` 的答案；
+  `normalize_cases` 记录 4 组归一化对照。
+- 页面：根面板（路径 / 默认徽标 / 每个根几个技能 / 来源）后按根分节。原页面是一张表 + 搜索 + 三个按钮，
+  只读端去掉按钮与搜索〔搜索已由 ADR-042 补上：分层保留，筛选后空节不画〕；保留分组是因为分组能说出平面列表说不出的事——
+  两个根里各有一个 `eli5`，合并列一条会藏掉另一条；空根也要显示，否则“配置了但在等”与“没配置”一样。
+
+Consequences:
+- 未做：添加/删除技能、根文件夹增删与设默认、导入（本地文件夹 / ZIP / GitHub）、搜索〔搜索已做，见 ADR-042〕。
+  都是写操作或需要文本输入，只读端不做。
+- 未做：`SKILL.md` 正文的展示。原页面也没有——它只有一张表，正文是对话里 `@skill:` 才读。
+- 已知差异：`str.splitlines()` 还按 `\r`、`\x0b\x0c` 等分割，Rust 用 `lines()` 只按 `\n`。
+  一份用裸 `\r` 换行的 SKILL.md 两侧会读出不同行数；这类文件不存在于两个 fixture 树里。
+- 已知差异：排序相等（仅大小写不同）时保持底层目录顺序，`read_dir` 与 `os.scandir` 在 NTFS 上
+  通常同序，但不是契约。
+
+## ADR-023: 白名单与黑名单读两个 JSON 文件，坏条目"丢弃并报告"而不是整份降级
+
+Status: accepted (2026-12-11)
+
+Context:
+两页都是 `routes/admin_api.py` 的只读一半，数据不在 SQLite：
+
+| 页面 | 文件 | 原实现 |
+|---|---|---|
+| 白名单 | `data/permission_rules.json`（`PERMISSION_RULES_CONFIG`） | `PermissionRuleStore.list()` |
+| 黑名单 | `data/tool_denylist.json`（`TOOL_DENYLIST_CONFIG`） | `ToolDenyList.list()` + `.problems` |
+
+两边的失败方向相反，这是源实现有意为之，移植必须一模一样：
+
+- 许可文件坏了 → **空列表**，即"没有记住的许可"，Agent 重新询问。它只会让人多被问一次，
+  不会放行。
+- 黑名单文件坏了 → **空列表 + 一条 problem**。黑名单只能收紧，空等于没有硬拒绝，
+  确认流程仍在，所以同样安全。
+
+真正的工作量在 `parse_rules`：一个黑名单条目 = 工具匹配 + 若干个参数条件（全部满足才拒绝）。
+固定值比较整个值、正则用 `re.search`；非字符串值按 `json.dumps(..., ensure_ascii=False,
+sort_keys=True)` 的形态比较；对象位置又是匹配器语法，所以字典值必须显式写成
+`{"match": "fixed", "value": {...}}`。**半解析的条目整条丢弃**并进 `problems`——
+"半条规则"会拒绝掉用户没写过的调用组合。
+
+库里没有这两张表，`data/` 下的两个文件也不是每次运行都变，所以证据链和前面几页不同：
+fixture 装的是**文件内容**与**payload**，不是行。
+
+Decision:
+- `crates/policy-rs`，两个模块各管一边，都不依赖 `dao-rs`：
+  - `permission`：`resolve_path`（env → `<root>/data/...`）、`load`、`parse`。逐条复刻
+    `tool = str(x or "").strip()`、`target = str(x or "")`（**不裁空白**，目标是弹窗里那个
+    精确字符串）、两者都非空才保留；`json.loads` 失败与读文件失败都返回空。
+  - `deny`：`MatchSpec`（Fixed/Regex）、`ArgumentMatcher`、`DenyRule`、`parse_rules`、
+    `load`。文案逐字：`rules[0].tool: empty fixed value`、`a fixed match needs a value`、
+    `unsupported match kind 'glob'`、`rules[0].args[0]: expected an object with a field name`……
+    `args` 映射形态保留文档顺序（`serde_json` 开 `preserve_order`），数组形态遇到第一个坏条目
+    就整份 `args` 作废——两者都是源的写法。
+- fixture `dao-rs/fixtures/policies.json` 由 `fixtures/gen_policies.py` 生成：
+  - `permission.file_cases` 8 条：真文件内容、裸列表、`rules` 不是列表、无 `rules` 键、
+    坏 JSON、顶层是数字、以及一条把过滤规则全踩一遍的构造（非对象项、缺 tool/target、
+    空白 tool、`0`/`false` 假值、数字 `123`、布尔 `true`、`kind`/`created_at` 非字符串、
+    多余键、`target` 带空白）。
+  - `deny.file_cases` 4 条：真文件、无文件（无 problem）、坏 JSON（`<path>` 占位）、
+    一条好规则 + 一条坏正则。
+  - `deny.parse_cases` 49 条：字面量与匹配器、`null` 不是字面量、`0`/`true`/列表的 JSON 形态、
+    `args` 两种写法、`args` 为 `null` 与类型错误、`id` 缺失/补零/空白、`reason` 裁剪、
+    第二条坏而第一条保留。
+- 页面：白名单按工具分组（原页面用下拉框提供同一件事），目标**逐行**渲染而不是 `nowrap`
+  ——`code_interpreter` 的目标是一段 Python，压成一行就读不出它在批准什么；时间标 `(UTC)`。
+  黑名单把 `problems` 放在最上面：用户以为在生效、实际被忽略的规则比没有规则更糟。
+- 只读端不做写：新增/删除/暂停都要重写文件，属于另一半。
+
+Consequences:
+- 已知差异 1：正则校验用 `fancy-regex`（支持 lookbehind/反向引用，接近 Python `re`），
+  而非 `regex`。错误文案仍是另一套，测试对这类 problem 只比对稳定前缀。
+- 已知差异 2：文件坏 JSON 的 problem 文案同理，只保证 `<path>: ` 前缀与条数。
+- 已知差异 3：读文件本身的 `OSError` 文案（权限不足等）两语言不同，同样只保证前缀；
+  正常路径（文件不存在）两边都是"无 problem"。
+- 未做：过滤/搜索、分页（原页面 10 条一页）、新增、删除、以及 `PERMISSION_RULES_CONFIG`
+  与 `TOOL_DENYLIST_CONFIG` 的界面上编辑（源实现也没有，它只有环境变量）。
+
+## ADR-024: 全局配置页的五个答案都带 `source`，而 `source` 比数值更容易做错
+
+Status: accepted (2026-12-11)
+
+Context:
+`activeMenu === "config"` 是五块面板（`SettingsPanels.jsx`），每块一个 `settings` 行、
+一个 `PUT`、一个 `GET`。只读端不做 `PUT`，留下的问题是：**GET 到底返回什么**。答案是
+「值 + source」，而 source 才是重点：
+
+| 面板 | 值 | source 三态 |
+|---|---|---|
+| 全局最大步数 | clamp(1, 10000) | `database` / `default` |
+| AGENTS.md | `{enabled, max_bytes}`（1024–1048576） | `database` / `default` |
+| 工具确认 | `ask` / `auto_approve` / `deny_all` | `database` / **`env`** |
+| 深度思考翻译 | 模型 id + 名字 | `database` / `default` |
+| 保留设置 | 天数（0 = 全留） | `database` / `default` |
+
+容易做错的地方不在算术，在「这算不算有配置」：
+- `agents_md_config` 坏 JSON → `_get_json_setting` 返回 None → 报 **`default`**，尽管行存在；
+  而 `{}`（合法但空）→ **`database`** + 两个默认值。
+- `max_bytes = 0` 不是「0 字节」，是「这个键没写」→ 回落 32 KB；负数才 clamp 到 1024。
+- `permission_mode` 空白行 → `get_permission_mode` 返回 None → 读 `PERMISSION_MODE` → **`env`**；
+  而一个不认识的模式（`yolo`）→ **`database`** + `ask`。
+- 翻译 id 指向已删除的模型 → **按未配置**（`default`），否则页面会推荐一个用不了的模型。
+
+Decision:
+- `dao-rs/src/settings.rs`：`Store::setting`（`_get_setting`）、`Store::json_setting`
+  （`_get_json_setting`，非对象也算 None），以及五个 `*_config()`。环境变量由调用方传入
+  （`permission_mode_config(env: Option<&str>)`），这样测试能钉住「行优先、变量兜底」，
+  而不依赖跑测试时的 shell。
+- `int()` 的语义单列一个 `py_int`：接受首尾空白、`+` 号、数字之间的单个下划线
+  （`" 1_000 "` = 1000），`_1` / `1_` / `1__0` 不是数字。`str::parse` 会把这些行当损坏，
+  于是同一份数据在两侧显示不同的默认值。
+- `as_int` 复刻 `int(value)` 对 JSON 值的处理：布尔当 1/0、浮点截断、字符串走 `py_int`，
+  数组/对象 → None。
+- fixture `dao-rs/fixtures/gen_settings.py` → `settings.json`：30 个用例，**每个用例一个新库**。
+  原因和 skills 那次不同——这里不是「行缺失 vs 行不可读」的相互影响（虽然也有），而是
+  `_get_*` 的回落只在行缺失时发生，共享库会让上一个用例的行成为下一个用例的输入。
+  模型行用**固定 id** `model-fixture-0001` 直接写进每个库：走 `create_model` 会把行建在
+  另一个文件里（第一版就是这样，四个翻译用例全部读成未配置），而 uuid 会让 fixture 每次重跑都变。
+- 页面：五张卡，每张 = 标题 + 来源徽标 + 值/取值范围 + `settings` 键 + 原面板提示语。
+  没有输入框、没有保存按钮；末尾一行说明写入由 web 端完成。
+  把键印在卡上，是因为五张卡长得一样，只有键能回答「这个 10000 是哪一行」。
+
+Consequences:
+- 未做：五个 `PUT`、AGENTS.md 的开关与字节上限写入、翻译模型下拉（需要模型列表 + 写）、
+  保留设置的「立即清理」（原实现也不在保存时清理，后台每小时扫一次）。
+- 未做：`web_search_config` / `web_fetch_config` 两块面板。它们在原 IA 里属于「工具」页
+  （`ToolsPage.jsx`），不在全局配置里；而且两者都带 api key，只读端显示密钥没有好处。
+- `pending()` 占位页与 `Page::source()` 一并删除：14 页全部接线后 `source()` 恒为 `""`，
+  一个永远返回空串的函数比没有它更误导。`settings_table` 的非五页分支改为 `unreachable!`。
+- 已知差异：`settings.value` 是 `TEXT NOT NULL`，所以源实现里 `str(row["value"])` 对 NULL 的
+  处理在真库上不可达；Rust 侧按非空读，没有复刻那条死路径。
+
+## ADR-025: 联网搜索 / 网页抓取是工具页的两个 tab，密钥只报状态不报内容
+
+Status: accepted (2026-12-11)
+
+Context:
+原 IA 把三样东西放在同一页（`ToolsPage.jsx`）：工具清单 + `WebSearchManager` +
+`WebFetchManager`，侧栏只挂一个「工具」。前一轮只搬了清单（ADR-019），这两块是欠的账。
+
+两块的 GET（`/api/admin/web-search`、`/api/admin/web-fetch`）返回同一套结构：
+`provider` / `api_key` / `base_url` / `source` / `supported`。真正要复刻的不是三个字段，
+而是 `_load_web_search_config` / `_load_web_fetch_config` 的四条规则：
+
+1. **一行拥有三个字段**。行存在时 `provider` / `api_key` / `base_url` 全取自行，
+   `.env` 不得按字段补位——否则页面写着「数据库」的后端，实际用的是 `.env` 里的 key。
+2. **不认识的 id 降级成「无需密钥的默认后端」**（搜索 `duckduckgo`，抓取 `builtin`），
+   而不是让每次调用都报 unknown provider。手改过的库不该把工具整体弄死。
+3. **别名先规范化**：`deepsearch` → `deepseek`，且大小写/空白随意（`" DeepSearch "`）。
+   页面只提供规范 id，所以答案里不能留下表单显示不出来的名字。
+4. **`source` 是「谁定的」**：行存在（哪怕 `{}`、哪怕全空）→ `database`；行缺失/坏 JSON/
+   非对象 JSON → 走环境变量 → `env`。注意 `env` 不等于「环境变量里真有值」，
+   它等于「答案来自 `.env`，而 `.env` 说的就是默认值」。
+
+Decision:
+- `dao-rs/src/settings.rs`：`Store::web_search_config(env)` / `web_fetch_config(env)`，共用
+  `web_backend_config(key, table, default, env)`。环境变量三个一组由调用方传入
+  （`WebEnv { provider, api_key, base_url }`），和 `permission_mode_config(env)` 同一个理由：
+  测试要能同时钉住「行」和「变量」两边。
+- 供应商表 `SEARCH_PROVIDERS`（5 个）/ `FETCH_PROVIDERS`（2 个）连同 `label` 一起落在这里，
+  因为**加载器的白名单和页面的下拉框必须是同一张表**。源实现里它们就是一张 dict
+  （`agent/tools/web_*/providers.py`）；拆成两份字符串迟早会漂。
+  这张表不搜索、不抓取，只是配置：工具本身尚未移植。
+- `field_text` 复刻 `str(x or "")`：Python 的 `or` 是**真值**而非「非 None」——
+  `false` / `0` / `""` / `[]` / `{}` 都变成空串，`123` 变成 `"123"`。只处理 null 的移植会把
+  `0` 印成密钥。唯一没有逐字复刻的是非空数组/对象（Python 渲染成 `[1, 2]`，serde 是 `[1,2]`），
+  它只可能出现在手改的行里，且作为 provider id 一定落到默认值。
+- fixture `dao-rs/fixtures/gen_web_backends.py` → `web_backends.json`：24 个用例，每例一个新库，
+  六个环境变量先全部清空再按用例设置；每例同时记录两侧答案（两个 loader 读不同的键，
+  互不干扰）。另外把两张供应商表（顺序、端点、`needs_key`、默认值）整表抄下来，
+  因为「顺序」就是下拉框的顺序。
+- 页面：`ToolsTab` 三个 tab（工具管理 / 联网搜索 / 网页抓取），文案取 `zh-CN.json` 的
+  `toolManagerTitle` / `menuWebSearch` / `menuWebFetch`。tab 选中态放在 shell 上而不是
+  页面内：页面每次 `notify` 都重建，局部变量会在窗口一变化时把 tab 弹回第一个。
+- **密钥只报状态**：`已配置（N 字符）` / `未配置`。源页面是 `<input type="password">`，
+  桌面窗口没有等价的遮挡，截图会把密钥整条拍下来；而「长度」足以暴露最常见的手误
+  （带换行、连引号一起粘）。其余四项（后端名、后端 id、端点、可选后端）都是原样显示。
+- 端点为空的两种含义分开写：抓取的 `builtin` 是「内置实现，无端点」；其余是
+  「未覆盖（默认地址）」——把两者都写成空白会让人以为配置坏了。
+
+Consequences:
+- 未做：两个 `PUT`（写回 + 立即 `configure`）。只读端不写文件也不写库。
+- 未做：`web_search` / `web_fetch` 工具本身（属于核心块单元 8）。移植时这张表应被工具复用，
+  而不是再抄一遍。
+- 已知差异：非空数组/对象作为 `api_key` 时字符串形式与 Python 不同（见上），
+  已用注释标注，不出现在 fixture 里。
+- 页面顶部说明改成「内置工具目录，以及联网搜索 / 网页抓取的后端设置」，因为这一页不再只是清单。
+
+## ADR-026: 记忆搜索的真理在 JS 里，证据要跑 JS 出
+
+Status: accepted (2026-12-11)
+
+Context:
+记忆页剩下的只读入口是搜索框。它在原实现里不是一个查询：`MemoryManager.jsx` 拿已经加载好的
+数组，用 `shared.jsx::matchesKeyword` 过滤，范围由 `SEARCH_SCOPE_FIELDS` 决定（all / name /
+type / description / body）。也就是说这段逻辑**没有任何 Python 对应物**——以往「Python 装载器
+出 fixture，Rust 逐字段比对」的路子在这里断了。
+
+Decision:
+- 证据用 node 跑原代码：`dao-rs/fixtures/gen_memory_search.mjs` 从两个 `.jsx` 文件里按文本
+  抠出 `matchesKeyword` 函数与 `SEARCH_SCOPE_FIELDS` 对象，`new Function` 求值后对 19 条真实
+  记忆（`memories.json`，中英混排）跑 28 个关键字 × 5 个范围，写出 `memory_search.json`。
+  fixture 里连每个范围读哪几个字段（`scopes[].fields`）都记下来，Rust 侧的 `field_names()`
+  与它逐项比对——范围加在一边而另一边没加，会在测试里失败而不是静默读错列。
+- 关键字集合是照着函数的分支挑的：空串（全中）、纯空白（trim 后为空，也全中）、大小写变体
+  （`rust` / `RUST` / `  Rust  `）、**在正则里有意义但这里是字面量**的 `.` `-` `(` `\`、
+  以及中文与路径前缀。`.` 命中 17 条，正好证明它不是正则。
+- `memory_matches` 复刻 `matchesKeyword`：`trim` + 小写 + 子串 + 任一字段命中。JS 的
+  `toLowerCase` 与 Rust 的 `to_lowercase` 在这批文本上一致，这句话由 fixture 撑着，不是我说的。
+- 输入框用 `gpui_component::input::InputState`，不是自己接 `key_down`：记忆名和正文是中文，
+  自己拼字符会把输入法的组合中态弄丢。状态放在 shell 上（与 `tools_tab` 同一个理由：页面每次
+  `notify` 都重建，局部变量会把文本清掉），`Change` 事件订阅负责触发重绘——订阅句柄必须
+  存字段，drop 掉就等于最后一次按键不生效。
+- 范围选择器是五枚 chip 而不是 `<select>`：桌面窗口有横向余量，当前范围应当一直可见；
+  文案取 `MemoryScope::OPTIONS`，id 只给 fixture 用，页面从不解析 id。
+- 两种空态分开写：「暂无记忆」与「没有匹配「xxx」的记忆」。一个空表和一个没命中的搜索，
+  在页面上是两件事。
+- `source_task_id` 变成可点按钮：记忆行不带 `session_id`，从已加载的 `tasks` 里按 `task_id`
+  反查，不额外查库；查不到（任务被删、字段为空）就退回纯文本，不做死链。按钮显示前 8 个
+  码点 + 省略号（`short_id`，按 `chars()` 截而不是字节，否则中文 id 会 panic）。
+
+Consequences:
+- 未做：新建/编辑/删除/批量删除、以及三个开关的 `PUT`。仍是只读端。
+- 未做：`memory_search` / `memory_save` 两个工具本身（核心块单元 8）。届时若要复用搜索语义，
+  应以 `memory_matches` 为准，而不是另写一套 SQL `LIKE`——两者对空白与大小写的处理不同。
+- 已知差异：`matchesKeyword` 收到非字符串时走 `String(value)`，Rust 侧字段全为 `String`，
+  这条路径不可达，fixture 不覆盖。
+- 验证边界：新增 3 条测试（fixture 140 用例、id 回退、`short_id`），全仓 51 条全绿；把启动页
+  临时改成记忆页跑过一次，窗口正常、无 panic；横向是否溢出改由 `layout_budget` 守（ADR-027），
+  配色、对齐与 chip 间距仍未肉眼确认（G3 的「美观」部分）。
+
+## ADR-027: 布局用算术守，不靠截图
+
+Status: accepted (2026-12-11)
+
+Context:
+G3（界面走查）一直 open。本轮尝试闭环，两条路都堵死：
+1. 虚拟桌面截图要用户先在「请求协助」卡片授权、在系统确认框点「是」、再输一次登录密码，
+   自动化无法代办（`gui_setup_permission` 三次都返回 `requires_setup`）。
+2. 直接对窗口调 `PrintWindow` 需要 `Add-Type` 编译 C#，被本机安全策略硬拦
+   （`Command blocked for security: Add-Type compiles and loads .NET code at runtime`）。
+3. 整屏截图能绕过 2，但会把用户桌面上的其它窗口一并读进模型——为了看自己的应用去拍别人的
+   屏幕，代价不对。
+
+Decision:
+把「看一眼」换成能长期跑的算术：`layout_budget` 测试要求每张表的
+**固定列之和 + 行内边距（`px_4` 两侧）+ 弹性列下限** 不超过内容宽度，
+内容宽度 = 窗口宽 − 侧栏 − 页面 `p` 两侧。今天核过五处：工具表、记忆表、技能表、
+定时运行记录、任务台三栏（240 + 320 + 日志下限 240）。
+同时把散落的字面量提成常量：`WINDOW_SIZE`（main 里开窗与测试共用）、`PAGE_PADDING`
+（`.p(px(PAGE_PADDING))` 真的用它排版，不是只写在注释里）、`SESSION_PANE_WIDTH` /
+`TASK_PANE_WIDTH`。`SIDEBAR_WIDTH = 255` 只能标 `#[cfg(test)]`：`Sidebar` 没有公开的
+宽度设置方法，这个数字是从组件源码里读出来的，不是应用能调的旋钮。
+另加一条 `content_width_is_the_one_the_tables_assume`：窗口、侧栏、padding 任一变动，
+它先失败并指出是哪个常量动了，而不是让某张表悄悄被裁。
+
+Consequences:
+- 能守：横向溢出、弹性列被压成 0、以及「改了列宽忘了同步表头」这类结构错。
+- 守不了：配色、对齐、字重、间距手感、Input 与 chip 的垂直齐平、文字截断是否好看。
+  这些仍然只有真实窗口能回答，G3 的「美观」部分保持 open。
+- 后续若要真截图，需要用户完成一次性系统授权；在那之前不应把「没崩」当作「看着对」。
+
+## ADR-028: 写操作默认关闭，开关在启动时给，写前先备份
+
+Status: accepted (2026-12-11)
+
+Context:
+前七轮都是只读端。写操作要动的是 `ngy-py-agent/monitor_tasks.db`——Python 服务器
+仍在用的**同一个文件**。桌面窗口此时只是「另一个读者」，让它随手写等于把移植期的
+风险从「看错数据」升级成「改坏数据」。但没有写，`schema` 与校验又会一直没被验过。
+
+Decision:
+- **默认只读，写要显式要**：`--write` 参数或 `NGY_ALLOW_WRITE=1`。不给就还是
+  `open_read_only`，窗口里一行「只读模式 · 以 --write 启动（或设置
+  NGY_ALLOW_WRITE=1）才能修改」。
+- **写前必备份**：`Store::backup_to` 用 `VACUUM INTO`（不是 `copy`）写到
+  `<db 同目录>/backups/<stem>-YYYYMMDD-HHMMSS-mmm.db`。走 SQLite 是为了把未 checkpoint
+  的 WAL 一起带上，也避免拷到半页。备份失败 **退成只读** 而不是退出窗口——丢一个
+  查看器比丢数据更糟，这句写在 `open_store` 的注释里。
+- **校验照抄路由**：`routes/schedule_api.py` 的 `_checked_prompt` / `_checked_cron` /
+  `_checked_agent` / `_checked_model` / `_checked_workspace` / `_checked_permission_mode`
+  与 `_default_name` 移到 `dao-rs/src/schedules.rs`，顺序也照抄：prompt → name → cron →
+  agent → model → workspace → permission。错误文案逐字（英文），`Display` 直接输出该句；
+  窗口不翻译也不改写，因为「同一句拒绝」是两侧可比的前提。
+- **三态补丁**：`Patch<T> { Unset, Null, Value }` 对应 Python 的 `UNSET` 标记。`null` 对
+  `model_id` / `workspace_id` 是「解除绑定」，对 `cron` / `prompt` / `enabled` 是错误，
+  对 `recurring` 是「不变」——三种语义各不相同，一个 `Option` 表达不了。
+- **证据是真路由**：`dao-rs/fixtures/gen_schedule_write.py` 把 `state.monitor_store`
+  指到临时库，直接 `asyncio.run` 跑 `create_schedule` / `update_schedule` /
+  `delete_schedule`，记录真实的 `HTTPException` 或真实落库的行。47 个用例覆盖：
+  cron 空白折叠与四字段/越界、prompt 的 8000 字符**边界（8000 过、8001 拒）**与
+  trim、name 派生（40 字符）、agent 空/None/未知、model/workspace 空转 None、
+  permission_mode 的大小写/连字符/未知、update 的暂停/启用/`null` 语义、
+  delete 的二次 404 与 `rows_left=0`。pydantic 的 `min_length=1` 在路由之前，
+  `prompt=""` 那条**到不了** `_checked_prompt`，因此 fixture 用 `"   "` 覆盖空判断。
+- **窗口只收集字符串**：四个字段（提示词多行 `TextareaState`，cron / 智能体 / 名称单行
+  `InputState`），提交时交给 `check_schedule_create`，成功才 `create_schedule`；
+  失败原样显示路由那句。表单关闭但保留上一次文本——重开带着上次草稿比空表单有用，
+  面板收起本身就是「已存」的信号。
+- **删除要点两次**：第一次只 `confirm_delete = Some(id)`，按钮变成「确认删除」；点另一行
+  的删除会改指那一行，不会误删第一行。运行记录随定义一起删，任务本身留下。
+- **启停一个按钮**：`UPDATE ... SET enabled = ?`，与 `PUT {"enabled": false}` 同一列。
+  写成功后只重读三件事（定义、运行中、每条的最近一次运行），不重跑 `load_overview`
+  ——否则技能目录读失败会连带让一次定时任务编辑报错。
+- **时间戳与 id**：`uuid::Uuid::new_v4()`、`Utc::now().to_rfc3339_opts(Micros, false)`，
+  与 Python `uuid4()` / `datetime.now(UTC).isoformat()` 同形，混写一个库也读得回来。
+
+Consequences:
+- 未做：编辑已有任务（PUT 的其余字段，校验已在 `check_schedule_update` 里并测过，
+  只是没有表单）；「立即运行」（要创建 session + task 并启动执行，属运行时，尚无）；
+  新建表单没有 model / workspace / permission_mode / recurring 四个字段（都取默认）。
+- 未做：写模式下其它页面的写（技能根、黑白名单、配置 PUT）。
+- 验证边界：写链路在本机只验到「备份生成、窗口在写模式下打开并渲染表单不 panic」
+  （用 `NGY_DB` 指副本库跑过两次，其中一次把表单默认打开）。**没有点击走查**，
+  也没有在真实生产库上执行过任何写。数据层由 47 个真路由用例 + 5 条结构测试守着。
+- 已知差异：`VACUUM INTO` 会重写整库，167 MB 的库备份要几百毫秒，启动时有一次可感知的
+  停顿；这是有意的，宁可慢一次也不写没有副本的库。
+
+## ADR-029: 新建与编辑是同一张表单，发出去的只有四个字段
+
+Status: accepted (2026-12-11)
+
+Context:
+上一轮把写链路打通，但只做了创建。`check_schedule_update` 与 18 个 update 用例早就
+就位（ADR-028），缺的只是页面一层：没有表单把 `SchedulePatch` 交给它。
+
+做之前要先回答一个问题：编辑表单要不要显示 `enabled` / `recurring` /
+`permission_mode` / `model_id` / `workspace_id`？它们都是 `Schedule` 的字段，也都
+可以改。
+
+Decision:
+- **一张表单，三种状态**。`schedule_editing: Option<String>` 挂在 shell 上：
+  `None` 是新建，`Some(id)` 是编辑。字段、布局、提交函数完全共用，只有两处分叉：
+  预填值，以及 `check_schedule_create` / `check_schedule_update` 二选一。
+  顶栏按钮三种文案（新建定时任务 / 收起新建 / 收起编辑），标题「编辑：<名字>」，
+  提交按钮「创建」/「保存」——这三处由 `schedule_button_label` 与一个 `match` 决定，
+  不写在两处 `if` 里。
+- **表单没有的字段发 `Unset`，不是 `Null`**。这是本轮唯一真正需要判断的地方。
+  `Patch<T>` 的三态不是三种写法而是三种指令：`Null` 对 `model_id` / `workspace_id`
+  是「解除绑定」，对 `enabled` / `cron` / `prompt` 是错误，对 `recurring` 是「不变」。
+  表单没有这五个控件，所以正确的话是「我没碰它」= `Unset`。把缺省映射成 `null`
+  （网页表单的常见写法）会让用户**改一次 cron 就解除该任务的模型绑定**，而且看不出来。
+  为此把 patch 构造抽成 `schedule_form_patch(name, cron, prompt, agent_id)`，
+  五个字段显式写 `Unset`，并加测试钉住「只有四个是 `Value`」。
+- **预填值来自已加载的行，不新读库**。理由是 checker 要什么：`check_schedule_update`
+  需要 `current.prompt`（空名从它派生）与 `current.agent`（字段重复时保持），
+  页面上那份 `data.schedules` 正好是这两样。顺带的好处是 `hand-edited cron` 能原样
+  显示出来——已经通过表单写过的 cron 都是折叠过的，只有手改的才不是，而那正是
+  唯一值得被看见的情况。
+- **填写输入框需要 window**：`InputState::set_value` 签名带 `&mut Window`（文本系统在
+  那里），所以 `open_schedule_editor` / `reset_schedule_form` 收 `&mut Window`，调用方
+  用 `WeakEntity::update_in`。这不是风格选择，是 `update` 的闭包拿不到 window。
+- **「编辑」按钮在卡片上，只在写模式出现**，与「暂停」「删除」同一行。点它会连带触发
+  卡片的 `on_click`（冒泡），于是那一行同时被选中——无害，而且正是想要的。
+- **不做脏检查**：编辑中点另一行的「编辑」，草稿被直接覆盖。留一份提示「是否放弃修改」
+  要多一层状态机，而这是本地窗口的单人操作，不是协同编辑器。
+
+Consequences:
+- 未做：`enabled` / `recurring` / `permission_mode` / `model_id` / `workspace_id` 的
+  表单控件。它们的数据通路（`Patch::Value(Some(..))` / `Null`）已测过，缺的只是控件。
+  这也是「改一个任务用哪个模型」目前只能在网页端做的原因。
+- 未做：「立即运行」（要建 session + task 并真正启动执行，属运行时）。
+- 未做：其它页面的写（技能根、黑白名单、五个配置 `PUT`）。
+- 验证边界：**上一轮那句「打开即编辑第一条跑过一次」是空跑**——`monitor_tasks.db` 的
+  `schedules` 是 0 行（ADR-021 就记过），`first()` 返回 `None`，表单根本没打开，所以
+  那次「无 panic」什么也没证明。ADR-030 用带数据的库补做了真实验证。目前仍**没有点击
+  走查**，「点编辑按钮后画面变成什么样」未肉眼确认（G3 的一部分）。
+- 数据层没有新增证据：`check_schedule_update` 的 18 个用例在上一轮就由真路由产出，
+  本轮只是让页面能调到它。
+
+## ADR-030: 表单补齐五个字段，`Value(None)` 才是"解除绑定"
+
+Status: accepted (2026-12-11)
+
+Context:
+ADR-029 让编辑能调通，但表单只有四个文本框，`model_id` / `workspace_id` /
+`permission_mode` / `recurring` 一律发 `Unset`。后果是「给某个定时任务指定模型或工作区」
+这件事在桌面端做不了——而这恰好是移植后最明显的功能缺口：网页端能做，桌面端不能。
+
+补控件带出一个语义问题。ADR-029 的 `Unset` 是对的，因为**表单没有那个控件**，「我没碰它」
+只能这么表达。一旦控件出现，`Unset` 就变成了「我看了但不说」，而 `Value(None)` 才是
+「让它回到默认」——两者在界面上一模一样，写进库里一个不动、一个清空。
+
+Decision:
+- **四个控件**：模型（跟随默认 + 5 个模型）、工作区（不指定 + 4 个工作区）、权限模式
+  （跟随全局 / 询问 / 自动批准 / 全部拒绝）、重复（周期 / 仅一次）。`enabled` 仍然不进表单，
+  它是卡片上的暂停按钮——同一个字段有两个入口，会让人不知道该信哪个。
+- **全发 `Value`，只有 `enabled` 留 `Unset`**。`schedule_form_patch` 的签名从 4 个参数扩到 8 个，
+  `enabled` 用注释说明它为什么是唯一的例外（`Null` 在那一列是错误，不是空操作）。
+  空白权限模式发 `Value("")` 而不是 `None`：列里存的就是空串，"跟随全局" 是它的意思。
+- **下拉用 chip 行，不用 `<select>`**：与记忆页范围选择器同一套。桌面窗口横向有余量，
+  当前选中项不必点开才看得见。四行由一个 `schedule_choice_row` 画，`ScheduleChoice` 枚举
+  只决定点击写到哪个字段；`Recurring` 借用字面量 `"period"` 表达 bool，映射写在点击处理里，
+  chip 本身不关心自己是哪一种。
+- **模型/工作区没有名字时显示 id**：无名行是手改出来的，空 chip 等于不可点。
+- **悬空 id 保持悬空**：任务指向的模型被删了，chip 一个都不选中，此时保存会拿到路由的
+  `Unknown model: ...`。这是源实现的行为，不额外兜底——但页面上「跟随默认」就在旁边，
+  点一下就能解掉，比悄悄改成默认更诚实。
+
+Consequences:
+- 未做：`enabled` 的表单控件（理由见上）；「立即运行」；其它页面的写。
+- **证据补齐了一次**：ADR-029 的启动验证是空跑（库里 0 行），这轮用一个带 5 条任务的库跑
+  了真流程——打开「月度账单」的编辑器，改三个选择（模型→跟随默认、权限→全部拒绝、
+  重复→周期），不碰工作区，保存后直接查库：`model_id` 变 NULL、`workspace_id` 仍是原值、
+  `permission_mode` 变 `deny_all`、`recurring` 变 1、`enabled` 未动、`updated_at` 变了。
+  这条探针证明了 chip → patch → SQL 整条链路，随后已删除。
+- 造这个库踩了两个坑，都记在日志里：Windows 版 Python 把 `/tmp` 解析成 `C:/tmp`（要用
+  `cygpath -w`），以及生产库的 `schedules.permission_mode` 是 `ALTER TABLE` 加的、排在最后，
+  按位置复制会把 `permission_mode` 写进 `enabled`——所以 fixture 是**按列名**灌进去的。
+- 仍未做点击走查：chip 的选中色、四行的横向排布、长模型名会不会挤掉相邻 chip，都还没肉眼看过。
+
+## ADR-031: 配置页五个 `PUT`，把"能不能存"与"存成什么"分开
+
+Status: accepted (2026-12-11)
+
+Context:
+ADR-024 把配置页做成只读，理由写得很直白：五个 `PUT` 都还没移植。于是"改一个全局
+设置"这件事在桌面端做不了，而这五项恰好是最常被改的——步数上限、翻译模型、AGENTS.md
+的字节上限、工具确认模式、任务保留天数。网页端的五个面板全都有保存按钮。
+
+写这一半带出三个问题，都不是"照抄 SQL"能解决的：
+
+1. **拒绝发生在三层**。`commons/schemas/config.py` 先挡掉越界（422，路由根本看不到），
+   路由再挡掉"类型对但值没意义"（400，`Unknown permission mode` / `Model not found`），
+   最后才是 SQLite。移植时如果只写 setter，前两层就整层丢失——而它们恰好是网页端
+   **唯一**告诉用户"你输入错了"的地方。
+2. **响应不等于写入的值**。源路由写库后改 `commons.state`，响应读 state；桌面端没有
+   live state 可改（每次页面重读库），所以写后必须重读一次装载器，否则响应的
+   `source`、被删模型的降级、权限模式的拼写都会和库不一致。
+3. **桌面输入是文本，网页输入是 number**。`"7"`、`"+"`、`"3.5"`、`"1_000"` 这些字符串
+   在浏览器里已经被 `type="number"` 筛过一遍，`TestClient` 里则由 pydantic 的 lax 模式
+   解码。桌面端得在某个地方做同样的解码，而它不属于 SQL。
+
+Decision:
+- **写逻辑放 `dao-rs/src/settings.rs`**，五个方法：`set_retention_days` / `set_max_steps` /
+  `set_agents_md` / `set_permission_mode` / `set_translation_model`。每个方法**写完立刻重读**
+  自己的装载器并把它作为返回值——响应就是"下一个任务会看到的答案"，不是"我刚写的字符串"。
+- **`ConfigWriteError { Invalid, Rejected, Store }`**，`status()` 给 422 / 400 / 500。
+  这是把源实现的三层保留在类型里：`Invalid` 是 schema 的边界，`Rejected` 是路由的句子，
+  `Store` 是 SQLite。界面据此决定要不要把消息原样贴出来。
+- **422 的文案不复刻**。pydantic 的 `"Input should be greater than or equal to 1"` 是框架
+  英文，页面本来就该说中文；fixture 因此对 422 只记录状态码与 `msg`（证明"被拒"），
+  而 **400 的句子逐字比对**（`Unknown permission mode 'ASK'.`、`Model 'nope' not found.`），
+  因为那是有人为读者写的。这是 ADR-014「能逐字复刻的复刻」在本轮的具体边界。
+- **不 clamp**。源路由在 pydantic 之后还有 `_clamp_max_steps` / `_clamp_agents_md_bytes`，
+  但只有越界值能走到那里，而越界值已被 schema 拒绝——那两个 clamp 是**不可达代码**。
+  桌面端只有一个入口，校验即边界；在这里 clamp 会把一个 50000 的笔误变成"存了 10000"，
+  比拒绝更糟。测试 `steps_over_the_cap_are_refused_not_clamped` 钉住这一点。
+- **权限模式写路径严格、读路径宽松**。`PermissionMode(payload.mode)` 不做 trim、不做
+  大小写折叠、不做连字符转换：`"ASK"`、`" ask "`、`"auto-approve"` 全是 400。读路径的
+  `normalize_mode` 宽松，因为它要对付手改的行。两条路径不一样不是疏忽，源实现就是
+  这样（路由注释写了"拒绝而不是悄悄变成 ask"）。
+- **翻译模型空串是"关闭"，不是错误**：写空串、不删行，`source` 变 `default`。未知 id 是
+  400，因为存下来会让面板显示"已配置"而每次翻译都失败。
+- **界面**：五张卡在写模式下多一行控件 + 一个「保存」，读模式一个都不显示。三个数字
+  用 `InputState`（初值取装载器的答案，不是 placeholder——placeholder 是灰色提示，存不下
+  任何东西），三个选择用 chip 行（`ConfigChoice` 枚举决定点哪个字段），保存失败的红字
+  **只出现在出问题的那张卡里**（`config_write_error: Option<(ConfigSection, String)>`）。
+  五个 panel 是五个独立的 `settings` 行，一个拒绝不该让另外四张卡看起来也失败了。
+- **`parse_int_input` 放在 `settings.rs`**，紧挨着它要喂的边界：trim、允许 `+`/`-`、
+  拒绝小数与下划线（pydantic 对字符串的态度）。放界面里会让"0 天"这类笔误绕过
+  schema 的语义。
+- **AGENTS.md 两个字段仍写一行 JSON**，字符串是 `json.dumps` 的默认分隔符
+  （`{"enabled": false, "max_bytes": 4096}`，冒号后与逗号后各一个空格）——库里的文本
+  本身就是证据，测试逐字比对。
+
+Consequences:
+- 新增 `gen_settings_write.py` / `settings_write.json`：37 个用例，每例新库 + 真
+  `TestClient` 请求真路由。接受的用例记录**响应 + `settings` 表全文 + 写后五个装载器的
+  答案**；拒绝的用例记录状态码与 detail，并证明库里没多出行。测试
+  `config_writes_match_python` 逐例比对这三样。
+- 顺手确认了 pydantic 的宽松面（都写进 fixture）：`"7"` → 7、`true` → 1、`"false"` →
+  `false`；`3.5`、缺失字段、`null` → 422。
+- **端到端探针**（已删除）：副本库 + `--write` 启动窗口，临时在 `Shell::new` 里把五个
+  控件各改一个值再调五次 `save_config`。结果：库五行全变（`agent_max_steps=7`、
+  `permission_mode=ask`、`translation_model_id=0bf69435…`、
+  `agents_md_config={"enabled": false, "max_bytes": 65536}`、`task_retention_days=0`），
+  `updated_at` 全部更新，内存里的 `data.config` 同步为同五个值，`config_write_error` 是
+  `None`，备份文件里仍是写前的 `10000`。这证明"输入框文本 → 解析 → 写 → 重读"整条链路。
+- 探针的边界要说清：它调用的是 `save_config(section, cx)`，**没有点过按钮**。按钮接线是
+  编译期确定的（`ConfigSection` 五分支全匹配），但"点保存后画面变成什么样"仍未肉眼确认。
+- 一个小瑕疵留着：保存成功后输入框仍显示**原文**。输入 `"007"` 存进去是 `7`，卡片上的事实
+  会变成 7，输入框还是 007。`save_config` 拿不到 window（`set_value` 需要），而把一个值
+  写回输入框正是 `update_in` 的活；卡片上的数字来自重读，是权威的，输入框只是草稿。
+- 未做：其余页面的写（记忆增删改、技能根、黑白名单）；「立即运行」；配置页仍无"恢复默认"
+  入口（源实现也没有，清空需要直接改库）。
+
+## ADR-032: 记忆页的增删改与三个开关——身份是名字，不是 id
+
+Status: accepted (2026-12-11)
+
+Context:
+ADR-020 把记忆页做成只读（列表 + 开关事实 + 展开正文），ADR-026 补上搜索框。写的一半
+一直缺着：网页端的「记忆管理」能新增、编辑、删除、批量删除，还能改三个开关，桌面端一件
+也做不了。这一轮把 `POST /api/memories`、`PUT`/`DELETE /api/memories/{id}`、
+`POST /api/memories/batch-delete`、`PUT /api/admin/memory-config` 都接上。
+
+写这一半带出三个不在 SQL 里的问题：
+
+1. **身份是 slug，不是 id**。`name` 是这条笔记的身份：`memory_slug` 把名字折成小写、
+   空白与标点折成单个破折号、切到 48 码点；同名再保存是**替换**而不是 409——"把这条改
+   对"和"记一条新的"在源实现里是同一个调用。页面若按 id 思维做「重复就报错」，就与模型
+   通过 `memory_save` 写进来的行为分叉了。
+2. **拒绝仍是三层，而且顺序会咬人**。`commons/schemas/memories.py` 的 bounds（422）在
+   路由之前，路由自己的句子（400 空 slug / 409 名字被占或库满 / 404 没有这条）在 SQL
+   之前。最刺眼的一例：未知 id 加空正文，源实现是 **422**（pydantic 根本没让请求进路由），
+   不是 404。移植时若先查行、后校验，这个用例就会答错，而错的方向是"看起来更合理"。
+3. **开关的响应不是库里的值**。`PUT /api/admin/memory-config` 写库后改
+   `commons.state`，响应读 state；存 0 时响应是 0，而下一次启动读回来的
+   `_load_memory_config` 是 4000（存 0 表示"没设"）。桌面端没有 live state 可改，只能
+   写后重读库——于是它答的是"重启之后的答案"。这不是可以两边都复刻的分歧，必须选一边
+   并写下来。
+
+Decision:
+- **写逻辑在 `dao-rs/src/memories.rs`**：`memory_slug` / `one_line` 两个纯函数（顺序照抄：
+  先 lower、再折分隔符、再 trim、再切 48、再 trim），`MemoryInput`（创建的四字段原样文本）、
+  `MemoryPatch`（`None` = 不改，与 `exclude_unset` + 丢 null 同义），
+  `MemoryWriteError { Invalid(field), Rejected, Conflict, NotFound, Store }`。
+- **`Invalid(&'static str)` 带字段名**。422 的英文是 pydantic 的，页面本来就该说中文
+  （ADR-031 的边界延续）；但"哪个字段被拒"是契约，fixture 记下 pydantic 的
+  `loc[-1]`，测试比对字段集合。中文句子写在 `detail()` 里，紧挨着它要解释的边界。
+- **400 / 409 / 404 的句子逐字复刻**：`Name must contain letters, digits or dashes.`、
+  `Memory 'x' already exists.`、`The library already holds 200 memories; delete one first.`、
+  `Memory not found.`。这些是写给人看的。
+- **`memory_id` 是 16 位小写十六进制**（`secrets.token_hex(8)`），不是 uuid 的 36 位：
+  混在一起的库里两种长度都出现过，哪一种都不是错，但同一列不该每写一次换一种形状。
+- **替换保留 `memory_id` 与 `created_at`，清空 `source_task_id`**：笔记是那时学到的；
+  `updated_at` 说明最后一次改是什么时候；人改过的笔记不该再挂着"某次对话写的"。
+- **编辑总是发全四个字段**（`Some(..)`），不是 `Unset`：表单显示全部四项，保存就是
+  "改成这样"。这与定时任务编辑器对未显示的 `enabled` 发 `Unset` 是同一个判断的两面。
+- **`set_memory_config` 把三个值写成 `json.dumps` 的默认分隔符**
+  （`{"enabled": false, "auto_extract": false, "max_prompt_chars": 6000}`，冒号后逗号后
+  各一个空格），因为库里的文本就是证据，测试逐字比对；返回值是**重读后的** `MemoryConfig`
+  （含 `total` 与 `source: database`）。上面第 3 点选的是"重启后的答案"：桌面每次开页都
+  像重启，任务实际看到的是下一轮读库的结果。
+- **界面**：
+  - 开关在写模式下变成两行 chip（开启/关闭）+ 一个输入框 + 保存，错误红字在面板内；
+    读模式保留原来那行事实与"由 web 端写入"的说明。`ConfigChoice` 加 `MemoryEnabled` /
+    `MemoryAutoExtract` 两个变体复用 `config_choice_row`——一个控件，一处修。
+  - 工具栏放「新增记忆」和 `memory_write_error`。**错误不放表单里**：保存成功会关表单，
+    而删除根本没有表单——错误放在会消失的地方等于没放。
+  - 新增与编辑共用 `memory_form`，`memory_editing: Option<String>` 决定调 create 还是
+    update；保存成功后保持那条笔记展开（正文是唯一能看见 slug 与 `one_line` 把输入变成了
+    什么的地方）。
+  - 行内「编辑 / 删除」两个按钮都先 `app.stop_propagation()`：不挡的话点「编辑」会同时
+    切换展开，点两次「删除」还会先把一条即将消失的笔记展开。删除是二次确认（第二次点
+    同一行才删），与定时任务一致。
+  - 记忆表因此多出一列 120 的「操作」（仅写模式），`layout_budget` 的固定列随之改为
+    320 + 96 + 170 + 120 + 32 + 200 = 938 ≤ 977。
+
+Consequences:
+- 新增 `dao-rs/fixtures/gen_memory_write.py` → `memory_write.json`：49 例（31 接受 / 18 拒绝），
+  每例新库 + 真路由协程。接受例记录响应四字段、库的最终形状（≤6 条时全量，>6 条时记
+  count + 关注的哪一行）以及 `same_id_as_seeded` / `created_at_kept` / `updated_at_changed`
+  三个布尔；拒绝例记录状态码与 detail 或 pydantic 的字段集合。开关例另记**响应**、
+  **库里的原文**与**重读结果**三样，正是上面第 3 点的证据。
+- 测试 `memory_writes_match_the_routes` 逐例比对，`slug_and_prompt_floor_keep_their_source_shape`
+  钉住两个纯函数的方向。
+- **端到端探针**（已删除）：副本库 + `--write` 启动窗口，在 `Shell::new` 里调
+  `save_memory_config` / `open_memory_create` / `submit_memory` / `open_memory_editor` /
+  `click_delete_memory`。输出：
+  `PROBE-CONFIG error=None enabled=false auto=false chars=6000 source=database`、
+  `PROBE-CREATE error=None total=20 row=Some(("probe-note-v1", "feedback", "探针 描述", ""))`、
+  `PROBE-EDIT body=Some("探针正文（改）")`、`PROBE-INVALID error=Some("正文需 1–4000 字。")`、
+  `PROBE-ARMED armed=true`、`PROBE-DELETE total=19`。查库：`memory_config` 行是
+  `{"enabled": false, "auto_extract": false, "max_prompt_chars": 6000}`、19 条原笔记都在、
+  探针那条已消失；备份文件里没有 `memory_config` 行，正是写前状态。
+- 探针的边界同上一条 ADR：它调方法，**没有点过按钮**；按钮接线只由编译期与
+  `stop_propagation` 的位置保证。"点删除后按钮变成「确认删除」"这种视觉确认仍留给 G3。
+- 未做：技能根的增删、黑白名单的增删、「立即运行」；批量删除的 dao 方法已有
+  （`delete_memories`）并有 fixture，但界面没做多选——桌面一次选中多行需要另一套状态，
+  等演示过再说。**（ADR-040 补上了：勾选不与搜索求交、表头全选框只作用于可见行、
+  两击确认与单条删除的 armed 互斥。）**
+
+## ADR-033: 技能根的唯一写接口——整体替换，路径的"同一个文件夹"由 normcase 决定
+
+Status: accepted (2026-12-11)
+
+Context:
+ADR-022 把技能页做成只读：根列表、每根一个技能表、来源徽标。ADR-032 之后管理端只剩
+这一个有界面价值的写接口（`PUT /api/admin/skills-roots`），其余是「立即运行」这类
+需要真运行时的东西。
+
+这个接口的形状和前面几个都不同：它**没有单条增删**。加一个根、删一个根、改默认，在
+网页端都是改同一个数组再整体 `PUT`。移植时最省事的做法是给界面三个按钮各发一个
+请求，但那样每次点击都会把整个列表重写一遍，中间失败会留下"加上了但默认没改"的库。
+所以界面必须有一个**草稿**，保存才写。
+
+写这一半带出四个不在 SQL 里的问题：
+
+1. **同一个文件夹有无数种写法**。`E:/skills`、`e://skills//`、`E:/skills/.` 在 Windows 上
+   是一个文件夹。源实现用 `os.path.normcase(os.path.normpath(path))` 做去重 key，保留
+   **第一次出现**的拼写用于显示。逐字复刻它需要 `normpath` 的分段规则（`.`、`..`、
+   重复分隔符、尾分隔符、`C:` 驱动器前缀、UNC 前缀）——这是 `skill-rs` 已经有的
+   55 行，而 `dao-rs` 不能依赖 `skill-rs`（那会把 rusqlite 拖进纯文件系统 crate）。
+2. **唯一默认是两条规则**，顺序不能反：没有任何条目带标记时，**第一条**被提升；有多个
+   带标记时，**第一条**胜出、后面的被清掉。两个 `true` 不是错误，是存储层的糊涂账，
+   读的时候修掉。
+3. **`json.dumps` 默认 `ensure_ascii=True`**。中文路径进库不是 `技能库`，是
+   `\u6280\u80fd\u5e93`。记忆配置那行全是 ASCII，所以没碰到；这里是第一次碰到，
+   而库里的文本就是证据——测试逐字节比对，不是"解析后再比"。
+4. **legacy 行不删**。写 `skills_roots` 之后，老的 `skills_root`（单路径）原样留着。
+   源实现的 `set_skills_roots` 只写新行，读的时候新行优先；把老行删掉会让一个降级回
+   旧版本的安装丢掉它的文件夹。探针查库确认老行的 `updated_at` 还是 9 月的。
+
+Decision:
+- **写逻辑在 `dao-rs/src/skills.rs`**：`set_skill_roots(&[SkillRoot]) -> Result<Vec<SkillRoot>,
+  SkillRootsError>`，顺序照源实现——先按 schema 的 1–1024 字符边界校验（422，什么都不写），
+  再 `normalize_roots`，再判空（400），最后写一行。返回值是**重读**的那份，与
+  `set_memory_config` 同一个选择：桌面端没有 `commons.state` 可以回显。
+- **`SkillRootsError { Invalid(field), Empty, Store }`**：422 / 400 / 500。`Empty` 的句子
+  逐字复刻（`At least one skills root is required.`）；`Invalid` 的中文句子是本侧的，
+  因为 pydantic 那句 `String should have at least 1 character` 页面上不该出现。
+  pydantic 对"元素不是对象"报的是索引（`loc[-1] == "0"`），本 API 没有这个位置，测试
+  把它归到 `roots`。
+- **`normalize_roots` 在两处存在**（这里与 `skill-rs`），依赖方向决定不能共享；加
+  `both_normalize_copies_agree` 测试，把 11 组路径同时喂给两份实现比对输出。两份漂移
+  会立刻红，这比注释里写"记得同步"可靠。为此 `dao-rs` 增了 dev-dependency `skill-rs`。
+- **`python_json_string` 复刻 `json.dumps(..., ensure_ascii=True)`**：引号与反斜杠转义、
+  `\b \f \n \r \t` 短形式、其余 < 0x20 与 **≥ 0x7f** 一律 `\uXXXX`（含代理对，
+  因为转义单位是 UTF-16 code unit）。`0x7f` 也转义，这是 Python C 实现的边界。
+- **界面是草稿 + 一次保存**：`skill_roots_draft: Vec<dao_rs::SkillRoot>`，写模式下页面显示
+  的是**草稿**而不是库里的列表（表单显示了另一个列表，比没有表单更糟）。「添加」只
+  入草稿，「移除」删草稿（若删的是默认，第一条顶上，因为无默认的列表会被拒），
+  「设为默认」把标记移到被点的那条。「保存技能根」发一次 PUT，成功后用**重读的**列表
+  替换草稿——归一化结果才是答案，草稿该显示它。
+- **「添加」用同一个 `normalize` 判重**：往草稿末尾加一条再归一化，长度没变就是重复。
+  这样表单永远不会出现"保存时被悄悄丢掉"的行。空输入不报错（按了添加但没输入，不算
+  错误）；超 1024 字在这里就提示，不等保存。
+- **抽 `load_skills`**：初次加载与写后重读共用一份「库行 → 环境变量 → 内置目录」的顺序。
+  原先这段内联在 `load_overview` 里，重读若只改一半，页面会显示库里的根配磁盘上的另一
+  组技能。`reload_skills` 只碰技能页的四个字段，理由同 `reload_memories`。
+- **`[workspace]` 显式化**：`dao-rs` 有了 dev-dependency 之后，`cargo test -p dao-rs` 报
+  "requires dev-dependencies and is not a member of the workspace"。把四个 path 依赖
+  写进根 `Cargo.toml` 的 `members`，target 目录与依赖图不变，只是把一直隐含的关系写明。
+
+Consequences:
+- 新增 `dao-rs/fixtures/gen_skills_roots_write.py` → `skills_roots_write.json`：29 例
+  （18 接受 / 11 拒绝），每例新库 + 真 `TestClient` 打真路由。接受例记录响应三字段、
+  **重读结果**、以及 `settings` 里所有含 `skills` 的行（含 legacy 行的原值）；拒绝例记录
+  状态码与 detail 或 pydantic 的字段集合。`skills_root_writes_match_the_route` 逐例比对，
+  并对 400 的句子逐字比对、对 422 只比字段归属。
+- 用例覆盖：空列表 / 缺 `roots` / `roots: null` / 不是列表 / 元素不是对象 / 空串 /
+  纯空白 / 一个空串混在正常项里 / 1024 与 1025 边界 / `is_default` 缺省·两个都为真·
+  只有第二个为真 / 大小写重复 / 分隔符重复 / `.` 段重复 / 完全相同 / 中间夹空白 /
+  中文路径的转义 / 中文重复仍折叠 / legacy 行被埋但不被删。
+- **端到端探针**（已删除）：副本库 + `--write` 启动窗口，在 `Shell::new` 里把
+  `target/probe-root` 填进输入框、调 `add_skill_root` / `set_default_skill_root` /
+  `save_skill_roots`。输出：
+  `PROBE-ADD error=None staged=5`、
+  `PROBE-STAGED [4 个原根 is_default=false, ("E:/projects/ngy-rust-agent/target/probe-root", true)]`、
+  `PROBE-SAVE error=None saved=5 default="E:/projects/ngy-rust-agent/target/probe-root" skills=28`、
+  `PROBE-DUPLICATE error=Some("这个文件夹已经在列表里。")`（输入 `e:/projects/ngy-rust-agent/target/probe-root/`，
+  大小写 + 尾分隔符都折掉了）、`PROBE-BLANK error=None staged=5`（空白不新增，也不报错）。
+  查库：`skills_roots` 五行、默认唯一、`updated_at` 变；legacy `skills_root` 行与 9 月的
+  `updated_at` 一字未动；备份文件里是写前的四行。
+- 探针的边界同前两条 ADR：它调方法，**没有点过按钮**。按钮接线由编译期与 `.id()`
+  （`on_click` 需要 `StatefulInteractiveElement`）保证；"点移除后默认徽标跳到第一条"这种
+  视觉确认仍留给 G3。
+- 未做：技能导入（`POST /api/skills/import`）与删除（`DELETE /api/skills/{name}`）——它们
+  要真拷文件、删目录，和「立即运行」一样是运行时作业；黑白名单的增删同理。
+
+## ADR-034: 黑白名单的写操作——四个端点重写同一个文件，字节必须一致
+
+Status: accepted (2026-12-11)
+
+Context:
+ADR-023 把白名单（`data/permission_rules.json`）与黑名单（`data/tool_denylist.json`）做成
+只读：白名单按工具分组、黑名单把无法解析的条目放最前面。管理端还剩这两个文件的四个写
+端点：`POST`/`DELETE /api/admin/permission-rules`、`POST`/`DELETE /api/admin/denylist`。
+它们不碰 SQLite，所以证据不能是「库里的行」，只能是**文件本身**。
+
+写这一半的难点不在业务，在"重写的字节"：
+
+1. **两个 store 都整文件重写，不做行级编辑**。`PermissionRuleStore._write` 与
+   `ToolDenyList._write` 都是 `json.dumps(..., indent=2, ensure_ascii=False)` 之后
+   `write_bytes_atomic`。桌面端如果只是"把解析后的对象写回去"，格式一旦不同，用户第一次
+   点移除就会看到整个文件被重排的 diff。所以测试断言的是 `read_to_string(path)` 与
+   fixture 记录的文本**逐字节相等**，不是"解析后相等"。
+2. **`add()` 写回的是解析过的规则**，不是原文。文件里一条 `regex` 写坏了的规则，读者已经
+   丢掉了它；`add` 重写时也不会把它写回去。这是源实现的选择（留着它只会永远报告同一个
+   problem），移植必须照做，否则"无法解析"的提示会一直挂着。
+3. **白名单的身份是 `(tool, target)` 这一对**，不是 id。重复 `add` 返回**文件里已有的
+   那条**（`created_at` 保留），不是新盖一个时间戳；移除按精确对，字母大小写与首尾空格都
+   不折。`PermissionRuleRequest` 只要求两个字段 `min_length=1`，所以 `tool="   "` 会过
+   schema、死在 `store.add()` 的 trim 上，答案是 **500** 而不是 422——这条边界由 fixture
+   钉住，不靠推理。
+4. **黑名单的规则在写之前要过一遍读的解析器**。`_build_deny_rule` 把页面提交的扁平表单
+   拼成一条 draft，再 `parse_rules({"rules": [draft]})`，出错就 400。这样页面写不出
+   "运行时读不进来"的规则：坏正则、空值、未知 match kind 都在这层被拒，错误句子由解析器
+   给出，与任务被拒时看到的是同一句。
+5. **层序**：schema（422）→ 路由校验（400）→ 找不到（404）→ 文件写不进（500）。
+   `DELETE` 的 id/`tool`/`target` 都是 `Query(min_length=1)`，空的 422 不会走到 store；
+   而非空的 `"  "` 会走到，被 strip 后找不到就是 404。白名单移除**不做** strip（查询参数
+   原样比较），黑名单移除**要** strip id——两处不一样，是源实现本来的样子。
+
+Decision:
+- **写逻辑在 `crates/policy-rs`**：`permission::add/remove`、`deny::build_rule/add/remove`，
+  加上新模块 `write.rs`（`now_utc_iso`、`rule_token`、`replace_file`、`rules_body`）。
+  `replace_file` 复刻 `write_bytes_atomic`：同目录 `.write-<pid>-<n>.tmp` + rename，
+  父目录先建，Unix 上 chmod 644（失败忽略）。
+- **`rules_body` 直接用 `serde_json::to_string_pretty`**。`ensure_ascii=False` 的
+  Python 与本打印器在树形格式、空容器、控制字符转义（`\n`/`\t`/`\u0001`）上一致，
+  所以不写自定义序列化器；这一点由测试兜底——探针把**真实的两份文件**读进来再写出去，
+  字节完全相等（白名单 12 条、黑名单 3 条），说明日常文件不会被本端重排。
+- **`PermissionRuleError { Invalid(field), NotFound, Store }`**（422/404/500）与
+  **`DenyRuleError { Invalid(field), Rejected(sentence), NotFound, Store }`**（422/400/
+  404/500），各带 `status()` 与 `detail()`。400 的句子逐字复刻；422 只说字段名，因为
+  pydantic 的英文句式不该出现在桌面窗口。
+- **`build_rule` 的 id 生成**是 `ui-` + 8 位小写十六进制（`uuid4().hex[:8]`），
+  `created_at` 是 `datetime.now(timezone.utc).isoformat()`——微秒为 0 时**不打印小数**
+  （chrono 的 preset 会打印，所以手工格式化）。两者都是随机/时钟，fixture 只能比形状：
+  id 换成 `<generated>`、新盖的时间戳换成 `<now>`，其余字段与文件字节照比。
+- **界面：白名单每行一个「移除」**，第一次点击变成「确认移除」，armed 状态是
+  `(tool, target)` 这一对而不是行号（两次点击之间刷新过也不会删错行）；写模式给这一列
+  固定 96px，进入 `layout_budget`。
+- **界面：黑名单加「新增规则」表单**——工具名、精确/正则 chip、可增删的参数条件行
+  （每行：字段、精确/正则 chip、值）、理由。提交前做网页端那两步检查：工具名空白报
+  「工具名不能为空。」；参数行"半填"直接拒绝（否则会变成"值为空的固定匹配"，拦不到任何
+  调用）；两栏都空的行按"没用"丢掉。成功后关表单并重读文件。
+- **与网页端的两处偏离**（写进 ADR 而不是悄悄做）：工具名与参数名是**输入框**而不是
+  下拉框（源端从注册工具表/该工具 schema 取值；路由收的就是自由文本，桌面端一个只有
+  "未选择"一项的下拉框教不会人任何东西）；白名单的搜索与 10 条分页**没做**（ADR-023 已
+  说明，桌面端一页能滚）。
+- **`reload_policies` 一次读两个文件**：两个页面读的是同一对文件，只重读一个会让另一个
+  页面显示刚被删掉的规则。
+- **`Shell::policy_root`**：两个 `resolve_path` 的根是数据库所在文件夹（源实现的
+  `ROOT_DIR`），每次写都重新 resolve，环境变量覆盖因此仍然生效。
+
+Consequences:
+- 新增 `crates/policy-rs/fixtures/gen_policy_write.py` → `policy_write.json`：43 例
+  （白名单 20 / 黑名单 23），每例一个临时文件 + 真 `TestClient` 打真路由。记录状态码、
+  响应或 400 句子、**写后文件原文**、以及新 store 读回的规则与 problems。
+  `permission_writes_match_python` / `deny_writes_match_python` 逐例比对；400 只对
+  坏正则放开"引擎措辞"（比较到 `invalid regex '(('` 为止），其余句子逐字。
+- 用例覆盖：无文件 / 坏文件被整体重写 / 裸列表 / 有空 tool 的条目被重写丢弃 / 重复 add
+  保留旧时间戳 / `tool` 只空白 → 500 / 中文与 `"` `\` 换行制表 `0x7f` 的转义 / 移除不
+  strip / 重复条目全删 / 坏文件移除 → 404 且文件不动；黑名单：整工具、正则工具、混合
+  参数、保留值里的空格、未知 kind（工具与参数各一）、空值、纯空白值、纯空白工具、
+  空 field、纯空白 field、坏正则、同 id 替换并挪到末尾、坏规则被丢弃、中文值、
+  移除 strip / 空 id 422 / 缺参数 422 / 坏文件移除 404 且文件不动。
+- **端到端探针**（已删除）：真实 `data/permission_rules.json` 解析后重写字节不变；
+  副本上移除第二条规则后 12 → 11 条，文件与新写的字节相等。没有点按钮，同前三条 ADR。
+- 顺手修掉 `pycompat::normalize_key` 的既有失败：它没有先做 `lower()`，
+  `X-Api-Key` 得到 `_pi_ey`，与它自己的测试（和 Python 的 `re.sub` 用法）不符。
+- 未做：网页端白名单的搜索/分页；黑名单表单的"从注册工具表选工具、从 schema 选参数名"；
+  两页的 busy 态（源端按钮转圈，桌面端同步写文件，没有可转的等待）。
+
+## ADR-035: 技能的导入与删除——证据是文件树，不是行
+
+Status: accepted (2026-12-11)
+
+Context:
+ADR-022 把技能库读了出来（扫描根文件夹、解析 `SKILL.md`），ADR-033 让根文件夹可写。
+剩下两个端点会**真的改文件系统**：`POST /api/skills/import` 把一个本地文件夹整棵复制进某个
+根，`DELETE /api/skills/{name}` 把一个技能文件夹整棵删掉。
+
+它们不碰 SQLite，所以前几条 ADR 的「比库里的行」在这里没有落脚点。能比的只有一件事：
+**调用之后的目录树**。夹具因此给每个用例记录：种子树、请求、状态与响应，以及事后 base 下的
+全部目录与全部文件（内容按 hex）——多一个字节、少一个空目录、某个技能没删掉，都在一次比较里。
+
+两处行为不是设计，是源实现的样子，但都必须照做，否则「桌面端与服务器行为不同」会在最不该
+不同的地方出现（同一个文件夹，网页端说已存在、桌面端说成功）：
+
+1. **空 `source_path` 是 `.`**。路由先 `payload.source_path.strip()`，再进库函数
+   `Path("")`——在 Python 里就是当前目录：它是文件夹、它的 `.name` 是空串、于是目标就是
+   根文件夹本身、于是必然「已存在」。答案是 **409 `Skill '' already exists.`**，不是 422
+   （schema 的 `min_length=1` 挡不住 `" "`，strip 在路由里）。
+2. **根路径被一个文件占着时回 409，不是 500**。路由的
+   `except FileExistsError` 包住整个 `import_skill`，而函数第一条写操作
+   `root_path.mkdir(parents=True, exist_ok=True)` 抛的正是 `FileExistsError`。于是这个
+   未预期的失败被当成「同名冲突」，detail 是操作系统原句（`[WinError 183] …`）。
+
+Decision:
+- **写逻辑在 `crates/skill-rs`**：`import_into_roots`（路由级：两个字段都 strip，空 root 取
+  默认根）、`import_skill`（库级：空 root → 400）、`find_skill_dir` / `resolve_skill_dir` /
+  `delete_skill_from_roots`，加上 `copy_tree`（`shutil.copytree(symlinks=False)`：目录重建、
+  文件逐字节复制、隐藏项与空目录一起走、符号链接复制它指向的东西）。
+- **`ImportError { Invalid / NotFound / Conflict(msg) / Store(msg) }`** → 400/404/409/500，
+  `DeleteError { NotFound / Store(msg) }` → 404/500，各带 `status()` / `detail()` / `reason()`。
+  文案是中文（窗口的语言），`reason()` 是夹具比较的那一半：源实现的英文句子记在夹具里作
+  记录，不逐字比——与 ADR-034 里「解析器句子逐字比」不同，这里的句子是路由自己写的，
+  换语言不改变语义。
+- **层序**：400（没有根）/ 404（源不是文件夹）/ 409（同名、或被文件占位）/ 500（复制失败）。
+  注意 404 也吃「源是一个文件」——`Path.is_dir()` 为假，与「不存在」同一句
+  `Source folder not found.`。
+- **删除的身份是 `(root?, name)`**：`root` 为空 = 按根的配置顺序取第一个命中（所以两个根
+  有同名技能时，不点名就删第一个——网页端的 `test_delete_targets_the_root_named_in_the_request`
+  也在说这件事）；点名 `root` 时用 `norm_key`（`normcase(normpath(…)`）比较，尾斜杠与大小写
+  都算同一个根。名字必须是根的**直接子目录**：两边都 `resolve` 之后 `target.parent()` 必须
+  等于根，所以 `..`、`.`、含 `/` 或 `\` 的名字、指向根外面的符号链接全部拒绝。
+  URL 表达不了这些（Starlette 连 `/api/skills/..` 都不匹配），所以由单测钉住，而不是夹具。
+- **删除没有备份**，与前三条写 ADR 不同：记忆与策略写的是一个库或一个 JSON 文件，坏了大不了
+  从备份还原；删技能删的是**一整棵文件夹**，程序无法判断「还原成什么才对」，两击确认
+  （`confirm_skill_delete = (root, name)`）比一个不完整的备份更诚实。
+- **界面**：
+  - 导入 = 一个输入框 + 「导入」，写模式才出现，下面的说明直接写出**目标文件夹**
+    （`data.skill_default_root`）——它随「保存技能根」变化，所以每次重绘都重算。
+    成功后清空输入并 `reload_skills`；失败保留原文（改一个字符就能重试）。
+  - 删除 = 每行一个「移除」，第一击变「确认移除」。armed 状态存 `(root, name)` 而不是行号：
+    同名技能可以同时存在于两个根，而两次点击之间任何一次重扫都会重排行号。
+  - 写模式表格多一列 96px（进 `layout_budget`：260 + 240 + 96 + 32 + 200 = 828 ≤ 977）。
+- **与网页端的三处偏离**（写进 ADR 而不是悄悄做）：导入是**输入框填路径**，不是
+  `AddSkillDialog` 的文件夹选择器 / ZIP / GitHub 三种 install 面——那三个是 multipart 上传、
+  解压与网络请求，而桌面端没有浏览器提供整个目录，且 `/api/skills/import` 收的本来就是路径；
+  技能列表的搜索与分页仍不做（ADR-022 已说明）；「让 Agent 创建一个技能」不在这一轮
+  （它要起一次会话，属运行时）。
+
+Consequences:
+- 新增 `crates/skill-rs/fixtures/gen_skills_write.py` → `skills_write.json`：26 例
+  （导入 16 / 删除 10，16 接受 / 10 拒绝），每例一个临时目录 + 一个临时库，根通过
+  `PUT /api/admin/skills-roots` 真写进去，`TestClient(raise_server_exceptions=False)` 让 500
+  成为可记录的一种答案。文件内容按 **hex** 记录，因为其中一例故意带非 UTF-8 字节；
+  种子文件用 `write_bytes` 写而不是 `write_text`——文本模式会在 Windows 上把 `\n` 变成
+  `\r\n`，夹具就会描述一棵它没打算种的树。
+- 用例覆盖：默认根 vs 第一个根、嵌套目录 + 空目录 + 隐藏目录/文件 + 二进制、尾分隔符、
+  中间夹 `..`、源不存在、源是文件、空 source、同名、被文件占位、显式 root、root 不存在
+  （会被创建）、中文文件夹名、空源文件夹、根是文件；删除：正常、两根同名（点名 / 不点名）、
+  大小写、尾分隔符、点名的根里没有、谁都没有、嵌套整棵、没配根（去查内置目录、什么都不删）、
+  根不存在。
+- 新增测试：`skill_writes_match_the_routes`（重放 26 例）、
+  `a_skill_must_be_a_direct_child_of_its_root`（`..` / `.` / 空 / 含分隔符 / 文件 / 不存在
+  一律 `NotFound`，且根目录里的东西没被动过）、`refusals_speak_the_windows_language`。
+- **端到端探针**（已删除代码与副本）：副本库 + 临时技能根，`--write` 启动，依次：
+  `BEFORE ["existing"]` → 导入 `fresh`（`notes.md` 内容逐字对上、`docs/guide.md` 一起复制）→
+  重复导入 `已存在同名技能「fresh」。`（输入框保留原文）→ 空输入 `请填写要导入的本地文件夹。` →
+  第一次点删除 armed `(root, "existing")`、第二次点列表变 `["fresh"]` 且磁盘目录同时消失 →
+  删不存在的名字 `未找到这个技能。`。没有点按钮，同前几条 ADR。
+- 已知未覆盖：`shutil.copytree` 的 `copy2` 保留 mtime，`fs::copy` 不保留——桌面端只保证字节；
+  Windows 上删只读文件时 std 会清属性、Python 的 `rmtree` 不会（一个 500 一个 200），没有
+  用夹具固定。
+
+## ADR-036: 智能体的增删改——`PUT` 存的是"请求带的键"，不是"整条记录"
+
+Status: accepted (2026-12-11)
+
+Context:
+智能体页是五个只读管理页里最先需要写的一个：新建一个智能体是日常动作，而
+`POST/PUT/DELETE /api/agents` 只写 `agents` 表，不碰文件系统。它也是第一个
+"一行里有三段 JSON 文本"的写操作——`tool_names` / `skill_names` / `mcp_servers`
+都是 `json.dumps` 的结果，字符串里的一个空格都算内容。
+
+三件事不是设计，是源实现的样子，而且都会让"桌面端与网页端行为不同"出现在最不该不同的
+地方（同一张表、同一行）：
+
+1. **`exclude_unset` 会钻到嵌套模型里。** `POST` 的 `model_dump()` 把
+   `McpServerConfig` 的四个键全写出来（`transport` 默认 `stdio`、`target` 默认 `""`、
+   `mcp_id` 是 `null`）；`PUT` 的 `model_dump(exclude_unset=True)` 只保留请求真的带了
+   的键。于是同一列在两条路由下有**两种形状**：`{"name": "srv", "transport": "stdio",
+   "target": "", "mcp_id": null}` 与 `{"name": "y", "target": "cmd"}`。后者没有
+   `transport`，运行时读到的是一个缺键的字典——源实现就是这样。
+2. **显式 `null` 在 `skill_names` / `mcp_servers` 上是 500。** schema 允许 `null`
+   （`list[str] | None`），`exclude_unset` 把它留下来，然后 `json.dumps(list(None))`
+   抛 `TypeError`，没有任何一层接住。`tool_names: null` 是另一回事——它表示"全部工具"，
+   是三个列表字段里唯一 `null` 有意义的那个。
+3. **schema 在路由之前。** 未知 id + 超长名字是 **422**，不是 404；内置智能体的删除是
+   **400**（`Built-in agents cannot be deleted.`），不是 403 或 409。
+
+Decision:
+- **写逻辑在 `dao-rs/src/agents.rs`**：`create_agent` / `update_agent` / `delete_agent`，
+  以及 `get_agent`（原来的读一半只有 `list_agents`，而改和删都要先读一行）。
+  `AgentInput`（创建）与 `AgentPatch`（更新）分开：前者的列表字段是普通值，后者要区分
+  "没带" / "带了 null" / "带了一个列表"，所以复用了 `schedules` 的三态 `Patch<T>`，
+  而不是再造一个同名枚举（`tool_names: Patch<Vec<String>>` 的 `Null` 就是"全部工具"）。
+- **`McpEntry` 保留"哪个键出现过"**：`transport` / `target` 是 `Option`，
+  `mcp_id` 是 `Option<Option<String>>`（外层 `None` = 没带，`Some(None)` = 显式 null）。
+  两个序列化入口：`to_create_json` 补齐四个键，`to_update_json` 只写带了的键、按模型声明
+  顺序（`name, transport, target, mcp_id`）。
+- **`python_json_string` 从 `skills.rs` 上移到 `lib.rs`**，两处共用。它复刻
+  `json.dumps(..., ensure_ascii=True)`：`", "` 分隔、"`": "` 后跟空格、0x7f 及以上一律
+  `\uXXXX`（含代理对）。`", "` 与 `": "` 由调用方的 `join` 拼出，因为列表与字典的括号
+  只有两种。
+- **`AgentWriteError { Invalid(field) / Rejected(句子) / NotFound(句子) / Crash(field) /
+  Store }`** → 422 / 400 / 404 / 500 / 500。`Crash` 专门留给上面第 2 条：把它折成 200
+  会让"桌面端悄悄忽略了一个网页端会炸的请求"，所以宁可留一个只能由夹具走到的分支。
+  400/404 的句子逐字照抄（`Agent not found.` / `Built-in agents cannot be deleted.`），
+  422 只说字段名——pydantic 的英文句式不该出现在桌面窗口里。
+- **`icon` 的正则按 pydantic-core 的语义写**：`^[a-z0-9_-]*$`，`$` 只匹配串尾。
+  Python 的 `re` 会在结尾一个换行之前也匹配，pydantic v2 不会——它的核心是 Rust，
+  正则引擎也是。夹具里"icon with a trailing newline"是 422，钉住了这一点；如果照 `re`
+  的语义写，桌面端会接受一个网页端拒绝的图标键。
+- **界面**：`Page::Agents` 从共享的 `settings_table` 里搬出来，单独一个 `agents_page`
+  （它要工具栏、表单和操作列，那三样另外四页都没有）。写模式每行「编辑」与
+  「移除」→「确认删除」，armed 是 `agent_id`；**内置行没有删除按钮**——它唯一的结果是
+  那句 400，一个只会失败的按钮比没有按钮更糟。
+- **表单一张，两种模式**：名称 / 图标 / 描述 / 系统提示词 + 工具 chips + 技能 chips。
+  工具 chips 是**目录里的 32 个名字**，不是自由文本：`tool_names` 运行时对着注册名匹配，
+  打错一个字母就是"这个工具从不运行"，而界面不会报错。「全部工具」chip 是第三种状态
+  （发 `null`），点击任一工具会切成"其余全选"的显式列表——`AgentManager.jsx::toggleTool`
+  的语义，取消一个工具不等于取消所有工具。
+- **技能 chips 只给内置的三个**（`agent/modes.py::SKILLS`），外加**已经存在但不在内置表里
+  的名字**（标「非内置」）。源网页还列出技能库的文件夹，但运行时 `if name in SKILLS`
+  只认注册表，选一个库内技能不会产生任何效果；把它们列出来是可选项，而**把已有的名字
+  藏起来会让一次保存悄悄删掉配置**——这一条不是可选项。
+- **`mcp_servers` 这一轮不改**：编辑时发 `Unset`（保持原样），新建时是空列表，表单里
+  只显示条数并说明它由 MCP 页与 API 维护。选中快照需要和 MCP 集市做 join
+  （`agentMcpSelection.js` 的 `splitAgentMcpServers` / `resolveMcpServers`，还要把集市里
+  已经不存在的"legacy"条目原样保留），那是下一轮的事；在表单里塞一个只会丢数据的
+  MCP 勾选列表，比不做更糟。
+
+Consequences:
+- 新增 `dao-rs/fixtures/gen_agent_write.py` → `agent_write.json`：45 例（创建 25 / 更新 17 /
+  删除 3），每例一个临时库 + 真 `TestClient`（`raise_server_exceptions=False`，500 才能被
+  记下来）。记录状态码、响应、422 的字段名、400/404 的句子、**写后三列的原文**，以及
+  "`created_at` 没动 / `updated_at` 动了"两个布尔。随机 id 换成 `<generated>`、时间戳换成
+  `<stamp>`，种子 id 换成 `<target>`。
+- 用例覆盖：只有名字 / 全字段（含中文、引号、反斜杠、换行、制表）/ 一个工具 / 空列表 /
+  `null` 三个字段各一遍 / MCP 条目补默认值与丢弃多余键 / 显式 `null` 的 `mcp_id` /
+  名称 120 与 121 / 图标大写、点、空格、32 与 33、结尾换行 / 描述 2000 与 2001 /
+  MCP 的 `name`/`transport`/`target`/`mcp_id` 各自越界 / 更新空体、显式 null、改名、
+  `tool_names: null` 回到全部工具、列表清空、`skill_names: null` 与 `mcp_servers: null`
+  各 500、未知 id 404；删除正常（再删 404）、内置 400、未知 404。
+- 新增测试：`agent_writes_match_the_routes`（45 例重放，存储列逐字节比）、
+  `a_blank_name_is_still_a_name`（`"   "` 过 schema——trim 是页面的事不是 schema 的事）、
+  `json_columns_are_python_json`（`", "`、`\uXXXX`、`mcp_id: null` 各一条）。
+- **端到端探针**（已删除代码与副本）：副本库（4 个智能体，含一个真实用户建的「学习」，
+  `tool_names` 为 NULL）+ `--write` 启动。依次：新建「探针智能体」（只留两个工具、一个技能、
+  两行提示词）→ 编辑（改名、换成 `web_search`、加一个技能）→ 再编辑回"全部工具"
+  （`tool_names` 变回 NULL）→ 空白名字本地拦（`名称不能为空。`）→ 坏图标被 dao 拒绝且
+  **表单不关**（`图标只能用小写字母、数字、下划线和连字符。`）→ 点内置 `build` 两次得到
+  `Built-in agents cannot be deleted.` → 点新建的那个两次后列表回到原来四个、再点两次得
+  `Agent not found.`。库读回：4 行原样（`学习` 的 `tool_names` 仍是 NULL）。
+  另渲染一帧：写模式、表单打开、`PROBE-RENDER agents=4 form=true`，窗口存活 30 秒无 panic。
+- 偏离网页端（写进 ADR 而不是悄悄做）：`mcp_servers` 不在表单里编辑；智能体列表的搜索与
+  分页没做（ADR-022 的同一理由）；图标是输入框而不是图标选择器（源端是一组 SVG 图标，
+  桌面端没有那套资源，输入的是 key）。
+- **名称按网页端的 `form.name.trim()` 处理**：只对 `name` 做 trim，图标/描述/提示词原样发
+  （源对话框也是这么发的）。于是 `"   "` 在表单里是「名称不能为空。」，而路由本身接受它——
+  `a_blank_name_is_still_a_name` 管的是路由那一层，两者说的是不同的事。
+
+## ADR-037: 提供商与模型的增删改——同一个 `null`，五个意思
+
+Status: accepted (2026-12-11)
+
+Context:
+`POST/PUT/DELETE /api/providers` 与 `/api/models` 是两张表、一套引用：模型必须挂在
+一个已存在的端点上，端点的一个 `rpm_limit` 管着挂在它下面的所有模型（ADR 0014 的
+源设计——限流属于"协议 + 实际 URL"这个桶，不属于模型）。两张表一起做，是因为删端点
+要先问"还有几个模型"，改端点会改变每一行模型的 `provider_name`（读时 join）。
+
+源实现的四层校验有两个在 schema 里、两个在路由里，而路由那两层的键是**端点身份**：
+`canonicalize_provider(protocol)` 加 `normalize_base_url` 之后的字符串。下面这些都不是
+设计选择，是必须照抄的事实，否则同一个库在两端会接受不同的配置：
+
+1. **协议的拼写先折叠再查白名单。** `claude` → `anthropic`、`aws` → `bedrock`、
+   `google` → `gemini`、`ollama` / `openai_compatible` → `openai`，并且 `-` 与 `.`
+   都变 `_`、大小写与内部空白折叠（`OpenAI Compatible` → `openai_compatible`）。
+   折叠后不在 `SUPPORTED_PROVIDERS` 里的才是 400，句子里带的是**原始输入**。
+   白名单有 5 个（含 `bedrock`），而源面板的下拉只有 4 个——`bedrock` 能建但界面不列。
+2. **一个端点一个预算。** 冲突键是"规范协议 + 规范化 URL"，其中 OpenAI 兼容的 URL
+   一律以 `/v1` 结尾、空 URL 落到 `http://127.0.0.1:12434/v1`。所以「openai + 空 URL」
+   与「openai + 那个默认 URL（哪怕带尾斜杠）」是**同一个桶**，第二条会被拒。这条拒绝是
+   **400**；409 只留给"这个端点还有 N 个模型"。
+3. **`rpm_limit` 的 `ge=0` 在 schema（422），上限 6000 在路由（400）。** 6000 这个数字
+   来自 `agent/rate_limit.py::RPM_LIMIT_MAX`，是"一个端点一分钟 100 次"。
+4. **提供商的 `PUT` 里，同一个 `null` 有五种意思**：`name` / `api_key` 保持原值；
+   `protocol` 变成 `openai`（`canonicalize_provider(None)` 的返回值）；`base_url` 变 `""`
+   （`str(None or "")`）；`rpm_limit` 变 `0`（`int(None or 0)`）。模型的 `PUT` 相反——
+   七个字段的 `null` 全是"不改"。两边的差异由 `Patch<T>` 逐字段表达，不是统一成一种。
+5. **schema 在 404 之前。** 未知 id + 空名字是 422；`PUT /api/models/{未知}` 带一个
+   不存在的 `provider_id` 是 **400**（先校验引用），不带才是 404。
+
+Decision:
+- **写逻辑在 `dao-rs/src/llm.rs`**：`create_provider` / `update_provider` /
+  `delete_provider` / `create_model` / `update_model` / `delete_model`，外加
+  `get_provider` / `get_model` / `provider_model_count` / `provider_api_key_length`。
+  `ProviderInput` 与 `ProviderPatch`、`ModelInput` 与 `ModelPatch` 分开，理由同上一条。
+- **协议与端点身份也在这个文件里**：`canonical_protocol`、`bucket_key`、
+  `normalize_openai_base_url`，加 `SUPPORTED_PROVIDERS` / `PROVIDER_PROTOCOL_OPTIONS` /
+  `RPM_LIMIT_MAX` / 四个长度上限。`bucket_key` 是公开的，因为"这两行是不是同一个端点"
+  是页面也要回答的问题（表单在提交前就能提示）。
+- **`LlmWriteError { Invalid(field) / Rejected / Conflict / NotFound / Store }`**
+  → 422 / 400 / 409 / 404 / 500。`Conflict` 只有一个来源：删一个还有模型的端点。
+- **密钥只读长度，不读值。** `Provider` 结构里从来没有 `api_key`（ADR-021 起就是这样），
+  新增的 `provider_api_key_length` 只 `SELECT length(api_key)`。编辑表单因此不能用
+  "回显 → 原样发回"的办法，改成三态：输入框非空 = 换新、空 + 「清除密钥」= 发 `""`、
+  空 = 发 `None`（`UPDATE ... api_key = COALESCE(?4, api_key)`，连读都不读）。
+  源网页端是 `<input type="password">` 回显真实密钥——桌面窗口没有密码框，一张截图就是
+  一次泄露（ADR-025 对联网密钥给过同一个理由）。
+- **`icon` 那类"整串正则"的教训在这里没有对应物**：两个协议字段都是自由文本，校验只
+  折叠与白名单。
+- **`ModelPatch` 的 `provider_id` 只是 `Option`**：路由只对"真值"重新校验，所以显式
+  `null` 与不带等价，都是"不动这一列"。
+- **界面**：三页从共享的 `settings_table` 里搬出来，各自一个 `providers_page` /
+  `models_page` / `mcp_page`。提供商表单 = 名称 + 协议 chips（四个选项，外加"库里已有但
+  不在选项里"的那个值，否则一次保存会静默换成 openai）+ Base URL + 密钥 + RPM；
+  模型表单 = 名称 + 提供商 chips + 三个能力 chip + 两个 token 上限。列表沿用源面板的列，
+  写模式多一列 120 px 的操作。两击删除的纪律与其余四页一致，armed 是行 id。
+- **`name` 按源的 `form.name.trim()` 处理**，Base URL 也 trim（路由会再 trim 一次，结果
+  相同）；密钥、描述、提示词原样发。RPM 与 token 上限用 `parse().unwrap_or(0)`，正是
+  `Number(x) || 0`——"abc" 是 0 而不是报错，负数与超上限留给路由拒绝。
+
+Consequences:
+- 新增 `dao-rs/fixtures/gen_llm_write.py` → `llm_write.json`：65 例（提供商 43 / 模型 22），
+  每例一个临时库 + 真 `TestClient`。种子是四个端点（`Seed` openai + 自定义 URL、
+  `Other` anthropic、`Spare` gemini + 空 URL、`Local` openai + 空 URL）与两个模型，
+  都通过真路由创建；用例覆盖协议别名、白名单、六种越界、端点冲突的四种写法（同 URL、
+  无 `/v1`、同 URL 不同协议、改自己）、`null` 的五种语义、密钥保留/替换/清空、模型的
+  引用校验与"未知模型 + 未知提供商 → 400"的顺序。响应里的 `api_key` 两侧都不比
+  （fixture 顶层写明 `provider_omits: ["api_key"]`），库里那一列记成 `<key:N>`。
+- 新增测试：`llm_writes_match_the_routes`（65 例重放：响应、库行、`created_at` 未动 /
+  `updated_at` 动了、拒绝时库未变、删除的第二次 404）、
+  `protocol_spellings_and_endpoint_keys`（折叠规则与"空 URL = 默认 URL = 带尾斜杠"的
+  三个等式，不依赖夹具行）。
+- **端到端探针**（已删除代码与副本，库是 `monitor_tasks.db` 的副本）：建端点（名字与
+  URL 带空白、协议写 `claude`）→ 落库为 `anthropic` / 已 trim / rpm 77；编辑预填名字、
+  **密钥框是空的**且 `key_len=13`；改名保存后 `key_len` 仍是 13；同端点再建一次得到
+  `Provider '探针端点-改' already uses this endpoint;…` 且**表单不关**；点「清除密钥」
+  后 `key_len=0`；建模型（关掉工具调用、打开图片输入、2048/512）→ 删该端点得到
+  `Provider still has 1 model(s); move or delete them first.`；删模型、删端点各回到原数
+  （5 / 3）；MCP 另见 ADR-038。备份是写前状态，原库三表仍是 3 / 5 / 1。
+- 偏离网页端（写在这里而不是悄悄做）：列表没有搜索框与分页（ADR-022 同一理由）；
+  密钥不回显（上面已述）；`bedrock` 出现在 chip 行只在库里已有该值时。
+- **没有做 `PUT /api/providers` 的"限流即时生效"副作用**：源在每次写后调
+  `sync_provider_throttle()` 把新预算接到进程级限流器。桌面端还没有请求路径，这个函数
+  目前没有调用者；等 agent crate 接进来时，写方法的返回值（新的端点列表）就是它需要的
+  输入。
+
+## ADR-038: MCP 集市——建/改/删，不建连接
+
+Status: accepted (2026-12-11)
+
+Context:
+`/api/mcp-servers` 有五条路由，但只有三条是"改数据"：`POST`、`PUT`、`DELETE`。另外两条
+（`POST /{id}/probe` 与 `POST /{id}/tools/{tool}/test`）要起子进程、说 MCP 协议、等网络
+——它们是运行期能力，不是这一页的增删改。`dao/mcp.py` 的 store 是模块级单例
+（`mcp_store`），指向真实库；生成器因此要把 `routes.mcp_api.mcp_store` 换成临时库上的
+一个实例，测试才碰不到操作者的数据。
+
+三条规则值得钉住，因为每一条都是"两端会不同"的入口：
+
+1. **transport 必须是运行期能打开的三个之一**（`stdio` / `sse` / `http`），检查是
+   `transport is not None and transport not in MCP_TRANSPORTS`。于是缺失或 `null` 是
+   "不改"，而**空串是 400**——`""` 是一个"被指名的、没人支持的 transport"。
+2. **`POST` 与 `PUT` 对空名字不一致。** 创建模型的 `name` 有 `min_length=1`，更新的
+   只有 `max_length`，所以把名字清空在更新上是 200。表单是同一张，两处都拦，但**路由
+   那一层的差异仍然被夹具记下来**——将来若有别的入口（导入、同步）就会撞上它。
+3. **transport 检查在 404 之前。** 未知 id + 坏 transport 是 400，不是 404。
+
+Decision:
+- **写逻辑在 `dao-rs/src/mcp.rs`**：`get_mcp_server` / `create_mcp_server` /
+  `update_mcp_server` / `delete_mcp_server`，`McpServerInput` / `McpServerPatch`，
+  `McpWriteError { Invalid(field) / Rejected / NotFound / Store }` → 422 / 400 / 404 / 500。
+  `MCP_TRANSPORTS` 与四个长度上限一起放在这里。
+- **update 的四个字段都是 `Option`**：`null` 与不带都是"不改"（`exclude_unset` 保留键、
+  store 只写非 `None` 的），与提供商的 `base_url` 相反——同一份代码里两种 `null`，各自
+  照抄各自的源。
+- **删除不级联。** 已经引用了这个服务的智能体保留它存下的快照（`mcp_servers` 列），
+  源实现的注释就是这么说的，路由也确实什么都不做。
+- **界面**：`Page::Mcp` 从 `settings_table` 搬出，表 = 名称 / Transport / Target / 描述，
+  写模式多一列操作；表单 = 名称 + 三个 transport chip + Target + 描述。
+- **`probe` 与工具试调不做**（本轮）。它们需要 `agent/mcp` 的协议层（子进程、SSE、
+  JSON-RPC 握手）与一个能显示 `input_schema` 的对话框；在没有 agent crate 的桌面端里
+  接一个假的"连接成功"比不接更糟。`McpProbeDialog.jsx` / `McpToolTestView.jsx` 的移植
+  跟着 `agent/mcp/` 一起做。
+
+Consequences:
+- 新增 `dao-rs/fixtures/gen_mcp_write.py` → `mcp_write.json`：32 例（创建 18 / 更新 12 /
+  删除 2），每例把 `routes.mcp_api.mcp_store` 指向临时库上新建的 store，种子两个服务。
+  覆盖三种 transport、大写与空串、`null` 的三种位置、name/description/target/transport
+  四个上限的边界、更新清空名字、未知 id + 坏 transport 的顺序、删除的第二次 404。
+- 新增测试：`mcp_writes_match_the_routes`（32 例：响应、库行、时间戳、拒绝时库未变），
+  并断言 `MCP_TRANSPORTS` 的顺序与夹具记的一致（拒绝句子里就是按这个顺序列的）。
+- 端到端探针（已删）：建 `探针服务`（stdio + 命令行）→ 改成 `http` 并换 URL →
+  两次点击删除，计数 1 → 2 → 1，库读回同样是 1。
+- 没有做：集市的搜索与分页（ADR-022）；`transport` 的大小写容错（运行期接受
+  `streamable-http` 等拼写，但这张表存的就是 `http`，字典里的三个值是白名单，不是
+  归一化目标）。
+
+## ADR-039: 智能体的 MCP 快照——两半的勾选，保存时重算
+
+Status: accepted (2026-12-11)
+
+Context:
+`agents.mcp_servers` 存的是**选中时的副本**，不是外键：集市那一行被改名或删掉之后，
+已经配好这个智能体的任务还要能跑。所以编辑器不能只显示一个多选，它要在打开时把列里的
+副本对回集市（对得上的叫勾选、对不上的叫孤儿），保存时再按勾选重算整列。网页端这三个
+函数在 `components/admin/agentMcpSelection.js` 里，是这一列的唯一权威；ADR-036 里表单
+只报条数、编辑发 `Unset`，就是因为当时还没把它接进来。
+
+需要照抄的六条事实（每一条都会改变列的内容）：
+
+1. **先按 id、再按名字。** `(entry.mcp_id ? byId.get(id) : null) || byName.get(name)`
+   —— 集市行改过名也还认得；`mcp_id` 是空串或 `null` 时才退化到名字。两半都命中的
+   时候 id 赢，哪怕那一条的 `name` 写的是另一个服务的名字。
+2. **智能体侧的名字先 trim 再查，集市侧的名字按原样做键。** 于是一条存成 `Pad ` 的
+   集市行只能被 `Pad ` 命中，写 `Pad` 会掉进孤儿。
+3. **孤儿叫 `legacy::<name>`。** 没有 `mcp_id` 可当身份，就用名字；`transport` 缺省
+   `stdio`、`target` 缺省 `""`，名字 trim 之后为空则整条丢掉（`name: 0` 这类假值也
+   丢，因为 `entry.name || ""` 先把它变成空串）。
+4. **同名孤儿后写的赢。** 勾选里两条 `legacy::Same` 是两个 tick，但快照里两条都是
+   map 里最后那一份的 transport/target。
+5. **快照里集市行写四个键、孤儿写三个键。** 孤儿**没有** `mcp_id`，于是 `PUT` 的
+   `exclude_unset` 让这个键从列文本里消失；`POST` 仍会补 `"mcp_id": null`（ADR-036）。
+6. **每次保存都重写这一列**，不是只写改过的。这既是网页端 `resolveMcpServers` 的行为，
+   也顺手规范化了手工编辑过的列——与 ADR-036 里 `COALESCE` 保原字节的做法相反，因为
+   这一列现在由表单负责。
+
+Decision:
+- **写逻辑在 `dao-rs/src/agents.rs`**：`split_mcp_servers` → `McpSelection { selection,
+  legacy }`，`resolve_mcp_servers` → `Vec<McpEntry>`，外加 `LegacyMcp`、
+  `legacy_mcp_id`、`LEGACY_MCP_PREFIX`。它们只依赖 `Agent.mcp_servers` 与 `McpServer`，
+  放这里才跑得了测试；界面只留 `agent_mcp_selection: Vec<String>` 与
+  `agent_mcp_legacy: Vec<LegacyMcp>` 两份状态。
+- **`js_string` 复刻 `String(value)`**（数字/布尔/数组；`null` 是假值先变空串），
+  因为手工编辑的列什么都可能有。唯一的收窄：名字是**对象**时 JS 得
+  `"[object Object]"`、本侧得空串，那一行因此被丢掉而不是变成孤儿——没有任何前端会
+  写出这种名字，留一个谁都认不出的孤儿反而更糟。
+- **界面**：表单里换成两段 chip——集市行在前，孤儿在后并标「缺失」（未选中时红框），
+  点一下即勾选/取消；`toggle_mcp_selection` 复刻 `filter`，一次清掉所有重复的 tick。
+  集市为空时显示「集市里还没有 MCP 服务」。
+- **提交**：创建把快照整列写入，编辑发 `Patch::Value`（不再是 `Unset`）。
+
+Consequences:
+- 新增 `dao-rs/fixtures/gen_mcp_selection.py` → `mcp_selection.json`：26 例。生成器
+  **不重写这段 JS**，而是用 web-admin 已有的 `esbuild` 打包真的
+  `agentMcpSelection.js`、在 node 里跑，所以记录的是源实现本身；每例留 entries、
+  `split_selection`、`legacy`、`resolved`，以及 `stored`（按模型字段序
+  `name/transport/target[/mcp_id]` 的 `json.dumps`）。覆盖 id 改名、id 失效靠名字、
+  `null`/空串 id、trim 与大小写、非对象条目、重复条目、同名孤儿、数字名与假值名、
+  勾选顺序与未知 id。
+- 新增测试 `mcp_selection_matches_the_editor`：逐例比勾选、孤儿、快照三份 JSON，并断言
+  `update_entries_json` 的文本与 `stored` 逐字节相等（这条才是真正写进库的东西）。
+  `update_entries_json` 因此提为 `pub(crate)`。
+- **端到端探针**（已删，库是副本）：建一个勾了集市的智能体 → 列里四键带 `mcp_id`；
+  集市删掉那一行后重开编辑器 → 勾选变成 `legacy::…`，transport/target 来自快照；
+  原样保存 → 列里只剩三个键（`mcp_id` 消失）；取消勾选再保存 → `[]`。
+  另渲染一帧带集市 + 缺失两段 chip 的表单，无 panic。原库 agents 4 / mcp 1 未动。
+- 偏离网页端：没有详情对话框（源里点「详情」显示 transport/target/description），
+  chip 只显示名字，所以孤儿只能靠「缺失」二字认出来；搜索与分页仍不做（ADR-022）。
+- 集市删服务**不级联**（ADR-038），所以删掉之后每个引用它的智能体都会多出一条
+  孤儿，直到有人去编辑那个智能体——这是源实现的选择，不是疏漏。
+
+## ADR-040: 记忆的批量删除——勾选不与筛选求交
+
+Status: accepted (2026-12-11)
+
+Context:
+ADR-032 末尾留了一句「批量删除的 dao 方法已有（`delete_memories`）并有 fixture，但界面
+没做多选——桌面一次选中多行需要另一套状态」。这一轮把界面补上。
+
+补之前先确认了一件事：**源网页端也没有这个界面**。`web-admin/src/api.js` 里有
+`deleteMemories(memoryIds)`，但 `MemoryManager.jsx` 从来没调用它——那条路由在
+Python 侧是完好的（`POST /api/memories/batch-delete`，一句 `DELETE ... IN (...)`，
+忽略不存在的 id，返回 `{"deleted": n}`），只是网页端的按钮没写。所以这一页不是移植，
+是"照着路由的语义新做一个界面"，规则来自 store 与路由，不是来自某个 jsx。
+
+三个必须自己决定的地方：
+
+1. **勾选要不要跟搜索框求交。** 勾了三条，然后把搜索框收窄到只剩一条——那两条还删不删？
+   求交的实现（渲染时只算可见的）看着安全，实际会在收窄的瞬间悄悄丢掉两个勾，而用户
+   以为自己选的是"这三条"。不求交的话，又可能出现"按了删除，实际删掉一条看不见的"。
+   选**不求交**，并把代价明说出来：工具栏在两侧数量不等时补一句「其中 N 条不在当前筛选内」。
+   这样"我勾了什么"和"要删什么"始终是同一件事，"看不见"则被数字提醒。
+2. **表头的全选框作用于什么。** 它只能作用于**当前筛选可见的行**，两个方向都一样：可见
+   的全勾上时，取消也只取消这些；筛选外的勾既不会被加上，也不会被清掉。上一轮智能体的
+   MCP 快照给过同一条教训（孤儿不能被一次保存静默丢掉），这里换成了筛选。
+3. **两个确认不能同时武装。** 单条删除的 armed 是行 id（`confirm_memory_delete`），批量
+   的是布尔（`confirm_memory_batch`）。两者的第二击都会真的删东西，所以任何勾选变化、任何
+   打开表单、任何单条删除，都先把批量那个 disarm 掉——按钮上写着数字，数字变了就不该还是
+   "确认"状态。
+
+Decision:
+- **状态**（`Shell`）：`memory_selected: Vec<String>`（按下勾选的顺序，不排序）、
+  `confirm_memory_batch: bool`、`memory_notice: Option<String>`（批量结果的中性提示，
+  与红色的 `memory_write_error` 分开：删掉 3 条是成功，只是可能少删了）。
+- **纯函数三个，都能测**：
+  - `toggle_selection_id`（原 `toggle_mcp_selection` 改名）：一次清掉所有重复副本。改名是
+    因为两个页面现在共用它——智能体的 MCP chip 与记忆的勾选框。
+  - `select_every_visible(selection, visible_ids)`：表头框的全部逻辑，只在可见集合内增删。
+  - `batch_delete_notice(deleted, requested)`：两个数一致说「已删除 N 条。」，不一致说
+    「已删除 N 条；其余 M 条已不存在。」——store 会忽略已经不存在的 id，这个差额必须说出来，
+    否则「3」读起来像一次失败的批量。
+- **`click_delete_memories`**：第一击只置 `confirm_memory_batch`；第二击调
+  `store.delete_memories(&self.memory_selected)`（一句 SQL，与路由一致），成功后清空勾选、
+  `reload_memories`、若展开的那条已被删就收起展开，最后写 notice。失败只进
+  `memory_write_error`，勾选**保留**——让人可以直接重试。
+- **`reload_memories` 顺手剔掉不存在的勾选**：工具栏的数字必须等于画出来的框，外部删了
+  一行而这里还留着它的 id，就会有一个数不出来的勾。
+- **勾选框用 `gpui_component::checkbox::Checkbox`**：这是本窗口第一个用组件库而不是手写
+  div 的小控件，理由是语义（可聚焦、带主题的选中色）与省掉一套自绘的 hover/禁用状态；
+  行内的那个先 `app.stop_propagation()`，否则一次勾选还会展开那条笔记。
+- **写入模式才出现**：勾选列、全选框、批量按钮都在 `writable` 里，与操作列同一个条件。
+- **`layout_budget`** 的记忆行加上 `MEMORY_SELECT_WIDTH = 36`：36 + 320 + 96 + 170 + 120
+  + 32 + 200 = 974 ≤ 977。
+
+Consequences:
+- 新增测试 `memory_selection`（3 个）：表头框只碰可见行（含"隐藏的勾在两个方向都活着"、
+  空筛选不动、部分选中补齐且保序）、重复 id 一次清干净、提示句的三种算法。
+- `cargo test --workspace`：**89 通过，0 失败**（dao 45、main 15、其余 29），零警告。
+- **端到端探针**（已删，库是 `monitor_tasks.db` 的副本）：`PROBE start total=19`（前两条
+  `audit-report-facts-not-legal-conclusions`、`grep-percent-encoded-svg-in-minified-bundle`）
+  → 勾两条 `PROBE ticked=2 armed=false` → 第一击 `armed=true total=19`（库没动）→ 第二击
+  `notice=Some("已删除 2 条。") err=None total=17 listed=17 ticked=0` → 再塞一个
+  `missing-memory-id` 走同一套两击，`notice=Some("已删除 0 条；其余 1 条已不存在。") total=17`。
+  查库：原库仍是 19 条、前两条都在；副本 17 条、前两条已消失；备份是写前状态（151038）。
+  另渲染一帧（切到记忆页、勾两条、把批量按钮置为待确认）`exit=124`（窗口存活），无 panic。
+- 探针的边界仍同前几条 ADR：它调方法，没点过按钮；"点一下框变成实心"、"两击后按钮变回
+  『删除选中』"这类视觉确认留给 G3。
+- 未做：分页与虚拟滚动（`MAX_MEMORIES = 200`，一屏滚得完）；「全选所有筛选结果之外的行」
+  （没有这个入口，也不想要：一次删掉 200 条不该是无意的结果）；网页端那条
+  `deleteMemories` 至今没有调用者，属于源实现的未完成处，不跟。
+
+## ADR-041: 定时任务的「立即运行」不做按钮——把会失败的那句话提前印在卡片上
+
+Status: accepted (2026-12-11)
+
+Context:
+ADR-021 留了一句「立即运行（写操作，只读端不做）」。ADR-028/029/030 把定义的新建、编辑、
+暂停、删除都做完之后，它是这一页最后一个没接的按钮。
+
+源实现的那条路由是 `POST /api/schedules/{id}/run` → `fire_schedule`，顺序是硬约定：
+
+1. `has_active_schedule_run` 为真 → 写一条 `skipped`，**不**建会话；
+2. 建会话（会话名 = 名称或提示词 + `MM-DD HH:MM`）；
+3. `launch_task`：长度 → agent（空 / 不存在）→ model（空 / 不存在）→ provider（空 /
+   不存在），全过才建任务行、起线程；
+4. 写 run 行（`started` 或 `failed` + 那一句 `detail`）；`!recurring` 时把 schedule 停用。
+
+桌面端没有任何执行器：这个仓库没有 LLM 调用、没有工具运行时、没有 `TaskRunner`，连
+HTTP 客户端都没有（`grep reqwest` 为空）。所以问题不是「怎么发这个请求」，而是「发不了的
+那次运行，要不要在库里留一行」。三个候选各自的下场：
+
+A. **只落一条「已排队」记录**（session + task + `started` 的 run 行），等将来有执行器再跑。
+   否决。库会变成源实现永远产生不了的样子：没有任何进程扫「排队中的任务」（Python 的执行器
+   只跑它自己刚起的那条线程），`list_running_schedule_runs` 只认 `running`/`waiting`，
+   `has_active_schedule_run` 也不会因此拦住后面的 fire。结果是任务永远停在写进去的那一刻，
+   历史写着 `started`，实际从未运行——一次谎，而且是一次没人会去查的谎。
+B. **按钮照画，点了报「桌面端没有执行器」**。否决。这正是本项目一路拒绝的东西：写操作在
+   只读模式里不画按钮（ADR-028），`probe` 与工具试调宁可不做也不画（ADR-038）。一个按下
+   去只会道歉的按钮，比没有按钮更糟。
+C. **不做按钮，把第 3 步那串检查搬成读模型，标在卡片上。** 选它。
+
+理由不是「退而求其次」，而是那串检查本来就是这一页**唯一只在运行时出现、且没人在看**的
+信息。一条指向已删模型的定时任务会在 09:00 失败，唯一的痕迹是运行记录里一行 `failed`；
+把同一句话印在卡片上，等于把 09:00 的失败提前到编辑那一刻。
+
+还有一个源实现的事实要记下来，它不是本端的选择：两个表单都把空模型叫「跟随默认 /
+Provider default」，但 `launch_task` 对空 `model_id` 直接
+`Model key = "".strip()` → `Model id is required.`。所以**没有 pin 模型的定时任务每一次
+fire 都会失败**，包括在 Python 那边。`monitor_tasks.db` 里 `schedules` 一直是 0 行，
+这条大概从没被踩到。桌面端不替它兜底（兜底就是与路由分叉），只把这句话说出来。
+
+Decision:
+- `dao-rs/src/schedules.rs`：`ManualRunPlan { Skipped, Blocked, Ready }` +
+  `Store::plan_manual_run(&Schedule)`，纯读。逐条复刻 `launch_task` 的顺序与文案：
+  `Query is too long: N characters, the limit is 8000.` / `Agent id is required.` /
+  `Agent not found.` / `Model id is required.` / `Model not found.` /
+  `Model has no provider.` / `Provider <id> not found.`，最前面是
+  `The previous run is still in flight; this one was skipped.`。治疗顺序也是证据的一部分：
+  长度先于 agent，agent 先于 model。
+- `ManualRunPlan::blocker()` 只把 `Blocked` 交给界面。`Skipped` 沉默是有意的——那条已经由
+  卡片上的「运行中」徽标记着；`Ready` 无话可说。红字比徽标更响，用在不是失败的地方就是噪声。
+- 夹具 `schedule_run.json` 由新脚本 `fixtures/gen_schedule_run.py` 生成，12 例。每例一个新库
+  + 固定参考世界（2 agent / 2 provider / 4 model——含 provider 缺失与 provider 为空的两种
+  坏模型 / 1 workspace），用真 `create_schedule` 写行，`iterdump` 记录 **fire 之前** 的库，
+  再跑真路由 `run_schedule_now`。`launch_task` 只被包一层记录调用参数、`TaskRunner.start`
+  改成 no-op：检查、任务行、run 行都是真的，线程不起。每例记 `status` / `error` /
+  `task_created` / `sessions_created` / `runs_created` / `launched` / `provider_id`。
+- 覆盖：`ready` / `ready-paused` / `model-unset` / `model-unknown` /
+  `model-without-provider` / `model-provider-gone` / `agent-unknown` / `agent-blank` /
+  `prompt-too-long` / `prompt-too-long-and-agent-unknown` /
+  `agent-unknown-and-model-unknown` / `previous-run-in-flight`。
+  `model-provider-gone` 的行是**先按真模型建、再手改 `model_id`**——写路由不会接受一个
+  不存在的 model id，而「模型后来被删」正是这一栏要抓的情况。
+- 两个测试：`plans_match_what_the_route_did`（逐例比 plan 与 `blocker()`，并断言 plan 不写
+  库——sessions / tasks / schedule_runs 三张表的行数前后不变）、
+  `a_paused_schedule_is_still_ready`（暂停开关只管时钟，手动跑照旧）。
+- 界面：卡片在提示词下面多一行红字「启动会失败：<句子>」，只在 `Blocked` 时出现；
+  `OverviewData::schedule_blockers` 在初次加载与 `reload_schedules` 里各算一次（每次写后
+  跟着重算，与 `latest_runs` 同一处）；「定时任务」标题的第二行补一句「执行由执行器负责，
+  本窗口只写定义」。这一行是读模型，只读模式里也显示。
+- 不加「立即运行」，也不加「运行记录」按钮：点卡片就是读历史（ADR-021 的三段式）。
+
+Consequences:
+- `cargo test --workspace`：**91 通过，0 失败**（dao 47、main 15、其余 29），零警告。
+  新增的是 dao 侧两个夹具测试，main 侧没有新逻辑可测（`blocker()` 的取舍在 dao 里）。
+- 端到端探针（已删，库是 `monitor_tasks.db` 的副本）：建三条——未 pin 模型 / 建后手改成
+  `ghost-model` / pin 真模型——得到 `Blocked("Model id is required.")`、
+  `Blocked("Model not found.")`、`Ready{agent_id, model_id, provider_id: 真 provider}`；
+  再塞一条 `started` + `running` 的任务，同一条变成 `Skipped` 且 `blocker=None`。
+  带探针的一帧渲染（初始页临时改为定时任务、只读）打出两行 `PROBE blocker`（第三条与
+  在飞的那条沉默），`exit=124` 无 panic。查库：原库仍 0 schedules / 0 runs / 5 model /
+  68 任务，副本 3 schedules / 1 run / 69 任务。
+- 探针的边界同前几条：它调 `plan_manual_run`，没有点过按钮；「红字出现在卡片上」只由那一帧
+  的渲染保证，视觉确认留给 G3。
+- 未做：真的启动。要移植 agent 运行时（LLM 调用、工具、权限、事件流）才谈得上 fire；
+  `Ready` 分支就是将来接执行器的位置。fire 还会做的另两件事——建会话、`!recurring` 时停用
+  ——本端也不做：它们是「运行」的一部分，不是「预检」的一部分。
+- 上游那条「空模型 = 每次必失败」没有修。修它要么让 `launch_task` 兜底默认模型（与路由
+  分叉），要么让表单禁止空模型（与路由的接受面不一致，`ScheduleCreateRequest.model_id`
+  本来就允许 `None`）。这一页只负责把它说出来。
+
+## ADR-042: 技能页的搜索——四档范围，筛掉行但让分节跟着空就不画
+
+Status: accepted (2026-12-11)
+
+Context:
+ADR-022 把搜索列在「未做」里。`SkillManager.jsx` 的搜索栏是 `.skill-search-bar`：一个
+`<select>`（all / name / description / path）加一个输入框，过滤的是**已经加载的列表**，
+不是查询。ADR-022 的分组决定让这件事不能照抄——源页面是一张平表，本端是「每个根一节」，
+于是“筛掉”有两种含义：筛掉行，还是筛掉节。
+
+那一栏的语义也全在 JS 里：`matchesKeyword` 是 trim + 小写 + 子串，空串（含纯空白）匹配
+全部；四档字段表在 `SEARCH_SCOPE_FIELDS` 里，`all` 是名字（显示名 + 文件夹名）、描述、
+路径、根五项。这不是 Python 加载器能回答的问题，只能跑那段 JS。
+
+Decision:
+- `SkillScope { All, Name, Description, Path }` + `field_names()`（照源的顺序）+
+  `skill_matches()`。另抽出 `keyword_matches(keyword, fields)`，记忆页的 `memory_matches`
+  也改走它：两个页面用的是同一个 `matchesKeyword`，各写一遍才是风险。
+- 页面：根面板下面一条搜索栏——300 px 输入框 + 四枚范围 chip + `匹配 / 总数`。
+  chip 而不是 `<select>`，理由同记忆页：桌面窗口放得下四档，收起来的下拉看不出当前是哪档。
+- 筛掉的是**行**；某一节筛完就**不画**（`filtering && skills.is_empty() → continue`）。
+  这不是为了省地方——一个关键词命中 9 条时，剩下三个根各挂一句「这个根文件夹里没有技能」
+  是噪声。根没有丢：上面的根面板仍列全部根与真实条数，一眼能看到“这个根有 4 个，只是都不匹配”。
+- 每节标题右侧的数字是**匹配数**（不筛时等于总数）；搜索栏的数字是全局 `匹配 / 总数`，
+  因为“9”单独出现说不清是不是全部——源页面打 `matched/total` 也是这个原因。
+- 全局一条都没命中时画一句「没有匹配「egm」的技能。」；不筛时的空根仍画
+  「这个根文件夹里没有技能。」——两种空是两件事（ADR-026 的同一取舍，也是 ADR-042 与它的
+  唯一交叠处）。
+- 不做分页：28 条、四个根、每节已在滚动容器里；源页面那张表也没有分页。
+- fixture `skill_search.json` 由 `gen_skill_search.mjs` 生成——这个页面的搜索是 JS，所以
+  生成器是 node 而不是 Python：从 `shared.jsx` 按文本抠出 `matchesKeyword`、从
+  `SkillManager.jsx` 抠出 `SEARCH_SCOPE_FIELDS`，`new Function` 求值，再对**28 条真技能**
+  跑 32 个关键词 × 4 档 = 128 例，记下命中的 `path`。语料直接复用 `skills.json` 的 `live`
+  （真名字、真描述、`<rootN>` 占位路径），不重新扫盘：同一份语料才不会和 ADR-022 的扫描
+  结论打架，而且这个 fixture 完全不碰文件系统。
+- 关键词覆盖函数的分支（空串、纯空白、只有大小写差异）、四档会分歧的情况（只在描述里出现的
+  `checklist`、只在路径里出现的 `\` 与 `root1`）、两个根共有的 `eli5`，以及正则引擎里会是
+  模式的 `.`、`-`、`<`。
+- 三个测试：
+  - `keyword_results_match_the_javascript`：逐例比 path 列表；同时把 fixture 记下的 scope id
+    与字段表跟枚举对齐——多一档、少一列都在这里断。
+  - `unknown_scope_ids_fall_back_to_all`：不认识的 id 落到第一档。
+  - `the_root_field_cannot_change_an_answer`：先断言每条 `path` 以 `root` 开头，再断言带不带
+    `root` 字段答案一致。`all` 里那个 `root` 其实永远不起作用（扫出来的路径就是根 + 文件夹，
+    能命中根的一定已经命中路径），但没有删它——删掉等于“我认为我读懂了这个字段”，而 fixture
+    记录的是源怎么写。这条测试把“哪天扫描器产出根之外的路径”变成一次失败，而不是一次静默的
+    语义漂移。
+
+Consequences:
+- `cargo test --workspace`：**94 通过，0 失败**（dao 47、main 18、其余 29），零警告。
+  新增的三个都在 main 侧，与 `memory_search` 同一个位置、同一种证法。
+- 端到端探针（已删）：初始页临时改成技能页，输入框预置 `PROBE_SKILL_QUERY`，在
+  `monitor_tasks.db` 的副本上渲染一帧 × 七个关键词——`""` → 28/28，`egm` → 9，`EGM` → 9
+  （大小写），`checklist` → 1，`\` → 28（每条路径都有分隔符），`root1` → 0（真路径里没有
+  占位符），`not-a-real-needle` → 0 并走“没有匹配”那句。七次都 `exit=124`，无 panic。
+  查库：原库仍 0 schedules / 0 runs / 5 模型 / 68 任务 / 4 agents / 19 记忆。
+- 探针的边界同前几条：它在构造时给输入框塞了初值，没有模拟过打字；「输入框里换了字，列表
+  跟着变」由 `InputEvent` 的订阅保证（记忆页同一套），视觉确认留给 G3。
+- 未做：白名单页的搜索（ADR-023 那页仍按工具分节、无搜索）；提供商 / 模型 / MCP 三页的搜索
+  ——它们现在仍是整表，ADR-037/038 只做了增删改。

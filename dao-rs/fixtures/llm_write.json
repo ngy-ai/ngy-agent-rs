@@ -1,0 +1,1886 @@
+{
+  "provider_fields": [
+    "provider_id",
+    "name",
+    "protocol",
+    "base_url",
+    "api_key",
+    "rpm_limit",
+    "model_count",
+    "created_at",
+    "updated_at"
+  ],
+  "model_fields": [
+    "model_id",
+    "name",
+    "provider_id",
+    "provider_name",
+    "protocol",
+    "base_url",
+    "supports_tool_calls",
+    "supports_image_input",
+    "thinking_mode",
+    "max_input_tokens",
+    "max_output_tokens",
+    "created_at",
+    "updated_at"
+  ],
+  "provider_omits": [
+    "api_key"
+  ],
+  "seed_providers": [
+    {
+      "name": "Seed",
+      "protocol": "openai",
+      "base_url": "http://127.0.0.1:9999/v1",
+      "api_key": "key-1",
+      "rpm_limit": 0
+    },
+    {
+      "name": "Other",
+      "protocol": "anthropic",
+      "base_url": "https://api.anthropic.com",
+      "api_key": "key-22",
+      "rpm_limit": 30
+    },
+    {
+      "name": "Spare",
+      "protocol": "gemini",
+      "base_url": "",
+      "api_key": "",
+      "rpm_limit": 0
+    },
+    {
+      "name": "Local",
+      "protocol": "openai",
+      "base_url": "",
+      "api_key": "",
+      "rpm_limit": 0
+    }
+  ],
+  "cases": [
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "name only collides with the default endpoint",
+      "payload": {
+        "name": "A"
+      },
+      "target": "create",
+      "expected": {
+        "status": 400,
+        "detail": "Provider 'Local' already uses this endpoint; one endpoint has one request budget.",
+        "stored": null
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "name and a fresh base url",
+      "payload": {
+        "name": "A",
+        "base_url": "http://127.0.0.1:1234/v1"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "openai",
+          "base_url": "http://127.0.0.1:1234/v1",
+          "rpm_limit": 0,
+          "model_count": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "openai",
+          "base_url": "http://127.0.0.1:1234/v1",
+          "api_key": "<key:0>",
+          "rpm_limit": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "every field",
+      "payload": {
+        "name": "完整提供商",
+        "protocol": "openai",
+        "base_url": "https://例子.cn/v1",
+        "api_key": "sk-测试-密钥",
+        "rpm_limit": 120
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<generated>",
+          "name": "完整提供商",
+          "protocol": "openai",
+          "base_url": "https://例子.cn/v1",
+          "rpm_limit": 120,
+          "model_count": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<generated>",
+          "name": "完整提供商",
+          "protocol": "openai",
+          "base_url": "https://例子.cn/v1",
+          "api_key": "<key:8>",
+          "rpm_limit": 120,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "protocol spelled claude",
+      "payload": {
+        "name": "A",
+        "protocol": "claude",
+        "base_url": "https://claude.example"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "anthropic",
+          "base_url": "https://claude.example",
+          "rpm_limit": 0,
+          "model_count": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "anthropic",
+          "base_url": "https://claude.example",
+          "api_key": "<key:0>",
+          "rpm_limit": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "protocol spelled Ollama",
+      "payload": {
+        "name": "A",
+        "protocol": "Ollama",
+        "base_url": "http://10.0.0.1:11434"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "openai",
+          "base_url": "http://10.0.0.1:11434",
+          "rpm_limit": 0,
+          "model_count": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "openai",
+          "base_url": "http://10.0.0.1:11434",
+          "api_key": "<key:0>",
+          "rpm_limit": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "protocol spelled OpenAI-Compatible",
+      "payload": {
+        "name": "A",
+        "protocol": "OpenAI-Compatible",
+        "base_url": "http://10.0.0.2"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "openai",
+          "base_url": "http://10.0.0.2",
+          "rpm_limit": 0,
+          "model_count": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "openai",
+          "base_url": "http://10.0.0.2",
+          "api_key": "<key:0>",
+          "rpm_limit": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "protocol bedrock is constructible but not in the form",
+      "payload": {
+        "name": "A",
+        "protocol": "bedrock",
+        "base_url": ""
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "bedrock",
+          "base_url": "",
+          "rpm_limit": 0,
+          "model_count": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "bedrock",
+          "base_url": "",
+          "api_key": "<key:0>",
+          "rpm_limit": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "unknown protocol",
+      "payload": {
+        "name": "A",
+        "protocol": "mistral",
+        "base_url": ""
+      },
+      "target": "create",
+      "expected": {
+        "status": 400,
+        "detail": "Unknown provider protocol 'mistral'.",
+        "stored": null
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "anthropic compatible without a url",
+      "payload": {
+        "name": "A",
+        "protocol": "anthropic_compatible",
+        "base_url": ""
+      },
+      "target": "create",
+      "expected": {
+        "status": 400,
+        "detail": "Provider protocol 'anthropic_compatible' requires a base URL.",
+        "stored": null
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "anthropic compatible with a url",
+      "payload": {
+        "name": "A",
+        "protocol": "anthropic_compatible",
+        "base_url": "https://relay.example"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "anthropic_compatible",
+          "base_url": "https://relay.example",
+          "rpm_limit": 0,
+          "model_count": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "anthropic_compatible",
+          "base_url": "https://relay.example",
+          "api_key": "<key:0>",
+          "rpm_limit": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "rpm at the ceiling",
+      "payload": {
+        "name": "A",
+        "base_url": "http://10.0.0.3",
+        "rpm_limit": 6000
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "openai",
+          "base_url": "http://10.0.0.3",
+          "rpm_limit": 6000,
+          "model_count": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "openai",
+          "base_url": "http://10.0.0.3",
+          "api_key": "<key:0>",
+          "rpm_limit": 6000,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "rpm one past the ceiling",
+      "payload": {
+        "name": "A",
+        "base_url": "http://10.0.0.4",
+        "rpm_limit": 6001
+      },
+      "target": "create",
+      "expected": {
+        "status": 400,
+        "detail": "rpm_limit must be between 0 and 6000.",
+        "stored": null
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "rpm negative",
+      "payload": {
+        "name": "A",
+        "base_url": "http://10.0.0.5",
+        "rpm_limit": -1
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "rpm_limit"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "rpm as a numeric string",
+      "payload": {
+        "name": "A",
+        "base_url": "http://10.0.0.6",
+        "rpm_limit": "7"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "openai",
+          "base_url": "http://10.0.0.6",
+          "rpm_limit": 7,
+          "model_count": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "openai",
+          "base_url": "http://10.0.0.6",
+          "api_key": "<key:0>",
+          "rpm_limit": 7,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "base url with surrounding blanks",
+      "payload": {
+        "name": "A",
+        "base_url": "  http://10.0.0.7/v1  "
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "openai",
+          "base_url": "http://10.0.0.7/v1",
+          "rpm_limit": 0,
+          "model_count": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "openai",
+          "base_url": "http://10.0.0.7/v1",
+          "api_key": "<key:0>",
+          "rpm_limit": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "empty name",
+      "payload": {
+        "name": ""
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "name at the 120 ceiling",
+      "payload": {
+        "name": "名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名",
+        "base_url": "http://10.0.0.8"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<generated>",
+          "name": "名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名",
+          "protocol": "openai",
+          "base_url": "http://10.0.0.8",
+          "rpm_limit": 0,
+          "model_count": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<generated>",
+          "name": "名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名",
+          "protocol": "openai",
+          "base_url": "http://10.0.0.8",
+          "api_key": "<key:0>",
+          "rpm_limit": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "name one past the ceiling",
+      "payload": {
+        "name": "名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名"
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "base url at the 1024 ceiling",
+      "payload": {
+        "name": "A",
+        "base_url": "http://x/uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "openai",
+          "base_url": "http://x/uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+          "rpm_limit": 0,
+          "model_count": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "openai",
+          "base_url": "http://x/uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+          "api_key": "<key:0>",
+          "rpm_limit": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "base url one past the ceiling",
+      "payload": {
+        "name": "A",
+        "base_url": "http://x/uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu"
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "base_url"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "same endpoint as the seed",
+      "payload": {
+        "name": "A",
+        "protocol": "openai",
+        "base_url": "http://127.0.0.1:9999/v1"
+      },
+      "target": "create",
+      "expected": {
+        "status": 400,
+        "detail": "Provider 'Seed' already uses this endpoint; one endpoint has one request budget.",
+        "stored": null
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "same endpoint without the /v1 suffix",
+      "payload": {
+        "name": "A",
+        "protocol": "openai",
+        "base_url": "http://127.0.0.1:9999"
+      },
+      "target": "create",
+      "expected": {
+        "status": 400,
+        "detail": "Provider 'Seed' already uses this endpoint; one endpoint has one request budget.",
+        "stored": null
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "create",
+      "label": "same url under another protocol",
+      "payload": {
+        "name": "A",
+        "protocol": "anthropic",
+        "base_url": "http://127.0.0.1:9999/v1"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "anthropic",
+          "base_url": "http://127.0.0.1:9999/v1",
+          "rpm_limit": 0,
+          "model_count": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<generated>",
+          "name": "A",
+          "protocol": "anthropic",
+          "base_url": "http://127.0.0.1:9999/v1",
+          "api_key": "<key:0>",
+          "rpm_limit": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "update",
+      "label": "empty body changes nothing",
+      "payload": {},
+      "target": "other",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com",
+          "rpm_limit": 30,
+          "model_count": 1,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com",
+          "api_key": "<key:6>",
+          "rpm_limit": 30,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "update",
+      "label": "name only",
+      "payload": {
+        "name": "改过的名字"
+      },
+      "target": "other",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<target>",
+          "name": "改过的名字",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com",
+          "rpm_limit": 30,
+          "model_count": 1,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<target>",
+          "name": "改过的名字",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com",
+          "api_key": "<key:6>",
+          "rpm_limit": 30,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "update",
+      "label": "name explicitly null",
+      "payload": {
+        "name": null
+      },
+      "target": "other",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com",
+          "rpm_limit": 30,
+          "model_count": 1,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com",
+          "api_key": "<key:6>",
+          "rpm_limit": 30,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "update",
+      "label": "protocol null resets to openai",
+      "payload": {
+        "protocol": null
+      },
+      "target": "other",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "openai",
+          "base_url": "https://api.anthropic.com",
+          "rpm_limit": 30,
+          "model_count": 1,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "openai",
+          "base_url": "https://api.anthropic.com",
+          "api_key": "<key:6>",
+          "rpm_limit": 30,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "update",
+      "label": "protocol blank resets to openai",
+      "payload": {
+        "protocol": "  "
+      },
+      "target": "other",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "openai",
+          "base_url": "https://api.anthropic.com",
+          "rpm_limit": 30,
+          "model_count": 1,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "openai",
+          "base_url": "https://api.anthropic.com",
+          "api_key": "<key:6>",
+          "rpm_limit": 30,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "update",
+      "label": "base url null clears it",
+      "payload": {
+        "base_url": null
+      },
+      "target": "other",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "",
+          "rpm_limit": 30,
+          "model_count": 1,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "",
+          "api_key": "<key:6>",
+          "rpm_limit": 30,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "update",
+      "label": "rpm null becomes unlimited",
+      "payload": {
+        "rpm_limit": null
+      },
+      "target": "other",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com",
+          "rpm_limit": 0,
+          "model_count": 1,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com",
+          "api_key": "<key:6>",
+          "rpm_limit": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "update",
+      "label": "api key null keeps the stored one",
+      "payload": {
+        "api_key": null
+      },
+      "target": "other",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com",
+          "rpm_limit": 30,
+          "model_count": 1,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com",
+          "api_key": "<key:6>",
+          "rpm_limit": 30,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "update",
+      "label": "api key replaced",
+      "payload": {
+        "api_key": "new-key-000"
+      },
+      "target": "other",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com",
+          "rpm_limit": 30,
+          "model_count": 1,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com",
+          "api_key": "<key:11>",
+          "rpm_limit": 30,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "update",
+      "label": "api key cleared",
+      "payload": {
+        "api_key": ""
+      },
+      "target": "other",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com",
+          "rpm_limit": 30,
+          "model_count": 1,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com",
+          "api_key": "<key:0>",
+          "rpm_limit": 30,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "update",
+      "label": "base url trimmed",
+      "payload": {
+        "base_url": "  https://api.anthropic.com/  "
+      },
+      "target": "other",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com/",
+          "rpm_limit": 30,
+          "model_count": 1,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com/",
+          "api_key": "<key:6>",
+          "rpm_limit": 30,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "update",
+      "label": "rpm one past the ceiling",
+      "payload": {
+        "rpm_limit": 6001
+      },
+      "target": "other",
+      "expected": {
+        "status": 400,
+        "detail": "rpm_limit must be between 0 and 6000.",
+        "stored": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com",
+          "api_key": "<key:6>",
+          "rpm_limit": 30,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": false
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "update",
+      "label": "unknown protocol",
+      "payload": {
+        "protocol": "llama"
+      },
+      "target": "other",
+      "expected": {
+        "status": 400,
+        "detail": "Unknown provider protocol 'llama'.",
+        "stored": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com",
+          "api_key": "<key:6>",
+          "rpm_limit": 30,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": false
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "update",
+      "label": "same url under another protocol does not collide",
+      "payload": {
+        "base_url": "http://127.0.0.1:9999/v1"
+      },
+      "target": "other",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "http://127.0.0.1:9999/v1",
+          "rpm_limit": 30,
+          "model_count": 1,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "http://127.0.0.1:9999/v1",
+          "api_key": "<key:6>",
+          "rpm_limit": 30,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "update",
+      "label": "protocol plus url lands on the seed's endpoint",
+      "payload": {
+        "protocol": "openai",
+        "base_url": "http://127.0.0.1:9999/v1"
+      },
+      "target": "other",
+      "expected": {
+        "status": 400,
+        "detail": "Provider 'Seed' already uses this endpoint; one endpoint has one request budget.",
+        "stored": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com",
+          "api_key": "<key:6>",
+          "rpm_limit": 30,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": false
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "update",
+      "label": "own endpoint is not a collision",
+      "payload": {
+        "base_url": "http://127.0.0.1:9999"
+      },
+      "target": "seed",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<target>",
+          "name": "Seed",
+          "protocol": "openai",
+          "base_url": "http://127.0.0.1:9999",
+          "rpm_limit": 0,
+          "model_count": 1,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "provider_id": "<target>",
+          "name": "Seed",
+          "protocol": "openai",
+          "base_url": "http://127.0.0.1:9999",
+          "api_key": "<key:5>",
+          "rpm_limit": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "update",
+      "label": "empty name",
+      "payload": {
+        "name": ""
+      },
+      "target": "other",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com",
+          "api_key": "<key:6>",
+          "rpm_limit": 30,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": false
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "update",
+      "label": "unknown id",
+      "payload": {
+        "name": "x"
+      },
+      "target": "missing",
+      "expected": {
+        "status": 404,
+        "detail": "Provider not found.",
+        "stored": null
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "delete",
+      "label": "a provider with a model",
+      "payload": {},
+      "target": "other",
+      "expected": {
+        "status": 409,
+        "detail": "Provider still has 1 model(s); move or delete them first.",
+        "stored": {
+          "provider_id": "<target>",
+          "name": "Other",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com",
+          "api_key": "<key:6>",
+          "rpm_limit": 30,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": false
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "delete",
+      "label": "a provider with no models",
+      "payload": {},
+      "target": "spare",
+      "expected": {
+        "status": 200,
+        "value": {
+          "provider_id": "<target>",
+          "deleted": true
+        },
+        "stored": null,
+        "second_status": 404,
+        "second_body": {
+          "detail": "Provider not found."
+        }
+      }
+    },
+    {
+      "kind": "provider",
+      "op": "delete",
+      "label": "an unknown id",
+      "payload": {},
+      "target": "missing",
+      "expected": {
+        "status": 404,
+        "detail": "Provider not found.",
+        "stored": null
+      }
+    },
+    {
+      "kind": "model",
+      "op": "create",
+      "label": "name and provider only",
+      "payload": {
+        "name": "m",
+        "provider_id": "<seed>"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "model_id": "<generated>",
+          "name": "m",
+          "provider_id": "<seed>",
+          "provider_name": "Seed",
+          "protocol": "openai",
+          "base_url": "http://127.0.0.1:9999/v1",
+          "supports_tool_calls": true,
+          "supports_image_input": false,
+          "thinking_mode": false,
+          "max_input_tokens": 0,
+          "max_output_tokens": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "model_id": "<generated>",
+          "name": "m",
+          "provider_id": "<seed>",
+          "supports_tool_calls": true,
+          "supports_image_input": false,
+          "thinking_mode": false,
+          "max_input_tokens": 0,
+          "max_output_tokens": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "kind": "model",
+      "op": "create",
+      "label": "every field",
+      "payload": {
+        "name": "完整模型",
+        "provider_id": "<seed>",
+        "supports_tool_calls": false,
+        "supports_image_input": true,
+        "thinking_mode": true,
+        "max_input_tokens": 32768,
+        "max_output_tokens": 4096
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "model_id": "<generated>",
+          "name": "完整模型",
+          "provider_id": "<seed>",
+          "provider_name": "Seed",
+          "protocol": "openai",
+          "base_url": "http://127.0.0.1:9999/v1",
+          "supports_tool_calls": false,
+          "supports_image_input": true,
+          "thinking_mode": true,
+          "max_input_tokens": 32768,
+          "max_output_tokens": 4096,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "model_id": "<generated>",
+          "name": "完整模型",
+          "provider_id": "<seed>",
+          "supports_tool_calls": false,
+          "supports_image_input": true,
+          "thinking_mode": true,
+          "max_input_tokens": 32768,
+          "max_output_tokens": 4096,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "kind": "model",
+      "op": "create",
+      "label": "provider does not exist",
+      "payload": {
+        "name": "m",
+        "provider_id": "nope"
+      },
+      "target": "create",
+      "expected": {
+        "status": 400,
+        "detail": "Unknown provider 'nope'.",
+        "stored": null
+      }
+    },
+    {
+      "kind": "model",
+      "op": "create",
+      "label": "empty name",
+      "payload": {
+        "name": "",
+        "provider_id": "<seed>"
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "kind": "model",
+      "op": "create",
+      "label": "name at the 200 ceiling",
+      "payload": {
+        "name": "名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名",
+        "provider_id": "<seed>"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "model_id": "<generated>",
+          "name": "名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名",
+          "provider_id": "<seed>",
+          "provider_name": "Seed",
+          "protocol": "openai",
+          "base_url": "http://127.0.0.1:9999/v1",
+          "supports_tool_calls": true,
+          "supports_image_input": false,
+          "thinking_mode": false,
+          "max_input_tokens": 0,
+          "max_output_tokens": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "model_id": "<generated>",
+          "name": "名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名",
+          "provider_id": "<seed>",
+          "supports_tool_calls": true,
+          "supports_image_input": false,
+          "thinking_mode": false,
+          "max_input_tokens": 0,
+          "max_output_tokens": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "kind": "model",
+      "op": "create",
+      "label": "name one past the ceiling",
+      "payload": {
+        "name": "名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名",
+        "provider_id": "<seed>"
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "kind": "model",
+      "op": "create",
+      "label": "empty provider id",
+      "payload": {
+        "name": "m",
+        "provider_id": ""
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "provider_id"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "kind": "model",
+      "op": "create",
+      "label": "negative token limit",
+      "payload": {
+        "name": "m",
+        "provider_id": "<seed>",
+        "max_input_tokens": -1
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "max_input_tokens"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "kind": "model",
+      "op": "create",
+      "label": "tool calls as a numeric string",
+      "payload": {
+        "name": "m",
+        "provider_id": "<seed>",
+        "supports_tool_calls": "yes"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "model_id": "<generated>",
+          "name": "m",
+          "provider_id": "<seed>",
+          "provider_name": "Seed",
+          "protocol": "openai",
+          "base_url": "http://127.0.0.1:9999/v1",
+          "supports_tool_calls": true,
+          "supports_image_input": false,
+          "thinking_mode": false,
+          "max_input_tokens": 0,
+          "max_output_tokens": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "model_id": "<generated>",
+          "name": "m",
+          "provider_id": "<seed>",
+          "supports_tool_calls": true,
+          "supports_image_input": false,
+          "thinking_mode": false,
+          "max_input_tokens": 0,
+          "max_output_tokens": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "kind": "model",
+      "op": "update",
+      "label": "empty body changes nothing",
+      "payload": {},
+      "target": "model",
+      "expected": {
+        "status": 200,
+        "value": {
+          "model_id": "<target>",
+          "name": "seed-model",
+          "provider_id": "<seed>",
+          "provider_name": "Seed",
+          "protocol": "openai",
+          "base_url": "http://127.0.0.1:9999/v1",
+          "supports_tool_calls": true,
+          "supports_image_input": false,
+          "thinking_mode": false,
+          "max_input_tokens": 0,
+          "max_output_tokens": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "model_id": "<target>",
+          "name": "seed-model",
+          "provider_id": "<seed>",
+          "supports_tool_calls": true,
+          "supports_image_input": false,
+          "thinking_mode": false,
+          "max_input_tokens": 0,
+          "max_output_tokens": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "kind": "model",
+      "op": "update",
+      "label": "name only",
+      "payload": {
+        "name": "改过的模型"
+      },
+      "target": "model",
+      "expected": {
+        "status": 200,
+        "value": {
+          "model_id": "<target>",
+          "name": "改过的模型",
+          "provider_id": "<seed>",
+          "provider_name": "Seed",
+          "protocol": "openai",
+          "base_url": "http://127.0.0.1:9999/v1",
+          "supports_tool_calls": true,
+          "supports_image_input": false,
+          "thinking_mode": false,
+          "max_input_tokens": 0,
+          "max_output_tokens": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "model_id": "<target>",
+          "name": "改过的模型",
+          "provider_id": "<seed>",
+          "supports_tool_calls": true,
+          "supports_image_input": false,
+          "thinking_mode": false,
+          "max_input_tokens": 0,
+          "max_output_tokens": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "kind": "model",
+      "op": "update",
+      "label": "provider moved",
+      "payload": {
+        "provider_id": "<other>"
+      },
+      "target": "model",
+      "expected": {
+        "status": 200,
+        "value": {
+          "model_id": "<target>",
+          "name": "seed-model",
+          "provider_id": "<other>",
+          "provider_name": "Other",
+          "protocol": "anthropic",
+          "base_url": "https://api.anthropic.com",
+          "supports_tool_calls": true,
+          "supports_image_input": false,
+          "thinking_mode": false,
+          "max_input_tokens": 0,
+          "max_output_tokens": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "model_id": "<target>",
+          "name": "seed-model",
+          "provider_id": "<other>",
+          "supports_tool_calls": true,
+          "supports_image_input": false,
+          "thinking_mode": false,
+          "max_input_tokens": 0,
+          "max_output_tokens": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "kind": "model",
+      "op": "update",
+      "label": "provider null keeps the row",
+      "payload": {
+        "provider_id": null
+      },
+      "target": "model",
+      "expected": {
+        "status": 200,
+        "value": {
+          "model_id": "<target>",
+          "name": "seed-model",
+          "provider_id": "<seed>",
+          "provider_name": "Seed",
+          "protocol": "openai",
+          "base_url": "http://127.0.0.1:9999/v1",
+          "supports_tool_calls": true,
+          "supports_image_input": false,
+          "thinking_mode": false,
+          "max_input_tokens": 0,
+          "max_output_tokens": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "model_id": "<target>",
+          "name": "seed-model",
+          "provider_id": "<seed>",
+          "supports_tool_calls": true,
+          "supports_image_input": false,
+          "thinking_mode": false,
+          "max_input_tokens": 0,
+          "max_output_tokens": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "kind": "model",
+      "op": "update",
+      "label": "flags flipped",
+      "payload": {
+        "supports_tool_calls": false,
+        "supports_image_input": true
+      },
+      "target": "model",
+      "expected": {
+        "status": 200,
+        "value": {
+          "model_id": "<target>",
+          "name": "seed-model",
+          "provider_id": "<seed>",
+          "provider_name": "Seed",
+          "protocol": "openai",
+          "base_url": "http://127.0.0.1:9999/v1",
+          "supports_tool_calls": false,
+          "supports_image_input": true,
+          "thinking_mode": false,
+          "max_input_tokens": 0,
+          "max_output_tokens": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "model_id": "<target>",
+          "name": "seed-model",
+          "provider_id": "<seed>",
+          "supports_tool_calls": false,
+          "supports_image_input": true,
+          "thinking_mode": false,
+          "max_input_tokens": 0,
+          "max_output_tokens": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "kind": "model",
+      "op": "update",
+      "label": "token limits replaced",
+      "payload": {
+        "max_input_tokens": 1,
+        "max_output_tokens": 2
+      },
+      "target": "model",
+      "expected": {
+        "status": 200,
+        "value": {
+          "model_id": "<target>",
+          "name": "seed-model",
+          "provider_id": "<seed>",
+          "provider_name": "Seed",
+          "protocol": "openai",
+          "base_url": "http://127.0.0.1:9999/v1",
+          "supports_tool_calls": true,
+          "supports_image_input": false,
+          "thinking_mode": false,
+          "max_input_tokens": 1,
+          "max_output_tokens": 2,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "model_id": "<target>",
+          "name": "seed-model",
+          "provider_id": "<seed>",
+          "supports_tool_calls": true,
+          "supports_image_input": false,
+          "thinking_mode": false,
+          "max_input_tokens": 1,
+          "max_output_tokens": 2,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "kind": "model",
+      "op": "update",
+      "label": "provider does not exist",
+      "payload": {
+        "provider_id": "nope"
+      },
+      "target": "model",
+      "expected": {
+        "status": 400,
+        "detail": "Unknown provider 'nope'.",
+        "stored": {
+          "model_id": "<target>",
+          "name": "seed-model",
+          "provider_id": "<seed>",
+          "supports_tool_calls": true,
+          "supports_image_input": false,
+          "thinking_mode": false,
+          "max_input_tokens": 0,
+          "max_output_tokens": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": false
+      }
+    },
+    {
+      "kind": "model",
+      "op": "update",
+      "label": "unknown model and unknown provider is a 400",
+      "payload": {
+        "provider_id": "nope"
+      },
+      "target": "missing",
+      "expected": {
+        "status": 400,
+        "detail": "Unknown provider 'nope'.",
+        "stored": null
+      }
+    },
+    {
+      "kind": "model",
+      "op": "update",
+      "label": "unknown id",
+      "payload": {
+        "name": "x"
+      },
+      "target": "missing",
+      "expected": {
+        "status": 404,
+        "detail": "Model not found.",
+        "stored": null
+      }
+    },
+    {
+      "kind": "model",
+      "op": "update",
+      "label": "empty name",
+      "payload": {
+        "name": ""
+      },
+      "target": "model",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": {
+          "model_id": "<target>",
+          "name": "seed-model",
+          "provider_id": "<seed>",
+          "supports_tool_calls": true,
+          "supports_image_input": false,
+          "thinking_mode": false,
+          "max_input_tokens": 0,
+          "max_output_tokens": 0,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": false
+      }
+    },
+    {
+      "kind": "model",
+      "op": "delete",
+      "label": "a seeded model",
+      "payload": {},
+      "target": "model",
+      "expected": {
+        "status": 200,
+        "value": {
+          "model_id": "<target>",
+          "deleted": true
+        },
+        "stored": null,
+        "second_status": 404,
+        "second_body": {
+          "detail": "Model not found."
+        }
+      }
+    },
+    {
+      "kind": "model",
+      "op": "delete",
+      "label": "an unknown id",
+      "payload": {},
+      "target": "missing",
+      "expected": {
+        "status": 404,
+        "detail": "Model not found.",
+        "stored": null
+      }
+    }
+  ]
+}

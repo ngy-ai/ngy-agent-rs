@@ -1,0 +1,31 @@
+[package]
+name = "ngy-rust-agent"
+version = "0.1.0"
+edition = "2024"
+
+# The four crates below are path dependencies of this binary and each other. Without
+# an explicit workspace they still build, but `cargo test -p dao-rs` refuses to run a
+# package that has dev-dependencies and is "not a member" — so they are named here.
+[workspace]
+members = ["dao-rs", "crates/cron-rs", "crates/skill-rs", "crates/policy-rs"]
+resolver = "3"
+
+[dependencies]
+gpui-kit = "0.13.0"
+dao-rs = { path = "dao-rs" }
+# The scheduled-task page prints "next run", which is a cron question rather
+# than a row: the answer is computed from the expression and the host clock.
+cron-rs = { path = "crates/cron-rs" }
+# The skills page lists folders, not rows: this is the first page whose data comes
+# from the file system, and this crate is the only place that reads it.
+skill-rs = { path = "crates/skill-rs" }
+# The whitelist and blacklist pages read two JSON policy files. Same reasoning as
+# skill-rs: not rows, so not dao-rs.
+policy-rs = { path = "crates/policy-rs" }
+chrono = "0.4"
+
+[dev-dependencies]
+# The memories search fixture is what the source .jsx produced, so the test reads
+# it as JSON rather than through a serde struct: a missing key should fail the
+# comparison, not a deserialize.
+serde_json = "1"

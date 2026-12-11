@@ -1,0 +1,13 @@
+[package]
+name = "skill-rs"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
+# The fixture carries the folder tree itself, so the test rebuilds it somewhere it
+# is allowed to write before scanning; the temporary folder is removed on drop.
+tempfile = "3"

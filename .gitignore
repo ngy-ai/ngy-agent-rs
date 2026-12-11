@@ -1,0 +1,12 @@
+/target
+# Each crate is its own package (ADR-013), so it gets its own target directory when
+# it is built or tested on its own.
+/*/target
+/crates/*/target
+
+# rust-anything's gate log: written by the tooling, not by this program, and it names
+# a crate (attributes-rs) that never landed here.
+/audit.jsonl
+# Leftover from a probe that copied a fixture tree into the crate directory; the tests
+# rebuild their trees in a temporary folder and never read this one.
+/crates/skill-rs/root0

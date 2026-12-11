@@ -1,0 +1,1804 @@
+{
+ "cases": [
+  {
+   "kind": "permission",
+   "action": "add",
+   "label": "add to a missing file",
+   "seed": null,
+   "body": {
+    "tool": "write_file",
+    "target": "E:/new.py"
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 200,
+   "response": {
+    "tool": "write_file",
+    "target": "E:/new.py",
+    "kind": "",
+    "created_at": "<now>"
+   },
+   "file_text": "{\n  \"rules\": [\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/new.py\",\n      \"kind\": \"\",\n      \"created_at\": \"<now>\"\n    }\n  ]\n}",
+   "rules": [
+    {
+     "tool": "write_file",
+     "target": "E:/new.py",
+     "kind": "",
+     "created_at": "<now>"
+    }
+   ],
+   "deny_rules": [],
+   "problems": [],
+   "created_at_marked": "2026-12-11T05:41:47.591699+00:00"
+  },
+  {
+   "kind": "permission",
+   "action": "add",
+   "label": "tool is stripped, target is not",
+   "seed": "{\n  \"rules\": [\n    {\"tool\": \"write_file\", \"target\": \"E:/old.py\", \"kind\": \"write\", \"created_at\": \"2026-01-02T03:04:05+00:00\"},\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2026-01-03T04:05:06+00:00\"}\n  ]\n}\n",
+   "body": {
+    "tool": "  write_file  ",
+    "target": "  E:/kept.py  "
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 200,
+   "response": {
+    "tool": "write_file",
+    "target": "  E:/kept.py  ",
+    "kind": "",
+    "created_at": "<now>"
+   },
+   "file_text": "{\n  \"rules\": [\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/old.py\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-01-02T03:04:05+00:00\"\n    },\n    {\n      \"tool\": \"exec_command\",\n      \"target\": \"git status\",\n      \"kind\": \"exec\",\n      \"created_at\": \"2026-01-03T04:05:06+00:00\"\n    },\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"  E:/kept.py  \",\n      \"kind\": \"\",\n      \"created_at\": \"<now>\"\n    }\n  ]\n}",
+   "rules": [
+    {
+     "tool": "write_file",
+     "target": "E:/old.py",
+     "kind": "write",
+     "created_at": "2026-01-02T03:04:05+00:00"
+    },
+    {
+     "tool": "exec_command",
+     "target": "git status",
+     "kind": "exec",
+     "created_at": "2026-01-03T04:05:06+00:00"
+    },
+    {
+     "tool": "write_file",
+     "target": "  E:/kept.py  ",
+     "kind": "",
+     "created_at": "<now>"
+    }
+   ],
+   "deny_rules": [],
+   "problems": [],
+   "created_at_marked": "2026-12-11T05:41:47.603204+00:00"
+  },
+  {
+   "kind": "permission",
+   "action": "add",
+   "label": "a pair already approved keeps its timestamp",
+   "seed": "{\n  \"rules\": [\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2020-05-06T07:08:09+00:00\"}\n  ]\n}\n",
+   "body": {
+    "tool": "exec_command",
+    "target": "git status"
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 200,
+   "response": {
+    "tool": "exec_command",
+    "target": "git status",
+    "kind": "exec",
+    "created_at": "2020-05-06T07:08:09+00:00"
+   },
+   "file_text": "{\n  \"rules\": [\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2020-05-06T07:08:09+00:00\"}\n  ]\n}\n",
+   "rules": [
+    {
+     "tool": "exec_command",
+     "target": "git status",
+     "kind": "exec",
+     "created_at": "2020-05-06T07:08:09+00:00"
+    }
+   ],
+   "deny_rules": [],
+   "problems": []
+  },
+  {
+   "kind": "permission",
+   "action": "add",
+   "label": "empty tool",
+   "seed": "{\n  \"rules\": [\n    {\"tool\": \"write_file\", \"target\": \"E:/old.py\", \"kind\": \"write\", \"created_at\": \"2026-01-02T03:04:05+00:00\"},\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2026-01-03T04:05:06+00:00\"}\n  ]\n}\n",
+   "body": {
+    "tool": "",
+    "target": "E:/x.py"
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 422,
+   "detail": [
+    "String should have at least 1 character"
+   ],
+   "detail_prefix": [
+    "String should have at least 1 character"
+   ],
+   "detail_exact": true,
+   "file_text": "{\n  \"rules\": [\n    {\"tool\": \"write_file\", \"target\": \"E:/old.py\", \"kind\": \"write\", \"created_at\": \"2026-01-02T03:04:05+00:00\"},\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2026-01-03T04:05:06+00:00\"}\n  ]\n}\n",
+   "rules": [
+    {
+     "tool": "write_file",
+     "target": "E:/old.py",
+     "kind": "write",
+     "created_at": "2026-01-02T03:04:05+00:00"
+    },
+    {
+     "tool": "exec_command",
+     "target": "git status",
+     "kind": "exec",
+     "created_at": "2026-01-03T04:05:06+00:00"
+    }
+   ],
+   "deny_rules": [],
+   "problems": []
+  },
+  {
+   "kind": "permission",
+   "action": "add",
+   "label": "empty target",
+   "seed": "{\n  \"rules\": [\n    {\"tool\": \"write_file\", \"target\": \"E:/old.py\", \"kind\": \"write\", \"created_at\": \"2026-01-02T03:04:05+00:00\"},\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2026-01-03T04:05:06+00:00\"}\n  ]\n}\n",
+   "body": {
+    "tool": "write_file",
+    "target": ""
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 422,
+   "detail": [
+    "String should have at least 1 character"
+   ],
+   "detail_prefix": [
+    "String should have at least 1 character"
+   ],
+   "detail_exact": true,
+   "file_text": "{\n  \"rules\": [\n    {\"tool\": \"write_file\", \"target\": \"E:/old.py\", \"kind\": \"write\", \"created_at\": \"2026-01-02T03:04:05+00:00\"},\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2026-01-03T04:05:06+00:00\"}\n  ]\n}\n",
+   "rules": [
+    {
+     "tool": "write_file",
+     "target": "E:/old.py",
+     "kind": "write",
+     "created_at": "2026-01-02T03:04:05+00:00"
+    },
+    {
+     "tool": "exec_command",
+     "target": "git status",
+     "kind": "exec",
+     "created_at": "2026-01-03T04:05:06+00:00"
+    }
+   ],
+   "deny_rules": [],
+   "problems": []
+  },
+  {
+   "kind": "permission",
+   "action": "add",
+   "label": "tool is only spaces",
+   "seed": "{\n  \"rules\": [\n    {\"tool\": \"write_file\", \"target\": \"E:/old.py\", \"kind\": \"write\", \"created_at\": \"2026-01-02T03:04:05+00:00\"},\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2026-01-03T04:05:06+00:00\"}\n  ]\n}\n",
+   "body": {
+    "tool": "   ",
+    "target": "E:/x.py"
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 500,
+   "detail": "Could not write the permission rule file.",
+   "detail_prefix": "Could not write the permission rule file.",
+   "detail_exact": true,
+   "file_text": "{\n  \"rules\": [\n    {\"tool\": \"write_file\", \"target\": \"E:/old.py\", \"kind\": \"write\", \"created_at\": \"2026-01-02T03:04:05+00:00\"},\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2026-01-03T04:05:06+00:00\"}\n  ]\n}\n",
+   "rules": [
+    {
+     "tool": "write_file",
+     "target": "E:/old.py",
+     "kind": "write",
+     "created_at": "2026-01-02T03:04:05+00:00"
+    },
+    {
+     "tool": "exec_command",
+     "target": "git status",
+     "kind": "exec",
+     "created_at": "2026-01-03T04:05:06+00:00"
+    }
+   ],
+   "deny_rules": [],
+   "problems": []
+  },
+  {
+   "kind": "permission",
+   "action": "add",
+   "label": "missing target field",
+   "seed": "{\n  \"rules\": [\n    {\"tool\": \"write_file\", \"target\": \"E:/old.py\", \"kind\": \"write\", \"created_at\": \"2026-01-02T03:04:05+00:00\"},\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2026-01-03T04:05:06+00:00\"}\n  ]\n}\n",
+   "body": {
+    "tool": "write_file"
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 422,
+   "detail": [
+    "Field required"
+   ],
+   "detail_prefix": [
+    "Field required"
+   ],
+   "detail_exact": true,
+   "file_text": "{\n  \"rules\": [\n    {\"tool\": \"write_file\", \"target\": \"E:/old.py\", \"kind\": \"write\", \"created_at\": \"2026-01-02T03:04:05+00:00\"},\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2026-01-03T04:05:06+00:00\"}\n  ]\n}\n",
+   "rules": [
+    {
+     "tool": "write_file",
+     "target": "E:/old.py",
+     "kind": "write",
+     "created_at": "2026-01-02T03:04:05+00:00"
+    },
+    {
+     "tool": "exec_command",
+     "target": "git status",
+     "kind": "exec",
+     "created_at": "2026-01-03T04:05:06+00:00"
+    }
+   ],
+   "deny_rules": [],
+   "problems": []
+  },
+  {
+   "kind": "permission",
+   "action": "add",
+   "label": "corrupt file is rewritten from scratch",
+   "seed": "{\"rules\": [",
+   "body": {
+    "tool": "write_file",
+    "target": "E:/x.py"
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 200,
+   "response": {
+    "tool": "write_file",
+    "target": "E:/x.py",
+    "kind": "",
+    "created_at": "<now>"
+   },
+   "file_text": "{\n  \"rules\": [\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/x.py\",\n      \"kind\": \"\",\n      \"created_at\": \"<now>\"\n    }\n  ]\n}",
+   "rules": [
+    {
+     "tool": "write_file",
+     "target": "E:/x.py",
+     "kind": "",
+     "created_at": "<now>"
+    }
+   ],
+   "deny_rules": [],
+   "problems": [],
+   "created_at_marked": "2026-12-11T05:41:47.639803+00:00"
+  },
+  {
+   "kind": "permission",
+   "action": "add",
+   "label": "bare list is kept",
+   "seed": "[{\"tool\": \"write_file\", \"target\": \"E:/a.py\", \"kind\": \"write\", \"created_at\": \"2026-01-01T00:00:00+00:00\"}]",
+   "body": {
+    "tool": "exec_command",
+    "target": "pytest"
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 200,
+   "response": {
+    "tool": "exec_command",
+    "target": "pytest",
+    "kind": "",
+    "created_at": "<now>"
+   },
+   "file_text": "{\n  \"rules\": [\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/a.py\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-01-01T00:00:00+00:00\"\n    },\n    {\n      \"tool\": \"exec_command\",\n      \"target\": \"pytest\",\n      \"kind\": \"\",\n      \"created_at\": \"<now>\"\n    }\n  ]\n}",
+   "rules": [
+    {
+     "tool": "write_file",
+     "target": "E:/a.py",
+     "kind": "write",
+     "created_at": "2026-01-01T00:00:00+00:00"
+    },
+    {
+     "tool": "exec_command",
+     "target": "pytest",
+     "kind": "",
+     "created_at": "<now>"
+    }
+   ],
+   "deny_rules": [],
+   "problems": [],
+   "created_at_marked": "2026-12-11T05:41:47.650862+00:00"
+  },
+  {
+   "kind": "permission",
+   "action": "add",
+   "label": "an entry with no tool is dropped by the rewrite",
+   "seed": "{\"rules\": [{\"tool\": \"\", \"target\": \"E:/gone.py\"}, {\"tool\": \"write_file\", \"target\": \"E:/stay.py\"}]}",
+   "body": {
+    "tool": "exec_command",
+    "target": "pytest"
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 200,
+   "response": {
+    "tool": "exec_command",
+    "target": "pytest",
+    "kind": "",
+    "created_at": "<now>"
+   },
+   "file_text": "{\n  \"rules\": [\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/stay.py\",\n      \"kind\": \"\",\n      \"created_at\": \"\"\n    },\n    {\n      \"tool\": \"exec_command\",\n      \"target\": \"pytest\",\n      \"kind\": \"\",\n      \"created_at\": \"<now>\"\n    }\n  ]\n}",
+   "rules": [
+    {
+     "tool": "write_file",
+     "target": "E:/stay.py",
+     "kind": "",
+     "created_at": ""
+    },
+    {
+     "tool": "exec_command",
+     "target": "pytest",
+     "kind": "",
+     "created_at": "<now>"
+    }
+   ],
+   "deny_rules": [],
+   "problems": [],
+   "created_at_marked": "2026-12-11T05:41:47.660865+00:00"
+  },
+  {
+   "kind": "permission",
+   "action": "add",
+   "label": "unicode target, quotes, backslash and newline",
+   "seed": null,
+   "body": {
+    "tool": "write_file",
+    "target": "E:/项目/\"引号\".py\n第二行\t制表\\反斜杠"
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 200,
+   "response": {
+    "tool": "write_file",
+    "target": "E:/项目/\"引号\".py\n第二行\t制表\\反斜杠",
+    "kind": "",
+    "created_at": "<now>"
+   },
+   "file_text": "{\n  \"rules\": [\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/项目/\\\"引号\\\".py\\n第二行\\t制表\\\\反斜杠\",\n      \"kind\": \"\",\n      \"created_at\": \"<now>\"\n    }\n  ]\n}",
+   "rules": [
+    {
+     "tool": "write_file",
+     "target": "E:/项目/\"引号\".py\n第二行\t制表\\反斜杠",
+     "kind": "",
+     "created_at": "<now>"
+    }
+   ],
+   "deny_rules": [],
+   "problems": [],
+   "created_at_marked": "2026-12-11T05:41:47.670625+00:00"
+  },
+  {
+   "kind": "permission",
+   "action": "add",
+   "label": "control character 0x7f stays raw",
+   "seed": null,
+   "body": {
+    "tool": "write_file",
+    "target": "E:/ab.py"
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 200,
+   "response": {
+    "tool": "write_file",
+    "target": "E:/ab.py",
+    "kind": "",
+    "created_at": "<now>"
+   },
+   "file_text": "{\n  \"rules\": [\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/ab.py\",\n      \"kind\": \"\",\n      \"created_at\": \"<now>\"\n    }\n  ]\n}",
+   "rules": [
+    {
+     "tool": "write_file",
+     "target": "E:/ab.py",
+     "kind": "",
+     "created_at": "<now>"
+    }
+   ],
+   "deny_rules": [],
+   "problems": [],
+   "created_at_marked": "2026-12-11T05:41:47.678631+00:00"
+  },
+  {
+   "kind": "permission",
+   "action": "remove",
+   "label": "remove an existing pair",
+   "seed": "{\n  \"rules\": [\n    {\"tool\": \"write_file\", \"target\": \"E:/old.py\", \"kind\": \"write\", \"created_at\": \"2026-01-02T03:04:05+00:00\"},\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2026-01-03T04:05:06+00:00\"}\n  ]\n}\n",
+   "body": null,
+   "query": {
+    "tool": "exec_command",
+    "target": "git status"
+   },
+   "id_generated": false,
+   "status": 200,
+   "response": {
+    "removed": true,
+    "tool": "exec_command",
+    "target": "git status"
+   },
+   "file_text": "{\n  \"rules\": [\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/old.py\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-01-02T03:04:05+00:00\"\n    }\n  ]\n}",
+   "rules": [
+    {
+     "tool": "write_file",
+     "target": "E:/old.py",
+     "kind": "write",
+     "created_at": "2026-01-02T03:04:05+00:00"
+    }
+   ],
+   "deny_rules": [],
+   "problems": []
+  },
+  {
+   "kind": "permission",
+   "action": "remove",
+   "label": "remove a pair that is not there",
+   "seed": "{\n  \"rules\": [\n    {\"tool\": \"write_file\", \"target\": \"E:/old.py\", \"kind\": \"write\", \"created_at\": \"2026-01-02T03:04:05+00:00\"},\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2026-01-03T04:05:06+00:00\"}\n  ]\n}\n",
+   "body": null,
+   "query": {
+    "tool": "exec_command",
+    "target": "git push"
+   },
+   "id_generated": false,
+   "status": 404,
+   "detail": "No such permission rule.",
+   "detail_prefix": "No such permission rule.",
+   "detail_exact": true,
+   "file_text": "{\n  \"rules\": [\n    {\"tool\": \"write_file\", \"target\": \"E:/old.py\", \"kind\": \"write\", \"created_at\": \"2026-01-02T03:04:05+00:00\"},\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2026-01-03T04:05:06+00:00\"}\n  ]\n}\n",
+   "rules": [
+    {
+     "tool": "write_file",
+     "target": "E:/old.py",
+     "kind": "write",
+     "created_at": "2026-01-02T03:04:05+00:00"
+    },
+    {
+     "tool": "exec_command",
+     "target": "git status",
+     "kind": "exec",
+     "created_at": "2026-01-03T04:05:06+00:00"
+    }
+   ],
+   "deny_rules": [],
+   "problems": []
+  },
+  {
+   "kind": "permission",
+   "action": "remove",
+   "label": "the tool is not stripped on the way in",
+   "seed": "{\n  \"rules\": [\n    {\"tool\": \"write_file\", \"target\": \"E:/old.py\", \"kind\": \"write\", \"created_at\": \"2026-01-02T03:04:05+00:00\"},\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2026-01-03T04:05:06+00:00\"}\n  ]\n}\n",
+   "body": null,
+   "query": {
+    "tool": " exec_command ",
+    "target": "git status"
+   },
+   "id_generated": false,
+   "status": 404,
+   "detail": "No such permission rule.",
+   "detail_prefix": "No such permission rule.",
+   "detail_exact": true,
+   "file_text": "{\n  \"rules\": [\n    {\"tool\": \"write_file\", \"target\": \"E:/old.py\", \"kind\": \"write\", \"created_at\": \"2026-01-02T03:04:05+00:00\"},\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2026-01-03T04:05:06+00:00\"}\n  ]\n}\n",
+   "rules": [
+    {
+     "tool": "write_file",
+     "target": "E:/old.py",
+     "kind": "write",
+     "created_at": "2026-01-02T03:04:05+00:00"
+    },
+    {
+     "tool": "exec_command",
+     "target": "git status",
+     "kind": "exec",
+     "created_at": "2026-01-03T04:05:06+00:00"
+    }
+   ],
+   "deny_rules": [],
+   "problems": []
+  },
+  {
+   "kind": "permission",
+   "action": "remove",
+   "label": "the target is not stripped either",
+   "seed": "{\n  \"rules\": [\n    {\"tool\": \"write_file\", \"target\": \"E:/old.py\", \"kind\": \"write\", \"created_at\": \"2026-01-02T03:04:05+00:00\"},\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2026-01-03T04:05:06+00:00\"}\n  ]\n}\n",
+   "body": null,
+   "query": {
+    "tool": "exec_command",
+    "target": " git status"
+   },
+   "id_generated": false,
+   "status": 404,
+   "detail": "No such permission rule.",
+   "detail_prefix": "No such permission rule.",
+   "detail_exact": true,
+   "file_text": "{\n  \"rules\": [\n    {\"tool\": \"write_file\", \"target\": \"E:/old.py\", \"kind\": \"write\", \"created_at\": \"2026-01-02T03:04:05+00:00\"},\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2026-01-03T04:05:06+00:00\"}\n  ]\n}\n",
+   "rules": [
+    {
+     "tool": "write_file",
+     "target": "E:/old.py",
+     "kind": "write",
+     "created_at": "2026-01-02T03:04:05+00:00"
+    },
+    {
+     "tool": "exec_command",
+     "target": "git status",
+     "kind": "exec",
+     "created_at": "2026-01-03T04:05:06+00:00"
+    }
+   ],
+   "deny_rules": [],
+   "problems": []
+  },
+  {
+   "kind": "permission",
+   "action": "remove",
+   "label": "empty tool",
+   "seed": "{\n  \"rules\": [\n    {\"tool\": \"write_file\", \"target\": \"E:/old.py\", \"kind\": \"write\", \"created_at\": \"2026-01-02T03:04:05+00:00\"},\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2026-01-03T04:05:06+00:00\"}\n  ]\n}\n",
+   "body": null,
+   "query": {
+    "tool": "",
+    "target": "git status"
+   },
+   "id_generated": false,
+   "status": 422,
+   "detail": [
+    "String should have at least 1 character"
+   ],
+   "detail_prefix": [
+    "String should have at least 1 character"
+   ],
+   "detail_exact": true,
+   "file_text": "{\n  \"rules\": [\n    {\"tool\": \"write_file\", \"target\": \"E:/old.py\", \"kind\": \"write\", \"created_at\": \"2026-01-02T03:04:05+00:00\"},\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2026-01-03T04:05:06+00:00\"}\n  ]\n}\n",
+   "rules": [
+    {
+     "tool": "write_file",
+     "target": "E:/old.py",
+     "kind": "write",
+     "created_at": "2026-01-02T03:04:05+00:00"
+    },
+    {
+     "tool": "exec_command",
+     "target": "git status",
+     "kind": "exec",
+     "created_at": "2026-01-03T04:05:06+00:00"
+    }
+   ],
+   "deny_rules": [],
+   "problems": []
+  },
+  {
+   "kind": "permission",
+   "action": "remove",
+   "label": "empty target",
+   "seed": "{\n  \"rules\": [\n    {\"tool\": \"write_file\", \"target\": \"E:/old.py\", \"kind\": \"write\", \"created_at\": \"2026-01-02T03:04:05+00:00\"},\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2026-01-03T04:05:06+00:00\"}\n  ]\n}\n",
+   "body": null,
+   "query": {
+    "tool": "exec_command",
+    "target": ""
+   },
+   "id_generated": false,
+   "status": 422,
+   "detail": [
+    "String should have at least 1 character"
+   ],
+   "detail_prefix": [
+    "String should have at least 1 character"
+   ],
+   "detail_exact": true,
+   "file_text": "{\n  \"rules\": [\n    {\"tool\": \"write_file\", \"target\": \"E:/old.py\", \"kind\": \"write\", \"created_at\": \"2026-01-02T03:04:05+00:00\"},\n    {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2026-01-03T04:05:06+00:00\"}\n  ]\n}\n",
+   "rules": [
+    {
+     "tool": "write_file",
+     "target": "E:/old.py",
+     "kind": "write",
+     "created_at": "2026-01-02T03:04:05+00:00"
+    },
+    {
+     "tool": "exec_command",
+     "target": "git status",
+     "kind": "exec",
+     "created_at": "2026-01-03T04:05:06+00:00"
+    }
+   ],
+   "deny_rules": [],
+   "problems": []
+  },
+  {
+   "kind": "permission",
+   "action": "remove",
+   "label": "duplicate entries all go",
+   "seed": "{\"rules\": [{\"tool\": \"t\", \"target\": \"x\"}, {\"tool\": \"t\", \"target\": \"x\"}, {\"tool\": \"t\", \"target\": \"y\"}]}",
+   "body": null,
+   "query": {
+    "tool": "t",
+    "target": "x"
+   },
+   "id_generated": false,
+   "status": 200,
+   "response": {
+    "removed": true,
+    "tool": "t",
+    "target": "x"
+   },
+   "file_text": "{\n  \"rules\": [\n    {\n      \"tool\": \"t\",\n      \"target\": \"y\",\n      \"kind\": \"\",\n      \"created_at\": \"\"\n    }\n  ]\n}",
+   "rules": [
+    {
+     "tool": "t",
+     "target": "y",
+     "kind": "",
+     "created_at": ""
+    }
+   ],
+   "deny_rules": [],
+   "problems": []
+  },
+  {
+   "kind": "permission",
+   "action": "remove",
+   "label": "removing from a corrupt file is a 404 and leaves it alone",
+   "seed": "{\"rules\": [",
+   "body": null,
+   "query": {
+    "tool": "t",
+    "target": "x"
+   },
+   "id_generated": false,
+   "status": 404,
+   "detail": "No such permission rule.",
+   "detail_prefix": "No such permission rule.",
+   "detail_exact": true,
+   "file_text": "{\"rules\": [",
+   "rules": [],
+   "deny_rules": [],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "add",
+   "label": "whole tool, id invented",
+   "seed": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "body": {
+    "tool": "computer_click"
+   },
+   "query": null,
+   "id_generated": true,
+   "status": 200,
+   "response": {
+    "id": "<generated>",
+    "tool": {
+     "match": "fixed",
+     "value": "computer_click"
+    },
+    "args": [],
+    "reason": ""
+   },
+   "file_text": "{\n  \"rules\": [\n    {\n      \"id\": \"no-rm-root\",\n      \"tool\": {\n        \"match\": \"fixed\",\n        \"value\": \"exec_command\"\n      },\n      \"args\": [\n        {\n          \"field\": \"command\",\n          \"match\": \"fixed\",\n          \"value\": \"rm -rf /\"\n        }\n      ],\n      \"reason\": \"Never.\"\n    },\n    {\n      \"id\": \"no-computer\",\n      \"tool\": {\n        \"match\": \"regex\",\n        \"pattern\": \"^computer_\"\n      }\n    },\n    {\n      \"id\": \"<generated>\",\n      \"tool\": {\n        \"match\": \"fixed\",\n        \"value\": \"computer_click\"\n      }\n    }\n  ]\n}",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "no-rm-root",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     },
+     "args": [
+      {
+       "field": "command",
+       "match": "fixed",
+       "value": "rm -rf /"
+      }
+     ],
+     "reason": "Never."
+    },
+    {
+     "id": "no-computer",
+     "tool": {
+      "match": "regex",
+      "pattern": "^computer_"
+     }
+    },
+    {
+     "id": "<generated>",
+     "tool": {
+      "match": "fixed",
+      "value": "computer_click"
+     }
+    }
+   ],
+   "problems": [],
+   "generated_id": "ui-7dcfb7f5"
+  },
+  {
+   "kind": "deny",
+   "action": "add",
+   "label": "explicit id is stripped",
+   "seed": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "body": {
+    "id": "  no-push  ",
+    "tool": "exec_command"
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 200,
+   "response": {
+    "id": "no-push",
+    "tool": {
+     "match": "fixed",
+     "value": "exec_command"
+    },
+    "args": [],
+    "reason": ""
+   },
+   "file_text": "{\n  \"rules\": [\n    {\n      \"id\": \"no-rm-root\",\n      \"tool\": {\n        \"match\": \"fixed\",\n        \"value\": \"exec_command\"\n      },\n      \"args\": [\n        {\n          \"field\": \"command\",\n          \"match\": \"fixed\",\n          \"value\": \"rm -rf /\"\n        }\n      ],\n      \"reason\": \"Never.\"\n    },\n    {\n      \"id\": \"no-computer\",\n      \"tool\": {\n        \"match\": \"regex\",\n        \"pattern\": \"^computer_\"\n      }\n    },\n    {\n      \"id\": \"no-push\",\n      \"tool\": {\n        \"match\": \"fixed\",\n        \"value\": \"exec_command\"\n      }\n    }\n  ]\n}",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "no-rm-root",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     },
+     "args": [
+      {
+       "field": "command",
+       "match": "fixed",
+       "value": "rm -rf /"
+      }
+     ],
+     "reason": "Never."
+    },
+    {
+     "id": "no-computer",
+     "tool": {
+      "match": "regex",
+      "pattern": "^computer_"
+     }
+    },
+    {
+     "id": "no-push",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "add",
+   "label": "regex tool matcher",
+   "seed": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "body": {
+    "id": "no-computer-2",
+    "tool": "^computer_",
+    "tool_match": "regex"
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 200,
+   "response": {
+    "id": "no-computer-2",
+    "tool": {
+     "match": "regex",
+     "pattern": "^computer_"
+    },
+    "args": [],
+    "reason": ""
+   },
+   "file_text": "{\n  \"rules\": [\n    {\n      \"id\": \"no-rm-root\",\n      \"tool\": {\n        \"match\": \"fixed\",\n        \"value\": \"exec_command\"\n      },\n      \"args\": [\n        {\n          \"field\": \"command\",\n          \"match\": \"fixed\",\n          \"value\": \"rm -rf /\"\n        }\n      ],\n      \"reason\": \"Never.\"\n    },\n    {\n      \"id\": \"no-computer\",\n      \"tool\": {\n        \"match\": \"regex\",\n        \"pattern\": \"^computer_\"\n      }\n    },\n    {\n      \"id\": \"no-computer-2\",\n      \"tool\": {\n        \"match\": \"regex\",\n        \"pattern\": \"^computer_\"\n      }\n    }\n  ]\n}",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "no-rm-root",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     },
+     "args": [
+      {
+       "field": "command",
+       "match": "fixed",
+       "value": "rm -rf /"
+      }
+     ],
+     "reason": "Never."
+    },
+    {
+     "id": "no-computer",
+     "tool": {
+      "match": "regex",
+      "pattern": "^computer_"
+     }
+    },
+    {
+     "id": "no-computer-2",
+     "tool": {
+      "match": "regex",
+      "pattern": "^computer_"
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "add",
+   "label": "two argument conditions, one regex",
+   "seed": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "body": {
+    "id": "no-force-push",
+    "tool": "exec_command",
+    "args": [
+     {
+      "field": "command",
+      "match": "regex",
+      "value": "git\\s+push\\b.*(--force|-f\\b)"
+     },
+     {
+      "field": " cwd ",
+      "match": "fixed",
+      "value": "E:/repo"
+     }
+    ],
+    "reason": "  Force-pushing rewrites shared history.  "
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 200,
+   "response": {
+    "id": "no-force-push",
+    "tool": {
+     "match": "fixed",
+     "value": "exec_command"
+    },
+    "args": [
+     {
+      "field": "command",
+      "match": "regex",
+      "pattern": "git\\s+push\\b.*(--force|-f\\b)"
+     },
+     {
+      "field": "cwd",
+      "match": "fixed",
+      "value": "E:/repo"
+     }
+    ],
+    "reason": "Force-pushing rewrites shared history."
+   },
+   "file_text": "{\n  \"rules\": [\n    {\n      \"id\": \"no-rm-root\",\n      \"tool\": {\n        \"match\": \"fixed\",\n        \"value\": \"exec_command\"\n      },\n      \"args\": [\n        {\n          \"field\": \"command\",\n          \"match\": \"fixed\",\n          \"value\": \"rm -rf /\"\n        }\n      ],\n      \"reason\": \"Never.\"\n    },\n    {\n      \"id\": \"no-computer\",\n      \"tool\": {\n        \"match\": \"regex\",\n        \"pattern\": \"^computer_\"\n      }\n    },\n    {\n      \"id\": \"no-force-push\",\n      \"tool\": {\n        \"match\": \"fixed\",\n        \"value\": \"exec_command\"\n      },\n      \"args\": [\n        {\n          \"field\": \"command\",\n          \"match\": \"regex\",\n          \"pattern\": \"git\\\\s+push\\\\b.*(--force|-f\\\\b)\"\n        },\n        {\n          \"field\": \"cwd\",\n          \"match\": \"fixed\",\n          \"value\": \"E:/repo\"\n        }\n      ],\n      \"reason\": \"Force-pushing rewrites shared history.\"\n    }\n  ]\n}",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "no-rm-root",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     },
+     "args": [
+      {
+       "field": "command",
+       "match": "fixed",
+       "value": "rm -rf /"
+      }
+     ],
+     "reason": "Never."
+    },
+    {
+     "id": "no-computer",
+     "tool": {
+      "match": "regex",
+      "pattern": "^computer_"
+     }
+    },
+    {
+     "id": "no-force-push",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     },
+     "args": [
+      {
+       "field": "command",
+       "match": "regex",
+       "pattern": "git\\s+push\\b.*(--force|-f\\b)"
+      },
+      {
+       "field": "cwd",
+       "match": "fixed",
+       "value": "E:/repo"
+      }
+     ],
+     "reason": "Force-pushing rewrites shared history."
+    }
+   ],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "add",
+   "label": "the argument value keeps its spaces",
+   "seed": null,
+   "body": {
+    "id": "spaced",
+    "tool": "exec_command",
+    "args": [
+     {
+      "field": "command",
+      "value": " rm -rf / "
+     }
+    ]
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 200,
+   "response": {
+    "id": "spaced",
+    "tool": {
+     "match": "fixed",
+     "value": "exec_command"
+    },
+    "args": [
+     {
+      "field": "command",
+      "match": "fixed",
+      "value": " rm -rf / "
+     }
+    ],
+    "reason": ""
+   },
+   "file_text": "{\n  \"rules\": [\n    {\n      \"id\": \"spaced\",\n      \"tool\": {\n        \"match\": \"fixed\",\n        \"value\": \"exec_command\"\n      },\n      \"args\": [\n        {\n          \"field\": \"command\",\n          \"match\": \"fixed\",\n          \"value\": \" rm -rf / \"\n        }\n      ]\n    }\n  ]\n}",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "spaced",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     },
+     "args": [
+      {
+       "field": "command",
+       "match": "fixed",
+       "value": " rm -rf / "
+      }
+     ]
+    }
+   ],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "add",
+   "label": "unknown match kind on the tool",
+   "seed": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "body": {
+    "id": "x",
+    "tool": "exec",
+    "tool_match": "Fnord"
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 400,
+   "detail": "tool: unknown match kind 'Fnord'. Use one of: fixed, regex.",
+   "detail_prefix": "tool: unknown match kind 'Fnord'. Use one of: fixed, regex.",
+   "detail_exact": true,
+   "file_text": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "no-rm-root",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     },
+     "args": [
+      {
+       "field": "command",
+       "match": "fixed",
+       "value": "rm -rf /"
+      }
+     ],
+     "reason": "Never."
+    },
+    {
+     "id": "no-computer",
+     "tool": {
+      "match": "regex",
+      "pattern": "^computer_"
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "add",
+   "label": "unknown match kind on an argument",
+   "seed": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "body": {
+    "id": "x",
+    "tool": "exec_command",
+    "args": [
+     {
+      "field": "command",
+      "match": "glob",
+      "value": "*"
+     }
+    ]
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 400,
+   "detail": "args[0].command: unknown match kind 'glob'. Use one of: fixed, regex.",
+   "detail_prefix": "args[0].command: unknown match kind 'glob'. Use one of: fixed, regex.",
+   "detail_exact": true,
+   "file_text": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "no-rm-root",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     },
+     "args": [
+      {
+       "field": "command",
+       "match": "fixed",
+       "value": "rm -rf /"
+      }
+     ],
+     "reason": "Never."
+    },
+    {
+     "id": "no-computer",
+     "tool": {
+      "match": "regex",
+      "pattern": "^computer_"
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "add",
+   "label": "empty argument value",
+   "seed": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "body": {
+    "id": "x",
+    "tool": "exec_command",
+    "args": [
+     {
+      "field": "command",
+      "value": ""
+     }
+    ]
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 400,
+   "detail": "args[0].command: value must not be empty.",
+   "detail_prefix": "args[0].command: value must not be empty.",
+   "detail_exact": true,
+   "file_text": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "no-rm-root",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     },
+     "args": [
+      {
+       "field": "command",
+       "match": "fixed",
+       "value": "rm -rf /"
+      }
+     ],
+     "reason": "Never."
+    },
+    {
+     "id": "no-computer",
+     "tool": {
+      "match": "regex",
+      "pattern": "^computer_"
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "add",
+   "label": "argument value is only spaces",
+   "seed": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "body": {
+    "id": "x",
+    "tool": "exec_command",
+    "args": [
+     {
+      "field": "command",
+      "value": "  "
+     }
+    ]
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 400,
+   "detail": "args[0].command: value must not be empty.",
+   "detail_prefix": "args[0].command: value must not be empty.",
+   "detail_exact": true,
+   "file_text": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "no-rm-root",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     },
+     "args": [
+      {
+       "field": "command",
+       "match": "fixed",
+       "value": "rm -rf /"
+      }
+     ],
+     "reason": "Never."
+    },
+    {
+     "id": "no-computer",
+     "tool": {
+      "match": "regex",
+      "pattern": "^computer_"
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "add",
+   "label": "tool is only spaces",
+   "seed": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "body": {
+    "id": "x",
+    "tool": "   "
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 400,
+   "detail": "tool: value must not be empty.",
+   "detail_prefix": "tool: value must not be empty.",
+   "detail_exact": true,
+   "file_text": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "no-rm-root",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     },
+     "args": [
+      {
+       "field": "command",
+       "match": "fixed",
+       "value": "rm -rf /"
+      }
+     ],
+     "reason": "Never."
+    },
+    {
+     "id": "no-computer",
+     "tool": {
+      "match": "regex",
+      "pattern": "^computer_"
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "add",
+   "label": "empty tool",
+   "seed": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "body": {
+    "id": "x",
+    "tool": ""
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 422,
+   "detail": [
+    "String should have at least 1 character"
+   ],
+   "detail_prefix": [
+    "String should have at least 1 character"
+   ],
+   "detail_exact": true,
+   "file_text": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "no-rm-root",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     },
+     "args": [
+      {
+       "field": "command",
+       "match": "fixed",
+       "value": "rm -rf /"
+      }
+     ],
+     "reason": "Never."
+    },
+    {
+     "id": "no-computer",
+     "tool": {
+      "match": "regex",
+      "pattern": "^computer_"
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "add",
+   "label": "empty argument field",
+   "seed": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "body": {
+    "id": "x",
+    "tool": "exec",
+    "args": [
+     {
+      "field": "",
+      "value": "1"
+     }
+    ]
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 422,
+   "detail": [
+    "String should have at least 1 character"
+   ],
+   "detail_prefix": [
+    "String should have at least 1 character"
+   ],
+   "detail_exact": true,
+   "file_text": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "no-rm-root",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     },
+     "args": [
+      {
+       "field": "command",
+       "match": "fixed",
+       "value": "rm -rf /"
+      }
+     ],
+     "reason": "Never."
+    },
+    {
+     "id": "no-computer",
+     "tool": {
+      "match": "regex",
+      "pattern": "^computer_"
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "add",
+   "label": "argument field is only spaces",
+   "seed": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "body": {
+    "id": "x",
+    "tool": "exec_command",
+    "args": [
+     {
+      "field": "  ",
+      "value": "1"
+     }
+    ]
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 400,
+   "detail": "rules[0].args[0]: expected an object with a field name",
+   "detail_prefix": "rules[0].args[0]: expected an object with a field name",
+   "detail_exact": true,
+   "file_text": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "no-rm-root",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     },
+     "args": [
+      {
+       "field": "command",
+       "match": "fixed",
+       "value": "rm -rf /"
+      }
+     ],
+     "reason": "Never."
+    },
+    {
+     "id": "no-computer",
+     "tool": {
+      "match": "regex",
+      "pattern": "^computer_"
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "add",
+   "label": "broken regex",
+   "seed": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "body": {
+    "id": "x",
+    "tool": "exec_command",
+    "args": [
+     {
+      "field": "command",
+      "match": "regex",
+      "value": "(("
+     }
+    ]
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 400,
+   "detail": "rules[0].args.command: invalid regex '((': missing ), unterminated subpattern at position 1",
+   "detail_prefix": "rules[0].args.command: invalid regex '(('",
+   "detail_exact": false,
+   "file_text": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "no-rm-root",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     },
+     "args": [
+      {
+       "field": "command",
+       "match": "fixed",
+       "value": "rm -rf /"
+      }
+     ],
+     "reason": "Never."
+    },
+    {
+     "id": "no-computer",
+     "tool": {
+      "match": "regex",
+      "pattern": "^computer_"
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "add",
+   "label": "same id replaces, and moves to the end",
+   "seed": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "body": {
+    "id": "no-rm-root",
+    "tool": "exec_command",
+    "args": [
+     {
+      "field": "command",
+      "value": "rm -rf /tmp"
+     }
+    ]
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 200,
+   "response": {
+    "id": "no-rm-root",
+    "tool": {
+     "match": "fixed",
+     "value": "exec_command"
+    },
+    "args": [
+     {
+      "field": "command",
+      "match": "fixed",
+      "value": "rm -rf /tmp"
+     }
+    ],
+    "reason": ""
+   },
+   "file_text": "{\n  \"rules\": [\n    {\n      \"id\": \"no-computer\",\n      \"tool\": {\n        \"match\": \"regex\",\n        \"pattern\": \"^computer_\"\n      }\n    },\n    {\n      \"id\": \"no-rm-root\",\n      \"tool\": {\n        \"match\": \"fixed\",\n        \"value\": \"exec_command\"\n      },\n      \"args\": [\n        {\n          \"field\": \"command\",\n          \"match\": \"fixed\",\n          \"value\": \"rm -rf /tmp\"\n        }\n      ]\n    }\n  ]\n}",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "no-computer",
+     "tool": {
+      "match": "regex",
+      "pattern": "^computer_"
+     }
+    },
+    {
+     "id": "no-rm-root",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     },
+     "args": [
+      {
+       "field": "command",
+       "match": "fixed",
+       "value": "rm -rf /tmp"
+      }
+     ]
+    }
+   ],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "add",
+   "label": "a rule that did not parse is dropped by the rewrite",
+   "seed": "{\n  \"rules\": [\n    {\"id\": \"ok\", \"tool\": \"exec_command\"},\n    {\"id\": \"bad\", \"tool\": {\"match\": \"regex\", \"pattern\": \"((\"}}\n  ]\n}\n",
+   "body": {
+    "id": "new-one",
+    "tool": "exec_command"
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 200,
+   "response": {
+    "id": "new-one",
+    "tool": {
+     "match": "fixed",
+     "value": "exec_command"
+    },
+    "args": [],
+    "reason": ""
+   },
+   "file_text": "{\n  \"rules\": [\n    {\n      \"id\": \"ok\",\n      \"tool\": {\n        \"match\": \"fixed\",\n        \"value\": \"exec_command\"\n      }\n    },\n    {\n      \"id\": \"new-one\",\n      \"tool\": {\n        \"match\": \"fixed\",\n        \"value\": \"exec_command\"\n      }\n    }\n  ]\n}",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "ok",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     }
+    },
+    {
+     "id": "new-one",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "add",
+   "label": "unicode value and pattern",
+   "seed": null,
+   "body": {
+    "id": "unicode",
+    "tool": "write_file",
+    "args": [
+     {
+      "field": "path",
+      "value": "E:/中文/文件.py"
+     },
+     {
+      "field": "content",
+      "match": "regex",
+      "value": "秘钥|password"
+     }
+    ]
+   },
+   "query": null,
+   "id_generated": false,
+   "status": 200,
+   "response": {
+    "id": "unicode",
+    "tool": {
+     "match": "fixed",
+     "value": "write_file"
+    },
+    "args": [
+     {
+      "field": "path",
+      "match": "fixed",
+      "value": "E:/中文/文件.py"
+     },
+     {
+      "field": "content",
+      "match": "regex",
+      "pattern": "秘钥|password"
+     }
+    ],
+    "reason": ""
+   },
+   "file_text": "{\n  \"rules\": [\n    {\n      \"id\": \"unicode\",\n      \"tool\": {\n        \"match\": \"fixed\",\n        \"value\": \"write_file\"\n      },\n      \"args\": [\n        {\n          \"field\": \"path\",\n          \"match\": \"fixed\",\n          \"value\": \"E:/中文/文件.py\"\n        },\n        {\n          \"field\": \"content\",\n          \"match\": \"regex\",\n          \"pattern\": \"秘钥|password\"\n        }\n      ]\n    }\n  ]\n}",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "unicode",
+     "tool": {
+      "match": "fixed",
+      "value": "write_file"
+     },
+     "args": [
+      {
+       "field": "path",
+       "match": "fixed",
+       "value": "E:/中文/文件.py"
+      },
+      {
+       "field": "content",
+       "match": "regex",
+       "pattern": "秘钥|password"
+      }
+     ]
+    }
+   ],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "remove",
+   "label": "remove an existing rule",
+   "seed": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "body": null,
+   "query": {
+    "id": "no-computer"
+   },
+   "id_generated": false,
+   "status": 200,
+   "response": {
+    "removed": true,
+    "id": "no-computer"
+   },
+   "file_text": "{\n  \"rules\": [\n    {\n      \"id\": \"no-rm-root\",\n      \"tool\": {\n        \"match\": \"fixed\",\n        \"value\": \"exec_command\"\n      },\n      \"args\": [\n        {\n          \"field\": \"command\",\n          \"match\": \"fixed\",\n          \"value\": \"rm -rf /\"\n        }\n      ],\n      \"reason\": \"Never.\"\n    }\n  ]\n}",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "no-rm-root",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     },
+     "args": [
+      {
+       "field": "command",
+       "match": "fixed",
+       "value": "rm -rf /"
+      }
+     ],
+     "reason": "Never."
+    }
+   ],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "remove",
+   "label": "the id is stripped",
+   "seed": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "body": null,
+   "query": {
+    "id": "  no-rm-root  "
+   },
+   "id_generated": false,
+   "status": 200,
+   "response": {
+    "removed": true,
+    "id": "  no-rm-root  "
+   },
+   "file_text": "{\n  \"rules\": [\n    {\n      \"id\": \"no-computer\",\n      \"tool\": {\n        \"match\": \"regex\",\n        \"pattern\": \"^computer_\"\n      }\n    }\n  ]\n}",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "no-computer",
+     "tool": {
+      "match": "regex",
+      "pattern": "^computer_"
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "remove",
+   "label": "no such rule",
+   "seed": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "body": null,
+   "query": {
+    "id": "nope"
+   },
+   "id_generated": false,
+   "status": 404,
+   "detail": "No such deny rule.",
+   "detail_prefix": "No such deny rule.",
+   "detail_exact": true,
+   "file_text": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "no-rm-root",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     },
+     "args": [
+      {
+       "field": "command",
+       "match": "fixed",
+       "value": "rm -rf /"
+      }
+     ],
+     "reason": "Never."
+    },
+    {
+     "id": "no-computer",
+     "tool": {
+      "match": "regex",
+      "pattern": "^computer_"
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "remove",
+   "label": "empty id",
+   "seed": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "body": null,
+   "query": {
+    "id": ""
+   },
+   "id_generated": false,
+   "status": 422,
+   "detail": [
+    "String should have at least 1 character"
+   ],
+   "detail_prefix": [
+    "String should have at least 1 character"
+   ],
+   "detail_exact": true,
+   "file_text": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "no-rm-root",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     },
+     "args": [
+      {
+       "field": "command",
+       "match": "fixed",
+       "value": "rm -rf /"
+      }
+     ],
+     "reason": "Never."
+    },
+    {
+     "id": "no-computer",
+     "tool": {
+      "match": "regex",
+      "pattern": "^computer_"
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "remove",
+   "label": "missing id parameter",
+   "seed": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "body": null,
+   "query": {},
+   "id_generated": false,
+   "status": 422,
+   "detail": [
+    "Field required"
+   ],
+   "detail_prefix": [
+    "Field required"
+   ],
+   "detail_exact": true,
+   "file_text": "{\n  \"rules\": [\n    {\"id\": \"no-rm-root\", \"tool\": \"exec_command\", \"args\": [{\"field\": \"command\", \"match\": \"fixed\", \"value\": \"rm -rf /\"}], \"reason\": \"Never.\"},\n    {\"id\": \"no-computer\", \"tool\": {\"match\": \"regex\", \"pattern\": \"^computer_\"}}\n  ]\n}\n",
+   "rules": [],
+   "deny_rules": [
+    {
+     "id": "no-rm-root",
+     "tool": {
+      "match": "fixed",
+      "value": "exec_command"
+     },
+     "args": [
+      {
+       "field": "command",
+       "match": "fixed",
+       "value": "rm -rf /"
+      }
+     ],
+     "reason": "Never."
+    },
+    {
+     "id": "no-computer",
+     "tool": {
+      "match": "regex",
+      "pattern": "^computer_"
+     }
+    }
+   ],
+   "problems": []
+  },
+  {
+   "kind": "deny",
+   "action": "remove",
+   "label": "removing from a corrupt file is a 404 and leaves it alone",
+   "seed": "{\"rules\": [",
+   "body": null,
+   "query": {
+    "id": "anything"
+   },
+   "id_generated": false,
+   "status": 404,
+   "detail": "No such deny rule.",
+   "detail_prefix": "No such deny rule.",
+   "detail_exact": true,
+   "file_text": "{\"rules\": [",
+   "rules": [],
+   "deny_rules": [],
+   "problems": [
+    "<path>: Expecting value: line 1 column 12 (char 11)"
+   ]
+  }
+ ]
+}

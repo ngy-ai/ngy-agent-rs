@@ -1,0 +1,9 @@
+[package]
+name = "pycompat"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Python runtime semantics the ports need: str()/repr(), float repr, json.dumps, truncation, and key normalization"
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }

@@ -1,0 +1,202 @@
+{
+ "_source": "dao.store._SqliteTaskStore.list_memories + routes.admin_api._load_memory_config",
+ "memories": [
+  {
+   "memory_id": "6efd11b236d8ce15",
+   "name": "audit-report-facts-not-legal-conclusions",
+   "type": "feedback",
+   "description": "合规/侵权类扫描只输出可复核事实，不做法律定性",
+   "body": "做这类取证扫描时，把证据摆到可复核程度即可：记录路径、字符串命中、文件位置，不对“是否侵权”“是否构成商标性使用与混淆”下结论（这类判断属于法务）；同时说明未做的事及原因（如未做上游 diff、未算全文件 SHA-256），并提示正式程序需由法务固定证据。",
+   "source_task_id": "7f3329d4-099c-40bf-b940-41f8d9b8d7ba",
+   "created_at": "2026-12-09T09:08:57.159662+00:00",
+   "updated_at": "2026-12-09T09:08:57.159662+00:00"
+  },
+  {
+   "memory_id": "9ca8510b0f6c9297",
+   "name": "grep-percent-encoded-svg-in-minified-bundle",
+   "type": "feedback",
+   "description": "在压缩 bundle 里找 SVG 标记要搜百分号编码形式或组件名，直接 grep 尖括号会漏",
+   "body": "Elo 这类 Vite 打包的产物的 JS 是极长行（如 main-BWzQTqSI.js 仅 1602 行但单行数十万字符），内联 SVG 以 `data:image/svg+xml,...` 写入并对 `<`、`>`、空格做百分比编码，因此 `Select-String -Pattern '<title>Codex</title>'` 搜不到。可复现的做法：搜编码字面量 `%3ctitle%3eCodex%3c/title%3e`，或搜组件名 `LocalAgentRuntimeIcon`、CSS 类名 `local-runtime-icon`（不依赖编码），或用 DevTools 复制 img 的 src 后 `decodeURIComponent()` 验证。报告结论前先用这些方法交叉确认字符串到底可见还是仅存在于 aria-hidden 的图片语义里。",
+   "source_task_id": "7b2af995-7afb-49b1-87ab-2bd85aed6b8b",
+   "created_at": "2026-12-09T09:43:00.196214+00:00",
+   "updated_at": "2026-12-09T09:43:00.196214+00:00"
+  },
+  {
+   "memory_id": "2b521f77df26cb03",
+   "name": "grep-sender-validation-miss-wrappers",
+   "type": "feedback",
+   "description": "审计 sender 校验时 grep 字面 event.sender 会漏掉包装器（trusted(event)）与间接校验路径，需逐函数体确认",
+   "body": "M2 修正的根因：早期统计只 grep `event.sender` 字面写法，漏掉了 trusted(event) 包装器和 readStartupFailure 间接校验，导致误判 office-master / document-recovery 无校验。复核方法：对每个 IPC 处理器逐函数体阅读，确认是否存在直接、包装或间接的发送方校验，而非仅 grep 单一字面模式。",
+   "source_task_id": "f68bd201-7952-4e12-b698-9a1005811b88",
+   "created_at": "2026-12-09T12:00:02.853632+00:00",
+   "updated_at": "2026-12-09T12:00:02.853632+00:00"
+  },
+  {
+   "memory_id": "7916497be4e5d39d",
+   "name": "haima-router-notice-is-upstream-attribution",
+   "type": "project",
+   "description": "haima-router/NOTICE 是上游 openai/codex NOTICE 的逐字节照搬，属履约而非侵权证据",
+   "body": "E:\\dev\\elo\\resources\\elo\\runtime\\elo-resources\\haima-router\\NOTICE 前 242 字节与上游 openai/codex 的 NOTICE 完全一致（local[:242] == upstream 为 True）；同目录 LICENSE 为 10926 字节，与上游 LICENSE 同尺寸且含 \"Copyright 2025 OpenAI\"。按 Apache-2.0 逐项对照：§4(a) 提供 License 副本、§4(c) 保留署名、§4(d) 附上游 NOTICE 副本、§6 允许在 NOTICE 中复制 \"OpenAI Codex\" 名称，均满足。因此该文件是署名义务的履行凭证，不能作为侵权依据；商标风险在于产品对外自称 Codex，而非 NOTICE 内容。",
+   "source_task_id": "8bfbf553-e2be-4e22-835c-b95db192e4c7",
+   "created_at": "2026-12-09T09:48:38.814880+00:00",
+   "updated_at": "2026-12-09T09:48:38.814880+00:00"
+  },
+  {
+   "memory_id": "1fa8178f53185702",
+   "name": "ngy-lab-python-env-distinction",
+   "type": "project",
+   "description": "ngy-lab-python uses a uv-managed .venv distinct from the system ambient interpreter",
+   "body": "The project's AGENTS.md specifies that the managed environment is .venv driven by uv. When listing packages via pip, the system/ambient interpreter's list may differ from the actual project environment used for execution. It is important to distinguish between global/system packages and the local .venv packages when verifying dependencies.",
+   "source_task_id": "5c7e3f2d-4732-4591-a568-ea597c426cbb",
+   "created_at": "2026-12-04T03:35:46.039742+00:00",
+   "updated_at": "2026-12-04T03:35:46.039742+00:00"
+  },
+  {
+   "memory_id": "a48a951dcba1a37d",
+   "name": "ngy-lab-python-project-file-layout",
+   "type": "project",
+   "description": "ngy-lab-python project's own Python files vs. .venv site-packages dependencies",
+   "body": "The project's own .py files live at root (test.py, _env.py, tmp_verify_*.py, tmp_probe*.py), in transformer/ (minigpt.py, test_attention.py, attention_batched_test.py, transformer_torch_test.py, _numbers*.py, _verify_snippets.py, _digest_transcripts.py), and agent/ (function_call.py). A naive **/*.py glob will match hundreds of files inside .venv/Lib/site-packages (torch, faiss, etc.) which are installed dependencies, not project code, and should be excluded when listing project files.",
+   "source_task_id": "b14d1479-04c9-41b8-be85-46fc515e54af",
+   "created_at": "2026-12-04T11:37:22.874559+00:00",
+   "updated_at": "2026-12-04T11:37:22.874559+00:00"
+  },
+  {
+   "memory_id": "eb72e189ae565743",
+   "name": "ngy-lab-rust-llm-implementation-status",
+   "type": "project",
+   "description": "ngy-lab-rust LLM training project is implemented, verified, and free of external dependencies.",
+   "body": "The project successfully implements a GPT-based LLM training loop from scratch in Rust. Verification confirmed correct backpropagation (gradient check passed), loss reduction during training, and text generation. The project structure consists of main.rs, math.rs, autograd.rs, gpt.rs, data.rs, and rand.rs. Two bugs were fixed: zero_grads order and batch size inference in forward_loss.",
+   "source_task_id": "c33963fa-57de-4a7d-bf93-1d2b36499ea0",
+   "created_at": "2026-12-08T06:02:01.238698+00:00",
+   "updated_at": "2026-12-08T06:02:01.238698+00:00"
+  },
+  {
+   "memory_id": "c44aa9cd65d2f6bf",
+   "name": "ngy-lab-rust-llm-project",
+   "type": "project",
+   "description": "ngy-lab-rust 是一个纯 Rust 从零实现的 Transformer/LLM 训练项目，无外部依赖",
+   "body": "ngy-lab-rust（e:/projects/ngy-lab-rust）是纯 Rust 实现的 LLM 训练 demo，Cargo.toml 无外部依赖（math.rs 手写 Vec2d 矩阵运算，autograd.rs 手写自动微分，gpt.rs 实现 2 层 4 头 GPT，main.rs 含梯度检查/训练/采样生成）。已验证：数值梯度检查通过（rel_err~4e-3），训练 300 步 loss 3.48→0.10，生成器可产出语料内分布文本。\n踩过的坑：训练循环中 Adam.step() 必须在 opt.zero_grads() 之前调用（step 读取当前梯度，之后清零），顺序写反会导致 loss 恒在 ~3.46 不动；generate() 传 1 行输入给 forward_loss 时，B 应从 x.len() 推断而非硬编码 cfg.batch_size=8，否则越界 panic。输出在 Windows 控制台显示中文为乱码（UTF-8 写入 CP 编码终端），不影响运行。",
+   "source_task_id": "c33963fa-57de-4a7d-bf93-1d2b36499ea0",
+   "created_at": "2026-12-08T06:01:48.843345+00:00",
+   "updated_at": "2026-12-08T06:01:48.843345+00:00"
+  },
+  {
+   "memory_id": "38db21ec2a0fce61",
+   "name": "ngy-lab-rust-optimization-order-rule",
+   "type": "feedback",
+   "description": "In autograd systems, optimizer step() must occur before zero_grads() to prevent wiping gradients.",
+   "body": "A critical bug was identified where zero_grads() was called before Adam.step(), causing the loss to stall. The correct order is to call step() first to update parameters using the current gradients, and then zero_grads() to reset them for the next iteration. This rule is essential for manual autograd implementations.",
+   "source_task_id": "c33963fa-57de-4a7d-bf93-1d2b36499ea0",
+   "created_at": "2026-12-08T06:02:01.251241+00:00",
+   "updated_at": "2026-12-08T06:02:01.251241+00:00"
+  },
+  {
+   "memory_id": "faef3cbf2bec1c43",
+   "name": "ngy-lab-rust-project-location",
+   "type": "project",
+   "description": "确认 ngy-lab-rust 项目位于 e:/projects/ngy-lab-rust/，已生成 Cargo.toml (edition 2024) 和 src/main.rs",
+   "body": "ngy-lab-rust 项目位于 e:/projects/ngy-lab-rust/。项目结构包含 Cargo.toml（包名 ngy-lab-rust，edition 2024）和 src/main.rs（默认入口）。目录已有 git 仓库，.git 目录保持原样。cargo build 编译验证通过。",
+   "source_task_id": "15763e5d-a755-46b3-aff7-9b121709eff8",
+   "created_at": "2026-12-08T01:52:34.591521+00:00",
+   "updated_at": "2026-12-08T02:38:23.399110+00:00"
+  },
+  {
+   "memory_id": "7d76bb1f236f564b",
+   "name": "ngy-lab-rust-steps-docs-convention",
+   "type": "project",
+   "description": "ngy-lab-rust 的 docs/ 目录采用分步学习文档，文件名 00-04 编号，内容必须与源码 (math.rs, autograd.rs, gpt.rs, main.rs) 行级对齐，含小练习。",
+   "body": "在 docs/ 目录下生成了 5 个分步学习文档（README.md 作为入口，00-快速开始 到 04-修改与扩展）。每个章节都针对实际的 Rust 源码（如 forward_attention, autograd.rs 的反向公式）进行逐行拆解，并在每章末尾添加了手写推导或补测试的小练习。文档强调了梯度清零顺序和因果掩码两个易错点。",
+   "source_task_id": "063081e7-130d-4aa9-8acf-ad68284a0bb0",
+   "created_at": "2026-12-08T07:57:17.412767+00:00",
+   "updated_at": "2026-12-08T07:57:17.412767+00:00"
+  },
+  {
+   "memory_id": "b74545037d75014d",
+   "name": "node-location-and-rea-setup",
+   "type": "project",
+   "description": "Node.js 位于 C:\\Users\\admin\\nodejs\\ 且不在 PATH；REA 安装结果存于 E:/projects/ngy-py-agent/rea-setup-result.md",
+   "body": "Node v24.22.0 安装在 C:\\Users\\admin\\nodejs\\，未加入 PATH，调用 node/npm/npx 需使用完整路径。REA（morluto/rea）已安装到 ~/.agents/skills/reverse-engineer-anything 并注册到多个 agent，未安装 Hopper，完整结果和路径备忘保存在 E:/projects/ngy-py-agent/rea-setup-result.md。",
+   "source_task_id": "5c275f17-8733-4b5d-a723-dc3acad97d2f",
+   "created_at": "2026-12-09T03:25:31.937837+00:00",
+   "updated_at": "2026-12-09T03:25:31.937837+00:00"
+  },
+  {
+   "memory_id": "890822fbc71017f8",
+   "name": "rea-installed-agents",
+   "type": "project",
+   "description": "REA 技能与 MCP 已注册到本机 10 个 agent 目录",
+   "body": "通过 setup --all-detected --yes 安装了 REA 技能到 C:\\Users\\admin\\.agents\\skills\\reverse-engineer-anything 以及 Claude Code、Qoder、WorkBuddy 各自的技能目录，并将 MCP 注册到 10 个 agent（Claude Code、Codex、Cursor、OpenCode、Copilot CLI、Qwen Code、VS Code、WorkBuddy、Qoder、DeepSeek Harness），原有配置已备份为 .rea.backup。客户端需重启后才生效；原生二进制分析未配置 provider（未装 Hopper/Ghidra/IDA/JADX/Kuna），但 JS/Electron/网页分析可直接使用。更新时运行 npx rea-agents@latest setup。",
+   "source_task_id": "5c275f17-8733-4b5d-a723-dc3acad97d2f",
+   "created_at": "2026-12-09T03:25:35.044009+00:00",
+   "updated_at": "2026-12-09T03:25:35.044009+00:00"
+  },
+  {
+   "memory_id": "f651efa32d80d315",
+   "name": "rea-node-cached-runner",
+   "type": "reference",
+   "description": "本机 node 不在 PATH，REA 可通过 npx 缓存里的 rea.mjs 直接运行",
+   "body": "node 实际位于 C:\\Users\\admin\\nodejs（不在 PATH）。npx rea-agents 的下载会卡在 PATH 缺失上，但包最终会写入 C:\\Users\\admin\\AppData\\Local\\npm-cache\\_npx\\...\\node_modules\\rea-agents\\scripts\\rea.mjs，可直接用 node.exe 执行该脚本来跑 REA（如 analyze-javascript-application）。需要时在 PATH 中加入 C:\\Users\\admin\\nodejs。",
+   "source_task_id": "5c275f17-8733-4b5d-a723-dc3acad97d2f",
+   "created_at": "2026-12-09T03:25:35.025750+00:00",
+   "updated_at": "2026-12-09T03:25:35.025750+00:00"
+  },
+  {
+   "memory_id": "b1320ea7f04d3d91",
+   "name": "rea-skill-installed",
+   "type": "project",
+   "description": "REA skill+MCP installed on this host; version status, Node constraint, and upgrade path",
+   "body": "REA (https://github.com/morluto/rea) installed via npm package rea-agents, cached at C:\\Users\\admin\\AppData\\Local\\npm-cache\\_npx\\9b9809298fe40d2c\\node_modules\\rea-agents (v6.7.0). Skill v42 (207 tools) at ~/.agents/skills/reverse-engineer-anything plus per-client dirs (claude, qoder, workbuddy); MCP registered into 10 agents (claude_code, codex, cursor, opencode, copilot_cli, qwen_code, vscode, workbuddy, qoder, dsh) with *.rea.backup backups. 2026-07-08 re-check: skill state=aligned, all registrations aligned; result file E:/projects/ngy-py-agent/rea-setup-result.md updated. Latest npm is rea-agents 7.1.0 but it (and 6.10.1) enforce a Node floor of ^24.22.1 while local Node is 24.22.0 at C:\\Users\\admin\\nodejs (not on PATH) — to upgrade, install Node >=24.22.1 first, then re-run setup via the cached rea.mjs + node.exe full paths. Native providers (Hopper/Ghidra/IDA/JADX/Kuna) unconfigured; JS/Electron/website analysis works without them. Grok Bot needs manual MCP setup in its hosted environment.",
+   "source_task_id": "f01865ba-8d44-4f15-98f2-ee3752a26c37",
+   "created_at": "2026-12-09T03:25:17.065297+00:00",
+   "updated_at": "2026-12-10T07:38:56.880135+00:00"
+  },
+  {
+   "memory_id": "ec8bb6f54b51dbff",
+   "name": "run-with-uv-in-ngy-lab-python",
+   "type": "feedback",
+   "description": "在 ngy-lab-python 中用 uv run 执行 Python 脚本",
+   "body": "当前 shell 的 VIRTUAL_ENV 可能指向另一个项目（ngy-py-agent）的 .venv；uv 会自动忽略它并使用本项目的 .venv。因此执行项目内 Python 脚本应使用 `uv run python <script>`（例如 `uv run python test.py`），无需手动激活 venv。",
+   "source_task_id": "0cca927a-e749-4971-b14b-93022268f1ef",
+   "created_at": "2026-11-27T06:39:15.674614+00:00",
+   "updated_at": "2026-11-27T06:39:15.674614+00:00"
+  },
+  {
+   "memory_id": "1a1484c40520d35e",
+   "name": "rust-anything-skill-installed",
+   "type": "project",
+   "description": "rust-anything 技能安装位置与来源版本；CLI 是否装好",
+   "body": "Rust Anything 技能（erkamyaman/rust-anything）已于 2026-07 安装到本机 4 个 agent 技能目录：C:\\Users\\admin\\.agents\\skills\\rust-anything、.claude\\skills、.codex\\skills、.cursor\\skills 各一份（14 个文件：SKILL.md、whole-app.md、new-app.md + languages/ 下 11 个语言文件，SKILL.md SHA256 前缀 55ECC47E5C653A40，来自 commit 43c0a4c，2026-12-10 仓库 main）。本机各目录均无旧版，未产生 .rust-anything.bak 备份。注意：技能文件已就位，但 rust-anything CLI 未安装（skills CLI 的 npx 克隆在本机超时卡死，故改为 git 浅克隆手动分发；官方更新命令为 npx skills add erkamyaman/rust-anything 或 git clone 后覆盖复制；完整安装还需 npm i -g rust-anything + rust-anything setup）。",
+   "source_task_id": "d5d881c0-4940-4d01-9e8a-89dbc360b20c",
+   "created_at": "2026-12-10T09:27:24.961021+00:00",
+   "updated_at": "2026-12-10T09:27:24.961021+00:00"
+  },
+  {
+   "memory_id": "4c6a3d9c650ef9d0",
+   "name": "transformer-docs-html-output-convention",
+   "type": "project",
+   "description": "Transformer 文档的 HTML 解释页面生成在同一目录，命名对应原 Markdown 文件。",
+   "body": "当针对 docs/transformer/ 下的 Markdown 文档生成 HTML 解释页面时，HTML 文件与 Markdown 源文件放在同一目录，并采用对应的文件名（例如 00-how-to-use.md 对应 00-how-to-use.html）。",
+   "source_task_id": "895d2df8-66da-4cd0-b749-33436110f5ff",
+   "created_at": "2026-12-08T03:34:56.518010+00:00",
+   "updated_at": "2026-12-08T03:34:56.518010+00:00"
+  },
+  {
+   "memory_id": "c4a014f205a40e60",
+   "name": "ui-visibility-claims-need-render-evidence",
+   "type": "feedback",
+   "description": "判断「用户能否看到」必须看渲染方式，不能只凭字符串存在，并标明是静态推断还是运行验证",
+   "body": "审计中写「用户可见」结论前要确认实际渲染形态：内联 SVG 的 `<title>` 有工具提示，但作为 `<img src>` 加载的 SVG 不生成 DOM 提示；配合 aria-hidden/alt=\"\" 更是彻底不可感知。同理，二进制名、错误码改名不等于界面改名。结论里要显式区分静态产物推断与安装运行验证，推断部分主动邀请复现，避免上一轮那种把推断说成事实的错误。",
+   "source_task_id": "e502adc3-3ee6-478a-908d-7763161c75c8",
+   "created_at": "2026-12-09T09:26:35.187011+00:00",
+   "updated_at": "2026-12-09T09:26:35.187011+00:00"
+  }
+ ],
+ "config": {
+  "enabled": true,
+  "auto_extract": true,
+  "max_prompt_chars": 4000,
+  "source": "default",
+  "total": 19
+ }
+}

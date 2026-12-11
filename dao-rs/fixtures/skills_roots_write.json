@@ -1,0 +1,857 @@
+{
+ "cases": [
+  {
+   "label": "single root, no flag",
+   "request": {
+    "roots": [
+     {
+      "path": "E:/skills"
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 200,
+   "ok": true,
+   "response": {
+    "skills_root": "E:/skills",
+    "skills_roots": [
+     {
+      "path": "E:/skills",
+      "is_default": true
+     }
+    ],
+    "skills_root_source": "database"
+   },
+   "reloaded": [
+    {
+     "path": "E:/skills",
+     "is_default": true
+    }
+   ],
+   "settings": {
+    "skills_roots": "{\"roots\": [{\"path\": \"E:/skills\", \"is_default\": true}]}"
+   }
+  },
+  {
+   "label": "single root, marked default",
+   "request": {
+    "roots": [
+     {
+      "path": "E:/skills",
+      "is_default": true
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 200,
+   "ok": true,
+   "response": {
+    "skills_root": "E:/skills",
+    "skills_roots": [
+     {
+      "path": "E:/skills",
+      "is_default": true
+     }
+    ],
+    "skills_root_source": "database"
+   },
+   "reloaded": [
+    {
+     "path": "E:/skills",
+     "is_default": true
+    }
+   ],
+   "settings": {
+    "skills_roots": "{\"roots\": [{\"path\": \"E:/skills\", \"is_default\": true}]}"
+   }
+  },
+  {
+   "label": "path is trimmed",
+   "request": {
+    "roots": [
+     {
+      "path": "  E:/skills  "
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 200,
+   "ok": true,
+   "response": {
+    "skills_root": "E:/skills",
+    "skills_roots": [
+     {
+      "path": "E:/skills",
+      "is_default": true
+     }
+    ],
+    "skills_root_source": "database"
+   },
+   "reloaded": [
+    {
+     "path": "E:/skills",
+     "is_default": true
+    }
+   ],
+   "settings": {
+    "skills_roots": "{\"roots\": [{\"path\": \"E:/skills\", \"is_default\": true}]}"
+   }
+  },
+  {
+   "label": "missing is_default defaults to false, then the first is promoted",
+   "request": {
+    "roots": [
+     {
+      "path": "E:/skills"
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 200,
+   "ok": true,
+   "response": {
+    "skills_root": "E:/skills",
+    "skills_roots": [
+     {
+      "path": "E:/skills",
+      "is_default": true
+     }
+    ],
+    "skills_root_source": "database"
+   },
+   "reloaded": [
+    {
+     "path": "E:/skills",
+     "is_default": true
+    }
+   ],
+   "settings": {
+    "skills_roots": "{\"roots\": [{\"path\": \"E:/skills\", \"is_default\": true}]}"
+   }
+  },
+  {
+   "label": "two roots, none marked",
+   "request": {
+    "roots": [
+     {
+      "path": "E:/a"
+     },
+     {
+      "path": "E:/b"
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 200,
+   "ok": true,
+   "response": {
+    "skills_root": "E:/a",
+    "skills_roots": [
+     {
+      "path": "E:/a",
+      "is_default": true
+     },
+     {
+      "path": "E:/b",
+      "is_default": false
+     }
+    ],
+    "skills_root_source": "database"
+   },
+   "reloaded": [
+    {
+     "path": "E:/a",
+     "is_default": true
+    },
+    {
+     "path": "E:/b",
+     "is_default": false
+    }
+   ],
+   "settings": {
+    "skills_roots": "{\"roots\": [{\"path\": \"E:/a\", \"is_default\": true}, {\"path\": \"E:/b\", \"is_default\": false}]}"
+   }
+  },
+  {
+   "label": "two roots, both marked",
+   "request": {
+    "roots": [
+     {
+      "path": "E:/a",
+      "is_default": true
+     },
+     {
+      "path": "E:/b",
+      "is_default": true
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 200,
+   "ok": true,
+   "response": {
+    "skills_root": "E:/a",
+    "skills_roots": [
+     {
+      "path": "E:/a",
+      "is_default": true
+     },
+     {
+      "path": "E:/b",
+      "is_default": false
+     }
+    ],
+    "skills_root_source": "database"
+   },
+   "reloaded": [
+    {
+     "path": "E:/a",
+     "is_default": true
+    },
+    {
+     "path": "E:/b",
+     "is_default": false
+    }
+   ],
+   "settings": {
+    "skills_roots": "{\"roots\": [{\"path\": \"E:/a\", \"is_default\": true}, {\"path\": \"E:/b\", \"is_default\": false}]}"
+   }
+  },
+  {
+   "label": "two roots, the second marked",
+   "request": {
+    "roots": [
+     {
+      "path": "E:/a"
+     },
+     {
+      "path": "E:/b",
+      "is_default": true
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 200,
+   "ok": true,
+   "response": {
+    "skills_root": "E:/b",
+    "skills_roots": [
+     {
+      "path": "E:/a",
+      "is_default": false
+     },
+     {
+      "path": "E:/b",
+      "is_default": true
+     }
+    ],
+    "skills_root_source": "database"
+   },
+   "reloaded": [
+    {
+     "path": "E:/a",
+     "is_default": false
+    },
+    {
+     "path": "E:/b",
+     "is_default": true
+    }
+   ],
+   "settings": {
+    "skills_roots": "{\"roots\": [{\"path\": \"E:/a\", \"is_default\": false}, {\"path\": \"E:/b\", \"is_default\": true}]}"
+   }
+  },
+  {
+   "label": "case-insensitive duplicate keeps the first spelling",
+   "request": {
+    "roots": [
+     {
+      "path": "E:/Skills"
+     },
+     {
+      "path": "e:/skills",
+      "is_default": true
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 200,
+   "ok": true,
+   "response": {
+    "skills_root": "E:/Skills",
+    "skills_roots": [
+     {
+      "path": "E:/Skills",
+      "is_default": true
+     }
+    ],
+    "skills_root_source": "database"
+   },
+   "reloaded": [
+    {
+     "path": "E:/Skills",
+     "is_default": true
+    }
+   ],
+   "settings": {
+    "skills_roots": "{\"roots\": [{\"path\": \"E:/Skills\", \"is_default\": true}]}"
+   }
+  },
+  {
+   "label": "separator duplicate",
+   "request": {
+    "roots": [
+     {
+      "path": "E:/skills"
+     },
+     {
+      "path": "E:\\skills\\",
+      "is_default": true
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 200,
+   "ok": true,
+   "response": {
+    "skills_root": "E:/skills",
+    "skills_roots": [
+     {
+      "path": "E:/skills",
+      "is_default": true
+     }
+    ],
+    "skills_root_source": "database"
+   },
+   "reloaded": [
+    {
+     "path": "E:/skills",
+     "is_default": true
+    }
+   ],
+   "settings": {
+    "skills_roots": "{\"roots\": [{\"path\": \"E:/skills\", \"is_default\": true}]}"
+   }
+  },
+  {
+   "label": "dot segment duplicate",
+   "request": {
+    "roots": [
+     {
+      "path": "E:/skills"
+     },
+     {
+      "path": "E:/skills/."
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 200,
+   "ok": true,
+   "response": {
+    "skills_root": "E:/skills",
+    "skills_roots": [
+     {
+      "path": "E:/skills",
+      "is_default": true
+     }
+    ],
+    "skills_root_source": "database"
+   },
+   "reloaded": [
+    {
+     "path": "E:/skills",
+     "is_default": true
+    }
+   ],
+   "settings": {
+    "skills_roots": "{\"roots\": [{\"path\": \"E:/skills\", \"is_default\": true}]}"
+   }
+  },
+  {
+   "label": "exact duplicate keeps the first",
+   "request": {
+    "roots": [
+     {
+      "path": "E:/skills",
+      "is_default": true
+     },
+     {
+      "path": "E:/skills"
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 200,
+   "ok": true,
+   "response": {
+    "skills_root": "E:/skills",
+    "skills_roots": [
+     {
+      "path": "E:/skills",
+      "is_default": true
+     }
+    ],
+    "skills_root_source": "database"
+   },
+   "reloaded": [
+    {
+     "path": "E:/skills",
+     "is_default": true
+    }
+   ],
+   "settings": {
+    "skills_roots": "{\"roots\": [{\"path\": \"E:/skills\", \"is_default\": true}]}"
+   }
+  },
+  {
+   "label": "blank entry between two roots",
+   "request": {
+    "roots": [
+     {
+      "path": "E:/a"
+     },
+     {
+      "path": " "
+     },
+     {
+      "path": "E:/b"
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 200,
+   "ok": true,
+   "response": {
+    "skills_root": "E:/a",
+    "skills_roots": [
+     {
+      "path": "E:/a",
+      "is_default": true
+     },
+     {
+      "path": "E:/b",
+      "is_default": false
+     }
+    ],
+    "skills_root_source": "database"
+   },
+   "reloaded": [
+    {
+     "path": "E:/a",
+     "is_default": true
+    },
+    {
+     "path": "E:/b",
+     "is_default": false
+    }
+   ],
+   "settings": {
+    "skills_roots": "{\"roots\": [{\"path\": \"E:/a\", \"is_default\": true}, {\"path\": \"E:/b\", \"is_default\": false}]}"
+   }
+  },
+  {
+   "label": "path at 1024 chars",
+   "request": {
+    "roots": [
+     {
+      "path": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 200,
+   "ok": true,
+   "response": {
+    "skills_root": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "skills_roots": [
+     {
+      "path": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "is_default": true
+     }
+    ],
+    "skills_root_source": "database"
+   },
+   "reloaded": [
+    {
+     "path": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "is_default": true
+    }
+   ],
+   "settings": {
+    "skills_roots": "{\"roots\": [{\"path\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"is_default\": true}]}"
+   }
+  },
+  {
+   "label": "chinese path is escaped",
+   "request": {
+    "roots": [
+     {
+      "path": "E:/技能库"
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 200,
+   "ok": true,
+   "response": {
+    "skills_root": "E:/技能库",
+    "skills_roots": [
+     {
+      "path": "E:/技能库",
+      "is_default": true
+     }
+    ],
+    "skills_root_source": "database"
+   },
+   "reloaded": [
+    {
+     "path": "E:/技能库",
+     "is_default": true
+    }
+   ],
+   "settings": {
+    "skills_roots": "{\"roots\": [{\"path\": \"E:/\\u6280\\u80fd\\u5e93\", \"is_default\": true}]}"
+   }
+  },
+  {
+   "label": "chinese duplicate still folds",
+   "request": {
+    "roots": [
+     {
+      "path": "E:/技能库"
+     },
+     {
+      "path": "e:/技能库",
+      "is_default": true
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 200,
+   "ok": true,
+   "response": {
+    "skills_root": "E:/技能库",
+    "skills_roots": [
+     {
+      "path": "E:/技能库",
+      "is_default": true
+     }
+    ],
+    "skills_root_source": "database"
+   },
+   "reloaded": [
+    {
+     "path": "E:/技能库",
+     "is_default": true
+    }
+   ],
+   "settings": {
+    "skills_roots": "{\"roots\": [{\"path\": \"E:/\\u6280\\u80fd\\u5e93\", \"is_default\": true}]}"
+   }
+  },
+  {
+   "label": "is_default as yes",
+   "request": {
+    "roots": [
+     {
+      "path": "E:/skills",
+      "is_default": "yes"
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 200,
+   "ok": true,
+   "response": {
+    "skills_root": "E:/skills",
+    "skills_roots": [
+     {
+      "path": "E:/skills",
+      "is_default": true
+     }
+    ],
+    "skills_root_source": "database"
+   },
+   "reloaded": [
+    {
+     "path": "E:/skills",
+     "is_default": true
+    }
+   ],
+   "settings": {
+    "skills_roots": "{\"roots\": [{\"path\": \"E:/skills\", \"is_default\": true}]}"
+   }
+  },
+  {
+   "label": "is_default as 1",
+   "request": {
+    "roots": [
+     {
+      "path": "E:/skills",
+      "is_default": 1
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 200,
+   "ok": true,
+   "response": {
+    "skills_root": "E:/skills",
+    "skills_roots": [
+     {
+      "path": "E:/skills",
+      "is_default": true
+     }
+    ],
+    "skills_root_source": "database"
+   },
+   "reloaded": [
+    {
+     "path": "E:/skills",
+     "is_default": true
+    }
+   ],
+   "settings": {
+    "skills_roots": "{\"roots\": [{\"path\": \"E:/skills\", \"is_default\": true}]}"
+   }
+  },
+  {
+   "label": "legacy row is replaced",
+   "request": {
+    "roots": [
+     {
+      "path": "E:/new"
+     }
+    ]
+   },
+   "legacy": "E:/legacy",
+   "status": 200,
+   "ok": true,
+   "response": {
+    "skills_root": "E:/new",
+    "skills_roots": [
+     {
+      "path": "E:/new",
+      "is_default": true
+     }
+    ],
+    "skills_root_source": "database"
+   },
+   "reloaded": [
+    {
+     "path": "E:/new",
+     "is_default": true
+    }
+   ],
+   "settings": {
+    "skills_root": "E:/legacy",
+    "skills_roots": "{\"roots\": [{\"path\": \"E:/new\", \"is_default\": true}]}"
+   }
+  },
+  {
+   "label": "legacy row stays when the list is empty of legacy paths",
+   "request": {
+    "roots": [
+     {
+      "path": "E:/only"
+     }
+    ]
+   },
+   "legacy": "E:/legacy",
+   "status": 200,
+   "ok": true,
+   "response": {
+    "skills_root": "E:/only",
+    "skills_roots": [
+     {
+      "path": "E:/only",
+      "is_default": true
+     }
+    ],
+    "skills_root_source": "database"
+   },
+   "reloaded": [
+    {
+     "path": "E:/only",
+     "is_default": true
+    }
+   ],
+   "settings": {
+    "skills_root": "E:/legacy",
+    "skills_roots": "{\"roots\": [{\"path\": \"E:/only\", \"is_default\": true}]}"
+   }
+  },
+  {
+   "label": "empty list",
+   "request": {
+    "roots": []
+   },
+   "legacy": null,
+   "status": 400,
+   "ok": false,
+   "detail": "At least one skills root is required.",
+   "fields": [],
+   "settings": {}
+  },
+  {
+   "label": "missing roots key",
+   "request": {},
+   "legacy": null,
+   "status": 400,
+   "ok": false,
+   "detail": "At least one skills root is required.",
+   "fields": [],
+   "settings": {}
+  },
+  {
+   "label": "roots is null",
+   "request": {
+    "roots": null
+   },
+   "legacy": null,
+   "status": 422,
+   "ok": false,
+   "detail": [
+    "Input should be a valid list"
+   ],
+   "fields": [
+    "roots"
+   ],
+   "settings": {}
+  },
+  {
+   "label": "roots is not a list",
+   "request": {
+    "roots": "E:/skills"
+   },
+   "legacy": null,
+   "status": 422,
+   "ok": false,
+   "detail": [
+    "Input should be a valid list"
+   ],
+   "fields": [
+    "roots"
+   ],
+   "settings": {}
+  },
+  {
+   "label": "entry is not an object",
+   "request": {
+    "roots": [
+     "E:/skills"
+    ]
+   },
+   "legacy": null,
+   "status": 422,
+   "ok": false,
+   "detail": [
+    "Input should be a valid dictionary or object to extract fields from"
+   ],
+   "fields": [
+    "0"
+   ],
+   "settings": {}
+  },
+  {
+   "label": "empty path",
+   "request": {
+    "roots": [
+     {
+      "path": ""
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 422,
+   "ok": false,
+   "detail": [
+    "String should have at least 1 character"
+   ],
+   "fields": [
+    "path"
+   ],
+   "settings": {}
+  },
+  {
+   "label": "blank path only",
+   "request": {
+    "roots": [
+     {
+      "path": "   "
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 400,
+   "ok": false,
+   "detail": "At least one skills root is required.",
+   "fields": [],
+   "settings": {}
+  },
+  {
+   "label": "one empty path among valid ones",
+   "request": {
+    "roots": [
+     {
+      "path": "E:/skills"
+     },
+     {
+      "path": ""
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 422,
+   "ok": false,
+   "detail": [
+    "String should have at least 1 character"
+   ],
+   "fields": [
+    "path"
+   ],
+   "settings": {}
+  },
+  {
+   "label": "path at 1025 chars",
+   "request": {
+    "roots": [
+     {
+      "path": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 422,
+   "ok": false,
+   "detail": [
+    "String should have at most 1024 characters"
+   ],
+   "fields": [
+    "path"
+   ],
+   "settings": {}
+  },
+  {
+   "label": "path missing",
+   "request": {
+    "roots": [
+     {
+      "is_default": true
+     }
+    ]
+   },
+   "legacy": null,
+   "status": 422,
+   "ok": false,
+   "detail": [
+    "Field required"
+   ],
+   "fields": [
+    "path"
+   ],
+   "settings": {}
+  }
+ ]
+}

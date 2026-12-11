@@ -1,0 +1,1432 @@
+{
+  "_source": {
+    "permission": "agent/tools/permission_rules.py",
+    "denylist": "agent/tools/denylist.py",
+    "routes": "routes/admin_api.py"
+  },
+  "permission": {
+    "default_path": "data/permission_rules.json",
+    "env": "PERMISSION_RULES_CONFIG",
+    "file_cases": [
+      {
+        "label": "live file",
+        "text": "{\n  \"rules\": [\n    {\n      \"tool\": \"code_interpreter\",\n      \"target\": \"def add(a, b):\\n    return a + b\",\n      \"kind\": \"exec\",\n      \"created_at\": \"2026-09-22T03:46:33.017428+00:00\"\n    },\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/projects/ngy-py-agent/test.py\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-09-22T04:01:50.089642+00:00\"\n    },\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/projects/ngy-py-agent/data/default_workspace/test.py\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-10-22T06:37:26.838985+00:00\"\n    },\n    {\n      \"tool\": \"exec_command\",\n      \"target\": \"python ./test.py\",\n      \"kind\": \"exec\",\n      \"created_at\": \"2026-10-22T06:43:33.823311+00:00\"\n    },\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/projects/ngy-lab-python/test.py\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-10-22T06:58:16.943509+00:00\"\n    },\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/projects/ngy-lab-python/num_test.py\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-10-22T10:02:06.139887+00:00\"\n    },\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/projects/ngy-lab-rust/num_test.py\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-11-13T08:04:23.571147+00:00\"\n    },\n    {\n      \"tool\": \"code_interpreter\",\n      \"target\": \"import os\\nos.makedirs('/e/projects/ngy-lab-rust', exist_ok=True)\\nprint(os.listdir('/e'))\\nprint(os.listdir('/e/projects'))\\nprint(os.listdir('/e/projects/ngy-lab-rust'))\",\n      \"kind\": \"exec\",\n      \"created_at\": \"2026-11-13T08:05:02.131574+00:00\"\n    },\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/projects/ngy-lab-python/pyproject.toml\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-11-13T09:11:44.829751+00:00\"\n    },\n    {\n      \"tool\": \"edit_file\",\n      \"target\": \"E:/projects/ngy-lab-python/num_test.py\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-11-13T09:21:30.206139+00:00\"\n    },\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/projects/ngy-lab-python/test_num_test.py\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-11-13T09:24:22.187832+00:00\"\n    },\n    {\n      \"tool\": \"edit_file\",\n      \"target\": \"E:/projects/ngy-lab-python/pyproject.toml\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-11-13T09:24:26.923896+00:00\"\n    }\n  ]\n}",
+        "present": true,
+        "rules": [
+          {
+            "tool": "code_interpreter",
+            "target": "def add(a, b):\n    return a + b",
+            "kind": "exec",
+            "created_at": "2026-09-22T03:46:33.017428+00:00"
+          },
+          {
+            "tool": "write_file",
+            "target": "E:/projects/ngy-py-agent/test.py",
+            "kind": "write",
+            "created_at": "2026-09-22T04:01:50.089642+00:00"
+          },
+          {
+            "tool": "write_file",
+            "target": "E:/projects/ngy-py-agent/data/default_workspace/test.py",
+            "kind": "write",
+            "created_at": "2026-10-22T06:37:26.838985+00:00"
+          },
+          {
+            "tool": "exec_command",
+            "target": "python ./test.py",
+            "kind": "exec",
+            "created_at": "2026-10-22T06:43:33.823311+00:00"
+          },
+          {
+            "tool": "write_file",
+            "target": "E:/projects/ngy-lab-python/test.py",
+            "kind": "write",
+            "created_at": "2026-10-22T06:58:16.943509+00:00"
+          },
+          {
+            "tool": "write_file",
+            "target": "E:/projects/ngy-lab-python/num_test.py",
+            "kind": "write",
+            "created_at": "2026-10-22T10:02:06.139887+00:00"
+          },
+          {
+            "tool": "write_file",
+            "target": "E:/projects/ngy-lab-rust/num_test.py",
+            "kind": "write",
+            "created_at": "2026-11-13T08:04:23.571147+00:00"
+          },
+          {
+            "tool": "code_interpreter",
+            "target": "import os\nos.makedirs('/e/projects/ngy-lab-rust', exist_ok=True)\nprint(os.listdir('/e'))\nprint(os.listdir('/e/projects'))\nprint(os.listdir('/e/projects/ngy-lab-rust'))",
+            "kind": "exec",
+            "created_at": "2026-11-13T08:05:02.131574+00:00"
+          },
+          {
+            "tool": "write_file",
+            "target": "E:/projects/ngy-lab-python/pyproject.toml",
+            "kind": "write",
+            "created_at": "2026-11-13T09:11:44.829751+00:00"
+          },
+          {
+            "tool": "edit_file",
+            "target": "E:/projects/ngy-lab-python/num_test.py",
+            "kind": "write",
+            "created_at": "2026-11-13T09:21:30.206139+00:00"
+          },
+          {
+            "tool": "write_file",
+            "target": "E:/projects/ngy-lab-python/test_num_test.py",
+            "kind": "write",
+            "created_at": "2026-11-13T09:24:22.187832+00:00"
+          },
+          {
+            "tool": "edit_file",
+            "target": "E:/projects/ngy-lab-python/pyproject.toml",
+            "kind": "write",
+            "created_at": "2026-11-13T09:24:26.923896+00:00"
+          }
+        ]
+      },
+      {
+        "label": "missing file",
+        "text": null,
+        "present": false,
+        "rules": []
+      },
+      {
+        "label": "bare list",
+        "text": "[{\"tool\": \"code_interpreter\", \"target\": \"def add(a, b):\\n    return a + b\", \"kind\": \"exec\", \"created_at\": \"2026-09-22T03:46:33.017428+00:00\"}, {\"tool\": \"write_file\", \"target\": \"E:/projects/ngy-py-agent/test.py\", \"kind\": \"write\", \"created_at\": \"2026-09-22T04:01:50.089642+00:00\"}, {\"tool\": \"write_file\", \"target\": \"E:/projects/ngy-py-agent/data/default_workspace/test.py\", \"kind\": \"write\", \"created_at\": \"2026-10-22T06:37:26.838985+00:00\"}, {\"tool\": \"exec_command\", \"target\": \"python ./test.py\", \"kind\": \"exec\", \"created_at\": \"2026-10-22T06:43:33.823311+00:00\"}, {\"tool\": \"write_file\", \"target\": \"E:/projects/ngy-lab-python/test.py\", \"kind\": \"write\", \"created_at\": \"2026-10-22T06:58:16.943509+00:00\"}, {\"tool\": \"write_file\", \"target\": \"E:/projects/ngy-lab-python/num_test.py\", \"kind\": \"write\", \"created_at\": \"2026-10-22T10:02:06.139887+00:00\"}, {\"tool\": \"write_file\", \"target\": \"E:/projects/ngy-lab-rust/num_test.py\", \"kind\": \"write\", \"created_at\": \"2026-11-13T08:04:23.571147+00:00\"}, {\"tool\": \"code_interpreter\", \"target\": \"import os\\nos.makedirs('/e/projects/ngy-lab-rust', exist_ok=True)\\nprint(os.listdir('/e'))\\nprint(os.listdir('/e/projects'))\\nprint(os.listdir('/e/projects/ngy-lab-rust'))\", \"kind\": \"exec\", \"created_at\": \"2026-11-13T08:05:02.131574+00:00\"}, {\"tool\": \"write_file\", \"target\": \"E:/projects/ngy-lab-python/pyproject.toml\", \"kind\": \"write\", \"created_at\": \"2026-11-13T09:11:44.829751+00:00\"}, {\"tool\": \"edit_file\", \"target\": \"E:/projects/ngy-lab-python/num_test.py\", \"kind\": \"write\", \"created_at\": \"2026-11-13T09:21:30.206139+00:00\"}, {\"tool\": \"write_file\", \"target\": \"E:/projects/ngy-lab-python/test_num_test.py\", \"kind\": \"write\", \"created_at\": \"2026-11-13T09:24:22.187832+00:00\"}, {\"tool\": \"edit_file\", \"target\": \"E:/projects/ngy-lab-python/pyproject.toml\", \"kind\": \"write\", \"created_at\": \"2026-11-13T09:24:26.923896+00:00\"}]",
+        "present": true,
+        "rules": [
+          {
+            "tool": "code_interpreter",
+            "target": "def add(a, b):\n    return a + b",
+            "kind": "exec",
+            "created_at": "2026-09-22T03:46:33.017428+00:00"
+          },
+          {
+            "tool": "write_file",
+            "target": "E:/projects/ngy-py-agent/test.py",
+            "kind": "write",
+            "created_at": "2026-09-22T04:01:50.089642+00:00"
+          },
+          {
+            "tool": "write_file",
+            "target": "E:/projects/ngy-py-agent/data/default_workspace/test.py",
+            "kind": "write",
+            "created_at": "2026-10-22T06:37:26.838985+00:00"
+          },
+          {
+            "tool": "exec_command",
+            "target": "python ./test.py",
+            "kind": "exec",
+            "created_at": "2026-10-22T06:43:33.823311+00:00"
+          },
+          {
+            "tool": "write_file",
+            "target": "E:/projects/ngy-lab-python/test.py",
+            "kind": "write",
+            "created_at": "2026-10-22T06:58:16.943509+00:00"
+          },
+          {
+            "tool": "write_file",
+            "target": "E:/projects/ngy-lab-python/num_test.py",
+            "kind": "write",
+            "created_at": "2026-10-22T10:02:06.139887+00:00"
+          },
+          {
+            "tool": "write_file",
+            "target": "E:/projects/ngy-lab-rust/num_test.py",
+            "kind": "write",
+            "created_at": "2026-11-13T08:04:23.571147+00:00"
+          },
+          {
+            "tool": "code_interpreter",
+            "target": "import os\nos.makedirs('/e/projects/ngy-lab-rust', exist_ok=True)\nprint(os.listdir('/e'))\nprint(os.listdir('/e/projects'))\nprint(os.listdir('/e/projects/ngy-lab-rust'))",
+            "kind": "exec",
+            "created_at": "2026-11-13T08:05:02.131574+00:00"
+          },
+          {
+            "tool": "write_file",
+            "target": "E:/projects/ngy-lab-python/pyproject.toml",
+            "kind": "write",
+            "created_at": "2026-11-13T09:11:44.829751+00:00"
+          },
+          {
+            "tool": "edit_file",
+            "target": "E:/projects/ngy-lab-python/num_test.py",
+            "kind": "write",
+            "created_at": "2026-11-13T09:21:30.206139+00:00"
+          },
+          {
+            "tool": "write_file",
+            "target": "E:/projects/ngy-lab-python/test_num_test.py",
+            "kind": "write",
+            "created_at": "2026-11-13T09:24:22.187832+00:00"
+          },
+          {
+            "tool": "edit_file",
+            "target": "E:/projects/ngy-lab-python/pyproject.toml",
+            "kind": "write",
+            "created_at": "2026-11-13T09:24:26.923896+00:00"
+          }
+        ]
+      },
+      {
+        "label": "rules is not a list",
+        "text": "{\"rules\": {\"a\": 1}}",
+        "present": true,
+        "rules": []
+      },
+      {
+        "label": "no rules key",
+        "text": "{\"version\": 2}",
+        "present": true,
+        "rules": []
+      },
+      {
+        "label": "invalid json",
+        "text": "{\"rules\": [",
+        "present": true,
+        "rules": []
+      },
+      {
+        "label": "json is a number",
+        "text": "42",
+        "present": true,
+        "rules": []
+      },
+      {
+        "label": "entries are filtered",
+        "text": "{\"rules\": [\"not an object\", null, {\"target\": \"/tmp/a\"}, {\"tool\": \"write_file\"}, {\"tool\": \"\", \"target\": \"/tmp/b\"}, {\"tool\": \"   \", \"target\": \"/tmp/c\"}, {\"tool\": 0, \"target\": \"/tmp/d\"}, {\"tool\": false, \"target\": \"/tmp/e\"}, {\"tool\": 123, \"target\": 456}, {\"tool\": true, \"target\": \"  padded  \"}, {\"tool\": \" write_file \", \"target\": \"E:/x.py\", \"kind\": 7}, {\"tool\": \"write_file\", \"target\": \"E:/y.py\", \"kind\": null, \"created_at\": 5}, {\"tool\": \"write_file\", \"target\": \"E:/z.py\", \"extra\": \"ignored\"}]}",
+        "present": true,
+        "rules": [
+          {
+            "tool": "123",
+            "target": "456",
+            "kind": "",
+            "created_at": ""
+          },
+          {
+            "tool": "True",
+            "target": "  padded  ",
+            "kind": "",
+            "created_at": ""
+          },
+          {
+            "tool": "write_file",
+            "target": "E:/x.py",
+            "kind": "7",
+            "created_at": ""
+          },
+          {
+            "tool": "write_file",
+            "target": "E:/y.py",
+            "kind": "",
+            "created_at": "5"
+          },
+          {
+            "tool": "write_file",
+            "target": "E:/z.py",
+            "kind": "",
+            "created_at": ""
+          }
+        ]
+      }
+    ]
+  },
+  "deny": {
+    "default_path": "data/tool_denylist.json",
+    "env": "TOOL_DENYLIST_CONFIG",
+    "file_cases": [
+      {
+        "label": "live file",
+        "text": "{\n  \"rules\": [\n    {\n      \"id\": \"ui-1f122b87\",\n      \"tool\": {\n        \"match\": \"fixed\",\n        \"value\": \"exec_command\"\n      },\n      \"args\": [\n        {\n          \"field\": \"command\",\n          \"match\": \"fixed\",\n          \"value\": \"rm\\\\s+-rf\\\\s+/\\\\s*\"\n        }\n      ],\n      \"reason\": \"危险操作\"\n    },\n    {\n      \"id\": \"ui-2f60581c\",\n      \"tool\": {\n        \"match\": \"fixed\",\n        \"value\": \"delete_file\"\n      },\n      \"args\": [\n        {\n          \"field\": \"file_path\",\n          \"match\": \"fixed\",\n          \"value\": \"\\\\s*/\\\\s*\"\n        }\n      ],\n      \"reason\": \"危险操作\"\n    }\n  ]\n}",
+        "present": true,
+        "rules": [
+          {
+            "id": "ui-1f122b87",
+            "tool": {
+              "match": "fixed",
+              "value": "exec_command"
+            },
+            "args": [
+              {
+                "field": "command",
+                "match": "fixed",
+                "value": "rm\\s+-rf\\s+/\\s*"
+              }
+            ],
+            "reason": "危险操作"
+          },
+          {
+            "id": "ui-2f60581c",
+            "tool": {
+              "match": "fixed",
+              "value": "delete_file"
+            },
+            "args": [
+              {
+                "field": "file_path",
+                "match": "fixed",
+                "value": "\\s*/\\s*"
+              }
+            ],
+            "reason": "危险操作"
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "missing file",
+        "text": null,
+        "present": false,
+        "rules": [],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "invalid json",
+        "text": "{\"rules\": [",
+        "present": true,
+        "rules": [],
+        "problems": [
+          "<path>: Expecting value: line 1 column 12 (char 11)"
+        ],
+        "problem_prefixes": [
+          "<path>: "
+        ],
+        "exact": false
+      },
+      {
+        "label": "one good rule and one bad pattern",
+        "text": "{\"rules\": [{\"id\": \"ok\", \"tool\": \"exec_command\", \"args\": {\"command\": {\"match\": \"regex\", \"pattern\": \"git\\\\s+push\"}}}, {\"id\": \"bad\", \"tool\": {\"match\": \"regex\", \"pattern\": \"((\"}}]}",
+        "present": true,
+        "rules": [
+          {
+            "id": "ok",
+            "tool": {
+              "match": "fixed",
+              "value": "exec_command"
+            },
+            "args": [
+              {
+                "field": "command",
+                "match": "regex",
+                "pattern": "git\\s+push"
+              }
+            ]
+          }
+        ],
+        "problems": [
+          "rules[1].tool: invalid regex '((': missing ), unterminated subpattern at position 1"
+        ],
+        "problem_prefixes": [
+          "rules[1].tool: invalid regex '(('"
+        ],
+        "exact": false
+      }
+    ],
+    "parse_cases": [
+      {
+        "label": "live payload",
+        "payload": {
+          "rules": [
+            {
+              "id": "ui-1f122b87",
+              "tool": {
+                "match": "fixed",
+                "value": "exec_command"
+              },
+              "args": [
+                {
+                  "field": "command",
+                  "match": "fixed",
+                  "value": "rm\\s+-rf\\s+/\\s*"
+                }
+              ],
+              "reason": "危险操作"
+            },
+            {
+              "id": "ui-2f60581c",
+              "tool": {
+                "match": "fixed",
+                "value": "delete_file"
+              },
+              "args": [
+                {
+                  "field": "file_path",
+                  "match": "fixed",
+                  "value": "\\s*/\\s*"
+                }
+              ],
+              "reason": "危险操作"
+            }
+          ]
+        },
+        "rules": [
+          {
+            "id": "ui-1f122b87",
+            "tool": {
+              "match": "fixed",
+              "value": "exec_command"
+            },
+            "args": [
+              {
+                "field": "command",
+                "match": "fixed",
+                "value": "rm\\s+-rf\\s+/\\s*"
+              }
+            ],
+            "reason": "危险操作"
+          },
+          {
+            "id": "ui-2f60581c",
+            "tool": {
+              "match": "fixed",
+              "value": "delete_file"
+            },
+            "args": [
+              {
+                "field": "file_path",
+                "match": "fixed",
+                "value": "\\s*/\\s*"
+              }
+            ],
+            "reason": "危险操作"
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "bare list",
+        "payload": [
+          {
+            "id": "a",
+            "tool": "exec_command"
+          }
+        ],
+        "rules": [
+          {
+            "id": "a",
+            "tool": {
+              "match": "fixed",
+              "value": "exec_command"
+            }
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "rules is not a list",
+        "payload": {
+          "rules": "nope"
+        },
+        "rules": [],
+        "problems": [
+          "rules: expected a list of rules"
+        ],
+        "problem_prefixes": [
+          "rules: expected a list of rules"
+        ],
+        "exact": true
+      },
+      {
+        "label": "payload is not a list",
+        "payload": 42,
+        "rules": [],
+        "problems": [
+          "the deny-list: expected a list of rules"
+        ],
+        "problem_prefixes": [
+          "the deny-list: expected a list of rules"
+        ],
+        "exact": true
+      },
+      {
+        "label": "payload is null",
+        "payload": null,
+        "rules": [],
+        "problems": [
+          "the deny-list: expected a list of rules"
+        ],
+        "problem_prefixes": [
+          "the deny-list: expected a list of rules"
+        ],
+        "exact": true
+      },
+      {
+        "label": "rule is not an object",
+        "payload": [
+          5
+        ],
+        "rules": [],
+        "problems": [
+          "rules[0]: expected an object"
+        ],
+        "problem_prefixes": [
+          "rules[0]: expected an object"
+        ],
+        "exact": true
+      },
+      {
+        "label": "rule is null",
+        "payload": [
+          null
+        ],
+        "rules": [],
+        "problems": [
+          "rules[0]: expected an object"
+        ],
+        "problem_prefixes": [
+          "rules[0]: expected an object"
+        ],
+        "exact": true
+      },
+      {
+        "label": "missing tool",
+        "payload": [
+          {
+            "id": "a"
+          }
+        ],
+        "rules": [],
+        "problems": [
+          "rules[0].tool: expected a literal or an object with match/value/pattern"
+        ],
+        "problem_prefixes": [
+          "rules[0].tool: expected a literal or an object with match/value/pattern"
+        ],
+        "exact": true
+      },
+      {
+        "label": "tool is null",
+        "payload": [
+          {
+            "tool": null
+          }
+        ],
+        "rules": [],
+        "problems": [
+          "rules[0].tool: expected a literal or an object with match/value/pattern"
+        ],
+        "problem_prefixes": [
+          "rules[0].tool: expected a literal or an object with match/value/pattern"
+        ],
+        "exact": true
+      },
+      {
+        "label": "tool is an empty string",
+        "payload": [
+          {
+            "tool": ""
+          }
+        ],
+        "rules": [],
+        "problems": [
+          "rules[0].tool: empty fixed value"
+        ],
+        "problem_prefixes": [
+          "rules[0].tool: empty fixed value"
+        ],
+        "exact": true
+      },
+      {
+        "label": "tool is a list",
+        "payload": [
+          {
+            "tool": [
+              "exec_command"
+            ]
+          }
+        ],
+        "rules": [
+          {
+            "id": "rule[0]",
+            "tool": {
+              "match": "fixed",
+              "value": "[\"exec_command\"]"
+            }
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "tool is a number",
+        "payload": [
+          {
+            "tool": 30
+          }
+        ],
+        "rules": [
+          {
+            "id": "rule[0]",
+            "tool": {
+              "match": "fixed",
+              "value": "30"
+            }
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "tool is a boolean",
+        "payload": [
+          {
+            "tool": true
+          }
+        ],
+        "rules": [
+          {
+            "id": "rule[0]",
+            "tool": {
+              "match": "fixed",
+              "value": "true"
+            }
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "fixed without a value",
+        "payload": [
+          {
+            "tool": {
+              "match": "fixed"
+            }
+          }
+        ],
+        "rules": [],
+        "problems": [
+          "rules[0].tool: a fixed match needs a value"
+        ],
+        "problem_prefixes": [
+          "rules[0].tool: a fixed match needs a value"
+        ],
+        "exact": true
+      },
+      {
+        "label": "fixed value is an object",
+        "payload": [
+          {
+            "tool": {
+              "match": "fixed",
+              "value": {
+                "a": 1
+              }
+            }
+          }
+        ],
+        "rules": [],
+        "problems": [
+          "rules[0].tool: a fixed match needs a value"
+        ],
+        "problem_prefixes": [
+          "rules[0].tool: a fixed match needs a value"
+        ],
+        "exact": true
+      },
+      {
+        "label": "fixed value is null",
+        "payload": [
+          {
+            "tool": {
+              "match": "fixed",
+              "value": null
+            }
+          }
+        ],
+        "rules": [],
+        "problems": [
+          "rules[0].tool: a fixed match needs a value"
+        ],
+        "problem_prefixes": [
+          "rules[0].tool: a fixed match needs a value"
+        ],
+        "exact": true
+      },
+      {
+        "label": "fixed value is empty",
+        "payload": [
+          {
+            "tool": {
+              "match": "fixed",
+              "value": ""
+            }
+          }
+        ],
+        "rules": [],
+        "problems": [
+          "rules[0].tool: a fixed match needs a non-empty value"
+        ],
+        "problem_prefixes": [
+          "rules[0].tool: a fixed match needs a non-empty value"
+        ],
+        "exact": true
+      },
+      {
+        "label": "fixed value is zero",
+        "payload": [
+          {
+            "tool": {
+              "match": "fixed",
+              "value": 0
+            }
+          }
+        ],
+        "rules": [
+          {
+            "id": "rule[0]",
+            "tool": {
+              "match": "fixed",
+              "value": "0"
+            }
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "regex without a pattern",
+        "payload": [
+          {
+            "tool": {
+              "match": "regex"
+            }
+          }
+        ],
+        "rules": [],
+        "problems": [
+          "rules[0].tool: a regex match needs a non-empty pattern"
+        ],
+        "problem_prefixes": [
+          "rules[0].tool: a regex match needs a non-empty pattern"
+        ],
+        "exact": true
+      },
+      {
+        "label": "regex pattern is empty",
+        "payload": [
+          {
+            "tool": {
+              "match": "regex",
+              "pattern": ""
+            }
+          }
+        ],
+        "rules": [],
+        "problems": [
+          "rules[0].tool: a regex match needs a non-empty pattern"
+        ],
+        "problem_prefixes": [
+          "rules[0].tool: a regex match needs a non-empty pattern"
+        ],
+        "exact": true
+      },
+      {
+        "label": "regex pattern is not a string",
+        "payload": [
+          {
+            "tool": {
+              "match": "regex",
+              "pattern": 5
+            }
+          }
+        ],
+        "rules": [],
+        "problems": [
+          "rules[0].tool: a regex match needs a non-empty pattern"
+        ],
+        "problem_prefixes": [
+          "rules[0].tool: a regex match needs a non-empty pattern"
+        ],
+        "exact": true
+      },
+      {
+        "label": "regex pattern is invalid",
+        "payload": [
+          {
+            "tool": {
+              "match": "regex",
+              "pattern": "(("
+            }
+          }
+        ],
+        "rules": [],
+        "problems": [
+          "rules[0].tool: invalid regex '((': missing ), unterminated subpattern at position 1"
+        ],
+        "problem_prefixes": [
+          "rules[0].tool: invalid regex '(('"
+        ],
+        "exact": false
+      },
+      {
+        "label": "regex with a lookbehind",
+        "payload": [
+          {
+            "tool": {
+              "match": "regex",
+              "pattern": "(?<=x)y"
+            }
+          }
+        ],
+        "rules": [
+          {
+            "id": "rule[0]",
+            "tool": {
+              "match": "regex",
+              "pattern": "(?<=x)y"
+            }
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "match kind is unknown",
+        "payload": [
+          {
+            "tool": {
+              "match": "glob",
+              "pattern": "x"
+            }
+          }
+        ],
+        "rules": [],
+        "problems": [
+          "rules[0].tool: unsupported match kind 'glob'"
+        ],
+        "problem_prefixes": [
+          "rules[0].tool: unsupported match kind 'glob'"
+        ],
+        "exact": true
+      },
+      {
+        "label": "match kind is in capitals",
+        "payload": [
+          {
+            "tool": {
+              "match": "REGEX",
+              "pattern": "x"
+            }
+          }
+        ],
+        "rules": [
+          {
+            "id": "rule[0]",
+            "tool": {
+              "match": "regex",
+              "pattern": "x"
+            }
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "match kind is empty",
+        "payload": [
+          {
+            "tool": {
+              "match": "",
+              "value": "x"
+            }
+          }
+        ],
+        "rules": [
+          {
+            "id": "rule[0]",
+            "tool": {
+              "match": "fixed",
+              "value": "x"
+            }
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "unknown key in the spec",
+        "payload": [
+          {
+            "tool": {
+              "value": "x",
+              "extra": 1
+            }
+          }
+        ],
+        "rules": [
+          {
+            "id": "rule[0]",
+            "tool": {
+              "match": "fixed",
+              "value": "x"
+            }
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "args as a mapping",
+        "payload": [
+          {
+            "tool": "exec_command",
+            "args": {
+              "command": "rm -rf /"
+            }
+          }
+        ],
+        "rules": [
+          {
+            "id": "rule[0]",
+            "tool": {
+              "match": "fixed",
+              "value": "exec_command"
+            },
+            "args": [
+              {
+                "field": "command",
+                "match": "fixed",
+                "value": "rm -rf /"
+              }
+            ]
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "args with a literal number",
+        "payload": [
+          {
+            "tool": "exec_command",
+            "args": {
+              "timeout": 30
+            }
+          }
+        ],
+        "rules": [
+          {
+            "id": "rule[0]",
+            "tool": {
+              "match": "fixed",
+              "value": "exec_command"
+            },
+            "args": [
+              {
+                "field": "timeout",
+                "match": "fixed",
+                "value": "30"
+              }
+            ]
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "args with a literal list",
+        "payload": [
+          {
+            "tool": "web_fetch",
+            "args": {
+              "urls": [
+                "https://example.com"
+              ]
+            }
+          }
+        ],
+        "rules": [
+          {
+            "id": "rule[0]",
+            "tool": {
+              "match": "fixed",
+              "value": "web_fetch"
+            },
+            "args": [
+              {
+                "field": "urls",
+                "match": "fixed",
+                "value": "[\"https://example.com\"]"
+              }
+            ]
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "args with a literal boolean",
+        "payload": [
+          {
+            "tool": "x",
+            "args": {
+              "flag": true
+            }
+          }
+        ],
+        "rules": [
+          {
+            "id": "rule[0]",
+            "tool": {
+              "match": "fixed",
+              "value": "x"
+            },
+            "args": [
+              {
+                "field": "flag",
+                "match": "fixed",
+                "value": "true"
+              }
+            ]
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "args with a matcher object",
+        "payload": [
+          {
+            "tool": "exec_command",
+            "args": {
+              "command": {
+                "match": "regex",
+                "pattern": "git\\s+push"
+              }
+            }
+          }
+        ],
+        "rules": [
+          {
+            "id": "rule[0]",
+            "tool": {
+              "match": "fixed",
+              "value": "exec_command"
+            },
+            "args": [
+              {
+                "field": "command",
+                "match": "regex",
+                "pattern": "git\\s+push"
+              }
+            ]
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "args as a list with a number",
+        "payload": [
+          {
+            "tool": "x",
+            "args": [
+              {
+                "field": "timeout",
+                "match": "fixed",
+                "value": 30
+              }
+            ]
+          }
+        ],
+        "rules": [
+          {
+            "id": "rule[0]",
+            "tool": {
+              "match": "fixed",
+              "value": "x"
+            },
+            "args": [
+              {
+                "field": "timeout",
+                "match": "fixed",
+                "value": "30"
+              }
+            ]
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "args item without a field",
+        "payload": [
+          {
+            "tool": "x",
+            "args": [
+              {
+                "match": "fixed",
+                "value": "y"
+              }
+            ]
+          }
+        ],
+        "rules": [],
+        "problems": [
+          "rules[0].args[0]: expected an object with a field name"
+        ],
+        "problem_prefixes": [
+          "rules[0].args[0]: expected an object with a field name"
+        ],
+        "exact": true
+      },
+      {
+        "label": "args item with a blank field",
+        "payload": [
+          {
+            "tool": "x",
+            "args": [
+              {
+                "field": "   ",
+                "value": "y"
+              }
+            ]
+          }
+        ],
+        "rules": [],
+        "problems": [
+          "rules[0].args[0]: expected an object with a field name"
+        ],
+        "problem_prefixes": [
+          "rules[0].args[0]: expected an object with a field name"
+        ],
+        "exact": true
+      },
+      {
+        "label": "args item with an empty field name",
+        "payload": [
+          {
+            "tool": "x",
+            "args": {
+              "": "y"
+            }
+          }
+        ],
+        "rules": [],
+        "problems": [
+          "rules[0].args: empty argument field name"
+        ],
+        "problem_prefixes": [
+          "rules[0].args: empty argument field name"
+        ],
+        "exact": true
+      },
+      {
+        "label": "args of the wrong type",
+        "payload": [
+          {
+            "tool": "x",
+            "args": "y"
+          }
+        ],
+        "rules": [],
+        "problems": [
+          "rules[0].args: expected an object of argument matchers"
+        ],
+        "problem_prefixes": [
+          "rules[0].args: expected an object of argument matchers"
+        ],
+        "exact": true
+      },
+      {
+        "label": "args null",
+        "payload": [
+          {
+            "tool": "x",
+            "args": null
+          }
+        ],
+        "rules": [
+          {
+            "id": "rule[0]",
+            "tool": {
+              "match": "fixed",
+              "value": "x"
+            }
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "one argument half-parsed drops the rule",
+        "payload": [
+          {
+            "tool": "x",
+            "args": [
+              {
+                "field": "a",
+                "value": "b"
+              },
+              {
+                "field": "c",
+                "value": ""
+              }
+            ]
+          }
+        ],
+        "rules": [],
+        "problems": [
+          "rules[0].args.c: a fixed match needs a non-empty value"
+        ],
+        "problem_prefixes": [
+          "rules[0].args.c: a fixed match needs a non-empty value"
+        ],
+        "exact": true
+      },
+      {
+        "label": "id missing",
+        "payload": [
+          {
+            "tool": "x"
+          }
+        ],
+        "rules": [
+          {
+            "id": "rule[0]",
+            "tool": {
+              "match": "fixed",
+              "value": "x"
+            }
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "id padded",
+        "payload": [
+          {
+            "id": "  named  ",
+            "tool": "x"
+          }
+        ],
+        "rules": [
+          {
+            "id": "named",
+            "tool": {
+              "match": "fixed",
+              "value": "x"
+            }
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "id empty",
+        "payload": [
+          {
+            "id": "",
+            "tool": "x"
+          }
+        ],
+        "rules": [
+          {
+            "id": "rule[0]",
+            "tool": {
+              "match": "fixed",
+              "value": "x"
+            }
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "id is zero",
+        "payload": [
+          {
+            "id": 0,
+            "tool": "x"
+          }
+        ],
+        "rules": [
+          {
+            "id": "rule[0]",
+            "tool": {
+              "match": "fixed",
+              "value": "x"
+            }
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "id is a number",
+        "payload": [
+          {
+            "id": 5,
+            "tool": "x"
+          }
+        ],
+        "rules": [
+          {
+            "id": "5",
+            "tool": {
+              "match": "fixed",
+              "value": "x"
+            }
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "reason padded",
+        "payload": [
+          {
+            "id": "a",
+            "tool": "x",
+            "reason": "  why  "
+          }
+        ],
+        "rules": [
+          {
+            "id": "a",
+            "tool": {
+              "match": "fixed",
+              "value": "x"
+            },
+            "reason": "why"
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "reason empty",
+        "payload": [
+          {
+            "id": "a",
+            "tool": "x",
+            "reason": ""
+          }
+        ],
+        "rules": [
+          {
+            "id": "a",
+            "tool": {
+              "match": "fixed",
+              "value": "x"
+            }
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "reason missing",
+        "payload": [
+          {
+            "id": "a",
+            "tool": "x"
+          }
+        ],
+        "rules": [
+          {
+            "id": "a",
+            "tool": {
+              "match": "fixed",
+              "value": "x"
+            }
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "extra keys are ignored",
+        "payload": [
+          {
+            "id": "a",
+            "tool": "x",
+            "extra": {
+              "deep": 1
+            }
+          }
+        ],
+        "rules": [
+          {
+            "id": "a",
+            "tool": {
+              "match": "fixed",
+              "value": "x"
+            }
+          }
+        ],
+        "problems": [],
+        "problem_prefixes": [],
+        "exact": true
+      },
+      {
+        "label": "second rule is bad, first is kept",
+        "payload": [
+          {
+            "id": "a",
+            "tool": "x"
+          },
+          {
+            "id": "b",
+            "tool": {
+              "match": "regex"
+            }
+          }
+        ],
+        "rules": [
+          {
+            "id": "a",
+            "tool": {
+              "match": "fixed",
+              "value": "x"
+            }
+          }
+        ],
+        "problems": [
+          "rules[1].tool: a regex match needs a non-empty pattern"
+        ],
+        "problem_prefixes": [
+          "rules[1].tool: a regex match needs a non-empty pattern"
+        ],
+        "exact": true
+      }
+    ]
+  }
+}

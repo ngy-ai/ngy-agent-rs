@@ -1,0 +1,28 @@
+[package]
+name = "policy-rs"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "The two policy files the admin's whitelist and blacklist pages read: `data/permission_rules.json` and `data/tool_denylist.json`, ported from agent/tools/permission_rules.py and agent/tools/denylist.py"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# `preserve_order` keeps an object's keys in document order, which is the order
+# `json.loads` hands to Python. `problems` is a list, and a mapping-style rule with
+# two bad arguments reports them in that order.
+serde_json = { version = "1", features = ["preserve_order"] }
+pycompat = { path = "../pycompat" }
+# Python's `re` accepts lookbehind and backreferences; the `regex` crate does not.
+# Validation only — nothing here runs a pattern — but a rule that Python keeps must
+# not be reported as broken.
+fancy-regex = "0.16"
+# `created_at` is `datetime.now(timezone.utc).isoformat()`. The formatting is
+# spelled out in `write::now_utc_iso` rather than taken from a preset, because
+# Python drops the fraction when it is zero and no chrono preset does.
+chrono = "0.4"
+# `uuid4().hex[:8]` is the id the admin route invents for a rule posted without
+# one. Only the random hex is used, so the `v4` feature is the whole dependency.
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tempfile = "3"

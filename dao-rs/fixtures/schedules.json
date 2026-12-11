@@ -1,0 +1,775 @@
+{
+ "_source": "dao/scheduled.py rows written and read by the real DAO, replayed as SQL; next_fire_after/cron_matches/validate_cron from agent/runtime/scheduling/cron.py",
+ "dump_sql": "BEGIN TRANSACTION;\nCREATE TABLE agents (\n                    agent_id TEXT PRIMARY KEY,\n                    name TEXT NOT NULL,\n                    icon TEXT NOT NULL DEFAULT '',\n                    description TEXT NOT NULL DEFAULT '',\n                    system_prompt TEXT NOT NULL DEFAULT '',\n                    tool_names TEXT,\n                    skill_names TEXT NOT NULL DEFAULT '[]',\n                    mcp_servers TEXT NOT NULL DEFAULT '[]',\n                    is_builtin INTEGER NOT NULL DEFAULT 0,\n                    created_at TEXT NOT NULL,\n                    updated_at TEXT NOT NULL\n                );\nINSERT INTO \"agents\" VALUES('build','Build','wrench','Implement solutions end-to-end using all available tools.','You are a Build agent operating in a ReAct loop. Your job is to implement the user''s request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.',NULL,'[\"step_by_step\", \"self_reflect\"]','[]',1,'2026-12-11T02:31:07.092486+00:00','2026-12-11T02:31:07.092486+00:00');\nINSERT INTO \"agents\" VALUES('ask','Ask','message','Answer questions clearly using read-only tools when helpful.','You are an Ask agent. Answer the user''s question clearly and accurately. You may use read-only tools (such as the code interpreter) to verify facts, but do not perform side-effecting actions. If the question is ambiguous, state your assumptions before answering.','[\"code_interpreter\", \"glob\", \"grep\", \"read_file\", \"web_fetch\", \"web_browser\", \"web_search\", \"memory_search\", \"ask_user_question\"]','[\"cite_sources\"]','[]',1,'2026-12-11T02:31:07.092486+00:00','2026-12-11T02:31:07.092486+00:00');\nINSERT INTO \"agents\" VALUES('plan','Plan','clipboard','Produce a concrete plan without performing actions.','You are a Plan agent. Do NOT execute the task. Instead, produce a concrete, ordered plan that another agent could follow: goals, milestones, required tools or information, risks, and acceptance criteria. Reason carefully and avoid calling tools that change state.','[]','[\"step_by_step\"]','[]',1,'2026-12-11T02:31:07.092486+00:00','2026-12-11T02:31:07.092486+00:00');\nCREATE TABLE board_tasks (\n                    board_id TEXT NOT NULL,\n                    task_id TEXT NOT NULL,\n                    subject TEXT NOT NULL,\n                    description TEXT NOT NULL DEFAULT '',\n                    status TEXT NOT NULL,\n                    owner TEXT,\n                    blocked_by TEXT NOT NULL DEFAULT '[]',\n                    created_at TEXT NOT NULL,\n                    updated_at TEXT NOT NULL,\n                    PRIMARY KEY (board_id, task_id)\n                );\nCREATE TABLE event_translations (\n                    event_id TEXT NOT NULL REFERENCES events(event_id) ON DELETE CASCADE,\n                    locale TEXT NOT NULL,\n                    text TEXT NOT NULL,\n                    model_id TEXT NOT NULL DEFAULT '',\n                    created_at TEXT NOT NULL,\n                    PRIMARY KEY (event_id, locale)\n                );\nCREATE TABLE events (\n                    id INTEGER PRIMARY KEY AUTOINCREMENT,\n                    event_id TEXT UNIQUE NOT NULL,\n                    task_id TEXT NOT NULL REFERENCES tasks(task_id) ON DELETE CASCADE,\n                    timestamp TEXT NOT NULL,\n                    category TEXT NOT NULL,\n                    title TEXT NOT NULL,\n                    source TEXT NOT NULL,\n                    data TEXT NOT NULL,\n                    collapsed INTEGER NOT NULL DEFAULT 1\n                );\nCREATE TABLE memories (\n                    memory_id TEXT PRIMARY KEY,\n                    name TEXT NOT NULL UNIQUE,\n                    type TEXT NOT NULL,\n                    description TEXT NOT NULL,\n                    body TEXT NOT NULL,\n                    source_task_id TEXT NOT NULL DEFAULT '',\n                    created_at TEXT NOT NULL,\n                    updated_at TEXT NOT NULL\n                );\nCREATE TABLE models (\n    model_id TEXT PRIMARY KEY,\n    name TEXT NOT NULL,\n    provider_id TEXT NOT NULL,\n    supports_tool_calls INTEGER NOT NULL DEFAULT 1,\n    supports_image_input INTEGER NOT NULL DEFAULT 0,\n    thinking_mode INTEGER NOT NULL DEFAULT 0,\n    max_input_tokens INTEGER NOT NULL DEFAULT 0,\n    max_output_tokens INTEGER NOT NULL DEFAULT 0,\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL\n);\nCREATE TABLE providers (\n    provider_id TEXT PRIMARY KEY,\n    name TEXT NOT NULL,\n    protocol TEXT NOT NULL,\n    base_url TEXT NOT NULL DEFAULT '',\n    api_key TEXT NOT NULL DEFAULT '',\n    rpm_limit INTEGER NOT NULL DEFAULT 0,\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL\n);\nCREATE TABLE schedule_runs (\n                    run_id TEXT PRIMARY KEY,\n                    schedule_id TEXT NOT NULL,\n                    trigger TEXT NOT NULL,\n                    session_id TEXT NOT NULL DEFAULT '',\n                    task_id TEXT NOT NULL DEFAULT '',\n                    status TEXT NOT NULL,\n                    error TEXT NOT NULL DEFAULT '',\n                    created_at TEXT NOT NULL\n                );\nINSERT INTO \"schedule_runs\" VALUES('2f235eb1-d8eb-40e3-bf9a-0164beed0465','2e3b632d-50d9-4a3e-96e5-2eea2fbf8f5d','cron','session-0001','task-running-0001','started','','2026-12-11T02:31:07.227288+00:00');\nINSERT INTO \"schedule_runs\" VALUES('3138da00-bc22-404e-9ef9-a40d82a8b0d9','2e3b632d-50d9-4a3e-96e5-2eea2fbf8f5d','manual','session-0001','task-success-0002','started','','2026-12-11T02:31:07.240661+00:00');\nINSERT INTO \"schedule_runs\" VALUES('2b5a31bc-c4aa-45de-9ad9-7d0c03b0c886','2e3b632d-50d9-4a3e-96e5-2eea2fbf8f5d','cron','','task-deleted-0003','failed','模型 provider 不可用','2026-12-11T02:31:07.253167+00:00');\nINSERT INTO \"schedule_runs\" VALUES('3cf912d6-4cdb-4057-a1ab-59ce588e9493','2e3b632d-50d9-4a3e-96e5-2eea2fbf8f5d','cron','','','skipped','上一个任务还在跑','2026-12-11T02:31:07.266158+00:00');\nCREATE TABLE schedules (\n                    schedule_id TEXT PRIMARY KEY,\n                    name TEXT NOT NULL DEFAULT '',\n                    cron TEXT NOT NULL,\n                    prompt TEXT NOT NULL,\n                    agent_id TEXT NOT NULL DEFAULT 'build',\n                    model_id TEXT,\n                    workspace_id TEXT,\n                    -- Empty follows the global confirmation mode. A value pins this\n                    -- schedule's runs: nobody is present to answer a prompt.\n                    permission_mode TEXT NOT NULL DEFAULT '',\n                    enabled INTEGER NOT NULL DEFAULT 1,\n                    recurring INTEGER NOT NULL DEFAULT 1,\n                    last_fired TEXT,\n                    last_run_at TEXT,\n                    created_at TEXT NOT NULL,\n                    updated_at TEXT NOT NULL\n                );\nINSERT INTO \"schedules\" VALUES('2e3b632d-50d9-4a3e-96e5-2eea2fbf8f5d','每日变更汇总','0 9 * * *','每天九点汇总一次昨天的变更','build',NULL,NULL,'auto_approve',1,1,NULL,NULL,'2026-12-11T02:31:07.123733+00:00','2026-12-11T02:31:07.123733+00:00');\nINSERT INTO \"schedules\" VALUES('fcb39be9-0d6d-4972-a9f0-e34658940e1f','','*/15 * * * 1-5','工作时间每 15 分钟检查一次队列','explore',NULL,NULL,'',1,1,NULL,NULL,'2026-12-11T02:31:07.138810+00:00','2026-12-11T02:31:07.138810+00:00');\nINSERT INTO \"schedules\" VALUES('e1d90936-e601-4fba-aa87-dd3c5b911e30','夜间清理','0 22 * * *','夜间清理临时文件','build',NULL,NULL,'',0,1,NULL,NULL,'2026-12-11T02:31:07.153984+00:00','2026-12-11T02:31:07.168786+00:00');\nINSERT INTO \"schedules\" VALUES('e75627e4-815f-46c0-8fa7-45a962ab4c97','月度账单','30 8 1 * *','每月一号生成账单','build','gpt-5.1','workspace-0001','',1,0,NULL,NULL,'2026-12-11T02:31:07.182850+00:00','2026-12-11T02:31:07.182850+00:00');\nINSERT INTO \"schedules\" VALUES('e313c6a2-80a2-446c-9e2f-5a5717b1c627','无解表达式','0 9 31 2 *','永远不会到期的那条','build',NULL,NULL,'',1,1,'2026-12-11T09:00','2026-12-11T02:31:07.212927+00:00','2026-12-11T02:31:07.197659+00:00','2026-12-11T02:31:07.212927+00:00');\nCREATE TABLE session_todos (\n                    session_id TEXT PRIMARY KEY,\n                    items TEXT NOT NULL,\n                    task_id TEXT NOT NULL DEFAULT '',\n                    updated_at TEXT NOT NULL\n                );\nCREATE TABLE sessions (\n                    session_id TEXT PRIMARY KEY,\n                    name TEXT NOT NULL,\n                    created_at TEXT NOT NULL,\n                    updated_at TEXT NOT NULL\n                , workspace_id TEXT);\nINSERT INTO \"sessions\" VALUES('d56dcbfb-47ef-4ceb-b1ce-8e1df3096426','Default Session','2026-12-11T02:31:07.077827+00:00','2026-12-11T02:31:07.077827+00:00',NULL);\nCREATE TABLE settings (\n                    key TEXT PRIMARY KEY,\n                    value TEXT NOT NULL,\n                    updated_at TEXT NOT NULL\n                );\nCREATE TABLE tasks (\n                    task_id TEXT PRIMARY KEY,\n                    query TEXT NOT NULL,\n                    name TEXT NOT NULL DEFAULT '',\n                    provider TEXT NOT NULL,\n                    status TEXT NOT NULL,\n                    created_at TEXT NOT NULL,\n                    updated_at TEXT NOT NULL,\n                    session_id TEXT,\n                    model_id TEXT,\n                    agent_id TEXT NOT NULL DEFAULT 'build',\n                    resume_count INTEGER NOT NULL DEFAULT 0\n                , result TEXT);\nINSERT INTO \"tasks\" VALUES('task-running-0001','整理昨天的 issue 并生成周报','','openai','running','2026-12-11T02:00:00+00:00','2026-12-11T02:00:00+00:00','session-0001',NULL,'build',0,NULL);\nINSERT INTO \"tasks\" VALUES('task-success-0002','把 src 下的 TODO 汇总成清单','','openai','success','2026-12-11T02:00:00+00:00','2026-12-11T02:00:00+00:00','session-0001',NULL,'build',0,NULL);\nCREATE TABLE workspaces (\n                    workspace_id TEXT PRIMARY KEY,\n                    name TEXT NOT NULL,\n                    root_path TEXT NOT NULL,\n                    created_at TEXT NOT NULL,\n                    updated_at TEXT NOT NULL\n                );\nCREATE INDEX idx_events_task_id_id ON events(task_id, id);\nCREATE INDEX idx_tasks_created_at ON tasks(created_at);\nCREATE INDEX idx_tasks_session_id ON tasks(session_id);\nCREATE INDEX idx_sessions_workspace_id ON sessions(workspace_id);\nCREATE INDEX idx_schedule_runs_schedule ON schedule_runs(schedule_id, created_at);\nCREATE INDEX idx_schedule_runs_task ON schedule_runs(task_id);\nDELETE FROM \"sqlite_sequence\";\nCOMMIT;",
+ "schedules": [
+  {
+   "schedule_id": "2e3b632d-50d9-4a3e-96e5-2eea2fbf8f5d",
+   "name": "每日变更汇总",
+   "cron": "0 9 * * *",
+   "prompt": "每天九点汇总一次昨天的变更",
+   "agent_id": "build",
+   "model_id": null,
+   "workspace_id": null,
+   "permission_mode": "auto_approve",
+   "enabled": true,
+   "recurring": true,
+   "last_fired": "",
+   "last_run_at": null,
+   "created_at": "2026-12-11T02:31:07.123733+00:00",
+   "updated_at": "2026-12-11T02:31:07.123733+00:00"
+  },
+  {
+   "schedule_id": "fcb39be9-0d6d-4972-a9f0-e34658940e1f",
+   "name": "",
+   "cron": "*/15 * * * 1-5",
+   "prompt": "工作时间每 15 分钟检查一次队列",
+   "agent_id": "explore",
+   "model_id": null,
+   "workspace_id": null,
+   "permission_mode": "",
+   "enabled": true,
+   "recurring": true,
+   "last_fired": "",
+   "last_run_at": null,
+   "created_at": "2026-12-11T02:31:07.138810+00:00",
+   "updated_at": "2026-12-11T02:31:07.138810+00:00"
+  },
+  {
+   "schedule_id": "e1d90936-e601-4fba-aa87-dd3c5b911e30",
+   "name": "夜间清理",
+   "cron": "0 22 * * *",
+   "prompt": "夜间清理临时文件",
+   "agent_id": "build",
+   "model_id": null,
+   "workspace_id": null,
+   "permission_mode": "",
+   "enabled": false,
+   "recurring": true,
+   "last_fired": "",
+   "last_run_at": null,
+   "created_at": "2026-12-11T02:31:07.153984+00:00",
+   "updated_at": "2026-12-11T02:31:07.168786+00:00"
+  },
+  {
+   "schedule_id": "e75627e4-815f-46c0-8fa7-45a962ab4c97",
+   "name": "月度账单",
+   "cron": "30 8 1 * *",
+   "prompt": "每月一号生成账单",
+   "agent_id": "build",
+   "model_id": "gpt-5.1",
+   "workspace_id": "workspace-0001",
+   "permission_mode": "",
+   "enabled": true,
+   "recurring": false,
+   "last_fired": "",
+   "last_run_at": null,
+   "created_at": "2026-12-11T02:31:07.182850+00:00",
+   "updated_at": "2026-12-11T02:31:07.182850+00:00"
+  },
+  {
+   "schedule_id": "e313c6a2-80a2-446c-9e2f-5a5717b1c627",
+   "name": "无解表达式",
+   "cron": "0 9 31 2 *",
+   "prompt": "永远不会到期的那条",
+   "agent_id": "build",
+   "model_id": null,
+   "workspace_id": null,
+   "permission_mode": "",
+   "enabled": true,
+   "recurring": true,
+   "last_fired": "2026-12-11T09:00",
+   "last_run_at": "2026-12-11T02:31:07.212927+00:00",
+   "created_at": "2026-12-11T02:31:07.197659+00:00",
+   "updated_at": "2026-12-11T02:31:07.212927+00:00"
+  }
+ ],
+ "runs_by_schedule": {
+  "2e3b632d-50d9-4a3e-96e5-2eea2fbf8f5d": [
+   {
+    "run_id": "3cf912d6-4cdb-4057-a1ab-59ce588e9493",
+    "schedule_id": "2e3b632d-50d9-4a3e-96e5-2eea2fbf8f5d",
+    "schedule_name": "每日变更汇总",
+    "trigger": "cron",
+    "status": "skipped",
+    "task_id": "",
+    "session_id": "",
+    "task_status": null,
+    "task_query": null,
+    "error": "上一个任务还在跑",
+    "created_at": "2026-12-11T02:31:07.266158+00:00"
+   },
+   {
+    "run_id": "2b5a31bc-c4aa-45de-9ad9-7d0c03b0c886",
+    "schedule_id": "2e3b632d-50d9-4a3e-96e5-2eea2fbf8f5d",
+    "schedule_name": "每日变更汇总",
+    "trigger": "cron",
+    "status": "failed",
+    "task_id": "task-deleted-0003",
+    "session_id": "",
+    "task_status": null,
+    "task_query": null,
+    "error": "模型 provider 不可用",
+    "created_at": "2026-12-11T02:31:07.253167+00:00"
+   },
+   {
+    "run_id": "3138da00-bc22-404e-9ef9-a40d82a8b0d9",
+    "schedule_id": "2e3b632d-50d9-4a3e-96e5-2eea2fbf8f5d",
+    "schedule_name": "每日变更汇总",
+    "trigger": "manual",
+    "status": "started",
+    "task_id": "task-success-0002",
+    "session_id": "session-0001",
+    "task_status": "success",
+    "task_query": "把 src 下的 TODO 汇总成清单",
+    "error": "",
+    "created_at": "2026-12-11T02:31:07.240661+00:00"
+   },
+   {
+    "run_id": "2f235eb1-d8eb-40e3-bf9a-0164beed0465",
+    "schedule_id": "2e3b632d-50d9-4a3e-96e5-2eea2fbf8f5d",
+    "schedule_name": "每日变更汇总",
+    "trigger": "cron",
+    "status": "started",
+    "task_id": "task-running-0001",
+    "session_id": "session-0001",
+    "task_status": "running",
+    "task_query": "整理昨天的 issue 并生成周报",
+    "error": "",
+    "created_at": "2026-12-11T02:31:07.227288+00:00"
+   }
+  ],
+  "fcb39be9-0d6d-4972-a9f0-e34658940e1f": [],
+  "e1d90936-e601-4fba-aa87-dd3c5b911e30": [],
+  "e75627e4-815f-46c0-8fa7-45a962ab4c97": [],
+  "e313c6a2-80a2-446c-9e2f-5a5717b1c627": []
+ },
+ "runs_limit_one": {
+  "2e3b632d-50d9-4a3e-96e5-2eea2fbf8f5d": [
+   {
+    "run_id": "3cf912d6-4cdb-4057-a1ab-59ce588e9493",
+    "schedule_id": "2e3b632d-50d9-4a3e-96e5-2eea2fbf8f5d",
+    "schedule_name": "每日变更汇总",
+    "trigger": "cron",
+    "status": "skipped",
+    "task_id": "",
+    "session_id": "",
+    "task_status": null,
+    "task_query": null,
+    "error": "上一个任务还在跑",
+    "created_at": "2026-12-11T02:31:07.266158+00:00"
+   }
+  ],
+  "fcb39be9-0d6d-4972-a9f0-e34658940e1f": [],
+  "e1d90936-e601-4fba-aa87-dd3c5b911e30": [],
+  "e75627e4-815f-46c0-8fa7-45a962ab4c97": [],
+  "e313c6a2-80a2-446c-9e2f-5a5717b1c627": []
+ },
+ "running": [
+  {
+   "run_id": "2f235eb1-d8eb-40e3-bf9a-0164beed0465",
+   "schedule_id": "2e3b632d-50d9-4a3e-96e5-2eea2fbf8f5d",
+   "schedule_name": "每日变更汇总",
+   "trigger": "cron",
+   "status": "started",
+   "task_id": "task-running-0001",
+   "session_id": "session-0001",
+   "task_status": "running",
+   "task_query": "整理昨天的 issue 并生成周报",
+   "error": "",
+   "created_at": "2026-12-11T02:31:07.227288+00:00"
+  }
+ ],
+ "active": {
+  "2e3b632d-50d9-4a3e-96e5-2eea2fbf8f5d": true,
+  "fcb39be9-0d6d-4972-a9f0-e34658940e1f": false,
+  "e1d90936-e601-4fba-aa87-dd3c5b911e30": false,
+  "e75627e4-815f-46c0-8fa7-45a962ab4c97": false,
+  "e313c6a2-80a2-446c-9e2f-5a5717b1c627": false
+ },
+ "cron": {
+  "next_fires": [
+   {
+    "expression": "* * * * *",
+    "after": "2026-12-11T08:30:00",
+    "matches": true,
+    "next": "2026-12-11T08:31:00"
+   },
+   {
+    "expression": "* * * * *",
+    "after": "2026-12-13T23:59:00",
+    "matches": true,
+    "next": "2026-12-14T00:00:00"
+   },
+   {
+    "expression": "* * * * *",
+    "after": "2026-02-28T23:59:00",
+    "matches": true,
+    "next": "2026-03-01T00:00:00"
+   },
+   {
+    "expression": "* * * * *",
+    "after": "2026-01-01T00:00:00",
+    "matches": true,
+    "next": "2026-01-01T00:01:00"
+   },
+   {
+    "expression": "* * * * *",
+    "after": "2027-12-31T23:59:00",
+    "matches": true,
+    "next": "2028-01-01T00:00:00"
+   },
+   {
+    "expression": "* * * * *",
+    "after": "2028-02-29T00:00:00",
+    "matches": true,
+    "next": "2028-02-29T00:01:00"
+   },
+   {
+    "expression": "0 9 * * *",
+    "after": "2026-12-11T08:30:00",
+    "matches": false,
+    "next": "2026-12-11T09:00:00"
+   },
+   {
+    "expression": "0 9 * * *",
+    "after": "2026-12-13T23:59:00",
+    "matches": false,
+    "next": "2026-12-14T09:00:00"
+   },
+   {
+    "expression": "0 9 * * *",
+    "after": "2026-02-28T23:59:00",
+    "matches": false,
+    "next": "2026-03-01T09:00:00"
+   },
+   {
+    "expression": "0 9 * * *",
+    "after": "2026-01-01T00:00:00",
+    "matches": false,
+    "next": "2026-01-01T09:00:00"
+   },
+   {
+    "expression": "0 9 * * *",
+    "after": "2027-12-31T23:59:00",
+    "matches": false,
+    "next": "2028-01-01T09:00:00"
+   },
+   {
+    "expression": "0 9 * * *",
+    "after": "2028-02-29T00:00:00",
+    "matches": false,
+    "next": "2028-02-29T09:00:00"
+   },
+   {
+    "expression": "*/15 * * * *",
+    "after": "2026-12-11T08:30:00",
+    "matches": true,
+    "next": "2026-12-11T08:45:00"
+   },
+   {
+    "expression": "*/15 * * * *",
+    "after": "2026-12-13T23:59:00",
+    "matches": false,
+    "next": "2026-12-14T00:00:00"
+   },
+   {
+    "expression": "*/15 * * * *",
+    "after": "2026-02-28T23:59:00",
+    "matches": false,
+    "next": "2026-03-01T00:00:00"
+   },
+   {
+    "expression": "*/15 * * * *",
+    "after": "2026-01-01T00:00:00",
+    "matches": true,
+    "next": "2026-01-01T00:15:00"
+   },
+   {
+    "expression": "*/15 * * * *",
+    "after": "2027-12-31T23:59:00",
+    "matches": false,
+    "next": "2028-01-01T00:00:00"
+   },
+   {
+    "expression": "*/15 * * * *",
+    "after": "2028-02-29T00:00:00",
+    "matches": true,
+    "next": "2028-02-29T00:15:00"
+   },
+   {
+    "expression": "30 9 * * 1-5",
+    "after": "2026-12-11T08:30:00",
+    "matches": false,
+    "next": "2026-12-11T09:30:00"
+   },
+   {
+    "expression": "30 9 * * 1-5",
+    "after": "2026-12-13T23:59:00",
+    "matches": false,
+    "next": "2026-12-14T09:30:00"
+   },
+   {
+    "expression": "30 9 * * 1-5",
+    "after": "2026-02-28T23:59:00",
+    "matches": false,
+    "next": "2026-03-02T09:30:00"
+   },
+   {
+    "expression": "30 9 * * 1-5",
+    "after": "2026-01-01T00:00:00",
+    "matches": false,
+    "next": "2026-01-01T09:30:00"
+   },
+   {
+    "expression": "30 9 * * 1-5",
+    "after": "2027-12-31T23:59:00",
+    "matches": false,
+    "next": "2028-01-03T09:30:00"
+   },
+   {
+    "expression": "30 9 * * 1-5",
+    "after": "2028-02-29T00:00:00",
+    "matches": false,
+    "next": "2028-02-29T09:30:00"
+   },
+   {
+    "expression": "0 0 1 * *",
+    "after": "2026-12-11T08:30:00",
+    "matches": false,
+    "next": "2027-01-01T00:00:00"
+   },
+   {
+    "expression": "0 0 1 * *",
+    "after": "2026-12-13T23:59:00",
+    "matches": false,
+    "next": "2027-01-01T00:00:00"
+   },
+   {
+    "expression": "0 0 1 * *",
+    "after": "2026-02-28T23:59:00",
+    "matches": false,
+    "next": "2026-03-01T00:00:00"
+   },
+   {
+    "expression": "0 0 1 * *",
+    "after": "2026-01-01T00:00:00",
+    "matches": true,
+    "next": "2026-02-01T00:00:00"
+   },
+   {
+    "expression": "0 0 1 * *",
+    "after": "2027-12-31T23:59:00",
+    "matches": false,
+    "next": "2028-01-01T00:00:00"
+   },
+   {
+    "expression": "0 0 1 * *",
+    "after": "2028-02-29T00:00:00",
+    "matches": false,
+    "next": "2028-03-01T00:00:00"
+   },
+   {
+    "expression": "0 0 1 * 1",
+    "after": "2026-12-11T08:30:00",
+    "matches": false,
+    "next": "2026-12-14T00:00:00"
+   },
+   {
+    "expression": "0 0 1 * 1",
+    "after": "2026-12-13T23:59:00",
+    "matches": false,
+    "next": "2026-12-14T00:00:00"
+   },
+   {
+    "expression": "0 0 1 * 1",
+    "after": "2026-02-28T23:59:00",
+    "matches": false,
+    "next": "2026-03-01T00:00:00"
+   },
+   {
+    "expression": "0 0 1 * 1",
+    "after": "2026-01-01T00:00:00",
+    "matches": true,
+    "next": "2026-01-05T00:00:00"
+   },
+   {
+    "expression": "0 0 1 * 1",
+    "after": "2027-12-31T23:59:00",
+    "matches": false,
+    "next": "2028-01-01T00:00:00"
+   },
+   {
+    "expression": "0 0 1 * 1",
+    "after": "2028-02-29T00:00:00",
+    "matches": false,
+    "next": "2028-03-01T00:00:00"
+   },
+   {
+    "expression": "0 9 31 2 *",
+    "after": "2026-12-11T08:30:00",
+    "matches": false,
+    "next": null
+   },
+   {
+    "expression": "0 9 31 2 *",
+    "after": "2026-12-13T23:59:00",
+    "matches": false,
+    "next": null
+   },
+   {
+    "expression": "0 9 31 2 *",
+    "after": "2026-02-28T23:59:00",
+    "matches": false,
+    "next": null
+   },
+   {
+    "expression": "0 9 31 2 *",
+    "after": "2026-01-01T00:00:00",
+    "matches": false,
+    "next": null
+   },
+   {
+    "expression": "0 9 31 2 *",
+    "after": "2027-12-31T23:59:00",
+    "matches": false,
+    "next": null
+   },
+   {
+    "expression": "0 9 31 2 *",
+    "after": "2028-02-29T00:00:00",
+    "matches": false,
+    "next": null
+   },
+   {
+    "expression": "0 */6 * * *",
+    "after": "2026-12-11T08:30:00",
+    "matches": false,
+    "next": "2026-12-11T12:00:00"
+   },
+   {
+    "expression": "0 */6 * * *",
+    "after": "2026-12-13T23:59:00",
+    "matches": false,
+    "next": "2026-12-14T00:00:00"
+   },
+   {
+    "expression": "0 */6 * * *",
+    "after": "2026-02-28T23:59:00",
+    "matches": false,
+    "next": "2026-03-01T00:00:00"
+   },
+   {
+    "expression": "0 */6 * * *",
+    "after": "2026-01-01T00:00:00",
+    "matches": true,
+    "next": "2026-01-01T06:00:00"
+   },
+   {
+    "expression": "0 */6 * * *",
+    "after": "2027-12-31T23:59:00",
+    "matches": false,
+    "next": "2028-01-01T00:00:00"
+   },
+   {
+    "expression": "0 */6 * * *",
+    "after": "2028-02-29T00:00:00",
+    "matches": true,
+    "next": "2028-02-29T06:00:00"
+   },
+   {
+    "expression": "5,35 8-10 * * 0,7",
+    "after": "2026-12-11T08:30:00",
+    "matches": false,
+    "next": "2026-12-13T08:05:00"
+   },
+   {
+    "expression": "5,35 8-10 * * 0,7",
+    "after": "2026-12-13T23:59:00",
+    "matches": false,
+    "next": "2026-12-20T08:05:00"
+   },
+   {
+    "expression": "5,35 8-10 * * 0,7",
+    "after": "2026-02-28T23:59:00",
+    "matches": false,
+    "next": "2026-03-01T08:05:00"
+   },
+   {
+    "expression": "5,35 8-10 * * 0,7",
+    "after": "2026-01-01T00:00:00",
+    "matches": false,
+    "next": "2026-01-04T08:05:00"
+   },
+   {
+    "expression": "5,35 8-10 * * 0,7",
+    "after": "2027-12-31T23:59:00",
+    "matches": false,
+    "next": "2028-01-02T08:05:00"
+   },
+   {
+    "expression": "5,35 8-10 * * 0,7",
+    "after": "2028-02-29T00:00:00",
+    "matches": false,
+    "next": "2028-03-05T08:05:00"
+   },
+   {
+    "expression": "0 0 * * 7",
+    "after": "2026-12-11T08:30:00",
+    "matches": false,
+    "next": "2026-12-13T00:00:00"
+   },
+   {
+    "expression": "0 0 * * 7",
+    "after": "2026-12-13T23:59:00",
+    "matches": false,
+    "next": "2026-12-20T00:00:00"
+   },
+   {
+    "expression": "0 0 * * 7",
+    "after": "2026-02-28T23:59:00",
+    "matches": false,
+    "next": "2026-03-01T00:00:00"
+   },
+   {
+    "expression": "0 0 * * 7",
+    "after": "2026-01-01T00:00:00",
+    "matches": false,
+    "next": "2026-01-04T00:00:00"
+   },
+   {
+    "expression": "0 0 * * 7",
+    "after": "2027-12-31T23:59:00",
+    "matches": false,
+    "next": "2028-01-02T00:00:00"
+   },
+   {
+    "expression": "0 0 * * 7",
+    "after": "2028-02-29T00:00:00",
+    "matches": false,
+    "next": "2028-03-05T00:00:00"
+   },
+   {
+    "expression": "15 3 1,15 * *",
+    "after": "2026-12-11T08:30:00",
+    "matches": false,
+    "next": "2026-12-15T03:15:00"
+   },
+   {
+    "expression": "15 3 1,15 * *",
+    "after": "2026-12-13T23:59:00",
+    "matches": false,
+    "next": "2026-12-15T03:15:00"
+   },
+   {
+    "expression": "15 3 1,15 * *",
+    "after": "2026-02-28T23:59:00",
+    "matches": false,
+    "next": "2026-03-01T03:15:00"
+   },
+   {
+    "expression": "15 3 1,15 * *",
+    "after": "2026-01-01T00:00:00",
+    "matches": false,
+    "next": "2026-01-01T03:15:00"
+   },
+   {
+    "expression": "15 3 1,15 * *",
+    "after": "2027-12-31T23:59:00",
+    "matches": false,
+    "next": "2028-01-01T03:15:00"
+   },
+   {
+    "expression": "15 3 1,15 * *",
+    "after": "2028-02-29T00:00:00",
+    "matches": false,
+    "next": "2028-03-01T03:15:00"
+   },
+   {
+    "expression": "0 22 * * 5-7",
+    "after": "2026-12-11T08:30:00",
+    "matches": false,
+    "next": "2026-12-11T22:00:00"
+   },
+   {
+    "expression": "0 22 * * 5-7",
+    "after": "2026-12-13T23:59:00",
+    "matches": false,
+    "next": "2026-12-18T22:00:00"
+   },
+   {
+    "expression": "0 22 * * 5-7",
+    "after": "2026-02-28T23:59:00",
+    "matches": false,
+    "next": "2026-03-01T22:00:00"
+   },
+   {
+    "expression": "0 22 * * 5-7",
+    "after": "2026-01-01T00:00:00",
+    "matches": false,
+    "next": "2026-01-02T22:00:00"
+   },
+   {
+    "expression": "0 22 * * 5-7",
+    "after": "2027-12-31T23:59:00",
+    "matches": false,
+    "next": "2028-01-01T22:00:00"
+   },
+   {
+    "expression": "0 22 * * 5-7",
+    "after": "2028-02-29T00:00:00",
+    "matches": false,
+    "next": "2028-03-03T22:00:00"
+   },
+   {
+    "expression": "0 0 29 2 *",
+    "after": "2026-12-11T08:30:00",
+    "matches": false,
+    "next": null
+   },
+   {
+    "expression": "0 0 29 2 *",
+    "after": "2026-12-13T23:59:00",
+    "matches": false,
+    "next": null
+   },
+   {
+    "expression": "0 0 29 2 *",
+    "after": "2026-02-28T23:59:00",
+    "matches": false,
+    "next": null
+   },
+   {
+    "expression": "0 0 29 2 *",
+    "after": "2026-01-01T00:00:00",
+    "matches": false,
+    "next": null
+   },
+   {
+    "expression": "0 0 29 2 *",
+    "after": "2027-12-31T23:59:00",
+    "matches": false,
+    "next": "2028-02-29T00:00:00"
+   },
+   {
+    "expression": "0 0 29 2 *",
+    "after": "2028-02-29T00:00:00",
+    "matches": true,
+    "next": null
+   },
+   {
+    "expression": "10-20/5 7 * * *",
+    "after": "2026-12-11T08:30:00",
+    "matches": false,
+    "next": "2026-12-12T07:10:00"
+   },
+   {
+    "expression": "10-20/5 7 * * *",
+    "after": "2026-12-13T23:59:00",
+    "matches": false,
+    "next": "2026-12-14T07:10:00"
+   },
+   {
+    "expression": "10-20/5 7 * * *",
+    "after": "2026-02-28T23:59:00",
+    "matches": false,
+    "next": "2026-03-01T07:10:00"
+   },
+   {
+    "expression": "10-20/5 7 * * *",
+    "after": "2026-01-01T00:00:00",
+    "matches": false,
+    "next": "2026-01-01T07:10:00"
+   },
+   {
+    "expression": "10-20/5 7 * * *",
+    "after": "2027-12-31T23:59:00",
+    "matches": false,
+    "next": "2028-01-01T07:10:00"
+   },
+   {
+    "expression": "10-20/5 7 * * *",
+    "after": "2028-02-29T00:00:00",
+    "matches": false,
+    "next": "2028-02-29T07:10:00"
+   }
+  ],
+  "validation": [
+   {
+    "expression": "0 9 * *",
+    "error": "Expected 5 fields (minute hour day month weekday), got 4 in '0 9 * *'."
+   },
+   {
+    "expression": "0 9 * * * *",
+    "error": "Expected 5 fields (minute hour day month weekday), got 6 in '0 9 * * * *'."
+   },
+   {
+    "expression": "60 9 * * *",
+    "error": "minute: '60' is outside 0-59."
+   },
+   {
+    "expression": "0 24 * * *",
+    "error": "hour: '24' is outside 0-23."
+   },
+   {
+    "expression": "0 9 0 * *",
+    "error": "day of month: '0' is outside 1-31."
+   },
+   {
+    "expression": "0 9 * 13 *",
+    "error": "month: '13' is outside 1-12."
+   },
+   {
+    "expression": "0 9 * * 8",
+    "error": "day of week: '8' is outside 0-7."
+   },
+   {
+    "expression": "*/0 * * * *",
+    "error": "minute: step '0' must be a positive number."
+   },
+   {
+    "expression": "0 9 1-5/x * *",
+    "error": "day of month: step 'x' must be a positive number."
+   },
+   {
+    "expression": "0 9 x * *",
+    "error": "day of month: 'x' is not a number."
+   },
+   {
+    "expression": "0 9 5-3 * *",
+    "error": "day of month: '5-3' is outside 1-31."
+   },
+   {
+    "expression": "0 9 1,,2 * *",
+    "error": "day of month: empty entry in '1,,2'."
+   },
+   {
+    "expression": "0 9 1- * *",
+    "error": "day of month: range '1-' is not numeric."
+   },
+   {
+    "expression": "0 9 * * *",
+    "error": null
+   },
+   {
+    "expression": "*/5 * * * *",
+    "error": null
+   },
+   {
+    "expression": "10-20/5 7 * * *",
+    "error": null
+   },
+   {
+    "expression": "0 9 1,15 * *",
+    "error": null
+   },
+   {
+    "expression": "0 9 1-5 * *",
+    "error": null
+   },
+   {
+    "expression": "0 0 * * 7",
+    "error": null
+   }
+  ]
+ }
+}

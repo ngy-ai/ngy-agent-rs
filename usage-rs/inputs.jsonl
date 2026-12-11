@@ -1,0 +1,20 @@
+{"fn": "extract_token_usage", "args": [{"usage": {"prompt_tokens": 10, "completion_tokens": 20}}]}
+{"fn": "extract_token_usage", "args": [{"usage": {"input_tokens": 5, "output_tokens": 7}}]}
+{"fn": "extract_token_usage", "args": [{"usage": {"prompt_tokens": 10, "input_tokens": 99}}]}
+{"fn": "extract_token_usage", "args": [{"usage": {"completion_tokens": 20, "output_tokens": 88}}]}
+{"fn": "extract_token_usage", "args": [{"usage": {"prompt_tokens": true, "completion_tokens": 3}}]}
+{"fn": "extract_token_usage", "args": [{"usage": {"prompt_tokens": false, "output_tokens": false}}]}
+{"fn": "extract_token_usage", "args": [{"usage": {"prompt_tokens": 2.5, "input_tokens": 8}}]}
+{"fn": "extract_token_usage", "args": [{"usage": {"prompt_tokens": "12", "completion_tokens": null}}]}
+{"fn": "extract_token_usage", "args": [{"usage": {"prompt_tokens": 0, "completion_tokens": 0}}]}
+{"fn": "extract_token_usage", "args": [{"usage": {"prompt_tokens": -3, "completion_tokens": 7}}]}
+{"fn": "extract_token_usage", "args": [{}]}
+{"fn": "extract_token_usage", "args": [{"usage": null}]}
+{"fn": "extract_token_usage", "args": [{"usage": {}}]}
+{"fn": "extract_token_usage", "args": [{"usage": []}]}
+{"fn": "extract_token_usage", "args": [{"usage": "x"}]}
+{"fn": "extract_token_usage", "args": [null]}
+{"fn": "extract_token_usage", "args": [[]]}
+{"fn": "extract_token_usage", "args": ["text"]}
+{"fn": "extract_token_usage", "args": [{"usage": {"prompt_tokens": 9223372036854775807, "completion_tokens": 1}}]}
+{"fn": "extract_token_usage", "args": [{"usage": {"input_tokens": 1}, "id": "x", "choices": []}]}

@@ -1,0 +1,10310 @@
+//! The application shell: one window, a sidebar, and the three pages the web
+//! admin used to serve.
+//!
+//! The overview page reads the same SQLite file the Python server owns, through
+//! the read-only `dao-rs` port, so what it shows is the real store rather than a
+//! mock. The other two pages are still skeletons.
+
+use chrono::Local;
+use dao_rs::{
+    Agent, AgentsMdConfig, EventMeta, MaxStepsConfig, McpServer, Memory, MemoryConfig, Model,
+    PermissionModeConfig, Provider, RetentionConfig, Schedule, ScheduleRun, Session, Task,
+    ToolSpec, TranslationConfig, WebBackendConfig, WebEnv, Workspace,
+};
+use skill_rs::Skill;
+use policy_rs::deny::{DenyArgumentDraft, DenyRule, DenyRuleDraft};
+use policy_rs::permission::PermissionRule;
+use gpui_kit::component::sidebar::{
+    Sidebar, SidebarCollapsible, SidebarGroup, SidebarMenuItem,
+};
+use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui_kit::component::{ActiveTheme as _, Theme, h_flex, v_flex};
+use gpui_kit::{
+    AnyElement, App, AppContext as _, Bounds, Context, Div, Entity, InteractiveElement as _,
+    IntoElement,
+    ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Subscription, TaskExt as _, TitlebarOptions, WeakEntity, Window, WindowBounds,
+    WindowOptions, div, px, size,
+};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+/// The source app's sidebar, verbatim: four groups, fourteen entries
+/// (`web-admin/src/components/shell/navigation.js`). Coding mode is absent on
+/// purpose — the web admin opens it from a workspace's menu, not from a menu
+/// entry, so it gets an entry once the workspaces page exists to open it from.
+const NAV_GROUPS: [(&str, &[Page]); 4] = [
+    (
+        "工作台",
+        &[Page::Overview, Page::Tasks, Page::Schedules, Page::Workspaces],
+    ),
+    (
+        "构建",
+        &[Page::Agents, Page::Tools, Page::Skills, Page::Memories, Page::Mcp],
+    ),
+    ("模型服务", &[Page::Models, Page::Providers]),
+    ("系统", &[Page::Config, Page::Permissions, Page::Denylist]),
+];
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Page {
+    Overview,
+    Tasks,
+    Schedules,
+    Workspaces,
+    Agents,
+    Tools,
+    Skills,
+    Memories,
+    Mcp,
+    Models,
+    Providers,
+    Config,
+    Permissions,
+    Denylist,
+}
+
+impl Page {
+    /// The strings are the `zh-CN.json` values the source app shows, so the same
+    /// entry reads the same in both.
+    fn label(self) -> &'static str {
+        match self {
+            Page::Overview => "概览",
+            Page::Tasks => "任务台",
+            Page::Schedules => "定时任务",
+            Page::Workspaces => "工作区",
+            Page::Agents => "智能体",
+            Page::Tools => "工具",
+            Page::Skills => "技能",
+            Page::Memories => "记忆",
+            Page::Mcp => "MCP 服务",
+            Page::Models => "模型",
+            Page::Providers => "提供商",
+            Page::Config => "全局配置",
+            Page::Permissions => "白名单",
+            Page::Denylist => "黑名单",
+        }
+    }
+
+    fn id(self) -> &'static str {
+        match self {
+            Page::Overview => "page-overview",
+            Page::Tasks => "page-tasks",
+            Page::Schedules => "page-schedules",
+            Page::Workspaces => "page-workspaces",
+            Page::Agents => "page-agents",
+            Page::Tools => "page-tools",
+            Page::Skills => "page-skills",
+            Page::Memories => "page-memories",
+            Page::Mcp => "page-mcp",
+            Page::Models => "page-models",
+            Page::Providers => "page-providers",
+            Page::Config => "page-config",
+            Page::Permissions => "page-permissions",
+            Page::Denylist => "page-denylist",
+        }
+    }
+
+    fn summary(self) -> &'static str {
+        match self {
+            Page::Overview => "会话、用量与最近的运行状态",
+            Page::Tasks => "会话里的每一轮对话与它的执行日志",
+            Page::Schedules => "定时任务的排期与执行历史",
+            Page::Workspaces => "每个工作区及其会话、代码模式入口",
+            Page::Agents => "可用的智能体及其技能、MCP 绑定",
+            Page::Tools => "内置工具目录，以及联网搜索 / 网页抓取的后端设置",
+            Page::Skills => "已安装技能及其说明",
+            Page::Memories => "智能体从既往对话里保留下来的记忆",
+            Page::Mcp => "外部 MCP 服务与连接状态",
+            Page::Models => "可用模型及其提供商、上下文长度",
+            Page::Providers => "模型服务提供商与协议",
+            Page::Config => "全局配置项",
+            Page::Permissions => "需要确认的操作规则",
+            Page::Denylist => "一律拒绝的操作规则",
+        }
+    }
+}
+
+/// The tools page's three tabs, from `ToolsPage.jsx`: the inventory, and the two
+/// network backends. They are tabs rather than two more sidebar entries because the
+/// source advertises one "tools" entry — and because "where does `web_search` go"
+/// only makes sense beside the tool that asks it.
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+enum ToolsTab {
+    #[default]
+    Catalog,
+    WebSearch,
+    WebFetch,
+}
+
+impl ToolsTab {
+    const ALL: [ToolsTab; 3] = [ToolsTab::Catalog, ToolsTab::WebSearch, ToolsTab::WebFetch];
+
+    /// The `zh-CN.json` values: `toolManagerTitle` / `menuWebSearch` / `menuWebFetch`.
+    fn label(self) -> &'static str {
+        match self {
+            ToolsTab::Catalog => "工具管理",
+            ToolsTab::WebSearch => "联网搜索",
+            ToolsTab::WebFetch => "网页抓取",
+        }
+    }
+
+    fn id(self) -> &'static str {
+        match self {
+            ToolsTab::Catalog => "tools-tab-catalog",
+            ToolsTab::WebSearch => "tools-tab-websearch",
+            ToolsTab::WebFetch => "tools-tab-webfetch",
+        }
+    }
+}
+
+/// What the overview page needs. `previews` reproduces the two strings
+/// `routes/workspace_api.py` builds for `GET /api/sessions`: every task's query and
+/// every non-empty result, joined with one space. They are kept as vectors and
+/// joined on read because Python's `" ".join` does not skip empty entries.
+///
+/// `tools` is a count because that is all the page shows: the catalog is a list
+/// of `build_spec` functions in the source, not rows, and `dao_rs::TOOL_NAMES`
+/// carries its names (see ADR-015).
+#[derive(Default)]
+struct OverviewData {
+    workspaces: Vec<Workspace>,
+    sessions: Vec<Session>,
+    tasks: Vec<Task>,
+    agents: Vec<Agent>,
+    tools: usize,
+    models: Vec<Model>,
+    providers: Vec<Provider>,
+    mcp_servers: Vec<McpServer>,
+    /// The memory library and the four switches the page shows beside it. They are
+    /// loaded with everything else: 19 notes is a few kilobytes, not the 2 MB a log
+    /// costs, so there is no reason to defer them.
+    memories: Vec<Memory>,
+    memory_config: MemoryConfig,
+    /// The global-config page's five switches. They are loaded with everything else:
+    /// five settings rows and one model-name lookup, not a per-page request.
+    config: ConfigView,
+    /// The tools page's two network backends. Same shape as the five switches: a
+    /// value plus the source that decided it, because "the backend I chose" and
+    /// "whatever `.env` happens to say" look identical in a dropdown.
+    network: NetworkBackends,
+    /// The scheduled-task console's three read models: the definitions, the runs
+    /// in flight, and each definition's latest run. They are loaded with the page
+    /// because they are a handful of rows; only the per-schedule history is read on
+    /// demand, the way the source's `fetchScheduleRuns` reads it when a schedule is
+    /// selected.
+    schedules: Vec<Schedule>,
+    running_runs: Vec<ScheduleRun>,
+    latest_runs: HashMap<String, ScheduleRun>,
+    /// What the manual trigger would refuse, per schedule: the sentence its run
+    /// history would carry if it fired. This window has no executor, so it answers
+    /// that question instead of firing (ADR-041) — and a broken schedule is exactly
+    /// what an unattended 09:00 fire would hide until someone read the history.
+    schedule_blockers: HashMap<String, String>,
+    /// The skills library: roots after normalization, each root's folders, and which
+    /// root is the default. The roots are kept apart from the skills because an empty
+    /// root is a fact worth showing — "E:\...\data\skills, 0 个技能" says the folder is
+    /// configured and waiting, which one merged list cannot say. Two roots may also
+    /// hold a folder of the same name (`eli5` does on this machine), and that is
+    /// visible only while each root keeps its own list.
+    skill_roots: Vec<skill_rs::SkillRoot>,
+    skills: Vec<Skill>,
+    skill_default_root: String,
+    /// `database` / `env` / `default`: which of the three decided the roots. The page
+    /// shows it because "the folders are the ones I set" and "these are the built-in
+    /// ones" look identical otherwise.
+    skill_root_source: &'static str,
+    /// The whitelist: approvals the permission gate remembers, one tool plus one
+    /// exact target each. It is a JSON file beside the database, not a table, so it
+    /// is read next to the store rather than through it. `present` separates "no
+    /// approvals yet" from "no file at all" — the source's `_read()` treats both as
+    /// "no rules", but only one of them means the gate has never been answered.
+    permission_rules: Vec<PermissionRule>,
+    permission_rules_path: String,
+    permission_rules_present: bool,
+    /// The blacklist, plus the entries the file's own parser dropped. The problems
+    /// are shown on the page: a rule the user believes is enforced, but which the
+    /// running tasks silently ignore, is worse than no rule.
+    deny_rules: Vec<DenyRule>,
+    deny_problems: Vec<String>,
+    deny_path: String,
+    deny_present: bool,
+    previews: HashMap<String, Previews>,
+    health: Health,
+}
+
+/// The five global switches the config page shows, each with the source the panel
+/// prints beside it.
+///
+/// `Default` is the code's own defaults, not zeroes: a shell that failed to open the
+/// database still has to say something true about these features, and "0 steps" or
+/// "AGENTS.md off" would claim a setting nobody chose. The source says `default`, so
+/// the page also says nobody has chosen.
+struct ConfigView {
+    max_steps: MaxStepsConfig,
+    agents_md: AgentsMdConfig,
+    permission_mode: PermissionModeConfig,
+    translation: TranslationConfig,
+    retention: RetentionConfig,
+}
+
+impl Default for ConfigView {
+    fn default() -> Self {
+        Self {
+            max_steps: MaxStepsConfig {
+                max_steps: dao_rs::DEFAULT_MAX_STEPS,
+                source: "default".to_string(),
+            },
+            agents_md: AgentsMdConfig {
+                enabled: true,
+                max_bytes: dao_rs::DEFAULT_AGENTS_MD_MAX_BYTES,
+                source: "default".to_string(),
+            },
+            permission_mode: PermissionModeConfig {
+                mode: dao_rs::DEFAULT_PERMISSION_MODE.to_string(),
+                source: "default".to_string(),
+            },
+            translation: TranslationConfig {
+                model_id: String::new(),
+                model_name: String::new(),
+                source: "default".to_string(),
+            },
+            retention: RetentionConfig {
+                retention_days: dao_rs::DEFAULT_RETENTION_DAYS,
+                source: "default".to_string(),
+            },
+        }
+    }
+}
+
+/// The tools page's two network backends. They are not tabs of the config page even
+/// though they are `settings` rows: in the source they are tabs of *this* page
+/// (`ToolsPage.jsx`), because the question "where does `web_search` go" belongs beside
+/// the tool that asks it.
+///
+/// `Default` names the keyless backend rather than an empty id, so a shell that could
+/// not open the database still prints something that could run, and the `default`
+/// source says nobody chose it.
+struct NetworkBackends {
+    search: WebBackendConfig,
+    fetch: WebBackendConfig,
+}
+
+impl Default for NetworkBackends {
+    fn default() -> Self {
+        Self {
+            search: WebBackendConfig {
+                provider: dao_rs::DEFAULT_SEARCH_PROVIDER.to_string(),
+                api_key: String::new(),
+                base_url: String::new(),
+                source: "default".to_string(),
+            },
+            fetch: WebBackendConfig {
+                provider: dao_rs::DEFAULT_FETCH_PROVIDER.to_string(),
+                api_key: String::new(),
+                base_url: String::new(),
+                source: "default".to_string(),
+            },
+        }
+    }
+}
+
+/// The web admin's `/api/healthz` answers `ok` whenever the process is serving.
+/// A GUI has no socket to fail on, so the equivalent is "the store opened and
+/// answered" — which is exactly what loading this page proves.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Health {
+    #[default]
+    Unavailable,
+    Ok,
+}
+
+impl Health {
+    fn label(self) -> &'static str {
+        match self {
+            Health::Ok => "正常",
+            Health::Unavailable => "不可用",
+        }
+    }
+}
+
+#[derive(Default)]
+struct Previews {
+    queries: Vec<String>,
+    results: Vec<String>,
+}
+
+impl Previews {
+    fn query(&self) -> String {
+        self.queries.join(" ")
+    }
+}
+
+/// One argument condition being edited: the field name, the matcher kind, and the
+/// value — the same three boxes the source's form shows per row.
+///
+/// Two `InputState`s rather than strings because a row is an input while it is being
+/// typed; a `String` copy would be one notify behind the caret. The kind is a chip
+/// pair, so it stays a `String`.
+struct DenyArgRow {
+    field: Entity<InputState>,
+    match_kind: String,
+    value: Entity<InputState>,
+}
+
+impl DenyArgRow {
+    fn new(window: &mut Window, cx: &mut Context<Shell>) -> Self {
+        Self {
+            field: cx.new(|cx| {
+                InputState::new(window, cx).placeholder("参数名，如 command")
+            }),
+            match_kind: policy_rs::deny::MATCH_FIXED.to_string(),
+            value: cx.new(|cx| {
+                InputState::new(window, cx).placeholder("要拒绝的完整值，或正则表达式")
+            }),
+        }
+    }
+}
+
+/// Which chip row a matcher kind click belongs to: the tool's, or one argument's.
+///
+/// A single handler with a slot, instead of two closures per chip row, because the
+/// two rows differ only in where the answer lands.
+#[derive(Clone, Copy)]
+enum DenyMatchSlot {
+    Tool,
+    Argument(usize),
+}
+
+fn deny_matcher_row(
+    theme: &Theme,
+    current: &str,
+    prefix: impl Into<SharedString>,
+    slot: DenyMatchSlot,
+    weak: WeakEntity<Shell>,
+) -> AnyElement {
+    const KINDS: [(&str, &str); 2] = [("fixed", "精确"), ("regex", "正则")];
+    let prefix: SharedString = prefix.into();
+    let mut chips = h_flex().gap_1();
+    for (kind, label) in KINDS {
+        let target = weak.clone();
+        let slot = match slot {
+            DenyMatchSlot::Tool => DenyMatchSlot::Tool,
+            DenyMatchSlot::Argument(index) => DenyMatchSlot::Argument(index),
+        };
+        let active = current == kind;
+        chips = chips.child(
+            div()
+                .id(SharedString::from(format!("{prefix}-{kind}")))                .px_2()
+                .py_1()
+                .rounded_md()
+                .border_1()
+                .border_color(if active { theme.accent } else { theme.border })
+                .text_color(if active {
+                    theme.accent
+                } else {
+                    theme.muted_foreground
+                })
+                .text_xs()
+                .cursor_pointer()
+                .child(label)
+                .on_click(move |_, _, app| {
+                    let _ = target.update(app, |this, cx| {
+                        match slot {
+                            DenyMatchSlot::Tool => this.deny_tool_match = kind.to_string(),
+                            DenyMatchSlot::Argument(index) => {
+                                if let Some(row) = this.deny_args.get_mut(index) {
+                                    row.match_kind = kind.to_string();
+                                }
+                            }
+                        }
+                        cx.notify();
+                    });
+                }),
+        );
+    }
+    chips.into_any_element()
+}
+
+/// The database the Python server writes. `NGY_DB` overrides it for a checkout
+/// that keeps its data somewhere else.
+fn database_path() -> PathBuf {
+    if let Ok(path) = std::env::var("NGY_DB") {
+        return PathBuf::from(path);
+    }
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("ngy-py-agent")
+        .join("monitor_tasks.db")
+}
+
+/// The four fields the new-schedule form collects.
+///
+/// `prompt` is a `TextareaState`: a scheduled prompt is a paragraph, and a
+/// single-line field would hide everything after the first screenful. The other
+/// three are one-line; no IME work is done by hand, so composition survives.
+fn schedule_inputs(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+) -> (
+    Entity<InputState>,
+    Entity<InputState>,
+    Entity<TextareaState>,
+    Entity<InputState>,
+) {
+    let name = cx.new(|cx| {
+        InputState::new(window, cx).placeholder("名称（留空则取提示词首行，最多 40 字）")
+    });
+    let cron = cx.new(|cx| {
+        InputState::new(window, cx).placeholder("cron：分 时 日 月 周，例如 0 9 * * *")
+    });
+    let prompt = cx.new(|cx| TextareaState::new(window, cx).placeholder("每次运行要执行的提示词"));
+    let agent = cx.new(|cx| InputState::new(window, cx).placeholder("智能体 id（留空用 build）"));
+    (name, cron, prompt, agent)
+}
+
+/// The note form's three text fields, one per column a person writes.
+///
+/// The name is a `InputState` and not a slug preview: the route is what slugs it, and
+/// showing a normalised copy would let the operator believe an invalid name was fine.
+fn memory_inputs(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+) -> (Entity<InputState>, Entity<InputState>, Entity<TextareaState>) {
+    let name = cx.new(|cx| {
+        InputState::new(window, cx).placeholder("名称：保存同一个名称会替换旧内容")
+    });
+    let description = cx.new(|cx| {
+        InputState::new(window, cx).placeholder("一行描述（用于提示词索引，可留空）")
+    });
+    let body = cx.new(|cx| TextareaState::new(window, cx).placeholder("正文"));
+    (name, description, body)
+}
+
+/// The agent editor's four text fields.
+///
+/// The tool and skill selections are not inputs: they are chips over a known list
+/// (`agent_tools` / `agent_skills` on the shell), because `tool_names` is matched
+/// against registered names at run time and a typo there is a tool that silently
+/// never runs.
+fn agent_inputs(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+) -> (
+    Entity<InputState>,
+    Entity<InputState>,
+    Entity<InputState>,
+    Entity<TextareaState>,
+) {
+    let name = cx.new(|cx| InputState::new(window, cx).placeholder("名称（必填，120 字内）"));
+    let icon =
+        cx.new(|cx| InputState::new(window, cx).placeholder("图标键，如 wrench（可留空）"));
+    let description = cx.new(|cx| {
+        InputState::new(window, cx).placeholder("一行说明，显示在智能体名字下面（可留空）")
+    });
+    let prompt = cx.new(|cx| TextareaState::new(window, cx).placeholder("系统提示词"));
+    (name, icon, description, prompt)
+}
+
+/// The three skills `agent/modes.py::SKILLS` registers, in its order.
+///
+/// A skill contributes an instruction block to the system prompt, and the runtime
+/// resolves `skill_names` against **this** namespace only (`if name in SKILLS`). The
+/// library folders the skills page lists are not part of it, which is why the editor
+/// offers these three and merely keeps any other stored name visible.
+const BUILTIN_SKILLS: [(&str, &str); 3] = [
+    ("step_by_step", "Step-by-step reasoning"),
+    ("self_reflect", "Self-reflection"),
+    ("cite_sources", "Cite sources"),
+];
+
+/// The ten text fields of the provider, model and MCP forms, in one place because
+/// they are built together and rebuilt never: the pages are re-rendered on each
+/// notify, and an `InputState` local to a render would lose its text.
+struct LlmFormInputs {
+    provider_name: Entity<InputState>,
+    provider_base_url: Entity<InputState>,
+    provider_key: Entity<InputState>,
+    provider_rpm: Entity<InputState>,
+    model_name: Entity<InputState>,
+    model_input_tokens: Entity<InputState>,
+    model_output_tokens: Entity<InputState>,
+    mcp_name: Entity<InputState>,
+    mcp_description: Entity<InputState>,
+    mcp_target: Entity<InputState>,
+}
+
+fn llm_form_inputs(window: &mut Window, cx: &mut Context<Shell>) -> LlmFormInputs {
+    LlmFormInputs {
+        provider_name: cx.new(|cx| {
+            InputState::new(window, cx).placeholder("显示名，如 本地 Ollama（必填，120 字内）")
+        }),
+        provider_base_url: cx
+            .new(|cx| InputState::new(window, cx).placeholder("https://…（留空用协议默认端点）")),
+        // The key is never read back — an edit that leaves this empty keeps the
+        // stored one, and the clear chip is the only way to empty it (ADR-037).
+        provider_key: cx
+            .new(|cx| InputState::new(window, cx).placeholder("API Key（留空表示不改动）")),
+        provider_rpm: cx.new(|cx| {
+            InputState::new(window, cx).placeholder("每分钟请求数，0 表示不限（上限 6000）")
+        }),
+        model_name: cx.new(|cx| {
+            InputState::new(window, cx).placeholder("模型名，如 qwen3:0.6b（必填，200 字内）")
+        }),
+        model_input_tokens: cx
+            .new(|cx| InputState::new(window, cx).placeholder("输入上限，0 表示未知")),
+        model_output_tokens: cx
+            .new(|cx| InputState::new(window, cx).placeholder("输出上限，0 表示未知")),
+        mcp_name: cx
+            .new(|cx| InputState::new(window, cx).placeholder("服务名（必填，200 字内）")),
+        mcp_description: cx
+            .new(|cx| InputState::new(window, cx).placeholder("一句话说明它提供什么（可留空）")),
+        mcp_target: cx.new(|cx| {
+            InputState::new(window, cx).placeholder("命令（stdio）或 URL（sse / http）")
+        }),
+    }
+}
+
+/// The config page's three numbers, seeded with the values the loaders answered.
+///
+/// `default_value` rather than `placeholder`: a placeholder is grey text that looks
+/// like a hint and saves nothing, while these fields are the actual value an operator
+/// confirms or changes. The bounds are enforced by the setters, so the fields only
+/// carry text — a second copy of the ranges here would be a second place to drift.
+fn config_inputs(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+    config: &ConfigView,
+) -> (Entity<InputState>, Entity<InputState>, Entity<InputState>) {
+    let steps = cx.new(|cx| {
+        InputState::new(window, cx)
+            .default_value(config.max_steps.max_steps.to_string())
+            .placeholder("1–10000")
+    });
+    let bytes = cx.new(|cx| {
+        InputState::new(window, cx)
+            .default_value(config.agents_md.max_bytes.to_string())
+            .placeholder("1024–1048576")
+    });
+    let days = cx.new(|cx| {
+        InputState::new(window, cx)
+            .default_value(config.retention.retention_days.to_string())
+            .placeholder("0 表示保留全部")
+    });
+    (steps, bytes, days)
+}
+
+/// Which panel a save belongs to.
+///
+/// A save writes one `settings` row, and the five rows are independent — so the
+/// result has to name the panel it came from. A single "save failed" line at the top
+/// of the page would leave the operator guessing which of five buttons did nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ConfigSection {
+    MaxSteps,
+    Translation,
+    AgentsMd,
+    Permission,
+    Retention,
+}
+
+/// Which chip row a click belongs to.
+///
+/// The rows differ only in which field they write, which is exactly what an enum can say
+/// and a closure cannot without three copies of the same twenty lines. The two memory
+/// switches share the helper for the same reason: one control, one place to fix it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ConfigChoice {
+    Translation,
+    Permission,
+    AgentsMdToggle,
+    MemoryEnabled,
+    MemoryAutoExtract,
+}
+
+/// Whether the window was asked to write.
+///
+/// A flag rather than a preference because the source of truth is the database the
+/// Python server still owns: read-only has to be the default, and turning it on
+/// has to be a deliberate act at launch.
+fn write_requested() -> bool {
+    if std::env::args().skip(1).any(|argument| argument == "--write") {
+        return true;
+    }
+    matches!(
+        std::env::var("NGY_ALLOW_WRITE").as_deref(),
+        Ok("1") | Ok("true") | Ok("TRUE")
+    )
+}
+
+/// Open the database the way the window was asked to.
+///
+/// Read-write only after a backup succeeds. A failed backup is not a reason to
+/// exit: it is a reason to stay read-only, because writing without one is exactly
+/// what the check exists to prevent.
+fn open_store(
+    path: &Path,
+) -> Result<(dao_rs::Store, bool, Option<String>, Option<String>), String> {
+    let open_read_only = || {
+        dao_rs::Store::open_read_only(path)
+            .map_err(|error| format!("无法打开 {}：{error}", path.display()))
+    };
+    if !write_requested() {
+        return Ok((open_read_only()?, false, None, None));
+    }
+    let store = dao_rs::Store::open(path)
+        .map_err(|error| format!("无法以可写方式打开 {}：{error}", path.display()))?;
+    match backup_database(&store, path) {
+        Ok(target) => Ok((store, true, Some(target.display().to_string()), None)),
+        Err(error) => Ok((
+            open_read_only()?,
+            false,
+            None,
+            Some(format!("备份失败，已退回只读模式：{error}")),
+        )),
+    }
+}
+
+/// Put a copy of the database beside itself, named for the moment it was taken.
+///
+/// The directory is `<db dir>/backups` so the copy travels with the file it
+/// protects. Nothing is pruned here: a backup that silently disappears is not a
+/// backup, and the user can see the folder.
+fn backup_database(store: &dao_rs::Store, path: &Path) -> Result<PathBuf, String> {
+    let directory = path
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .join("backups");
+    std::fs::create_dir_all(&directory)
+        .map_err(|error| format!("创建 {} 失败：{error}", directory.display()))?;
+    let stem = path
+        .file_stem()
+        .and_then(|name| name.to_str())
+        .unwrap_or("monitor_tasks");
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S-%3f");
+    let target = directory.join(format!("{stem}-{stamp}.db"));
+    store
+        .backup_to(&target)
+        .map_err(|error| format!("写入 {} 失败：{error}", target.display()))?;
+    Ok(target)
+}
+
+
+/// The three labels of the header button, as a function so a test can check that the
+/// wording never claims "新建" while the form is editing a row.
+fn schedule_button_label(open: bool, editing: bool) -> &'static str {
+    if !open {
+        "新建定时任务"
+    } else if editing {
+        "收起编辑"
+    } else {
+        "收起新建"
+    }
+}
+
+/// Which shell field a chip row writes. Four rows, one shape.
+#[derive(Clone, Copy)]
+enum ScheduleChoice {
+    Model,
+    Workspace,
+    Permission,
+    Recurring,
+}
+
+/// One chip row for an optional binding.
+///
+/// All four are "pick one of these" over an `Option<String>`, so they are painted by the
+/// same function: `None` is whatever that binding calls its default — the followed
+/// model, no workspace, the global permission mode, fire once. Three of them are ids and
+/// the fourth is the literal `"period"`; the mapping to the shell's `bool` lives in the
+/// click handler, which keeps the row itself unaware of which one it is.
+///
+/// Chips rather than a `<select>` for the same reason the memory scope uses them: the
+/// window has room to show every option, and the current one stays visible without a
+/// click.
+fn schedule_choice_row(
+    theme: &Theme,
+    label: &'static str,
+    field: ScheduleChoice,
+    current: Option<&str>,
+    options: &[(Option<String>, String)],
+    weak: WeakEntity<Shell>,
+) -> AnyElement {
+    let mut chips = h_flex().flex_wrap().gap_1();
+    for (index, (value, text)) in options.iter().enumerate() {
+        let target = weak.clone();
+        let picked = value.clone();
+        let active = current == value.as_deref();
+        chips = chips.child(
+            div()
+                .id(SharedString::from(format!("choice-{label}-{index}")))
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .border_1()
+                .border_color(if active { theme.accent } else { theme.border })
+                .text_color(if active {
+                    theme.accent
+                } else {
+                    theme.muted_foreground
+                })
+                .text_xs()
+                .cursor_pointer()
+                .child(text.clone())
+                .on_click(move |_, _, app| {
+                    let picked = picked.clone();
+                    let _ = target.update(app, |this, cx| {
+                        match field {
+                            ScheduleChoice::Model => this.schedule_model_choice = picked,
+                            ScheduleChoice::Workspace => this.schedule_workspace_choice = picked,
+                            ScheduleChoice::Permission => this.schedule_permission_choice = picked,
+                            ScheduleChoice::Recurring => {
+                                this.schedule_recurring = picked.as_deref() == Some("period")
+                            }
+                        }
+                        cx.notify();
+                    });
+                }),
+        );
+    }
+    v_flex()
+        .gap_1()
+        .child(div().text_xs().text_color(theme.muted_foreground).child(label))
+        .child(chips)
+        .into_any_element()
+}
+
+/// One chip row of the config page.
+///
+/// The same control as `schedule_choice_row`, and deliberately not the same function:
+/// these rows write three shell fields that are not a form's draft — a config choice is
+/// saved only when its card's button is pressed, while a schedule choice is part of the
+/// draft the form submits. Sharing the widget would need a shared draft type, and the
+/// two pages would then save each other's fields.
+fn config_choice_row(
+    theme: &Theme,
+    label: &'static str,
+    field: ConfigChoice,
+    current: Option<&str>,
+    options: &[(Option<String>, String)],
+    weak: WeakEntity<Shell>,
+) -> AnyElement {
+    let mut chips = h_flex().flex_wrap().gap_1();
+    for (index, (value, text)) in options.iter().enumerate() {
+        let target = weak.clone();
+        let picked = value.clone();
+        let active = current == value.as_deref();
+        chips = chips.child(
+            div()
+                .id(SharedString::from(format!("config-choice-{label}-{index}")))
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .border_1()
+                .border_color(if active { theme.accent } else { theme.border })
+                .text_color(if active {
+                    theme.accent
+                } else {
+                    theme.muted_foreground
+                })
+                .text_xs()
+                .cursor_pointer()
+                .child(text.clone())
+                .on_click(move |_, _, app| {
+                    let picked = picked.clone();
+                    let _ = target.update(app, |this, cx| {
+                        match field {
+                            ConfigChoice::Translation => this.config_translation_choice = picked,
+                            ConfigChoice::Permission => this.config_permission_choice = picked,
+                            // The chip says "读取"/"不读取"; the row stores a bool, and
+                            // "on" is this page's word for it — the same trick the
+                            // repeat row plays with "period".
+                            ConfigChoice::AgentsMdToggle => {
+                                this.config_agents_md_enabled = picked.as_deref() == Some("on")
+                            }
+                            ConfigChoice::MemoryEnabled => {
+                                this.memory_enabled = picked.as_deref() == Some("on")
+                            }
+                            ConfigChoice::MemoryAutoExtract => {
+                                this.memory_auto_extract = picked.as_deref() == Some("on")
+                            }
+                        }
+                        cx.notify();
+                    });
+                }),
+        );
+    }
+    v_flex()
+        .gap_1()
+        .child(div().text_xs().text_color(theme.muted_foreground).child(label))
+        .child(chips)
+        .into_any_element()
+}
+
+/// The patch an edit submits: every field the form has, all as `Value`.
+///
+/// The one field it does not have is `enabled` — pausing is a card button, not a form
+/// control — so that stays `Unset`. `Unset` and `Null` are different instructions here,
+/// not two spellings: `Null` on `enabled` is an error, and leaving it `Unset` is the
+/// only way to say "the button owns this, not the form".
+fn schedule_form_patch(
+    name: String,
+    cron: String,
+    prompt: String,
+    agent_id: String,
+    model_id: Option<String>,
+    workspace_id: Option<String>,
+    permission_mode: String,
+    recurring: bool,
+) -> dao_rs::SchedulePatch {
+    dao_rs::SchedulePatch {
+        name: dao_rs::Patch::Value(name),
+        cron: dao_rs::Patch::Value(cron),
+        prompt: dao_rs::Patch::Value(prompt),
+        agent_id: dao_rs::Patch::Value(agent_id),
+        // `Value(None)` is deliberate: the form shows "跟随默认" for an unbound model,
+        // so saving it says "unbind", not "I did not look". `Unset` would be right for
+        // a widget the form does not have — and after this change it has all of them
+        // except the pause switch, which stays a card button.
+        model_id: dao_rs::Patch::Value(model_id),
+        workspace_id: dao_rs::Patch::Value(workspace_id),
+        permission_mode: dao_rs::Patch::Value(permission_mode),
+        recurring: dao_rs::Patch::Value(recurring),
+        // The only field the form has no widget for: pausing is the card's button, and
+        // `Null` here would be an error rather than a no-op.
+        enabled: dao_rs::Patch::Unset,
+    }
+}
+
+/// The three variables one network-backend loader reads, read once.
+///
+/// Nothing is normalised here: an unset variable and one set to whitespace arrive as
+/// `None` and `Some("")`/`Some("   ")`, and the loader already treats both as "not
+/// set". Doing the trimming twice would make a test that pins one side disagree with
+/// the other.
+fn env_triplet(names: [&str; 3]) -> (Option<String>, Option<String>, Option<String>) {
+    let read = |name: &str| std::env::var(name).ok();
+    (read(names[0]), read(names[1]), read(names[2]))
+}
+
+/// The skills page's data: stored roots, then the file scan over them.
+///
+/// One function because two callers need the same answer — the initial load and the
+/// reload after a roots write — and because the three fallbacks are an **order**
+/// rather than three independent defaults. A reload that rebuilt only part of it
+/// would leave the page showing roots from the database and skills from a folder
+/// that no longer belongs to them.
+struct SkillsLoad {
+    roots: Vec<skill_rs::SkillRoot>,
+    skills: Vec<skill_rs::Skill>,
+    default_root: String,
+    source: &'static str,
+}
+
+fn load_skills(store: &dao_rs::Store) -> Result<SkillsLoad, String> {
+    // `stored_skill_roots` returns `None` for "never configured" and `Some([])` for
+    // "configured empty", and `resolve_roots` needs both cases to stay distinct —
+    // the empty list still falls through to `SKILLS_ROOT`, as the source does.
+    let stored = store
+        .stored_skill_roots()
+        .map_err(|error| format!("读取技能根文件夹失败：{error}"))?;
+    let stored: Option<Vec<skill_rs::SkillRoot>> = stored.map(|roots| {
+        roots
+            .into_iter()
+            .map(|root| skill_rs::SkillRoot {
+                path: root.path,
+                is_default: root.is_default,
+            })
+            .collect()
+    });
+    // `state.ROOT_DIR / "skills"` is the last resort. `ROOT_DIR` is the folder the
+    // database sits in, which is why the database's parent is the equivalent here.
+    let fallback_root = database_path()
+        .parent()
+        .map(|dir| dir.join("skills"))
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    let skills_env = std::env::var("SKILLS_ROOT").ok();
+    // `_skills_root_source`, in its order: a stored non-empty list wins, then the
+    // environment variable, then the built-in folder. `Some([])` is not "database" —
+    // the source tests truthiness, so an empty list has no source of its own.
+    let source = match &stored {
+        Some(roots) if !roots.is_empty() => "database",
+        _ if skills_env
+            .as_deref()
+            .is_some_and(|value| !value.trim().is_empty()) =>
+        {
+            "env"
+        }
+        _ => "default",
+    };
+    let roots = skill_rs::resolve_roots(stored.as_deref(), skills_env.as_deref(), &fallback_root);
+    Ok(SkillsLoad {
+        default_root: skill_rs::resolve_root(&roots),
+        skills: skill_rs::list_skills_in_roots(&roots),
+        roots,
+        source,
+    })
+}
+
+fn load_overview(store: &dao_rs::Store, database: &Path) -> Result<OverviewData, String> {
+    let workspaces = store
+        .list_workspaces()
+        .map_err(|error| format!("读取工作区失败：{error}"))?;
+    let sessions = store
+        .list_sessions()
+        .map_err(|error| format!("读取会话失败：{error}"))?;
+    let tasks = store
+        .list_tasks(None)
+        .map_err(|error| format!("读取任务失败：{error}"))?;
+    let agents = store
+        .list_agents()
+        .map_err(|error| format!("读取智能体失败：{error}"))?;
+    let models = store
+        .list_models()
+        .map_err(|error| format!("读取模型失败：{error}"))?;
+    let providers = store
+        .list_providers()
+        .map_err(|error| format!("读取提供商失败：{error}"))?;
+    let mcp_servers = store
+        .list_mcp_servers()
+        .map_err(|error| format!("读取 MCP 服务失败：{error}"))?;
+    let memories = store
+        .list_memories()
+        .map_err(|error| format!("读取记忆失败：{error}"))?;
+    let memory_config = store
+        .memory_config()
+        .map_err(|error| format!("读取记忆设置失败：{error}"))?;
+    // The five global switches. Each carries its own `source`, and
+    // `permission_mode` also reads `PERMISSION_MODE` — the environment is passed in
+    // so the resolution order (row, then variable, then `ask`) stays in one place.
+    let permission_mode_env = std::env::var("PERMISSION_MODE").ok();
+    let config = ConfigView {
+        max_steps: store
+            .max_steps_config()
+            .map_err(|error| format!("读取最大步数设置失败：{error}"))?,
+        agents_md: store
+            .agents_md_config()
+            .map_err(|error| format!("读取 AGENTS.md 设置失败：{error}"))?,
+        permission_mode: store
+            .permission_mode_config(permission_mode_env.as_deref())
+            .map_err(|error| format!("读取工具确认设置失败：{error}"))?,
+        translation: store
+            .translation_config()
+            .map_err(|error| format!("读取翻译模型设置失败：{error}"))?,
+        retention: store
+            .retention_config()
+            .map_err(|error| format!("读取保留设置失败：{error}"))?,
+    };
+    // The tools page's two network backends. Each loader reads one `settings` row and
+    // falls back to `WEB_SEARCH_*` / `WEB_FETCH_*`, so the six variables are read here
+    // and handed in — that keeps "row, then variable, then keyless default" in one
+    // place instead of split across the shell and the store.
+    let (search_provider, search_key, search_base) = env_triplet([
+        "WEB_SEARCH_PROVIDER",
+        "WEB_SEARCH_API_KEY",
+        "WEB_SEARCH_BASE_URL",
+    ]);
+    let search = store
+        .web_search_config(&WebEnv {
+            provider: search_provider.as_deref(),
+            api_key: search_key.as_deref(),
+            base_url: search_base.as_deref(),
+        })
+        .map_err(|error| format!("读取联网搜索设置失败：{error}"))?;
+    let (fetch_provider, fetch_key, fetch_base) = env_triplet([
+        "WEB_FETCH_PROVIDER",
+        "WEB_FETCH_API_KEY",
+        "WEB_FETCH_BASE_URL",
+    ]);
+    let fetch = store
+        .web_fetch_config(&WebEnv {
+            provider: fetch_provider.as_deref(),
+            api_key: fetch_key.as_deref(),
+            base_url: fetch_base.as_deref(),
+        })
+        .map_err(|error| format!("读取网页抓取设置失败：{error}"))?;
+    let network = NetworkBackends { search, fetch };
+
+    let schedules = store
+        .list_schedules()
+        .map_err(|error| format!("读取定时任务失败：{error}"))?;
+    let running_runs = store
+        .list_running_schedule_runs()
+        .map_err(|error| format!("读取运行中的定时任务失败：{error}"))?;
+    // `_schedule_response` asks for one run per schedule to report "the last run".
+    // It is the same question here, asked once at load instead of once per frame.
+    let mut latest_runs = HashMap::new();
+    for schedule in &schedules {
+        if let Some(run) = store
+            .list_schedule_runs(&schedule.schedule_id, 1)
+            .map_err(|error| format!("读取定时任务运行记录失败：{error}"))?
+            .into_iter()
+            .next()
+        {
+            latest_runs.insert(schedule.schedule_id.clone(), run);
+        }
+    }
+    let schedule_blockers = schedule_blockers(store, &schedules)?;
+    let tools = dao_rs::tool_count();
+
+    // The skills library: rows decide the roots, the file system answers the rest.
+    let skills_view = load_skills(store)?;
+
+    // The two policy files sit in `data/` beside the database: the source reads
+    // them from `ROOT_DIR`, which is where `monitor_tasks.db` lives. Each has its
+    // own override variable, so the paths are resolved rather than joined here.
+    let root_dir = database.parent().unwrap_or_else(|| Path::new("."));
+    let permission = policy_rs::permission::load(policy_rs::permission::resolve_path(root_dir));
+    let permission_rules_path = permission.posix_path();
+    let deny = policy_rs::deny::load(policy_rs::deny::resolve_path(root_dir));
+    let deny_path = deny.posix_path();
+
+    let mut previews: HashMap<String, Previews> = HashMap::new();
+    for task in &tasks {
+        let Some(session_id) = task.session_id.as_ref() else {
+            continue;
+        };
+        let entry = previews.entry(session_id.clone()).or_default();
+        entry.queries.push(task.query.clone());
+        if !task.result.is_empty() {
+            entry.results.push(task.result.clone());
+        }
+    }
+
+    Ok(OverviewData {
+        workspaces,
+        sessions,
+        tasks,
+        agents,
+        tools,
+        models,
+        providers,
+        mcp_servers,
+        memories,
+        memory_config,
+        config,
+        network,
+        schedules,
+        running_runs,
+        latest_runs,
+        schedule_blockers,
+        skill_roots: skills_view.roots,
+        skills: skills_view.skills,
+        skill_default_root: skills_view.default_root,
+        skill_root_source: skills_view.source,
+        permission_rules: permission.rules,
+        permission_rules_path,
+        permission_rules_present: permission.present,
+        deny_rules: deny.rules,
+        deny_problems: deny.problems,
+        deny_path,
+        deny_present: deny.present,
+        previews,
+        health: Health::Ok,
+    })
+}
+
+/// The refusal each schedule's manual trigger would carry, keyed by id.
+///
+/// `plan_manual_run` answers three things and only one of them belongs on a card: a
+/// `Skipped` plan is a run in flight (the card already says "运行中"), and `Ready`
+/// is a schedule with nothing to warn about. What is left is the sentence a
+/// `failed` run row would hold — the one an operator would otherwise read only
+/// after an unattended fire.
+fn schedule_blockers(
+    store: &dao_rs::Store,
+    schedules: &[Schedule],
+) -> Result<HashMap<String, String>, String> {
+    let mut blockers = HashMap::new();
+    for schedule in schedules {
+        let plan = store
+            .plan_manual_run(schedule)
+            .map_err(|error| format!("读取定时任务启动预检失败：{error}"))?;
+        if let Some(error) = plan.blocker() {
+            blockers.insert(schedule.schedule_id.clone(), error.to_string());
+        }
+    }
+    Ok(blockers)
+}
+
+struct Shell {
+    page: Page,
+    data: OverviewData,
+    /// Kept open for the whole run: the console reads one task's log when it is
+    /// selected, and reopening the database per click would re-run the file
+    /// resolution and the SQLite handshake for every row.
+    store: Option<dao_rs::Store>,
+    error: Option<String>,
+    /// Where the two policy files are resolved from: the database's folder, i.e. the
+    /// source's `ROOT_DIR`. Both stores honour their own environment override, so the
+    /// path is resolved again on every write instead of being remembered as a string.
+    policy_root: PathBuf,
+    /// The last refusal on the whitelist page, and the pair whose remove button was
+    /// clicked once. Removing a remembered approval is not undoable — the agent will
+    /// ask again — so the second click is the confirmation, the same two-step the
+    /// memories page uses.
+    permission_write_error: Option<String>,
+    confirm_permission_delete: Option<(String, String)>,
+    /// The blacklist form: the tool matcher, the argument rows, and the reason. Every
+    /// row is an input entity, which is why adding one needs a window.
+    deny_form_open: bool,
+    deny_tool_input: Entity<InputState>,
+    deny_tool_match: String,
+    deny_reason_input: Entity<InputState>,
+    deny_args: Vec<DenyArgRow>,
+    deny_write_error: Option<String>,
+    /// The deny rule id whose remove button was clicked once.
+    confirm_deny_delete: Option<String>,
+    /// The agent editor: one form for both modes, `agent_editing` deciding which
+    /// route it calls. `agent_all_tools` is a third state on purpose — `tool_names:
+    /// null` means "every registered tool", and an empty allow list means the
+    /// opposite, so a checkbox cannot carry it.
+    agent_form_open: bool,
+    agent_editing: Option<String>,
+    agent_name_input: Entity<InputState>,
+    agent_icon_input: Entity<InputState>,
+    agent_description_input: Entity<InputState>,
+    agent_prompt_input: Entity<TextareaState>,
+    agent_all_tools: bool,
+    agent_tools: Vec<String>,
+    agent_skills: Vec<String>,
+    /// MCP 勾选：集市里的行按 `mcp_id`，集市已删的孤儿按 `legacy::<name>`；
+    /// 提交时 `resolve_mcp_servers` 把它们还原成列里那张快照。
+    agent_mcp_selection: Vec<String>,
+    agent_mcp_legacy: Vec<dao_rs::LegacyMcp>,
+    agent_write_error: Option<String>,
+    /// The agent whose 删除 button was clicked once.
+    confirm_agent_delete: Option<String>,
+    /// 提供商页：一张表单两种模式（新建 / 编辑同一行），`provider_editing` 决定走哪个
+    /// 方法。`provider_protocol` 是 chip 行的当前值，`provider_key_length` 只在编辑时
+    /// 有值——密钥本身不读出来，表单只报「已配置（N 字符）」。
+    provider_form_open: bool,
+    provider_editing: Option<String>,
+    provider_protocol: String,
+    /// 编辑时把密钥清成空串。留空输入框是「不改」，只有这个开关能表达「清掉」。
+    provider_clear_key: bool,
+    provider_key_length: Option<i64>,
+    provider_write_error: Option<String>,
+    confirm_provider_delete: Option<String>,
+    /// 模型页。提供商是 chip 选择（一行必须挂在某个端点上），三个开关是布尔，
+    /// 两个上限是文本输入。
+    model_form_open: bool,
+    model_editing: Option<String>,
+    model_provider_choice: Option<String>,
+    model_tools: bool,
+    model_image: bool,
+    model_thinking: bool,
+    model_write_error: Option<String>,
+    confirm_model_delete: Option<String>,
+    /// MCP 页。transport 是三个 chip，其余是输入框。
+    mcp_form_open: bool,
+    mcp_editing: Option<String>,
+    mcp_transport: String,
+    mcp_write_error: Option<String>,
+    confirm_mcp_delete: Option<String>,
+    /// 三张表各自的滚动条：几十行就会超过窗口。
+    providers_scroll: ScrollHandle,
+    models_scroll: ScrollHandle,
+    mcp_scroll: ScrollHandle,
+    llm_form_inputs: LlmFormInputs,
+    agents_scroll: ScrollHandle,
+    /// Where the overview was scrolled to. The page is taller than the window
+    /// (four workspace cards, then the session list), so it scrolls instead of
+    /// being clipped at the last panel.
+    overview_scroll: ScrollHandle,
+    /// The console's selection: a session, then one of its tasks, then that
+    /// task's log. `events` is loaded on selection rather than up front — 7,681
+    /// rows is 2 MB of metadata for a page that shows one task at a time.
+    selected_session: Option<String>,
+    selected_task: Option<String>,
+    events: Vec<EventMeta>,
+    tasks_scroll: ScrollHandle,
+    events_scroll: ScrollHandle,
+    /// Set when the console was opened from a workspace: the session column then
+    /// shows only that folder's conversations (`openWorkspaceConsole` in
+    /// `App.jsx` does the same with `workspaceScopeId`).
+    workspace_scope: Option<String>,
+    /// The memory page's open note. The list shows the one-line index; the body is
+    /// the note, so a read-only viewer has to be able to show it — expanding is the
+    /// read-only equivalent of the source's edit dialog.
+    open_memory: Option<String>,
+    memories_scroll: ScrollHandle,
+    /// The memory search box. A state entity rather than a string, because the input
+    /// handling (IME included) belongs to `InputState`; the page only reads the value
+    /// back on every paint. Kept on the shell for the same reason as `tools_tab`: the
+    /// page is rebuilt on each notify, and a local would lose the text.
+    memory_search: Entity<InputState>,
+    /// The `_` is load-bearing: dropping the subscription stops the repaint that a
+    /// keystroke needs, which would make the list lag one character behind.
+    _memory_search_subscription: Subscription,
+    memory_scope: MemoryScope,
+    /// The three switches beside the list, as the page's forms hold them: two booleans
+    /// and one text field. The text is text because the input owns the characters; the
+    /// conversion to the integer the route wants happens in `save_memory_config`.
+    memory_chars_input: Entity<InputState>,
+    memory_enabled: bool,
+    memory_auto_extract: bool,
+    memory_config_error: Option<String>,
+    /// The note form. One form for both modes, like the schedule editor: `None` in
+    /// `memory_editing` creates, `Some(id)` patches that row.
+    memory_form_open: bool,
+    memory_editing: Option<String>,
+    memory_name_input: Entity<InputState>,
+    memory_description_input: Entity<InputState>,
+    memory_body_input: Entity<TextareaState>,
+    /// The kind chip row's selection. A `String` rather than an enum: the column is
+    /// plain text and the four values are the tool's vocabulary, not this page's.
+    memory_kind: String,
+    memory_write_error: Option<String>,
+    /// The note whose delete button was clicked once. Deleting a note a conversation
+    /// learned is not undoable, so the second click is the confirmation.
+    confirm_memory_delete: Option<String>,
+    /// The ids ticked for a bulk delete, in the order they were ticked.
+    ///
+    /// Deliberately *not* intersected with the search: ticking three notes and then
+    /// narrowing the box to one of them must not silently drop the other two, and
+    /// widening it again must not resurrect anything. The toolbar says how many of
+    /// the ticks the current filter hides, which is the cost of that choice.
+    memory_selected: Vec<String>,
+    /// The bulk button's first click. Kept apart from `confirm_memory_delete`
+    /// because the two confirmations must not be armed at the same time.
+    confirm_memory_batch: bool,
+    /// The last bulk outcome. A sentence rather than an error: deleting three of the
+    /// five ids asked for is a success, and the page should still say which happened.
+    memory_notice: Option<String>,
+    /// The skills roots as the write form is editing them. A copy rather than a
+    /// reference into `data`: a save that fails must leave the form holding what the
+    /// operator typed, and a save that succeeds replaces this with what the store
+    /// read back.
+    skill_roots_draft: Vec<dao_rs::SkillRoot>,
+    skill_root_input: Entity<InputState>,
+    skill_roots_error: Option<String>,
+    /// The import box: a local folder copied into the default root. The source page's
+    /// dialog offers a folder picker, a ZIP and a GitHub URL — none of which a desktop
+    /// window can hand to a browser, and the route behind them takes a path anyway.
+    skill_import_input: Entity<InputState>,
+    skill_import_error: Option<String>,
+    /// Deleting a skill removes folders from disk, so the first click arms and the
+    /// second removes. Armed by **root and name**, not by row: the same folder name
+    /// can exist under two roots, and a rescan between the clicks renumbers the rows.
+    confirm_skill_delete: Option<(String, String)>,
+    skill_delete_error: Option<String>,
+    /// The skills page's search box and scope, the same arrangement as the memories
+    /// one: the input state owns the text, the shell only remembers which scope reads
+    /// it, and dropping the subscription would make the list lag one keystroke.
+    skill_search: Entity<InputState>,
+    _skill_search_subscription: Subscription,
+    skill_scope: SkillScope,
+    /// The scheduled-task page's selection, and the history read for it. Loaded on
+    /// click rather than up front: the page shows one schedule's history at a time.
+    selected_schedule: Option<String>,
+    schedule_runs: Vec<ScheduleRun>,
+    schedules_scroll: ScrollHandle,
+    /// The skills page is a list of roots, each with its own table; it scrolls for
+    /// the same reason the others do — four roots and 28 folders outrun the window.
+    skills_scroll: ScrollHandle,
+    /// The two policy pages: one scroll each, because both lists are longer than
+    /// the window once the file has a few dozen entries.
+    permissions_scroll: ScrollHandle,
+    denylist_scroll: ScrollHandle,
+    /// Five cards of prose plus their facts: taller than the window at the default
+    /// size, so the config page scrolls like the rest.
+    config_scroll: ScrollHandle,
+    /// Which tab the tools page is on. Kept on the shell rather than inside the page
+    /// because the page is rebuilt on every notify, and a local would reset the tab
+    /// the moment the window resized.
+    tools_tab: ToolsTab,
+    tools_scroll: ScrollHandle,
+    /// Whether the database is open read-write. Off unless `--write` (or
+    /// `NGY_ALLOW_WRITE=1`) asked for it: a half-ported window must not be the thing
+    /// that first writes the file the Python server still owns. The open path backs
+    /// the file up before handing back a writable handle.
+    writable: bool,
+    /// Where that backup went, shown beside the mode so it can be found later.
+    backup_path: Option<String>,
+    /// Why write mode was refused (backup failed). The window stays open, read-only,
+    /// instead of exiting — losing the viewer over a full disk would be worse.
+    write_error: Option<String>,
+    /// The schedule form: whether it is open, which row it edits (`None` = new), its
+    /// four fields, and the last rejection. The fields live on the shell for the same
+    /// reason the memory search does — the page is rebuilt on every notify, and locals
+    /// would lose the text.
+    schedule_form_open: bool,
+    /// `Some(id)` when the open form edits that row instead of creating one. The four
+    /// fields are the only thing the two modes share, so the checker is the only thing
+    /// that differs: create builds a draft from nothing, edit patches a stored row.
+    schedule_editing: Option<String>,
+    schedule_name_input: Entity<InputState>,
+    schedule_cron_input: Entity<InputState>,
+    schedule_prompt_input: Entity<TextareaState>,
+    schedule_agent_input: Entity<InputState>,
+    schedule_write_error: Option<String>,
+    /// The editor's three optional bindings, held as ids. `None` means "follow the
+    /// default" in all three: no model override, no workspace, and the global
+    /// confirmation mode. They live beside the text fields because the form is one
+    /// object — a half-restored form would be worse than a stale one.
+    schedule_model_choice: Option<String>,
+    schedule_workspace_choice: Option<String>,
+    /// `Some("ask")` / `Some("auto_approve")` / `Some("deny_all")` pins this
+    /// schedule's runs; `None` follows the global setting.
+    schedule_permission_choice: Option<String>,
+    /// Whether it fires more than once.
+    schedule_recurring: bool,
+    /// The schedule whose delete button was clicked once. Deleting is not undoable
+    /// and the runs go with it, so the second click is the confirmation.
+    confirm_delete: Option<String>,
+    /// The config page's three numeric fields. They live on the shell for the reason
+    /// every other form does: the page is rebuilt on each notify, so a local would be
+    /// erased on the first keystroke. Their initial text is what the loaders answered,
+    /// not a constant — the page's job is to show the value in force and let it be
+    /// edited, so starting from anything else would be a second source of truth.
+    config_max_steps_input: Entity<InputState>,
+    config_agents_md_bytes_input: Entity<InputState>,
+    config_retention_days_input: Entity<InputState>,
+    /// The three choices that are not text: which model translates reasoning (or
+    /// none), which permission mode is global, and whether AGENTS.md is read. The
+    /// source's forms use a select and a pair of radios for these; the window uses
+    /// chips, the same control the schedule editor uses, so one page does not have
+    /// two ways to pick a value from five.
+    config_translation_choice: Option<String>,
+    config_permission_choice: Option<String>,
+    config_agents_md_enabled: bool,
+    /// Which panel's last save failed, and why. Per panel because the five are five
+    /// independent `settings` rows: a refusal on the step cap says nothing about the
+    /// retention window, and a message under the wrong card would look like the other
+    /// write had failed.
+    config_write_error: Option<(ConfigSection, String)>,
+}
+
+impl Shell {
+    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let path = database_path();
+        let (store, writable, backup_path, write_error) = match open_store(&path) {
+            Ok(opened) => opened,
+            Err(error) => return Self::failed(window, cx, error),
+        };
+        let data = match load_overview(&store, &path) {
+            Ok(data) => data,
+            Err(error) => return Self::failed_with_store(window, cx, store, error),
+        };
+        // The console opens on the most recently touched conversation, which is
+        // what the operator would click first anyway.
+        let selected_session = data
+            .sessions
+            .iter()
+            .max_by(|left, right| left.updated_at.cmp(&right.updated_at))
+            .map(|session| session.session_id.clone());
+        let memory_search = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("搜索记忆：名称、类型、描述、正文")
+        });
+        let subscription = cx.subscribe(&memory_search, |_, _, _: &InputEvent, cx| cx.notify());
+        let (schedule_name_input, schedule_cron_input, schedule_prompt_input, schedule_agent_input) =
+            schedule_inputs(window, cx);
+        // The config page starts from what the loaders answered. Copying the loaded
+        // values into the fields here, once, is what lets the page show "9 steps"
+        // before the operator types anything; a placeholder saying "9" would look the
+        // same and save nothing.
+        let (config_max_steps_input, config_agents_md_bytes_input, config_retention_days_input) =
+            config_inputs(window, cx, &data.config);
+        let config_translation_choice = if data.config.translation.model_id.is_empty() {
+            None
+        } else {
+            Some(data.config.translation.model_id.clone())
+        };
+        let config_permission_choice = Some(data.config.permission_mode.mode.clone());
+        let config_agents_md_enabled = data.config.agents_md.enabled;
+        let (memory_name_input, memory_description_input, memory_body_input) =
+            memory_inputs(window, cx);
+        let memory_chars_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(data.memory_config.max_prompt_chars.to_string())
+                .placeholder("0–12000")
+        });
+        let memory_enabled = data.memory_config.enabled;
+        let memory_auto_extract = data.memory_config.auto_extract;
+        // The roots start as the ones the reader answered, so the first thing the
+        // form shows is what is in force rather than an empty list.
+        let skill_roots_draft: Vec<dao_rs::SkillRoot> = data
+            .skill_roots
+            .iter()
+            .map(|root| dao_rs::SkillRoot {
+                path: root.path.clone(),
+                is_default: root.is_default,
+            })
+            .collect();
+        let skill_root_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("技能根文件夹，如 E:/skills"));
+        let skill_import_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("本地技能文件夹，如 E:/incoming/my-skill")
+        });
+        let skill_search = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("搜索技能：名称、描述、路径")
+        });
+        let skill_search_subscription =
+            cx.subscribe(&skill_search, |_, _, _: &InputEvent, cx| cx.notify());
+        // The blacklist form opens on one empty argument row, the way the source's
+        // form starts: a rule with no arguments blocks the whole tool, and an empty
+        // row is how the page says "no condition".
+        let deny_tool_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("工具名；填正则时是一段模式")
+        });
+        let deny_reason_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("拒绝时告诉模型的理由（可留空）"));
+        let deny_args = vec![DenyArgRow::new(window, cx)];
+        let (agent_name_input, agent_icon_input, agent_description_input, agent_prompt_input) =
+            agent_inputs(window, cx);
+        let llm_form_inputs = llm_form_inputs(window, cx);
+        let policy_root = path.parent().map(Path::to_path_buf).unwrap_or_default();
+        Self {
+            page: Page::Overview,
+            data,
+            store: Some(store),
+            error: None,
+            policy_root,
+            permission_write_error: None,
+            confirm_permission_delete: None,
+            deny_form_open: false,
+            deny_tool_input,
+            deny_tool_match: policy_rs::deny::MATCH_FIXED.to_string(),
+            deny_reason_input,
+            deny_args,
+            deny_write_error: None,
+            confirm_deny_delete: None,
+            agent_form_open: false,
+            agent_editing: None,
+            agent_name_input,
+            agent_icon_input,
+            agent_description_input,
+            agent_prompt_input,
+            agent_all_tools: true,
+            agent_tools: Vec::new(),
+            agent_skills: Vec::new(),
+            agent_mcp_selection: Vec::new(),
+            agent_mcp_legacy: Vec::new(),
+            agent_write_error: None,
+            confirm_agent_delete: None,
+            provider_form_open: false,
+            provider_editing: None,
+            provider_protocol: "openai".to_string(),
+            provider_clear_key: false,
+            provider_key_length: None,
+            provider_write_error: None,
+            confirm_provider_delete: None,
+            model_form_open: false,
+            model_editing: None,
+            model_provider_choice: None,
+            model_tools: true,
+            model_image: false,
+            model_thinking: false,
+            model_write_error: None,
+            confirm_model_delete: None,
+            mcp_form_open: false,
+            mcp_editing: None,
+            mcp_transport: "stdio".to_string(),
+            mcp_write_error: None,
+            confirm_mcp_delete: None,
+            providers_scroll: ScrollHandle::default(),
+            models_scroll: ScrollHandle::default(),
+            mcp_scroll: ScrollHandle::default(),
+            llm_form_inputs,
+            agents_scroll: ScrollHandle::default(),
+            overview_scroll: ScrollHandle::default(),
+            selected_session,
+            selected_task: None,
+            events: Vec::new(),
+            tasks_scroll: ScrollHandle::default(),
+            events_scroll: ScrollHandle::default(),
+            workspace_scope: None,
+            open_memory: None,
+            memories_scroll: ScrollHandle::default(),
+            memory_search,
+            _memory_search_subscription: subscription,
+            memory_scope: MemoryScope::All,
+            memory_chars_input,
+            memory_enabled,
+            memory_auto_extract,
+            memory_config_error: None,
+            memory_form_open: false,
+            memory_editing: None,
+            memory_name_input,
+            memory_description_input,
+            memory_body_input,
+            memory_kind: "user".to_string(),
+            memory_write_error: None,
+            confirm_memory_delete: None,
+            memory_selected: Vec::new(),
+            confirm_memory_batch: false,
+            memory_notice: None,
+            skill_roots_draft,
+            skill_root_input,
+            skill_roots_error: None,
+            skill_import_input,
+            skill_import_error: None,
+            confirm_skill_delete: None,
+            skill_delete_error: None,
+            skill_search,
+            _skill_search_subscription: skill_search_subscription,
+            skill_scope: SkillScope::All,
+            selected_schedule: None,
+            schedule_runs: Vec::new(),
+            schedules_scroll: ScrollHandle::default(),
+            skills_scroll: ScrollHandle::default(),
+            permissions_scroll: ScrollHandle::default(),
+            denylist_scroll: ScrollHandle::default(),
+            config_scroll: ScrollHandle::default(),
+            tools_tab: ToolsTab::default(),
+            tools_scroll: ScrollHandle::default(),
+            writable,
+            backup_path,
+            write_error,
+            schedule_form_open: false,
+            schedule_editing: None,
+            schedule_name_input,
+            schedule_cron_input,
+            schedule_prompt_input,
+            schedule_agent_input,
+            schedule_write_error: None,
+            schedule_model_choice: None,
+            schedule_workspace_choice: None,
+            schedule_permission_choice: None,
+            schedule_recurring: true,
+            confirm_delete: None,
+            config_max_steps_input,
+            config_agents_md_bytes_input,
+            config_retention_days_input,
+            config_translation_choice,
+            config_permission_choice,
+            config_agents_md_enabled,
+            config_write_error: None,
+        }
+    }
+
+    fn failed(window: &mut Window, cx: &mut Context<Self>, error: String) -> Self {
+        Self {
+            error: Some(error),
+            ..Self::empty(window, cx)
+        }
+    }
+
+    fn failed_with_store(
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        store: dao_rs::Store,
+        error: String,
+    ) -> Self {
+        Self {
+            store: Some(store),
+            error: Some(error),
+            ..Self::empty(window, cx)
+        }
+    }
+
+    /// The shell with no data. Still needs a window: the search box is an input
+    /// state, and an input state cannot be built without one.
+    fn empty(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let memory_search = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("搜索记忆：名称、类型、描述、正文")
+        });
+        let subscription = cx.subscribe(&memory_search, |_, _, _: &InputEvent, cx| cx.notify());
+        let (schedule_name_input, schedule_cron_input, schedule_prompt_input, schedule_agent_input) =
+            schedule_inputs(window, cx);
+        // The code defaults, for the reason `ConfigView::default` explains: a shell
+        // without a database still has to show something true, and the empty text
+        // would look like "nobody configured this" — which is a different sentence.
+        let (config_max_steps_input, config_agents_md_bytes_input, config_retention_days_input) =
+            config_inputs(window, cx, &ConfigView::default());
+        let (memory_name_input, memory_description_input, memory_body_input) =
+            memory_inputs(window, cx);
+        let memory_chars_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(dao_rs::DEFAULT_MAX_PROMPT_CHARS.to_string())
+                .placeholder("0–12000")
+        });
+        let skill_root_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("技能根文件夹，如 E:/skills"));
+        let skill_import_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("本地技能文件夹，如 E:/incoming/my-skill")
+        });
+        let skill_search = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("搜索技能：名称、描述、路径")
+        });
+        let skill_search_subscription =
+            cx.subscribe(&skill_search, |_, _, _: &InputEvent, cx| cx.notify());
+        let deny_tool_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("工具名；填正则时是一段模式")
+        });
+        let deny_reason_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("拒绝时告诉模型的理由（可留空）"));
+        let deny_args = vec![DenyArgRow::new(window, cx)];
+        let (agent_name_input, agent_icon_input, agent_description_input, agent_prompt_input) =
+            agent_inputs(window, cx);
+        let llm_form_inputs = llm_form_inputs(window, cx);
+        let memory_enabled = true;
+        let memory_auto_extract = true;
+        Self {
+            page: Page::Overview,
+            data: OverviewData::default(),
+            store: None,
+            error: None,
+            overview_scroll: ScrollHandle::default(),
+            selected_session: None,
+            selected_task: None,
+            events: Vec::new(),
+            tasks_scroll: ScrollHandle::default(),
+            events_scroll: ScrollHandle::default(),
+            workspace_scope: None,
+            open_memory: None,
+            memories_scroll: ScrollHandle::default(),
+            memory_search,
+            _memory_search_subscription: subscription,
+            memory_scope: MemoryScope::All,
+            memory_chars_input,
+            memory_enabled,
+            memory_auto_extract,
+            memory_config_error: None,
+            memory_form_open: false,
+            memory_editing: None,
+            memory_name_input,
+            memory_description_input,
+            memory_body_input,
+            memory_kind: "user".to_string(),
+            memory_write_error: None,
+            confirm_memory_delete: None,
+            memory_selected: Vec::new(),
+            confirm_memory_batch: false,
+            memory_notice: None,
+            skill_roots_draft: Vec::new(),
+            skill_root_input,
+            skill_roots_error: None,
+            skill_import_input,
+            skill_import_error: None,
+            confirm_skill_delete: None,
+            skill_delete_error: None,
+            skill_search,
+            _skill_search_subscription: skill_search_subscription,
+            skill_scope: SkillScope::All,
+            policy_root: PathBuf::new(),
+            permission_write_error: None,
+            confirm_permission_delete: None,
+            deny_form_open: false,
+            deny_tool_input,
+            deny_tool_match: policy_rs::deny::MATCH_FIXED.to_string(),
+            deny_reason_input,
+            deny_args,
+            deny_write_error: None,
+            confirm_deny_delete: None,
+            agent_form_open: false,
+            agent_editing: None,
+            agent_name_input,
+            agent_icon_input,
+            agent_description_input,
+            agent_prompt_input,
+            agent_all_tools: true,
+            agent_tools: Vec::new(),
+            agent_skills: Vec::new(),
+            agent_mcp_selection: Vec::new(),
+            agent_mcp_legacy: Vec::new(),
+            agent_write_error: None,
+            confirm_agent_delete: None,
+            provider_form_open: false,
+            provider_editing: None,
+            provider_protocol: "openai".to_string(),
+            provider_clear_key: false,
+            provider_key_length: None,
+            provider_write_error: None,
+            confirm_provider_delete: None,
+            model_form_open: false,
+            model_editing: None,
+            model_provider_choice: None,
+            model_tools: true,
+            model_image: false,
+            model_thinking: false,
+            model_write_error: None,
+            confirm_model_delete: None,
+            mcp_form_open: false,
+            mcp_editing: None,
+            mcp_transport: "stdio".to_string(),
+            mcp_write_error: None,
+            confirm_mcp_delete: None,
+            providers_scroll: ScrollHandle::default(),
+            models_scroll: ScrollHandle::default(),
+            mcp_scroll: ScrollHandle::default(),
+            llm_form_inputs,
+            agents_scroll: ScrollHandle::default(),
+            selected_schedule: None,
+            schedule_runs: Vec::new(),
+            schedules_scroll: ScrollHandle::default(),
+            skills_scroll: ScrollHandle::default(),
+            permissions_scroll: ScrollHandle::default(),
+            denylist_scroll: ScrollHandle::default(),
+            config_scroll: ScrollHandle::default(),
+            tools_tab: ToolsTab::default(),
+            tools_scroll: ScrollHandle::default(),
+            writable: false,
+            backup_path: None,
+            write_error: None,
+            schedule_form_open: false,
+            schedule_editing: None,
+            schedule_name_input,
+            schedule_cron_input,
+            schedule_prompt_input,
+            schedule_agent_input,
+            schedule_write_error: None,
+            schedule_model_choice: None,
+            schedule_workspace_choice: None,
+            schedule_permission_choice: None,
+            schedule_recurring: true,
+            confirm_delete: None,
+            config_max_steps_input,
+            config_agents_md_bytes_input,
+            config_retention_days_input,
+            // `None` for the model is "不翻译", the same state a fresh install shows;
+            // the mode and the toggle come from the defaults above.
+            config_translation_choice: None,
+            config_permission_choice: Some(ConfigView::default().permission_mode.mode),
+            config_agents_md_enabled: ConfigView::default().agents_md.enabled,
+            config_write_error: None,
+        }
+    }
+
+
+    fn session_tasks(&self) -> Vec<&Task> {
+        let Some(session_id) = self.selected_session.as_deref() else {
+            return Vec::new();
+        };
+        self.data
+            .tasks
+            .iter()
+            .filter(|task| task.session_id.as_deref() == Some(session_id))
+            .collect()
+    }
+
+    /// Select a task and read its log. A failed read is reported, not swallowed:
+    /// an empty transcript and a broken one look the same otherwise.
+    fn select_task(&mut self, task_id: String) {
+        self.events = match &self.store {
+            Some(store) => match store.list_events(&task_id) {
+                Ok(events) => events,
+                Err(error) => {
+                    self.error = Some(format!("读取事件失败：{error}"));
+                    Vec::new()
+                }
+            },
+            None => Vec::new(),
+        };
+        self.selected_task = Some(task_id);
+        self.events_scroll = ScrollHandle::default();
+    }
+
+    /// Selecting a schedule reads its history. `None` closes it: the source keeps
+    /// the runs tab on whatever is selected, and a selection the page cannot see
+    /// would be a trap.
+    fn select_schedule(&mut self, schedule_id: String) {
+        self.schedule_runs = match &self.store {
+            Some(store) => match store.list_schedule_runs(&schedule_id, SCHEDULE_RUN_LIMIT) {
+                Ok(runs) => runs,
+                Err(error) => {
+                    // A history that failed to read is not the same as one that is
+                    // empty, so it is reported instead of shown as "never ran".
+                    self.error = Some(format!("读取定时任务运行记录失败：{error}"));
+                    Vec::new()
+                }
+            },
+            None => Vec::new(),
+        };
+        self.selected_schedule = Some(schedule_id);
+        self.schedules_scroll = ScrollHandle::default();
+    }
+
+    /// A scheduled run's "打开": the console on the conversation and turn that run
+    /// created (`onOpenRun` does the same). The workspace scope is cleared, because
+    /// the console would otherwise filter the session out and land on nothing.
+    fn open_task(&mut self, session_id: String, task_id: String) {
+        self.page = Page::Tasks;
+        self.workspace_scope = None;
+        self.selected_session = Some(session_id);
+        self.select_task(task_id);
+    }
+
+    /// The workspace name behind the current scope, for the chip that clears it.
+    fn scope_label(&self) -> Option<String> {
+        let scope = self.workspace_scope.as_deref()?;
+        Some(
+            self.data
+                .workspaces
+                .iter()
+                .find(|workspace| workspace.workspace_id == scope)
+                .map(|workspace| workspace.name.clone())
+                // A workspace row can be gone from a stale read while a session
+                // still points at it; show the id rather than dropping the filter.
+                .unwrap_or_else(|| scope.to_string()),
+        )
+    }
+
+    /// Opening a workspace lands on that folder's most recently active
+    /// conversation, the same place `openWorkspaceConsole` lands. The source
+    /// creates a session when the folder has none; a read-only port cannot, so the
+    /// empty state says so instead of inventing a conversation.
+    fn open_workspace(&mut self, workspace_id: String) {
+        self.selected_session = self
+            .data
+            .sessions
+            .iter()
+            .filter(|session| session.workspace_id.as_deref() == Some(workspace_id.as_str()))
+            .max_by(|left, right| left.updated_at.cmp(&right.updated_at))
+            .map(|session| session.session_id.clone());
+        self.workspace_scope = Some(workspace_id);
+        self.page = Page::Tasks;
+        clear_task_selection(self);
+    }
+
+    fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let current = self.page;
+        // Four groups, as in the source app. `SidebarGroup` draws the heading and
+        // owns the items, which is why the groups are the sidebar's children
+        // rather than a flat menu with heading rows wedged in.
+        let mut groups = Vec::new();
+        for (group, pages) in NAV_GROUPS {
+            let mut items = SidebarGroup::new(group);
+            for &page in pages {
+                let target = weak.clone();
+                items = items.child(
+                    SidebarMenuItem::new(page.label())
+                        .id(page.id())
+                        .active(page == current)
+                        .on_click(move |_, _, app| {
+                            let _ = target.update(app, |this, cx| {
+                                this.page = page;
+                                // Entering the console from the sidebar means "all
+                                // conversations"; a workspace scope is set only by
+                                // opening a workspace.
+                                if page == Page::Tasks {
+                                    this.workspace_scope = None;
+                                }
+                                cx.notify();
+                            });
+                        }),
+                );
+            }
+            groups.push(items);
+        }
+
+        let theme = cx.theme();
+        let header = v_flex()
+            .px_3()
+            .py_2()
+            .gap_1()
+            .child(div().text_base().child("ngy agent"))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child("本地运行"),
+            );
+
+        let mut sidebar = Sidebar::new("shell-nav")
+            .collapsible(SidebarCollapsible::None)
+            .header(header);
+        for group in groups {
+            sidebar = sidebar.child(group);
+        }
+        sidebar
+    }
+
+    fn body(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        // A failed load is a banner over an otherwise empty page, not a different
+        // page: the web admin keeps rendering the overview with zeroed counters
+        // and an "unavailable" health, and that is the state an operator can act
+        // on (it still says where the data should have come from).
+        let mut page = v_flex()
+            .flex_1()
+            .h_full()
+            .p(px(PAGE_PADDING))
+            .gap_4()
+            .child(div().text_2xl().child(self.page.label()))
+            .child(
+                div()
+                    .text_sm()
+                    .text_color(theme.muted_foreground)
+                    .child(self.page.summary()),
+            );
+        if let Some(error) = &self.error {
+            page = page.child(
+                div()
+                    .p_4()
+                    .rounded_lg()
+                    .border_1()
+                    .border_color(theme.danger)
+                    .text_sm()
+                    .child(error.clone()),
+            );
+        }
+
+        let content = match self.page {
+            Page::Overview => self.overview(cx),
+            Page::Tasks => self.tasks_page(cx),
+            Page::Schedules => self.schedules_page(cx),
+            Page::Tools => self.tools_page(cx),
+            Page::Config => self.config_page(cx),
+            Page::Skills => self.skills_page(cx),
+            Page::Permissions => self.permissions_page(cx),
+            Page::Denylist => self.denylist_page(cx),
+            Page::Memories => self.memories_page(cx),
+            Page::Agents => self.agents_page(cx),
+            Page::Models => self.models_page(cx),
+            Page::Providers => self.providers_page(cx),
+            Page::Mcp => self.mcp_page(cx),
+            Page::Workspaces => self.settings_table(cx),
+        };
+        page.child(content).into_any_element()
+    }
+
+    fn overview(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let data = &self.data;
+
+        // The five tiles are the five things the shell loads beside the session
+        // list. They are readouts, not links, until the pages behind them exist.
+        let stats = h_flex()
+            .gap_3()
+            .child(stat_card(theme, "会话", data.sessions.len()))
+            .child(stat_card(theme, "智能体", data.agents.len()))
+            .child(stat_card(theme, "工具", data.tools))
+            .child(stat_card(theme, "模型", data.models.len()))
+            .child(stat_card(theme, "提供商", data.providers.len()));
+
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let mut workspace_grid = h_flex().flex_wrap().gap_3();
+        if data.workspaces.is_empty() {
+            workspace_grid = workspace_grid.child(empty_note(theme, "还没有工作区"));
+        } else {
+            for workspace in &data.workspaces {
+                let workspace_id = workspace.workspace_id.clone();
+                let target = weak.clone();
+                workspace_grid = workspace_grid.child(
+                    workspace_card(theme, workspace)
+                        .id(SharedString::from(format!("card-{workspace_id}")))
+                        .cursor_pointer()
+                        .on_click(move |_, _, app| {
+                            let workspace_id = workspace_id.clone();
+                            let _ = target.update(app, |this, cx| {
+                                this.open_workspace(workspace_id);
+                                cx.notify();
+                            });
+                        }),
+                );
+            }
+        }
+
+        // "Global tasks" is the session-level view: the conversations no workspace
+        // owns and that have run at least once, most recently active first. The
+        // stored timestamps share one format, so their text order is time order.
+        let mut global: Vec<&Session> = data
+            .sessions
+            .iter()
+            .filter(|session| session.workspace_id.is_none() && session.task_count > 0)
+            .collect();
+        global.sort_by(|left, right| right.updated_at.cmp(&left.updated_at));
+
+        let mut session_list = h_flex().flex_wrap().gap_3();
+        if global.is_empty() {
+            session_list = session_list.child(empty_note(theme, "没有独立的全局会话"));
+        } else {
+            for session in &global {
+                session_list = session_list.child(session_card(
+                    theme,
+                    session,
+                    data.previews.get(&session.session_id),
+                ));
+            }
+        }
+
+        // Order follows the source page: the workspaces are the entry point, the
+        // KPIs and the environment readout sit underneath them
+        // (`pages/OverviewPage.jsx`).
+        v_flex()
+            .id("overview-scroll")
+            .flex_1()
+            .gap_4()
+            .overflow_y_scroll()
+            .track_scroll(&self.overview_scroll)
+            .child(section_title(
+                theme,
+                "工作区",
+                "每个卡片对应会话开始时所在的文件夹",
+            ))
+            .child(workspace_grid)
+            .child(section_title(
+                theme,
+                "全局会话",
+                "未被工作区归属、且已运行过的会话",
+            ))
+            .child(session_list)
+            .child(stats)
+            .child(section_title(theme, "运行环境", "数据来源与外部服务的连接情况"))
+            .child(system_panel(theme, data))
+            .into_any_element()
+    }
+
+    /// The console, three columns: every conversation, the selected one's turns,
+    /// and the selected turn's log. They are three different questions ("what
+    /// have I run", "what happened in this conversation", "what happened in this
+    /// turn"), so they stack side by side rather than as tabs.
+    ///
+    /// The log is read when a turn is clicked, not up front: 7,681 event lines is
+    /// 2 MB of metadata for a page that shows one turn at a time.
+    fn tasks_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+
+        // A workspace-scoped console shows that folder's conversations only. The
+        // source compares `workspace_id or ""` against the scope, so a session
+        // with no workspace never matches (`ensureWorkspaceSession`).
+        let mut sessions: Vec<&Session> = self
+            .data
+            .sessions
+            .iter()
+            .filter(|session| match self.workspace_scope.as_deref() {
+                None => true,
+                Some(scope) => session.workspace_id.as_deref() == Some(scope),
+            })
+            .collect();
+        sessions.sort_by(|left, right| right.updated_at.cmp(&left.updated_at));
+
+        let mut session_column = v_flex()
+            .id("console-sessions")
+            .w(px(SESSION_PANE_WIDTH))
+            .h_full()
+            .gap_1()
+            .p_3()
+            .border_r_1()
+            .border_color(theme.border)
+            .overflow_y_scroll()
+            .child(pane_title(theme, "会话", sessions.len()));
+
+        // The scope is a filter, and a filter the user cannot see is a trap: the
+        // chip names the folder and clears it on click.
+        if let Some(label) = self.scope_label() {
+            let target = weak.clone();
+            session_column = session_column.child(
+                h_flex()
+                    .id("clear-workspace-scope")
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(theme.accent)
+                    .cursor_pointer()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_ellipsis()
+                            .child(format!("工作区：{label}")),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child("×"),
+                    )
+                    .on_click(move |_, _, app| {
+                        let _ = target.update(app, |this, cx| {
+                            this.workspace_scope = None;
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+        if sessions.is_empty() {
+            let hint = if self.workspace_scope.is_some() {
+                "这个工作区还没有会话"
+            } else {
+                "还没有会话"
+            };
+            session_column = session_column.child(empty_note(theme, hint));
+        }
+        for session in &sessions {
+            let id = session.session_id.clone();
+            let selected = self.selected_session.as_deref() == Some(id.as_str());
+            let target = weak.clone();
+            session_column = session_column.child(
+                row(theme, selected)
+                    .id(SharedString::from(format!("session-{id}")))
+                    .child(
+                        div()
+                            .text_sm()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .child(session_title(session)),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(format!(
+                                "{} 轮 · {}",
+                                session.task_count,
+                                date_of(&session.updated_at)
+                            )),
+                    )
+                    .on_click(move |_, _, app| {
+                        let id = id.clone();
+                        let _ = target.update(app, |this, cx| {
+                            this.selected_session = Some(id);
+                            clear_task_selection(this);
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+
+        let tasks = self.session_tasks();
+        let mut task_column = v_flex()
+            .id("console-tasks")
+            .w(px(TASK_PANE_WIDTH))
+            .h_full()
+            .gap_1()
+            .p_3()
+            .border_r_1()
+            .border_color(theme.border)
+            .overflow_y_scroll()
+            .track_scroll(&self.tasks_scroll)
+            .child(pane_title(theme, "对话", tasks.len()));
+        if tasks.is_empty() {
+            task_column = task_column.child(empty_note(theme, "这个会话还没有对话"));
+        }
+        for task in &tasks {
+            let id = task.task_id.clone();
+            let selected = self.selected_task.as_deref() == Some(id.as_str());
+            let dot = match task.status.as_str() {
+                "success" => theme.success,
+                "failed" => theme.danger,
+                "running" | "waiting" => theme.accent,
+                _ => theme.muted_foreground,
+            };
+            let target = weak.clone();
+            task_column = task_column.child(
+                row(theme, selected)
+                    .id(SharedString::from(format!("task-{id}")))
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .items_center()
+                            .child(div().w(px(6.)).h(px(6.)).rounded_full().bg(dot))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.muted_foreground)
+                                    .child(task.status.clone()),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.muted_foreground)
+                                    .child(format!("{} 条事件", task.event_count)),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_ellipsis()
+                            .child(shorten(&task.query, 80)),
+                    )
+                    .on_click(move |_, _, app| {
+                        let id = id.clone();
+                        let _ = target.update(app, |this, cx| {
+                            this.select_task(id);
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+
+        let selected_task = self
+            .selected_task
+            .as_deref()
+            .and_then(|id| self.data.tasks.iter().find(|task| task.task_id == id));
+
+        let mut event_column = v_flex()
+            .id("console-events")
+            .flex_1()
+            .h_full()
+            .gap_1()
+            .p_3()
+            .overflow_y_scroll()
+            .track_scroll(&self.events_scroll);
+        match selected_task {
+            None => {
+                event_column = event_column.child(empty_note(theme, "选择一个对话，查看它的执行日志"));
+            }
+            Some(task) => {
+                event_column = event_column
+                    .child(pane_title(theme, "执行日志", self.events.len()))
+                    .child(
+                        div()
+                            .pb_2()
+                            .text_sm()
+                            .child(shorten(&task.query, 120)),
+                    );
+                if self.events.is_empty() {
+                    event_column = event_column.child(empty_note(theme, "这一轮没有记录事件"));
+                }
+                for event in &self.events {
+                    event_column = event_column.child(event_row(theme, event));
+                }
+            }
+        }
+
+        h_flex()
+            .flex_1()
+            .gap_0()
+            .child(session_column)
+            .child(task_column)
+            .child(event_column)
+            .into_any_element()
+    }
+
+    /// The tools page: three tabs over one panel, as the source has it.
+    ///
+    /// The inventory is code, not rows (`dao_rs::TOOLS`); the two backend tabs are one
+    /// `settings` row each. They share a page because the sidebar advertises one
+    /// "tools" entry (`ToolsPage.jsx`), and because the two forms only make sense
+    /// beside the tools they configure.
+    fn tools_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+
+        let mut strip = h_flex().gap_2();
+        for tab in ToolsTab::ALL {
+            let target = weak.clone();
+            let active = self.tools_tab == tab;
+            strip = strip.child(
+                div()
+                    .id(tab.id())
+                    .px_3()
+                    .py_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(if active { theme.accent } else { theme.border })
+                    .text_color(if active {
+                        theme.accent
+                    } else {
+                        theme.muted_foreground
+                    })
+                    .text_sm()
+                    .cursor_pointer()
+                    .child(tab.label())
+                    .on_click(move |_, _, app| {
+                        let _ = target.update(app, |this, cx| {
+                            // A tab switch starts at the top: keeping the catalog's
+                            // offset would drop the reader halfway into the list.
+                            this.tools_tab = tab;
+                            this.tools_scroll = ScrollHandle::default();
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+
+        let body = match self.tools_tab {
+            ToolsTab::Catalog => self.tool_catalog(theme),
+            ToolsTab::WebSearch => web_backend_panel(
+                theme,
+                "tools-websearch-scroll",
+                "联网搜索",
+                &self.data.network.search,
+                &dao_rs::SEARCH_PROVIDERS,
+                "WEB_SEARCH_*",
+                "页面上的设置优先于 .env 里的 WEB_SEARCH_*。只读视图：写入由 web 端的联网搜索面板完成。",
+            ),
+            ToolsTab::WebFetch => web_backend_panel(
+                theme,
+                "tools-webfetch-scroll",
+                "网页抓取",
+                &self.data.network.fetch,
+                &dao_rs::FETCH_PROVIDERS,
+                "WEB_FETCH_*",
+                "页面上的设置优先于 .env 里的 WEB_FETCH_*。只读视图：写入由 web 端的网页抓取面板完成。",
+            ),
+        };
+
+        v_flex()
+            .flex_1()
+            .gap_4()
+            .child(strip)
+            .child(body)
+            .into_any_element()
+    }
+
+    /// The inventory tab. It is code, not rows (`dao_rs::TOOLS`), and the admin
+    /// groups it by category instead of listing 32 names flat — a reader looking
+    /// for "what can touch the network" should not have to scan file tools first.
+    ///
+    /// Descriptions are cut at 140 characters, like the source row; the full text
+    /// and the parameter schema belong to a detail view that does not exist yet.
+    fn tool_catalog(&self, theme: &Theme) -> AnyElement {
+        let mut content = v_flex().gap_4();
+
+        for (category, label) in tool_categories() {
+            let tools: Vec<&dao_rs::ToolSpec> = dao_rs::TOOLS
+                .iter()
+                .filter(|tool| tool.category == category)
+                .collect();
+            if tools.is_empty() {
+                continue;
+            }
+            let mut rows = v_flex();
+            for tool in &tools {
+                let agents: Vec<&str> = self
+                    .data
+                    .agents
+                    .iter()
+                    .filter(|agent| tool.enabled_by(agent))
+                    .map(|agent| agent.name.as_str())
+                    .collect();
+                rows = rows.child(tool_row(
+                    theme,
+                    tool,
+                    if agents.is_empty() {
+                        "-".to_string()
+                    } else {
+                        agents.join(", ")
+                    },
+                ));
+            }
+            content = content.child(
+                v_flex()
+                    .gap_2()
+                    .child(
+                        h_flex()
+                            .items_center()
+                            .justify_between()
+                            .child(div().text_sm().child(label))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.muted_foreground)
+                                    .child(tools.len().to_string()),
+                            ),
+                    )
+                    .child(table_frame(theme).child(tool_header(theme)).child(rows)),
+            );
+        }
+
+        v_flex()
+            .id("tools-catalog-scroll")
+            .flex_1()
+            .gap_0()
+            .overflow_y_scroll()
+            .track_scroll(&self.tools_scroll)
+            .child(content)
+            .into_any_element()
+    }
+
+    /// Stage what the root box holds. Nothing is written until the save button.
+    fn add_skill_root(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.skill_roots_error = None;
+        let text = self.skill_root_input.read(cx).value().trim().to_string();
+        if text.is_empty() {
+            return;
+        }
+        if text.chars().count() > dao_rs::MAX_SKILL_ROOT_CHARS {
+            self.skill_roots_error =
+                Some(format!("路径最长 {} 字。", dao_rs::MAX_SKILL_ROOT_CHARS));
+            return;
+        }
+        // The route's own duplicate rule, asked before the save: the form should never
+        // hold a row that a save would silently drop. `normalize` is the authority on
+        // "same folder", so it is asked rather than a second string comparison.
+        let mut probe = self.skill_roots_draft.clone();
+        probe.push(dao_rs::SkillRoot {
+            path: text.clone(),
+            is_default: false,
+        });
+        if dao_rs::normalize_skill_roots(&probe).len() == self.skill_roots_draft.len() {
+            self.skill_roots_error = Some("这个文件夹已经在列表里。".to_string());
+            return;
+        }
+        // The first root is the default, because a list with none is what the route
+        // refuses; starting the flag here keeps the form showing what a save stores.
+        let is_default = self.skill_roots_draft.is_empty();
+        self.skill_roots_draft.push(dao_rs::SkillRoot {
+            path: text,
+            is_default,
+        });
+        self.skill_root_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+    }
+
+    /// Drop one staged root, promoting the first remaining one when it was the default.
+    fn remove_skill_root(&mut self, index: usize) {
+        self.skill_roots_error = None;
+        if index >= self.skill_roots_draft.len() {
+            return;
+        }
+        let was_default = self.skill_roots_draft[index].is_default;
+        self.skill_roots_draft.remove(index);
+        if was_default {
+            if let Some(first) = self.skill_roots_draft.first_mut() {
+                first.is_default = true;
+            }
+        }
+    }
+
+    /// Mark one staged root as the copy target; the others lose the flag.
+    fn set_default_skill_root(&mut self, index: usize) {
+        self.skill_roots_error = None;
+        for (position, root) in self.skill_roots_draft.iter_mut().enumerate() {
+            root.is_default = position == index;
+        }
+    }
+
+    /// `PUT /api/admin/skills-roots`: the whole list, in one write.
+    fn save_skill_roots(&mut self) {
+        self.skill_roots_error = None;
+        if !self.writable {
+            self.skill_roots_error = Some("只读模式，无法写入。".to_string());
+            return;
+        }
+        let draft = self.skill_roots_draft.clone();
+        let written = match self.store.as_ref() {
+            None => return,
+            Some(store) => store.set_skill_roots(&draft),
+        };
+        match written {
+            Err(error) => self.skill_roots_error = Some(error.detail()),
+            Ok(roots) => {
+                // What the store read back, not what was typed: normalization is the
+                // answer, and the form should show it before the next save.
+                self.skill_roots_draft = roots;
+                if let Err(error) = self.reload_skills() {
+                    self.skill_roots_error = Some(error);
+                }
+            }
+        }
+    }
+
+    /// `POST /api/skills/import`: copy the folder the box names into the default root.
+    ///
+    /// The root is not a field here, because the route's default is the only one the
+    /// source page ever uses too: its dialog installs, it never asks where.
+    fn import_skill(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.skill_import_error = None;
+        self.skill_delete_error = None;
+        if !self.writable {
+            self.skill_import_error = Some("只读模式，无法写入。".to_string());
+            return;
+        }
+        let source = self.skill_import_input.read(cx).value().trim().to_string();
+        if source.is_empty() {
+            self.skill_import_error = Some("请填写要导入的本地文件夹。".to_string());
+            return;
+        }
+        match skill_rs::import_into_roots(&self.data.skill_roots, "", &source) {
+            Err(error) => self.skill_import_error = Some(error.detail()),
+            Ok(_) => {
+                self.skill_import_input
+                    .update(cx, |state, cx| state.set_value("", window, cx));
+                if let Err(error) = self.reload_skills() {
+                    self.skill_import_error = Some(error);
+                }
+            }
+        }
+    }
+
+    /// `DELETE /api/skills/{name}?root=…`, in two clicks.
+    ///
+    /// The pair is what is remembered, because the folder name alone is ambiguous the
+    /// moment two roots hold the same skill — which is exactly the case the page
+    /// groups by root to show.
+    fn click_delete_skill(&mut self, root: &str, name: &str) {
+        self.skill_delete_error = None;
+        if !self.writable {
+            self.skill_delete_error = Some("只读模式，无法写入。".to_string());
+            return;
+        }
+        let pair = (root.to_string(), name.to_string());
+        if self.confirm_skill_delete.as_ref() != Some(&pair) {
+            self.confirm_skill_delete = Some(pair);
+            return;
+        }
+        self.confirm_skill_delete = None;
+        match skill_rs::delete_skill_from_roots(&self.data.skill_roots, name, root) {
+            Err(error) => self.skill_delete_error = Some(error.detail()),
+            Ok(()) => {
+                if let Err(error) = self.reload_skills() {
+                    self.skill_delete_error = Some(error);
+                }
+            }
+        }
+    }
+
+    /// Re-read the roots and rescan them after a write.
+    ///
+    /// Scoped to the skills page, like `reload_memories`: a failed reread must not turn
+    /// a saved list into an error on some other page.
+    fn reload_skills(&mut self) -> Result<(), String> {
+        let loaded = match self.store.as_ref() {
+            None => return Ok(()),
+            Some(store) => load_skills(store)?,
+        };
+        self.data.skill_roots = loaded.roots;
+        self.data.skills = loaded.skills;
+        self.data.skill_default_root = loaded.default_root;
+        self.data.skill_root_source = loaded.source;
+        Ok(())
+    }
+
+    /// Re-read both policy files after a write.
+    ///
+    /// Both, not just the one that changed: they are two files read by one page pair,
+    /// and a reload that touched only one would leave the other page showing rules a
+    /// write had just removed from disk.
+    fn reload_policies(&mut self) -> Result<(), String> {
+        let root = self.policy_root.clone();
+        let permission = policy_rs::permission::load(policy_rs::permission::resolve_path(&root));
+        self.data.permission_rules_path = permission.posix_path();
+        self.data.permission_rules_present = permission.present;
+        self.data.permission_rules = permission.rules;
+
+        let deny = policy_rs::deny::load(policy_rs::deny::resolve_path(&root));
+        self.data.deny_path = deny.posix_path();
+        self.data.deny_present = deny.present;
+        self.data.deny_rules = deny.rules;
+        self.data.deny_problems = deny.problems;
+        Ok(())
+    }
+
+    /// `DELETE /api/admin/permission-rules?tool=…&target=…`, two clicks.
+    ///
+    /// The pair is the identity, so the armed state is the pair and not an index: a
+    /// reload between the two clicks must not make the second click delete a different
+    /// row. Removing an approval only makes the gate ask again, but the click is
+    /// destructive all the same, and the source has no undo either.
+    fn click_remove_permission_rule(&mut self, tool: String, target: String) {
+        self.permission_write_error = None;
+        if !self.writable {
+            self.permission_write_error = Some("只读模式，无法写入。".to_string());
+            return;
+        }
+        let key = (tool.clone(), target.clone());
+        if self.confirm_permission_delete.as_ref() != Some(&key) {
+            self.confirm_permission_delete = Some(key);
+            return;
+        }
+        self.confirm_permission_delete = None;
+        let path = policy_rs::permission::resolve_path(&self.policy_root);
+        match policy_rs::permission::remove(&path, &tool, &target) {
+            Ok(()) => {
+                if let Err(error) = self.reload_policies() {
+                    self.permission_write_error = Some(error);
+                }
+            }
+            Err(error) => self.permission_write_error = Some(error.detail()),
+        }
+    }
+
+    /// Open the blacklist form on an empty draft.
+    fn open_deny_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.deny_form_open = true;
+        self.deny_write_error = None;
+        self.confirm_deny_delete = None;
+        self.deny_tool_match = policy_rs::deny::MATCH_FIXED.to_string();
+        self.deny_tool_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.deny_reason_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.deny_args = vec![DenyArgRow::new(window, cx)];
+    }
+
+    /// Add one argument condition box. A row cannot be added without a window: its
+    /// inputs are entities.
+    fn add_deny_arg(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.deny_write_error = None;
+        self.deny_args.push(DenyArgRow::new(window, cx));
+    }
+
+    fn remove_deny_arg(&mut self, index: usize) {
+        self.deny_write_error = None;
+        if index < self.deny_args.len() && self.deny_args.len() > 1 {
+            self.deny_args.remove(index);
+        }
+    }
+
+    /// `POST /api/admin/denylist`, from the form.
+    ///
+    /// The page's two checks come first, in the same order the source's `submit` does
+    /// them: a blank tool is a message, and a half-filled argument row is refused
+    /// instead of being sent as "one condition with an empty value" — the prefix that
+    /// would then block every call of that tool.
+    fn submit_deny_rule(&mut self, cx: &mut Context<Self>) {
+        self.deny_write_error = None;
+        if !self.writable {
+            self.deny_write_error = Some("只读模式，无法写入。".to_string());
+            return;
+        }
+        let tool = self.deny_tool_input.read(cx).value().to_string();
+        if tool.trim().is_empty() {
+            self.deny_write_error = Some("工具名不能为空。".to_string());
+            return;
+        }
+
+        let mut args = Vec::new();
+        for row in &self.deny_args {
+            let field = row.field.read(cx).value().to_string();
+            let value = row.value.read(cx).value().to_string();
+            if field.trim().is_empty() && value.trim().is_empty() {
+                continue;
+            }
+            if field.trim().is_empty() || value.trim().is_empty() {
+                self.deny_write_error =
+                    Some("参数条件的字段和值要么都填，要么都不填。".to_string());
+                return;
+            }
+            args.push(DenyArgumentDraft {
+                field,
+                match_kind: row.match_kind.clone(),
+                value,
+            });
+        }
+
+        let draft = DenyRuleDraft {
+            // Empty, so the route invents the `ui-` id; the desktop form has no id box.
+            id: String::new(),
+            tool,
+            tool_match: self.deny_tool_match.clone(),
+            args,
+            reason: self.deny_reason_input.read(cx).value().to_string(),
+        };
+        let rule = match policy_rs::deny::build_rule(&draft) {
+            Ok(rule) => rule,
+            Err(error) => {
+                self.deny_write_error = Some(error.detail());
+                return;
+            }
+        };
+        let path = policy_rs::deny::resolve_path(&self.policy_root);
+        match policy_rs::deny::add(&path, &rule) {
+            Ok(()) => {
+                self.deny_form_open = false;
+                if let Err(error) = self.reload_policies() {
+                    self.deny_write_error = Some(error);
+                }
+            }
+            Err(error) => self.deny_write_error = Some(error.detail()),
+        }
+    }
+
+    /// `DELETE /api/admin/denylist?id=…`, two clicks. The id is what the file keys on,
+    /// so it is the armed state.
+    fn click_remove_deny_rule(&mut self, id: String) {
+        self.deny_write_error = None;
+        if !self.writable {
+            self.deny_write_error = Some("只读模式，无法写入。".to_string());
+            return;
+        }
+        if self.confirm_deny_delete.as_deref() != Some(id.as_str()) {
+            self.confirm_deny_delete = Some(id);
+            return;
+        }
+        self.confirm_deny_delete = None;
+        let path = policy_rs::deny::resolve_path(&self.policy_root);
+        match policy_rs::deny::remove(&path, &id) {
+            Ok(()) => {
+                if let Err(error) = self.reload_policies() {
+                    self.deny_write_error = Some(error);
+                }
+            }
+            Err(error) => self.deny_write_error = Some(error.detail()),
+        }
+    }
+
+    /// The skills library: where the folders are, and what is in each of them.
+    ///
+    /// The source page is one table under a search bar, a root editor and three
+    /// buttons (add, refresh, delete). What a flat list cannot say is kept: which
+    /// root each skill came from, and which root an import would land in — hence a
+    /// root panel first, then one section per root.
+    ///
+    /// The two `eli5` entries on this machine are the reason the grouping is not
+    /// cosmetic: two roots hold a folder of that name, and a merged list would show
+    /// one line and hide the other.
+    ///
+    /// Write mode adds the root editor's controls, an import box (a local folder
+    /// copied into the default root — the source dialog's folder picker, ZIP and
+    /// GitHub faces all end at the same route, and this window has no picker) and a
+    /// two-step remove per row, armed by `(root, name)` so two roots holding the
+    /// same folder name cannot be confused. Search and paging are still not here.
+    fn skills_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let data = &self.data;
+        let weak: WeakEntity<Self> = cx.weak_entity();
+
+        // Write mode shows the **draft**, not the stored list. The page is a form there,
+        // and a form showing a different list from the one a save would store is the
+        // one thing worse than no form at all.
+        let shown: Vec<(String, bool)> = if self.writable {
+            self.skill_roots_draft
+                .iter()
+                .map(|root| (root.path.clone(), root.is_default))
+                .collect()
+        } else {
+            data.skill_roots
+                .iter()
+                .map(|root| (root.path.clone(), root.is_default))
+                .collect()
+        };
+        let shown_default = shown
+            .iter()
+            .find(|(_, is_default)| *is_default)
+            .map(|(path, _)| path.clone())
+            .unwrap_or_default();
+
+        // The source panel's `.skill-search-bar`: a scope and a box, filtering the list
+        // already loaded. Read, not stored — the input owns the text, and copying it
+        // into a field is how a search box ends up one keystroke behind the list.
+        let query = self.skill_search.read(cx).value().to_string();
+        let needle = query.trim().to_string();
+        let filtering = !needle.is_empty();
+        let visible: Vec<&Skill> = data
+            .skills
+            .iter()
+            .filter(|skill| skill_matches(&query, self.skill_scope, skill))
+            .collect();
+
+        let mut roots_panel = v_flex()
+            .flex_shrink_0()
+            .gap_2()
+            .p_4()
+            .rounded_lg()
+            .border_1()
+            .border_color(theme.border)
+            .child(
+                h_flex()
+                    .flex_wrap()
+                    .gap_6()
+                    .child(fact(theme, "根文件夹", shown.len().to_string()))
+                    .child(fact(theme, "技能", data.skills.len().to_string()))
+                    .child(fact(
+                        theme,
+                        "默认根",
+                        if shown_default.is_empty() {
+                            "-".to_string()
+                        } else {
+                            shown_default.clone()
+                        },
+                    ))
+                    .child(fact(
+                        theme,
+                        "来源",
+                        skill_root_source_label(data.skill_root_source).to_string(),
+                    )),
+            );
+        for (index, (path, is_default)) in shown.iter().enumerate() {
+            let count = data.skills.iter().filter(|skill| skill.root == *path).count();
+            let mut line = h_flex()
+                .id(SharedString::from(format!("skill-root-{index}")))
+                .gap_3()
+                .items_center()
+                .child(div().flex_1().text_sm().child(path.clone()));
+            if *is_default {
+                line = line.child(status_badge("默认", theme.accent).into_any_element());
+            }
+            line = line.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(format!("{count} 个技能")),
+            );
+            if self.writable {
+                if !*is_default {
+                    let target = weak.clone();
+                    let chosen = index;
+                    line = line.child(
+                        action_button(theme, "设为默认", false)
+                            .id(SharedString::from(format!("skill-default-{index}")))
+                            .on_click(move |_, _, app| {
+                                let _ = target.update(app, |this, cx| {
+                                    this.set_default_skill_root(chosen);
+                                    cx.notify();
+                                });
+                            }),
+                    );
+                }
+                let target = weak.clone();
+                let removed = index;
+                line = line.child(
+                    action_button(theme, "移除", true)
+                        .id(SharedString::from(format!("skill-remove-{index}")))
+                        .on_click(move |_, _, app| {
+                            let _ = target.update(app, |this, cx| {
+                                this.remove_skill_root(removed);
+                                cx.notify();
+                            });
+                        }),
+                );
+            }
+            roots_panel = roots_panel.child(line);
+        }
+
+        if self.writable {
+            // One box, one button: adding a root is the only edit that needs typing, so
+            // it gets the row, and "add" only stages the entry — the save below writes.
+            let add_target = weak.clone();
+            roots_panel = roots_panel
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .items_center()
+                        .child(
+                            div()
+                                .flex_1()
+                                .child(Input::new(&self.skill_root_input).cleanable(true)),
+                        )
+                        .child(
+                            action_button(theme, "添加", false)
+                                .id("skill-add")
+                                .on_click(move |_, window, app| {
+                                    let _ = add_target.update(app, |this, cx| {
+                                        this.add_skill_root(window, cx);
+                                        cx.notify();
+                                    });
+                                }),
+                        ),
+                );
+            let save_target = weak.clone();
+            roots_panel = roots_panel.child(
+                h_flex()
+                    .gap_3()
+                    .items_center()
+                    .child(
+                        action_button(theme, "保存技能根", false)
+                            .id("skill-save")
+                            .on_click(move |_, _, app| {
+                                let _ = save_target.update(app, |this, cx| {
+                                    this.save_skill_roots();
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child("保存会整体替换列表，并按新列表重新扫描技能。"),
+                    ),
+            );
+            if let Some(error) = &self.skill_roots_error {
+                roots_panel = roots_panel.child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.danger)
+                        .child(error.clone()),
+                );
+            }
+
+            // Import copies a folder into the default root, so the line says where it
+            // will land: the answer changes the moment the save above is used.
+            let import_target = weak.clone();
+            roots_panel = roots_panel.child(
+                v_flex()
+                    .gap_2()
+                    .child(
+                        h_flex()
+                            .gap_3()
+                            .items_center()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .child(Input::new(&self.skill_import_input).cleanable(true)),
+                            )
+                            .child(
+                                action_button(theme, "导入", false)
+                                    .id("skill-import")
+                                    .on_click(move |_, window, app| {
+                                        let _ = import_target.update(app, |this, cx| {
+                                            this.import_skill(window, cx);
+                                            cx.notify();
+                                        });
+                                    }),
+                            ),
+                    )
+                    .child(div().text_xs().text_color(theme.muted_foreground).child(format!(
+                        "复制到这个文件夹：{}；源文件夹名就是技能名，同名不覆盖。",
+                        if data.skill_default_root.is_empty() {
+                            "-"
+                        } else {
+                            data.skill_default_root.as_str()
+                        }
+                    ))),
+            );
+            if let Some(error) = &self.skill_import_error {
+                roots_panel = roots_panel.child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.danger)
+                        .child(error.clone()),
+                );
+            }
+            if let Some(error) = &self.skill_delete_error {
+                roots_panel = roots_panel.child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.danger)
+                        .child(error.clone()),
+                );
+            }
+        } else {
+            roots_panel = roots_panel.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child("只读视图：根文件夹存在 settings 的 skills_roots 行，技能是根文件夹下的子文件夹。"),
+            );
+        }
+
+        let mut content = v_flex().gap_4().child(roots_panel);
+        if shown.is_empty() {
+            content = content.child(empty_note(theme, "没有配置技能根文件夹。"));
+        }
+
+        // Scope chips instead of a `<select>`, for the reason the memories page gives:
+        // a desktop window has room to show four options, and a closed dropdown hides
+        // which one is active. Both numbers because "3" alone cannot say whether 3 is
+        // all of them — the source prints `matched/total` for the same reason.
+        let mut scope_chips = h_flex().gap_1();
+        for (scope, label) in SkillScope::OPTIONS {
+            let target = weak.clone();
+            let active = self.skill_scope == scope;
+            scope_chips = scope_chips.child(
+                div()
+                    .id(SharedString::from(format!("skill-scope-{}", scope.id())))
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(if active { theme.accent } else { theme.border })
+                    .text_color(if active {
+                        theme.accent
+                    } else {
+                        theme.muted_foreground
+                    })
+                    .text_xs()
+                    .cursor_pointer()
+                    .child(label)
+                    .on_click(move |_, _, app| {
+                        let _ = target.update(app, |this, cx| {
+                            this.skill_scope = scope;
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+        content = content.child(
+            h_flex()
+                .items_center()
+                .gap_2()
+                .child(
+                    div()
+                        .w(px(300.))
+                        .child(Input::new(&self.skill_search).cleanable(true)),
+                )
+                .child(scope_chips)
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(format!("{} / {}", visible.len(), data.skills.len())),
+                ),
+        );
+        if filtering && visible.is_empty() {
+            content = content.child(empty_note(theme, format!("没有匹配「{needle}」的技能。")));
+        }
+        for root in &data.skill_roots {
+            let skills: Vec<&Skill> = visible
+                .iter()
+                .copied()
+                .filter(|skill| skill.root == root.path)
+                .collect();
+            // A filtered page carries no empty sections. Nothing is lost by dropping
+            // them: the roots panel above still lists every root with its real count,
+            // so a root this keyword misses is one line away.
+            if filtering && skills.is_empty() {
+                continue;
+            }
+            let mut rows = v_flex();
+            if skills.is_empty() {
+                rows = rows.child(empty_note(theme, "这个根文件夹里没有技能。"));
+            }
+            for skill in &skills {
+                let action = if self.writable {
+                    // Armed by the pair, so a rescan between the clicks cannot move
+                    // the confirmation onto another root's skill of the same name.
+                    let armed = self.confirm_skill_delete.as_ref()
+                        == Some(&(root.path.clone(), skill.name.clone()));
+                    let target = weak.clone();
+                    let named_root = root.path.clone();
+                    let name = skill.name.clone();
+                    Some(
+                        action_button(theme, if armed { "确认移除" } else { "移除" }, true)
+                            .id(SharedString::from(format!(
+                                "skill-delete-{}-{}",
+                                root.path, skill.name
+                            )))
+                            .on_click(move |_, _, app| {
+                                let _ = target.update(app, |this, cx| {
+                                    this.click_delete_skill(&named_root, &name);
+                                    cx.notify();
+                                });
+                            })
+                            .into_any_element(),
+                    )
+                } else {
+                    None
+                };
+                rows = rows.child(skill_row(theme, skill, action));
+            }
+            let mut head = skill_header(theme);
+            if self.writable {
+                head = head.child(
+                    div()
+                        .w(px(SKILL_ACTION_WIDTH))
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(""),
+                );
+            }
+            content = content.child(
+                v_flex()
+                    .gap_2()
+                    .child(
+                        h_flex()
+                            .items_center()
+                            .justify_between()
+                            .child(div().text_sm().child(root.path.clone()))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.muted_foreground)
+                                    .child(skills.len().to_string()),
+                            ),
+                    )
+                    .child(table_frame(theme).child(head).child(rows)),
+            );
+        }
+
+        v_flex()
+            .id("skills-scroll")
+            .flex_1()
+            .gap_4()
+            .overflow_y_scroll()
+            .track_scroll(&self.skills_scroll)
+            .child(content)
+            .into_any_element()
+    }
+
+    /// The whitelist: approvals the permission gate remembers, one tool plus one
+    /// exact target each.
+    ///
+    /// The source page is one searchable table with a tool dropdown and a remove
+    /// button per row. The desktop view keeps what the dropdown offered — one section
+    /// per tool, the tools that actually have rules — and adds the removal the page
+    /// needs to make the gate ask again; search and pagination stay in the web admin.
+    /// The timestamp is shown here although the source table omits it: a remembered
+    /// approval has no other way of looking stale.
+    fn permissions_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let data = &self.data;
+        let weak: WeakEntity<Self> = cx.weak_entity();
+
+        let mut tools: Vec<(&str, usize)> = Vec::new();
+        for rule in &data.permission_rules {
+            match tools.iter_mut().find(|(tool, _)| *tool == rule.tool) {
+                Some((_, count)) => *count += 1,
+                None => tools.push((rule.tool.as_str(), 1)),
+            }
+        }
+        tools.sort_by(|left, right| left.0.cmp(right.0));
+
+        let mut panel = v_flex()
+            .flex_shrink_0()
+            .gap_2()
+            .p_4()
+            .rounded_lg()
+            .border_1()
+            .border_color(theme.border)
+            .child(
+                h_flex()
+                    .flex_wrap()
+                    .gap_6()
+                    .child(fact(
+                        theme,
+                        "记住的许可",
+                        format!("{} 条", data.permission_rules.len()),
+                    ))
+                    .child(fact(theme, "工具", format!("{} 个", tools.len())))
+                    .child(fact(theme, "规则文件", data.permission_rules_path.clone())),
+            );
+        if !data.permission_rules_present {
+            panel = panel.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(
+                        "文件不存在。缺失或无法解析都按「没有规则」处理：Agent 会重新询问，\
+                         而不是自动放行。",
+                    ),
+            );
+        }
+
+        let mut content = v_flex().gap_4().child(panel);
+        if let Some(error) = &self.permission_write_error {
+            content = content.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.danger)
+                    .child(error.clone()),
+            );
+        }
+        if data.permission_rules.is_empty() {
+            content = content.child(empty_note(theme, "暂无记住的许可。"));
+        }
+        for (tool, count) in &tools {
+            let mut rows = v_flex();
+            for rule in data
+                .permission_rules
+                .iter()
+                .filter(|rule| rule.tool == *tool)
+            {
+                // One handler per row, armed on the pair: the pair is the identity the
+                // file keys on, so a refresh between the two clicks cannot move the
+                // confirmation to another rule.
+                let action = if self.writable {
+                    let remove_tool = rule.tool.clone();
+                    let remove_target = rule.target.clone();
+                    let armed = self
+                        .confirm_permission_delete
+                        .as_ref()
+                        .is_some_and(|(tool, target)| {
+                            tool == &rule.tool && target == &rule.target
+                        });
+                    let target_weak = weak.clone();
+                    Some(
+                        div()
+                            .id(SharedString::from(format!(
+                                "remove-permission-{}-{}",
+                                rule.tool, rule.target
+                            )))
+                            .w(px(PERMISSION_ACTION_WIDTH))
+                            .flex_shrink_0()
+                            .px_2()
+                            .py_1()
+                            .rounded_md()
+                            .border_1()
+                            .border_color(theme.danger)
+                            .text_xs()
+                            .text_color(theme.danger)
+                            .cursor_pointer()
+                            .child(if armed { "确认移除" } else { "移除" })
+                            .on_click(move |_, _, app| {
+                                app.stop_propagation();
+                                let tool = remove_tool.clone();
+                                let target = remove_target.clone();
+                                let _ = target_weak.update(app, |this, cx| {
+                                    this.click_remove_permission_rule(tool, target);
+                                    cx.notify();
+                                });
+                            })
+                            .into_any_element(),
+                    )
+                } else {
+                    None
+                };
+                rows = rows.child(permission_rule_row(theme, rule, action));
+            }
+            content = content.child(
+                v_flex()
+                    .gap_2()
+                    .child(
+                        h_flex()
+                            .items_center()
+                            .justify_between()
+                            .child(div().text_sm().child((*tool).to_string()))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.muted_foreground)
+                                    .child(format!("{count} 条")),
+                            ),
+                    )
+                    .child(table_frame(theme).child(rows)),
+            );
+        }
+        content = content.child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(if self.writable {
+                    "一条规则只记住「一个工具 + 一个精确目标」，因此不会悄悄覆盖到别的命令或文件。\
+                     移除后 Agent 会重新询问。目标按记录时的原文显示，不裁剪空白。"
+                } else {
+                    "只读视图：规则由 web 管理端（或授权弹窗的「总是允许」）写入 \
+                     data/permission_rules.json。"
+                }),
+        );
+
+        v_flex()
+            .id("permissions-scroll")
+            .flex_1()
+            .gap_4()
+            .overflow_y_scroll()
+            .track_scroll(&self.permissions_scroll)
+            .child(content)
+            .into_any_element()
+    }
+
+    /// The blacklist: tool calls that never run and never ask. The source page
+    /// leads with the entries that failed to parse, and so does this one — those
+    /// are the rules the user thinks are enforced but which the tasks ignore.
+    ///
+    /// In write mode the page gains the add form and a remove button per rule. The
+    /// form is the source's, minus two pickers: the tool is typed instead of chosen
+    /// from a `select` of registered names, and an argument's field is typed instead
+    /// of chosen from that tool's schema. Both are free text on the route anyway, and
+    /// a dropdown of one entry ("no tool selected") teaches nothing.
+    fn denylist_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let data = &self.data;
+        let weak: WeakEntity<Self> = cx.weak_entity();
+
+        let mut content = v_flex().gap_4().child(
+            v_flex()
+                .flex_shrink_0()
+                .gap_2()
+                .p_4()
+                .rounded_lg()
+                .border_1()
+                .border_color(theme.border)
+                .child(
+                    h_flex()
+                        .flex_wrap()
+                        .gap_6()
+                        .child(fact(
+                            theme,
+                            "规则",
+                            format!("{} 条", data.deny_rules.len()),
+                        ))
+                        .child(fact(
+                            theme,
+                            "无法解析",
+                            format!("{} 条", data.deny_problems.len()),
+                        ))
+                        .child(fact(theme, "规则文件", data.deny_path.clone())),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(
+                            "命中的「工具 + 参数组合」不会执行，也不会弹出确认。精确匹配比较整个值，\
+                             正则使用搜索；多个参数条件必须同时满足。改动在下一次工具调用时生效。",
+                        ),
+                ),
+        );
+
+        if !data.deny_present {
+            content = content.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(
+                        "文件不存在。缺失按「没有规则」处理，这是源实现的选择：黑名单只能收回权限、\
+                         不能放宽，所以退化到空是安全的；确认流程仍然生效。",
+                    ),
+            );
+        }
+
+        if !data.deny_problems.is_empty() {
+            let mut list = v_flex().gap_1();
+            for problem in &data.deny_problems {
+                list = list.child(div().text_xs().child(problem.clone()));
+            }
+            content = content.child(
+                v_flex()
+                    .gap_2()
+                    .p_4()
+                    .rounded_lg()
+                    .border_1()
+                    .border_color(theme.danger)
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(theme.danger)
+                            .child("以下条目无法解析，已被忽略："),
+                    )
+                    .child(list),
+            );
+        }
+
+        // The toolbar opens the form; the error line sits beside it because a refusal
+        // can come from a delete, which has no form to hold a message.
+        let mut toolbar = h_flex().items_center().gap_3();
+        if self.writable && !self.deny_form_open {
+            let target = weak.clone();
+            toolbar = toolbar.child(
+                action_button(theme, "新增规则", false)
+                    .id("new-deny-rule")
+                    .on_click(move |_, window, app| {
+                        let _ = target.update(app, |this, cx| {
+                            this.open_deny_form(window, cx);
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+        if let Some(error) = &self.deny_write_error {
+            toolbar = toolbar.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.danger)
+                    .child(error.clone()),
+            );
+        }
+        content = content.child(toolbar);
+
+        if self.deny_form_open {
+            content = content.child(self.deny_form(theme, weak.clone()));
+        }
+
+        if data.deny_rules.is_empty() {
+            content = content.child(empty_note(theme, "暂无黑名单规则。"));
+        }
+        for rule in &data.deny_rules {
+            let action = if self.writable {
+                let remove_id = rule.id.clone();
+                let armed = self.confirm_deny_delete.as_deref() == Some(remove_id.as_str());
+                let target = weak.clone();
+                Some(
+                    div()
+                        .id(SharedString::from(format!("remove-deny-{remove_id}")))
+                        .flex_shrink_0()
+                        .px_2()
+                        .py_1()
+                        .rounded_md()
+                        .border_1()
+                        .border_color(theme.danger)
+                        .text_xs()
+                        .text_color(theme.danger)
+                        .cursor_pointer()
+                        .child(if armed { "确认移除" } else { "移除" })
+                        .on_click(move |_, _, app| {
+                            let remove_id = remove_id.clone();
+                            let _ = target.update(app, |this, cx| {
+                                this.click_remove_deny_rule(remove_id);
+                                cx.notify();
+                            });
+                        })
+                        .into_any_element(),
+                )
+            } else {
+                None
+            };
+            content = content.child(deny_rule_card(theme, rule, action));
+        }
+
+        content = content.child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(if self.writable {
+                    "规则写在 data/tool_denylist.json，保存后下一次工具调用即生效。\
+                     无法解析的条目在保存时会被丢弃——它本来就拦不住任何调用。"
+                } else {
+                    "只读视图：规则由 web 管理端写入 data/tool_denylist.json。"
+                }),
+        );
+
+        v_flex()
+            .id("denylist-scroll")
+            .flex_1()
+            .gap_4()
+            .overflow_y_scroll()
+            .track_scroll(&self.denylist_scroll)
+            .child(content)
+            .into_any_element()
+    }
+
+    /// The add form: tool, matcher kind, argument rows, reason.
+    ///
+    /// One row of arguments is the minimum the source form keeps; dropping the last
+    /// one is refused by disabling its button rather than by an error message, because
+    /// "remove this condition" and "block the whole tool" are easy to confuse when the
+    /// list is empty.
+    fn deny_form(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
+        let caption = |text: &'static str| {
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(text)
+        };
+
+        let mut rows = v_flex().gap_2();
+        for (index, row) in self.deny_args.iter().enumerate() {
+            let mut line = h_flex()
+                .gap_2()
+                .items_center()
+                .child(
+                    div()
+                        .w(px(180.))
+                        .child(Input::new(&row.field).cleanable(true)),
+                )
+                .child(deny_matcher_row(
+                    theme,
+                    &row.match_kind,
+                    format!("deny-arg-kind-{index}"),
+                    DenyMatchSlot::Argument(index),
+                    weak.clone(),
+                ))
+                .child(
+                    div()
+                        .flex_1()
+                        .child(Input::new(&row.value).cleanable(true)),
+                );
+            if self.deny_args.len() > 1 {
+                let target = weak.clone();
+                line = line.child(
+                    div()
+                        .id(SharedString::from(format!("remove-deny-arg-{index}")))
+                        .px_2()
+                        .py_1()
+                        .rounded_md()
+                        .border_1()
+                        .border_color(theme.border)
+                        .text_xs()
+                        .cursor_pointer()
+                        .child("×")
+                        .on_click(move |_, _, app| {
+                            let _ = target.update(app, |this, cx| {
+                                this.remove_deny_arg(index);
+                                cx.notify();
+                            });
+                        }),
+                );
+            }
+            rows = rows.child(line);
+        }
+
+        let add_arg_target = weak.clone();
+        let add_arg = action_button(theme, "添加参数条件", false)
+            .id("add-deny-arg")
+            .on_click(move |_, window, app| {
+                let _ = add_arg_target.update(app, |this, cx| {
+                    this.add_deny_arg(window, cx);
+                    cx.notify();
+                });
+            });
+
+        let submit_target = weak.clone();
+        let cancel_target = weak.clone();
+        v_flex()
+            .gap_3()
+            .p_4()
+            .rounded_lg()
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.muted)
+            .child(div().text_sm().child("新增黑名单规则"))
+            .child(
+                h_flex()
+                    .flex_wrap()
+                    .items_end()
+                    .gap_4()
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .w(px(360.))
+                            .child(caption("工具名（必填；正则时是一段模式）"))
+                            .child(Input::new(&self.deny_tool_input).cleanable(true)),
+                    )
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .child(caption("工具匹配"))
+                            .child(deny_matcher_row(
+                                theme,
+                                &self.deny_tool_match,
+                                "deny-tool-kind",
+                                DenyMatchSlot::Tool,
+                                weak.clone(),
+                            )),
+                    )
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .flex_1()
+                            .child(caption("理由（写进拒绝结果，可留空）"))
+                            .child(Input::new(&self.deny_reason_input).cleanable(true)),
+                    ),
+            )
+            .child(
+                v_flex()
+                    .gap_2()
+                    .child(caption("参数条件（全部满足才拒绝；留空则拒绝该工具的所有调用）"))
+                    .child(rows)
+                    .child(add_arg),
+            )
+            .child(
+                h_flex()
+                    .gap_2()
+                    .child(
+                        action_button(theme, "保存", false)
+                            .id("submit-deny-rule")
+                            .on_click(move |_, _, app| {
+                                let _ = submit_target.update(app, |this, cx| {
+                                    this.submit_deny_rule(cx);
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        action_button(theme, "取消", false)
+                            .id("cancel-deny-rule")
+                            .on_click(move |_, _, app| {
+                                let _ = cancel_target.update(app, |this, cx| {
+                                    this.deny_form_open = false;
+                                    this.deny_write_error = None;
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// Re-read the five config values after a write.
+    ///
+    /// The loaders, not the saved values: a write can be normalised (the permission
+    /// mode's spelling) or re-derived (a translation model id that no longer names a
+    /// row), and the page has to show what the next task will actually obey. The scope
+    /// is these five rows — re-running `load_overview` would let an unrelated read
+    /// failure turn a successful save into an error message.
+    fn reload_config(&mut self) -> Result<(), String> {
+        let Some(store) = &self.store else {
+            return Ok(());
+        };
+        let permission_mode_env = std::env::var("PERMISSION_MODE").ok();
+        let config = ConfigView {
+            max_steps: store
+                .max_steps_config()
+                .map_err(|error| format!("读取最大步数失败：{error}"))?,
+            agents_md: store
+                .agents_md_config()
+                .map_err(|error| format!("读取 AGENTS.md 配置失败：{error}"))?,
+            permission_mode: store
+                .permission_mode_config(permission_mode_env.as_deref())
+                .map_err(|error| format!("读取工具确认模式失败：{error}"))?,
+            translation: store
+                .translation_config()
+                .map_err(|error| format!("读取翻译模型失败：{error}"))?,
+            retention: store
+                .retention_config()
+                .map_err(|error| format!("读取保留设置失败：{error}"))?,
+        };
+        self.data.config = config;
+        Ok(())
+    }
+
+    /// Save one panel.
+    ///
+    /// The window re-implements no rule: the text becomes an integer here, and every
+    /// bound, the permission-mode spelling and the model-existence check belong to the
+    /// store (ADR-031). What lands on the page is the store's own sentence, except for
+    /// the text-to-integer step, which the source does in the browser and the window
+    /// has to do somewhere.
+    fn save_config(&mut self, section: ConfigSection, cx: &mut Context<Self>) {
+        self.config_write_error = None;
+        if !self.writable {
+            self.config_write_error = Some((section, "只读模式，无法写入。".to_string()));
+            return;
+        }
+        let steps_text = self.config_max_steps_input.read(cx).value().to_string();
+        let bytes_text = self.config_agents_md_bytes_input.read(cx).value().to_string();
+        let days_text = self.config_retention_days_input.read(cx).value().to_string();
+        let enabled = self.config_agents_md_enabled;
+        let translation = self.config_translation_choice.clone();
+        let permission = self.config_permission_choice.clone();
+
+        // The store borrow ends before `reload_config` needs `&mut self`.
+        let result = {
+            let Some(store) = &self.store else {
+                return;
+            };
+            match section {
+                ConfigSection::MaxSteps => dao_rs::parse_int_input(&steps_text)
+                    .and_then(|steps| store.set_max_steps(steps))
+                    .map(|_| ()),
+                ConfigSection::Translation => store
+                    .set_translation_model(translation.as_deref().unwrap_or(""))
+                    .map(|_| ()),
+                ConfigSection::AgentsMd => dao_rs::parse_int_input(&bytes_text)
+                    .and_then(|bytes| store.set_agents_md(enabled, bytes))
+                    .map(|_| ()),
+                // `None` is not a mode the request schema accepts, and the chip row
+                // always has one selected — so reaching `None` is a window bug, not an
+                // operator mistake, and saying so is more useful than sending "ask".
+                ConfigSection::Permission => match permission {
+                    Some(mode) => store.set_permission_mode(&mode).map(|_| ()),
+                    None => Err(dao_rs::ConfigWriteError::Rejected(
+                        "请选择一种工具确认模式。".to_string(),
+                    )),
+                },
+                ConfigSection::Retention => dao_rs::parse_int_input(&days_text)
+                    .and_then(|days| store.set_retention_days(days))
+                    .map(|_| ()),
+            }
+        };
+        match result {
+            Ok(()) => {
+                if let Err(error) = self.reload_config() {
+                    self.config_write_error = Some((section, error));
+                }
+            }
+            Err(error) => {
+                self.config_write_error = Some((section, error.detail().to_string()));
+            }
+        }
+    }
+
+    /// The controls under one config card, in write mode only.
+    ///
+    /// A read-only window would otherwise show five forms whose buttons all refuse —
+    /// which is a worse lie than showing no form at all. The fields are seeded from the
+    /// loaders (see `config_inputs`), so the first thing an operator does is confirm or
+    /// correct a value they can already read on the card above.
+    fn config_editor(
+        &self,
+        section: ConfigSection,
+        theme: &Theme,
+        weak: &WeakEntity<Self>,
+    ) -> AnyElement {
+        let caption = |text: &'static str| {
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(text)
+        };
+        let mut row = h_flex().flex_wrap().items_end().gap_3();
+        match section {
+            ConfigSection::MaxSteps => {
+                row = row.child(
+                    v_flex()
+                        .gap_1()
+                        .child(caption("最大步数（1–10000）"))
+                        .child(
+                            div()
+                                .w(px(160.))
+                                .child(Input::new(&self.config_max_steps_input).cleanable(true)),
+                        ),
+                );
+            }
+            ConfigSection::Translation => {
+                // The model list is the same one the schedule editor offers, plus
+                // "不翻译" first: an empty id is how the feature is turned off, and
+                // that is a state worth being able to click rather than type.
+                let mut options: Vec<(Option<String>, String)> =
+                    vec![(None, "不翻译".to_string())];
+                options.extend(self.data.models.iter().map(|model| {
+                    (
+                        Some(model.model_id.clone()),
+                        if model.name.is_empty() {
+                            model.model_id.clone()
+                        } else {
+                            model.name.clone()
+                        },
+                    )
+                }));
+                row = row.child(config_choice_row(
+                    theme,
+                    "翻译模型",
+                    ConfigChoice::Translation,
+                    self.config_translation_choice.as_deref(),
+                    &options,
+                    weak.clone(),
+                ));
+            }
+            ConfigSection::AgentsMd => {
+                let options: Vec<(Option<String>, String)> = vec![
+                    (Some("on".to_string()), "读取".to_string()),
+                    (Some("off".to_string()), "不读取".to_string()),
+                ];
+                let current = if self.config_agents_md_enabled {
+                    Some("on")
+                } else {
+                    Some("off")
+                };
+                row = row
+                    .child(config_choice_row(
+                        theme,
+                        "是否读取",
+                        ConfigChoice::AgentsMdToggle,
+                        current,
+                        &options,
+                        weak.clone(),
+                    ))
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .child(caption("单文件字节上限（1024–1048576）"))
+                            .child(
+                                div()
+                                    .w(px(180.))
+                                    .child(Input::new(&self.config_agents_md_bytes_input).cleanable(true)),
+                            ),
+                    );
+            }
+            ConfigSection::Permission => {
+                let options: Vec<(Option<String>, String)> = vec![
+                    (Some("ask".to_string()), "询问".to_string()),
+                    (Some("auto_approve".to_string()), "自动批准".to_string()),
+                    (Some("deny_all".to_string()), "全部拒绝".to_string()),
+                ];
+                row = row.child(config_choice_row(
+                    theme,
+                    "全局模式",
+                    ConfigChoice::Permission,
+                    self.config_permission_choice.as_deref(),
+                    &options,
+                    weak.clone(),
+                ));
+            }
+            ConfigSection::Retention => {
+                row = row.child(
+                    v_flex()
+                        .gap_1()
+                        .child(caption("保留天数（0 表示保留全部）"))
+                        .child(
+                            div()
+                                .w(px(160.))
+                                .child(Input::new(&self.config_retention_days_input).cleanable(true)),
+                        ),
+                );
+            }
+        }
+
+        let target = weak.clone();
+        row = row.child(
+            action_button(theme, "保存", false)
+                .id(SharedString::from(format!("save-{section:?}")))
+                .on_click(move |_, _, app| {
+                    let _ = target.update(app, |this, cx| {
+                        this.save_config(section, cx);
+                        cx.notify();
+                    });
+                }),
+        );
+
+        let mut editor = v_flex().gap_2().child(row);
+        if let Some((failed, message)) = &self.config_write_error {
+            if *failed == section {
+                editor = editor.child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.danger)
+                        .child(message.clone()),
+                );
+            }
+        }
+        editor.into_any_element()
+    }
+
+    /// The global settings page: five panels from `SettingsPanels.jsx`.
+    ///
+    /// Each card keeps the two things a form's input box cannot show: the value in
+    /// force and the **source** that decided it. In write mode the card also carries
+    /// the form — the same value pre-filled, a save button, and the store's refusal
+    /// under the card that produced it. Read-only keeps just the facts, because five
+    /// forms whose buttons all refuse would be a worse lie than no forms at all.
+    fn config_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let config = &self.data.config;
+
+        let translation_value = if config.translation.model_name.is_empty() {
+            "不翻译".to_string()
+        } else {
+            config.translation.model_name.clone()
+        };
+        let translation_id = if config.translation.model_id.is_empty() {
+            "—".to_string()
+        } else {
+            config.translation.model_id.clone()
+        };
+        let retention_value = if config.retention.retention_days == 0 {
+            "0 天（保留全部）".to_string()
+        } else {
+            format!("{} 天", config.retention.retention_days)
+        };
+        let editor = |section: ConfigSection| {
+            if self.writable {
+                Some(self.config_editor(section, theme, &weak))
+            } else {
+                None
+            }
+        };
+
+        let cards = v_flex()
+            .gap_4()
+            .child(config_card(
+                theme,
+                "全局最大步数",
+                &config.max_steps.source,
+                &[
+                    ("最大步数", format!("{} 步", config.max_steps.max_steps)),
+                    ("取值范围", "1–10000，超出直接拒绝".to_string()),
+                ],
+                "settings.agent_max_steps",
+                "设置全局 ReAct 最大步数，对所有新创建的任务生效。",
+                editor(ConfigSection::MaxSteps),
+            ))
+            .child(config_card(
+                theme,
+                "深度思考翻译",
+                &config.translation.source,
+                &[
+                    ("翻译模型", translation_value),
+                    ("模型 ID", translation_id),
+                ],
+                "settings.translation_model_id",
+                "任务完成后，用这个模型把深度思考内容翻译成当前界面语言；不指定模型就不翻译。\
+                 选了模型又被删除的，按未配置处理。",
+                editor(ConfigSection::Translation),
+            ))
+            .child(config_card(
+                theme,
+                "AGENTS.md 项目指令",
+                &config.agents_md.source,
+                &[
+                    ("读取工作区 AGENTS.md", yes_no(config.agents_md.enabled)),
+                    (
+                        "单文件字节上限",
+                        format!(
+                            "{} 字节（{} KB）",
+                            config.agents_md.max_bytes,
+                            config.agents_md.max_bytes / 1024
+                        ),
+                    ),
+                ],
+                "settings.agents_md_config",
+                "工作区根目录的 AGENTS.md 会全文进入系统提示词，子目录的只列成索引。\
+                 单文件 1024–1048576 字节。",
+                editor(ConfigSection::AgentsMd),
+            ))
+            .child(config_card(
+                theme,
+                "工具确认",
+                &config.permission_mode.source,
+                &[
+                    (
+                        "模式",
+                        permission_mode_label(&config.permission_mode.mode),
+                    ),
+                    ("模式值", config.permission_mode.mode.clone()),
+                ],
+                "settings.permission_mode（未设置时读 PERMISSION_MODE）",
+                "自动批准会关闭确认弹窗；全部拒绝会拒绝所有受门禁的工具调用。\
+                 除非弹窗确实妨碍你，否则保持每次都确认。",
+                editor(ConfigSection::Permission),
+            ))
+            .child(config_card(
+                theme,
+                "保留设置",
+                &config.retention.source,
+                &[("保留天数", retention_value)],
+                "settings.task_retention_days",
+                "设置为 0 表示保留全部任务记录；清理由后台每小时扫一次，不在保存时执行。",
+                editor(ConfigSection::Retention),
+            ));
+
+        let note = if self.writable {
+            "写模式：五项各自是一个 settings 行，保存后立刻对下一个任务生效，不等重启。\
+             来源一栏说明当前值是谁定的——数据库里没有行时才会读环境变量或代码默认值。"
+        } else {
+            "只读视图：这五项存在 settings 表里，由 web 端的全局配置面板写入。\
+             来源一栏说明当前值是谁定的——数据库里没有行时才会读环境变量或代码默认值。"
+        };
+
+        v_flex()
+            .id("config-scroll")
+            .flex_1()
+            .gap_4()
+            .overflow_y_scroll()
+            .track_scroll(&self.config_scroll)
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(note),
+            )
+            .child(cards)
+            .into_any_element()
+    }
+
+    /// The memory library: notes the agent kept, and the three switches that decide
+    /// whether it keeps more.
+    ///
+    /// The source page edits a note in a dialog. This port reaches a note's body by
+    /// opening its row instead, and in write mode the switches, the toolbar's
+    /// "新建记忆" and the row editor are the same edits the source makes.
+    fn memories_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let config = &self.data.memory_config;
+
+        // Read, not stored: the input state owns the text, and the page only needs
+        // the current value at paint time. Copying it into a field would mean two
+        // sources for one string, which is how a search box ends up one keystroke
+        // behind the list.
+        let query = self.memory_search.read(cx).value().to_string();
+        let visible: Vec<&Memory> = self
+            .data
+            .memories
+            .iter()
+            .filter(|memory| memory_matches(&query, self.memory_scope, memory))
+            .collect();
+        // What the header's 全选 acts on, and what the toolbar counts against. Both
+        // are about the filtered list; the ticks themselves are not (see the field).
+        let visible_ids: Vec<String> = visible
+            .iter()
+            .map(|memory| memory.memory_id.clone())
+            .collect();
+        let hidden_ticks = self
+            .memory_selected
+            .iter()
+            .filter(|id| !visible_ids.contains(id))
+            .count();
+        // Empty means nothing to select, so the box is drawn unticked rather than
+        // ticked-by-vacuous-truth for a list with no rows.
+        let all_visible_ticked = !visible_ids.is_empty()
+            && visible_ids
+                .iter()
+                .all(|id| self.memory_selected.contains(id));
+
+        // The switches are one `settings` row (`memory_config`). In write mode the
+        // panel carries the form; in read mode it keeps the facts and says where they
+        // come from — a row of disabled controls would be a worse lie than none.
+        let mut config_panel = v_flex()
+            .gap_2()
+            .p_4()
+            .rounded_lg()
+            .border_1()
+            .border_color(theme.border)
+            .child(
+                h_flex()
+                    .flex_wrap()
+                    .gap_6()
+                    .child(fact(theme, "跨会话使用记忆", yes_no(config.enabled)))
+                    .child(fact(
+                        theme,
+                        "任务结束时自动提取",
+                        yes_no(config.auto_extract),
+                    ))
+                    .child(fact(
+                        theme,
+                        "索引上限",
+                        format!("{} 字符", config.max_prompt_chars),
+                    ))
+                    .child(fact(theme, "来源", config.source.clone())),
+            );
+
+        if self.writable {
+            let on_off: Vec<(Option<String>, String)> = vec![
+                (Some("on".to_string()), "开启".to_string()),
+                (Some("off".to_string()), "关闭".to_string()),
+            ];
+            let enabled_current = if self.memory_enabled { Some("on") } else { Some("off") };
+            let extract_current = if self.memory_auto_extract {
+                Some("on")
+            } else {
+                Some("off")
+            };
+            let target = weak.clone();
+            let mut editor = h_flex()
+                .flex_wrap()
+                .items_end()
+                .gap_4()
+                .child(config_choice_row(
+                    theme,
+                    "使用记忆",
+                    ConfigChoice::MemoryEnabled,
+                    enabled_current,
+                    &on_off,
+                    weak.clone(),
+                ))
+                .child(config_choice_row(
+                    theme,
+                    "结束时自动提取",
+                    ConfigChoice::MemoryAutoExtract,
+                    extract_current,
+                    &on_off,
+                    weak.clone(),
+                ))
+                .child(
+                    v_flex()
+                        .gap_1()
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.muted_foreground)
+                                .child("索引上限（0–12000 字符）"),
+                        )
+                        .child(
+                            div()
+                                .w(px(160.))
+                                .child(Input::new(&self.memory_chars_input).cleanable(true)),
+                        ),
+                )
+                .child(
+                    action_button(theme, "保存", false)
+                        .id("save-memory-config")
+                        .on_click(move |_, _, app| {
+                            let _ = target.update(app, |this, cx| {
+                                this.save_memory_config(cx);
+                                cx.notify();
+                            });
+                        }),
+                );
+            if let Some(error) = &self.memory_config_error {
+                editor = editor.child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.danger)
+                        .child(error.clone()),
+                );
+            }
+            config_panel = config_panel.child(editor);
+        }
+
+        config_panel = config_panel.child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(if self.writable {
+                    "开关存在 settings 表的 memory_config 行，保存后立即对新任务生效。"
+                } else {
+                    "只读视图：开关存在 settings 表的 memory_config 行，由 web 端的「记忆设置」写入。"
+                }),
+        );
+
+        // The search bar is the source panel's `.skill-search-bar`: a scope selector
+        // then the box. The selector is five chips instead of a `<select>` because a
+        // desktop window has room to show the options, and the current scope is
+        // otherwise invisible until opened.
+        let mut scope_chips = h_flex().gap_1();
+        for (scope, label) in MemoryScope::OPTIONS {
+            let target = weak.clone();
+            let active = self.memory_scope == scope;
+            scope_chips = scope_chips.child(
+                div()
+                    .id(SharedString::from(format!("memory-scope-{}", scope.id())))
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(if active { theme.accent } else { theme.border })
+                    .text_color(if active {
+                        theme.accent
+                    } else {
+                        theme.muted_foreground
+                    })
+                    .text_xs()
+                    .cursor_pointer()
+                    .child(label)
+                    .on_click(move |_, _, app| {
+                        let _ = target.update(app, |this, cx| {
+                            this.memory_scope = scope;
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+
+        let search_bar = h_flex()
+            .items_center()
+            .gap_2()
+            .child(
+                div()
+                    .w(px(300.))
+                    .child(Input::new(&self.memory_search).cleanable(true)),
+            )
+            .child(scope_chips)
+            // Both numbers, because "3" alone cannot say whether 3 is all of them:
+            // the source prints `matched/total` for the same reason.
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(format!("{} / {}", visible.len(), self.data.memories.len())),
+            );
+
+        let mut rows = v_flex();
+        if self.data.memories.is_empty() {
+            rows = rows.child(empty_note(theme, "暂无记忆"));
+        } else if visible.is_empty() {
+            // Two different empties: no notes at all, versus notes that do not match.
+            rows = rows.child(empty_note(
+                theme,
+                format!("没有匹配「{}」的记忆。", query.trim()),
+            ));
+        }
+        for memory in &visible {
+            let memory_id = memory.memory_id.clone();
+            // Separate clones: the row's own handler takes `memory_id`, and the two
+            // action buttons need one each — sharing would leave one of them without.
+            let edit_id = memory.memory_id.clone();
+            let delete_id = memory.memory_id.clone();
+            let target = weak.clone();
+            let open = self.open_memory.as_deref() == Some(memory_id.as_str());
+
+            let mut row = h_flex()
+                .id(SharedString::from(format!("memory-{memory_id}")))
+                .items_start()
+                .px_4()
+                .py_2()
+                .border_b_1()
+                .border_color(theme.border)
+                .cursor_pointer()
+                .on_click(move |_, _, app| {
+                    let memory_id = memory_id.clone();
+                    let _ = target.update(app, |this, cx| {
+                        // Clicking the open note closes it, so one row is the whole
+                        // interaction and there is no separate "close" affordance.
+                        this.open_memory = if this.open_memory.as_deref() == Some(&memory_id) {
+                            None
+                        } else {
+                            Some(memory_id)
+                        };
+                        cx.notify();
+                    });
+                });
+
+            // The tick comes before the name so the row's own click target stays the
+            // whole rest of the line. It stops propagation for the same reason the two
+            // action buttons do: ticking a note must not also expand it.
+            if self.writable {
+                let tick = memory.memory_id.clone();
+                let tick_target = weak.clone();
+                let ticked = self.memory_selected.contains(&tick);
+                row = row.child(
+                    div().w(px(MEMORY_SELECT_WIDTH)).flex_shrink_0().child(
+                        Checkbox::new(SharedString::from(format!("pick-memory-{tick}")))
+                            .checked(ticked)
+                            .on_click(move |_, _, app| {
+                                app.stop_propagation();
+                                let tick = tick.clone();
+                                let _ = tick_target.update(app, |this, cx| {
+                                    this.toggle_memory_selected(tick);
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+                );
+            }
+            row = row
+                .child(
+                    div()
+                        .w(px(MEMORY_NAME_WIDTH))
+                        .text_sm()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(memory.name.clone()),
+                )
+                .child(
+                    div()
+                        .w(px(MEMORY_TYPE_WIDTH))
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(memory_type_label(&memory.kind)),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(dash_if_empty(&memory.description)),
+                )
+                .child(
+                    div()
+                        .w(px(MEMORY_UPDATED_WIDTH))
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(stamp_of(&memory.updated_at)),
+                );
+
+            // The two actions live on the row, and both stop the click from reaching
+            // the row itself: without that, pressing 编辑 would open the editor *and*
+            // toggle the note, and pressing 删除 twice would also expand a note that
+            // is about to disappear.
+            if self.writable {
+                let edit_target = weak.clone();
+                let delete_target = weak.clone();
+                let armed = self.confirm_memory_delete.as_deref() == Some(delete_id.as_str());
+                row = row.child(
+                    h_flex()
+                        .w(px(MEMORY_ACTIONS_WIDTH))
+                        .gap_2()
+                        .items_center()
+                        .justify_end()
+                        .child(
+                            div()
+                                .id(SharedString::from(format!("edit-memory-{edit_id}")))
+                                .px_2()
+                                .py_1()
+                                .rounded_md()
+                                .border_1()
+                                .border_color(theme.border)
+                                .text_xs()
+                                .cursor_pointer()
+                                .child("编辑")
+                                .on_click(move |_, window, app| {
+                                    app.stop_propagation();
+                                    let edit_id = edit_id.clone();
+                                    let _ = edit_target.update(app, |this, cx| {
+                                        this.open_memory_editor(edit_id, window, cx);
+                                        cx.notify();
+                                    });
+                                }),
+                        )
+                        .child(
+                            div()
+                                .id(SharedString::from(format!("delete-memory-{delete_id}")))
+                                .px_2()
+                                .py_1()
+                                .rounded_md()
+                                .border_1()
+                                .border_color(theme.danger)
+                                .text_xs()
+                                .text_color(theme.danger)
+                                .cursor_pointer()
+                                // The armed label is the confirmation: deleting a note
+                                // is not undoable, and a dialog for one row would be
+                                // heavier than the row itself.
+                                .child(if armed { "确认删除" } else { "删除" })
+                                .on_click(move |_, _, app| {
+                                    app.stop_propagation();
+                                    let delete_id = delete_id.clone();
+                                    let _ = delete_target.update(app, |this, cx| {
+                                        this.click_delete_memory(delete_id);
+                                        cx.notify();
+                                    });
+                                }),
+                        ),
+                );
+            }
+
+            let mut entry = v_flex().child(row);
+            if open {
+                // `source_task_id` is the one field that points somewhere: the note
+                // was written by a conversation, and the console can open that
+                // conversation. The memory row does not carry a session id, so it is
+                // resolved from the already-loaded task list — no per-row query, and
+                // a note whose task has been deleted stays plain text instead of
+                // becoming a link that goes nowhere.
+                let session_id = self
+                    .data
+                    .tasks
+                    .iter()
+                    .find(|task| {
+                        !memory.source_task_id.is_empty()
+                            && task.task_id == memory.source_task_id
+                    })
+                    .and_then(|task| task.session_id.clone());
+
+                let mut meta = h_flex().items_center().gap_2().child(
+                    div().text_xs().text_color(theme.muted_foreground).child(format!(
+                        "{} · 保存于 {}",
+                        memory_type_label(&memory.kind),
+                        stamp_of(&memory.created_at)
+                    )),
+                );
+                match session_id {
+                    Some(session_id) => {
+                        let task_id = memory.source_task_id.clone();
+                        let target = weak.clone();
+                        meta = meta.child(
+                            div()
+                                .id(SharedString::from(format!("memory-task-{task_id}")))
+                                .px_2()
+                                .py_1()
+                                .rounded_md()
+                                .border_1()
+                                .border_color(theme.border)
+                                .text_xs()
+                                .text_color(theme.accent)
+                                .cursor_pointer()
+                                .child(format!("打开来源任务 {}", short_id(&task_id)))
+                                .on_click(move |_, _, app| {
+                                    let session_id = session_id.clone();
+                                    let task_id = task_id.clone();
+                                    let _ = target.update(app, |this, cx| {
+                                        this.open_task(session_id.clone(), task_id.clone());
+                                        cx.notify();
+                                    });
+                                }),
+                        );
+                    }
+                    None => {
+                        meta = meta.child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.muted_foreground)
+                                .child(format!("任务 {}", dash_if_empty(&memory.source_task_id))),
+                        );
+                    }
+                }
+                entry = entry.child(
+                    v_flex()
+                        .gap_2()
+                        .px_4()
+                        .py_3()
+                        .border_b_1()
+                        .border_color(theme.border)
+                        .bg(theme.muted)
+                        .child(meta)
+                        .child(div().text_sm().child(memory.body.clone())),
+                );
+            }
+            rows = rows.child(entry);
+        }
+
+        let table = table_frame(theme)
+            .child(memory_header(
+                theme,
+                self.writable,
+                visible_ids,
+                all_visible_ticked,
+                weak.clone(),
+            ))
+            .child(rows);
+
+        // The toolbar exists for two reasons: it is where a new note starts, and it is
+        // where a refusal lands. A message inside the form would vanish with the form
+        // (a successful save closes it), and a delete refusal has no form at all.
+        let mut toolbar = h_flex().items_center().gap_3();
+        if self.writable {
+            let target = weak.clone();
+            toolbar = toolbar.child(
+                action_button(theme, "新增记忆", false)
+                    .id("new-memory")
+                    .on_click(move |_, window, app| {
+                        let _ = target.update(app, |this, cx| {
+                            this.open_memory_create(window, cx);
+                            cx.notify();
+                        });
+                    }),
+            );
+            // Bulk delete. It appears only once something is ticked, because a button
+            // that does nothing is a button that teaches the wrong thing; the count is
+            // in the label so the number being confirmed is visible at both clicks.
+            let ticked = self.memory_selected.len();
+            if ticked > 0 {
+                let armed = self.confirm_memory_batch;
+                let label = if armed {
+                    format!("确认删除 {ticked} 条")
+                } else {
+                    format!("删除选中 {ticked}")
+                };
+                let bulk_target = weak.clone();
+                toolbar = toolbar.child(
+                    action_button(theme, &label, true)
+                        .id("delete-selected-memories")
+                        .on_click(move |_, _, app| {
+                            let _ = bulk_target.update(app, |this, cx| {
+                                this.click_delete_memories();
+                                cx.notify();
+                            });
+                        }),
+                );
+                let clear_target = weak.clone();
+                toolbar = toolbar.child(
+                    action_button(theme, "清除选择", false)
+                        .id("clear-memory-selection")
+                        .on_click(move |_, _, app| {
+                            let _ = clear_target.update(app, |this, cx| {
+                                this.clear_memory_selection();
+                                cx.notify();
+                            });
+                        }),
+                );
+                // The ticks are not intersected with the filter (see the field's own
+                // note), so a narrowed search can hide some of what is about to go.
+                // Saying the number out loud is what makes that safe.
+                if hidden_ticks > 0 {
+                    toolbar = toolbar.child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(format!("其中 {hidden_ticks} 条不在当前筛选内")),
+                    );
+                }
+            }
+        }
+        if let Some(error) = &self.memory_write_error {
+            toolbar = toolbar.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.danger)
+                    .child(error.clone()),
+            );
+        }
+        if let Some(notice) = &self.memory_notice {
+            toolbar = toolbar.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(notice.clone()),
+            );
+        }
+
+        let mut page = v_flex()
+            .id("memories-scroll")
+            .flex_1()
+            .gap_4()
+            .overflow_y_scroll()
+            .track_scroll(&self.memories_scroll)
+            .child(config_panel)
+            .child(toolbar);
+        if self.memory_form_open {
+            page = page.child(self.memory_form(theme, weak));
+        }
+        page.child(search_bar).child(table).into_any_element()
+    }
+
+    /// The note form: name, kind, one-line description, body.
+    ///
+    /// One form for both modes — `memory_editing` decides which save it calls — because
+    /// the four fields are the whole difference between "add" and "fix", and two forms
+    /// would be two places for the limits to drift apart.
+    fn memory_form(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
+        let submit_target = weak.clone();
+        let cancel_target = weak.clone();
+        let title = match &self.memory_editing {
+            None => "新建记忆".to_string(),
+            Some(memory_id) => self
+                .data
+                .memories
+                .iter()
+                .find(|memory| &memory.memory_id == memory_id)
+                .map(|memory| format!("编辑：{}", memory.name))
+                .unwrap_or_else(|| "编辑记忆".to_string()),
+        };
+        let submit_label = if self.memory_editing.is_some() {
+            "保存"
+        } else {
+            "创建"
+        };
+        let caption = |text: &'static str| {
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(text)
+        };
+
+        v_flex()
+            .gap_3()
+            .p_4()
+            .rounded_lg()
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.muted)
+            .child(div().text_sm().child(title))
+            .child(
+                h_flex()
+                    .gap_3()
+                    .items_end()
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .flex_1()
+                            .child(caption("名称（必填，48 字内；同名保存会替换旧内容）"))
+                            .child(Input::new(&self.memory_name_input).cleanable(true)),
+                    )
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .flex_1()
+                            .child(caption("描述（一行，可留空）"))
+                            .child(Input::new(&self.memory_description_input).cleanable(true)),
+                    ),
+            )
+            .child(memory_kind_row(theme, &self.memory_kind, weak.clone()))
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(caption("正文（必填，4000 字内；原样保存，不 trim）"))
+                    .child(Textarea::new(&self.memory_body_input).h(px(120.))),
+            )
+            .child(
+                h_flex()
+                    .gap_2()
+                    .child(
+                        action_button(theme, submit_label, false)
+                            .id("submit-memory")
+                            .on_click(move |_, _, app| {
+                                let _ = submit_target.update(app, |this, cx| {
+                                    this.submit_memory(cx);
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        action_button(theme, "取消", false)
+                            .id("cancel-memory")
+                            .on_click(move |_, _, app| {
+                                let _ = cancel_target.update(app, |this, cx| {
+                                    this.memory_form_open = false;
+                                    this.memory_editing = None;
+                                    this.memory_write_error = None;
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// Re-read the library and its three switches after a write.
+    ///
+    /// Scoped to what changed, for the reason `reload_schedules` gives: a failed skills
+    /// read must not turn a saved note into an error message.
+    fn reload_memories(&mut self) -> Result<(), String> {
+        let Some(store) = &self.store else {
+            return Ok(());
+        };
+        let memories = store
+            .list_memories()
+            .map_err(|error| format!("读取记忆失败：{error}"))?;
+        let config = store
+            .memory_config()
+            .map_err(|error| format!("读取记忆设置失败：{error}"))?;
+        self.data.memories = memories;
+        self.data.memory_config = config;
+        // A tick names a row that has to exist: dropping the ones that do not is what
+        // keeps the toolbar's count equal to the number of boxes actually drawn.
+        self.memory_selected
+            .retain(|id| self.data.memories.iter().any(|memory| &memory.memory_id == id));
+        Ok(())
+    }
+
+    /// `PUT /api/admin/memory-config`, from the three controls beside the list.
+    fn save_memory_config(&mut self, cx: &mut Context<Self>) {
+        self.memory_config_error = None;
+        if !self.writable {
+            self.memory_config_error = Some("只读模式，无法写入。".to_string());
+            return;
+        }
+        let chars_text = self.memory_chars_input.read(cx).value().to_string();
+        let enabled = self.memory_enabled;
+        let auto_extract = self.memory_auto_extract;
+        // The same decoding the config page uses, and for the same reason: the field is
+        // text, the route wants a number, and `"3.5"` must be refused rather than
+        // rounded by a second, private parser.
+        let chars = match dao_rs::parse_int_input(&chars_text) {
+            Ok(chars) => chars,
+            Err(error) => {
+                self.memory_config_error = Some(error.detail().to_string());
+                return;
+            }
+        };
+        let result = self
+            .store
+            .as_ref()
+            .map(|store| store.set_memory_config(enabled, auto_extract, chars));
+        match result {
+            None => {}
+            Some(Err(error)) => self.memory_config_error = Some(error.detail()),
+            Some(Ok(_)) => {
+                if let Err(error) = self.reload_memories() {
+                    self.memory_config_error = Some(error);
+                }
+            }
+        }
+    }
+
+    /// Open the note form on an empty draft.
+    fn open_memory_create(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.memory_form_open = true;
+        self.memory_editing = None;
+        self.memory_write_error = None;
+        self.memory_notice = None;
+        self.confirm_memory_delete = None;
+        self.confirm_memory_batch = false;
+        self.memory_kind = "user".to_string();
+        self.memory_name_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.memory_description_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.memory_body_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+    }
+
+    /// Open the same form on a stored note. The loaded list is the source: it is what
+    /// the page shows, and a fresh read would let the form disagree with the row above.
+    fn open_memory_editor(
+        &mut self,
+        memory_id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let memory = self
+            .data
+            .memories
+            .iter()
+            .find(|memory| memory.memory_id == memory_id)
+            .cloned();
+        let Some(memory) = memory else {
+            self.memory_write_error = Some("Memory not found.".to_string());
+            return;
+        };
+        self.memory_form_open = true;
+        self.memory_editing = Some(memory.memory_id.clone());
+        self.memory_write_error = None;
+        self.memory_notice = None;
+        self.confirm_memory_delete = None;
+        self.confirm_memory_batch = false;
+        self.memory_kind = memory.kind.clone();
+        self.memory_name_input
+            .update(cx, |state, cx| state.set_value(memory.name.clone(), window, cx));
+        self.memory_description_input.update(cx, |state, cx| {
+            state.set_value(memory.description.clone(), window, cx)
+        });
+        self.memory_body_input
+            .update(cx, |state, cx| state.set_value(memory.body.clone(), window, cx));
+    }
+
+    /// Save the form: create when it opened empty, patch when it opened on a note.
+    ///
+    /// Every field is sent, `Some`-wrapped, in edit mode: the form displays all four, so
+    /// a save says "make it this", not "I did not look at these" — the same reasoning as
+    /// the schedule editor's `Value(None)` for a detached model.
+    fn submit_memory(&mut self, cx: &mut Context<Self>) {
+        self.memory_write_error = None;
+        self.memory_notice = None;
+        if !self.writable {
+            self.memory_write_error = Some("只读模式，无法写入。".to_string());
+            return;
+        }
+        let name = self.memory_name_input.read(cx).value().to_string();
+        let description = self.memory_description_input.read(cx).value().to_string();
+        let body = self.memory_body_input.read(cx).value().to_string();
+        let kind = self.memory_kind.clone();
+        let editing = self.memory_editing.clone();
+
+        let written = {
+            let Some(store) = &self.store else {
+                return;
+            };
+            match editing {
+                None => store
+                    .create_memory(dao_rs::MemoryInput {
+                        name,
+                        kind,
+                        description,
+                        body,
+                    })
+                    .map(Some),
+                Some(memory_id) => store
+                    .update_memory(
+                        &memory_id,
+                        dao_rs::MemoryPatch {
+                            name: Some(name),
+                            kind: Some(kind),
+                            description: Some(description),
+                            body: Some(body),
+                        },
+                    )
+                    .map(Some),
+            }
+        };
+        match written {
+            Err(error) => self.memory_write_error = Some(error.detail()),
+            Ok(None) => {}
+            Ok(Some(memory)) => {
+                self.memory_form_open = false;
+                self.memory_editing = None;
+                // Leave the note open: it is what was just written, and the body is the
+                // only place the operator can see what the slug and `one_line` made of
+                // the text they typed.
+                self.open_memory = Some(memory.memory_id.clone());
+                if let Err(error) = self.reload_memories() {
+                    self.memory_write_error = Some(error);
+                }
+            }
+        }
+    }
+
+    /// Delete, on the second click. Arming another row re-arms that row instead of
+    /// deleting the first one by accident — the schedule console's rule, same reason.
+    fn click_delete_memory(&mut self, memory_id: String) {
+        self.memory_write_error = None;
+        self.memory_notice = None;
+        // A single delete and a bulk delete are two different confirmations; arming
+        // one disarms the other, so a second click can never act on the wrong list.
+        self.confirm_memory_batch = false;
+        if self.confirm_memory_delete.as_deref() != Some(memory_id.as_str()) {
+            self.confirm_memory_delete = Some(memory_id);
+            return;
+        }
+        let result = self
+            .store
+            .as_ref()
+            .map(|store| store.delete_memory(&memory_id));
+        self.confirm_memory_delete = None;
+        match result {
+            None => {}
+            Some(Err(error)) => self.memory_write_error = Some(format!("删除失败：{error}")),
+            Some(Ok(false)) => self.memory_write_error = Some("Memory not found.".to_string()),
+            Some(Ok(true)) => {
+                if self.open_memory.as_deref() == Some(memory_id.as_str()) {
+                    self.open_memory = None;
+                }
+                // The row is gone, so its tick has nothing left to describe.
+                self.memory_selected.retain(|id| *id != memory_id);
+                if let Err(error) = self.reload_memories() {
+                    self.memory_write_error = Some(error);
+                }
+            }
+        }
+    }
+
+    /// Tick or untick one note. Ticking clears any armed bulk delete for the reason
+    /// the label carries a count: the number being confirmed has changed.
+    fn toggle_memory_selected(&mut self, memory_id: String) {
+        self.memory_notice = None;
+        self.confirm_memory_batch = false;
+        toggle_selection_id(&mut self.memory_selected, memory_id);
+    }
+
+    /// The header's box: `select_every_visible`, with the two confirmations dropped
+    /// first — the number behind the armed button changes either way.
+    fn toggle_memory_selected_all(&mut self, visible_ids: &[String]) {
+        self.memory_notice = None;
+        self.confirm_memory_batch = false;
+        select_every_visible(&mut self.memory_selected, visible_ids);
+    }
+
+    fn clear_memory_selection(&mut self) {
+        self.memory_selected.clear();
+        self.confirm_memory_batch = false;
+        self.memory_notice = None;
+    }
+
+    /// `POST /api/memories/batch-delete`, on the second click.
+    ///
+    /// One statement for the whole list, which is why the route exists: a loop of
+    /// single deletes would commit per row and report the first failure instead of how
+    /// many actually went. Ids the library no longer holds are ignored by the store, so
+    /// a stale tick is not an error — but the count the page reports is the count that
+    /// was really removed, not the count it asked for.
+    fn click_delete_memories(&mut self) {
+        self.memory_write_error = None;
+        self.memory_notice = None;
+        if self.memory_selected.is_empty() {
+            return;
+        }
+        if !self.confirm_memory_batch {
+            self.confirm_memory_batch = true;
+            return;
+        }
+        self.confirm_memory_batch = false;
+        let requested = self.memory_selected.len();
+        let result = self
+            .store
+            .as_ref()
+            .map(|store| store.delete_memories(&self.memory_selected));
+        match result {
+            None => {}
+            Some(Err(error)) => self.memory_write_error = Some(format!("删除失败：{error}")),
+            Some(Ok(deleted)) => {
+                self.memory_selected.clear();
+                if let Err(error) = self.reload_memories() {
+                    self.memory_write_error = Some(error);
+                    return;
+                }
+                // The open note may have been one of them; the reloaded list is the
+                // only authority on whether it survived.
+                if let Some(open) = self.open_memory.clone() {
+                    let still_there = self
+                        .data
+                        .memories
+                        .iter()
+                        .any(|memory| memory.memory_id == open);
+                    if !still_there {
+                        self.open_memory = None;
+                    }
+                }
+                self.memory_notice = Some(batch_delete_notice(deleted, requested));
+            }
+        }
+    }
+
+    /// Re-read the three schedule queries after a write.
+    ///
+    /// A write invalidates the definitions, the running list and each one's latest
+    /// run — not the agents, models or tools the page also shows. Re-running
+    /// `load_overview` would let a failed skills read break a schedule edit, so the
+    /// refresh is scoped to what changed.
+    fn reload_schedules(&mut self) -> Result<(), String> {
+        let Some(store) = &self.store else {
+            return Ok(());
+        };
+        let schedules = store
+            .list_schedules()
+            .map_err(|error| format!("读取定时任务失败：{error}"))?;
+        let running_runs = store
+            .list_running_schedule_runs()
+            .map_err(|error| format!("读取运行中的定时任务失败：{error}"))?;
+        let mut latest_runs = HashMap::new();
+        for schedule in &schedules {
+            if let Some(run) = store
+                .list_schedule_runs(&schedule.schedule_id, 1)
+                .map_err(|error| format!("读取定时任务运行记录失败：{error}"))?
+                .into_iter()
+                .next()
+            {
+                latest_runs.insert(schedule.schedule_id.clone(), run);
+            }
+        }
+        self.data.schedules = schedules;
+        self.data.running_runs = running_runs;
+        self.data.latest_runs = latest_runs;
+        self.data.schedule_blockers = schedule_blockers(store, &self.data.schedules)?;
+        match self.selected_schedule.clone() {
+            None => {}
+            Some(schedule_id) if !self
+                .data
+                .schedules
+                .iter()
+                .any(|schedule| schedule.schedule_id == schedule_id) =>
+            {
+                // Deleted (or never existed): the history pane would be a dead link.
+                self.selected_schedule = None;
+                self.schedule_runs.clear();
+            }
+            Some(schedule_id) => {
+                self.schedule_runs = store
+                    .list_schedule_runs(&schedule_id, 50)
+                    .map_err(|error| format!("读取定时任务运行记录失败：{error}"))?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Load a stored schedule into the form.
+    ///
+    /// The four fields come from what the page already loaded, cron included — an
+    /// operator editing a task should see the row as stored, not a normalised version
+    /// of it. A hand-edited cron that never passed through the form is exactly the case
+    /// worth being able to see.
+    ///
+    /// Filling an input needs the window (the text system lives there), so the callers
+    /// pass it down instead of reaching for a `WeakEntity` that has no window.
+    fn open_schedule_editor(
+        &mut self,
+        schedule_id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let schedule = self
+            .data
+            .schedules
+            .iter()
+            .find(|schedule| schedule.schedule_id == schedule_id)
+            .cloned();
+        let Some(schedule) = schedule else {
+            self.schedule_write_error = Some("Scheduled task not found.".to_string());
+            return;
+        };
+        self.schedule_form_open = true;
+        self.schedule_editing = Some(schedule_id);
+        self.schedule_write_error = None;
+        self.confirm_delete = None;
+        self.schedule_prompt_input
+            .update(cx, |state, cx| state.set_value(schedule.prompt.clone(), window, cx));
+        self.schedule_cron_input
+            .update(cx, |state, cx| state.set_value(schedule.cron.clone(), window, cx));
+        self.schedule_name_input
+            .update(cx, |state, cx| state.set_value(schedule.name.clone(), window, cx));
+        self.schedule_agent_input
+            .update(cx, |state, cx| state.set_value(schedule.agent_id.clone(), window, cx));
+        // The three optional bindings are ids, so they are restored as choices rather
+        // than as text: a wrong id would silently fall back to the default on save, and
+        // an empty `permission_mode` means "follow the global setting", not "ask".
+        self.schedule_model_choice = schedule.model_id.clone();
+        self.schedule_workspace_choice = schedule.workspace_id.clone();
+        self.schedule_permission_choice = if schedule.permission_mode.is_empty() {
+            None
+        } else {
+            Some(schedule.permission_mode.clone())
+        };
+        self.schedule_recurring = schedule.recurring;
+    }
+
+    /// Empty the form and point it at "new".
+    ///
+    /// The header button and a cancel both land here: the next "新建" must not start
+    /// from the last task's text, which would look like an edit and quietly create a
+    /// second copy of it.
+    fn reset_schedule_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.schedule_form_open = true;
+        self.schedule_editing = None;
+        self.schedule_write_error = None;
+        self.confirm_delete = None;
+        self.schedule_prompt_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.schedule_cron_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.schedule_name_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.schedule_agent_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.schedule_model_choice = None;
+        self.schedule_workspace_choice = None;
+        self.schedule_permission_choice = None;
+        self.schedule_recurring = true;
+    }
+
+    /// What the header button says. Three states, because the form can be open on a new
+    /// task or on a stored one and "收起" should say which.
+    fn schedule_button_label(&self) -> &'static str {
+        schedule_button_label(self.schedule_form_open, self.schedule_editing.is_some())
+    }
+
+    /// Read the form, let the ported checker decide, then write.
+    ///
+    /// Creating and editing share the four fields, so they share this function; only the
+    /// checker differs (`check_schedule_create` turns a blank form into a draft,
+    /// `check_schedule_update` patches a stored row). The window still re-implements no
+    /// rule — an empty prompt, a bad cron and an unknown agent all come back as the
+    /// route's own sentence.
+    ///
+    /// On success the form closes but keeps its text: reopening it with the last draft is
+    /// more useful than an empty form, and the closed panel is the signal that it stored.
+    fn submit_schedule(&mut self, cx: &mut Context<Self>) {
+        self.schedule_write_error = None;
+        if !self.writable {
+            self.schedule_write_error = Some("只读模式，无法写入。".to_string());
+            return;
+        }
+        let text = |input: &Entity<InputState>| input.read(cx).value().to_string();
+        let prompt = self.schedule_prompt_input.read(cx).value().to_string();
+        let cron = text(&self.schedule_cron_input);
+        let name = text(&self.schedule_name_input);
+        // `Some("")` rather than `None`: the checker already treats blank and missing the
+        // same, and the form always has a value for this field.
+        let agent_id = text(&self.schedule_agent_input);
+        // Copied out before the store borrow: `check_schedule_*` needs `&self.store`,
+        // and holding `&self.schedule_model_choice` across it would borrow the whole
+        // shell twice.
+        let model_id = self.schedule_model_choice.clone();
+        let workspace_id = self.schedule_workspace_choice.clone();
+        let permission_mode = self.schedule_permission_choice.clone();
+        let recurring = self.schedule_recurring;
+
+        let editing = self.schedule_editing.clone();
+        let written = {
+            let Some(store) = &self.store else {
+                return;
+            };
+            match editing {
+                None => match store.check_schedule_create(dao_rs::ScheduleInput {
+                    name,
+                    cron,
+                    prompt,
+                    agent_id: Some(agent_id),
+                    model_id,
+                    workspace_id,
+                    permission_mode,
+                    enabled: true,
+                    recurring,
+                }) {
+                    Ok(draft) => store.create_schedule(&draft).map(Some),
+                    Err(error) => {
+                        self.schedule_write_error = Some(error.detail());
+                        return;
+                    }
+                },
+                Some(schedule_id) => {
+                    // The row comes from what the page loaded, not a fresh read: the
+                    // checker wants the *current* prompt (a blank name is derived from
+                    // it) and the current agent (a repeated field keeps it), and the
+                    // loaded list is exactly that.
+                    let current = self
+                        .data
+                        .schedules
+                        .iter()
+                        .find(|schedule| schedule.schedule_id == schedule_id)
+                        .cloned();
+                    let Some(current) = current else {
+                        self.schedule_write_error = Some("Scheduled task not found.".to_string());
+                        return;
+                    };
+                    let patch = schedule_form_patch(
+                        name,
+                        cron,
+                        prompt,
+                        agent_id,
+                        model_id,
+                        workspace_id,
+                        // The checker wants `""` for "follow the global mode", which is
+                        // also what the column stores; an `Option` here would make the
+                        // page's "跟随全局" and the row's empty string two spellings of
+                        // one thing, one of which nobody could write.
+                        permission_mode.unwrap_or_default(),
+                        recurring,
+                    );
+                    match store.check_schedule_update(&current, patch) {
+                        Ok(checked) => store.update_schedule(&schedule_id, &checked),
+                        Err(error) => {
+                            self.schedule_write_error = Some(error.detail());
+                            return;
+                        }
+                    }
+                }
+            }
+        };
+        match written {
+            Err(error) => self.schedule_write_error = Some(format!("写入失败：{error}")),
+            Ok(None) => {
+                self.schedule_write_error = Some("Scheduled task not found.".to_string())
+            }
+            Ok(Some(schedule)) => {
+                self.schedule_form_open = false;
+                self.schedule_editing = None;
+                self.confirm_delete = None;
+                self.selected_schedule = Some(schedule.schedule_id);
+                if let Err(error) = self.reload_schedules() {
+                    self.schedule_write_error = Some(error);
+                }
+            }
+        }
+    }
+
+    /// The pause switch. One row, one column; the page then re-reads.
+    fn set_schedule_enabled(&mut self, schedule_id: String, enabled: bool) {
+        self.schedule_write_error = None;
+        let result = self
+            .store
+            .as_ref()
+            .map(|store| store.set_schedule_enabled(&schedule_id, enabled));
+        match result {
+            None => {}
+            Some(Err(error)) => self.schedule_write_error = Some(format!("写入失败：{error}")),
+            Some(Ok(false)) => {
+                self.schedule_write_error = Some("Scheduled task not found.".to_string())
+            }
+            Some(Ok(true)) => {
+                if let Err(error) = self.reload_schedules() {
+                    self.schedule_write_error = Some(error);
+                }
+            }
+        }
+    }
+
+    /// Delete, on the second click.
+    ///
+    /// The runs go with the definition and nothing restores them, so the first
+    /// click only arms the button; clicking another row's delete re-arms that row
+    /// instead of deleting the first one by accident.
+    fn click_delete_schedule(&mut self, schedule_id: String) {
+        self.schedule_write_error = None;
+        if self.confirm_delete.as_deref() != Some(schedule_id.as_str()) {
+            self.confirm_delete = Some(schedule_id);
+            return;
+        }
+        let result = self
+            .store
+            .as_ref()
+            .map(|store| store.delete_schedule(&schedule_id));
+        self.confirm_delete = None;
+        match result {
+            None => {}
+            Some(Err(error)) => self.schedule_write_error = Some(format!("删除失败：{error}")),
+            Some(Ok(false)) => {
+                self.schedule_write_error = Some("Scheduled task not found.".to_string())
+            }
+            Some(Ok(true)) => {
+                if let Err(error) = self.reload_schedules() {
+                    self.schedule_write_error = Some(error);
+                }
+            }
+        }
+    }
+
+    /// The scheduled-task console: what is running now, the definitions, and the
+    /// history of the selected one.
+    ///
+    /// The source puts these three behind a tab strip inside one panel; here they
+    /// are stacked, because a desktop window has the vertical room and hiding two
+    /// thirds of a five-row console behind tabs costs a click to answer "what is
+    /// running". The order is the source's: running, definitions, history.
+    fn schedules_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let data = &self.data;
+
+        let mut running_rows = v_flex();
+        if data.running_runs.is_empty() {
+            running_rows = running_rows.child(empty_note(theme, "当前没有运行中的定时任务。"));
+        }
+        for run in &data.running_runs {
+            let session_id = run.session_id.clone();
+            let task_id = run.task_id.clone();
+            let target = weak.clone();
+            let mut line = v_flex()
+                .id(SharedString::from(format!("running-{}", run.run_id)))
+                .gap_1()
+                .px_4()
+                .py_2()
+                .border_b_1()
+                .border_color(theme.border)
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .items_center()
+                        .child(div().text_sm().child(schedule_name_of(run)))
+                        .child(status_badge(
+                            task_status_label(run.task_status.as_deref().unwrap_or("")),
+                            task_status_color(theme, run.task_status.as_deref().unwrap_or("")),
+                        )),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(run.task_query.clone().unwrap_or_default()),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        // The stored value is UTC and shown unshifted; the web page
+                        // runs it through `toLocaleString`. Naming the unit is what
+                        // keeps the two from looking eight hours apart.
+                        .child(format!("{} (UTC)", stamp_of(&run.created_at))),
+                );
+            if !session_id.is_empty() && !task_id.is_empty() {
+                line = line.cursor_pointer().on_click(move |_, _, app| {
+                    let session_id = session_id.clone();
+                    let task_id = task_id.clone();
+                    let _ = target.update(app, |this, cx| {
+                        this.open_task(session_id, task_id);
+                        cx.notify();
+                    });
+                });
+            }
+            running_rows = running_rows.child(line);
+        }
+        let running_panel = table_frame(theme).child(running_rows);
+
+        let mut cards = v_flex().gap_2();
+        if data.schedules.is_empty() {
+            cards = cards.child(empty_note(theme, "还没有定时任务。"));
+        }
+        for schedule in &data.schedules {
+            let schedule_id = schedule.schedule_id.clone();
+            let target = weak.clone();
+            // `has_active_schedule_run` is the same question as "is this schedule
+            // in the running list", and the list is already loaded, so it is read
+            // from there instead of per-row.
+            let running = data
+                .running_runs
+                .iter()
+                .any(|run| run.schedule_id == schedule.schedule_id);
+            let selected = self.selected_schedule.as_deref() == Some(schedule_id.as_str());
+            let mut card = schedule_card(
+                theme,
+                schedule,
+                running,
+                data.latest_runs.get(&schedule.schedule_id),
+                data.schedule_blockers
+                    .get(&schedule.schedule_id)
+                    .map(String::as_str),
+                selected,
+            )
+            .id(SharedString::from(format!("schedule-{schedule_id}")))
+            .cursor_pointer()
+            .on_click(move |_, _, app| {
+                let schedule_id = schedule_id.clone();
+                let _ = target.update(app, |this, cx| {
+                    this.select_schedule(schedule_id);
+                    cx.notify();
+                });
+            });
+            // The action row exists only in write mode: a read-only window that
+            // paints disabled buttons is advertising something it cannot do.
+            if self.writable {
+                let toggle_id = schedule.schedule_id.clone();
+                let toggle_target = weak.clone();
+                let enabled = schedule.enabled;
+                let delete_id = schedule.schedule_id.clone();
+                let delete_target = weak.clone();
+                let edit_id = schedule.schedule_id.clone();
+                let edit_target = weak.clone();
+                let armed = self.confirm_delete.as_deref() == Some(schedule.schedule_id.as_str());
+                card = card.child(
+                    h_flex()
+                        .gap_2()
+                        .px_4()
+                        .pb_3()
+                        .child(
+                            action_button(theme, "编辑", false)
+                                .id(SharedString::from(format!("edit-{edit_id}")))
+                                .on_click(move |_, _, app| {
+                                    let edit_id = edit_id.clone();
+                                    let _ = edit_target.update_in(app, |this, window, cx| {
+                                        this.open_schedule_editor(edit_id, window, cx);
+                                        cx.notify();
+                                    });
+                                }),
+                        )
+                        .child(
+                            action_button(theme, if enabled { "暂停" } else { "启用" }, false)
+                                .id(SharedString::from(format!("toggle-{toggle_id}")))
+                                .on_click(move |_, _, app| {
+                                    let toggle_id = toggle_id.clone();
+                                    let _ = toggle_target.update(app, |this, cx| {
+                                        this.set_schedule_enabled(toggle_id, !enabled);
+                                        cx.notify();
+                                    });
+                                }),
+                        )
+                        .child(
+                            action_button(theme, if armed { "确认删除" } else { "删除" }, true)
+                                .id(SharedString::from(format!("delete-{delete_id}")))
+                                .on_click(move |_, _, app| {
+                                    let delete_id = delete_id.clone();
+                                    let _ = delete_target.update(app, |this, cx| {
+                                        this.click_delete_schedule(delete_id);
+                                        cx.notify();
+                                    });
+                                }),
+                        ),
+                );
+            }
+            cards = cards.child(card);
+        }
+
+        let mut runs_body = v_flex();
+        match self.selected_schedule.as_deref() {
+            None => runs_body = runs_body.child(empty_note(theme, "选择一个定时任务查看它的运行记录。")),
+            Some(_) if self.schedule_runs.is_empty() => {
+                runs_body = runs_body.child(empty_note(theme, "这个任务还没有运行过。"))
+            }
+            Some(_) => {
+                for run in &self.schedule_runs {
+                    runs_body = runs_body.child(self.run_row(theme, run, weak.clone()));
+                }
+            }
+        }
+        let runs_hint = self
+            .selected_schedule
+            .as_deref()
+            .and_then(|schedule_id| {
+                data.schedules
+                    .iter()
+                    .find(|schedule| schedule.schedule_id == schedule_id)
+            })
+            // The tab strip carried the selected schedule in its hint
+            // (`tabHintFor`); the section title does the same here.
+            .map(|schedule| {
+                format!(
+                    "{} — {}",
+                    if schedule.name.is_empty() {
+                        "未命名任务".to_string()
+                    } else {
+                        schedule.name.clone()
+                    },
+                    schedule.cron
+                )
+            });
+
+        let mut header = h_flex()
+            .items_center()
+            .justify_between()
+            .child(section_title(
+                theme,
+                "定时任务",
+                "点一行查看它的运行记录；执行由执行器负责，本窗口只写定义，会让启动失败的原因标在卡片上",
+            ));
+        if self.writable {
+            let target = weak.clone();
+            header = header.child(
+                action_button(theme, self.schedule_button_label(), false)
+                    .id("new-schedule")
+                    .on_click(move |_, _, app| {
+                        let _ = target.update_in(app, |this, window, cx| {
+                            if this.schedule_form_open {
+                                this.schedule_form_open = false;
+                                this.schedule_editing = None;
+                                this.schedule_write_error = None;
+                            } else {
+                                this.reset_schedule_form(window, cx);
+                            }
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+
+        let mut page = v_flex()
+            .id("schedules-scroll")
+            .flex_1()
+            .gap_4()
+            .overflow_y_scroll()
+            .track_scroll(&self.schedules_scroll)
+            .child(write_bar(
+                theme,
+                self.writable,
+                self.backup_path.as_deref(),
+                self.write_error.as_deref(),
+            ));
+        if let Some(error) = &self.schedule_write_error {
+            page = page.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.danger)
+                    .child(error.clone()),
+            );
+        }
+        page = page
+            .child(section_title(
+                theme,
+                "运行中的任务",
+                "由定时任务启动、仍在执行的任务（等待确认也算在执行中）",
+            ))
+            .child(running_panel)
+            .child(header);
+        if self.schedule_form_open {
+            page = page.child(self.schedule_form(theme, weak.clone()));
+        }
+        page.child(cards)
+            .child(section_title(
+                theme,
+                "运行记录",
+                runs_hint.as_deref().unwrap_or("最近 50 次"),
+            ))
+            .child(runs_table(theme, runs_body))
+            .into_any_element()
+    }
+
+    /// The new-schedule form.
+    ///
+    /// Four fields, in the order the route checks them: prompt, cron, agent, name.
+    /// The name is last because it is the optional one — leaving it empty derives a
+    /// label from the prompt, which is what an operator expects when they skip it.
+    fn schedule_form(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
+        let submit_target = weak.clone();
+        let cancel_target = weak.clone();
+
+        let editing = self.schedule_editing.as_deref();
+        let title = match editing {
+            None => "新建定时任务".to_string(),
+            Some(id) => self
+                .data
+                .schedules
+                .iter()
+                .find(|schedule| schedule.schedule_id == id)
+                .map(|schedule| {
+                    if schedule.name.is_empty() {
+                        "编辑：未命名任务".to_string()
+                    } else {
+                        format!("编辑：{}", schedule.name)
+                    }
+                })
+                .unwrap_or_else(|| "编辑定时任务".to_string()),
+        };
+        let submit_label = if editing.is_some() { "保存" } else { "创建" };
+
+        // A model or workspace with no name is shown by its id: an unnamed row is a
+        // hand-edited one, and a blank chip would be unclickable in practice.
+        let model_options: Vec<(Option<String>, String)> =
+            std::iter::once((None, "跟随默认".to_string()))
+                .chain(self.data.models.iter().map(|model| {
+                    (
+                        Some(model.model_id.clone()),
+                        if model.name.is_empty() {
+                            model.model_id.clone()
+                        } else {
+                            model.name.clone()
+                        },
+                    )
+                }))
+                .collect();
+        let workspace_options: Vec<(Option<String>, String)> =
+            std::iter::once((None, "不指定".to_string()))
+                .chain(self.data.workspaces.iter().map(|workspace| {
+                    (
+                        Some(workspace.workspace_id.clone()),
+                        if workspace.name.is_empty() {
+                            workspace.workspace_id.clone()
+                        } else {
+                            workspace.name.clone()
+                        },
+                    )
+                }))
+                .collect();
+        let permission_options: Vec<(Option<String>, String)> = vec![
+            (None, "跟随全局".to_string()),
+            (Some("ask".to_string()), "询问".to_string()),
+            (Some("auto_approve".to_string()), "自动批准".to_string()),
+            (Some("deny_all".to_string()), "全部拒绝".to_string()),
+        ];
+        // `"period"` is not an id, it is this row's word for "the bool is true"; the
+        // mapping happens in `schedule_choice_row`.
+        let repeat_options: Vec<(Option<String>, String)> = vec![
+            (Some("period".to_string()), "周期".to_string()),
+            (None, "仅一次".to_string()),
+        ];
+        let repeat_current = if self.schedule_recurring {
+            Some("period")
+        } else {
+            None
+        };
+
+        v_flex()
+            .gap_3()
+            .p_4()
+            .rounded_lg()
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.muted)
+            .child(div().text_sm().child(title))
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child("提示词（必填，最多 8000 字）"),
+                    )
+                    .child(Textarea::new(&self.schedule_prompt_input).h(px(88.))),
+            )
+            .child(
+                h_flex()
+                    .gap_3()
+                    .items_end()
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .flex_1()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.muted_foreground)
+                                    .child("cron（分 时 日 月 周）"),
+                            )
+                            .child(Input::new(&self.schedule_cron_input).cleanable(true)),
+                    )
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .flex_1()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.muted_foreground)
+                                    .child("智能体 id（留空用 build）"),
+                            )
+                            .child(Input::new(&self.schedule_agent_input).cleanable(true)),
+                    ),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child("名称（可选）"),
+                    )
+                    .child(Input::new(&self.schedule_name_input).cleanable(true)),
+            )
+            .child(
+                h_flex()
+                    .gap_4()
+                    .child(
+                        div().flex_1().child(schedule_choice_row(
+                            theme,
+                            "模型（可选）",
+                            ScheduleChoice::Model,
+                            self.schedule_model_choice.as_deref(),
+                            &model_options,
+                            weak.clone(),
+                        )),
+                    )
+                    .child(
+                        div().flex_1().child(schedule_choice_row(
+                            theme,
+                            "工作区（可选）",
+                            ScheduleChoice::Workspace,
+                            self.schedule_workspace_choice.as_deref(),
+                            &workspace_options,
+                            weak.clone(),
+                        )),
+                    ),
+            )
+            .child(
+                h_flex()
+                    .gap_4()
+                    .child(
+                        div().flex_1().child(schedule_choice_row(
+                            theme,
+                            "权限模式",
+                            ScheduleChoice::Permission,
+                            self.schedule_permission_choice.as_deref(),
+                            &permission_options,
+                            weak.clone(),
+                        )),
+                    )
+                    .child(
+                        div().flex_1().child(schedule_choice_row(
+                            theme,
+                            "重复",
+                            ScheduleChoice::Recurring,
+                            repeat_current,
+                            &repeat_options,
+                            weak.clone(),
+                        )),
+                    ),
+            )
+            .child(
+                h_flex()
+                    .gap_2()
+                    .child(
+                        action_button(theme, submit_label, false)
+                            .id("submit-schedule")
+                            .on_click(move |_, _, app| {
+                                let _ = submit_target.update(app, |this, cx| {
+                                    this.submit_schedule(cx);
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        action_button(theme, "取消", false)
+                            .id("cancel-schedule")
+                            .on_click(move |_, _, app| {
+                                let _ = cancel_target.update(app, |this, cx| {
+                                    this.schedule_form_open = false;
+                                    this.schedule_editing = None;
+                                    this.schedule_write_error = None;
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// One run of the selected schedule: when, how it was triggered, how it ended,
+    /// and the task it created. The status shown is the **task's** whenever a task
+    /// exists — the run row only records that a task could be started — so this
+    /// table never disagrees with the console.
+    fn run_row(
+        &self,
+        theme: &Theme,
+        run: &ScheduleRun,
+        weak: WeakEntity<Self>,
+    ) -> gpui_kit::Stateful<Div> {
+        let (status, color) = run_state(theme, run);
+        let task_cell = if run.task_id.is_empty() {
+            // No task means the launch itself failed; the reason is what the cell
+            // has room for, and it is the only place it is written down.
+            run.error.clone()
+        } else {
+            run.task_query
+                .clone()
+                .unwrap_or_else(|| shorten(&run.task_id, 8))
+        };
+        let mut row = h_flex()
+            .id(SharedString::from(format!("run-{}", run.run_id)))
+            .px_4()
+            .py_2()
+            .border_b_1()
+            .border_color(theme.border)
+            .child(
+                div()
+                    .w(px(SCHEDULE_TIME_WIDTH))
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .whitespace_nowrap()
+                    .child(format!("{} (UTC)", stamp_of(&run.created_at))),
+            )
+            .child(
+                div()
+                    .w(px(SCHEDULE_TRIGGER_WIDTH))
+                    .text_xs()
+                    .whitespace_nowrap()
+                    .child(trigger_label(&run.trigger)),
+            )
+            .child(
+                div()
+                    .w(px(SCHEDULE_STATE_WIDTH))
+                    .child(status_badge(status, color)),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .text_xs()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .text_color(if run.task_id.is_empty() {
+                        theme.danger
+                    } else {
+                        theme.muted_foreground
+                    })
+                    .child(task_cell),
+            );
+        if !run.session_id.is_empty() && !run.task_id.is_empty() {
+            let session_id = run.session_id.clone();
+            let task_id = run.task_id.clone();
+            row = row.cursor_pointer().on_click(move |_, _, app| {
+                    let session_id = session_id.clone();
+                    let task_id = task_id.clone();
+                    let _ = weak.update(app, |this, cx| {
+                        this.open_task(session_id, task_id);
+                        cx.notify();
+                    });
+                });
+        }
+        row
+    }
+
+    /// The pages whose rows are already in `dao-rs`: agents, models, providers,
+    /// MCP servers and workspaces. The source app renders these as CRUD managers;
+    /// these are the same tables without the edit/delete column, because a read
+    /// that cannot write is the honest first step — it cannot half-apply a change.
+    /// The agent presets: what each one runs with, and — in write mode — the form
+    /// that creates and edits them.
+    ///
+    /// The four columns are the source table's (`AgentManager.jsx`): name with the
+    /// built-in badge, the tool allow list, the skills, the MCP count. What the table
+    /// cannot say is the rest of the configuration — the whole system prompt, and
+    /// *which* tools when the column says 全部工具 — so the form shows it.
+    ///
+    /// A built-in row has no remove button: the store refuses it with a sentence, and
+    /// a button whose only outcome is that sentence is worse than no button.
+    fn agents_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let data = &self.data;
+
+        let mut toolbar = h_flex().items_center().gap_3();
+        if self.writable {
+            let target = weak.clone();
+            toolbar = toolbar.child(
+                action_button(theme, "新建智能体", false)
+                    .id("new-agent")
+                    .on_click(move |_, window, app| {
+                        let _ = target.update(app, |this, cx| {
+                            this.open_agent_create(window, cx);
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+        if let Some(error) = &self.agent_write_error {
+            toolbar = toolbar.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.danger)
+                    .child(error.clone()),
+            );
+        }
+
+        let mut rows = v_flex();
+        if data.agents.is_empty() {
+            rows = rows.child(empty_note(theme, "没有记录"));
+        }
+        for agent in &data.agents {
+            let mut name_cell = h_flex()
+                .gap_2()
+                .items_center()
+                .child(
+                    div()
+                        .text_sm()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(agent.name.clone()),
+                );
+            if agent.is_builtin {
+                name_cell = name_cell.child(status_badge("内置", theme.muted_foreground));
+            }
+
+            let mut row = h_flex()
+                .items_center()
+                .px_4()
+                .py_2()
+                .border_b_1()
+                .border_color(theme.border)
+                .child(div().w(px(AGENT_NAME_WIDTH)).flex_shrink_0().child(name_cell))
+                .child(
+                    div()
+                        .flex_1()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(match &agent.tool_names {
+                            // `NULL` is "every registered tool", not "none".
+                            None => "全部工具".to_string(),
+                            Some(names) => join_or_dash(names),
+                        }),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(join_or_dash(&agent.skill_names)),
+                )
+                .child(
+                    div()
+                        .w(px(AGENT_MCP_WIDTH))
+                        .flex_shrink_0()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(count_or_dash(agent.mcp_servers.len())),
+                );
+
+            if self.writable {
+                let agent_id = agent.agent_id.clone();
+                let edit_id = agent.agent_id.clone();
+                let edit_target = weak.clone();
+                let delete_target = weak.clone();
+                let armed = self.confirm_agent_delete.as_deref() == Some(agent_id.as_str());
+                let mut actions = h_flex()
+                    .w(px(AGENT_ACTIONS_WIDTH))
+                    .flex_shrink_0()
+                    .gap_2()
+                    .items_center()
+                    .justify_end()
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("edit-agent-{edit_id}")))
+                            .px_2()
+                            .py_1()
+                            .rounded_md()
+                            .border_1()
+                            .border_color(theme.border)
+                            .text_xs()
+                            .cursor_pointer()
+                            .child("编辑")
+                            .on_click(move |_, window, app| {
+                                let _ = edit_target.update(app, |this, cx| {
+                                    this.open_agent_editor(edit_id.clone(), window, cx);
+                                    cx.notify();
+                                });
+                            }),
+                    );
+                if !agent.is_builtin {
+                    actions = actions.child(
+                        div()
+                            .id(SharedString::from(format!("delete-agent-{agent_id}")))
+                            .px_2()
+                            .py_1()
+                            .rounded_md()
+                            .border_1()
+                            .border_color(if armed { theme.danger } else { theme.border })
+                            .text_xs()
+                            .text_color(if armed {
+                                theme.danger
+                            } else {
+                                theme.muted_foreground
+                            })
+                            .cursor_pointer()
+                            .child(if armed { "确认删除" } else { "移除" })
+                            .on_click(move |_, _, app| {
+                                let agent_id = agent_id.clone();
+                                let _ = delete_target.update(app, |this, cx| {
+                                    this.click_delete_agent(agent_id);
+                                    cx.notify();
+                                });
+                            }),
+                    );
+                }
+                row = row.child(actions);
+            }
+            rows = rows.child(row);
+        }
+
+        let mut page = v_flex()
+            .id("agents-scroll")
+            .flex_1()
+            .gap_4()
+            .overflow_y_scroll()
+            .track_scroll(&self.agents_scroll)
+            .child(toolbar);
+        if self.agent_form_open {
+            page = page.child(self.agent_form(theme, weak));
+        }
+        page        .child(
+            table_frame(theme)
+                .child(agent_header(theme, self.writable))
+                .child(rows),
+        )
+        .into_any_element()
+    }
+
+    /// 提供商：一个端点一行。列表沿用源面板的列（协议 / Base URL / RPM / 模型数），
+    /// 写模式下多一列操作与一张新建／编辑表单。
+    fn providers_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let data = &self.data;
+
+        let mut toolbar = h_flex().items_center().gap_3();
+        if self.writable {
+            let target = weak.clone();
+            toolbar = toolbar.child(
+                action_button(theme, "新建提供商", false)
+                    .id("new-provider")
+                    .on_click(move |_, window, app| {
+                        let _ = target.update(app, |this, cx| {
+                            this.open_provider_create(window, cx);
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+        if let Some(error) = &self.provider_write_error {
+            toolbar = toolbar.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.danger)
+                    .child(error.clone()),
+            );
+        }
+
+        let mut rows = v_flex();
+        if data.providers.is_empty() {
+            rows = rows.child(empty_note(theme, "没有记录"));
+        }
+        for provider in &data.providers {
+            let mut row = h_flex()
+                .items_center()
+                .px_4()
+                .py_2()
+                .border_b_1()
+                .border_color(theme.border)
+                .child(
+                    div()
+                        .w(px(PROVIDER_NAME_WIDTH))
+                        .flex_shrink_0()
+                        .text_sm()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(provider.name.clone()),
+                )
+                .child(
+                    div()
+                        .w(px(PROVIDER_PROTOCOL_WIDTH))
+                        .flex_shrink_0()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(provider.protocol.clone()),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(dash_if_empty(&provider.base_url)),
+                )
+                .child(
+                    div()
+                        .w(px(PROVIDER_RPM_WIDTH))
+                        .flex_shrink_0()
+                        .text_xs()
+                        .child(if provider.rpm_limit > 0 {
+                            provider.rpm_limit.to_string()
+                        } else {
+                            "不限".to_string()
+                        }),
+                )
+                .child(
+                    div()
+                        .w(px(PROVIDER_MODELS_WIDTH))
+                        .flex_shrink_0()
+                        .text_xs()
+                        .child(provider.model_count.to_string()),
+                );
+
+            if self.writable {
+                let provider_id = provider.provider_id.clone();
+                let edit_id = provider.provider_id.clone();
+                let delete_id = provider.provider_id.clone();
+                let edit_target = weak.clone();
+                let delete_target = weak.clone();
+                let armed = self.confirm_provider_delete.as_deref() == Some(provider_id.as_str());
+                row = row.child(row_actions(
+                    theme,
+                    "provider",
+                    &provider_id,
+                    armed,
+                    PROVIDER_ACTIONS_WIDTH,
+                    move |window, app| {
+                        let _ = edit_target.update(app, |this, cx| {
+                            this.open_provider_editor(edit_id.clone(), window, cx);
+                            cx.notify();
+                        });
+                    },
+                    move |_, app| {
+                        let provider_id = delete_id.clone();
+                        let _ = delete_target.update(app, |this, cx| {
+                            this.click_delete_provider(provider_id);
+                            cx.notify();
+                        });
+                    },
+                ));
+            }
+            rows = rows.child(row);
+        }
+
+        let mut page = v_flex()
+            .id("providers-scroll")
+            .flex_1()
+            .gap_4()
+            .overflow_y_scroll()
+            .track_scroll(&self.providers_scroll)
+            .child(toolbar);
+        if self.provider_form_open {
+            page = page.child(self.provider_form(theme, weak.clone()));
+        }
+        page.child(
+            table_frame(theme)
+                .child(provider_header(theme, self.writable))
+                .child(rows),
+        )
+        .into_any_element()
+    }
+
+    /// 提供商的表单。协议是四个 chip（源面板的 `PROVIDER_PROTOCOL_OPTIONS`），
+    /// 加上一个「库里已有的、不在选项里的值」的 chip——`bedrock` 能建出来但源面板
+    /// 没列它，把它藏起来会让一次保存静默换掉协议。
+    fn provider_form(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
+        let submit_target = weak.clone();
+        let cancel_target = weak.clone();
+        let title = match &self.provider_editing {
+            None => "新建提供商".to_string(),
+            Some(provider_id) => self
+                .data
+                .providers
+                .iter()
+                .find(|provider| &provider.provider_id == provider_id)
+                .map(|provider| format!("编辑：{}", provider.name))
+                .unwrap_or_else(|| "编辑提供商".to_string()),
+        };
+        let submit_label = if self.provider_editing.is_some() {
+            "保存"
+        } else {
+            "创建"
+        };
+        let caption = |text: &'static str| {
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(text)
+        };
+
+        let mut protocols: Vec<String> = dao_rs::PROVIDER_PROTOCOL_OPTIONS
+            .iter()
+            .map(|name| (*name).to_string())
+            .collect();
+        if !protocols.iter().any(|name| name == &self.provider_protocol) {
+            protocols.push(self.provider_protocol.clone());
+        }
+        let mut protocol_chips = h_flex().flex_wrap().gap_1();
+        for protocol in protocols {
+            let selected = protocol == self.provider_protocol;
+            let target = weak.clone();
+            let clicked = protocol.clone();
+            protocol_chips = protocol_chips.child(
+                div()
+                    .id(SharedString::from(format!("provider-protocol-{protocol}")))
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(if selected { theme.accent } else { theme.border })
+                    .text_color(if selected {
+                        theme.accent
+                    } else {
+                        theme.muted_foreground
+                    })
+                    .text_xs()
+                    .cursor_pointer()
+                    .child(protocol)
+                    .on_click(move |_, _, app| {
+                        let clicked = clicked.clone();
+                        let _ = target.update(app, |this, cx| {
+                            this.provider_protocol = clicked;
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+
+        // The stored key is never read back. On an edit the field starts empty and
+        // means "leave it"; the chip is the only way to say "empty it" (ADR-037).
+        let key_state = match (self.provider_editing.is_some(), self.provider_key_length) {
+            (true, Some(length)) if length > 0 => format!("已配置（{length} 字符）"),
+            (true, _) => "未配置密钥".to_string(),
+            _ => "密钥存进库后不再回显".to_string(),
+        };
+        let mut key_line = h_flex().items_center().gap_2().child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(if self.provider_clear_key {
+                    "保存时清空密钥".to_string()
+                } else {
+                    key_state
+                }),
+        );
+        if self.provider_editing.is_some() && self.provider_key_length.unwrap_or(0) > 0 {
+            let target = weak.clone();
+            key_line = key_line.child(
+                div()
+                    .id("provider-clear-key")
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(if self.provider_clear_key {
+                        theme.danger
+                    } else {
+                        theme.border
+                    })
+                    .text_color(if self.provider_clear_key {
+                        theme.danger
+                    } else {
+                        theme.muted_foreground
+                    })
+                    .text_xs()
+                    .cursor_pointer()
+                    .child(if self.provider_clear_key {
+                        "取消清除"
+                    } else {
+                        "清除密钥"
+                    })
+                    .on_click(move |_, _, app| {
+                        let _ = target.update(app, |this, cx| {
+                            this.provider_clear_key = !this.provider_clear_key;
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+
+        v_flex()
+            .gap_3()
+            .p_4()
+            .rounded_lg()
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.muted)
+            .child(div().text_sm().child(title))
+            .child(
+                h_flex()
+                    .gap_3()
+                    .items_end()
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .flex_1()
+                            .child(caption("名称（必填，120 字内）"))
+                            .child(Input::new(&self.llm_form_inputs.provider_name).cleanable(true)),
+                    )
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .w(px(220.))
+                            .child(caption("RPM 上限（0 = 不限）"))
+                            .child(Input::new(&self.llm_form_inputs.provider_rpm).cleanable(true)),
+                    ),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(caption("协议"))
+                    .child(protocol_chips),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(caption("Base URL（anthropic_compatible 必填；留空用协议默认）"))
+                    .child(Input::new(&self.llm_form_inputs.provider_base_url).cleanable(true)),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(caption("API Key"))
+                    .child(Input::new(&self.llm_form_inputs.provider_key).cleanable(true)),
+            )
+            .child(key_line)
+            .child(
+                h_flex()
+                    .gap_2()
+                    .child(
+                        action_button(theme, submit_label, false)
+                            .id("submit-provider")
+                            .on_click(move |_, _, app| {
+                                let _ = submit_target.update(app, |this, cx| {
+                                    this.submit_provider(cx);
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        action_button(theme, "取消", false)
+                            .id("cancel-provider")
+                            .on_click(move |_, _, app| {
+                                let _ = cancel_target.update(app, |this, cx| {
+                                    this.provider_form_open = false;
+                                    this.provider_editing = None;
+                                    this.provider_write_error = None;
+                                    this.provider_clear_key = false;
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// 模型：一行是「某个端点上的一个模型名」。提供商只能从已有端点里选——模型离开
+    /// 端点就无法构建，源路由也会以 400 拒绝。
+    fn models_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let data = &self.data;
+
+        let mut toolbar = h_flex().items_center().gap_3();
+        if self.writable {
+            let target = weak.clone();
+            toolbar = toolbar.child(
+                action_button(theme, "新建模型", false)
+                    .id("new-model")
+                    .on_click(move |_, window, app| {
+                        let _ = target.update(app, |this, cx| {
+                            this.open_model_create(window, cx);
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+        if let Some(error) = &self.model_write_error {
+            toolbar = toolbar.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.danger)
+                    .child(error.clone()),
+            );
+        }
+
+        let mut rows = v_flex();
+        if data.models.is_empty() {
+            rows = rows.child(empty_note(theme, "没有记录"));
+        }
+        for model in &data.models {
+            let provider = if model.provider_name.is_empty() {
+                "-".to_string()
+            } else if model.protocol.is_empty() {
+                model.provider_name.clone()
+            } else {
+                format!("{} · {}", model.provider_name, model.protocol)
+            };
+            let mut row = h_flex()
+                .items_center()
+                .px_4()
+                .py_2()
+                .border_b_1()
+                .border_color(theme.border)
+                .child(
+                    div()
+                        .w(px(MODEL_NAME_WIDTH))
+                        .flex_shrink_0()
+                        .text_sm()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(model.name.clone()),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(provider),
+                )
+                .child(flag_cell(theme, MODEL_FLAG_WIDTH, model.supports_tool_calls))
+                .child(flag_cell(theme, MODEL_FLAG_WIDTH, model.supports_image_input))
+                .child(flag_cell(theme, MODEL_THINKING_WIDTH, model.thinking_mode))
+                .child(
+                    div()
+                        .w(px(MODEL_CONTEXT_WIDTH))
+                        .flex_shrink_0()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(format!(
+                            "{}/{}",
+                            token_count(model.max_input_tokens),
+                            token_count(model.max_output_tokens)
+                        )),
+                );
+
+            if self.writable {
+                let model_id = model.model_id.clone();
+                let edit_id = model.model_id.clone();
+                let delete_id = model.model_id.clone();
+                let edit_target = weak.clone();
+                let delete_target = weak.clone();
+                let armed = self.confirm_model_delete.as_deref() == Some(model_id.as_str());
+                row = row.child(row_actions(
+                    theme,
+                    "model",
+                    &model_id,
+                    armed,
+                    MODEL_ACTIONS_WIDTH,
+                    move |window, app| {
+                        let _ = edit_target.update(app, |this, cx| {
+                            this.open_model_editor(edit_id.clone(), window, cx);
+                            cx.notify();
+                        });
+                    },
+                    move |_, app| {
+                        let model_id = delete_id.clone();
+                        let _ = delete_target.update(app, |this, cx| {
+                            this.click_delete_model(model_id);
+                            cx.notify();
+                        });
+                    },
+                ));
+            }
+            rows = rows.child(row);
+        }
+
+        let mut page = v_flex()
+            .id("models-scroll")
+            .flex_1()
+            .gap_4()
+            .overflow_y_scroll()
+            .track_scroll(&self.models_scroll)
+            .child(toolbar);
+        if self.model_form_open {
+            page = page.child(self.model_form(theme, weak.clone()));
+        }
+        page.child(
+            table_frame(theme)
+                .child(model_header(theme, self.writable))
+                .child(rows),
+        )
+        .into_any_element()
+    }
+
+    fn model_form(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
+        let submit_target = weak.clone();
+        let cancel_target = weak.clone();
+        let title = match &self.model_editing {
+            None => "新建模型".to_string(),
+            Some(model_id) => self
+                .data
+                .models
+                .iter()
+                .find(|model| &model.model_id == model_id)
+                .map(|model| format!("编辑：{}", model.name))
+                .unwrap_or_else(|| "编辑模型".to_string()),
+        };
+        let submit_label = if self.model_editing.is_some() {
+            "保存"
+        } else {
+            "创建"
+        };
+        let caption = |text: &'static str| {
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(text)
+        };
+
+        // A model has to hang off an endpoint; when there is none the form says so
+        // instead of offering an empty chip row (`modelProviderRequired` in the source).
+        let mut provider_chips = h_flex().flex_wrap().gap_1();
+        if self.data.providers.is_empty() {
+            provider_chips = provider_chips.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.danger)
+                    .child("还没有提供商，先去「提供商」页建一个。"),
+            );
+        }
+        for provider in &self.data.providers {
+            let selected = self.model_provider_choice.as_deref() == Some(provider.provider_id.as_str());
+            let target = weak.clone();
+            let provider_id = provider.provider_id.clone();
+            provider_chips = provider_chips.child(
+                div()
+                    .id(SharedString::from(format!("model-provider-{provider_id}")))
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(if selected { theme.accent } else { theme.border })
+                    .text_color(if selected {
+                        theme.accent
+                    } else {
+                        theme.muted_foreground
+                    })
+                    .text_xs()
+                    .cursor_pointer()
+                    .child(format!("{} · {}", provider.name, provider.protocol))
+                    .on_click(move |_, _, app| {
+                        let provider_id = provider_id.clone();
+                        let _ = target.update(app, |this, cx| {
+                            this.model_provider_choice = Some(provider_id);
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+
+        let mut flag_chips = h_flex().flex_wrap().gap_1();
+        for (label, on, key) in [
+            ("工具调用", self.model_tools, 0usize),
+            ("图片输入", self.model_image, 1),
+            ("思考", self.model_thinking, 2),
+        ] {
+            let target = weak.clone();
+            flag_chips = flag_chips.child(
+                div()
+                    .id(SharedString::from(format!("model-flag-{key}")))
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(if on { theme.accent } else { theme.border })
+                    .text_color(if on {
+                        theme.accent
+                    } else {
+                        theme.muted_foreground
+                    })
+                    .text_xs()
+                    .cursor_pointer()
+                    .child(label)
+                    .on_click(move |_, _, app| {
+                        let _ = target.update(app, |this, cx| {
+                            match key {
+                                0 => this.model_tools = !this.model_tools,
+                                1 => this.model_image = !this.model_image,
+                                _ => this.model_thinking = !this.model_thinking,
+                            }
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+
+        v_flex()
+            .gap_3()
+            .p_4()
+            .rounded_lg()
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.muted)
+            .child(div().text_sm().child(title))
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(caption("模型名（必填，200 字内；这是发给提供商的字符串）"))
+                    .child(Input::new(&self.llm_form_inputs.model_name).cleanable(true)),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(caption("提供商"))
+                    .child(provider_chips),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(caption("能力"))
+                    .child(flag_chips),
+            )
+            .child(
+                h_flex()
+                    .gap_3()
+                    .items_end()
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .flex_1()
+                            .child(caption("输入上限（0 = 未知）"))
+                            .child(
+                                Input::new(&self.llm_form_inputs.model_input_tokens).cleanable(true),
+                            ),
+                    )
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .flex_1()
+                            .child(caption("输出上限（0 = 未知）"))
+                            .child(
+                                Input::new(&self.llm_form_inputs.model_output_tokens)
+                                    .cleanable(true),
+                            ),
+                    ),
+            )
+            .child(
+                h_flex()
+                    .gap_2()
+                    .child(
+                        action_button(theme, submit_label, false)
+                            .id("submit-model")
+                            .on_click(move |_, _, app| {
+                                let _ = submit_target.update(app, |this, cx| {
+                                    this.submit_model(cx);
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        action_button(theme, "取消", false)
+                            .id("cancel-model")
+                            .on_click(move |_, _, app| {
+                                let _ = cancel_target.update(app, |this, cx| {
+                                    this.model_form_open = false;
+                                    this.model_editing = None;
+                                    this.model_write_error = None;
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// MCP 集市。连接测试与工具试调（`/probe`、`/tools/{name}/test`）不在这里：
+    /// 那两条要起子进程并说一个协议，桌面端这一轮还没接（ADR-038）。
+    fn mcp_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let data = &self.data;
+
+        let mut toolbar = h_flex().items_center().gap_3();
+        if self.writable {
+            let target = weak.clone();
+            toolbar = toolbar.child(
+                action_button(theme, "新建服务", false)
+                    .id("new-mcp")
+                    .on_click(move |_, window, app| {
+                        let _ = target.update(app, |this, cx| {
+                            this.open_mcp_create(window, cx);
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+        if let Some(error) = &self.mcp_write_error {
+            toolbar = toolbar.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.danger)
+                    .child(error.clone()),
+            );
+        }
+
+        let mut rows = v_flex();
+        if data.mcp_servers.is_empty() {
+            rows = rows.child(empty_note(theme, "没有记录"));
+        }
+        for server in &data.mcp_servers {
+            let mut row = h_flex()
+                .items_center()
+                .px_4()
+                .py_2()
+                .border_b_1()
+                .border_color(theme.border)
+                .child(
+                    div()
+                        .w(px(MCP_NAME_WIDTH))
+                        .flex_shrink_0()
+                        .text_sm()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(server.name.clone()),
+                )
+                .child(
+                    div()
+                        .w(px(MCP_TRANSPORT_WIDTH))
+                        .flex_shrink_0()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(server.transport.clone()),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(dash_if_empty(&server.target)),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(dash_if_empty(&server.description)),
+                );
+
+            if self.writable {
+                let mcp_id = server.mcp_id.clone();
+                let edit_id = server.mcp_id.clone();
+                let delete_id = server.mcp_id.clone();
+                let edit_target = weak.clone();
+                let delete_target = weak.clone();
+                let armed = self.confirm_mcp_delete.as_deref() == Some(mcp_id.as_str());
+                row = row.child(row_actions(
+                    theme,
+                    "mcp",
+                    &mcp_id,
+                    armed,
+                    MCP_ACTIONS_WIDTH,
+                    move |window, app| {
+                        let _ = edit_target.update(app, |this, cx| {
+                            this.open_mcp_editor(edit_id.clone(), window, cx);
+                            cx.notify();
+                        });
+                    },
+                    move |_, app| {
+                        let mcp_id = delete_id.clone();
+                        let _ = delete_target.update(app, |this, cx| {
+                            this.click_delete_mcp(mcp_id);
+                            cx.notify();
+                        });
+                    },
+                ));
+            }
+            rows = rows.child(row);
+        }
+
+        let mut page = v_flex()
+            .id("mcp-scroll")
+            .flex_1()
+            .gap_4()
+            .overflow_y_scroll()
+            .track_scroll(&self.mcp_scroll)
+            .child(toolbar);
+        if self.mcp_form_open {
+            page = page.child(self.mcp_form(theme, weak.clone()));
+        }
+        page.child(
+            table_frame(theme)
+                .child(mcp_header(theme, self.writable))
+                .child(rows),
+        )
+        .into_any_element()
+    }
+
+    fn mcp_form(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
+        let submit_target = weak.clone();
+        let cancel_target = weak.clone();
+        let title = match &self.mcp_editing {
+            None => "新建 MCP 服务".to_string(),
+            Some(mcp_id) => self
+                .data
+                .mcp_servers
+                .iter()
+                .find(|server| &server.mcp_id == mcp_id)
+                .map(|server| format!("编辑：{}", server.name))
+                .unwrap_or_else(|| "编辑 MCP 服务".to_string()),
+        };
+        let submit_label = if self.mcp_editing.is_some() {
+            "保存"
+        } else {
+            "创建"
+        };
+        let caption = |text: &'static str| {
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(text)
+        };
+
+        let mut transport_chips = h_flex().flex_wrap().gap_1();
+        for transport in dao_rs::MCP_TRANSPORTS {
+            let selected = transport == self.mcp_transport;
+            let target = weak.clone();
+            let clicked = transport.to_string();
+            transport_chips = transport_chips.child(
+                div()
+                    .id(SharedString::from(format!("mcp-transport-{transport}")))
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(if selected { theme.accent } else { theme.border })
+                    .text_color(if selected {
+                        theme.accent
+                    } else {
+                        theme.muted_foreground
+                    })
+                    .text_xs()
+                    .cursor_pointer()
+                    .child(transport)
+                    .on_click(move |_, _, app| {
+                        let clicked = clicked.clone();
+                        let _ = target.update(app, |this, cx| {
+                            this.mcp_transport = clicked;
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+
+        v_flex()
+            .gap_3()
+            .p_4()
+            .rounded_lg()
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.muted)
+            .child(div().text_sm().child(title))
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(caption("名称（必填，200 字内）"))
+                    .child(Input::new(&self.llm_form_inputs.mcp_name).cleanable(true)),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(caption("Transport"))
+                    .child(transport_chips),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(caption("Target（stdio 是命令行，sse / http 是 URL）"))
+                    .child(Input::new(&self.llm_form_inputs.mcp_target).cleanable(true)),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(caption("描述（1024 字内，可留空）"))
+                    .child(Input::new(&self.llm_form_inputs.mcp_description).cleanable(true)),
+            )
+            .child(
+                h_flex()
+                    .gap_2()
+                    .child(
+                        action_button(theme, submit_label, false)
+                            .id("submit-mcp")
+                            .on_click(move |_, _, app| {
+                                let _ = submit_target.update(app, |this, cx| {
+                                    this.submit_mcp(cx);
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        action_button(theme, "取消", false)
+                            .id("cancel-mcp")
+                            .on_click(move |_, _, app| {
+                                let _ = cancel_target.update(app, |this, cx| {
+                                    this.mcp_form_open = false;
+                                    this.mcp_editing = None;
+                                    this.mcp_write_error = None;
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// The agent editor: name, icon, description, system prompt, then the two
+    /// selections.
+    ///
+    /// One form for both modes, like the note form. `agent_editing` decides which
+    /// method it calls, because the seven fields are the whole difference between
+    /// "add" and "fix".
+    fn agent_form(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
+        let submit_target = weak.clone();
+        let cancel_target = weak.clone();
+        let title = match &self.agent_editing {
+            None => "新建智能体".to_string(),
+            Some(agent_id) => self
+                .data
+                .agents
+                .iter()
+                .find(|agent| &agent.agent_id == agent_id)
+                .map(|agent| format!("编辑：{}", agent.name))
+                .unwrap_or_else(|| "编辑智能体".to_string()),
+        };
+        let submit_label = if self.agent_editing.is_some() {
+            "保存"
+        } else {
+            "创建"
+        };
+        let caption = |text: &'static str| {
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(text)
+        };
+
+        // The tool chips. While 全部工具 is on every chip reads as selected, and
+        // clicking one switches the form to an explicit list that keeps the rest —
+        // the source's `toggleTool`, so unchecking one tool never means "no tools".
+        let mut tool_chips = h_flex().flex_wrap().gap_1();
+        {
+            let target = weak.clone();
+            tool_chips = tool_chips.child(
+                div()
+                    .id("agent-chip-all-tools")
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(if self.agent_all_tools {
+                        theme.accent
+                    } else {
+                        theme.border
+                    })
+                    .text_color(if self.agent_all_tools {
+                        theme.accent
+                    } else {
+                        theme.muted_foreground
+                    })
+                    .text_xs()
+                    .cursor_pointer()
+                    .child("全部工具")
+                    .on_click(move |_, _, app| {
+                        let _ = target.update(app, |this, cx| {
+                            this.agent_all_tools = true;
+                            this.agent_tools.clear();
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+        let all_tool_names: Vec<String> = dao_rs::TOOLS
+            .iter()
+            .map(|tool| tool.name.to_string())
+            .collect();
+        for tool in dao_rs::TOOLS.iter() {
+            let name = tool.name.to_string();
+            let selected = self.agent_all_tools || self.agent_tools.iter().any(|item| *item == name);
+            let target = weak.clone();
+            let clicked = name.clone();
+            // One copy per chip: the handler is `'static` and moves what it captures,
+            // so sharing one vector would leave the second chip without.
+            let every = all_tool_names.clone();
+            tool_chips = tool_chips.child(
+                div()
+                    .id(SharedString::from(format!("agent-tool-{name}")))
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(if selected { theme.accent } else { theme.border })
+                    .text_color(if selected {
+                        theme.accent
+                    } else {
+                        theme.muted_foreground
+                    })
+                    .text_xs()
+                    .cursor_pointer()
+                    .child(name)
+                    .on_click(move |_, _, app| {
+                        let clicked = clicked.clone();
+                        let every = every.clone();
+                        let _ = target.update(app, |this, cx| {
+                            if this.agent_all_tools {
+                                // Everything except the one just unchecked.
+                                this.agent_all_tools = false;
+                                this.agent_tools = every
+                                    .into_iter()
+                                    .filter(|item| *item != clicked)
+                                    .collect();
+                            } else if let Some(index) =
+                                this.agent_tools.iter().position(|item| *item == clicked)
+                            {
+                                this.agent_tools.remove(index);
+                            } else {
+                                this.agent_tools.push(clicked);
+                            }
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+
+        // Skills: the three the runtime knows, then any stored name it does not —
+        // dropping those silently would make saving an edit lose configuration the
+        // operator never saw (`AgentManager.jsx` keeps the same rows visible).
+        let mut skill_chips = h_flex().flex_wrap().gap_1();
+        let mut skill_names: Vec<(String, &'static str)> = BUILTIN_SKILLS
+            .iter()
+            .map(|(name, label)| (name.to_string(), *label))
+            .collect();
+        for name in &self.agent_skills {
+            if !skill_names.iter().any(|(known, _)| known == name) {
+                skill_names.push((name.clone(), "非内置"));
+            }
+        }
+        for (name, label) in skill_names {
+            let selected = self.agent_skills.iter().any(|item| *item == name);
+            let target = weak.clone();
+            let clicked = name.clone();
+            skill_chips = skill_chips.child(
+                div()
+                    .id(SharedString::from(format!("agent-skill-{name}")))
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(if selected { theme.accent } else { theme.border })
+                    .text_color(if selected {
+                        theme.accent
+                    } else {
+                        theme.muted_foreground
+                    })
+                    .text_xs()
+                    .cursor_pointer()
+                    .child(format!("{label}（{name}）"))
+                    .on_click(move |_, _, app| {
+                        let clicked = clicked.clone();
+                        let _ = target.update(app, |this, cx| {
+                            if let Some(index) =
+                                this.agent_skills.iter().position(|item| *item == clicked)
+                            {
+                                this.agent_skills.remove(index);
+                            } else {
+                                this.agent_skills.push(clicked);
+                            }
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+
+        // MCP: the column is a copy of each tick, not a foreign key, so the list has
+        // two halves. The marketplace rows come first; a row the column holds but the
+        // marketplace no longer has stays selectable and is marked 缺失 — dropping it
+        // on the next save would silently change a preset nobody edited.
+        let mut mcp_chips = h_flex().flex_wrap().gap_1();
+        if self.data.mcp_servers.is_empty() && self.agent_mcp_legacy.is_empty() {
+            mcp_chips = mcp_chips.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child("集市里还没有 MCP 服务"),
+            );
+        }
+        for server in &self.data.mcp_servers {
+            let id = server.mcp_id.clone();
+            let selected = self.agent_mcp_selection.iter().any(|item| *item == id);
+            let target = weak.clone();
+            let clicked = id.clone();
+            mcp_chips = mcp_chips.child(
+                div()
+                    .id(SharedString::from(format!("agent-mcp-{id}")))
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(if selected { theme.accent } else { theme.border })
+                    .text_color(if selected {
+                        theme.accent
+                    } else {
+                        theme.muted_foreground
+                    })
+                    .text_xs()
+                    .cursor_pointer()
+                    .child(server.name.clone())
+                    .on_click(move |_, _, app| {
+                        let clicked = clicked.clone();
+                        let _ = target.update(app, |this, cx| {
+                            toggle_selection_id(&mut this.agent_mcp_selection, clicked);
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+        for entry in &self.agent_mcp_legacy {
+            let id = dao_rs::legacy_mcp_id(&entry.name);
+            let selected = self.agent_mcp_selection.iter().any(|item| *item == id);
+            let label = format!("{}（缺失）", entry.name);
+            let target = weak.clone();
+            let clicked = id.clone();
+            mcp_chips = mcp_chips.child(
+                div()
+                    .id(SharedString::from(format!("agent-mcp-{id}")))
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(if selected { theme.accent } else { theme.danger })
+                    .text_color(if selected {
+                        theme.accent
+                    } else {
+                        theme.danger
+                    })
+                    .text_xs()
+                    .cursor_pointer()
+                    .child(label)
+                    .on_click(move |_, _, app| {
+                        let clicked = clicked.clone();
+                        let _ = target.update(app, |this, cx| {
+                            toggle_selection_id(&mut this.agent_mcp_selection, clicked);
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+
+        v_flex()
+            .gap_3()
+            .p_4()
+            .rounded_lg()
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.muted)
+            .child(div().text_sm().child(title))
+            .child(
+                h_flex()
+                    .gap_3()
+                    .items_end()
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .flex_1()
+                            .child(caption("名称（必填，120 字内）"))
+                            .child(Input::new(&self.agent_name_input).cleanable(true)),
+                    )
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .w(px(220.))
+                            .child(caption("图标（小写字母/数字/_/-，可留空）"))
+                            .child(Input::new(&self.agent_icon_input).cleanable(true)),
+                    ),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(caption("描述（2000 字内，可留空）"))
+                    .child(Input::new(&self.agent_description_input).cleanable(true)),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(caption("系统提示词"))
+                    .child(Textarea::new(&self.agent_prompt_input).h(px(110.))),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(caption("允许的工具（关掉「全部工具」后只留勾选的那些）"))
+                    .child(tool_chips),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(caption("技能（只有内置的三个会进入提示词）"))
+                    .child(skill_chips),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(caption(
+                        "MCP 服务（选中即写入快照；「缺失」是集市里已删除、这条仍存着的副本）",
+                    ))
+                    .child(mcp_chips),
+            )
+            .child(
+                h_flex()
+                    .gap_2()
+                    .child(
+                        action_button(theme, submit_label, false)
+                            .id("submit-agent")
+                            .on_click(move |_, _, app| {
+                                let _ = submit_target.update(app, |this, cx| {
+                                    this.submit_agent(cx);
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        action_button(theme, "取消", false)
+                            .id("cancel-agent")
+                            .on_click(move |_, _, app| {
+                                let _ = cancel_target.update(app, |this, cx| {
+                                    this.agent_form_open = false;
+                                    this.agent_editing = None;
+                                    this.agent_write_error = None;
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// Open the editor on an empty draft: every tool on, no skills, no MCP.
+    fn open_agent_create(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.agent_form_open = true;
+        self.agent_editing = None;
+        self.agent_write_error = None;
+        self.confirm_agent_delete = None;
+        self.agent_all_tools = true;
+        self.agent_tools.clear();
+        self.agent_skills.clear();
+        self.agent_mcp_selection.clear();
+        self.agent_mcp_legacy.clear();
+        self.agent_name_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.agent_icon_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.agent_description_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.agent_prompt_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+    }
+
+    /// Open the same form on a stored agent. The loaded list is the source, as on the
+    /// memories page: a fresh read could disagree with the row the click came from.
+    fn open_agent_editor(
+        &mut self,
+        agent_id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let agent = self
+            .data
+            .agents
+            .iter()
+            .find(|agent| agent.agent_id == agent_id)
+            .cloned();
+        let Some(agent) = agent else {
+            self.agent_write_error = Some("Agent not found.".to_string());
+            return;
+        };
+        self.agent_form_open = true;
+        self.agent_editing = Some(agent.agent_id.clone());
+        self.agent_write_error = None;
+        self.confirm_agent_delete = None;
+        self.agent_all_tools = agent.tool_names.is_none();
+        self.agent_tools = agent.tool_names.clone().unwrap_or_default();
+        self.agent_skills = agent.skill_names.clone();
+        let selection = dao_rs::split_mcp_servers(&agent.mcp_servers, &self.data.mcp_servers);
+        self.agent_mcp_selection = selection.selection;
+        self.agent_mcp_legacy = selection.legacy;
+        self.agent_name_input
+            .update(cx, |state, cx| state.set_value(agent.name.clone(), window, cx));
+        self.agent_icon_input
+            .update(cx, |state, cx| state.set_value(agent.icon.clone(), window, cx));
+        self.agent_description_input.update(cx, |state, cx| {
+            state.set_value(agent.description.clone(), window, cx)
+        });
+        self.agent_prompt_input.update(cx, |state, cx| {
+            state.set_value(agent.system_prompt.clone(), window, cx)
+        });
+    }
+
+    /// Save the form: create when it opened empty, patch when it opened on an agent.
+    ///
+    /// Every field is sent, because the form shows all of them: there is a difference
+    /// between "I changed this" and "I did not look", and this form always looked. The
+    /// MCP column is rewritten from the ticks, orphans included, which is the one place
+    /// the window and `AgentManager.jsx` agree byte for byte (ADR-039).
+    fn submit_agent(&mut self, cx: &mut Context<Self>) {
+        self.agent_write_error = None;
+        if !self.writable {
+            self.agent_write_error = Some("只读模式，无法写入。".to_string());
+            return;
+        }
+        // `form.name.trim()` in `AgentManager.jsx`: the dialog sends the name without
+        // its surrounding spaces, and the other three fields raw. Matching that keeps
+        // the two front ends from storing differently-spelled copies of one name.
+        let name = self.agent_name_input.read(cx).value().trim().to_string();
+        let icon = self.agent_icon_input.read(cx).value().to_string();
+        let description = self.agent_description_input.read(cx).value().to_string();
+        let system_prompt = self.agent_prompt_input.read(cx).value().to_string();
+        // The source refuses an empty name in the browser before it posts
+        // (`agentNameRequired`), and the route would answer 422 anyway — the same
+        // check here saves a round trip and says the same thing.
+        if name.is_empty() {
+            self.agent_write_error = Some("名称不能为空。".to_string());
+            return;
+        }
+        let all_tools = self.agent_all_tools;
+        let tools = self.agent_tools.clone();
+        let skills = self.agent_skills.clone();
+        // Each tick becomes a copy of the marketplace row, as `resolveMcpServers` builds
+        // it: the id, the name and the endpoint are frozen at save time, so the preset
+        // keeps working after the row is renamed or removed. Rebuilding it on every save
+        // is also what normalises a column somebody edited by hand.
+        let mcp_servers = dao_rs::resolve_mcp_servers(
+            &self.agent_mcp_selection,
+            &self.data.mcp_servers,
+            &self.agent_mcp_legacy,
+        );
+        let editing = self.agent_editing.clone();
+
+        let written = self.store.as_ref().map(|store| match &editing {
+            None => store.create_agent(dao_rs::AgentInput {
+                name,
+                icon,
+                description,
+                system_prompt,
+                tool_names: if all_tools { None } else { Some(tools) },
+                skill_names: skills,
+                mcp_servers,
+            }),
+            Some(agent_id) => store.update_agent(
+                agent_id,
+                dao_rs::AgentPatch {
+                    name: Some(name),
+                    icon: Some(icon),
+                    description: Some(description),
+                    system_prompt: Some(system_prompt),
+                    // `Null` is "every registered tool", which is why the empty
+                    // allow list cannot stand in for it.
+                    tool_names: if all_tools {
+                        dao_rs::Patch::Null
+                    } else {
+                        dao_rs::Patch::Value(tools)
+                    },
+                    skill_names: dao_rs::Patch::Value(skills),
+                    mcp_servers: dao_rs::Patch::Value(mcp_servers),
+                },
+            ),
+        });
+        match written {
+            None => {}
+            Some(Err(error)) => self.agent_write_error = Some(error.detail()),
+            Some(Ok(_)) => {
+                self.agent_form_open = false;
+                self.agent_editing = None;
+                if let Err(error) = self.reload_agents() {
+                    self.agent_write_error = Some(error);
+                }
+            }
+        }
+    }
+
+    /// Delete on the second click. Arming another row re-arms that row instead of
+    /// deleting the first one by accident — the rule the other three pages use.
+    fn click_delete_agent(&mut self, agent_id: String) {
+        self.agent_write_error = None;
+        if self.confirm_agent_delete.as_deref() != Some(agent_id.as_str()) {
+            self.confirm_agent_delete = Some(agent_id);
+            return;
+        }
+        let result = self
+            .store
+            .as_ref()
+            .map(|store| store.delete_agent(&agent_id));
+        self.confirm_agent_delete = None;
+        match result {
+            None => {}
+            Some(Err(error)) => self.agent_write_error = Some(error.detail()),
+            Some(Ok(())) => {
+                if self.agent_editing.as_deref() == Some(agent_id.as_str()) {
+                    self.agent_form_open = false;
+                    self.agent_editing = None;
+                }
+                if let Err(error) = self.reload_agents() {
+                    self.agent_write_error = Some(error);
+                }
+            }
+        }
+    }
+
+    /// Re-read the presets after a write. Scoped like `reload_memories`: a failed
+    /// skills read must not turn a saved agent into an error message.
+    fn reload_agents(&mut self) -> Result<(), String> {
+        let Some(store) = &self.store else {
+            return Ok(());
+        };
+        self.data.agents = store
+            .list_agents()
+            .map_err(|error| format!("读取智能体失败：{error}"))?;
+        Ok(())
+    }
+
+    /// Re-read both LLM tables together: a provider edit changes `provider_name` and
+    /// `protocol` on every model row, and those two are joined at read time.
+    fn reload_llm(&mut self) -> Result<(), String> {
+        let Some(store) = &self.store else {
+            return Ok(());
+        };
+        self.data.providers = store
+            .list_providers()
+            .map_err(|error| format!("读取提供商失败：{error}"))?;
+        self.data.models = store
+            .list_models()
+            .map_err(|error| format!("读取模型失败：{error}"))?;
+        Ok(())
+    }
+
+    fn reload_mcp(&mut self) -> Result<(), String> {
+        let Some(store) = &self.store else {
+            return Ok(());
+        };
+        self.data.mcp_servers = store
+            .list_mcp_servers()
+            .map_err(|error| format!("读取 MCP 服务失败：{error}"))?;
+        Ok(())
+    }
+
+    fn open_provider_create(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.provider_form_open = true;
+        self.provider_editing = None;
+        self.provider_write_error = None;
+        self.confirm_provider_delete = None;
+        self.provider_protocol = "openai".to_string();
+        self.provider_clear_key = false;
+        self.provider_key_length = None;
+        for input in [
+            &self.llm_form_inputs.provider_name,
+            &self.llm_form_inputs.provider_base_url,
+            &self.llm_form_inputs.provider_key,
+            &self.llm_form_inputs.provider_rpm,
+        ] {
+            input.update(cx, |state, cx| state.set_value("", window, cx));
+        }
+    }
+
+    /// Open the form on a stored endpoint. The key field starts **empty** and the
+    /// page reports only its length: reading it back would put a credential on the
+    /// screen, where a screenshot would capture it (ADR-037).
+    fn open_provider_editor(
+        &mut self,
+        provider_id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let provider = self
+            .data
+            .providers
+            .iter()
+            .find(|provider| provider.provider_id == provider_id)
+            .cloned();
+        let Some(provider) = provider else {
+            self.provider_write_error = Some("Provider not found.".to_string());
+            return;
+        };
+        self.provider_form_open = true;
+        self.provider_editing = Some(provider.provider_id.clone());
+        self.provider_write_error = None;
+        self.confirm_provider_delete = None;
+        self.provider_protocol = provider.protocol.clone();
+        self.provider_clear_key = false;
+        self.provider_key_length = self
+            .store
+            .as_ref()
+            .and_then(|store| store.provider_api_key_length(&provider.provider_id).ok().flatten());
+        self.llm_form_inputs.provider_name.update(cx, |state, cx| {
+            state.set_value(provider.name.clone(), window, cx)
+        });
+        self.llm_form_inputs.provider_base_url.update(cx, |state, cx| {
+            state.set_value(provider.base_url.clone(), window, cx)
+        });
+        self.llm_form_inputs.provider_key.update(cx, |state, cx| {
+            state.set_value("", window, cx)
+        });
+        // `providerToForm` prints `""` for a zero budget, so the field shows empty
+        // rather than a misleading "0".
+        self.llm_form_inputs.provider_rpm.update(cx, |state, cx| {
+            state.set_value(
+                if provider.rpm_limit > 0 {
+                    provider.rpm_limit.to_string()
+                } else {
+                    String::new()
+                },
+                window,
+                cx,
+            )
+        });
+    }
+
+    fn submit_provider(&mut self, cx: &mut Context<Self>) {
+        self.provider_write_error = None;
+        if !self.writable {
+            self.provider_write_error = Some("只读模式，无法写入。".to_string());
+            return;
+        }
+        let name = self
+            .llm_form_inputs
+            .provider_name
+            .read(cx)
+            .value()
+            .trim()
+            .to_string();
+        let base_url = self
+            .llm_form_inputs
+            .provider_base_url
+            .read(cx)
+            .value()
+            .trim()
+            .to_string();
+        let key = self
+            .llm_form_inputs
+            .provider_key
+            .read(cx)
+            .value()
+            .to_string();
+        let rpm_text = self
+            .llm_form_inputs
+            .provider_rpm
+            .read(cx)
+            .value()
+            .to_string();
+        let protocol = self.provider_protocol.clone();
+        if name.is_empty() {
+            self.provider_write_error = Some("名称不能为空。".to_string());
+            return;
+        }
+        // `providerBaseUrlRequired`: the source dialog refuses this before posting,
+        // and the route would answer 400 with the same sentence.
+        if protocol == "anthropic_compatible" && base_url.is_empty() {
+            self.provider_write_error = Some("这个协议必须填 Base URL。".to_string());
+            return;
+        }
+        // `Number(form.rpm_limit) || 0`: anything unparsable is 0, i.e. unlimited.
+        // A negative or over-large number is left for the route to refuse.
+        let rpm_limit = rpm_text.trim().parse::<i64>().unwrap_or(0);
+        let editing = self.provider_editing.clone();
+        let clear_key = self.provider_clear_key;
+
+        let written = self.store.as_ref().map(|store| match &editing {
+            None => store
+                .create_provider(dao_rs::ProviderInput {
+                    name,
+                    protocol,
+                    base_url,
+                    api_key: key,
+                    rpm_limit,
+                })
+                .map(|_| ()),
+            Some(provider_id) => store
+                .update_provider(
+                    provider_id,
+                    dao_rs::ProviderPatch {
+                        name: Some(name),
+                        protocol: dao_rs::Patch::Value(protocol),
+                        base_url: dao_rs::Patch::Value(base_url),
+                        // The form never shows the key, so an empty field means "keep
+                        // it"; only the clear chip sends an empty string.
+                        api_key: if clear_key {
+                            Some(String::new())
+                        } else if key.is_empty() {
+                            None
+                        } else {
+                            Some(key)
+                        },
+                        rpm_limit: dao_rs::Patch::Value(rpm_limit),
+                    },
+                )
+                .map(|_| ()),
+        });
+        match written {
+            None => {}
+            Some(Err(error)) => self.provider_write_error = Some(error.detail()),
+            Some(Ok(())) => {
+                self.provider_form_open = false;
+                self.provider_editing = None;
+                self.provider_clear_key = false;
+                if let Err(error) = self.reload_llm() {
+                    self.provider_write_error = Some(error);
+                }
+            }
+        }
+    }
+
+    /// Two clicks, and arming another row re-arms that row — the rule every other
+    /// page uses. A provider with models is refused by the store with a 409.
+    fn click_delete_provider(&mut self, provider_id: String) {
+        self.provider_write_error = None;
+        if self.confirm_provider_delete.as_deref() != Some(provider_id.as_str()) {
+            self.confirm_provider_delete = Some(provider_id);
+            return;
+        }
+        let result = self
+            .store
+            .as_ref()
+            .map(|store| store.delete_provider(&provider_id));
+        self.confirm_provider_delete = None;
+        match result {
+            None => {}
+            Some(Err(error)) => self.provider_write_error = Some(error.detail()),
+            Some(Ok(())) => {
+                if self.provider_editing.as_deref() == Some(provider_id.as_str()) {
+                    self.provider_form_open = false;
+                    self.provider_editing = None;
+                }
+                if let Err(error) = self.reload_llm() {
+                    self.provider_write_error = Some(error);
+                }
+            }
+        }
+    }
+
+    fn open_model_create(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.model_form_open = true;
+        self.model_editing = None;
+        self.model_write_error = None;
+        self.confirm_model_delete = None;
+        self.model_provider_choice = self
+            .data
+            .providers
+            .first()
+            .map(|provider| provider.provider_id.clone());
+        self.model_tools = true;
+        self.model_image = false;
+        self.model_thinking = false;
+        for input in [
+            &self.llm_form_inputs.model_name,
+            &self.llm_form_inputs.model_input_tokens,
+            &self.llm_form_inputs.model_output_tokens,
+        ] {
+            input.update(cx, |state, cx| state.set_value("", window, cx));
+        }
+    }
+
+    fn open_model_editor(
+        &mut self,
+        model_id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let model = self
+            .data
+            .models
+            .iter()
+            .find(|model| model.model_id == model_id)
+            .cloned();
+        let Some(model) = model else {
+            self.model_write_error = Some("Model not found.".to_string());
+            return;
+        };
+        self.model_form_open = true;
+        self.model_editing = Some(model.model_id.clone());
+        self.model_write_error = None;
+        self.confirm_model_delete = None;
+        // A stored model whose provider is gone keeps its id here; the save then
+        // reports the same 400 the route does, which is better than silently
+        // re-pointing the row at whichever endpoint happens to be first.
+        self.model_provider_choice = Some(model.provider_id.clone());
+        self.model_tools = model.supports_tool_calls;
+        self.model_image = model.supports_image_input;
+        self.model_thinking = model.thinking_mode;
+        self.llm_form_inputs.model_name.update(cx, |state, cx| {
+            state.set_value(model.name.clone(), window, cx)
+        });
+        self.llm_form_inputs.model_input_tokens.update(cx, |state, cx| {
+            state.set_value(
+                if model.max_input_tokens > 0 {
+                    model.max_input_tokens.to_string()
+                } else {
+                    String::new()
+                },
+                window,
+                cx,
+            )
+        });
+        self.llm_form_inputs
+            .model_output_tokens
+            .update(cx, |state, cx| {
+                state.set_value(
+                    if model.max_output_tokens > 0 {
+                        model.max_output_tokens.to_string()
+                    } else {
+                        String::new()
+                    },
+                    window,
+                    cx,
+                )
+            });
+    }
+
+    fn submit_model(&mut self, cx: &mut Context<Self>) {
+        self.model_write_error = None;
+        if !self.writable {
+            self.model_write_error = Some("只读模式，无法写入。".to_string());
+            return;
+        }
+        let name = self
+            .llm_form_inputs
+            .model_name
+            .read(cx)
+            .value()
+            .trim()
+            .to_string();
+        if name.is_empty() {
+            self.model_write_error = Some("名称不能为空。".to_string());
+            return;
+        }
+        let Some(provider_id) = self.model_provider_choice.clone() else {
+            self.model_write_error = Some("先选择一个提供商。".to_string());
+            return;
+        };
+        let input_tokens = self
+            .llm_form_inputs
+            .model_input_tokens
+            .read(cx)
+            .value()
+            .trim()
+            .parse::<i64>()
+            .unwrap_or(0);
+        let output_tokens = self
+            .llm_form_inputs
+            .model_output_tokens
+            .read(cx)
+            .value()
+            .trim()
+            .parse::<i64>()
+            .unwrap_or(0);
+        let tools = self.model_tools;
+        let images = self.model_image;
+        let thinking = self.model_thinking;
+        let editing = self.model_editing.clone();
+
+        let written = self.store.as_ref().map(|store| match &editing {
+            None => store
+                .create_model(dao_rs::ModelInput {
+                    name,
+                    provider_id,
+                    supports_tool_calls: tools,
+                    supports_image_input: images,
+                    thinking_mode: thinking,
+                    max_input_tokens: input_tokens,
+                    max_output_tokens: output_tokens,
+                })
+                .map(|_| ()),
+            Some(model_id) => store
+                .update_model(
+                    model_id,
+                    dao_rs::ModelPatch {
+                        name: Some(name),
+                        provider_id: Some(provider_id),
+                        supports_tool_calls: Some(tools),
+                        supports_image_input: Some(images),
+                        thinking_mode: Some(thinking),
+                        max_input_tokens: Some(input_tokens),
+                        max_output_tokens: Some(output_tokens),
+                    },
+                )
+                .map(|_| ()),
+        });
+        match written {
+            None => {}
+            Some(Err(error)) => self.model_write_error = Some(error.detail()),
+            Some(Ok(())) => {
+                self.model_form_open = false;
+                self.model_editing = None;
+                if let Err(error) = self.reload_llm() {
+                    self.model_write_error = Some(error);
+                }
+            }
+        }
+    }
+
+    fn click_delete_model(&mut self, model_id: String) {
+        self.model_write_error = None;
+        if self.confirm_model_delete.as_deref() != Some(model_id.as_str()) {
+            self.confirm_model_delete = Some(model_id);
+            return;
+        }
+        let result = self
+            .store
+            .as_ref()
+            .map(|store| store.delete_model(&model_id));
+        self.confirm_model_delete = None;
+        match result {
+            None => {}
+            Some(Err(error)) => self.model_write_error = Some(error.detail()),
+            Some(Ok(())) => {
+                if self.model_editing.as_deref() == Some(model_id.as_str()) {
+                    self.model_form_open = false;
+                    self.model_editing = None;
+                }
+                if let Err(error) = self.reload_llm() {
+                    self.model_write_error = Some(error);
+                }
+            }
+        }
+    }
+
+    fn open_mcp_create(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.mcp_form_open = true;
+        self.mcp_editing = None;
+        self.mcp_write_error = None;
+        self.confirm_mcp_delete = None;
+        self.mcp_transport = "stdio".to_string();
+        for input in [
+            &self.llm_form_inputs.mcp_name,
+            &self.llm_form_inputs.mcp_description,
+            &self.llm_form_inputs.mcp_target,
+        ] {
+            input.update(cx, |state, cx| state.set_value("", window, cx));
+        }
+    }
+
+    fn open_mcp_editor(&mut self, mcp_id: String, window: &mut Window, cx: &mut Context<Self>) {
+        let server = self
+            .data
+            .mcp_servers
+            .iter()
+            .find(|server| server.mcp_id == mcp_id)
+            .cloned();
+        let Some(server) = server else {
+            self.mcp_write_error = Some("MCP server not found.".to_string());
+            return;
+        };
+        self.mcp_form_open = true;
+        self.mcp_editing = Some(server.mcp_id.clone());
+        self.mcp_write_error = None;
+        self.confirm_mcp_delete = None;
+        self.mcp_transport = server.transport.clone();
+        self.llm_form_inputs.mcp_name.update(cx, |state, cx| {
+            state.set_value(server.name.clone(), window, cx)
+        });
+        self.llm_form_inputs
+            .mcp_description
+            .update(cx, |state, cx| {
+                state.set_value(server.description.clone(), window, cx)
+            });
+        self.llm_form_inputs.mcp_target.update(cx, |state, cx| {
+            state.set_value(server.target.clone(), window, cx)
+        });
+    }
+
+    fn submit_mcp(&mut self, cx: &mut Context<Self>) {
+        self.mcp_write_error = None;
+        if !self.writable {
+            self.mcp_write_error = Some("只读模式，无法写入。".to_string());
+            return;
+        }
+        // `McpServerManager.jsx` refuses a blank name before posting; the create
+        // route has `min_length=1` too (the update route does not, but the form is
+        // the same one, so an edit cannot clear it either).
+        let name = self
+            .llm_form_inputs
+            .mcp_name
+            .read(cx)
+            .value()
+            .trim()
+            .to_string();
+        if name.is_empty() {
+            self.mcp_write_error = Some("名称不能为空。".to_string());
+            return;
+        }
+        let description = self
+            .llm_form_inputs
+            .mcp_description
+            .read(cx)
+            .value()
+            .to_string();
+        let target = self
+            .llm_form_inputs
+            .mcp_target
+            .read(cx)
+            .value()
+            .to_string();
+        let transport = self.mcp_transport.clone();
+        let editing = self.mcp_editing.clone();
+
+        let written = self.store.as_ref().map(|store| match &editing {
+            None => store
+                .create_mcp_server(dao_rs::McpServerInput {
+                    name,
+                    description,
+                    transport,
+                    target,
+                })
+                .map(|_| ()),
+            Some(mcp_id) => store
+                .update_mcp_server(
+                    mcp_id,
+                    dao_rs::McpServerPatch {
+                        name: Some(name),
+                        description: Some(description),
+                        transport: Some(transport),
+                        target: Some(target),
+                    },
+                )
+                .map(|_| ()),
+        });
+        match written {
+            None => {}
+            Some(Err(error)) => self.mcp_write_error = Some(error.detail()),
+            Some(Ok(())) => {
+                self.mcp_form_open = false;
+                self.mcp_editing = None;
+                if let Err(error) = self.reload_mcp() {
+                    self.mcp_write_error = Some(error);
+                }
+            }
+        }
+    }
+
+    fn click_delete_mcp(&mut self, mcp_id: String) {
+        self.mcp_write_error = None;
+        if self.confirm_mcp_delete.as_deref() != Some(mcp_id.as_str()) {
+            self.confirm_mcp_delete = Some(mcp_id);
+            return;
+        }
+        let result = self
+            .store
+            .as_ref()
+            .map(|store| store.delete_mcp_server(&mcp_id));
+        self.confirm_mcp_delete = None;
+        match result {
+            None => {}
+            Some(Err(error)) => self.mcp_write_error = Some(error.detail()),
+            Some(Ok(())) => {
+                if self.mcp_editing.as_deref() == Some(mcp_id.as_str()) {
+                    self.mcp_form_open = false;
+                    self.mcp_editing = None;
+                }
+                if let Err(error) = self.reload_mcp() {
+                    self.mcp_write_error = Some(error);
+                }
+            }
+        }
+    }
+
+    fn settings_table(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let data = &self.data;
+        let body = match self.page {
+            // The source makes the workspace row the entry point to its console
+            // (`WorkspaceManager.jsx` → `onOpenTasks`), so this row clicks through
+            // instead of only reporting numbers.
+            Page::Workspaces => {
+                let mut body = v_flex();
+                if data.workspaces.is_empty() {
+                    body = body.child(empty_note(theme, "没有记录"));
+                }
+                for workspace in &data.workspaces {
+                    let workspace_id = workspace.workspace_id.clone();
+                    let target = weak.clone();
+                    body = body.child(
+                        table_row(
+                            theme,
+                            vec![
+                                workspace.name.clone(),
+                                workspace.root_path.clone(),
+                                workspace.session_count.to_string(),
+                            ],
+                        )
+                        .id(SharedString::from(format!("workspace-{workspace_id}")))
+                        .cursor_pointer()
+                        .on_click(move |_, _, app| {
+                            let workspace_id = workspace_id.clone();
+                            let _ = target.update(app, |this, cx| {
+                                this.open_workspace(workspace_id);
+                                cx.notify();
+                            });
+                        }),
+                    );
+                }
+                table_frame(theme)
+                    .child(table_header(theme, &["名称", "根目录", "会话数"]))
+                    .child(body)
+                    .into_any_element()
+            }
+            // The dispatcher sends only these four pages here, so anything else is a
+            // dispatch mistake. Failing loudly beats rendering a blank table that
+            // looks like "no rows".
+            _ => unreachable!("settings_table does not serve this page"),
+        };
+        // A long list can outgrow the window; scrolling the table as one unit keeps
+        // the header attached to the rows instead of letting it float away.
+        v_flex()
+            .id("settings-scroll")
+            .flex_1()
+            .gap_0()
+            .overflow_y_scroll()
+            .child(body)
+            .into_any_element()
+    }
+}
+
+/// The rounded border around a table. Split out so a page can put clickable rows
+/// between the same header and frame (`Page::Workspaces`).
+fn table_frame(theme: &Theme) -> Div {
+    v_flex()
+        .flex_shrink_0()
+        .rounded_lg()
+        .border_1()
+        .border_color(theme.border)
+}
+
+fn table_header(theme: &Theme, headers: &[&'static str]) -> AnyElement {
+    let mut head = h_flex()
+        .flex_shrink_0()
+        .px_4()
+        .py_2()
+        .border_b_1()
+        .border_color(theme.border);
+    for (index, header) in headers.iter().enumerate() {
+        let cell = div()
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            .child(*header);
+        let cell = if index == 0 { cell.w(px(200.)) } else { cell.flex_1() };
+        head = head.child(cell);
+    }
+    head.into_any_element()
+}
+
+fn table_row(theme: &Theme, cells: Vec<String>) -> Div {
+    let mut line = h_flex()
+        .px_4()
+        .py_2()
+        .border_b_1()
+        .border_color(theme.border);
+    for (index, cell) in cells.into_iter().enumerate() {
+        let element = div()
+            .text_sm()
+            .whitespace_nowrap()
+            .text_ellipsis()
+            .child(cell);
+        let element = if index == 0 { element.w(px(200.)) } else { element.flex_1() };
+        line = line.child(element);
+    }
+    line
+}
+
+/// `CATEGORY_ORDER` and `CATEGORY_LABEL_KEYS` from
+/// `components/admin/toolMeta.js`, then any category the catalog grew without
+/// telling this list — shown by its raw name, which is what the admin does too.
+fn tool_categories() -> Vec<(&'static str, &'static str)> {
+    const KNOWN: [(&str, &str); 8] = [
+        ("file", "文件读写"),
+        ("network", "网络访问"),
+        ("shell", "命令与进程"),
+        ("computer", "桌面操作"),
+        ("compute", "计算与代码"),
+        ("interaction", "用户交互"),
+        ("task", "任务管理"),
+        ("other", "其他"),
+    ];
+    let mut out = KNOWN.to_vec();
+    for tool in &dao_rs::TOOLS {
+        if out.iter().any(|(category, _)| *category == tool.category) {
+            continue;
+        }
+        out.push((tool.category, tool.category));
+    }
+    out
+}
+
+/// Column widths shared by the tool header and its rows, so the two cannot drift
+/// apart: the name column carries a second line of description, hence its width.
+const TOOL_NAME_WIDTH: f32 = 420.;
+const TOOL_PERMISSION_WIDTH: f32 = 200.;
+const TOOL_PARAMS_WIDTH: f32 = 80.;
+
+fn tool_header(theme: &Theme) -> AnyElement {
+    let mut head = h_flex()
+        .flex_shrink_0()
+        .px_4()
+        .py_2()
+        .border_b_1()
+        .border_color(theme.border);
+    for (label, width) in [
+        ("工具", TOOL_NAME_WIDTH),
+        ("权限门禁", TOOL_PERMISSION_WIDTH),
+        ("参数数", TOOL_PARAMS_WIDTH),
+    ] {
+        head = head.child(
+            div()
+                .w(px(width))
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(label),
+        );
+    }
+    head.child(
+        div()
+            .flex_1()
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            .child("使用智能体"),
+    )
+    .into_any_element()
+}
+
+/// One tool: name over its truncated description, the gate, the arity, and who
+/// may call it.
+fn tool_row(theme: &Theme, tool: &ToolSpec, agents: String) -> Div {
+    h_flex()
+        .px_4()
+        .py_2()
+        .border_b_1()
+        .border_color(theme.border)
+        .child(
+            v_flex()
+                .w(px(TOOL_NAME_WIDTH))
+                .gap_1()
+                .child(div().text_sm().child(tool.name))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(shorten(tool.description, 140)),
+                ),
+        )
+        .child(
+            div()
+                .w(px(TOOL_PERMISSION_WIDTH))
+                .text_xs()
+                // Only gates that ask for confirmation are coloured: a column where
+                // every row is highlighted highlights nothing.
+                .text_color(if tool.permission == "none" {
+                    theme.muted_foreground
+                } else {
+                    theme.accent
+                })
+                .child(permission_label(tool.permission)),
+        )
+        .child(
+            div()
+                .w(px(TOOL_PARAMS_WIDTH))
+                .text_sm()
+                .child(tool.parameter_count.to_string()),
+        )
+        .child(
+            div()
+                .flex_1()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .child(agents),
+        )
+}
+
+/// `PERMISSION_LABEL_KEYS` from `toolMeta.js`; `none` is the fallback, matching
+/// the store's `PERMISSION_NONE` default.
+fn permission_label(permission: &str) -> &'static str {
+    match permission {
+        "read" => "敏感读取需确认",
+        "write" => "写入需确认",
+        "exec" => "命令执行需确认",
+        "computer" => "桌面操作需确认",
+        "vault" => "携带保险柜密钥的请求需确认",
+        _ => "无需确认",
+    }
+}
+
+/// The window the app opens with, and the frame the layout budget is checked
+/// against. Named because two places compute with it: `main` opens the window, and
+/// the `layout_budget` test asks whether a page's fixed columns still fit inside it.
+const WINDOW_SIZE: (f32, f32) = (1280., 800.);
+
+/// `SidebarCollapsible::None`, so the sidebar is always at its default 255 px
+/// (`gpui-component/src/sidebar/mod.rs::DEFAULT_WIDTH`, private to that crate).
+/// Test-only: the sidebar has no public width setter, so this is a number read out
+/// of the component, not a knob the app turns.
+#[cfg(test)]
+const SIDEBAR_WIDTH: f32 = 255.;
+
+/// `p_6` on the page body. Both sides, hence two of them in the budget.
+const PAGE_PADDING: f32 = 24.;
+
+/// The task console's two fixed panes; the log pane takes the rest.
+const SESSION_PANE_WIDTH: f32 = 240.;
+const TASK_PANE_WIDTH: f32 = 320.;
+
+/// Column widths for the memory table, shared by header and rows: the note name is
+/// the longest stable field, `description` absorbs the rest because it is prose.
+const MEMORY_NAME_WIDTH: f32 = 320.;
+const MEMORY_TYPE_WIDTH: f32 = 96.;
+const MEMORY_UPDATED_WIDTH: f32 = 170.;
+/// The action column exists only in write mode; the budget test includes it anyway,
+/// because a table has to fit in the mode where it is widest.
+const MEMORY_ACTIONS_WIDTH: f32 = 120.;
+/// The tick column, also write mode only: one 16 px box and the gap before the name.
+const MEMORY_SELECT_WIDTH: f32 = 36.;
+
+/// The whitelist row: the target is elastic, the timestamp is a fixed column so a
+/// long code snippet does not push it around, and the remove button is the same width
+/// as the memories page's single-action column (the label becomes 确认移除 when armed).
+const PERMISSION_TIME_WIDTH: f32 = 190.;
+const PERMISSION_ACTION_WIDTH: f32 = 96.;
+
+/// The skills table: the display name is what a person scans for, the folder name is
+/// the id and the only stable thing when two roots disagree about a display name, and
+/// the description takes whatever is left.
+const SKILL_NAME_WIDTH: f32 = 260.;
+const SKILL_DIR_WIDTH: f32 = 240.;
+/// The remove column, only in write mode. One button, so the whitelist's width —
+/// the memories page's column carries two and is wider.
+const SKILL_ACTION_WIDTH: f32 = 96.;
+
+/// The agents table: the name column carries the built-in badge, the two allow lists
+/// share what is left, the MCP count is a number, and 操作 only exists in write mode.
+const AGENT_NAME_WIDTH: f32 = 200.;
+const AGENT_MCP_WIDTH: f32 = 60.;
+const AGENT_ACTIONS_WIDTH: f32 = 120.;
+
+/// 提供商表的列宽：名称是稳定字段，Base URL 是弹性列（长得像 URL，允许被压缩），
+/// RPM 与模型数是两位数，操作列只在写模式出现。
+const PROVIDER_NAME_WIDTH: f32 = 200.;
+const PROVIDER_PROTOCOL_WIDTH: f32 = 120.;
+const PROVIDER_RPM_WIDTH: f32 = 80.;
+const PROVIDER_MODELS_WIDTH: f32 = 70.;
+const PROVIDER_ACTIONS_WIDTH: f32 = 120.;
+
+/// 模型表：名称 + 弹性提供商列 + 三个是/否徽标 + `in/out` 上下文列。
+const MODEL_NAME_WIDTH: f32 = 200.;
+const MODEL_FLAG_WIDTH: f32 = 80.;
+const MODEL_THINKING_WIDTH: f32 = 70.;
+const MODEL_CONTEXT_WIDTH: f32 = 130.;
+const MODEL_ACTIONS_WIDTH: f32 = 120.;
+
+/// MCP 表：名称与 transport 是固定列，target 与描述共享剩下的宽度。
+const MCP_NAME_WIDTH: f32 = 200.;
+const MCP_TRANSPORT_WIDTH: f32 = 90.;
+const MCP_ACTIONS_WIDTH: f32 = 120.;
+
+/// The 编辑 / 两击 移除 pair every editable row carries in write mode.
+///
+/// The ids carry the page's `prefix` so three pages can use the same helper without
+/// colliding, and the two handlers are the page's own — they need its `WeakEntity`
+/// and the row's id.
+fn row_actions(
+    theme: &Theme,
+    prefix: &'static str,
+    row_id: &str,
+    armed: bool,
+    width: f32,
+    on_edit: impl Fn(&mut Window, &mut App) + 'static,
+    on_delete: impl Fn(&mut Window, &mut App) + 'static,
+) -> AnyElement {
+    h_flex()
+        .w(px(width))
+        .flex_shrink_0()
+        .gap_2()
+        .items_center()
+        .justify_end()
+        .child(
+            div()
+                .id(SharedString::from(format!("edit-{prefix}-{row_id}")))
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .border_1()
+                .border_color(theme.border)
+                .text_xs()
+                .cursor_pointer()
+                .child("编辑")
+                .on_click(move |_, window, app| on_edit(window, app)),
+        )
+        .child(
+            div()
+                .id(SharedString::from(format!("delete-{prefix}-{row_id}")))
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .border_1()
+                .border_color(if armed { theme.danger } else { theme.border })
+                .text_xs()
+                .text_color(if armed {
+                    theme.danger
+                } else {
+                    theme.muted_foreground
+                })
+                .cursor_pointer()
+                .child(if armed { "确认删除" } else { "移除" })
+                .on_click(move |_, window, app| on_delete(window, app)),
+        )
+        .into_any_element()
+}
+
+/// A 是/否 cell: fixed width, secondary colour, so three flags line up in a column.
+fn flag_cell(theme: &Theme, width: f32, value: bool) -> AnyElement {
+    div()
+        .w(px(width))
+        .flex_shrink_0()
+        .text_xs()
+        .text_color(if value {
+            theme.foreground
+        } else {
+            theme.muted_foreground
+        })
+        .child(yes_no(value))
+        .into_any_element()
+}
+
+fn provider_header(theme: &Theme, writable: bool) -> Div {
+    let caption = |text: &'static str| {
+        div()
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            .child(text)
+    };
+    let mut head = h_flex()
+        .flex_shrink_0()
+        .px_4()
+        .py_2()
+        .border_b_1()
+        .border_color(theme.border)
+        .child(div().w(px(PROVIDER_NAME_WIDTH)).child(caption("名称")))
+        .child(div().w(px(PROVIDER_PROTOCOL_WIDTH)).child(caption("协议")))
+        .child(div().flex_1().child(caption("Base URL")))
+        .child(div().w(px(PROVIDER_RPM_WIDTH)).child(caption("RPM")))
+        .child(
+            div()
+                .w(px(PROVIDER_MODELS_WIDTH))
+                .child(caption("模型数")),
+        );
+    if writable {
+        head = head.child(div().w(px(PROVIDER_ACTIONS_WIDTH)).child(caption("操作")));
+    }
+    head
+}
+
+fn model_header(theme: &Theme, writable: bool) -> Div {
+    let caption = |text: &'static str| {
+        div()
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            .child(text)
+    };
+    let mut head = h_flex()
+        .flex_shrink_0()
+        .px_4()
+        .py_2()
+        .border_b_1()
+        .border_color(theme.border)
+        .child(div().w(px(MODEL_NAME_WIDTH)).child(caption("名称")))
+        .child(div().flex_1().child(caption("提供商")))
+        .child(div().w(px(MODEL_FLAG_WIDTH)).child(caption("工具调用")))
+        .child(div().w(px(MODEL_FLAG_WIDTH)).child(caption("图片输入")))
+        .child(div().w(px(MODEL_THINKING_WIDTH)).child(caption("思考")))
+        .child(div().w(px(MODEL_CONTEXT_WIDTH)).child(caption("上下文")));
+    if writable {
+        head = head.child(div().w(px(MODEL_ACTIONS_WIDTH)).child(caption("操作")));
+    }
+    head
+}
+
+fn mcp_header(theme: &Theme, writable: bool) -> Div {
+    let caption = |text: &'static str| {
+        div()
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            .child(text)
+    };
+    let mut head = h_flex()
+        .flex_shrink_0()
+        .px_4()
+        .py_2()
+        .border_b_1()
+        .border_color(theme.border)
+        .child(div().w(px(MCP_NAME_WIDTH)).child(caption("名称")))
+        .child(div().w(px(MCP_TRANSPORT_WIDTH)).child(caption("Transport")))
+        .child(div().flex_1().child(caption("Target")))
+        .child(div().flex_1().child(caption("描述")));
+    if writable {
+        head = head.child(div().w(px(MCP_ACTIONS_WIDTH)).child(caption("操作")));
+    }
+    head
+}
+
+/// Tick or untick one row in a list of ids.
+///
+/// Two pages share it. In the agent editor it is `toggleMcp` from `AgentManager.jsx`,
+/// which filters *every* match on deselect, so a column that stored one server twice
+/// loses both copies at once. On the memory table the same rule is what keeps the
+/// toolbar's count equal to the number of boxes drawn.
+fn toggle_selection_id(selection: &mut Vec<String>, id: String) {
+    if selection.iter().any(|item| *item == id) {
+        selection.retain(|item| *item != id);
+    } else {
+        selection.push(id);
+    }
+}
+
+/// The header box on the memory table: tick every row the filter shows, or — when
+/// they are all ticked — untick exactly those.
+///
+/// Rows the filter hides are left alone in both directions. That is the reading that
+/// cannot lose work: ticking after a search must not add the invisible rows, and
+/// unticking after a search must not clear them either.
+fn select_every_visible(selection: &mut Vec<String>, visible_ids: &[String]) {
+    let all_ticked = !visible_ids.is_empty()
+        && visible_ids
+            .iter()
+            .all(|id| selection.iter().any(|item| item == id));
+    if all_ticked {
+        selection.retain(|id| !visible_ids.contains(id));
+    } else {
+        for id in visible_ids {
+            if !selection.iter().any(|item| item == id) {
+                selection.push(id.clone());
+            }
+        }
+    }
+}
+
+/// What the toolbar says after a bulk delete. The store ignores ids that are already
+/// gone, so the two numbers can differ and both are worth printing: "3" alone would
+/// leave the operator unsure whether the other two are still there.
+fn batch_delete_notice(deleted: usize, requested: usize) -> String {
+    if deleted >= requested {
+        format!("已删除 {deleted} 条。")
+    } else {
+        format!("已删除 {deleted} 条；其余 {} 条已不存在。", requested - deleted)
+    }
+}
+
+fn agent_header(theme: &Theme, writable: bool) -> Div {
+    let caption = |text: &'static str| {
+        div()
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            .child(text)
+    };
+    let mut head = h_flex()
+        .flex_shrink_0()
+        .px_4()
+        .py_2()
+        .border_b_1()
+        .border_color(theme.border)
+        .child(div().w(px(AGENT_NAME_WIDTH)).child(caption("名称")))
+        .child(div().flex_1().child(caption("工具")))
+        .child(div().flex_1().child(caption("技能")))
+        .child(div().w(px(AGENT_MCP_WIDTH)).child(caption("MCP")));
+    if writable {
+        head = head.child(div().w(px(AGENT_ACTIONS_WIDTH)).child(caption("操作")));
+    }
+    head
+}
+
+fn skill_header(theme: &Theme) -> Div {
+    h_flex()
+        .flex_shrink_0()
+        .px_4()
+        .py_2()
+        .border_b_1()
+        .border_color(theme.border)
+        .child(
+            div()
+                .w(px(SKILL_NAME_WIDTH))
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child("名称"),
+        )
+        .child(
+            div()
+                .flex_1()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child("说明"),
+        )
+        .child(
+            div()
+                .w(px(SKILL_DIR_WIDTH))
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child("文件夹名"),
+        )
+}
+
+/// One skill. The action is passed in rather than built here: a read-only window
+/// gives nothing, and the write table gives the two-step remove.
+fn skill_row(theme: &Theme, skill: &Skill, action: Option<AnyElement>) -> Div {
+    let mut row = h_flex()
+        .px_4()
+        .py_2()
+        .border_b_1()
+        .border_color(theme.border)
+        .child(
+            div()
+                .w(px(SKILL_NAME_WIDTH))
+                .text_sm()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .child(skill.display_name.clone()),
+        )
+        .child(
+            div()
+                .flex_1()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .child(dash_if_empty(&skill.description)),
+        )
+        .child(
+            div()
+                .w(px(SKILL_DIR_WIDTH))
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .child(skill.name.clone()),
+        );
+    if let Some(action) = action {
+        row = row.child(div().w(px(SKILL_ACTION_WIDTH)).flex_shrink_0().child(action));
+    }
+    row
+}
+
+/// `_skills_root_source`'s three answers, as the page spells them.
+fn skill_root_source_label(source: &str) -> &'static str {
+    match source {
+        "database" => "数据库 skills_roots 行",
+        "env" => "SKILLS_ROOT 环境变量",
+        _ => "内置 skills 目录",
+    }
+}
+
+/// One remembered approval: the target as the dialog showed it, the kind the gate
+/// recorded, and when. The target can be a snippet of code, so it is drawn line by
+/// line instead of being run through `whitespace_nowrap` — a rule the user cannot
+/// read is a rule they cannot judge.
+///
+/// The action is passed in rather than built here: the row draws what it is given,
+/// and a read-only window simply gives nothing.
+fn permission_rule_row(
+    theme: &Theme,
+    rule: &PermissionRule,
+    action: Option<AnyElement>,
+) -> Div {
+    let mut target = v_flex().flex_1().gap_1();
+    for line in rule.target.split('\n') {
+        target = target.child(div().text_sm().child(if line.is_empty() {
+            " ".to_string()
+        } else {
+            line.to_string()
+        }));
+    }
+
+    let mut line = h_flex()
+        .gap_3()
+        .items_start()
+        .px_4()
+        .py_2()
+        .border_b_1()
+        .border_color(theme.border)
+        .child(target);
+    if !rule.kind.is_empty() {
+        line = line.child(status_badge(&rule.kind, theme.muted_foreground).into_any_element());
+    }
+    line = line.child(
+        div()
+            .w(px(PERMISSION_TIME_WIDTH))
+            .flex_shrink_0()
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            // Stored as UTC and shown unshifted, like the schedule timestamps; the
+            // source page does not show this field at all.
+            .child(format!("{} (UTC)", stamp_of(&rule.created_at))),
+    );
+    if let Some(action) = action {
+        line = line.child(action);
+    }
+    line
+}
+
+/// One deny rule: the tool matcher, the argument conditions that must all hold,
+/// and the reason the model is told. `specLabel` in `DenyListManager.jsx` draws a
+/// regex between slashes, which is also the only way to tell `/…/` from a fixed
+/// value that happens to look like one.
+fn deny_rule_card(theme: &Theme, rule: &DenyRule, action: Option<AnyElement>) -> Div {
+    let title = h_flex()
+        .flex_wrap()
+        .gap_2()
+        .items_center()
+        .child(status_badge(&rule.id, theme.muted_foreground).into_any_element())
+        .child(spec_chip(theme, &rule.tool))
+        .child(div().text_sm().text_color(theme.accent).child(rule.tool.label()));
+
+    let mut head = h_flex()
+        .items_start()
+        .justify_between()
+        .gap_2()
+        .child(title);
+    if let Some(action) = action {
+        head = head.child(action);
+    }
+
+    let mut card = v_flex()
+        .gap_2()
+        .p_4()
+        .rounded_lg()
+        .border_1()
+        .border_color(theme.border)
+        .child(head);
+
+    if rule.args.is_empty() {
+        card = card.child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child("该工具的所有调用都会被拒绝"),
+        );
+    } else {
+        let mut args = v_flex().gap_1();
+        for arg in &rule.args {
+            args = args.child(
+                h_flex()
+                    .gap_2()
+                    .items_center()
+                    .child(div().text_sm().child(format!("{} =", arg.field)))
+                    .child(spec_chip(theme, &arg.spec))
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(theme.accent)
+                            .child(arg.spec.label()),
+                    ),
+            );
+        }
+        card = card.child(args);
+    }
+
+    if !rule.reason.is_empty() {
+        card = card.child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(rule.reason.clone()),
+        );
+    }
+    card
+}
+
+fn spec_chip(theme: &Theme, spec: &policy_rs::deny::MatchSpec) -> AnyElement {
+    status_badge(
+        if spec.is_regex() { "正则" } else { "精确" },
+        theme.muted_foreground,
+    )
+    .into_any_element()
+}
+
+/// The four kind chips, written straight into the shell's `memory_kind`.
+///
+/// A `String` and not an enum: the set is the tool's vocabulary and a fifth kind would
+/// be a prompt change, not a migration — so the row draws whatever `MEMORY_TYPES` says
+/// and the route validates it again.
+fn memory_kind_row(theme: &Theme, current: &str, weak: WeakEntity<Shell>) -> AnyElement {
+    let mut chips = h_flex().flex_wrap().gap_1();
+    for kind in dao_rs::MEMORY_TYPES {
+        let target = weak.clone();
+        let active = current == kind;
+        chips = chips.child(
+            div()
+                .id(SharedString::from(format!("memory-kind-{kind}")))
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .border_1()
+                .border_color(if active { theme.accent } else { theme.border })
+                .text_color(if active {
+                    theme.accent
+                } else {
+                    theme.muted_foreground
+                })
+                .text_xs()
+                .cursor_pointer()
+                .child(memory_type_label(kind))
+                .on_click(move |_, _, app| {
+                    let _ = target.update(app, |this, cx| {
+                        this.memory_kind = kind.to_string();
+                        cx.notify();
+                    });
+                }),
+        );
+    }
+    v_flex()
+        .gap_1()
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child("类型"),
+        )
+        .child(chips)
+        .into_any_element()
+}
+
+fn memory_header(
+    theme: &Theme,
+    writable: bool,
+    visible_ids: Vec<String>,
+    all_ticked: bool,
+    weak: WeakEntity<Shell>,
+) -> AnyElement {
+    let mut header = h_flex()
+        .flex_shrink_0()
+        .px_4()
+        .py_2()
+        .border_b_1()
+        .border_color(theme.border);
+    // The header's box is the bulk "select everything this filter shows" control. It
+    // acts on the visible ids only — the ticks outside the filter are neither added nor
+    // removed by it, which is the one reading that cannot destroy a hidden selection.
+    if writable {
+        let target = weak;
+        header = header.child(
+            div().w(px(MEMORY_SELECT_WIDTH)).flex_shrink_0().child(
+                Checkbox::new("pick-all-memories")
+                    .checked(all_ticked)
+                    .on_click(move |_, _, app| {
+                        let visible_ids = visible_ids.clone();
+                        let _ = target.update(app, |this, cx| {
+                            this.toggle_memory_selected_all(&visible_ids);
+                            cx.notify();
+                        });
+                    }),
+            ),
+        );
+    }
+    let mut header = header
+        .child(
+            div()
+                .w(px(MEMORY_NAME_WIDTH))
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child("名称"),
+        )
+        .child(
+            div()
+                .w(px(MEMORY_TYPE_WIDTH))
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child("类型"),
+        )
+        .child(
+            div()
+                .flex_1()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child("描述"),
+        )
+        .child(
+            div()
+                .w(px(MEMORY_UPDATED_WIDTH))
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                // The stored value is UTC and is shown unshifted; the web page runs it
+                // through `toLocaleString`. Labelling the unit is what stops the two
+                // from looking like they disagree by eight hours.
+                .child("更新时间 (UTC)"),
+        );
+    // Only in write mode: a column of buttons that all refuse would be worse than no
+    // column, and the rows below draw their actions under the same condition.
+    if writable {
+        header = header.child(
+            div()
+                .w(px(MEMORY_ACTIONS_WIDTH))
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child("操作"),
+        );
+    }
+    header.into_any_element()
+}
+
+/// Column widths for the run history, shared by its header and rows.
+const SCHEDULE_TIME_WIDTH: f32 = 190.;
+const SCHEDULE_TRIGGER_WIDTH: f32 = 90.;
+const SCHEDULE_STATE_WIDTH: f32 = 120.;
+
+/// How deep the history goes. The source's `RUNS_LIMIT`, and the route's default:
+/// enough for a week of an hourly schedule, small enough that the page never waits
+/// on a year of rows.
+const SCHEDULE_RUN_LIMIT: i64 = 50;
+
+fn runs_table(theme: &Theme, body: Div) -> AnyElement {
+    let mut head = h_flex()
+        .flex_shrink_0()
+        .px_4()
+        .py_2()
+        .border_b_1()
+        .border_color(theme.border);
+    for (label, width) in [
+        ("开始时间", SCHEDULE_TIME_WIDTH),
+        ("触发方式", SCHEDULE_TRIGGER_WIDTH),
+        ("状态", SCHEDULE_STATE_WIDTH),
+    ] {
+        head = head.child(
+            div()
+                .w(px(width))
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(label),
+        );
+    }
+    head = head.child(
+        div()
+            .flex_1()
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            .child("任务"),
+    );
+    table_frame(theme).child(head).child(body).into_any_element()
+}
+
+/// One schedule: name, expression, its three badges, the prompt, and the four
+/// facts an operator checks first.
+fn schedule_card(
+    theme: &Theme,
+    schedule: &Schedule,
+    running: bool,
+    latest: Option<&ScheduleRun>,
+    blocker: Option<&str>,
+    selected: bool,
+) -> Div {
+    let mut head = h_flex()
+        .flex_wrap()
+        .gap_2()
+        .items_center()
+        .child(div().text_sm().child(schedule_name(schedule)))
+        .child(
+            div()
+                .px_1()
+                .rounded_sm()
+                .border_1()
+                .border_color(theme.border)
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(schedule.cron.clone()),
+        )
+        .child(status_badge(
+            if schedule.enabled { "已启用" } else { "已暂停" },
+            if schedule.enabled {
+                theme.success
+            } else {
+                theme.muted_foreground
+            },
+        ));
+    if running {
+        head = head.child(status_badge("运行中", theme.accent));
+    }
+    if !schedule.recurring {
+        head = head.child(status_badge("仅一次", theme.muted_foreground));
+    }
+
+    // "Only shown when pinned": following the global mode is the normal case and
+    // would be noise on every card.
+    let mut meta = h_flex().flex_wrap().gap_4();
+    meta = meta
+        .child(fact(theme, "下次运行", next_run_label(schedule)))
+        .child(fact(
+            theme,
+            "上次运行",
+            match &schedule.last_run_at {
+                Some(stamp) => format!("{} (UTC)", stamp_of(stamp)),
+                None => "从未".to_string(),
+            },
+        ));
+    if !schedule.permission_mode.is_empty() {
+        meta = meta.child(fact(
+            theme,
+            "确认方式",
+            permission_mode_label(&schedule.permission_mode),
+        ));
+    }
+    if let Some(run) = latest {
+        let (status, _) = run_state_for(theme, &run.status, run.task_status.as_deref());
+        meta = meta.child(fact(theme, "最近一次", status.to_string()));
+    }
+
+    v_flex()
+        .gap_2()
+        .p_4()
+        .rounded_lg()
+        .border_1()
+        .border_color(if selected { theme.accent } else { theme.border })
+        .child(head)
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(schedule.prompt.clone()),
+        )
+        .children(blocker.map(|error| {
+            // The sentence `launch_task` would write into a `failed` run row, said
+            // before the clock says it: at 09:00 nobody is watching the history.
+            div()
+                .text_xs()
+                .text_color(theme.danger)
+                .child(format!("启动会失败：{error}"))
+        }))
+        .child(meta)
+}
+
+/// `schedule.name || scheduleUnnamed`.
+fn schedule_name(schedule: &Schedule) -> String {
+    if schedule.name.is_empty() {
+        "未命名任务".to_string()
+    } else {
+        schedule.name.clone()
+    }
+}
+
+fn schedule_name_of(run: &ScheduleRun) -> String {
+    if run.schedule_name.is_empty() {
+        "未命名任务".to_string()
+    } else {
+        run.schedule_name.clone()
+    }
+}
+
+/// When the scheduler will fire this next, in local time.
+///
+/// A paused schedule has no next run, and an expression that never matches
+/// (`0 9 31 2 *`) answers "never" — both are real states the page has to tell
+/// apart, and `_next_run_at` returns `None` for the first while the second comes
+/// back as no match.
+fn next_run_label(schedule: &Schedule) -> String {
+    if !schedule.enabled {
+        return "已暂停".to_string();
+    }
+    let now = Local::now().naive_local();
+    match cron_rs::next_fire_after(&schedule.cron, &now) {
+        Ok(Some(fire)) => fire.format("%Y-%m-%d %H:%M:%S").to_string(),
+        // Only a hand-edited row can fail to parse; the card must still render.
+        Ok(None) => "从未".to_string(),
+        Err(_) => "表达式无效".to_string(),
+    }
+}
+
+/// A pill: the page's badges are all the same shape with different meanings, and
+/// the colour is what carries the meaning.
+fn status_badge(text: &str, color: gpui_kit::Hsla) -> impl IntoElement {
+    div()
+        .px_2()
+        .py(px(1.))
+        .rounded_full()
+        .border_1()
+        .border_color(color)
+        .text_xs()
+        .text_color(color)
+        .child(text.to_string())
+}
+
+/// `TASK_STATUS_TEXT_KEYS` from `i18n.js`, `zh-CN` values.
+fn task_status_label(status: &str) -> &'static str {
+    match normalize_status(status).as_str() {
+        "running" => "进行中",
+        "waiting" => "等待你的输入",
+        "pending" => "等待中",
+        "in_progress" | "processing" => "处理中",
+        "started" => "已启动",
+        "success" => "成功",
+        "failed" => "失败",
+        "stopped" => "已停止",
+        "reverted" => "已撤销",
+        "degraded" => "降级",
+        _ => "未知",
+    }
+}
+
+/// `getTaskStatusClass`: the state a colour is chosen for, not a second label.
+fn task_status_color(theme: &Theme, status: &str) -> gpui_kit::Hsla {
+    match normalize_status(status).as_str() {
+        "running" | "waiting" | "pending" | "in_progress" | "processing" | "started" => theme.accent,
+        "success" => theme.success,
+        "failed" | "degraded" => theme.danger,
+        _ => theme.muted_foreground,
+    }
+}
+
+/// `normalizeTaskStatus`: lower case, trimmed, spaces to underscores.
+fn normalize_status(status: &str) -> String {
+    status.trim().to_ascii_lowercase().replace(' ', "_")
+}
+
+fn trigger_label(trigger: &str) -> &'static str {
+    match trigger {
+        "manual" => "手动触发",
+        // `TRIGGER_LABEL_KEYS[trigger] || "scheduleTriggerCron"` — an unknown value
+        // is shown as a timed fire rather than as a blank.
+        _ => "定时触发",
+    }
+}
+
+/// `runState` from `ScheduleRunsPanel.jsx`: the launch outcome, except when a task
+/// exists — then the task's own status is the answer.
+fn run_state(theme: &Theme, run: &ScheduleRun) -> (&'static str, gpui_kit::Hsla) {
+    run_state_for(theme, &run.status, run.task_status.as_deref())
+}
+
+fn run_state_for(
+    theme: &Theme,
+    status: &str,
+    task_status: Option<&str>,
+) -> (&'static str, gpui_kit::Hsla) {
+    if status == "failed" {
+        return ("启动失败", theme.danger);
+    }
+    if status == "skipped" {
+        return ("已跳过", theme.muted_foreground);
+    }
+    match task_status {
+        Some(task_status) => (
+            task_status_label(task_status),
+            task_status_color(theme, task_status),
+        ),
+        // A `started` run whose task is gone: the task was deleted, and its fate is
+        // no longer recorded anywhere. The source prints `statusUnknown`.
+        None => ("未知", theme.accent),
+    }
+}
+
+/// One panel of the config page: title, the source the value came from, the values
+/// themselves, the `settings` key behind them, and the sentence the source page puts
+/// under the form.
+///
+/// The key is on the card because the panels differ only in which row they read:
+/// without it, "why does this say 10,000" has no answer from the screen alone.
+fn config_card(
+    theme: &Theme,
+    title: &'static str,
+    source: &str,
+    facts: &[(&'static str, String)],
+    key: &'static str,
+    hint: &'static str,
+    editor: Option<AnyElement>,
+) -> AnyElement {
+    let mut rows = h_flex().flex_wrap().gap_6();
+    for (label, value) in facts {
+        rows = rows.child(fact(theme, label, value.clone()));
+    }
+    let mut card = v_flex()
+        .flex_shrink_0()
+        .gap_2()
+        .p_4()
+        .rounded_lg()
+        .border_1()
+        .border_color(theme.border)
+        .child(
+            h_flex()
+                .items_center()
+                .justify_between()
+                .child(div().text_base().child(title))
+                .child(source_badge(theme, source)),
+        )
+        .child(rows);
+    // Between the facts and the prose: the form is the card's action, and the
+    // sentence below it explains what the setting does rather than how to save it.
+    if let Some(editor) = editor {
+        card = card.child(editor);
+    }
+    card.child(
+        div()
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            .child(hint),
+    )
+    .child(
+        div()
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            .child(key),
+    )
+    .into_any_element()
+}
+
+/// One network backend, shown the way the source's form shows it — except the key.
+///
+/// The source renders the key in a password input. A desktop window has no password
+/// input here, and a screenshot would show the secret in full, so the panel says
+/// whether one is set and how long it is instead (ADR-025). The other four facts are
+/// exactly the three fields the form edits, plus the list the dropdown offers: that
+/// list is also the loader's allow-list, so a reader can see which ids survive.
+fn web_backend_panel(
+    theme: &Theme,
+    id: &'static str,
+    title: &'static str,
+    backend: &WebBackendConfig,
+    providers: &[dao_rs::ProviderSpec],
+    key_line: &'static str,
+    hint: &'static str,
+) -> AnyElement {
+    let spec = dao_rs::provider_spec(providers, &backend.provider);
+    let provider_label = spec
+        .map(|spec| spec.label.to_string())
+        .unwrap_or_else(|| backend.provider.clone());
+    // The override, or what the backend would use anyway. The local fetcher has no
+    // endpoint of its own, so "not overridden" there means "the built-in request".
+    let endpoint = if !backend.base_url.is_empty() {
+        backend.base_url.clone()
+    } else {
+        match spec.map(|spec| spec.endpoint) {
+            Some("") => "（内置实现，无端点）".to_string(),
+            Some(endpoint) => format!("未覆盖（{endpoint}）"),
+            None => "未覆盖".to_string(),
+        }
+    };
+    let offered: Vec<&str> = providers.iter().map(|spec| spec.name).collect();
+    let needs_key = spec.is_some_and(|spec| spec.needs_key);
+    let (note, note_color) = match (needs_key, backend.api_key.is_empty()) {
+        (true, true) => (
+            "该后端需要 API 密钥：未配置前每次调用都会失败。",
+            theme.danger,
+        ),
+        (true, false) => ("该后端需要 API 密钥，已配置。", theme.muted_foreground),
+        (false, _) => ("该后端无需密钥。", theme.muted_foreground),
+    };
+
+    let mut facts = h_flex().flex_wrap().gap_6();
+    for (label, value) in [
+        ("后端", provider_label),
+        ("后端 ID", backend.provider.clone()),
+        ("API 密钥", masked_key(&backend.api_key)),
+        ("端点", endpoint),
+        (
+            "可选后端",
+            offered
+                .iter()
+                .map(|name| {
+                    let needs_key = dao_rs::provider_spec(providers, name)
+                        .is_some_and(|spec| spec.needs_key);
+                    if needs_key {
+                        format!("{name}（需密钥）")
+                    } else {
+                        format!("{name}（无需密钥）")
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("、"),
+        ),
+    ] {
+        facts = facts.child(fact(theme, label, value));
+    }
+
+    let card = v_flex()
+        .flex_shrink_0()
+        .gap_2()
+        .p_4()
+        .rounded_lg()
+        .border_1()
+        .border_color(theme.border)
+        .child(
+            h_flex()
+                .items_center()
+                .justify_between()
+                .child(div().text_base().child(title))
+                .child(source_badge(theme, &backend.source)),
+        )
+        .child(facts)
+        .child(div().text_xs().text_color(note_color).child(note))
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(hint),
+        )
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(key_line),
+        );
+
+    v_flex()
+        .id(id)
+        .flex_1()
+        .gap_0()
+        .overflow_y_scroll()
+        .child(card)
+        .into_any_element()
+}
+
+/// What the panel says instead of the key itself.
+///
+/// The length is not decoration: a key pasted with a stray newline or with the quotes
+/// copied from a config file is the common failure, and "已配置（38 字符）" is enough
+/// to notice it without putting the secret on screen.
+fn masked_key(key: &str) -> String {
+    if key.is_empty() {
+        "未配置".to_string()
+    } else {
+        format!("已配置（{} 字符）", key.chars().count())
+    }
+}
+
+/// `database` / `env` / `default`, said the way the source page says it.
+///
+/// The three are not decoration: `default` means nobody has chosen, `env` means a
+/// variable did, and `database` means an operator did — and only the last one will
+/// survive the next deployment.
+fn source_badge(theme: &Theme, source: &str) -> impl IntoElement {
+    match source {
+        "database" => status_badge("数据库", theme.success),
+        "env" => status_badge("环境变量", theme.accent),
+        _ => status_badge("默认值", theme.muted_foreground),
+    }
+}
+
+/// `PERMISSION_MODE_LABEL_KEYS` from `permissionOptions.js`; an unknown value (a
+/// hand-edited row) is shown as itself rather than as a blank.
+fn permission_mode_label(mode: &str) -> String {
+    match mode {
+        "ask" => "每次都确认".to_string(),
+        "auto_approve" => "自动批准".to_string(),
+        "deny_all" => "全部拒绝".to_string(),
+        _ => mode.to_string(),
+    }
+}
+
+
+/// Which fields the memory search box looks at, one entry per option in the source
+/// panel's scope dropdown (`MemoryManager.jsx::SEARCH_SCOPE_FIELDS`).
+///
+/// `All` is the other four together, in the source's order. The order does not
+/// change an answer — `some` stops at the first hit — but it is the order the
+/// fixture records, so keeping it makes the comparison readable.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum MemoryScope {
+    All,
+    Name,
+    Kind,
+    Description,
+    Body,
+}
+
+impl MemoryScope {
+    /// The five options in dropdown order. Labels live beside this because the
+    /// fixture pins the ids: renaming a label must not move a case.
+    const OPTIONS: [(MemoryScope, &'static str); 5] = [
+        (MemoryScope::All, "全部"),
+        (MemoryScope::Name, "名称"),
+        (MemoryScope::Kind, "类型"),
+        (MemoryScope::Description, "描述"),
+        (MemoryScope::Body, "正文"),
+    ];
+
+    fn id(self) -> &'static str {
+        match self {
+            MemoryScope::All => "all",
+            MemoryScope::Name => "name",
+            MemoryScope::Kind => "type",
+            MemoryScope::Description => "description",
+            MemoryScope::Body => "body",
+        }
+    }
+
+    /// Used by the fixture test, which keys cases by the source's scope id. The page
+    /// never parses an id — it iterates `OPTIONS` — so this is test-only on purpose.
+    #[cfg(test)]
+    fn from_id(id: &str) -> Self {
+        Self::OPTIONS
+            .iter()
+            .find(|(scope, _)| scope.id() == id)
+            .map(|(scope, _)| *scope)
+            .unwrap_or(MemoryScope::All)
+    }
+
+    /// The columns this scope reads, by the source's names. `fields` is defined in
+    /// terms of this list, so the names cannot drift away from what is searched —
+    /// and the fixture, which records the same names, is what compares them.
+    fn field_names(self) -> &'static [&'static str] {
+        match self {
+            MemoryScope::All => &["name", "type", "description", "body"],
+            MemoryScope::Name => &["name"],
+            MemoryScope::Kind => &["type"],
+            MemoryScope::Description => &["description"],
+            MemoryScope::Body => &["body"],
+        }
+    }
+
+    /// The fields this scope reads, borrowed so a match does not clone the library.
+    fn fields<'a>(self, memory: &'a Memory) -> Vec<&'a str> {
+        self.field_names()
+            .iter()
+            .map(|field| match *field {
+                "name" => memory.name.as_str(),
+                "type" => memory.kind.as_str(),
+                "description" => memory.description.as_str(),
+                _ => memory.body.as_str(),
+            })
+            .collect()
+    }
+}
+
+/// `matchesKeyword` from `components/admin/shared.jsx`, which is what every source
+/// panel filters with: trim, lower-case, substring, any field.
+///
+/// It is a filter over the list already in hand, not a query — no word boundaries,
+/// no regular expressions, and an empty needle after trimming matches everything
+/// (a space is not a search). Rust's `to_lowercase` and JavaScript's
+/// `toLowerCase` agree on the full Unicode range these libraries hold; the fixtures
+/// are what keeps that claim honest, one per page that searches.
+fn keyword_matches(keyword: &str, fields: &[&str]) -> bool {
+    let needle = keyword.trim().to_lowercase();
+    if needle.is_empty() {
+        return true;
+    }
+    fields.iter().any(|value| value.to_lowercase().contains(&needle))
+}
+
+/// The memory page's five scopes, over the four columns they read.
+fn memory_matches(keyword: &str, scope: MemoryScope, memory: &Memory) -> bool {
+    keyword_matches(keyword, &scope.fields(memory))
+}
+
+/// The skills page's four scopes, from `SkillManager.jsx::SEARCH_SCOPE_FIELDS`.
+///
+/// `All` lists five fields and `Path` only `path`, which makes the `root` entry in
+/// `All` unreachable: a scan always spells a skill's path as its root plus the
+/// folder, so anything that matches the root already matched the path. It stays
+/// recorded anyway — the fixture compares the field lists, and a scope that silently
+/// dropped a field would be a different filter the day the scanner changes.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum SkillScope {
+    All,
+    Name,
+    Description,
+    Path,
+}
+
+impl SkillScope {
+    const OPTIONS: [(SkillScope, &'static str); 4] = [
+        (SkillScope::All, "全部"),
+        (SkillScope::Name, "名称"),
+        (SkillScope::Description, "描述"),
+        (SkillScope::Path, "路径"),
+    ];
+
+    fn id(self) -> &'static str {
+        match self {
+            SkillScope::All => "all",
+            SkillScope::Name => "name",
+            SkillScope::Description => "description",
+            SkillScope::Path => "path",
+        }
+    }
+
+    /// Used by the fixture test, which keys cases by the source's scope id. The page
+    /// never parses an id — it iterates `OPTIONS` — so this is test-only on purpose.
+    #[cfg(test)]
+    fn from_id(id: &str) -> Self {
+        Self::OPTIONS
+            .iter()
+            .find(|(scope, _)| scope.id() == id)
+            .map(|(scope, _)| *scope)
+            .unwrap_or(SkillScope::All)
+    }
+
+    /// The columns this scope reads, by the source's names, in the source's order.
+    fn field_names(self) -> &'static [&'static str] {
+        match self {
+            SkillScope::All => &["display_name", "name", "description", "path", "root"],
+            SkillScope::Name => &["display_name", "name"],
+            SkillScope::Description => &["description"],
+            SkillScope::Path => &["path"],
+        }
+    }
+
+    fn fields<'a>(self, skill: &'a Skill) -> Vec<&'a str> {
+        self.field_names()
+            .iter()
+            .map(|field| match *field {
+                "display_name" => skill.display_name.as_str(),
+                "name" => skill.name.as_str(),
+                "description" => skill.description.as_str(),
+                "path" => skill.path.as_str(),
+                _ => skill.root.as_str(),
+            })
+            .collect()
+    }
+}
+
+fn skill_matches(keyword: &str, scope: SkillScope, skill: &Skill) -> bool {
+    keyword_matches(keyword, &scope.fields(skill))
+}
+
+fn memory_type_label(kind: &str) -> &'static str {
+    match kind {
+        "feedback" => "工作反馈",
+        "project" => "项目事实",
+        "reference" => "外部资料",
+        _ => "用户偏好",
+    }
+}
+
+/// `datetime.now(UTC).isoformat()` with the `T` and offset taken off: the column is
+/// a timestamp, not a machine field. Anything shorter than a timestamp is returned
+/// as it came.
+fn stamp_of(timestamp: &str) -> String {
+    if timestamp.len() < 19 {
+        return dash_if_empty(timestamp);
+    }
+    // Code points, not bytes: the value is an ISO timestamp today, but a sliced
+    // string panics on a boundary, and this is a display helper.
+    let head: String = timestamp.chars().take(19).collect();
+    head.replace('T', " ")
+}
+
+fn join_or_dash(items: &[String]) -> String {
+    if items.is_empty() {
+        "-".to_string()
+    } else {
+        items.join(", ")
+    }
+}
+
+fn count_or_dash(count: usize) -> String {
+    if count == 0 {
+        "-".to_string()
+    } else {
+        count.to_string()
+    }
+}
+
+/// A UUID is 36 characters; the first eight identify it in the console and fit a
+/// button. Code points rather than `&id[..8]`, because a hand-edited row can hold
+/// anything and a byte slice would panic on a boundary.
+fn short_id(id: &str) -> String {
+    let head: String = id.chars().take(8).collect();
+    if id.chars().count() > 8 {
+        format!("{head}…")
+    } else {
+        head
+    }
+}
+
+fn dash_if_empty(text: &str) -> String {
+    if text.is_empty() {
+        "-".to_string()
+    } else {
+        text.to_string()
+    }
+}
+
+fn yes_no(flag: bool) -> String {
+    if flag { "是" } else { "否" }.to_string()
+}
+
+/// `formatTokenCount` from `components/admin/shared.jsx`: whole thousands or
+/// whole 1024s become `K`, anything else stays a raw number. A non-positive value
+/// prints nothing there, and the surrounding cell supplies the "-".
+fn token_count(value: i64) -> String {
+    if value <= 0 {
+        return "-".to_string();
+    }
+    if value % 1024 == 0 {
+        format!("{}K", value / 1024)
+    } else if value % 1000 == 0 {
+        format!("{}K", value / 1000)
+    } else {
+        value.to_string()
+    }
+}
+
+/// Clearing the turn selection also drops the log it loaded: a stale transcript
+/// under a different conversation reads as if it belonged to that one.
+fn clear_task_selection(shell: &mut Shell) {
+    shell.selected_task = None;
+    shell.events.clear();
+    shell.events_scroll = ScrollHandle::default();
+}
+
+fn session_title(session: &Session) -> String {
+    if session.name.is_empty() {
+        "（未命名会话）".to_string()
+    } else {
+        session.name.clone()
+    }
+}
+
+/// One clickable list row; `selected` is where the eye should land.
+fn row(theme: &Theme, selected: bool) -> Div {
+    v_flex()
+        .gap_1()
+        .p_2()
+        .rounded_md()
+        .border_1()
+        .border_color(if selected { theme.accent } else { theme.border })
+        .cursor_pointer()
+}
+
+fn pane_title(theme: &Theme, title: &'static str, count: usize) -> impl IntoElement {
+    h_flex()
+        .items_center()
+        .justify_between()
+        .pb_1()
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(title),
+        )
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(count.to_string()),
+        )
+}
+
+/// One log line: when, what kind, who, and the one sentence the event carries.
+fn event_row(theme: &Theme, event: &EventMeta) -> Div {
+    v_flex()
+        .gap_1()
+        .px_2()
+        .py_1()
+        .rounded_md()
+        .border_1()
+        .border_color(theme.border)
+        .child(
+            h_flex()
+                .gap_2()
+                .items_center()
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(clock_of(&event.timestamp)),
+                )
+                .child(
+                    div()
+                        .px_1()
+                        .rounded_sm()
+                        .border_1()
+                        .border_color(theme.border)
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(event.category.clone()),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(event.source.clone()),
+                ),
+        )
+        .child(div().text_sm().child(event.title.clone()))
+}
+
+/// The clock half of a stored ISO timestamp (`2026-12-10T08:21:54.841204+00:00`).
+fn clock_of(timestamp: &str) -> String {
+    let time = timestamp.get(11..19).unwrap_or(timestamp);
+    time.to_string()
+}
+
+fn stat_card(theme: &Theme, label: &'static str, value: usize) -> impl IntoElement {
+    v_flex()
+        .w(px(150.))
+        .gap_1()
+        .px_4()
+        .py_3()
+        .rounded_lg()
+        .border_1()
+        .border_color(theme.border)
+        .child(div().text_2xl().child(value.to_string()))
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(label),
+        )
+}
+
+/// The "运行环境" row: the three facts the web admin puts under the tiles —
+/// health, workspace count, MCP server count.
+fn system_panel(theme: &Theme, data: &OverviewData) -> impl IntoElement {
+    h_flex()
+        .gap_6()
+        .px_4()
+        .py_3()
+        .rounded_lg()
+        .border_1()
+        .border_color(theme.border)
+        .child(health_fact(theme, data.health))
+        .child(fact(theme, "工作区", data.workspaces.len().to_string()))
+        .child(fact(theme, "MCP 服务", data.mcp_servers.len().to_string()))
+}
+
+fn health_fact(theme: &Theme, health: Health) -> impl IntoElement {
+    let color = match health {
+        Health::Ok => theme.success,
+        Health::Unavailable => theme.danger,
+    };
+    v_flex()
+        .gap_1()
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child("服务状态"),
+        )
+        .child(div().text_sm().text_color(color).child(health.label()))
+}
+
+fn fact(theme: &Theme, label: &'static str, value: String) -> impl IntoElement {
+    v_flex()
+        .gap_1()
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(label),
+        )
+        .child(div().text_sm().child(value))
+}
+
+/// A button-shaped div.
+///
+/// The window already speaks in `status_badge` / `empty_note`; this is the
+/// clickable member of that vocabulary. `danger` is for the one action that cannot
+/// be undone.
+fn action_button(theme: &Theme, label: &str, danger: bool) -> Div {
+    let color = if danger { theme.danger } else { theme.foreground };
+    div()
+        .px_3()
+        .py_1()
+        .rounded_md()
+        .border_1()
+        .border_color(if danger { theme.danger } else { theme.border })
+        .text_xs()
+        .text_color(color)
+        .cursor_pointer()
+        .child(label.to_string())
+}
+
+/// The one line that says whether this window may change anything.
+///
+/// Read-only is the normal state, so it gets the quiet colour; write mode names its
+/// backup, because "I can write" is only reassuring if the copy exists and the user
+/// knows where it is.
+fn write_bar(
+    theme: &Theme,
+    writable: bool,
+    backup: Option<&str>,
+    error: Option<&str>,
+) -> impl IntoElement {
+    let (text, color) = match (error, writable) {
+        (Some(error), _) => (error.to_string(), theme.danger),
+        (None, true) => (
+            match backup {
+                Some(path) => format!("可写模式 · 本次已备份到 {path}"),
+                None => "可写模式".to_string(),
+            },
+            theme.success,
+        ),
+        (None, false) => (
+            "只读模式 · 以 --write 启动（或设置 NGY_ALLOW_WRITE=1）才能修改".to_string(),
+            theme.muted_foreground,
+        ),
+    };
+    h_flex()
+        .items_center()
+        .gap_2()
+        .px_3()
+        .py_2()
+        .rounded_md()
+        .border_1()
+        .border_color(theme.border)
+        .bg(theme.muted)
+        .child(div().text_xs().text_color(color).child(text))
+}
+
+fn section_title(theme: &Theme, title: &str, hint: &str) -> impl IntoElement {
+    v_flex()
+        .gap_1()
+        .pt_2()
+        .child(div().text_base().child(title.to_string()))
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(hint.to_string()),
+        )
+}
+
+/// `SharedString` rather than `&'static str`: the memories search needs to name the
+/// needle it found nothing for, and that sentence is built at paint time.
+fn empty_note(theme: &Theme, text: impl Into<SharedString>) -> impl IntoElement {
+    let text: SharedString = text.into();
+    div()
+        .p_4()
+        .rounded_lg()
+        .border_1()
+        .border_color(theme.border)
+        .text_sm()
+        .text_color(theme.muted_foreground)
+        .child(text)
+}
+
+/// `Div` rather than `impl IntoElement`: the overview attaches a click to it, and
+/// an opaque return type cannot be asked for an id.
+fn workspace_card(theme: &Theme, workspace: &Workspace) -> Div {
+    v_flex()
+        .w(px(300.))
+        .gap_2()
+        .p_4()
+        .rounded_lg()
+        .border_1()
+        .border_color(theme.border)
+        .child(
+            div()
+                .text_base()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .child(workspace.name.clone()),
+        )
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .child(workspace.root_path.clone()),
+        )
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(format!("{} 个会话", workspace.session_count)),
+        )
+}
+
+fn session_card(theme: &Theme, session: &Session, previews: Option<&Previews>) -> impl IntoElement {
+    let preview = previews.map(Previews::query).unwrap_or_default();
+    let line = if preview.is_empty() {
+        "（暂无内容）".to_string()
+    } else {
+        shorten(&preview, 90)
+    };
+    v_flex()
+        .w(px(300.))
+        .gap_1()
+        .p_3()
+        .rounded_lg()
+        .border_1()
+        .border_color(theme.border)
+        .child(
+            div()
+                .text_sm()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .child(session.name.clone()),
+        )
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .child(line),
+        )
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(format!(
+                    "{} 轮 · {}",
+                    session.task_count,
+                    date_of(&session.updated_at)
+                )),
+        )
+}
+
+/// The first `limit` characters, with an ellipsis when there is more. Counts code
+/// points so a Chinese preview is not cut mid-character.
+fn shorten(text: &str, limit: usize) -> String {
+    let mut out: String = text.chars().take(limit).collect();
+    if text.chars().count() > limit {
+        out.push('…');
+    }
+    out
+}
+
+/// The date half of a stored `datetime.now(UTC).isoformat()` string.
+fn date_of(timestamp: &str) -> String {
+    timestamp.chars().take(10).collect()
+}
+
+impl Render for Shell {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        h_flex()
+            .size_full()
+            .bg(theme.background)
+            .text_color(theme.foreground)
+            .child(self.sidebar(cx))
+            .child(self.body(cx))
+    }
+}
+
+/// The labels the scheduled-task page derives. They are the half of that page no
+/// fixture can hold: `next_run_at` is computed from the clock, and a status is a
+/// mapping, not a value in a row.
+#[cfg(test)]
+mod schedule_labels {
+    use super::*;
+
+    fn schedule(cron: &str, enabled: bool) -> Schedule {
+        Schedule {
+            schedule_id: "s".to_string(),
+            name: String::new(),
+            cron: cron.to_string(),
+            prompt: String::new(),
+            agent_id: "build".to_string(),
+            model_id: None,
+            workspace_id: None,
+            permission_mode: String::new(),
+            enabled,
+            recurring: true,
+            last_fired: String::new(),
+            last_run_at: None,
+            created_at: String::new(),
+            updated_at: String::new(),
+        }
+    }
+
+    /// The three states the source distinguishes, and they must not collapse into
+    /// one: paused is a decision, "never" is an expression that cannot fire, and a
+    /// timestamp is the live answer.
+    #[test]
+    fn next_run_tells_paused_from_never() {
+        assert_eq!(next_run_label(&schedule("0 9 * * *", false)), "已暂停");
+        assert_eq!(next_run_label(&schedule("0 9 31 2 *", true)), "从未");
+        assert_eq!(next_run_label(&schedule("不是 cron", true)), "表达式无效");
+        let next = next_run_label(&schedule("0 9 * * *", true));
+        assert_eq!(next.len(), "2026-12-11 09:00:00".len(), "{next}");
+        assert!(next.starts_with("20"), "{next}");
+    }
+
+    /// `getTaskStatusText` + `normalizeTaskStatus`: a stored status with odd casing
+    /// has to read like the canonical one rather than as "未知".
+    #[test]
+    fn statuses_read_like_the_source() {
+        assert_eq!(task_status_label("waiting"), "等待你的输入");
+        assert_eq!(task_status_label(" In_Progress "), "处理中");
+        assert_eq!(task_status_label("nonsense"), "未知");
+        assert_eq!(trigger_label("manual"), "手动触发");
+        assert_eq!(trigger_label("something"), "定时触发");
+        assert_eq!(permission_mode_label("auto_approve"), "自动批准");
+        // Unknown values are shown as themselves, not blanked.
+        assert_eq!(permission_mode_label("custom"), "custom");
+    }
+}
+
+/// The tools page's two backend panels: the parts no fixture can hold. The values
+/// come from `web_backends.json`; what is left is how a secret is described and which
+/// backends claim to need no key.
+#[cfg(test)]
+mod network_panels {
+    use super::*;
+
+    #[test]
+    fn keys_are_described_not_printed() {
+        assert_eq!(masked_key(""), "未配置");
+        assert_eq!(masked_key("sk-1"), "已配置（4 字符）");
+        // Code points, not bytes: a key is ASCII, but the count is shown to a person
+        // and a byte count would say 6 for two characters.
+        assert_eq!(masked_key("密钥"), "已配置（2 字符）");
+    }
+
+    /// The tables are also the loader's allow-list, and the panel prints labels from
+    /// them — a missing label would show a bare id where the dropdown shows a name.
+    /// Exactly one backend per table is keyless: that is the one the loader can fall
+    /// back to when a stored row names something unknown.
+    #[test]
+    fn every_offered_backend_has_a_label_and_one_is_keyless() {
+        for table in [&dao_rs::SEARCH_PROVIDERS[..], &dao_rs::FETCH_PROVIDERS[..]] {
+            for spec in table {
+                assert!(!spec.label.is_empty(), "{}", spec.name);
+            }
+            let keyless: Vec<&str> = table
+                .iter()
+                .filter(|spec| !spec.needs_key)
+                .map(|spec| spec.name)
+                .collect();
+            assert_eq!(keyless.len(), 1, "{keyless:?}");
+        }
+        assert_eq!(
+            dao_rs::provider_spec(&dao_rs::SEARCH_PROVIDERS, "duckduckgo").map(|spec| spec.needs_key),
+            Some(false)
+        );
+        assert_eq!(
+            dao_rs::provider_spec(&dao_rs::FETCH_PROVIDERS, "builtin").map(|spec| spec.needs_key),
+            Some(false)
+        );
+    }
+}
+
+/// The memories search box, judged against the JavaScript it replaces.
+///
+/// The filter runs in the browser in the source app (`matchesKeyword` over the
+/// list already loaded), so the oracle cannot be a Python loader: `gen_memory_search.mjs`
+/// evaluates the two .jsx declarations and records what they returned for the same
+/// 19 real notes. Five scopes times 28 needles, including an empty needle, a
+/// whitespace-only one, and needles that would be a pattern in a regex engine.
+#[cfg(test)]
+mod memory_search {
+    use super::*;
+
+    fn fixture() -> serde_json::Value {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("dao-rs")
+            .join("fixtures")
+            .join("memory_search.json");
+        let text = std::fs::read_to_string(path).expect("dao-rs/fixtures/memory_search.json");
+        serde_json::from_str(&text).expect("fixture is JSON")
+    }
+
+    /// The fixture records what the five fields held; the search reads no other
+    /// column, so the timestamps are left empty rather than invented.
+    fn memory_from(value: &serde_json::Value) -> Memory {
+        let text = |field: &str| value[field].as_str().unwrap_or_default().to_string();
+        Memory {
+            memory_id: text("memory_id"),
+            name: text("name"),
+            kind: text("type"),
+            description: text("description"),
+            body: text("body"),
+            source_task_id: String::new(),
+            created_at: String::new(),
+            updated_at: String::new(),
+        }
+    }
+
+    #[test]
+    fn keyword_results_match_the_javascript() {
+        let fixture = fixture();
+        let memories: Vec<Memory> = fixture["memories"]
+            .as_array()
+            .expect("memories")
+            .iter()
+            .map(memory_from)
+            .collect();
+
+        // The scope ids and their field lists come from the fixture, not from the
+        // enum, so a scope added on one side and not the other fails here rather
+        // than silently reading the wrong column.
+        let scopes = fixture["scopes"].as_array().expect("scopes");
+        assert_eq!(scopes.len(), MemoryScope::OPTIONS.len());
+        for (scope, recorded) in MemoryScope::OPTIONS.iter().zip(scopes) {
+            assert_eq!(scope.0.id(), recorded["id"].as_str().unwrap_or(""));
+            let fields: Vec<&str> = recorded["fields"]
+                .as_array()
+                .expect("fields")
+                .iter()
+                .map(|field| field.as_str().unwrap_or(""))
+                .collect();
+            assert_eq!(scope.0.field_names(), fields.as_slice(), "scope {}", scope.0.id());
+        }
+
+        let mut seen = 0;
+        for case in fixture["cases"].as_array().expect("cases") {
+            let keyword = case["keyword"].as_str().expect("keyword");
+            let scope = MemoryScope::from_id(case["scope"].as_str().expect("scope"));
+            let expected: Vec<&str> = case["hits"]
+                .as_array()
+                .expect("hits")
+                .iter()
+                .map(|hit| hit.as_str().unwrap_or(""))
+                .collect();
+            let got: Vec<&str> = memories
+                .iter()
+                .filter(|memory| memory_matches(keyword, scope, memory))
+                .map(|memory| memory.memory_id.as_str())
+                .collect();
+            assert_eq!(
+                got,
+                expected,
+                "keyword {keyword:?} scope {}",
+                case["scope"].as_str().unwrap_or("")
+            );
+            seen += 1;
+        }
+        assert_eq!(seen, fixture["keywords"].as_array().expect("keywords").len()
+            * MemoryScope::OPTIONS.len());
+    }
+
+    /// A scope id the enum does not know falls back to `all`, which is what the
+    /// dropdown does when its stored value is gone: it selects the first option.
+    #[test]
+    fn unknown_scope_ids_fall_back_to_all() {
+        for id in ["", "NAME", "kind", " title "] {
+            assert_eq!(MemoryScope::from_id(id), MemoryScope::All, "{id:?}");
+        }
+        for (scope, _) in MemoryScope::OPTIONS {
+            assert_eq!(MemoryScope::from_id(scope.id()), scope);
+        }
+    }
+
+    /// The task button shows eight characters so a UUID does not set the row's
+    /// width. A byte slice would panic on the multibyte case below.
+    #[test]
+    fn short_ids_count_characters_not_bytes() {
+        assert_eq!(short_id("7f3329d4-099c-40bf-b940-41f8d9b8d7ba"), "7f3329d4…");
+        assert_eq!(short_id("abc"), "abc");
+        assert_eq!(short_id(""), "");
+        assert_eq!(short_id("记忆任务标识"), "记忆任务标识");
+        assert_eq!(short_id("记忆任务标识abc"), "记忆任务标识ab…");
+    }
+}
+
+/// The skills page's search box, judged against the JavaScript it replaces.
+///
+/// The same oracle as the memories box: the source filters in the browser, so
+/// `gen_skill_search.mjs` pulls `matchesKeyword` and `SkillManager.jsx`'s
+/// `SEARCH_SCOPE_FIELDS` out of the .jsx by text, evaluates them in node, and records
+/// what they returned for the 28 skills the real scanner found on this machine. Four
+/// scopes times 32 needles — the empty one, a whitespace-only one, case-only
+/// differences, a needle that lives only in a description, one that lives only in a
+/// path, a folder name two roots share, and text that would be a pattern in a regex
+/// engine but is plain here.
+#[cfg(test)]
+mod skill_search {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn fixture() -> serde_json::Value {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("dao-rs")
+            .join("fixtures")
+            .join("skill_search.json");
+        let text = std::fs::read_to_string(path).expect("dao-rs/fixtures/skill_search.json");
+        serde_json::from_str(&text).expect("fixture is JSON")
+    }
+
+    fn skill_from(value: &serde_json::Value) -> Skill {
+        let text = |field: &str| value[field].as_str().unwrap_or_default().to_string();
+        Skill {
+            name: text("name"),
+            display_name: text("display_name"),
+            description: text("description"),
+            path: text("path"),
+            root: text("root"),
+        }
+    }
+
+    fn corpus(fixture: &serde_json::Value) -> Vec<Skill> {
+        fixture["skills"]
+            .as_array()
+            .expect("skills")
+            .iter()
+            .map(skill_from)
+            .collect()
+    }
+
+    #[test]
+    fn keyword_results_match_the_javascript() {
+        let fixture = fixture();
+        let skills = corpus(&fixture);
+
+        // The scope ids and their field lists come from the fixture, not from the
+        // enum, so a scope added on one side and not the other fails here rather than
+        // silently reading the wrong field.
+        let scopes = fixture["scopes"].as_array().expect("scopes");
+        assert_eq!(scopes.len(), SkillScope::OPTIONS.len());
+        for (scope, recorded) in SkillScope::OPTIONS.iter().zip(scopes) {
+            assert_eq!(scope.0.id(), recorded["id"].as_str().unwrap_or(""));
+            let fields: Vec<&str> = recorded["fields"]
+                .as_array()
+                .expect("fields")
+                .iter()
+                .map(|field| field.as_str().unwrap_or(""))
+                .collect();
+            assert_eq!(
+                scope.0.field_names(),
+                fields.as_slice(),
+                "scope {}",
+                scope.0.id()
+            );
+        }
+
+        let mut seen = 0;
+        for case in fixture["cases"].as_array().expect("cases") {
+            let keyword = case["keyword"].as_str().expect("keyword");
+            let scope = SkillScope::from_id(case["scope"].as_str().expect("scope"));
+            let expected: Vec<&str> = case["hits"]
+                .as_array()
+                .expect("hits")
+                .iter()
+                .map(|hit| hit.as_str().unwrap_or(""))
+                .collect();
+            let got: Vec<&str> = skills
+                .iter()
+                .filter(|skill| skill_matches(keyword, scope, skill))
+                .map(|skill| skill.path.as_str())
+                .collect();
+            assert_eq!(
+                got,
+                expected,
+                "keyword {keyword:?} scope {}",
+                case["scope"].as_str().unwrap_or("")
+            );
+            seen += 1;
+        }
+        assert_eq!(
+            seen,
+            fixture["keywords"].as_array().expect("keywords").len() * SkillScope::OPTIONS.len()
+        );
+    }
+
+    /// A scope id the enum does not know falls back to `all`, which is what a chip row
+    /// does when its stored value is gone: it falls back to the first option.
+    #[test]
+    fn unknown_scope_ids_fall_back_to_all() {
+        for id in ["", "NAME", "root", " path "] {
+            assert_eq!(SkillScope::from_id(id), SkillScope::All, "{id:?}");
+        }
+        for (scope, _) in SkillScope::OPTIONS {
+            assert_eq!(SkillScope::from_id(scope.id()), scope);
+        }
+    }
+
+    /// `all` lists `root`, and every scanned path is that root plus the folder — so
+    /// the field can never change an answer. Pinned rather than dropped: the day the
+    /// scanner produces a path outside its root, this fails and the `all` list has to
+    /// be read again.
+    #[test]
+    fn the_root_field_cannot_change_an_answer() {
+        let fixture = fixture();
+        let skills = corpus(&fixture);
+        assert!(!skills.is_empty());
+        for skill in &skills {
+            assert!(
+                skill.path.starts_with(&skill.root),
+                "{} is not under {}",
+                skill.path,
+                skill.root
+            );
+        }
+        for case in fixture["cases"].as_array().expect("cases") {
+            let keyword = case["keyword"].as_str().expect("keyword");
+            for skill in &skills {
+                let with_root = skill_matches(keyword, SkillScope::All, skill);
+                let without_root = keyword_matches(
+                    keyword,
+                    &[
+                        skill.display_name.as_str(),
+                        skill.name.as_str(),
+                        skill.description.as_str(),
+                        skill.path.as_str(),
+                    ],
+                );
+                assert_eq!(with_root, without_root, "{keyword:?} {}", skill.path);
+            }
+        }
+    }
+}
+
+/// The layout budget, checked instead of eyeballed.
+///
+/// A screenshot shows one window at one size; it cannot say whether the table still
+/// fits when someone renames a column or adds one. These numbers can: every page's
+/// fixed columns plus both row paddings plus a floor for the elastic column must fit
+/// the default window, or the elastic column collapses to nothing and the page
+/// silently clips at the right edge — which is exactly the failure a screenshot
+/// taken on the wrong machine would also miss.
+#[cfg(test)]
+mod schedule_form {
+    use super::*;
+
+    /// The edit form covers every field except the pause switch.
+    ///
+    /// The `Unset` / `Null` / `Value` split is instruction, not spelling: `Null` on
+    /// `enabled` is an error, `Null` on `model_id` unbinds the model, and `Value(None)`
+    /// says "leave it unbound" — which is what the "跟随默认" chip means. Sending
+    /// `Unset` for the widgets the form does show would make "unbind the model" a thing
+    /// the page cannot express, and sending `null` for the pause switch would turn every
+    /// save into a rejection.
+    #[test]
+    fn only_the_pause_switch_stays_out_of_the_form() {
+        let bound = schedule_form_patch(
+            "巡检".to_string(),
+            "0 6 * * *".to_string(),
+            "看看磁盘".to_string(),
+            "build".to_string(),
+            Some("model-a".to_string()),
+            Some("ws-1".to_string()),
+            "deny_all".to_string(),
+            false,
+        );
+        assert_eq!(bound.name, dao_rs::Patch::Value("巡检".to_string()));
+        assert_eq!(bound.cron, dao_rs::Patch::Value("0 6 * * *".to_string()));
+        assert_eq!(bound.prompt, dao_rs::Patch::Value("看看磁盘".to_string()));
+        assert_eq!(bound.agent_id, dao_rs::Patch::Value("build".to_string()));
+        assert_eq!(
+            bound.model_id,
+            dao_rs::Patch::Value(Some("model-a".to_string()))
+        );
+        assert_eq!(
+            bound.workspace_id,
+            dao_rs::Patch::Value(Some("ws-1".to_string()))
+        );
+        assert_eq!(
+            bound.permission_mode,
+            dao_rs::Patch::Value("deny_all".to_string())
+        );
+        assert_eq!(bound.recurring, dao_rs::Patch::Value(false));
+        assert_eq!(bound.enabled, dao_rs::Patch::Unset);
+    }
+
+    /// The "跟随默认" chip must reach the row as "unbind", not as "unchanged".
+    ///
+    /// This is the one case where `Value(None)` and `Unset` look alike in the UI and
+    /// mean opposite things: the first clears a model the row had, the second leaves it
+    /// alone. A form that could only say `Unset` would leave an operator unable to
+    /// remove a model pin from the desktop, which is exactly what the chip offers.
+    #[test]
+    fn the_default_chip_clears_the_binding() {
+        let patch = schedule_form_patch(
+            String::new(),
+            "0 6 * * *".to_string(),
+            "看看磁盘".to_string(),
+            "build".to_string(),
+            None,
+            None,
+            String::new(),
+            true,
+        );
+        assert_eq!(patch.model_id, dao_rs::Patch::Value(None));
+        assert_eq!(patch.workspace_id, dao_rs::Patch::Value(None));
+        // An empty permission mode is how the row spells "follow the global setting".
+        assert_eq!(patch.permission_mode, dao_rs::Patch::Value(String::new()));
+        assert_eq!(patch.recurring, dao_rs::Patch::Value(true));
+    }
+
+    /// Two of the three labels would be wrong in the same place: a form opened on a
+    /// stored row that still offers "新建定时任务" invites a duplicate, and one that
+    /// says "收起新建" hides what it is actually holding.
+    #[test]
+    fn the_header_button_names_the_mode() {
+        assert_eq!(schedule_button_label(false, false), "新建定时任务");
+        assert_eq!(schedule_button_label(false, true), "新建定时任务");
+        assert_eq!(schedule_button_label(true, false), "收起新建");
+        assert_eq!(schedule_button_label(true, true), "收起编辑");
+    }
+}
+
+#[cfg(test)]
+mod layout_budget {
+    use super::*;
+
+    /// The default window, minus the sidebar and the page body's padding.
+    const CONTENT: f32 = WINDOW_SIZE.0 - SIDEBAR_WIDTH - PAGE_PADDING * 2.;
+
+    /// `px_4` on both sides of every table row.
+    const ROW_PADDING: f32 = 32.;
+
+    /// A table fits when its fixed columns, the row padding and the elastic column's
+    /// floor all come out inside the content width.
+    fn fits(page: &str, fixed: &[f32], elastic_floor: f32) {
+        let used: f32 = fixed.iter().sum::<f32>() + ROW_PADDING + elastic_floor;
+        assert!(
+            used <= CONTENT,
+            "{page}: {used} > {CONTENT} — the elastic column would be squeezed to {}",
+            CONTENT - used
+        );
+    }
+
+    #[test]
+    fn every_table_fits_the_default_window() {
+        fits(
+            "工具",
+            &[TOOL_NAME_WIDTH, TOOL_PERMISSION_WIDTH, TOOL_PARAMS_WIDTH],
+            120.,
+        );
+        fits(
+            "记忆",
+            &[
+                MEMORY_SELECT_WIDTH,
+                MEMORY_NAME_WIDTH,
+                MEMORY_TYPE_WIDTH,
+                MEMORY_UPDATED_WIDTH,
+                MEMORY_ACTIONS_WIDTH,
+            ],
+            200.,
+        );
+        // Two elastic columns (tools and skills) share what is left, so the floor is
+        // per table rather than per column.
+        fits(
+            "智能体",
+            &[AGENT_NAME_WIDTH, AGENT_MCP_WIDTH, AGENT_ACTIONS_WIDTH],
+            240.,
+        );
+        // Write mode adds the remove column; read mode does not, so the budget uses
+        // the wider of the two.
+        fits(
+            "技能",
+            &[SKILL_NAME_WIDTH, SKILL_DIR_WIDTH, SKILL_ACTION_WIDTH],
+            200.,
+        );
+        // The whitelist row in write mode: target (elastic), timestamp, remove button.
+        fits(
+            "白名单",
+            &[PERMISSION_TIME_WIDTH, PERMISSION_ACTION_WIDTH],
+            200.,
+        );
+        fits(
+            "定时运行",
+            &[SCHEDULE_TIME_WIDTH, SCHEDULE_TRIGGER_WIDTH, SCHEDULE_STATE_WIDTH],
+            120.,
+        );
+        // The console's two fixed panes and a floor for the log pane.
+        fits("任务台", &[SESSION_PANE_WIDTH, TASK_PANE_WIDTH], 240.);
+        // 提供商：Base URL 是唯一的弹性列，200 px 够放一个被省略的 URL。
+        fits(
+            "提供商",
+            &[
+                PROVIDER_NAME_WIDTH,
+                PROVIDER_PROTOCOL_WIDTH,
+                PROVIDER_RPM_WIDTH,
+                PROVIDER_MODELS_WIDTH,
+                PROVIDER_ACTIONS_WIDTH,
+            ],
+            200.,
+        );
+        // 模型：提供商是弹性列，后面四个是徽标与 `in/out`。
+        fits(
+            "模型",
+            &[
+                MODEL_NAME_WIDTH,
+                MODEL_FLAG_WIDTH,
+                MODEL_FLAG_WIDTH,
+                MODEL_THINKING_WIDTH,
+                MODEL_CONTEXT_WIDTH,
+                MODEL_ACTIONS_WIDTH,
+            ],
+            200.,
+        );
+        // MCP：target 与描述各占一个弹性列，所以下限是两列之和。
+        fits(
+            "MCP",
+            &[MCP_NAME_WIDTH, MCP_TRANSPORT_WIDTH, MCP_ACTIONS_WIDTH],
+            300.,
+        );
+    }
+
+    /// The arithmetic above is only as good as this number. If the window, the
+    /// sidebar or the padding changes, this fails first and points at the constant
+    /// that moved, instead of leaving a table quietly clipped.
+    #[test]
+    fn content_width_is_the_one_the_tables_assume() {
+        assert_eq!(CONTENT, 977.);
+    }
+}
+
+fn main() {
+    gpui_kit::application()
+        .with_assets(gpui_kit::assets::Assets)
+        .run(|cx| {
+            gpui_kit::init(cx);
+            let bounds = Bounds::centered(None, size(px(WINDOW_SIZE.0), px(WINDOW_SIZE.1)), cx);
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                titlebar: Some(TitlebarOptions {
+                    title: Some("ngy agent".into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            };
+            gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| Shell::new(window, cx)))
+                .detach_and_log_err(cx);
+        });
+}
+
+#[cfg(test)]
+mod memory_selection {
+    use super::*;
+
+    /// The header box is the one control that can act on rows the operator cannot see,
+    /// so its two directions are pinned: it adds only visible rows and removes only
+    /// visible rows, leaving a hidden tick exactly as it was.
+    #[test]
+    fn the_header_box_touches_only_the_visible_rows() {
+        let mut selection: Vec<String> = Vec::new();
+        select_every_visible(&mut selection, &["a".to_string(), "b".to_string()]);
+        assert_eq!(selection, ["a", "b"]);
+
+        // Now everything visible is ticked, so the second click unticks those two and
+        // leaves the row the filter hides.
+        selection.push("hidden".to_string());
+        select_every_visible(&mut selection, &["a".to_string(), "b".to_string()]);
+        assert_eq!(selection, ["hidden"]);
+
+        // A partial selection fills the gap and keeps the order things were ticked in:
+        // the toolbar prints a count, but the list is also what the delete receives.
+        let mut selection = vec!["b".to_string(), "hidden".to_string()];
+        select_every_visible(
+            &mut selection,
+            &["a".to_string(), "b".to_string(), "c".to_string()],
+        );
+        assert_eq!(selection, ["b", "hidden", "a", "c"]);
+
+        // No rows in view is not "everything ticked": nothing is added, nothing goes.
+        let mut selection = vec!["a".to_string()];
+        select_every_visible(&mut selection, &[]);
+        assert_eq!(selection, ["a"]);
+    }
+
+    /// One box is one id — but an id stored twice still loses both copies at once,
+    /// which is the rule the agent editor's MCP chips already follow.
+    #[test]
+    fn one_tick_is_one_id() {
+        let mut selection = vec!["a".to_string(), "a".to_string()];
+        toggle_selection_id(&mut selection, "a".to_string());
+        assert!(selection.is_empty(), "every copy goes at once");
+
+        toggle_selection_id(&mut selection, "b".to_string());
+        assert_eq!(selection, ["b"]);
+    }
+
+    /// The store ignores ids that are already gone, so the two numbers can differ. The
+    /// sentence has to say both, or "3" reads as if the batch did less than asked.
+    #[test]
+    fn the_count_says_what_was_actually_removed() {
+        assert_eq!(batch_delete_notice(3, 3), "已删除 3 条。");
+        assert_eq!(batch_delete_notice(1, 3), "已删除 1 条；其余 2 条已不存在。");
+        assert_eq!(batch_delete_notice(0, 2), "已删除 0 条；其余 2 条已不存在。");
+    }
+}

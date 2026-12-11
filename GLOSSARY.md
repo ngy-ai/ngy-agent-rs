@@ -1,0 +1,34 @@
+# GLOSSARY — ngy-py-agent → ngy-rust-agent
+
+原仓库的领域术语、含义、以及在新项目里的名字。每引入一个单元就补一条，保证同一个东西
+永远叫同一个名字。
+
+| 原术语 | 含义 | Rust 侧名字 |
+|---|---|---|
+| task | 一次 ReAct agent 运行，落库为一行任务记录 | `Task` / `task::Task` |
+| task status | 任务生命周期状态（running / completed / failed / interrupted …） | `TaskStatus` |
+| event | 任务运行中产生的一条时间线记录（消息、工具调用、思考…） | `Event` / `events::Event` |
+| agent | 一个可配置的 agent 定义（模型、工具集、提示词、模式） | `Agent` |
+| provider | LLM 端点记录（展示名 `name` + 协议 `provider_protocol`） | `Provider` / `ProviderRecord` |
+| provider_protocol | wire 协议（openai / anthropic / anthropic_compatible…），**不得**与 `provider_name` 混用 | `ProviderProtocol` |
+| provider_name | 端点的展示名，仅指记录字段 | `provider_name: String` |
+| model | 某个 provider 下可选的具体模型 | `Model` |
+| tool | agent 可调用的能力，一个工具一个包，包名 = 模型可见工具名 | `Tool` trait / `tools::<name>` |
+| skill | 可加载的行为包（SKILL.md + 资源） | `Skill` / `skill::Skill` |
+| workspace | 用户项目目录，agent 的读写根 | `Workspace` |
+| session | 一次会话，可含多个 task | `Session` |
+| schedule | 定时任务定义（cron） | `Schedule` |
+| memory | 跨会话的长期记忆条目 | `Memory` |
+| checkpoint | 任务运行中的状态快照，可回滚 | `Checkpoint` |
+| workflow | 工作流运行时中的编排单元 | `Workflow` |
+| event stream | 事件流（WebSocket/SSE），推进前端时间线 | `EventStream`（GUI 内改为 channel） |
+| app event | 资源变更广播（哪个资源组被写了） | `AppEvent` / `ResourceTopic` |
+| retention sweep | 定期清理旧任务的后台线程 | `retention::Sweeper` |
+| span attribute | 遥测属性，需脱敏与截断 | **dropped**（ADR-012，整个 telemetry 不移植） |
+| sensitive key | 名字里含凭据语义的段（token/secret…），其值必须打码 | **dropped**（ADR-012，随 `attributes.py` 撤销） |
+
+## 命名硬约束（来自原仓库 AGENTS.md）
+
+- `provider_protocol` 与 `provider_name` 不得互换；事件与 API 里既有的键名 `provider` 保持原样。
+- 一个工具一个包，包名 = 模型可见工具名；实现细节不跨包暴露。
+- 代码与注释用英文。

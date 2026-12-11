@@ -1,0 +1,766 @@
+{
+  "fields": [
+    "mcp_id",
+    "name",
+    "description",
+    "transport",
+    "target",
+    "created_at",
+    "updated_at"
+  ],
+  "transports": [
+    "stdio",
+    "sse",
+    "http"
+  ],
+  "seed": [
+    {
+      "name": "Seed",
+      "description": "本地工具",
+      "transport": "stdio",
+      "target": "cmd /c echo hi"
+    },
+    {
+      "name": "Remote",
+      "description": "",
+      "transport": "sse",
+      "target": "https://example.cn/sse"
+    }
+  ],
+  "cases": [
+    {
+      "op": "create",
+      "label": "name only",
+      "payload": {
+        "name": "A"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "mcp_id": "<generated>",
+          "name": "A",
+          "description": "",
+          "transport": "stdio",
+          "target": "",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "mcp_id": "<generated>",
+          "name": "A",
+          "description": "",
+          "transport": "stdio",
+          "target": "",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "every field",
+      "payload": {
+        "name": "完整服务",
+        "description": "描述里有引号\"和反斜杠\\",
+        "transport": "http",
+        "target": "https://例子.cn/mcp"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "mcp_id": "<generated>",
+          "name": "完整服务",
+          "description": "描述里有引号\"和反斜杠\\",
+          "transport": "http",
+          "target": "https://例子.cn/mcp",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "mcp_id": "<generated>",
+          "name": "完整服务",
+          "description": "描述里有引号\"和反斜杠\\",
+          "transport": "http",
+          "target": "https://例子.cn/mcp",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "transport sse",
+      "payload": {
+        "name": "A",
+        "transport": "sse",
+        "target": "u"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "mcp_id": "<generated>",
+          "name": "A",
+          "description": "",
+          "transport": "sse",
+          "target": "u",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "mcp_id": "<generated>",
+          "name": "A",
+          "description": "",
+          "transport": "sse",
+          "target": "u",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "transport stdio",
+      "payload": {
+        "name": "A",
+        "transport": "stdio",
+        "target": "cmd"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "mcp_id": "<generated>",
+          "name": "A",
+          "description": "",
+          "transport": "stdio",
+          "target": "cmd",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "mcp_id": "<generated>",
+          "name": "A",
+          "description": "",
+          "transport": "stdio",
+          "target": "cmd",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "transport upper case",
+      "payload": {
+        "name": "A",
+        "transport": "STDIO"
+      },
+      "target": "create",
+      "expected": {
+        "status": 400,
+        "detail": "Unsupported MCP transport 'STDIO'. Use one of: stdio, sse, http.",
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "transport empty",
+      "payload": {
+        "name": "A",
+        "transport": ""
+      },
+      "target": "create",
+      "expected": {
+        "status": 400,
+        "detail": "Unsupported MCP transport ''. Use one of: stdio, sse, http.",
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "transport null",
+      "payload": {
+        "name": "A",
+        "transport": null
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "transport"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "empty name",
+      "payload": {
+        "name": ""
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "missing name",
+      "payload": {
+        "transport": "stdio"
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "name at the 200 ceiling",
+      "payload": {
+        "name": "名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "mcp_id": "<generated>",
+          "name": "名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名",
+          "description": "",
+          "transport": "stdio",
+          "target": "",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "mcp_id": "<generated>",
+          "name": "名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名",
+          "description": "",
+          "transport": "stdio",
+          "target": "",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "name one past the ceiling",
+      "payload": {
+        "name": "名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名"
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "description at the 1024 ceiling",
+      "payload": {
+        "name": "A",
+        "description": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "mcp_id": "<generated>",
+          "name": "A",
+          "description": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字",
+          "transport": "stdio",
+          "target": "",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "mcp_id": "<generated>",
+          "name": "A",
+          "description": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字",
+          "transport": "stdio",
+          "target": "",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "description one past the ceiling",
+      "payload": {
+        "name": "A",
+        "description": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字"
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "description"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "description null",
+      "payload": {
+        "name": "A",
+        "description": null
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "description"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "target at the 1024 ceiling",
+      "payload": {
+        "name": "A",
+        "target": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "value": {
+          "mcp_id": "<generated>",
+          "name": "A",
+          "description": "",
+          "transport": "stdio",
+          "target": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "mcp_id": "<generated>",
+          "name": "A",
+          "description": "",
+          "transport": "stdio",
+          "target": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "target one past the ceiling",
+      "payload": {
+        "name": "A",
+        "target": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu"
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "target"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "transport at the 32 ceiling",
+      "payload": {
+        "name": "A",
+        "transport": "tttttttttttttttttttttttttttttttt"
+      },
+      "target": "create",
+      "expected": {
+        "status": 400,
+        "detail": "Unsupported MCP transport 'tttttttttttttttttttttttttttttttt'. Use one of: stdio, sse, http.",
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "transport one past the ceiling",
+      "payload": {
+        "name": "A",
+        "transport": "ttttttttttttttttttttttttttttttttt"
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "transport"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "update",
+      "label": "empty body changes nothing",
+      "payload": {},
+      "target": "remote",
+      "expected": {
+        "status": 200,
+        "value": {
+          "mcp_id": "<target>",
+          "name": "Remote",
+          "description": "",
+          "transport": "sse",
+          "target": "https://example.cn/sse",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "mcp_id": "<target>",
+          "name": "Remote",
+          "description": "",
+          "transport": "sse",
+          "target": "https://example.cn/sse",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "name only",
+      "payload": {
+        "name": "改过的名字"
+      },
+      "target": "remote",
+      "expected": {
+        "status": 200,
+        "value": {
+          "mcp_id": "<target>",
+          "name": "改过的名字",
+          "description": "",
+          "transport": "sse",
+          "target": "https://example.cn/sse",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "mcp_id": "<target>",
+          "name": "改过的名字",
+          "description": "",
+          "transport": "sse",
+          "target": "https://example.cn/sse",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "name emptied",
+      "payload": {
+        "name": ""
+      },
+      "target": "remote",
+      "expected": {
+        "status": 200,
+        "value": {
+          "mcp_id": "<target>",
+          "name": "",
+          "description": "",
+          "transport": "sse",
+          "target": "https://example.cn/sse",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "mcp_id": "<target>",
+          "name": "",
+          "description": "",
+          "transport": "sse",
+          "target": "https://example.cn/sse",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "name explicitly null",
+      "payload": {
+        "name": null
+      },
+      "target": "remote",
+      "expected": {
+        "status": 200,
+        "value": {
+          "mcp_id": "<target>",
+          "name": "Remote",
+          "description": "",
+          "transport": "sse",
+          "target": "https://example.cn/sse",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "mcp_id": "<target>",
+          "name": "Remote",
+          "description": "",
+          "transport": "sse",
+          "target": "https://example.cn/sse",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "description null keeps the row",
+      "payload": {
+        "description": null
+      },
+      "target": "remote",
+      "expected": {
+        "status": 200,
+        "value": {
+          "mcp_id": "<target>",
+          "name": "Remote",
+          "description": "",
+          "transport": "sse",
+          "target": "https://example.cn/sse",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "mcp_id": "<target>",
+          "name": "Remote",
+          "description": "",
+          "transport": "sse",
+          "target": "https://example.cn/sse",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "description replaced",
+      "payload": {
+        "description": "新描述"
+      },
+      "target": "remote",
+      "expected": {
+        "status": 200,
+        "value": {
+          "mcp_id": "<target>",
+          "name": "Remote",
+          "description": "新描述",
+          "transport": "sse",
+          "target": "https://example.cn/sse",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "mcp_id": "<target>",
+          "name": "Remote",
+          "description": "新描述",
+          "transport": "sse",
+          "target": "https://example.cn/sse",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "transport switched to http",
+      "payload": {
+        "transport": "http"
+      },
+      "target": "remote",
+      "expected": {
+        "status": 200,
+        "value": {
+          "mcp_id": "<target>",
+          "name": "Remote",
+          "description": "",
+          "transport": "http",
+          "target": "https://example.cn/sse",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "mcp_id": "<target>",
+          "name": "Remote",
+          "description": "",
+          "transport": "http",
+          "target": "https://example.cn/sse",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "transport null keeps the row",
+      "payload": {
+        "transport": null
+      },
+      "target": "remote",
+      "expected": {
+        "status": 200,
+        "value": {
+          "mcp_id": "<target>",
+          "name": "Remote",
+          "description": "",
+          "transport": "sse",
+          "target": "https://example.cn/sse",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "mcp_id": "<target>",
+          "name": "Remote",
+          "description": "",
+          "transport": "sse",
+          "target": "https://example.cn/sse",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "transport unknown",
+      "payload": {
+        "transport": "websocket"
+      },
+      "target": "remote",
+      "expected": {
+        "status": 400,
+        "detail": "Unsupported MCP transport 'websocket'. Use one of: stdio, sse, http.",
+        "stored": {
+          "mcp_id": "<target>",
+          "name": "Remote",
+          "description": "",
+          "transport": "sse",
+          "target": "https://example.cn/sse",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": false
+      }
+    },
+    {
+      "op": "update",
+      "label": "target replaced",
+      "payload": {
+        "target": "https://example.cn/mcp"
+      },
+      "target": "remote",
+      "expected": {
+        "status": 200,
+        "value": {
+          "mcp_id": "<target>",
+          "name": "Remote",
+          "description": "",
+          "transport": "sse",
+          "target": "https://example.cn/mcp",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "mcp_id": "<target>",
+          "name": "Remote",
+          "description": "",
+          "transport": "sse",
+          "target": "https://example.cn/mcp",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "unknown id and unknown transport is a 400",
+      "payload": {
+        "transport": "ws"
+      },
+      "target": "missing",
+      "expected": {
+        "status": 400,
+        "detail": "Unsupported MCP transport 'ws'. Use one of: stdio, sse, http.",
+        "stored": null
+      }
+    },
+    {
+      "op": "update",
+      "label": "unknown id",
+      "payload": {
+        "name": "x"
+      },
+      "target": "missing",
+      "expected": {
+        "status": 404,
+        "detail": "MCP server not found.",
+        "stored": null
+      }
+    },
+    {
+      "op": "delete",
+      "label": "a seeded server",
+      "payload": {},
+      "target": "remote",
+      "expected": {
+        "status": 200,
+        "value": {
+          "mcp_id": "<target>",
+          "deleted": true
+        },
+        "stored": null,
+        "second_status": 404,
+        "second_body": {
+          "detail": "MCP server not found."
+        }
+      }
+    },
+    {
+      "op": "delete",
+      "label": "an unknown id",
+      "payload": {},
+      "target": "missing",
+      "expected": {
+        "status": 404,
+        "detail": "MCP server not found.",
+        "stored": null
+      }
+    }
+  ]
+}

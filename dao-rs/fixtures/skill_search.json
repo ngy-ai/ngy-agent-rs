@@ -1,0 +1,1930 @@
+{
+ "_source": "web-admin/src/components/admin/shared.jsx::matchesKeyword + SkillManager.jsx::SEARCH_SCOPE_FIELDS, evaluated by node",
+ "scopes": [
+  {
+   "id": "all",
+   "fields": [
+    "display_name",
+    "name",
+    "description",
+    "path",
+    "root"
+   ]
+  },
+  {
+   "id": "name",
+   "fields": [
+    "display_name",
+    "name"
+   ]
+  },
+  {
+   "id": "description",
+   "fields": [
+    "description"
+   ]
+  },
+  {
+   "id": "path",
+   "fields": [
+    "path"
+   ]
+  }
+ ],
+ "keywords": [
+  "",
+  "   ",
+  "\t\n ",
+  "egm",
+  "EGM",
+  "  Egm  ",
+  "eli5",
+  "code",
+  "code-review",
+  "review",
+  "checklist",
+  "pull requests",
+  "skill",
+  "docs",
+  "文档",
+  "视频",
+  "svg",
+  "isometric",
+  "rust",
+  "RUST",
+  "windows",
+  "modeling",
+  "-",
+  ".",
+  "\\",
+  "<",
+  "root1",
+  "root3",
+  "e:/",
+  "a",
+  "Z",
+  "not-a-real-needle"
+ ],
+ "skills": [
+  {
+   "name": "acquire-codebase-knowledge",
+   "display_name": "acquire-codebase-knowledge",
+   "description": "Use this skill when the user explicitly asks to map, document, or onboard into an existing codebase. Trigger for prompts like \"map this codebase\", \"document this architecture\", \"onboard me to this repo\", or \"create codebase docs\". Do not trigger for routine feature implementation, bug fixes, or narrow code edits unless the user asks for repository-level discovery.",
+   "path": "<root1>\\acquire-codebase-knowledge",
+   "root": "<root1>"
+  },
+  {
+   "name": "anatomy",
+   "display_name": "anatomy",
+   "description": "Build crafted, highly detailed, interactive isometric SVG figures that explain a technical idea as a real physical object (a test rig, a dial gauge, a cabinet of drawers, a plotter, a lock), with many small precise solid parts, four-tone shading, correct painter's order, a framed card with title, hint and live readout, and calm eased motion. Use this whenever someone wants an isometric illustration, an explanatory diagram or figure for docs, a blog post, a landing page or an article, a \"Linear-style\" or \"premium\" technical drawing, an interactive explainer, or an SVG that shows how a system, algorithm or component works, even if they never say \"isometric\". Works framework-free (TypeScript/JS that writes SVG and HTML) and in React/Next.js, and can add realistic WebGL shaders (fire, exhaust, water, caustics, lamp light) that live inside the drawing in the same isometric perspective. Also prints a figure as an A4 PDF (poster, drawing or handout) and publishes it to the Anatomy community gallery when asked.",
+   "path": "<root1>\\anatomy",
+   "root": "<root1>"
+  },
+  {
+   "name": "code-review",
+   "display_name": "code-review",
+   "description": "Comprehensive code review checklist for pull requests",
+   "path": "<root1>\\code-review",
+   "root": "<root1>"
+  },
+  {
+   "name": "egm",
+   "display_name": "egm",
+   "description": "Elephant-Goldfish Model (EGM) shared resources: agent personas, document standards, and workflow reference. Load this skill when other EGM skills (egm-brainstorm, egm-draft, egm-review, egm-resolve, egm-bootstrap, egm-drift-report, egm-review-loop) need to access reviewer personas or review standards. Do not load directly for user-facing tasks; it is a supporting resource pack.",
+   "path": "<root1>\\egm",
+   "root": "<root1>"
+  },
+  {
+   "name": "egm-bootstrap",
+   "display_name": "egm-bootstrap",
+   "description": "Generate EGM-compliant README.md contract files across a codebase subtree, documenting interfaces, invariants, and side effects. Use when the user wants to bootstrap architectural documentation for an existing codebase before starting EGM design work.",
+   "path": "<root1>\\egm-bootstrap",
+   "root": "<root1>"
+  },
+  {
+   "name": "egm-brainstorm",
+   "display_name": "egm-brainstorm",
+   "description": "Interactive brainstorming and multi-lens Goldfish review for the Elephant-Goldfish Model (EGM). Turn a half-baked feature concept into a structured concepts_brief.md via clarifying questions and parallel adversarial review. Use when the user wants to explore a new feature idea, design a concept, or kick off an EGM design workflow.",
+   "path": "<root1>\\egm-brainstorm",
+   "root": "<root1>"
+  },
+  {
+   "name": "egm-draft",
+   "display_name": "egm-draft",
+   "description": "Draft a design document section-by-section from a concepts brief or notes (EGM step 2). Use when the user is ready to write a formal design doc after aligning on requirements, or has a concepts_brief.md from egm-brainstorm.",
+   "path": "<root1>\\egm-draft",
+   "root": "<root1>"
+  },
+  {
+   "name": "egm-drift-report",
+   "display_name": "egm-drift-report",
+   "description": "Detect drift between checked-in design documents, EGM README contracts, and the current source code. Produces an actionable divergence report. Use when the user asks to check document-code consistency, find stale specs, or verify that implementations match their design documents.",
+   "path": "<root1>\\egm-drift-report",
+   "root": "<root1>"
+  },
+  {
+   "name": "egm-resolve",
+   "display_name": "egm-resolve",
+   "description": "Resolve EGM Goldfish review findings: categorize each finding as CONTEST/ESCALATE/PROPOSE FIX/DECLINE, apply approved edits to the target document, and produce a goldfish_review_report.md. Use after egm-review or egm-review-loop produces findings that need to be addressed.",
+   "path": "<root1>\\egm-resolve",
+   "root": "<root1>"
+  },
+  {
+   "name": "egm-review",
+   "display_name": "egm-review",
+   "description": "Orchestrate the EGM Goldfish Review Protocol: five-stage adversarial design document review using fresh subagents. Use when the user wants to review, audit, or validate a design document, feature spec, or implementation plan with EGM reviewers.",
+   "path": "<root1>\\egm-review",
+   "root": "<root1>"
+  },
+  {
+   "name": "egm-review-loop",
+   "display_name": "egm-review-loop",
+   "description": "Run a configured group of Goldfish reviewers in iterative rounds against a specific document target, converging over up to 5 rounds. Use for targeted, repeated document reviews with a specific reviewer set and standard — more flexible than the fixed five-stage egm-review protocol.",
+   "path": "<root1>\\egm-review-loop",
+   "root": "<root1>"
+  },
+  {
+   "name": "egm-shared",
+   "display_name": "egm-shared",
+   "description": "",
+   "path": "<root1>\\egm-shared",
+   "root": "<root1>"
+  },
+  {
+   "name": "eli5",
+   "display_name": "eli5",
+   "description": "Explain a topic like I''m a 5 year old — produce a picture-heavy HTML explainer with big visuals and few words. Use when the user asks for \"ELI5\", \"explain like I''m 5\", \"dead-simple picture explainer of how something works\", or wants a dead-simple visual explanation of a topic/concept.",
+   "path": "<root1>\\eli5",
+   "root": "<root1>"
+  },
+  {
+   "name": "learn-from-materials",
+   "display_name": "learn-from-materials",
+   "description": "Turn books, PDFs, slides, documents, web pages and text into a source-grounded knowledge base, interactive learning HTML and Markdown in English or Chinese. Use for learning, summaries, explanations, review, quizzes, relationship maps, saving reusable methodology files, retrieving or comparing accumulated methods, and applying them to a real problem. 将材料转为可追溯知识库与交互学习页，支持中英文、关系图、方法论保存/检索/比较及应用；区分材料依据、推断与外部核验。",
+   "path": "<root1>\\learn-from-materials",
+   "root": "<root1>"
+  },
+  {
+   "name": "receiving-code-review",
+   "display_name": "receiving-code-review",
+   "description": "Use when receiving code review feedback, before implementing suggestions, especially if feedback seems unclear or technically questionable - requires technical rigor and verification, not performative agreement or blind implementation",
+   "path": "<root1>\\receiving-code-review",
+   "root": "<root1>"
+  },
+  {
+   "name": "sherlock",
+   "display_name": "sherlock",
+   "description": "Use when the user wants to look up or track a username across social networks, run OSINT reconnaissance, check if a username is registered on social media, or explicitly asks to \"run sherlock\". Also fires when the user mentions sherlock, OSINT username search, social media username lookup, or cross-network account discovery.",
+   "path": "<root1>\\sherlock",
+   "root": "<root1>"
+  },
+  {
+   "name": "source-driven-development",
+   "display_name": "source-driven-development",
+   "description": "Grounds every implementation decision in official documentation. Use when you want to verify an approach against the official docs before implementing it, or when you want authoritative, source-cited code free from outdated patterns. Use when building with any framework or library where correctness matters.",
+   "path": "<root1>\\source-driven-development",
+   "root": "<root1>"
+  },
+  {
+   "name": "spec-driven-development",
+   "display_name": "spec-driven-development",
+   "description": "Creates specs before coding. Use when starting a new project, feature, or significant change and no specification exists yet. Use when drafting a PRD or requirements document with objectives and scope, or when requirements are unclear, ambiguous, or only exist as a vague idea. Use when a single requirement spans several independently testable capabilities and needs decomposing into a capability map of modules before specifying.",
+   "path": "<root1>\\spec-driven-development",
+   "root": "<root1>"
+  },
+  {
+   "name": "video-shotcraft",
+   "display_name": "video-shotcraft",
+   "description": "Create cinematic product videos from shot recipe cards, a validated template, and code/audio assets (Remotion + real page screenshots + 2.5D camera moves + beat-synced cuts + sound design). Use when the user asks to turn a frontend project or webpage into a product video, says \"use video-shotcraft to make a video/promo\", names the Ink Press template or asks to reproduce its effect, or wants a single shot card's motion. 用镜头配方卡 + 已验收模板 + 代码/音频资产制作电影感产品视频（Remotion + 真实页面截图 + 2.5D 运镜 + 节奏卡点 + 声音设计）。当用户要求\"用 video-shotcraft 做视频/宣传片\"、把前端项目/网页做成产品视频、点名 Ink Press 模板或要求复刻模板片效果，或要用镜头卡做单个动效镜头时使用。",
+   "path": "<root1>\\video-shotcraft",
+   "root": "<root1>"
+  },
+  {
+   "name": "video-talkcraft",
+   "display_name": "video-talkcraft",
+   "description": "终极口播视频 skill：中文口播稿 + 成品配音 → CPU 字级时间戳 → SHOTBOOK 层矩阵分镜 → Remotion 电影感成片（横屏默认/竖屏）。当用户要\"做口播视频\"、\"解说/科普视频\"、\"把文案变成视频\"、\"给配音配画面动效\"时使用。默认使用成品配音，可选 Fish Audio 从稿子合成配音与时间戳；数字人生成技术不在本 skill 内（人物素材是输入）。含统一视觉语言（Apple 范式）、108 张动效配方卡、镜头三面分层工作单、七层镜头反PPT系统（极缓推拉相机/让位，运动做减法）、六式运动承接转场（每式一卡）、长镜头世界画布、anime.js+three.js 桥、自动静止检测 + 独立 subagent 评估循环。",
+   "path": "<root1>\\video-talkcraft",
+   "root": "<root1>"
+  },
+  {
+   "name": "aseprite-build-windows",
+   "display_name": "aseprite-build-windows",
+   "description": "This skill should be used when a user wants to compile Aseprite from source on Windows, build a portable Aseprite package, or reproduce the Aseprite Windows build pipeline (submodules, Skia, CMake/Ninja, packaging). Trigger on requests like compile aseprite, build aseprite on windows, pack aseprite portable, or any task involving building the Aseprite pixel-art editor from its GitHub source. It only reproduces a build procedure and never redistributes compiled binaries.",
+   "path": "<root2>\\aseprite-build-windows",
+   "root": "<root2>"
+  },
+  {
+   "name": "domain-modeling",
+   "display_name": "domain-modeling",
+   "description": "Build and sharpen a project's domain model. Use when discussing codebase terminology, writing or editing a CONTEXT.md, or recording or editing an ADR.",
+   "path": "<root2>\\domain-modeling",
+   "root": "<root2>"
+  },
+  {
+   "name": "eli5",
+   "display_name": "eli5",
+   "description": "Explain a topic like I'm a 5 year old. Use when the user types /eli5 <topic> or asks for a dead-simple picture explainer of how something works.",
+   "path": "<root2>\\eli5",
+   "root": "<root2>"
+  },
+  {
+   "name": "grill-with-docs",
+   "display_name": "grill-with-docs",
+   "description": "A relentless interview to sharpen a plan or design, which also creates docs (ADR's and glossary) as we go.",
+   "path": "<root2>\\grill-with-docs",
+   "root": "<root2>"
+  },
+  {
+   "name": "grilling",
+   "display_name": "grilling",
+   "description": "Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases.",
+   "path": "<root2>\\grilling",
+   "root": "<root2>"
+  },
+  {
+   "name": "code",
+   "display_name": "code",
+   "description": "(no description)",
+   "path": "<root3>\\code",
+   "root": "<root3>"
+  },
+  {
+   "name": "reverse-engineer-anything",
+   "display_name": "reverse-engineer-anything",
+   "description": "Reverse engineer native, managed, Electron/JavaScript, packaged, firmware, and browser targets with REA. Use shipped-artifact or requested runtime evidence to explain features, compare versions, decompile code, or guide a reconstruction. Skip REA for ordinary source-repository architecture analysis.",
+   "path": "<root3>\\reverse-engineer-anything",
+   "root": "<root3>"
+  },
+  {
+   "name": "rust-anything",
+   "display_name": "rust-anything",
+   "description": "Port or migrate TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift to Rust with the rust-anything CLI or MCP tools, from one hot function up to a whole app rewritten as a pure Rust app - profile, plan, bridge one unit at a time, record the original's behavior, port, diff, bench, shadow and gate; batch hot loops so they run in Rust on all cores. Also writes a new CLI app in Rust spec first, checked against cases the user approved. Use when asked to rewrite, port or migrate code or an app to Rust, to plan such a migration, to make slow code faster with Rust, or to build a new command-line tool in Rust.",
+   "path": "<root3>\\rust-anything",
+   "root": "<root3>"
+  }
+ ],
+ "cases": [
+  {
+   "keyword": "",
+   "scope": "all",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\code-review",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\eli5",
+    "<root2>\\grill-with-docs",
+    "<root2>\\grilling",
+    "<root3>\\code",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "",
+   "scope": "name",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\code-review",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\eli5",
+    "<root2>\\grill-with-docs",
+    "<root2>\\grilling",
+    "<root3>\\code",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "",
+   "scope": "description",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\code-review",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\eli5",
+    "<root2>\\grill-with-docs",
+    "<root2>\\grilling",
+    "<root3>\\code",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "",
+   "scope": "path",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\code-review",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\eli5",
+    "<root2>\\grill-with-docs",
+    "<root2>\\grilling",
+    "<root3>\\code",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "   ",
+   "scope": "all",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\code-review",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\eli5",
+    "<root2>\\grill-with-docs",
+    "<root2>\\grilling",
+    "<root3>\\code",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "   ",
+   "scope": "name",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\code-review",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\eli5",
+    "<root2>\\grill-with-docs",
+    "<root2>\\grilling",
+    "<root3>\\code",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "   ",
+   "scope": "description",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\code-review",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\eli5",
+    "<root2>\\grill-with-docs",
+    "<root2>\\grilling",
+    "<root3>\\code",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "   ",
+   "scope": "path",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\code-review",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\eli5",
+    "<root2>\\grill-with-docs",
+    "<root2>\\grilling",
+    "<root3>\\code",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "\t\n ",
+   "scope": "all",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\code-review",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\eli5",
+    "<root2>\\grill-with-docs",
+    "<root2>\\grilling",
+    "<root3>\\code",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "\t\n ",
+   "scope": "name",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\code-review",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\eli5",
+    "<root2>\\grill-with-docs",
+    "<root2>\\grilling",
+    "<root3>\\code",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "\t\n ",
+   "scope": "description",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\code-review",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\eli5",
+    "<root2>\\grill-with-docs",
+    "<root2>\\grilling",
+    "<root3>\\code",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "\t\n ",
+   "scope": "path",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\code-review",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\eli5",
+    "<root2>\\grill-with-docs",
+    "<root2>\\grilling",
+    "<root3>\\code",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "egm",
+   "scope": "all",
+   "hits": [
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared"
+   ]
+  },
+  {
+   "keyword": "egm",
+   "scope": "name",
+   "hits": [
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared"
+   ]
+  },
+  {
+   "keyword": "egm",
+   "scope": "description",
+   "hits": [
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop"
+   ]
+  },
+  {
+   "keyword": "egm",
+   "scope": "path",
+   "hits": [
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared"
+   ]
+  },
+  {
+   "keyword": "EGM",
+   "scope": "all",
+   "hits": [
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared"
+   ]
+  },
+  {
+   "keyword": "EGM",
+   "scope": "name",
+   "hits": [
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared"
+   ]
+  },
+  {
+   "keyword": "EGM",
+   "scope": "description",
+   "hits": [
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop"
+   ]
+  },
+  {
+   "keyword": "EGM",
+   "scope": "path",
+   "hits": [
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared"
+   ]
+  },
+  {
+   "keyword": "  Egm  ",
+   "scope": "all",
+   "hits": [
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared"
+   ]
+  },
+  {
+   "keyword": "  Egm  ",
+   "scope": "name",
+   "hits": [
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared"
+   ]
+  },
+  {
+   "keyword": "  Egm  ",
+   "scope": "description",
+   "hits": [
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop"
+   ]
+  },
+  {
+   "keyword": "  Egm  ",
+   "scope": "path",
+   "hits": [
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared"
+   ]
+  },
+  {
+   "keyword": "eli5",
+   "scope": "all",
+   "hits": [
+    "<root1>\\eli5",
+    "<root2>\\eli5"
+   ]
+  },
+  {
+   "keyword": "eli5",
+   "scope": "name",
+   "hits": [
+    "<root1>\\eli5",
+    "<root2>\\eli5"
+   ]
+  },
+  {
+   "keyword": "eli5",
+   "scope": "description",
+   "hits": [
+    "<root1>\\eli5",
+    "<root2>\\eli5"
+   ]
+  },
+  {
+   "keyword": "eli5",
+   "scope": "path",
+   "hits": [
+    "<root1>\\eli5",
+    "<root2>\\eli5"
+   ]
+  },
+  {
+   "keyword": "code",
+   "scope": "all",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\code-review",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-drift-report",
+    "<root1>\\receiving-code-review",
+    "<root1>\\source-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root2>\\domain-modeling",
+    "<root3>\\code",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "code",
+   "scope": "name",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\code-review",
+    "<root1>\\receiving-code-review",
+    "<root3>\\code"
+   ]
+  },
+  {
+   "keyword": "code",
+   "scope": "description",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\code-review",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-drift-report",
+    "<root1>\\receiving-code-review",
+    "<root1>\\source-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root2>\\domain-modeling",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "code",
+   "scope": "path",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\code-review",
+    "<root1>\\receiving-code-review",
+    "<root3>\\code"
+   ]
+  },
+  {
+   "keyword": "code-review",
+   "scope": "all",
+   "hits": [
+    "<root1>\\code-review",
+    "<root1>\\receiving-code-review"
+   ]
+  },
+  {
+   "keyword": "code-review",
+   "scope": "name",
+   "hits": [
+    "<root1>\\code-review",
+    "<root1>\\receiving-code-review"
+   ]
+  },
+  {
+   "keyword": "code-review",
+   "scope": "description",
+   "hits": []
+  },
+  {
+   "keyword": "code-review",
+   "scope": "path",
+   "hits": [
+    "<root1>\\code-review",
+    "<root1>\\receiving-code-review"
+   ]
+  },
+  {
+   "keyword": "review",
+   "scope": "all",
+   "hits": [
+    "<root1>\\code-review",
+    "<root1>\\egm",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review"
+   ]
+  },
+  {
+   "keyword": "review",
+   "scope": "name",
+   "hits": [
+    "<root1>\\code-review",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\receiving-code-review"
+   ]
+  },
+  {
+   "keyword": "review",
+   "scope": "description",
+   "hits": [
+    "<root1>\\code-review",
+    "<root1>\\egm",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review"
+   ]
+  },
+  {
+   "keyword": "review",
+   "scope": "path",
+   "hits": [
+    "<root1>\\code-review",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\receiving-code-review"
+   ]
+  },
+  {
+   "keyword": "checklist",
+   "scope": "all",
+   "hits": [
+    "<root1>\\code-review"
+   ]
+  },
+  {
+   "keyword": "checklist",
+   "scope": "name",
+   "hits": []
+  },
+  {
+   "keyword": "checklist",
+   "scope": "description",
+   "hits": [
+    "<root1>\\code-review"
+   ]
+  },
+  {
+   "keyword": "checklist",
+   "scope": "path",
+   "hits": []
+  },
+  {
+   "keyword": "pull requests",
+   "scope": "all",
+   "hits": [
+    "<root1>\\code-review"
+   ]
+  },
+  {
+   "keyword": "pull requests",
+   "scope": "name",
+   "hits": []
+  },
+  {
+   "keyword": "pull requests",
+   "scope": "description",
+   "hits": [
+    "<root1>\\code-review"
+   ]
+  },
+  {
+   "keyword": "pull requests",
+   "scope": "path",
+   "hits": []
+  },
+  {
+   "keyword": "skill",
+   "scope": "all",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\egm",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows"
+   ]
+  },
+  {
+   "keyword": "skill",
+   "scope": "name",
+   "hits": []
+  },
+  {
+   "keyword": "skill",
+   "scope": "description",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\egm",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows"
+   ]
+  },
+  {
+   "keyword": "skill",
+   "scope": "path",
+   "hits": []
+  },
+  {
+   "keyword": "docs",
+   "scope": "all",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\source-driven-development",
+    "<root2>\\grill-with-docs"
+   ]
+  },
+  {
+   "keyword": "docs",
+   "scope": "name",
+   "hits": [
+    "<root2>\\grill-with-docs"
+   ]
+  },
+  {
+   "keyword": "docs",
+   "scope": "description",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\source-driven-development",
+    "<root2>\\grill-with-docs"
+   ]
+  },
+  {
+   "keyword": "docs",
+   "scope": "path",
+   "hits": [
+    "<root2>\\grill-with-docs"
+   ]
+  },
+  {
+   "keyword": "文档",
+   "scope": "all",
+   "hits": []
+  },
+  {
+   "keyword": "文档",
+   "scope": "name",
+   "hits": []
+  },
+  {
+   "keyword": "文档",
+   "scope": "description",
+   "hits": []
+  },
+  {
+   "keyword": "文档",
+   "scope": "path",
+   "hits": []
+  },
+  {
+   "keyword": "视频",
+   "scope": "all",
+   "hits": [
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft"
+   ]
+  },
+  {
+   "keyword": "视频",
+   "scope": "name",
+   "hits": []
+  },
+  {
+   "keyword": "视频",
+   "scope": "description",
+   "hits": [
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft"
+   ]
+  },
+  {
+   "keyword": "视频",
+   "scope": "path",
+   "hits": []
+  },
+  {
+   "keyword": "svg",
+   "scope": "all",
+   "hits": [
+    "<root1>\\anatomy"
+   ]
+  },
+  {
+   "keyword": "svg",
+   "scope": "name",
+   "hits": []
+  },
+  {
+   "keyword": "svg",
+   "scope": "description",
+   "hits": [
+    "<root1>\\anatomy"
+   ]
+  },
+  {
+   "keyword": "svg",
+   "scope": "path",
+   "hits": []
+  },
+  {
+   "keyword": "isometric",
+   "scope": "all",
+   "hits": [
+    "<root1>\\anatomy"
+   ]
+  },
+  {
+   "keyword": "isometric",
+   "scope": "name",
+   "hits": []
+  },
+  {
+   "keyword": "isometric",
+   "scope": "description",
+   "hits": [
+    "<root1>\\anatomy"
+   ]
+  },
+  {
+   "keyword": "isometric",
+   "scope": "path",
+   "hits": []
+  },
+  {
+   "keyword": "rust",
+   "scope": "all",
+   "hits": [
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "rust",
+   "scope": "name",
+   "hits": [
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "rust",
+   "scope": "description",
+   "hits": [
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "rust",
+   "scope": "path",
+   "hits": [
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "RUST",
+   "scope": "all",
+   "hits": [
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "RUST",
+   "scope": "name",
+   "hits": [
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "RUST",
+   "scope": "description",
+   "hits": [
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "RUST",
+   "scope": "path",
+   "hits": [
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "windows",
+   "scope": "all",
+   "hits": [
+    "<root2>\\aseprite-build-windows"
+   ]
+  },
+  {
+   "keyword": "windows",
+   "scope": "name",
+   "hits": [
+    "<root2>\\aseprite-build-windows"
+   ]
+  },
+  {
+   "keyword": "windows",
+   "scope": "description",
+   "hits": [
+    "<root2>\\aseprite-build-windows"
+   ]
+  },
+  {
+   "keyword": "windows",
+   "scope": "path",
+   "hits": [
+    "<root2>\\aseprite-build-windows"
+   ]
+  },
+  {
+   "keyword": "modeling",
+   "scope": "all",
+   "hits": [
+    "<root2>\\domain-modeling"
+   ]
+  },
+  {
+   "keyword": "modeling",
+   "scope": "name",
+   "hits": [
+    "<root2>\\domain-modeling"
+   ]
+  },
+  {
+   "keyword": "modeling",
+   "scope": "description",
+   "hits": []
+  },
+  {
+   "keyword": "modeling",
+   "scope": "path",
+   "hits": [
+    "<root2>\\domain-modeling"
+   ]
+  },
+  {
+   "keyword": "-",
+   "scope": "all",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\code-review",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\eli5",
+    "<root2>\\grill-with-docs",
+    "<root2>\\grilling",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "-",
+   "scope": "name",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\code-review",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\grill-with-docs",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "-",
+   "scope": "description",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\eli5",
+    "<root2>\\grilling",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "-",
+   "scope": "path",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\code-review",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\grill-with-docs",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": ".",
+   "scope": "all",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\eli5",
+    "<root2>\\grill-with-docs",
+    "<root2>\\grilling",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": ".",
+   "scope": "name",
+   "hits": []
+  },
+  {
+   "keyword": ".",
+   "scope": "description",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\eli5",
+    "<root2>\\grill-with-docs",
+    "<root2>\\grilling",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": ".",
+   "scope": "path",
+   "hits": []
+  },
+  {
+   "keyword": "\\",
+   "scope": "all",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\code-review",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\eli5",
+    "<root2>\\grill-with-docs",
+    "<root2>\\grilling",
+    "<root3>\\code",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "\\",
+   "scope": "name",
+   "hits": []
+  },
+  {
+   "keyword": "\\",
+   "scope": "description",
+   "hits": []
+  },
+  {
+   "keyword": "\\",
+   "scope": "path",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\code-review",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\eli5",
+    "<root2>\\grill-with-docs",
+    "<root2>\\grilling",
+    "<root3>\\code",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "<",
+   "scope": "all",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\code-review",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\eli5",
+    "<root2>\\grill-with-docs",
+    "<root2>\\grilling",
+    "<root3>\\code",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "<",
+   "scope": "name",
+   "hits": []
+  },
+  {
+   "keyword": "<",
+   "scope": "description",
+   "hits": [
+    "<root2>\\eli5"
+   ]
+  },
+  {
+   "keyword": "<",
+   "scope": "path",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\code-review",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\eli5",
+    "<root2>\\grill-with-docs",
+    "<root2>\\grilling",
+    "<root3>\\code",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "root1",
+   "scope": "all",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\code-review",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft"
+   ]
+  },
+  {
+   "keyword": "root1",
+   "scope": "name",
+   "hits": []
+  },
+  {
+   "keyword": "root1",
+   "scope": "description",
+   "hits": []
+  },
+  {
+   "keyword": "root1",
+   "scope": "path",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\code-review",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft"
+   ]
+  },
+  {
+   "keyword": "root3",
+   "scope": "all",
+   "hits": [
+    "<root3>\\code",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "root3",
+   "scope": "name",
+   "hits": []
+  },
+  {
+   "keyword": "root3",
+   "scope": "description",
+   "hits": []
+  },
+  {
+   "keyword": "root3",
+   "scope": "path",
+   "hits": [
+    "<root3>\\code",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "e:/",
+   "scope": "all",
+   "hits": []
+  },
+  {
+   "keyword": "e:/",
+   "scope": "name",
+   "hits": []
+  },
+  {
+   "keyword": "e:/",
+   "scope": "description",
+   "hits": []
+  },
+  {
+   "keyword": "e:/",
+   "scope": "path",
+   "hits": []
+  },
+  {
+   "keyword": "a",
+   "scope": "all",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\egm-shared",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\eli5",
+    "<root2>\\grill-with-docs",
+    "<root2>\\grilling",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "a",
+   "scope": "name",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-shared",
+    "<root1>\\learn-from-materials",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "a",
+   "scope": "description",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\egm",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-drift-report",
+    "<root1>\\egm-resolve",
+    "<root1>\\egm-review",
+    "<root1>\\egm-review-loop",
+    "<root1>\\eli5",
+    "<root1>\\learn-from-materials",
+    "<root1>\\receiving-code-review",
+    "<root1>\\sherlock",
+    "<root1>\\source-driven-development",
+    "<root1>\\spec-driven-development",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root2>\\eli5",
+    "<root2>\\grill-with-docs",
+    "<root2>\\grilling",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "a",
+   "scope": "path",
+   "hits": [
+    "<root1>\\acquire-codebase-knowledge",
+    "<root1>\\anatomy",
+    "<root1>\\egm-bootstrap",
+    "<root1>\\egm-brainstorm",
+    "<root1>\\egm-draft",
+    "<root1>\\egm-shared",
+    "<root1>\\learn-from-materials",
+    "<root1>\\video-shotcraft",
+    "<root1>\\video-talkcraft",
+    "<root2>\\aseprite-build-windows",
+    "<root2>\\domain-modeling",
+    "<root3>\\reverse-engineer-anything",
+    "<root3>\\rust-anything"
+   ]
+  },
+  {
+   "keyword": "Z",
+   "scope": "all",
+   "hits": [
+    "<root1>\\egm-resolve",
+    "<root1>\\learn-from-materials"
+   ]
+  },
+  {
+   "keyword": "Z",
+   "scope": "name",
+   "hits": []
+  },
+  {
+   "keyword": "Z",
+   "scope": "description",
+   "hits": [
+    "<root1>\\egm-resolve",
+    "<root1>\\learn-from-materials"
+   ]
+  },
+  {
+   "keyword": "Z",
+   "scope": "path",
+   "hits": []
+  },
+  {
+   "keyword": "not-a-real-needle",
+   "scope": "all",
+   "hits": []
+  },
+  {
+   "keyword": "not-a-real-needle",
+   "scope": "name",
+   "hits": []
+  },
+  {
+   "keyword": "not-a-real-needle",
+   "scope": "description",
+   "hits": []
+  },
+  {
+   "keyword": "not-a-real-needle",
+   "scope": "path",
+   "hits": []
+  }
+ ]
+}

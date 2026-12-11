@@ -1,0 +1,1238 @@
+{
+  "cases": [
+    {
+      "op": "import",
+      "label": "folder with SKILL.md is copied into the default root",
+      "roots": [
+        [
+          "root0",
+          true
+        ],
+        [
+          "root1",
+          false
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0/alpha",
+          "root1/beta",
+          "incoming/fresh"
+        ],
+        "files": {
+          "root0/alpha/SKILL.md": "---\nname: Alpha\n---\n",
+          "root1/beta/SKILL.md": "---\nname: Beta\n---\n",
+          "incoming/fresh/SKILL.md": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n",
+          "incoming/fresh/notes.md": "a note\n"
+        }
+      },
+      "request": {
+        "source_path": "<base>/incoming/fresh"
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "fresh",
+          "path": "<base>\\root0\\fresh"
+        }
+      },
+      "after": {
+        "dirs": [
+          "incoming",
+          "incoming/fresh",
+          "root0",
+          "root0/alpha",
+          "root0/fresh",
+          "root1",
+          "root1/beta"
+        ],
+        "files": {
+          "incoming/fresh/notes.md": "61206e6f74650a",
+          "incoming/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/alpha/SKILL.md": "2d2d2d0a6e616d653a20416c7068610a2d2d2d0a",
+          "root0/fresh/notes.md": "61206e6f74650a",
+          "root0/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root1/beta/SKILL.md": "2d2d2d0a6e616d653a20426574610a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "import",
+      "label": "the default root wins over the first one",
+      "roots": [
+        [
+          "root0",
+          false
+        ],
+        [
+          "root1",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0/alpha",
+          "root1/beta",
+          "incoming/fresh"
+        ],
+        "files": {
+          "root0/alpha/SKILL.md": "---\nname: Alpha\n---\n",
+          "root1/beta/SKILL.md": "---\nname: Beta\n---\n",
+          "incoming/fresh/SKILL.md": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n",
+          "incoming/fresh/notes.md": "a note\n"
+        }
+      },
+      "request": {
+        "source_path": "<base>/incoming/fresh"
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "fresh",
+          "path": "<base>\\root1\\fresh"
+        }
+      },
+      "after": {
+        "dirs": [
+          "incoming",
+          "incoming/fresh",
+          "root0",
+          "root0/alpha",
+          "root1",
+          "root1/beta",
+          "root1/fresh"
+        ],
+        "files": {
+          "incoming/fresh/notes.md": "61206e6f74650a",
+          "incoming/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/alpha/SKILL.md": "2d2d2d0a6e616d653a20416c7068610a2d2d2d0a",
+          "root1/beta/SKILL.md": "2d2d2d0a6e616d653a20426574610a2d2d2d0a",
+          "root1/fresh/notes.md": "61206e6f74650a",
+          "root1/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a"
+        }
+      }
+    },
+    {
+      "op": "import",
+      "label": "nested folders, an empty folder, hidden entries and a non-UTF-8 file ride along",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "incoming/rich/docs/deep",
+          "incoming/rich/empty",
+          "incoming/rich/.hidden-dir"
+        ],
+        "files": {
+          "incoming/rich/SKILL.md": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n",
+          "incoming/rich/docs/deep/guide.md": "# deep\n",
+          "incoming/rich/.hidden-dir/inside.txt": "hidden\n",
+          "incoming/rich/.dotfile": "dot\n",
+          "incoming/rich/logo.bin": {
+            "hex": "00fffe0a80"
+          }
+        }
+      },
+      "request": {
+        "source_path": "<base>/incoming/rich"
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "rich",
+          "path": "<base>\\root0\\rich"
+        }
+      },
+      "after": {
+        "dirs": [
+          "incoming",
+          "incoming/rich",
+          "incoming/rich/.hidden-dir",
+          "incoming/rich/docs",
+          "incoming/rich/docs/deep",
+          "incoming/rich/empty",
+          "root0",
+          "root0/rich",
+          "root0/rich/.hidden-dir",
+          "root0/rich/docs",
+          "root0/rich/docs/deep",
+          "root0/rich/empty"
+        ],
+        "files": {
+          "incoming/rich/.dotfile": "646f740a",
+          "incoming/rich/.hidden-dir/inside.txt": "68696464656e0a",
+          "incoming/rich/docs/deep/guide.md": "2320646565700a",
+          "incoming/rich/logo.bin": "00fffe0a80",
+          "incoming/rich/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/rich/.dotfile": "646f740a",
+          "root0/rich/.hidden-dir/inside.txt": "68696464656e0a",
+          "root0/rich/docs/deep/guide.md": "2320646565700a",
+          "root0/rich/logo.bin": "00fffe0a80",
+          "root0/rich/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a"
+        }
+      }
+    },
+    {
+      "op": "import",
+      "label": "source spelled with a trailing separator",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0/alpha",
+          "root1/beta",
+          "incoming/fresh"
+        ],
+        "files": {
+          "root0/alpha/SKILL.md": "---\nname: Alpha\n---\n",
+          "root1/beta/SKILL.md": "---\nname: Beta\n---\n",
+          "incoming/fresh/SKILL.md": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n",
+          "incoming/fresh/notes.md": "a note\n"
+        }
+      },
+      "request": {
+        "source_path": "<base>/incoming/fresh/"
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "fresh",
+          "path": "<base>\\root0\\fresh"
+        }
+      },
+      "after": {
+        "dirs": [
+          "incoming",
+          "incoming/fresh",
+          "root0",
+          "root0/alpha",
+          "root0/fresh",
+          "root1",
+          "root1/beta"
+        ],
+        "files": {
+          "incoming/fresh/notes.md": "61206e6f74650a",
+          "incoming/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/alpha/SKILL.md": "2d2d2d0a6e616d653a20416c7068610a2d2d2d0a",
+          "root0/fresh/notes.md": "61206e6f74650a",
+          "root0/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root1/beta/SKILL.md": "2d2d2d0a6e616d653a20426574610a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "import",
+      "label": "source spelled through a parent segment",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0/alpha",
+          "root1/beta",
+          "incoming/fresh"
+        ],
+        "files": {
+          "root0/alpha/SKILL.md": "---\nname: Alpha\n---\n",
+          "root1/beta/SKILL.md": "---\nname: Beta\n---\n",
+          "incoming/fresh/SKILL.md": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n",
+          "incoming/fresh/notes.md": "a note\n"
+        }
+      },
+      "request": {
+        "source_path": "<base>/incoming/../incoming/fresh"
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "fresh",
+          "path": "<base>\\root0\\fresh"
+        }
+      },
+      "after": {
+        "dirs": [
+          "incoming",
+          "incoming/fresh",
+          "root0",
+          "root0/alpha",
+          "root0/fresh",
+          "root1",
+          "root1/beta"
+        ],
+        "files": {
+          "incoming/fresh/notes.md": "61206e6f74650a",
+          "incoming/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/alpha/SKILL.md": "2d2d2d0a6e616d653a20416c7068610a2d2d2d0a",
+          "root0/fresh/notes.md": "61206e6f74650a",
+          "root0/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root1/beta/SKILL.md": "2d2d2d0a6e616d653a20426574610a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "import",
+      "label": "source folder that does not exist",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0/alpha",
+          "root1/beta",
+          "incoming/fresh"
+        ],
+        "files": {
+          "root0/alpha/SKILL.md": "---\nname: Alpha\n---\n",
+          "root1/beta/SKILL.md": "---\nname: Beta\n---\n",
+          "incoming/fresh/SKILL.md": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n",
+          "incoming/fresh/notes.md": "a note\n"
+        }
+      },
+      "request": {
+        "source_path": "<base>/incoming/missing"
+      },
+      "expected": {
+        "status": 404,
+        "ok": false,
+        "reason": "not-found",
+        "detail": "Source folder not found."
+      },
+      "after": {
+        "dirs": [
+          "incoming",
+          "incoming/fresh",
+          "root0",
+          "root0/alpha",
+          "root1",
+          "root1/beta"
+        ],
+        "files": {
+          "incoming/fresh/notes.md": "61206e6f74650a",
+          "incoming/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/alpha/SKILL.md": "2d2d2d0a6e616d653a20416c7068610a2d2d2d0a",
+          "root1/beta/SKILL.md": "2d2d2d0a6e616d653a20426574610a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "import",
+      "label": "source is a file, not a folder",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0"
+        ],
+        "files": {
+          "incoming/loose.md": "x\n"
+        }
+      },
+      "request": {
+        "source_path": "<base>/incoming/loose.md"
+      },
+      "expected": {
+        "status": 404,
+        "ok": false,
+        "reason": "not-found",
+        "detail": "Source folder not found."
+      },
+      "after": {
+        "dirs": [
+          "incoming",
+          "root0"
+        ],
+        "files": {
+          "incoming/loose.md": "780a"
+        }
+      }
+    },
+    {
+      "op": "import",
+      "label": "a blank source names the current folder, which is the root itself",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0/alpha",
+          "root1/beta",
+          "incoming/fresh"
+        ],
+        "files": {
+          "root0/alpha/SKILL.md": "---\nname: Alpha\n---\n",
+          "root1/beta/SKILL.md": "---\nname: Beta\n---\n",
+          "incoming/fresh/SKILL.md": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n",
+          "incoming/fresh/notes.md": "a note\n"
+        }
+      },
+      "request": {
+        "source_path": "   "
+      },
+      "expected": {
+        "status": 409,
+        "ok": false,
+        "reason": "conflict",
+        "detail": "Skill '' already exists."
+      },
+      "after": {
+        "dirs": [
+          "incoming",
+          "incoming/fresh",
+          "root0",
+          "root0/alpha",
+          "root1",
+          "root1/beta"
+        ],
+        "files": {
+          "incoming/fresh/notes.md": "61206e6f74650a",
+          "incoming/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/alpha/SKILL.md": "2d2d2d0a6e616d653a20416c7068610a2d2d2d0a",
+          "root1/beta/SKILL.md": "2d2d2d0a6e616d653a20426574610a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "import",
+      "label": "a skill of that name already exists",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0/alpha",
+          "incoming/alpha"
+        ],
+        "files": {
+          "root0/alpha/SKILL.md": "---\nname: Alpha\n---\n",
+          "incoming/alpha/SKILL.md": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+        }
+      },
+      "request": {
+        "source_path": "<base>/incoming/alpha"
+      },
+      "expected": {
+        "status": 409,
+        "ok": false,
+        "reason": "conflict",
+        "detail": "Skill 'alpha' already exists."
+      },
+      "after": {
+        "dirs": [
+          "incoming",
+          "incoming/alpha",
+          "root0",
+          "root0/alpha"
+        ],
+        "files": {
+          "incoming/alpha/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/alpha/SKILL.md": "2d2d2d0a6e616d653a20416c7068610a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "import",
+      "label": "the name is taken by a plain file",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "incoming/taken"
+        ],
+        "files": {
+          "root0/taken": "not a folder\n",
+          "incoming/taken/SKILL.md": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+        }
+      },
+      "request": {
+        "source_path": "<base>/incoming/taken"
+      },
+      "expected": {
+        "status": 409,
+        "ok": false,
+        "reason": "conflict",
+        "detail": "Skill 'taken' already exists."
+      },
+      "after": {
+        "dirs": [
+          "incoming",
+          "incoming/taken",
+          "root0"
+        ],
+        "files": {
+          "incoming/taken/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/taken": "6e6f74206120666f6c6465720a"
+        }
+      }
+    },
+    {
+      "op": "import",
+      "label": "an explicit root is used instead of the default",
+      "roots": [
+        [
+          "root0",
+          true
+        ],
+        [
+          "root1",
+          false
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0/alpha",
+          "root1/beta",
+          "incoming/fresh"
+        ],
+        "files": {
+          "root0/alpha/SKILL.md": "---\nname: Alpha\n---\n",
+          "root1/beta/SKILL.md": "---\nname: Beta\n---\n",
+          "incoming/fresh/SKILL.md": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n",
+          "incoming/fresh/notes.md": "a note\n"
+        }
+      },
+      "request": {
+        "source_path": "<base>/incoming/fresh",
+        "root": "<base>/root1"
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "fresh",
+          "path": "<base>\\root1\\fresh"
+        }
+      },
+      "after": {
+        "dirs": [
+          "incoming",
+          "incoming/fresh",
+          "root0",
+          "root0/alpha",
+          "root1",
+          "root1/beta",
+          "root1/fresh"
+        ],
+        "files": {
+          "incoming/fresh/notes.md": "61206e6f74650a",
+          "incoming/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/alpha/SKILL.md": "2d2d2d0a6e616d653a20416c7068610a2d2d2d0a",
+          "root1/beta/SKILL.md": "2d2d2d0a6e616d653a20426574610a2d2d2d0a",
+          "root1/fresh/notes.md": "61206e6f74650a",
+          "root1/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a"
+        }
+      }
+    },
+    {
+      "op": "import",
+      "label": "the explicit root is spelled with a trailing separator",
+      "roots": [
+        [
+          "root0",
+          true
+        ],
+        [
+          "root1",
+          false
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0/alpha",
+          "root1/beta",
+          "incoming/fresh"
+        ],
+        "files": {
+          "root0/alpha/SKILL.md": "---\nname: Alpha\n---\n",
+          "root1/beta/SKILL.md": "---\nname: Beta\n---\n",
+          "incoming/fresh/SKILL.md": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n",
+          "incoming/fresh/notes.md": "a note\n"
+        }
+      },
+      "request": {
+        "source_path": "<base>/incoming/fresh",
+        "root": "<base>/root1/"
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "fresh",
+          "path": "<base>\\root1\\fresh"
+        }
+      },
+      "after": {
+        "dirs": [
+          "incoming",
+          "incoming/fresh",
+          "root0",
+          "root0/alpha",
+          "root1",
+          "root1/beta",
+          "root1/fresh"
+        ],
+        "files": {
+          "incoming/fresh/notes.md": "61206e6f74650a",
+          "incoming/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/alpha/SKILL.md": "2d2d2d0a6e616d653a20416c7068610a2d2d2d0a",
+          "root1/beta/SKILL.md": "2d2d2d0a6e616d653a20426574610a2d2d2d0a",
+          "root1/fresh/notes.md": "61206e6f74650a",
+          "root1/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a"
+        }
+      }
+    },
+    {
+      "op": "import",
+      "label": "a root folder that does not exist yet is created",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0"
+        ],
+        "files": {
+          "incoming/fresh/SKILL.md": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+        }
+      },
+      "request": {
+        "source_path": "<base>/incoming/fresh",
+        "root": "<base>/root9/deeper"
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "fresh",
+          "path": "<base>\\root9\\deeper\\fresh"
+        }
+      },
+      "after": {
+        "dirs": [
+          "incoming",
+          "incoming/fresh",
+          "root0",
+          "root9",
+          "root9/deeper",
+          "root9/deeper/fresh"
+        ],
+        "files": {
+          "incoming/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root9/deeper/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a"
+        }
+      }
+    },
+    {
+      "op": "import",
+      "label": "a unicode folder name survives as the skill name",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "incoming/中文 技能"
+        ],
+        "files": {
+          "incoming/中文 技能/SKILL.md": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+        }
+      },
+      "request": {
+        "source_path": "<base>/incoming/中文 技能"
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "中文 技能",
+          "path": "<base>\\root0\\中文 技能"
+        }
+      },
+      "after": {
+        "dirs": [
+          "incoming",
+          "incoming/中文 技能",
+          "root0",
+          "root0/中文 技能"
+        ],
+        "files": {
+          "incoming/中文 技能/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/中文 技能/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a"
+        }
+      }
+    },
+    {
+      "op": "import",
+      "label": "an empty folder becomes an empty skill",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "incoming/hollow"
+        ]
+      },
+      "request": {
+        "source_path": "<base>/incoming/hollow"
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "hollow",
+          "path": "<base>\\root0\\hollow"
+        }
+      },
+      "after": {
+        "dirs": [
+          "incoming",
+          "incoming/hollow",
+          "root0",
+          "root0/hollow"
+        ],
+        "files": {}
+      }
+    },
+    {
+      "op": "import",
+      "label": "a root that is a plain file fails while making the folder",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0"
+        ],
+        "files": {
+          "incoming/fresh/SKILL.md": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n",
+          "afile": "x\n"
+        }
+      },
+      "request": {
+        "source_path": "<base>/incoming/fresh",
+        "root": "<base>/afile"
+      },
+      "expected": {
+        "status": 409,
+        "ok": false,
+        "reason": "conflict",
+        "detail": "[WinError 183] 当文件已存在时，无法创建该文件。: 'C:\\\\Users\\\\admin\\\\AppData\\\\Local\\\\Temp\\\\tmpy4c7kuat\\\\tree\\\\afile'"
+      },
+      "after": {
+        "dirs": [
+          "incoming",
+          "incoming/fresh",
+          "root0"
+        ],
+        "files": {
+          "afile": "780a",
+          "incoming/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a"
+        }
+      }
+    },
+    {
+      "op": "delete",
+      "label": "deletes from the root that holds it",
+      "roots": [
+        [
+          "root0",
+          true
+        ],
+        [
+          "root1",
+          false
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0/alpha",
+          "root1/beta",
+          "incoming/fresh"
+        ],
+        "files": {
+          "root0/alpha/SKILL.md": "---\nname: Alpha\n---\n",
+          "root1/beta/SKILL.md": "---\nname: Beta\n---\n",
+          "incoming/fresh/SKILL.md": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n",
+          "incoming/fresh/notes.md": "a note\n"
+        }
+      },
+      "request": {
+        "name": "alpha"
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "alpha",
+          "deleted": true
+        }
+      },
+      "after": {
+        "dirs": [
+          "incoming",
+          "incoming/fresh",
+          "root0",
+          "root1",
+          "root1/beta"
+        ],
+        "files": {
+          "incoming/fresh/notes.md": "61206e6f74650a",
+          "incoming/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root1/beta/SKILL.md": "2d2d2d0a6e616d653a20426574610a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "delete",
+      "label": "two roots hold the name; the named root loses it",
+      "roots": [
+        [
+          "root0",
+          true
+        ],
+        [
+          "root1",
+          false
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0/shared",
+          "root1/shared"
+        ],
+        "files": {
+          "root0/shared/SKILL.md": "---\nname: First\n---\n",
+          "root1/shared/SKILL.md": "---\nname: Second\n---\n"
+        }
+      },
+      "request": {
+        "name": "shared",
+        "root": "<base>/root1"
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "shared",
+          "deleted": true
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/shared",
+          "root1"
+        ],
+        "files": {
+          "root0/shared/SKILL.md": "2d2d2d0a6e616d653a2046697273740a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "delete",
+      "label": "the first root wins when no root is named",
+      "roots": [
+        [
+          "root0",
+          false
+        ],
+        [
+          "root1",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0/shared",
+          "root1/shared"
+        ],
+        "files": {
+          "root0/shared/SKILL.md": "---\nname: First\n---\n",
+          "root1/shared/SKILL.md": "---\nname: Second\n---\n"
+        }
+      },
+      "request": {
+        "name": "shared"
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "shared",
+          "deleted": true
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root1",
+          "root1/shared"
+        ],
+        "files": {
+          "root1/shared/SKILL.md": "2d2d2d0a6e616d653a205365636f6e640a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "delete",
+      "label": "a root spelled in another case is still the same root",
+      "roots": [
+        [
+          "root0",
+          true
+        ],
+        [
+          "root1",
+          false
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0/shared",
+          "root1/shared"
+        ],
+        "files": {
+          "root0/shared/SKILL.md": "---\nname: First\n---\n",
+          "root1/shared/SKILL.md": "---\nname: Second\n---\n"
+        }
+      },
+      "request": {
+        "name": "shared",
+        "root": "<base>/ROOT1"
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "shared",
+          "deleted": true
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/shared",
+          "root1"
+        ],
+        "files": {
+          "root0/shared/SKILL.md": "2d2d2d0a6e616d653a2046697273740a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "delete",
+      "label": "a root spelled with a trailing separator is still the same root",
+      "roots": [
+        [
+          "root0",
+          true
+        ],
+        [
+          "root1",
+          false
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0/shared",
+          "root1/shared"
+        ],
+        "files": {
+          "root0/shared/SKILL.md": "---\nname: First\n---\n",
+          "root1/shared/SKILL.md": "---\nname: Second\n---\n"
+        }
+      },
+      "request": {
+        "name": "shared",
+        "root": "<base>/root1/"
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "shared",
+          "deleted": true
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/shared",
+          "root1"
+        ],
+        "files": {
+          "root0/shared/SKILL.md": "2d2d2d0a6e616d653a2046697273740a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "delete",
+      "label": "the named root does not hold the name",
+      "roots": [
+        [
+          "root0",
+          true
+        ],
+        [
+          "root1",
+          false
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0/alpha",
+          "root1/beta",
+          "incoming/fresh"
+        ],
+        "files": {
+          "root0/alpha/SKILL.md": "---\nname: Alpha\n---\n",
+          "root1/beta/SKILL.md": "---\nname: Beta\n---\n",
+          "incoming/fresh/SKILL.md": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n",
+          "incoming/fresh/notes.md": "a note\n"
+        }
+      },
+      "request": {
+        "name": "alpha",
+        "root": "<base>/root1"
+      },
+      "expected": {
+        "status": 404,
+        "ok": false,
+        "reason": "not-found",
+        "detail": "Skill not found."
+      },
+      "after": {
+        "dirs": [
+          "incoming",
+          "incoming/fresh",
+          "root0",
+          "root0/alpha",
+          "root1",
+          "root1/beta"
+        ],
+        "files": {
+          "incoming/fresh/notes.md": "61206e6f74650a",
+          "incoming/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/alpha/SKILL.md": "2d2d2d0a6e616d653a20416c7068610a2d2d2d0a",
+          "root1/beta/SKILL.md": "2d2d2d0a6e616d653a20426574610a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "delete",
+      "label": "a name that no root holds",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0/alpha",
+          "root1/beta",
+          "incoming/fresh"
+        ],
+        "files": {
+          "root0/alpha/SKILL.md": "---\nname: Alpha\n---\n",
+          "root1/beta/SKILL.md": "---\nname: Beta\n---\n",
+          "incoming/fresh/SKILL.md": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n",
+          "incoming/fresh/notes.md": "a note\n"
+        }
+      },
+      "request": {
+        "name": "ghost"
+      },
+      "expected": {
+        "status": 404,
+        "ok": false,
+        "reason": "not-found",
+        "detail": "Skill not found."
+      },
+      "after": {
+        "dirs": [
+          "incoming",
+          "incoming/fresh",
+          "root0",
+          "root0/alpha",
+          "root1",
+          "root1/beta"
+        ],
+        "files": {
+          "incoming/fresh/notes.md": "61206e6f74650a",
+          "incoming/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/alpha/SKILL.md": "2d2d2d0a6e616d653a20416c7068610a2d2d2d0a",
+          "root1/beta/SKILL.md": "2d2d2d0a6e616d653a20426574610a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "delete",
+      "label": "a nested skill goes together with everything inside it",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0/deep/docs/inner",
+          "root0/keeper"
+        ],
+        "files": {
+          "root0/deep/SKILL.md": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n",
+          "root0/deep/docs/inner/page.md": "page\n",
+          "root0/keeper/SKILL.md": "---\nname: Keeper\n---\n"
+        }
+      },
+      "request": {
+        "name": "deep"
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "deep",
+          "deleted": true
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keeper"
+        ],
+        "files": {
+          "root0/keeper/SKILL.md": "2d2d2d0a6e616d653a204b65657065720a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "delete",
+      "label": "no roots configured: the built-in folder is searched and nothing is removed",
+      "roots": [],
+      "tree": {
+        "dirs": [
+          "root0/alpha",
+          "root1/beta",
+          "incoming/fresh"
+        ],
+        "files": {
+          "root0/alpha/SKILL.md": "---\nname: Alpha\n---\n",
+          "root1/beta/SKILL.md": "---\nname: Beta\n---\n",
+          "incoming/fresh/SKILL.md": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n",
+          "incoming/fresh/notes.md": "a note\n"
+        }
+      },
+      "request": {
+        "name": "ghost"
+      },
+      "expected": {
+        "status": 404,
+        "ok": false,
+        "reason": "not-found",
+        "detail": "Skill not found."
+      },
+      "after": {
+        "dirs": [
+          "incoming",
+          "incoming/fresh",
+          "root0",
+          "root0/alpha",
+          "root1",
+          "root1/beta"
+        ],
+        "files": {
+          "incoming/fresh/notes.md": "61206e6f74650a",
+          "incoming/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/alpha/SKILL.md": "2d2d2d0a6e616d653a20416c7068610a2d2d2d0a",
+          "root1/beta/SKILL.md": "2d2d2d0a6e616d653a20426574610a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "delete",
+      "label": "a root folder that does not exist holds no skills",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0"
+        ],
+        "files": {
+          "root0/alpha/SKILL.md": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+        }
+      },
+      "request": {
+        "name": "alpha",
+        "root": "<base>/nowhere"
+      },
+      "expected": {
+        "status": 404,
+        "ok": false,
+        "reason": "not-found",
+        "detail": "Skill not found."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/alpha"
+        ],
+        "files": {
+          "root0/alpha/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a"
+        }
+      }
+    }
+  ]
+}

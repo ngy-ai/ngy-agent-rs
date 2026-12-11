@@ -1,0 +1,942 @@
+{
+  "models": [
+    {
+      "model_id": "model-fixture-0001",
+      "name": "fixture-translator"
+    }
+  ],
+  "cases": [
+    {
+      "label": "nothing stored",
+      "settings": {},
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "every row set",
+      "settings": {
+        "agent_max_steps": "42",
+        "agents_md_config": "{\"enabled\": false, \"max_bytes\": 4096}",
+        "permission_mode": "deny_all",
+        "translation_model_id": "model-fixture-0001",
+        "task_retention_days": "30"
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 42,
+          "source": "database"
+        },
+        "agents_md": {
+          "enabled": false,
+          "max_bytes": 4096,
+          "source": "database"
+        },
+        "permission_mode": {
+          "mode": "deny_all",
+          "source": "database"
+        },
+        "translation": {
+          "model_id": "model-fixture-0001",
+          "model_name": "fixture-translator",
+          "source": "database"
+        },
+        "retention": {
+          "retention_days": 30,
+          "retention_source": "database"
+        }
+      }
+    },
+    {
+      "label": "steps above the cap",
+      "settings": {
+        "agent_max_steps": "99999"
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 10000,
+          "source": "database"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "steps at zero",
+      "settings": {
+        "agent_max_steps": "0"
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 1,
+          "source": "database"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "steps negative",
+      "settings": {
+        "agent_max_steps": "-7"
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 1,
+          "source": "database"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "steps not a number",
+      "settings": {
+        "agent_max_steps": "many"
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "steps padded with an underscore",
+      "settings": {
+        "agent_max_steps": " 1_000 "
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 1000,
+          "source": "database"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "agents md zero bytes",
+      "settings": {
+        "agents_md_config": "{\"enabled\": true, \"max_bytes\": 0}"
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "database"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "agents md below the floor",
+      "settings": {
+        "agents_md_config": "{\"max_bytes\": 512}"
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 1024,
+          "source": "database"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "agents md above the cap",
+      "settings": {
+        "agents_md_config": "{\"max_bytes\": 9999999}"
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 1048576,
+          "source": "database"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "agents md negative bytes",
+      "settings": {
+        "agents_md_config": "{\"max_bytes\": -1}"
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 1024,
+          "source": "database"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "agents md unreadable bytes",
+      "settings": {
+        "agents_md_config": "{\"max_bytes\": \"big\"}"
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "database"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "agents md enabled falsy",
+      "settings": {
+        "agents_md_config": "{\"enabled\": 0, \"max_bytes\": 2048}"
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": false,
+          "max_bytes": 2048,
+          "source": "database"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "agents md broken json",
+      "settings": {
+        "agents_md_config": "{not json"
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "agents md not an object",
+      "settings": {
+        "agents_md_config": "[1, 2]"
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "agents md empty object",
+      "settings": {
+        "agents_md_config": "{}"
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "database"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "permission mode from the environment",
+      "settings": {},
+      "env": {
+        "PERMISSION_MODE": "AUTO-APPROVE"
+      },
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "auto_approve",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "permission mode with no environment",
+      "settings": {},
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "permission mode stored wins",
+      "settings": {
+        "permission_mode": "ask"
+      },
+      "env": {
+        "PERMISSION_MODE": "deny_all"
+      },
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "database"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "permission mode odd spelling",
+      "settings": {
+        "permission_mode": " Deny-All "
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "deny_all",
+          "source": "database"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "permission mode unknown",
+      "settings": {
+        "permission_mode": "yolo"
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "database"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "permission mode blank row",
+      "settings": {
+        "permission_mode": "   "
+      },
+      "env": {
+        "PERMISSION_MODE": "auto_approve"
+      },
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "auto_approve",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "translation absent",
+      "settings": {},
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "translation deleted model",
+      "settings": {
+        "translation_model_id": "model-that-was-deleted"
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "translation existing model",
+      "settings": {
+        "translation_model_id": "model-fixture-0001"
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "model-fixture-0001",
+          "model_name": "fixture-translator",
+          "source": "database"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "translation empty row",
+      "settings": {
+        "translation_model_id": "   "
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "retention stored",
+      "settings": {
+        "task_retention_days": "30"
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 30,
+          "retention_source": "database"
+        }
+      }
+    },
+    {
+      "label": "retention zero",
+      "settings": {
+        "task_retention_days": "0"
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 0,
+          "retention_source": "database"
+        }
+      }
+    },
+    {
+      "label": "retention unreadable",
+      "settings": {
+        "task_retention_days": "abc"
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": 36600,
+          "retention_source": "default"
+        }
+      }
+    },
+    {
+      "label": "retention negative",
+      "settings": {
+        "task_retention_days": "-5"
+      },
+      "env": {},
+      "expected": {
+        "max_steps": {
+          "max_steps": 9,
+          "source": "default"
+        },
+        "agents_md": {
+          "enabled": true,
+          "max_bytes": 32768,
+          "source": "default"
+        },
+        "permission_mode": {
+          "mode": "ask",
+          "source": "env"
+        },
+        "translation": {
+          "model_id": "",
+          "model_name": "",
+          "source": "default"
+        },
+        "retention": {
+          "retention_days": -5,
+          "retention_source": "database"
+        }
+      }
+    }
+  ]
+}

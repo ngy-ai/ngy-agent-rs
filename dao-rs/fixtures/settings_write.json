@@ -1,0 +1,1026 @@
+{
+ "model": {
+  "model_id": "model-fixture-0001",
+  "name": "fixture-translator"
+ },
+ "defaults": {
+  "max_steps": 9,
+  "agents_md_max_bytes": 32768,
+  "permission_mode": "ask",
+  "retention_days": 36600
+ },
+ "cases": [
+  {
+   "label": "retention 30 days",
+   "path": "/api/admin/retention",
+   "request": {
+    "retention_days": 30
+   },
+   "status": 200,
+   "response": {
+    "retention_days": 30,
+    "retention_source": "database",
+    "removed_tasks": 0
+   },
+   "rows": {
+    "task_retention_days": "30"
+   },
+   "after": {
+    "max_steps": {
+     "max_steps": 9,
+     "source": "default"
+    },
+    "agents_md": {
+     "enabled": true,
+     "max_bytes": 32768,
+     "source": "default"
+    },
+    "permission_mode": {
+     "mode": "ask",
+     "source": "env"
+    },
+    "translation": {
+     "model_id": "",
+     "model_name": "",
+     "source": "default"
+    },
+    "retention": {
+     "retention_days": 30,
+     "retention_source": "database"
+    }
+   }
+  },
+  {
+   "label": "retention zero keeps all",
+   "path": "/api/admin/retention",
+   "request": {
+    "retention_days": 0
+   },
+   "status": 200,
+   "response": {
+    "retention_days": 0,
+    "retention_source": "database",
+    "removed_tasks": 0
+   },
+   "rows": {
+    "task_retention_days": "0"
+   },
+   "after": {
+    "max_steps": {
+     "max_steps": 9,
+     "source": "default"
+    },
+    "agents_md": {
+     "enabled": true,
+     "max_bytes": 32768,
+     "source": "default"
+    },
+    "permission_mode": {
+     "mode": "ask",
+     "source": "env"
+    },
+    "translation": {
+     "model_id": "",
+     "model_name": "",
+     "source": "default"
+    },
+    "retention": {
+     "retention_days": 0,
+     "retention_source": "database"
+    }
+   }
+  },
+  {
+   "label": "retention large",
+   "path": "/api/admin/retention",
+   "request": {
+    "retention_days": 99999
+   },
+   "status": 200,
+   "response": {
+    "retention_days": 99999,
+    "retention_source": "database",
+    "removed_tasks": 0
+   },
+   "rows": {
+    "task_retention_days": "99999"
+   },
+   "after": {
+    "max_steps": {
+     "max_steps": 9,
+     "source": "default"
+    },
+    "agents_md": {
+     "enabled": true,
+     "max_bytes": 32768,
+     "source": "default"
+    },
+    "permission_mode": {
+     "mode": "ask",
+     "source": "env"
+    },
+    "translation": {
+     "model_id": "",
+     "model_name": "",
+     "source": "default"
+    },
+    "retention": {
+     "retention_days": 99999,
+     "retention_source": "database"
+    }
+   }
+  },
+  {
+   "label": "retention negative",
+   "path": "/api/admin/retention",
+   "request": {
+    "retention_days": -1
+   },
+   "status": 422,
+   "detail": [
+    "Input should be greater than or equal to 0"
+   ],
+   "rows": {}
+  },
+  {
+   "label": "retention numeric string",
+   "path": "/api/admin/retention",
+   "request": {
+    "retention_days": "7"
+   },
+   "status": 200,
+   "response": {
+    "retention_days": 7,
+    "retention_source": "database",
+    "removed_tasks": 0
+   },
+   "rows": {
+    "task_retention_days": "7"
+   },
+   "after": {
+    "max_steps": {
+     "max_steps": 9,
+     "source": "default"
+    },
+    "agents_md": {
+     "enabled": true,
+     "max_bytes": 32768,
+     "source": "default"
+    },
+    "permission_mode": {
+     "mode": "ask",
+     "source": "env"
+    },
+    "translation": {
+     "model_id": "",
+     "model_name": "",
+     "source": "default"
+    },
+    "retention": {
+     "retention_days": 7,
+     "retention_source": "database"
+    }
+   }
+  },
+  {
+   "label": "retention fraction",
+   "path": "/api/admin/retention",
+   "request": {
+    "retention_days": 3.5
+   },
+   "status": 422,
+   "detail": [
+    "Input should be a valid integer, got a number with a fractional part"
+   ],
+   "rows": {}
+  },
+  {
+   "label": "retention missing field",
+   "path": "/api/admin/retention",
+   "request": {},
+   "status": 422,
+   "detail": [
+    "Field required"
+   ],
+   "rows": {}
+  },
+  {
+   "label": "steps 42",
+   "path": "/api/admin/max-steps",
+   "request": {
+    "max_steps": 42
+   },
+   "status": 200,
+   "response": {
+    "max_steps": 42,
+    "source": "database"
+   },
+   "rows": {
+    "agent_max_steps": "42"
+   },
+   "after": {
+    "max_steps": {
+     "max_steps": 42,
+     "source": "database"
+    },
+    "agents_md": {
+     "enabled": true,
+     "max_bytes": 32768,
+     "source": "default"
+    },
+    "permission_mode": {
+     "mode": "ask",
+     "source": "env"
+    },
+    "translation": {
+     "model_id": "",
+     "model_name": "",
+     "source": "default"
+    },
+    "retention": {
+     "retention_days": 36600,
+     "retention_source": "default"
+    }
+   }
+  },
+  {
+   "label": "steps at the floor",
+   "path": "/api/admin/max-steps",
+   "request": {
+    "max_steps": 1
+   },
+   "status": 200,
+   "response": {
+    "max_steps": 1,
+    "source": "database"
+   },
+   "rows": {
+    "agent_max_steps": "1"
+   },
+   "after": {
+    "max_steps": {
+     "max_steps": 1,
+     "source": "database"
+    },
+    "agents_md": {
+     "enabled": true,
+     "max_bytes": 32768,
+     "source": "default"
+    },
+    "permission_mode": {
+     "mode": "ask",
+     "source": "env"
+    },
+    "translation": {
+     "model_id": "",
+     "model_name": "",
+     "source": "default"
+    },
+    "retention": {
+     "retention_days": 36600,
+     "retention_source": "default"
+    }
+   }
+  },
+  {
+   "label": "steps at the cap",
+   "path": "/api/admin/max-steps",
+   "request": {
+    "max_steps": 10000
+   },
+   "status": 200,
+   "response": {
+    "max_steps": 10000,
+    "source": "database"
+   },
+   "rows": {
+    "agent_max_steps": "10000"
+   },
+   "after": {
+    "max_steps": {
+     "max_steps": 10000,
+     "source": "database"
+    },
+    "agents_md": {
+     "enabled": true,
+     "max_bytes": 32768,
+     "source": "default"
+    },
+    "permission_mode": {
+     "mode": "ask",
+     "source": "env"
+    },
+    "translation": {
+     "model_id": "",
+     "model_name": "",
+     "source": "default"
+    },
+    "retention": {
+     "retention_days": 36600,
+     "retention_source": "default"
+    }
+   }
+  },
+  {
+   "label": "steps below the floor",
+   "path": "/api/admin/max-steps",
+   "request": {
+    "max_steps": 0
+   },
+   "status": 422,
+   "detail": [
+    "Input should be greater than or equal to 1"
+   ],
+   "rows": {}
+  },
+  {
+   "label": "steps above the cap",
+   "path": "/api/admin/max-steps",
+   "request": {
+    "max_steps": 10001
+   },
+   "status": 422,
+   "detail": [
+    "Input should be less than or equal to 10000"
+   ],
+   "rows": {}
+  },
+  {
+   "label": "steps numeric string",
+   "path": "/api/admin/max-steps",
+   "request": {
+    "max_steps": "50"
+   },
+   "status": 200,
+   "response": {
+    "max_steps": 50,
+    "source": "database"
+   },
+   "rows": {
+    "agent_max_steps": "50"
+   },
+   "after": {
+    "max_steps": {
+     "max_steps": 50,
+     "source": "database"
+    },
+    "agents_md": {
+     "enabled": true,
+     "max_bytes": 32768,
+     "source": "default"
+    },
+    "permission_mode": {
+     "mode": "ask",
+     "source": "env"
+    },
+    "translation": {
+     "model_id": "",
+     "model_name": "",
+     "source": "default"
+    },
+    "retention": {
+     "retention_days": 36600,
+     "retention_source": "default"
+    }
+   }
+  },
+  {
+   "label": "steps boolean",
+   "path": "/api/admin/max-steps",
+   "request": {
+    "max_steps": true
+   },
+   "status": 200,
+   "response": {
+    "max_steps": 1,
+    "source": "database"
+   },
+   "rows": {
+    "agent_max_steps": "1"
+   },
+   "after": {
+    "max_steps": {
+     "max_steps": 1,
+     "source": "database"
+    },
+    "agents_md": {
+     "enabled": true,
+     "max_bytes": 32768,
+     "source": "default"
+    },
+    "permission_mode": {
+     "mode": "ask",
+     "source": "env"
+    },
+    "translation": {
+     "model_id": "",
+     "model_name": "",
+     "source": "default"
+    },
+    "retention": {
+     "retention_days": 36600,
+     "retention_source": "default"
+    }
+   }
+  },
+  {
+   "label": "agents md off at 4096",
+   "path": "/api/admin/agents-md",
+   "request": {
+    "enabled": false,
+    "max_bytes": 4096
+   },
+   "status": 200,
+   "response": {
+    "enabled": false,
+    "max_bytes": 4096,
+    "source": "database"
+   },
+   "rows": {
+    "agents_md_config": "{\"enabled\": false, \"max_bytes\": 4096}"
+   },
+   "after": {
+    "max_steps": {
+     "max_steps": 9,
+     "source": "default"
+    },
+    "agents_md": {
+     "enabled": false,
+     "max_bytes": 4096,
+     "source": "database"
+    },
+    "permission_mode": {
+     "mode": "ask",
+     "source": "env"
+    },
+    "translation": {
+     "model_id": "",
+     "model_name": "",
+     "source": "default"
+    },
+    "retention": {
+     "retention_days": 36600,
+     "retention_source": "default"
+    }
+   }
+  },
+  {
+   "label": "agents md at the byte floor",
+   "path": "/api/admin/agents-md",
+   "request": {
+    "enabled": true,
+    "max_bytes": 1024
+   },
+   "status": 200,
+   "response": {
+    "enabled": true,
+    "max_bytes": 1024,
+    "source": "database"
+   },
+   "rows": {
+    "agents_md_config": "{\"enabled\": true, \"max_bytes\": 1024}"
+   },
+   "after": {
+    "max_steps": {
+     "max_steps": 9,
+     "source": "default"
+    },
+    "agents_md": {
+     "enabled": true,
+     "max_bytes": 1024,
+     "source": "database"
+    },
+    "permission_mode": {
+     "mode": "ask",
+     "source": "env"
+    },
+    "translation": {
+     "model_id": "",
+     "model_name": "",
+     "source": "default"
+    },
+    "retention": {
+     "retention_days": 36600,
+     "retention_source": "default"
+    }
+   }
+  },
+  {
+   "label": "agents md at the byte cap",
+   "path": "/api/admin/agents-md",
+   "request": {
+    "enabled": false,
+    "max_bytes": 1048576
+   },
+   "status": 200,
+   "response": {
+    "enabled": false,
+    "max_bytes": 1048576,
+    "source": "database"
+   },
+   "rows": {
+    "agents_md_config": "{\"enabled\": false, \"max_bytes\": 1048576}"
+   },
+   "after": {
+    "max_steps": {
+     "max_steps": 9,
+     "source": "default"
+    },
+    "agents_md": {
+     "enabled": false,
+     "max_bytes": 1048576,
+     "source": "database"
+    },
+    "permission_mode": {
+     "mode": "ask",
+     "source": "env"
+    },
+    "translation": {
+     "model_id": "",
+     "model_name": "",
+     "source": "default"
+    },
+    "retention": {
+     "retention_days": 36600,
+     "retention_source": "default"
+    }
+   }
+  },
+  {
+   "label": "agents md below the byte floor",
+   "path": "/api/admin/agents-md",
+   "request": {
+    "enabled": true,
+    "max_bytes": 1023
+   },
+   "status": 422,
+   "detail": [
+    "Input should be greater than or equal to 1024"
+   ],
+   "rows": {}
+  },
+  {
+   "label": "agents md above the byte cap",
+   "path": "/api/admin/agents-md",
+   "request": {
+    "enabled": true,
+    "max_bytes": 1048577
+   },
+   "status": 422,
+   "detail": [
+    "Input should be less than or equal to 1048576"
+   ],
+   "rows": {}
+  },
+  {
+   "label": "agents md without enabled",
+   "path": "/api/admin/agents-md",
+   "request": {
+    "max_bytes": 2048
+   },
+   "status": 422,
+   "detail": [
+    "Field required"
+   ],
+   "rows": {}
+  },
+  {
+   "label": "agents md enabled as a string",
+   "path": "/api/admin/agents-md",
+   "request": {
+    "enabled": "false",
+    "max_bytes": 2048
+   },
+   "status": 200,
+   "response": {
+    "enabled": false,
+    "max_bytes": 2048,
+    "source": "database"
+   },
+   "rows": {
+    "agents_md_config": "{\"enabled\": false, \"max_bytes\": 2048}"
+   },
+   "after": {
+    "max_steps": {
+     "max_steps": 9,
+     "source": "default"
+    },
+    "agents_md": {
+     "enabled": false,
+     "max_bytes": 2048,
+     "source": "database"
+    },
+    "permission_mode": {
+     "mode": "ask",
+     "source": "env"
+    },
+    "translation": {
+     "model_id": "",
+     "model_name": "",
+     "source": "default"
+    },
+    "retention": {
+     "retention_days": 36600,
+     "retention_source": "default"
+    }
+   }
+  },
+  {
+   "label": "permission ask",
+   "path": "/api/admin/permission-mode",
+   "request": {
+    "mode": "ask"
+   },
+   "status": 200,
+   "response": {
+    "mode": "ask",
+    "source": "database"
+   },
+   "rows": {
+    "permission_mode": "ask"
+   },
+   "after": {
+    "max_steps": {
+     "max_steps": 9,
+     "source": "default"
+    },
+    "agents_md": {
+     "enabled": true,
+     "max_bytes": 32768,
+     "source": "default"
+    },
+    "permission_mode": {
+     "mode": "ask",
+     "source": "database"
+    },
+    "translation": {
+     "model_id": "",
+     "model_name": "",
+     "source": "default"
+    },
+    "retention": {
+     "retention_days": 36600,
+     "retention_source": "default"
+    }
+   }
+  },
+  {
+   "label": "permission auto approve",
+   "path": "/api/admin/permission-mode",
+   "request": {
+    "mode": "auto_approve"
+   },
+   "status": 200,
+   "response": {
+    "mode": "auto_approve",
+    "source": "database"
+   },
+   "rows": {
+    "permission_mode": "auto_approve"
+   },
+   "after": {
+    "max_steps": {
+     "max_steps": 9,
+     "source": "default"
+    },
+    "agents_md": {
+     "enabled": true,
+     "max_bytes": 32768,
+     "source": "default"
+    },
+    "permission_mode": {
+     "mode": "auto_approve",
+     "source": "database"
+    },
+    "translation": {
+     "model_id": "",
+     "model_name": "",
+     "source": "default"
+    },
+    "retention": {
+     "retention_days": 36600,
+     "retention_source": "default"
+    }
+   }
+  },
+  {
+   "label": "permission deny all",
+   "path": "/api/admin/permission-mode",
+   "request": {
+    "mode": "deny_all"
+   },
+   "status": 200,
+   "response": {
+    "mode": "deny_all",
+    "source": "database"
+   },
+   "rows": {
+    "permission_mode": "deny_all"
+   },
+   "after": {
+    "max_steps": {
+     "max_steps": 9,
+     "source": "default"
+    },
+    "agents_md": {
+     "enabled": true,
+     "max_bytes": 32768,
+     "source": "default"
+    },
+    "permission_mode": {
+     "mode": "deny_all",
+     "source": "database"
+    },
+    "translation": {
+     "model_id": "",
+     "model_name": "",
+     "source": "default"
+    },
+    "retention": {
+     "retention_days": 36600,
+     "retention_source": "default"
+    }
+   }
+  },
+  {
+   "label": "permission upper case",
+   "path": "/api/admin/permission-mode",
+   "request": {
+    "mode": "ASK"
+   },
+   "status": 400,
+   "detail": "Unknown permission mode 'ASK'.",
+   "rows": {}
+  },
+  {
+   "label": "permission dashed spelling",
+   "path": "/api/admin/permission-mode",
+   "request": {
+    "mode": "auto-approve"
+   },
+   "status": 400,
+   "detail": "Unknown permission mode 'auto-approve'.",
+   "rows": {}
+  },
+  {
+   "label": "permission unknown",
+   "path": "/api/admin/permission-mode",
+   "request": {
+    "mode": "yolo"
+   },
+   "status": 400,
+   "detail": "Unknown permission mode 'yolo'.",
+   "rows": {}
+  },
+  {
+   "label": "permission empty",
+   "path": "/api/admin/permission-mode",
+   "request": {
+    "mode": ""
+   },
+   "status": 400,
+   "detail": "Unknown permission mode ''.",
+   "rows": {}
+  },
+  {
+   "label": "permission padded",
+   "path": "/api/admin/permission-mode",
+   "request": {
+    "mode": " ask "
+   },
+   "status": 400,
+   "detail": "Unknown permission mode ' ask '.",
+   "rows": {}
+  },
+  {
+   "label": "permission missing field",
+   "path": "/api/admin/permission-mode",
+   "request": {},
+   "status": 422,
+   "detail": [
+    "Field required"
+   ],
+   "rows": {}
+  },
+  {
+   "label": "translation existing model",
+   "path": "/api/admin/translation",
+   "request": {
+    "model_id": "model-fixture-0001"
+   },
+   "status": 200,
+   "response": {
+    "model_id": "model-fixture-0001",
+    "model_name": "fixture-translator",
+    "source": "database"
+   },
+   "rows": {
+    "translation_model_id": "model-fixture-0001"
+   },
+   "after": {
+    "max_steps": {
+     "max_steps": 9,
+     "source": "default"
+    },
+    "agents_md": {
+     "enabled": true,
+     "max_bytes": 32768,
+     "source": "default"
+    },
+    "permission_mode": {
+     "mode": "ask",
+     "source": "env"
+    },
+    "translation": {
+     "model_id": "model-fixture-0001",
+     "model_name": "fixture-translator",
+     "source": "database"
+    },
+    "retention": {
+     "retention_days": 36600,
+     "retention_source": "default"
+    }
+   }
+  },
+  {
+   "label": "translation empty turns it off",
+   "path": "/api/admin/translation",
+   "request": {
+    "model_id": ""
+   },
+   "status": 200,
+   "response": {
+    "model_id": "",
+    "model_name": "",
+    "source": "default"
+   },
+   "rows": {
+    "translation_model_id": ""
+   },
+   "after": {
+    "max_steps": {
+     "max_steps": 9,
+     "source": "default"
+    },
+    "agents_md": {
+     "enabled": true,
+     "max_bytes": 32768,
+     "source": "default"
+    },
+    "permission_mode": {
+     "mode": "ask",
+     "source": "env"
+    },
+    "translation": {
+     "model_id": "",
+     "model_name": "",
+     "source": "default"
+    },
+    "retention": {
+     "retention_days": 36600,
+     "retention_source": "default"
+    }
+   }
+  },
+  {
+   "label": "translation blank turns it off",
+   "path": "/api/admin/translation",
+   "request": {
+    "model_id": "   "
+   },
+   "status": 200,
+   "response": {
+    "model_id": "",
+    "model_name": "",
+    "source": "default"
+   },
+   "rows": {
+    "translation_model_id": ""
+   },
+   "after": {
+    "max_steps": {
+     "max_steps": 9,
+     "source": "default"
+    },
+    "agents_md": {
+     "enabled": true,
+     "max_bytes": 32768,
+     "source": "default"
+    },
+    "permission_mode": {
+     "mode": "ask",
+     "source": "env"
+    },
+    "translation": {
+     "model_id": "",
+     "model_name": "",
+     "source": "default"
+    },
+    "retention": {
+     "retention_days": 36600,
+     "retention_source": "default"
+    }
+   }
+  },
+  {
+   "label": "translation padded id",
+   "path": "/api/admin/translation",
+   "request": {
+    "model_id": "  model-fixture-0001  "
+   },
+   "status": 200,
+   "response": {
+    "model_id": "model-fixture-0001",
+    "model_name": "fixture-translator",
+    "source": "database"
+   },
+   "rows": {
+    "translation_model_id": "model-fixture-0001"
+   },
+   "after": {
+    "max_steps": {
+     "max_steps": 9,
+     "source": "default"
+    },
+    "agents_md": {
+     "enabled": true,
+     "max_bytes": 32768,
+     "source": "default"
+    },
+    "permission_mode": {
+     "mode": "ask",
+     "source": "env"
+    },
+    "translation": {
+     "model_id": "model-fixture-0001",
+     "model_name": "fixture-translator",
+     "source": "database"
+    },
+    "retention": {
+     "retention_days": 36600,
+     "retention_source": "default"
+    }
+   }
+  },
+  {
+   "label": "translation unknown model",
+   "path": "/api/admin/translation",
+   "request": {
+    "model_id": "nope"
+   },
+   "status": 400,
+   "detail": "Model 'nope' not found.",
+   "rows": {}
+  },
+  {
+   "label": "translation missing field",
+   "path": "/api/admin/translation",
+   "request": {},
+   "status": 200,
+   "response": {
+    "model_id": "",
+    "model_name": "",
+    "source": "default"
+   },
+   "rows": {
+    "translation_model_id": ""
+   },
+   "after": {
+    "max_steps": {
+     "max_steps": 9,
+     "source": "default"
+    },
+    "agents_md": {
+     "enabled": true,
+     "max_bytes": 32768,
+     "source": "default"
+    },
+    "permission_mode": {
+     "mode": "ask",
+     "source": "env"
+    },
+    "translation": {
+     "model_id": "",
+     "model_name": "",
+     "source": "default"
+    },
+    "retention": {
+     "retention_days": 36600,
+     "retention_source": "default"
+    }
+   }
+  },
+  {
+   "label": "translation null",
+   "path": "/api/admin/translation",
+   "request": {
+    "model_id": null
+   },
+   "status": 422,
+   "detail": [
+    "Input should be a valid string"
+   ],
+   "rows": {}
+  }
+ ]
+}

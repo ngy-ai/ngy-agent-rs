@@ -1,0 +1,31 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "E:\\projects\\ngy-py-agent",
+  "unit": "agent/telemetry/usage.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "usage-rs",
+  "exports": [
+    {
+      "name": "extract_token_usage",
+      "file": "agent/telemetry/usage.py",
+      "line": 26,
+      "params": [
+        {
+          "name": "payload",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, int>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "end_state": "replace"
+}

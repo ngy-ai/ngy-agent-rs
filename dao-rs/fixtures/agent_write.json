@@ -1,0 +1,1465 @@
+{
+  "fields": [
+    "agent_id",
+    "name",
+    "icon",
+    "description",
+    "system_prompt",
+    "tool_names",
+    "skill_names",
+    "mcp_servers",
+    "is_builtin",
+    "created_at",
+    "updated_at"
+  ],
+  "json_columns": [
+    "tool_names",
+    "skill_names",
+    "mcp_servers"
+  ],
+  "cases": [
+    {
+      "op": "create",
+      "label": "name only",
+      "payload": {
+        "name": "A"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "agent_id_generated": true,
+        "value": {
+          "agent_id": "<generated>",
+          "name": "A",
+          "icon": "",
+          "description": "",
+          "system_prompt": "",
+          "tool_names": null,
+          "skill_names": [],
+          "mcp_servers": [],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<generated>",
+          "name": "A",
+          "icon": "",
+          "description": "",
+          "system_prompt": "",
+          "tool_names": null,
+          "skill_names": "[]",
+          "mcp_servers": "[]",
+          "is_builtin": false
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "every field",
+      "payload": {
+        "name": "完整智能体",
+        "icon": "message",
+        "description": "描述里有引号\"和反斜杠\\",
+        "system_prompt": "第一行\n第二行\t制表",
+        "tool_names": [
+          "read_file",
+          "write_file"
+        ],
+        "skill_names": [
+          "step_by_step",
+          "self_reflect"
+        ],
+        "mcp_servers": [
+          {
+            "name": "srv",
+            "transport": "http",
+            "target": "https://例子.cn/mcp",
+            "mcp_id": "m1"
+          }
+        ]
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "agent_id_generated": true,
+        "value": {
+          "agent_id": "<generated>",
+          "name": "完整智能体",
+          "icon": "message",
+          "description": "描述里有引号\"和反斜杠\\",
+          "system_prompt": "第一行\n第二行\t制表",
+          "tool_names": [
+            "read_file",
+            "write_file"
+          ],
+          "skill_names": [
+            "step_by_step",
+            "self_reflect"
+          ],
+          "mcp_servers": [
+            {
+              "name": "srv",
+              "transport": "http",
+              "target": "https://例子.cn/mcp",
+              "mcp_id": "m1"
+            }
+          ],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<generated>",
+          "name": "完整智能体",
+          "icon": "message",
+          "description": "描述里有引号\"和反斜杠\\",
+          "system_prompt": "第一行\n第二行\t制表",
+          "tool_names": "[\"read_file\", \"write_file\"]",
+          "skill_names": "[\"step_by_step\", \"self_reflect\"]",
+          "mcp_servers": "[{\"name\": \"srv\", \"transport\": \"http\", \"target\": \"https://\\u4f8b\\u5b50.cn/mcp\", \"mcp_id\": \"m1\"}]",
+          "is_builtin": false
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "one tool",
+      "payload": {
+        "name": "T",
+        "tool_names": [
+          "read_file"
+        ]
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "agent_id_generated": true,
+        "value": {
+          "agent_id": "<generated>",
+          "name": "T",
+          "icon": "",
+          "description": "",
+          "system_prompt": "",
+          "tool_names": [
+            "read_file"
+          ],
+          "skill_names": [],
+          "mcp_servers": [],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<generated>",
+          "name": "T",
+          "icon": "",
+          "description": "",
+          "system_prompt": "",
+          "tool_names": "[\"read_file\"]",
+          "skill_names": "[]",
+          "mcp_servers": "[]",
+          "is_builtin": false
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "no tools at all",
+      "payload": {
+        "name": "T",
+        "tool_names": []
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "agent_id_generated": true,
+        "value": {
+          "agent_id": "<generated>",
+          "name": "T",
+          "icon": "",
+          "description": "",
+          "system_prompt": "",
+          "tool_names": [],
+          "skill_names": [],
+          "mcp_servers": [],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<generated>",
+          "name": "T",
+          "icon": "",
+          "description": "",
+          "system_prompt": "",
+          "tool_names": "[]",
+          "skill_names": "[]",
+          "mcp_servers": "[]",
+          "is_builtin": false
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "tools null means all tools",
+      "payload": {
+        "name": "T",
+        "tool_names": null
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "agent_id_generated": true,
+        "value": {
+          "agent_id": "<generated>",
+          "name": "T",
+          "icon": "",
+          "description": "",
+          "system_prompt": "",
+          "tool_names": null,
+          "skill_names": [],
+          "mcp_servers": [],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<generated>",
+          "name": "T",
+          "icon": "",
+          "description": "",
+          "system_prompt": "",
+          "tool_names": null,
+          "skill_names": "[]",
+          "mcp_servers": "[]",
+          "is_builtin": false
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "mcp entry keeps only the four known keys",
+      "payload": {
+        "name": "M",
+        "mcp_servers": [
+          {
+            "name": "srv",
+            "transport": "sse",
+            "target": "u",
+            "mcp_id": "m2",
+            "extra": 1
+          }
+        ]
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "agent_id_generated": true,
+        "value": {
+          "agent_id": "<generated>",
+          "name": "M",
+          "icon": "",
+          "description": "",
+          "system_prompt": "",
+          "tool_names": null,
+          "skill_names": [],
+          "mcp_servers": [
+            {
+              "name": "srv",
+              "transport": "sse",
+              "target": "u",
+              "mcp_id": "m2"
+            }
+          ],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<generated>",
+          "name": "M",
+          "icon": "",
+          "description": "",
+          "system_prompt": "",
+          "tool_names": null,
+          "skill_names": "[]",
+          "mcp_servers": "[{\"name\": \"srv\", \"transport\": \"sse\", \"target\": \"u\", \"mcp_id\": \"m2\"}]",
+          "is_builtin": false
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "mcp entry fills the defaults",
+      "payload": {
+        "name": "M",
+        "mcp_servers": [
+          {
+            "name": "bare"
+          }
+        ]
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "agent_id_generated": true,
+        "value": {
+          "agent_id": "<generated>",
+          "name": "M",
+          "icon": "",
+          "description": "",
+          "system_prompt": "",
+          "tool_names": null,
+          "skill_names": [],
+          "mcp_servers": [
+            {
+              "name": "bare",
+              "transport": "stdio",
+              "target": "",
+              "mcp_id": null
+            }
+          ],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<generated>",
+          "name": "M",
+          "icon": "",
+          "description": "",
+          "system_prompt": "",
+          "tool_names": null,
+          "skill_names": "[]",
+          "mcp_servers": "[{\"name\": \"bare\", \"transport\": \"stdio\", \"target\": \"\", \"mcp_id\": null}]",
+          "is_builtin": false
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "mcp entry with an explicit null id",
+      "payload": {
+        "name": "M",
+        "mcp_servers": [
+          {
+            "name": "bare",
+            "mcp_id": null
+          }
+        ]
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "agent_id_generated": true,
+        "value": {
+          "agent_id": "<generated>",
+          "name": "M",
+          "icon": "",
+          "description": "",
+          "system_prompt": "",
+          "tool_names": null,
+          "skill_names": [],
+          "mcp_servers": [
+            {
+              "name": "bare",
+              "transport": "stdio",
+              "target": "",
+              "mcp_id": null
+            }
+          ],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<generated>",
+          "name": "M",
+          "icon": "",
+          "description": "",
+          "system_prompt": "",
+          "tool_names": null,
+          "skill_names": "[]",
+          "mcp_servers": "[{\"name\": \"bare\", \"transport\": \"stdio\", \"target\": \"\", \"mcp_id\": null}]",
+          "is_builtin": false
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "empty name",
+      "payload": {
+        "name": ""
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "missing name",
+      "payload": {
+        "icon": "wrench"
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "name at the 120 ceiling",
+      "payload": {
+        "name": "名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "agent_id_generated": true,
+        "value": {
+          "agent_id": "<generated>",
+          "name": "名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名",
+          "icon": "",
+          "description": "",
+          "system_prompt": "",
+          "tool_names": null,
+          "skill_names": [],
+          "mcp_servers": [],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<generated>",
+          "name": "名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名",
+          "icon": "",
+          "description": "",
+          "system_prompt": "",
+          "tool_names": null,
+          "skill_names": "[]",
+          "mcp_servers": "[]",
+          "is_builtin": false
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "name one past the ceiling",
+      "payload": {
+        "name": "名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名"
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "icon with a capital",
+      "payload": {
+        "name": "A",
+        "icon": "Wrench"
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "icon"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "icon with a dot",
+      "payload": {
+        "name": "A",
+        "icon": "a.b"
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "icon"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "icon with a trailing newline",
+      "payload": {
+        "name": "A",
+        "icon": "a\n"
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "icon"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "icon at the 32 ceiling",
+      "payload": {
+        "name": "A",
+        "icon": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "agent_id_generated": true,
+        "value": {
+          "agent_id": "<generated>",
+          "name": "A",
+          "icon": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "description": "",
+          "system_prompt": "",
+          "tool_names": null,
+          "skill_names": [],
+          "mcp_servers": [],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<generated>",
+          "name": "A",
+          "icon": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "description": "",
+          "system_prompt": "",
+          "tool_names": null,
+          "skill_names": "[]",
+          "mcp_servers": "[]",
+          "is_builtin": false
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "icon one past the ceiling",
+      "payload": {
+        "name": "A",
+        "icon": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "icon"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "description at the 2000 ceiling",
+      "payload": {
+        "name": "A",
+        "description": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "agent_id_generated": true,
+        "value": {
+          "agent_id": "<generated>",
+          "name": "A",
+          "icon": "",
+          "description": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字",
+          "system_prompt": "",
+          "tool_names": null,
+          "skill_names": [],
+          "mcp_servers": [],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<generated>",
+          "name": "A",
+          "icon": "",
+          "description": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字",
+          "system_prompt": "",
+          "tool_names": null,
+          "skill_names": "[]",
+          "mcp_servers": "[]",
+          "is_builtin": false
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "description one past the ceiling",
+      "payload": {
+        "name": "A",
+        "description": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字"
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "description"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "skill names null",
+      "payload": {
+        "name": "A",
+        "skill_names": null
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "skill_names"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "mcp servers null",
+      "payload": {
+        "name": "A",
+        "mcp_servers": null
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "mcp_servers"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "mcp entry with no name",
+      "payload": {
+        "name": "A",
+        "mcp_servers": [
+          {
+            "target": "x"
+          }
+        ]
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "mcp transport past the ceiling",
+      "payload": {
+        "name": "A",
+        "mcp_servers": [
+          {
+            "name": "s",
+            "transport": "ttttttttttttttttttttttttttttttttt"
+          }
+        ]
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "transport"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "mcp target past the ceiling",
+      "payload": {
+        "name": "A",
+        "mcp_servers": [
+          {
+            "name": "s",
+            "target": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu"
+          }
+        ]
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "target"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "mcp id past the ceiling",
+      "payload": {
+        "name": "A",
+        "mcp_servers": [
+          {
+            "name": "s",
+            "mcp_id": "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii"
+          }
+        ]
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "mcp_id"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "update",
+      "label": "empty body changes nothing",
+      "payload": {},
+      "target": "seed",
+      "expected": {
+        "status": 200,
+        "value": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": [
+            "read_file",
+            "grep"
+          ],
+          "skill_names": [
+            "cite_sources"
+          ],
+          "mcp_servers": [
+            {
+              "name": "seed-mcp",
+              "transport": "stdio",
+              "target": "cmd /c echo hi",
+              "mcp_id": "m-seed"
+            }
+          ],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": "[\"read_file\", \"grep\"]",
+          "skill_names": "[\"cite_sources\"]",
+          "mcp_servers": "[{\"name\": \"seed-mcp\", \"transport\": \"stdio\", \"target\": \"cmd /c echo hi\", \"mcp_id\": \"m-seed\"}]",
+          "is_builtin": false
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "name only",
+      "payload": {
+        "name": "改过的名字"
+      },
+      "target": "seed",
+      "expected": {
+        "status": 200,
+        "value": {
+          "agent_id": "<target>",
+          "name": "改过的名字",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": [
+            "read_file",
+            "grep"
+          ],
+          "skill_names": [
+            "cite_sources"
+          ],
+          "mcp_servers": [
+            {
+              "name": "seed-mcp",
+              "transport": "stdio",
+              "target": "cmd /c echo hi",
+              "mcp_id": "m-seed"
+            }
+          ],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<target>",
+          "name": "改过的名字",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": "[\"read_file\", \"grep\"]",
+          "skill_names": "[\"cite_sources\"]",
+          "mcp_servers": "[{\"name\": \"seed-mcp\", \"transport\": \"stdio\", \"target\": \"cmd /c echo hi\", \"mcp_id\": \"m-seed\"}]",
+          "is_builtin": false
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "text fields explicitly null",
+      "payload": {
+        "name": null,
+        "description": null
+      },
+      "target": "seed",
+      "expected": {
+        "status": 200,
+        "value": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": [
+            "read_file",
+            "grep"
+          ],
+          "skill_names": [
+            "cite_sources"
+          ],
+          "mcp_servers": [
+            {
+              "name": "seed-mcp",
+              "transport": "stdio",
+              "target": "cmd /c echo hi",
+              "mcp_id": "m-seed"
+            }
+          ],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": "[\"read_file\", \"grep\"]",
+          "skill_names": "[\"cite_sources\"]",
+          "mcp_servers": "[{\"name\": \"seed-mcp\", \"transport\": \"stdio\", \"target\": \"cmd /c echo hi\", \"mcp_id\": \"m-seed\"}]",
+          "is_builtin": false
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "system prompt with newlines",
+      "payload": {
+        "system_prompt": "一行\n两行\n"
+      },
+      "target": "seed",
+      "expected": {
+        "status": 200,
+        "value": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "一行\n两行\n",
+          "tool_names": [
+            "read_file",
+            "grep"
+          ],
+          "skill_names": [
+            "cite_sources"
+          ],
+          "mcp_servers": [
+            {
+              "name": "seed-mcp",
+              "transport": "stdio",
+              "target": "cmd /c echo hi",
+              "mcp_id": "m-seed"
+            }
+          ],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "一行\n两行\n",
+          "tool_names": "[\"read_file\", \"grep\"]",
+          "skill_names": "[\"cite_sources\"]",
+          "mcp_servers": "[{\"name\": \"seed-mcp\", \"transport\": \"stdio\", \"target\": \"cmd /c echo hi\", \"mcp_id\": \"m-seed\"}]",
+          "is_builtin": false
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "icon cleared",
+      "payload": {
+        "icon": ""
+      },
+      "target": "seed",
+      "expected": {
+        "status": 200,
+        "value": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": [
+            "read_file",
+            "grep"
+          ],
+          "skill_names": [
+            "cite_sources"
+          ],
+          "mcp_servers": [
+            {
+              "name": "seed-mcp",
+              "transport": "stdio",
+              "target": "cmd /c echo hi",
+              "mcp_id": "m-seed"
+            }
+          ],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": "[\"read_file\", \"grep\"]",
+          "skill_names": "[\"cite_sources\"]",
+          "mcp_servers": "[{\"name\": \"seed-mcp\", \"transport\": \"stdio\", \"target\": \"cmd /c echo hi\", \"mcp_id\": \"m-seed\"}]",
+          "is_builtin": false
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "tools null becomes all tools",
+      "payload": {
+        "tool_names": null
+      },
+      "target": "seed",
+      "expected": {
+        "status": 200,
+        "value": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": null,
+          "skill_names": [
+            "cite_sources"
+          ],
+          "mcp_servers": [
+            {
+              "name": "seed-mcp",
+              "transport": "stdio",
+              "target": "cmd /c echo hi",
+              "mcp_id": "m-seed"
+            }
+          ],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": null,
+          "skill_names": "[\"cite_sources\"]",
+          "mcp_servers": "[{\"name\": \"seed-mcp\", \"transport\": \"stdio\", \"target\": \"cmd /c echo hi\", \"mcp_id\": \"m-seed\"}]",
+          "is_builtin": false
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "tools emptied",
+      "payload": {
+        "tool_names": []
+      },
+      "target": "seed",
+      "expected": {
+        "status": 200,
+        "value": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": [],
+          "skill_names": [
+            "cite_sources"
+          ],
+          "mcp_servers": [
+            {
+              "name": "seed-mcp",
+              "transport": "stdio",
+              "target": "cmd /c echo hi",
+              "mcp_id": "m-seed"
+            }
+          ],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": "[]",
+          "skill_names": "[\"cite_sources\"]",
+          "mcp_servers": "[{\"name\": \"seed-mcp\", \"transport\": \"stdio\", \"target\": \"cmd /c echo hi\", \"mcp_id\": \"m-seed\"}]",
+          "is_builtin": false
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "tools replaced",
+      "payload": {
+        "tool_names": [
+          "glob",
+          "read_file"
+        ]
+      },
+      "target": "seed",
+      "expected": {
+        "status": 200,
+        "value": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": [
+            "glob",
+            "read_file"
+          ],
+          "skill_names": [
+            "cite_sources"
+          ],
+          "mcp_servers": [
+            {
+              "name": "seed-mcp",
+              "transport": "stdio",
+              "target": "cmd /c echo hi",
+              "mcp_id": "m-seed"
+            }
+          ],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": "[\"glob\", \"read_file\"]",
+          "skill_names": "[\"cite_sources\"]",
+          "mcp_servers": "[{\"name\": \"seed-mcp\", \"transport\": \"stdio\", \"target\": \"cmd /c echo hi\", \"mcp_id\": \"m-seed\"}]",
+          "is_builtin": false
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "skills emptied",
+      "payload": {
+        "skill_names": []
+      },
+      "target": "seed",
+      "expected": {
+        "status": 200,
+        "value": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": [
+            "read_file",
+            "grep"
+          ],
+          "skill_names": [],
+          "mcp_servers": [
+            {
+              "name": "seed-mcp",
+              "transport": "stdio",
+              "target": "cmd /c echo hi",
+              "mcp_id": "m-seed"
+            }
+          ],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": "[\"read_file\", \"grep\"]",
+          "skill_names": "[]",
+          "mcp_servers": "[{\"name\": \"seed-mcp\", \"transport\": \"stdio\", \"target\": \"cmd /c echo hi\", \"mcp_id\": \"m-seed\"}]",
+          "is_builtin": false
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "skills null crashes",
+      "payload": {
+        "skill_names": null
+      },
+      "target": "seed",
+      "expected": {
+        "status": 500,
+        "crash": "Internal Server Error",
+        "stored": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": "[\"read_file\", \"grep\"]",
+          "skill_names": "[\"cite_sources\"]",
+          "mcp_servers": "[{\"name\": \"seed-mcp\", \"transport\": \"stdio\", \"target\": \"cmd /c echo hi\", \"mcp_id\": \"m-seed\"}]",
+          "is_builtin": false
+        },
+        "created_at_kept": true,
+        "updated_at_changed": false
+      }
+    },
+    {
+      "op": "update",
+      "label": "mcp emptied",
+      "payload": {
+        "mcp_servers": []
+      },
+      "target": "seed",
+      "expected": {
+        "status": 200,
+        "value": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": [
+            "read_file",
+            "grep"
+          ],
+          "skill_names": [
+            "cite_sources"
+          ],
+          "mcp_servers": [],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": "[\"read_file\", \"grep\"]",
+          "skill_names": "[\"cite_sources\"]",
+          "mcp_servers": "[]",
+          "is_builtin": false
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "mcp replaced keeps only the keys the body carried",
+      "payload": {
+        "mcp_servers": [
+          {
+            "name": "y",
+            "target": "cmd"
+          }
+        ]
+      },
+      "target": "seed",
+      "expected": {
+        "status": 200,
+        "value": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": [
+            "read_file",
+            "grep"
+          ],
+          "skill_names": [
+            "cite_sources"
+          ],
+          "mcp_servers": [
+            {
+              "name": "y",
+              "target": "cmd"
+            }
+          ],
+          "is_builtin": false,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "stored": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": "[\"read_file\", \"grep\"]",
+          "skill_names": "[\"cite_sources\"]",
+          "mcp_servers": "[{\"name\": \"y\", \"target\": \"cmd\"}]",
+          "is_builtin": false
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "mcp null crashes",
+      "payload": {
+        "mcp_servers": null
+      },
+      "target": "seed",
+      "expected": {
+        "status": 500,
+        "crash": "Internal Server Error",
+        "stored": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": "[\"read_file\", \"grep\"]",
+          "skill_names": "[\"cite_sources\"]",
+          "mcp_servers": "[{\"name\": \"seed-mcp\", \"transport\": \"stdio\", \"target\": \"cmd /c echo hi\", \"mcp_id\": \"m-seed\"}]",
+          "is_builtin": false
+        },
+        "created_at_kept": true,
+        "updated_at_changed": false
+      }
+    },
+    {
+      "op": "update",
+      "label": "unknown id",
+      "payload": {
+        "name": "x"
+      },
+      "target": "missing",
+      "expected": {
+        "status": 404,
+        "detail": "Agent not found.",
+        "stored": null
+      }
+    },
+    {
+      "op": "update",
+      "label": "name emptied",
+      "payload": {
+        "name": ""
+      },
+      "target": "seed",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": "[\"read_file\", \"grep\"]",
+          "skill_names": "[\"cite_sources\"]",
+          "mcp_servers": "[{\"name\": \"seed-mcp\", \"transport\": \"stdio\", \"target\": \"cmd /c echo hi\", \"mcp_id\": \"m-seed\"}]",
+          "is_builtin": false
+        },
+        "created_at_kept": true,
+        "updated_at_changed": false
+      }
+    },
+    {
+      "op": "update",
+      "label": "icon with a space",
+      "payload": {
+        "icon": "a b"
+      },
+      "target": "seed",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "icon"
+        ],
+        "stored": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": "[\"read_file\", \"grep\"]",
+          "skill_names": "[\"cite_sources\"]",
+          "mcp_servers": "[{\"name\": \"seed-mcp\", \"transport\": \"stdio\", \"target\": \"cmd /c echo hi\", \"mcp_id\": \"m-seed\"}]",
+          "is_builtin": false
+        },
+        "created_at_kept": true,
+        "updated_at_changed": false
+      }
+    },
+    {
+      "op": "update",
+      "label": "description one past the ceiling",
+      "payload": {
+        "description": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字"
+      },
+      "target": "seed",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "description"
+        ],
+        "stored": {
+          "agent_id": "<target>",
+          "name": "Seed",
+          "icon": "wrench",
+          "description": "基础描述",
+          "system_prompt": "你是种子智能体。",
+          "tool_names": "[\"read_file\", \"grep\"]",
+          "skill_names": "[\"cite_sources\"]",
+          "mcp_servers": "[{\"name\": \"seed-mcp\", \"transport\": \"stdio\", \"target\": \"cmd /c echo hi\", \"mcp_id\": \"m-seed\"}]",
+          "is_builtin": false
+        },
+        "created_at_kept": true,
+        "updated_at_changed": false
+      }
+    },
+    {
+      "op": "delete",
+      "label": "the seeded agent",
+      "payload": {},
+      "target": "seed",
+      "expected": {
+        "status": 200,
+        "value": {
+          "agent_id": "<target>",
+          "deleted": true
+        },
+        "stored": null,
+        "second_status": 404,
+        "second_body": {
+          "detail": "Agent not found."
+        }
+      }
+    },
+    {
+      "op": "delete",
+      "label": "a built-in agent",
+      "payload": {},
+      "target": "builtin",
+      "expected": {
+        "status": 400,
+        "detail": "Built-in agents cannot be deleted.",
+        "stored": {
+          "agent_id": "<target>",
+          "name": "Ask",
+          "icon": "message",
+          "description": "Answer questions clearly using read-only tools when helpful.",
+          "system_prompt": "You are an Ask agent. Answer the user's question clearly and accurately. You may use read-only tools (such as the code interpreter) to verify facts, but do not perform side-effecting actions. If the question is ambiguous, state your assumptions before answering.",
+          "tool_names": "[\"code_interpreter\", \"glob\", \"grep\", \"read_file\", \"web_fetch\", \"web_browser\", \"web_search\", \"memory_search\", \"ask_user_question\"]",
+          "skill_names": "[\"cite_sources\"]",
+          "mcp_servers": "[]",
+          "is_builtin": true
+        },
+        "created_at_kept": true,
+        "updated_at_changed": false
+      }
+    },
+    {
+      "op": "delete",
+      "label": "an unknown id",
+      "payload": {},
+      "target": "missing",
+      "expected": {
+        "status": 404,
+        "detail": "Agent not found.",
+        "stored": null
+      }
+    }
+  ]
+}

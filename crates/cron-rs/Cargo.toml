@@ -1,0 +1,9 @@
+[package]
+name = "cron-rs"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Five-field cron expressions: parsing, matching and the next fire time, ported from agent/runtime/scheduling/cron.py"
+
+[dependencies]
+chrono = "0.4"

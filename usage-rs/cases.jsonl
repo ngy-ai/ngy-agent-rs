@@ -1,0 +1,32 @@
+{"fn": "extract_token_usage", "args": [{"a": "b"}], "ok": {}, "post": true}
+{"fn": "extract_token_usage", "args": [{"a": {"b": "c"}}], "ok": {}, "post": true}
+{"fn": "extract_token_usage", "args": [null], "ok": {}, "post": true}
+{"fn": "extract_token_usage", "args": [0], "ok": {}, "post": true}
+{"fn": "extract_token_usage", "args": [[]], "ok": {}, "post": true}
+{"fn": "extract_token_usage", "args": [{}], "ok": {}, "post": true}
+{"fn": "extract_token_usage", "args": [true], "ok": {}, "post": true}
+{"fn": "extract_token_usage", "args": ["x"], "ok": {}, "post": true}
+{"fn": "extract_token_usage", "args": [["a", 1]], "ok": {}, "post": true}
+{"fn": "extract_token_usage", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": {}, "post": true}
+{"fn": "extract_token_usage", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": {}, "post": true}
+{"fn": "extract_token_usage", "args": [[3, 1, 2]], "ok": {}, "post": true}
+{"fn": "extract_token_usage", "args": [{"usage": {"prompt_tokens": 10, "completion_tokens": 20}}], "ok": {"input_tokens": 10, "output_tokens": 20}, "post": true,"from":{"source":"inputs","line":1,"file":"E://projects//ngy-py-agent//rust//usage-rs//inputs.jsonl"}}
+{"fn": "extract_token_usage", "args": [{"usage": {"input_tokens": 5, "output_tokens": 7}}], "ok": {"input_tokens": 5, "output_tokens": 7}, "post": true,"from":{"source":"inputs","line":2,"file":"E://projects//ngy-py-agent//rust//usage-rs//inputs.jsonl"}}
+{"fn": "extract_token_usage", "args": [{"usage": {"prompt_tokens": 10, "input_tokens": 99}}], "ok": {"input_tokens": 10}, "post": true,"from":{"source":"inputs","line":3,"file":"E://projects//ngy-py-agent//rust//usage-rs//inputs.jsonl"}}
+{"fn": "extract_token_usage", "args": [{"usage": {"completion_tokens": 20, "output_tokens": 88}}], "ok": {"output_tokens": 20}, "post": true,"from":{"source":"inputs","line":4,"file":"E://projects//ngy-py-agent//rust//usage-rs//inputs.jsonl"}}
+{"fn": "extract_token_usage", "args": [{"usage": {"prompt_tokens": true, "completion_tokens": 3}}], "ok": {"output_tokens": 3}, "post": true,"from":{"source":"inputs","line":5,"file":"E://projects//ngy-py-agent//rust//usage-rs//inputs.jsonl"}}
+{"fn": "extract_token_usage", "args": [{"usage": {"prompt_tokens": false, "output_tokens": false}}], "ok": {}, "post": true,"from":{"source":"inputs","line":6,"file":"E://projects//ngy-py-agent//rust//usage-rs//inputs.jsonl"}}
+{"fn": "extract_token_usage", "args": [{"usage": {"prompt_tokens": 2.5, "input_tokens": 8}}], "ok": {"input_tokens": 8}, "post": true,"from":{"source":"inputs","line":7,"file":"E://projects//ngy-py-agent//rust//usage-rs//inputs.jsonl"}}
+{"fn": "extract_token_usage", "args": [{"usage": {"prompt_tokens": "12", "completion_tokens": null}}], "ok": {}, "post": true,"from":{"source":"inputs","line":8,"file":"E://projects//ngy-py-agent//rust//usage-rs//inputs.jsonl"}}
+{"fn": "extract_token_usage", "args": [{"usage": {"prompt_tokens": 0, "completion_tokens": 0}}], "ok": {"input_tokens": 0, "output_tokens": 0}, "post": true,"from":{"source":"inputs","line":9,"file":"E://projects//ngy-py-agent//rust//usage-rs//inputs.jsonl"}}
+{"fn": "extract_token_usage", "args": [{"usage": {"prompt_tokens": -3, "completion_tokens": 7}}], "ok": {"input_tokens": -3, "output_tokens": 7}, "post": true,"from":{"source":"inputs","line":10,"file":"E://projects//ngy-py-agent//rust//usage-rs//inputs.jsonl"}}
+{"fn": "extract_token_usage", "args": [{}], "ok": {}, "post": true,"from":{"source":"inputs","line":11,"file":"E://projects//ngy-py-agent//rust//usage-rs//inputs.jsonl"}}
+{"fn": "extract_token_usage", "args": [{"usage": null}], "ok": {}, "post": true,"from":{"source":"inputs","line":12,"file":"E://projects//ngy-py-agent//rust//usage-rs//inputs.jsonl"}}
+{"fn": "extract_token_usage", "args": [{"usage": {}}], "ok": {}, "post": true,"from":{"source":"inputs","line":13,"file":"E://projects//ngy-py-agent//rust//usage-rs//inputs.jsonl"}}
+{"fn": "extract_token_usage", "args": [{"usage": []}], "ok": {}, "post": true,"from":{"source":"inputs","line":14,"file":"E://projects//ngy-py-agent//rust//usage-rs//inputs.jsonl"}}
+{"fn": "extract_token_usage", "args": [{"usage": "x"}], "ok": {}, "post": true,"from":{"source":"inputs","line":15,"file":"E://projects//ngy-py-agent//rust//usage-rs//inputs.jsonl"}}
+{"fn": "extract_token_usage", "args": [null], "ok": {}, "post": true,"from":{"source":"inputs","line":16,"file":"E://projects//ngy-py-agent//rust//usage-rs//inputs.jsonl"}}
+{"fn": "extract_token_usage", "args": [[]], "ok": {}, "post": true,"from":{"source":"inputs","line":17,"file":"E://projects//ngy-py-agent//rust//usage-rs//inputs.jsonl"}}
+{"fn": "extract_token_usage", "args": ["text"], "ok": {}, "post": true,"from":{"source":"inputs","line":18,"file":"E://projects//ngy-py-agent//rust//usage-rs//inputs.jsonl"}}
+{"fn": "extract_token_usage", "args": [{"usage": {"prompt_tokens": 9223372036854775807, "completion_tokens": 1}}], "ok": {"input_tokens": {"$int": "9223372036854775807"}, "output_tokens": 1}, "post": true,"from":{"source":"inputs","line":19,"file":"E://projects//ngy-py-agent//rust//usage-rs//inputs.jsonl"}}
+{"fn": "extract_token_usage", "args": [{"usage": {"input_tokens": 1}, "id": "x", "choices": []}], "ok": {"input_tokens": 1}, "post": true,"from":{"source":"inputs","line":20,"file":"E://projects//ngy-py-agent//rust//usage-rs//inputs.jsonl"}}
