@@ -614,6 +614,15 @@ fn agent_workspace_search_inputs(
     (agent, workspace, subscriptions)
 }
 
+/// 工具页的搜索框。占位符是 `zh-CN.json` 的 `toolSearchPlaceholder`：源页面
+/// 明说能搜的是「工具名、描述或智能体」，四种语料（两种语言的描述、使用它的
+/// 智能体）都在这一句里露出了名字。
+fn tool_search_input(window: &mut Window, cx: &mut Context<Shell>) -> (Entity<InputState>, Subscription) {
+    let search = cx.new(|cx| InputState::new(window, cx).placeholder("搜索工具名、描述或智能体"));
+    let subscription = cx.subscribe(&search, |_, _, _: &InputEvent, cx| cx.notify());
+    (search, subscription)
+}
+
 /// The config page's three numbers, seeded with the values the loaders answered.
 ///
 /// `default_value` rather than `placeholder`: a placeholder is grey text that looks
@@ -1284,6 +1293,12 @@ struct Shell {
     workspace_search: Entity<InputState>,
     _agent_search_subscription: Subscription,
     _workspace_search_subscription: Subscription,
+    /// 工具页的搜索框，以及源页面标题栏上那个「切换描述语言」开关。开关只改
+    /// **显示**哪种语言，不改搜索——两种语言始终都能被搜到（`ToolManager.jsx`
+    /// 在这个 useMemo 上方把这条写死了）。
+    tool_search: Entity<InputState>,
+    _tool_search_subscription: Subscription,
+    show_english: bool,
     llm_form_inputs: LlmFormInputs,
     agents_scroll: ScrollHandle,
     /// Where the overview was scrolled to. The page is taller than the window
@@ -1546,6 +1561,7 @@ impl Shell {
             manager_search_inputs(window, cx);
         let (agent_search, workspace_search, [agent_search_sub, workspace_search_sub]) =
             agent_workspace_search_inputs(window, cx);
+        let (tool_search, tool_search_sub) = tool_search_input(window, cx);
         let policy_root = path.parent().map(Path::to_path_buf).unwrap_or_default();
         Self {
             page: Page::Overview,
@@ -1612,6 +1628,9 @@ impl Shell {
             workspace_search,
             _agent_search_subscription: agent_search_sub,
             _workspace_search_subscription: workspace_search_sub,
+            tool_search,
+            _tool_search_subscription: tool_search_sub,
+            show_english: false,
             llm_form_inputs,
             agents_scroll: ScrollHandle::default(),
             overview_scroll: ScrollHandle::default(),
@@ -1759,6 +1778,7 @@ impl Shell {
             manager_search_inputs(window, cx);
         let (agent_search, workspace_search, [agent_search_sub, workspace_search_sub]) =
             agent_workspace_search_inputs(window, cx);
+        let (tool_search, tool_search_sub) = tool_search_input(window, cx);
         let memory_enabled = true;
         let memory_auto_extract = true;
         Self {
@@ -1863,6 +1883,9 @@ impl Shell {
             workspace_search,
             _agent_search_subscription: agent_search_sub,
             _workspace_search_subscription: workspace_search_sub,
+            tool_search,
+            _tool_search_subscription: tool_search_sub,
+            show_english: false,
             llm_form_inputs,
             agents_scroll: ScrollHandle::default(),
             selected_schedule: None,
@@ -2412,6 +2435,9 @@ impl Shell {
     fn tools_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
+        // 只读一次：列表与计数必须问同一个问题（`InputState::value` 不能在渲染中
+        // 来回读两次而期望它不变）。
+        let keyword = self.tool_search.read(cx).value().to_string();
 
         let mut strip = h_flex().gap_2();
         for tab in ToolsTab::ALL {
@@ -2445,8 +2471,45 @@ impl Shell {
             );
         }
 
+        // 语言开关照源放在标题栏，且只在清单这一档出现：网络两档没有描述可切
+        // （`canToggleLanguage = tab.key === "tools" && locale !== "en"`）。它只
+        // 改**显示**哪种语言，不改搜索——行下方的注释与 ADR-046 说的是同一件事。
+        if self.tools_tab == ToolsTab::Catalog {
+            let target = weak.clone();
+            let english = self.show_english;
+            strip = strip
+                .child(div().flex_1())
+                .child(
+                    div()
+                        .id("tools-language-toggle")
+                        .px_3()
+                        .py_1()
+                        .rounded_md()
+                        .border_1()
+                        .border_color(if english { theme.accent } else { theme.border })
+                        .text_color(if english {
+                            theme.accent
+                        } else {
+                            theme.muted_foreground
+                        })
+                        .text_sm()
+                        .cursor_pointer()
+                        .child(if english {
+                            "描述：English"
+                        } else {
+                            "描述：中文"
+                        })
+                        .on_click(move |_, _, app| {
+                            let _ = target.update(app, |this, cx| {
+                                this.show_english = !this.show_english;
+                                cx.notify();
+                            });
+                        }),
+                );
+        }
+
         let body = match self.tools_tab {
-            ToolsTab::Catalog => self.tool_catalog(theme),
+            ToolsTab::Catalog => self.tool_catalog(theme, &keyword),
             ToolsTab::WebSearch => web_backend_panel(
                 theme,
                 "tools-websearch-scroll",
@@ -2479,15 +2542,25 @@ impl Shell {
     /// groups it by category instead of listing 32 names flat — a reader looking
     /// for "what can touch the network" should not have to scan file tools first.
     ///
+    /// 与源页面同形：一句提示、一条搜索栏，然后按类别分组。筛掉的组整组不画，
+    /// 组头数字是该组**命中**的行数——`groupTools` 只把有行的类别放进桶里，所以
+    /// 源也不会留下空组标题。
+    ///
     /// Descriptions are cut at 140 characters, like the source row; the full text
     /// and the parameter schema belong to a detail view that does not exist yet.
-    fn tool_catalog(&self, theme: &Theme) -> AnyElement {
+    fn tool_catalog(&self, theme: &Theme, keyword: &str) -> AnyElement {
+        let matched = dao_rs::TOOLS
+            .iter()
+            .filter(|tool| tool_matches(keyword, tool))
+            .count();
+        let total = dao_rs::TOOLS.len();
+
         let mut content = v_flex().gap_4();
 
         for (category, label) in tool_categories() {
             let tools: Vec<&dao_rs::ToolSpec> = dao_rs::TOOLS
                 .iter()
-                .filter(|tool| tool.category == category)
+                .filter(|tool| tool.category == category && tool_matches(&keyword, tool))
                 .collect();
             if tools.is_empty() {
                 continue;
@@ -2509,6 +2582,7 @@ impl Shell {
                     } else {
                         agents.join(", ")
                     },
+                    self.show_english,
                 ));
             }
             content = content.child(
@@ -2530,13 +2604,37 @@ impl Shell {
             );
         }
 
+        // `toolListEmpty` 与 `managerSearchNoMatch` 是两句不同的话：前者说清单本身
+        // 是空的，后者说筛选把行都筛掉了——把后者说成「暂无」，会让人去查注册表，
+        // 而问题在搜索框里。
+        let list: AnyElement = if matched == 0 {
+            empty_note(
+                theme,
+                if total == 0 {
+                    "暂无工具"
+                } else {
+                    "没有匹配结果"
+                },
+            )
+            .into_any_element()
+        } else {
+            content.into_any_element()
+        };
+
         v_flex()
             .id("tools-catalog-scroll")
             .flex_1()
-            .gap_0()
+            .gap_4()
             .overflow_y_scroll()
             .track_scroll(&self.tools_scroll)
-            .child(content)
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child("列出智能体可调用的全部工具，可查看权限门禁与参数结构。"),
+            )
+            .child(manager_search_bar(theme, &self.tool_search, matched, total))
+            .child(list)
             .into_any_element()
     }
 
@@ -8221,7 +8319,7 @@ fn tool_header(theme: &Theme) -> AnyElement {
 
 /// One tool: name over its truncated description, the gate, the arity, and who
 /// may call it.
-fn tool_row(theme: &Theme, tool: &ToolSpec, agents: String) -> Div {
+fn tool_row(theme: &Theme, tool: &ToolSpec, agents: String, show_english: bool) -> Div {
     h_flex()
         .px_4()
         .py_2()
@@ -8238,7 +8336,10 @@ fn tool_row(theme: &Theme, tool: &ToolSpec, agents: String) -> Div {
                         .text_color(theme.muted_foreground)
                         .whitespace_nowrap()
                         .text_ellipsis()
-                        .child(shorten(tool.description, 140)),
+                        // 源 `ToolRow`：语言开关关着时显示译名，开着时显示英文源，
+                        // 没有译名的工具两种状态都显示英文——`shown_description`
+                        // 就是这条规则，行里不再各写一遍。
+                        .child(shorten(tool.shown_description(show_english), 140)),
                 ),
         )
         .child(
@@ -9647,6 +9748,53 @@ fn workspace_matches(keyword: &str, workspace: &Workspace) -> bool {
     keyword_matches(keyword, &field_values(&workspace_fields(workspace)))
 }
 
+/// 工具页的字段表。源写的是四条参数，其中第二、三条是同一种东西的两种语言：
+///
+/// ```text
+/// matchesKeyword(search,
+///                tool.name,
+///                tool.description,                          // 英文源
+///                localizedText(tool, locale)?.description,  // zh-CN 译名
+///                (tool.agent_ids || []).join(" "))          // 智能体的 **id**
+/// ```
+///
+/// 后两条容易看漏：一是两本描述**都**参与匹配，源在 useMemo 上方写死了「切换只改
+/// 显示，不改关键词能搜到什么」；二是最后一条是 id 不是名字，`_agent_ids_by_tool`
+/// 取的是 `agent.agent_id`。本端 `ToolSpec::agent_ids` 就是这个 join 的结果。
+const TOOL_SEARCH_FIELDS: [&str; 4] = ["name", "description", "description_zh", "agent_ids"];
+
+/// 四个值按表的顺序排好。参数是值而不是 `&ToolSpec`，因为 `ToolSpec` 借用的是
+/// `'static` 字符串，夹具没法造一个；测试要能传一棵假的 id 列表进来，才能说清楚
+/// 「匹配的是 id，不是名字」。
+fn tool_fields(
+    name: &str,
+    description: &str,
+    description_zh: &str,
+    agent_ids: &[&str],
+) -> Vec<(&'static str, String)> {
+    TOOL_SEARCH_FIELDS
+        .iter()
+        .map(|field| match *field {
+            "name" => (*field, name.to_string()),
+            "description" => (*field, description.to_string()),
+            "description_zh" => (*field, description_zh.to_string()),
+            _ => (*field, agent_ids.join(" ")),
+        })
+        .collect()
+}
+
+fn tool_matches(keyword: &str, tool: &ToolSpec) -> bool {
+    keyword_matches(
+        keyword,
+        &field_values(&tool_fields(
+            tool.name,
+            tool.description,
+            tool.description_zh,
+            tool.agent_ids,
+        )),
+    )
+}
+
 /// `PermissionRulesManager.jsx` is the only admin panel in the source that pages. The
 /// constant is written there and nowhere else, so it is written once here.
 const PERMISSION_PAGE_SIZE: usize = 10;
@@ -10857,6 +11005,178 @@ mod manager_search {
             checked >= 6,
             "the fixture carries the empty and the blank needle on every page"
         );
+    }
+}
+
+/// 工具页的搜索，比对的是源里 `const filtered = useMemo(...)` 的返回值。
+///
+/// 夹具由 `dao-rs/fixtures/gen_tool_search.py` 生成：行来自真路由 `GET /api/tools`
+/// （跑在真库的**副本**上，副本保 id，所以与 `tools.json` 是同一批行），过滤器是
+/// node 求值的真 `.jsx`（`matchesKeyword` 抽自 `shared.jsx`，`localizedText` 抽自
+/// `toolMeta.js`，`locale` 读真的 `zh-CN.json`）。
+///
+/// 四列里有两条容易读漏的事实，这里各有一句话钉住：
+/// - 两种语言的描述**都**参与匹配，语言开关只改显示；
+/// - 最后一列是智能体的 **id**，不是名字——所以按名字搜不到（夹具里 `学习` 0 条）。
+#[cfg(test)]
+mod tool_search {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn fixture() -> serde_json::Value {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("dao-rs")
+            .join("fixtures")
+            .join("tool_search.json");
+        let text = std::fs::read_to_string(path).expect("dao-rs/fixtures/tool_search.json");
+        serde_json::from_str(&text).expect("fixture is JSON")
+    }
+
+    fn strings(value: &serde_json::Value) -> Vec<String> {
+        value
+            .as_array()
+            .expect("an array")
+            .iter()
+            .map(|item| item.as_str().unwrap_or("").to_string())
+            .collect()
+    }
+
+    fn hits(keyword: &str) -> Vec<String> {
+        dao_rs::TOOLS
+            .iter()
+            .filter(|tool| tool_matches(keyword, tool))
+            .map(|tool| tool.name.to_string())
+            .collect()
+    }
+
+    #[test]
+    fn filters_match_the_javascript() {
+        let fixture = fixture();
+
+        let fields: Vec<String> = TOOL_SEARCH_FIELDS.iter().map(|f| f.to_string()).collect();
+        assert_eq!(strings(&fixture["fields"]), fields, "the four arguments");
+
+        // 夹具的行来自真路由，catalog 来自同一次 dump：两边必须是同一批行，否则
+        // 下面逐例比对的就是两份不同的数据。
+        let rows = fixture["rows"].as_array().expect("rows");
+        assert_eq!(rows.len(), dao_rs::TOOLS.len(), "tool count");
+        for (index, row) in rows.iter().enumerate() {
+            let tool = &dao_rs::TOOLS[index];
+            assert_eq!(tool.name, row["name"].as_str().expect("name"));
+            assert_eq!(
+                tool.description,
+                row["description_en"].as_str().expect("description_en"),
+                "{} english",
+                tool.name
+            );
+            assert_eq!(
+                tool.description_zh,
+                row["description_zh"].as_str().expect("description_zh"),
+                "{} translation",
+                tool.name
+            );
+            let ids: Vec<String> = tool.agent_ids.iter().map(|id| id.to_string()).collect();
+            assert_eq!(ids, strings(&row["agent_ids"]), "{} agent_ids", tool.name);
+        }
+
+        let cases = fixture["cases"].as_array().expect("cases");
+        assert!(!cases.is_empty(), "the fixture must carry cases");
+        for case in cases {
+            let keyword = case["keyword"].as_str().expect("keyword");
+            assert_eq!(hits(keyword), strings(&case["hits"]), "{keyword:?}");
+        }
+    }
+
+    #[test]
+    fn a_blank_needle_keeps_every_row() {
+        for keyword in ["", "   ", "\t\n "] {
+            assert_eq!(
+                hits(keyword).len(),
+                dao_rs::TOOLS.len(),
+                "{keyword:?} should keep all rows"
+            );
+        }
+    }
+
+    /// 去掉一列重算：至少有一个例子的答案会变。这条不做，`TOOL_SEARCH_FIELDS` 里
+    /// 多写一个标签、`tool_fields` 里漏接一个值，都不会有人发现。
+    #[test]
+    fn every_column_changes_an_answer() {
+        let fixture = fixture();
+        let cases = fixture["cases"].as_array().expect("cases");
+
+        for field in TOOL_SEARCH_FIELDS {
+            let changed = cases.iter().any(|case| {
+                let keyword = case["keyword"].as_str().expect("keyword");
+                let all = hits(keyword);
+                let without: Vec<String> = dao_rs::TOOLS
+                    .iter()
+                    .filter(|tool| {
+                        let kept: Vec<(&'static str, String)> = tool_fields(
+                            tool.name,
+                            tool.description,
+                            tool.description_zh,
+                            tool.agent_ids,
+                        )
+                        .into_iter()
+                        .filter(|(label, _)| *label != field)
+                        .collect();
+                        keyword_matches(keyword, &field_values(&kept))
+                    })
+                    .map(|tool| tool.name.to_string())
+                    .collect();
+                all != without
+            });
+            assert!(changed, "dropping {field:?} changed no answer");
+        }
+    }
+
+    /// 两处容易读漏的事实，用一条行在这里写一遍：语言开关只改显示，两种语言都在
+    /// 被搜的语料里；智能体列装的是 id，按名字搜不到。
+    #[test]
+    fn the_toggle_changes_the_text_not_the_needles() {
+        let tool = dao_rs::TOOLS
+            .iter()
+            .find(|tool| tool.name == "todo_write")
+            .expect("todo_write is in the catalog");
+
+        // 开关两态：中文 / 英文，各是各的文本。
+        assert_eq!(tool.shown_description(false), tool.description_zh);
+        assert_eq!(tool.shown_description(true), tool.description);
+        assert_ne!(tool.description, tool.description_zh);
+
+        // 两种语言的词都能搜到，与开关无关。`durable` 只在英文源里，
+        // `有序清单` 只在中文里——各挑一个，就不是「碰巧两边都有」。
+        assert!(tool_matches("有序清单", tool), "中文描述里的词");
+        let memory_save = dao_rs::TOOLS
+            .iter()
+            .find(|tool| tool.name == "memory_save")
+            .expect("memory_save is in the catalog");
+        assert!(tool_matches("durable", memory_save), "只在英文源里的词");
+        assert!(tool_matches("Create", tool), "英文描述里的词");
+
+        // 没有译名的工具，两态都显示英文（真目录 32/32 都有译名，所以造一条）。
+        let bare = ToolSpec {
+            name: "bare",
+            description: "English only",
+            description_zh: "",
+            permission: "none",
+            scopes: &[],
+            category: "other",
+            has_preview: false,
+            source: "",
+            parameter_count: 0,
+            agent_ids: &[],
+        };
+        assert_eq!(bare.shown_description(false), "English only");
+        assert_eq!(bare.shown_description(true), "English only");
+
+        // 智能体列是 id：传 id 能中，传名字不中。
+        let fields = tool_fields("grep", "Search file contents", "搜索文件内容", &["plan"]);
+        let values = field_values(&fields);
+        assert!(keyword_matches("plan", &values));
+        assert!(!keyword_matches("学习", &values), "名字不在任何一列");
+        assert!(hits("学习").is_empty(), "源也是 0 条：名字不是可搜的那一列");
     }
 }
 

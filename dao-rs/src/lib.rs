@@ -426,8 +426,18 @@ mod overview_fixture {
             assert_eq!(actual.name, name, "tool {index}");
             assert_eq!(
                 actual.description,
-                expected["description"].as_str().expect("description"),
+                expected["description_en"].as_str().expect("description_en"),
                 "{name} description"
+            );
+            assert_eq!(
+                actual.description_zh,
+                expected["description_zh"].as_str().expect("description_zh"),
+                "{name} description_zh"
+            );
+            assert_eq!(
+                to_json(actual.agent_ids),
+                expected["agent_ids"],
+                "{name} agent_ids"
             );
             assert_eq!(
                 actual.permission,

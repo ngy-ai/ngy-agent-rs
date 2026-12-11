@@ -2043,7 +2043,8 @@ Consequences:
   `InputEvent` 订阅保证（记忆页、技能页同一套），视觉确认留给 G3。
 - 未做：分页（三页现在最多 8 行）；白名单页的搜索（ADR-023 那页仍按工具分节、无搜索）；
   智能体 / 工作区 / 工具页的搜索——源页面也都有 `ManagerSearch`，同样只有参数表需要证据。
-  （2026-12-11 补注：智能体与工作区已由 ADR-045 补上；工具页仍未做，理由见 ADR-045。）
+  （2026-12-11 补注：智能体与工作区已由 ADR-045 补上；工具页已由 ADR-046 补上——它不只是
+  搜索，还把「两种语言」与 `agent_ids` 带回了 catalog。）
 
 ## ADR-044: 白名单的搜索、工具筛选与分页——源页面唯一会翻页的一张表
 
@@ -2127,7 +2128,7 @@ Consequences:
 - 未做：黑名单页的搜索——源 `DenyListManager.jsx` 本来就没有 `ManagerSearch`，那里不是缺口；
   智能体 / 工作区 / 工具页的搜索（源里也有 `ManagerSearch`，同样只有参数表需要证据）；
   「按时间排序」「按工具分组」这类排序维度——源页面一个都没有。
-  （2026-12-11 补注：前一条里智能体与工作区已由 ADR-045 补上；工具页仍未做，理由见 ADR-045。）
+  （2026-12-11 补注：前一条里智能体与工作区已由 ADR-045 补上；工具页已由 ADR-046 补上。）
 
 ## ADR-045: 智能体页与工作区页的搜索——第一列不是列，是函数
 
@@ -2208,6 +2209,84 @@ Consequences:
   `Remove-Item` 都卡在 `os error 5`（文件被 IDE 的 `cargo run`/`rust-analyzer` 占着），
   最后是 `mv target target.stale` + `find ... -type f -delete` 才释放出来，构建改到
   `CARGO_TARGET_DIR=/d/cargo-target/ngy`。`/target.stale` 已进 `.gitignore`。
-- 未做：工具页的搜索（理由见上，缺口是「工具是不是行」这个问题本身）；两页的分页——智能体
+- 未做：工具页的搜索（理由见上，缺口是「工具是不是行」这个问题本身；**2026-12-11
+  补注：已由 ADR-046 完成**——工具在 `GET /api/tools` 里确实是行，本端此前压成常量
+  并压掉了一半语言）；两页的分页——智能体
   4 条、工作区 4 个，源页面也不翻页；智能体页的「刷新」按钮（桌面端每次写后重读，没有
   轮询）；按列排序维度。
+
+## ADR-046: 工具页的搜索与语言开关——一个描述字段装不下两种语言
+
+Status: accepted (2026-12-11)
+
+Context:
+ADR-045 把工具页的搜索留成一句话：「源过滤的是库里的 tool 行……要搜，得先回答
+『工具是不是行』」。这一轮回答：**是行**。`routes/tool_api.py::list_tools` 把
+`ToolRegistry.describe_tools()` 与 `state.monitor_store.list_agents()` join 成
+`GET /api/tools` 的响应，每行带 `description`、`description_i18n`、`agent_ids`。
+本端此前把这张表压成 `dao_rs::TOOLS` 常量，压缩过程中丢了两样东西：
+
+1. `dump_tools.py` 只记了**一种**语言的描述（`translation or item["description"]`，
+   中文优先）。源的搜索参数是四条：
+   ```text
+   matchesKeyword(search,
+                  tool.name,
+                  tool.description,                          // 英文源
+                  localizedText(tool, locale)?.description,  // zh-CN 译名
+                  (tool.agent_ids || []).join(" "))          // 智能体的 id
+   ```
+   页面在这个 useMemo 上方写着「Both languages stay searchable: the toggle changes
+   what is shown, not what a keyword can find.」——两种语言都参与匹配是**写死的
+   意图**，不是巧合。真注册表 32/32 都有 zh-CN 译名，所以第三条在真实数据上从不
+   为空；本端只留中文，等于把英文源从可搜语料里删掉了。
+2. 源页面的标题栏有一个语言开关（`LanguagesIcon`，`canToggleLanguage =
+   tab.key === "tools" && locale !== "en"`），本端没有——因为没有第二种语言可切。
+
+最后一条参数也容易被读成名字：`_agent_ids_by_tool` 取的是 `agent.agent_id`。
+真库里那条自定义智能体叫「学习」，id 是 uuid，于是源页面**搜「学习」一条都不中，
+搜 uuid 前八位全中**——这就是「id 不是名字」的直接后果。
+
+Decision:
+- 数据：`ToolSpec` 拆成 `description`（英文源）与 `description_zh`（译名，空串表示
+  没有），并带上 `agent_ids`。`dump_tools.py` 两条都记，`gen_catalog.py` 两条都写；
+  `description_i18n` 只留 `description` 键（`localizedText` 只读这一个键，参数翻译
+  属于还不存在的详情视图）。
+- 显示：`ToolSpec::shown_description(show_english)` 照抄 `ToolRow` 的规则——开关开着
+  或没有译名时显示英文，否则显示译名；`tool_row` 只调用它，不在行里再写一遍。
+- 搜索：`TOOL_SEARCH_FIELDS = ["name", "description", "description_zh", "agent_ids"]`
+  + `tool_fields(name, description, description_zh, agent_ids)`。参数是**值**而不是
+  `&ToolSpec`：`ToolSpec` 借用 `'static` 字符串，夹具造不出来，而测试需要传一棵假
+  的 id 列表才能说清「匹配的是 id」。
+- 界面：清单顶部一句 `toolManagerHint` 的原文、一条 `manager_search_bar`（占位符
+  「搜索工具名、描述或智能体」，本来就是源的 `toolSearchPlaceholder`）、标题栏右侧
+  一个「描述：中文 / English」开关。分组照旧：筛掉的组整组不画，组头数字是该组
+  **命中**的行数（`groupTools` 只把有行的类别放进桶）。空态分两支：`暂无工具` 与
+  `没有匹配结果`。
+- 夹具 `tool_search.json` 由 `gen_tool_search.py` 生成：
+  - 行来自真路由 `GET /api/tools`，跑在真库的**副本**上（副本保 id，所以这些行与
+    `tools.json` 是同一批；`live_counts` 前后只读比对，防止写回）；
+  - 过滤器是 node 求值的真 `.jsx`：切出 `const filtered = useMemo(...)`，注入
+    `matchesKeyword`（`shared.jsx`）与 `localizedText`（`toolMeta.js`）的原文，
+    `locale` 读真的 `zh-CN.json`；字段表按参数文本命名（`localizedText(...)` →
+    `description_zh`，其余取第一个 `.field`）；
+  - 23 个关键词，分工是：`durable` 只在英文、`有序清单` / `记忆笔记` / `前置依赖` /
+    `保险柜` 只在中文、`d21796d8` 只在 agent_ids、`学习` 到处都不在（0 条）。
+- 四个测试：`filters_match_the_javascript`（字段表 + 夹具行与 `TOOLS` 全等 + 逐例
+  hits）、`a_blank_needle_keeps_every_row`、`every_column_changes_an_answer`、
+  `the_toggle_changes_the_text_not_the_needles`（两态显示、两种语言的词、id vs 名字、
+  没有译名时两态都英文——这一条用字面量 `ToolSpec` 造，因为真目录 32/32 都有译名）。
+
+Consequences:
+- `cargo test --workspace`：**106 通过，0 失败**（dao 47、main 30、其余 29），
+  `cargo build` 零警告。新增四个都在 main 侧，夹具 23 例。
+- 变异验证：`description_zh` 列置空 → 红 3 个；`agent_ids` 列置空 → 红 3 个；
+  `shown_description` 恒返回译名 → 红 1 个（正好是语言开关那条）。三次都改回后全绿。
+- 夹具暴露的真数据：`todo_write` 命中 2 条（`task_create` 的描述里也提到它）、
+  `web_` 命中 4 条（含 `vault_http`，因为它的描述里写着 web）、`_` 命中 31 条
+  （`workflow` 是唯一一个名字与三列文本都不带下划线的工具）。这些都是源的行为，
+  不是本端挑的。
+- 未做：工具详情对话框与 `/api/tools/test`（源有 `ToolDetailDialog` +
+  `ToolDetailBody`，要能执行工具才谈得上）；`parameter_count` 之外没有参数 schema，
+  所以详情里的参数表还没数据；工具页的刷新按钮（桌面端每次写后重读，没有轮询）；
+  真机探针——本轮只跑了测试，没有像 ADR-045 那样插环境变量探针（`Shell::new` 的
+  注入点上一轮踩过一次，改动更大，视觉确认仍留给 G3）。

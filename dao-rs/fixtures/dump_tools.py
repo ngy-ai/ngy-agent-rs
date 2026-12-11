@@ -6,9 +6,10 @@ only honest fixture is what the registry itself produces. `GET /api/tools` answe
 call each tool, its permission gate, category, implementing file and parameter
 count.
 
-The description is the `zh-CN` translation where one exists and the English
-source otherwise, which is the rule the admin follows per tool (`toolMeta.js`,
-`localizedText`) — not a half-translated mix.
+Both descriptions are recorded: the English source (`tool.description`) and the
+`zh-CN` translation (`localizedText(tool, locale).description`). The admin page
+searches and shows either, so a dump with only one of them cannot answer what a
+keyword finds.
 
 Run from the repository root:
 
@@ -40,11 +41,24 @@ LOCALE = "zh-CN"
 
 
 def described_row(item: dict, agents: list) -> dict[str, object]:
-    translation = (item.get("description_i18n") or {}).get(LOCALE) or {}
+    i18n = item.get("description_i18n") or {}
+    translation = i18n.get(LOCALE) or {}
     properties = (item.get("parameters") or {}).get("properties") or {}
     return {
         "name": item["name"],
-        "description": translation.get("description") or item["description"],
+        # Both languages, because the page searches both: `tool.description` is the
+        # English source, `localizedText(tool, locale).description` the translation.
+        # Keeping only the display copy — as this dump used to — threw away half of
+        # the text a keyword can find.
+        "description_en": item["description"],
+        "description_zh": translation.get("description") or "",
+        # The structure `localizedText` walks, cut to the one key it reads: the
+        # parameter translations belong to a detail view this port does not have.
+        "description_i18n": {
+            locale: {"description": text["description"]}
+            for locale, text in i18n.items()
+            if text.get("description")
+        },
         "permission": item["permission"],
         "scopes": list(item["scopes"]),
         "category": item["category"],
@@ -85,7 +99,11 @@ def main() -> int:
             store.close()
 
     payload = {
-        "_source": "agent.tools.registry ToolRegistry.describe_tools + _agent_uses, zh-CN text",
+        "_source": (
+            "agent.tools.registry ToolRegistry.describe_tools + _agent_uses; "
+            "description_en is the registry's own text, description_zh its zh-CN "
+            "translation"
+        ),
         "tools": rows,
     }
     out = Path(__file__).resolve().parent / "tools.json"
