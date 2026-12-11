@@ -1,0 +1,516 @@
+{
+ "_source": "GET /api/agents and /api/workspaces on a seeded temporary database + web-admin/src/components/admin/{shared,AgentManager,WorkspaceManager}.jsx evaluated by node, with translate reading locales/zh-CN.json",
+ "keywords": [
+  "",
+  "\t\n ",
+  "   ",
+  "  Build  ",
+  "-",
+  ".",
+  "/",
+  "BUILD",
+  "D:/scratch",
+  "E:/projects",
+  "build",
+  "cite_sources",
+  "e:/projects",
+  "grep",
+  "lab-python",
+  "ngy-rust-agent",
+  "not-a-real-needle",
+  "plan",
+  "read-only",
+  "read_file",
+  "scratch",
+  "self_reflect",
+  "step_by_step",
+  "临时",
+  "实验场",
+  "实验室",
+  "审阅",
+  "搬运",
+  "搬运工",
+  "构建",
+  "补丁",
+  "规划",
+  "问答"
+ ],
+ "pages": [
+  {
+   "page": "agents",
+   "fields": [
+    "display_name",
+    "description",
+    "tool_names",
+    "skill_names"
+   ],
+   "keywords": [
+    "",
+    "   ",
+    "\t\n ",
+    "构建",
+    "问答",
+    "规划",
+    "build",
+    "BUILD",
+    "  Build  ",
+    "plan",
+    "搬运工",
+    "搬运",
+    "补丁",
+    "审阅",
+    "grep",
+    "read_file",
+    "self_reflect",
+    "cite_sources",
+    "step_by_step",
+    "read-only",
+    "-",
+    ".",
+    "not-a-real-needle"
+   ],
+   "rows": [
+    {
+     "agent_id": "<a0>",
+     "name": "Build",
+     "description": "Implement solutions end-to-end using all available tools.",
+     "tool_names": null,
+     "skill_names": [
+      "step_by_step",
+      "self_reflect"
+     ],
+     "is_builtin": true
+    },
+    {
+     "agent_id": "<a1>",
+     "name": "Ask",
+     "description": "Answer questions clearly using read-only tools when helpful.",
+     "tool_names": [
+      "code_interpreter",
+      "glob",
+      "grep",
+      "read_file",
+      "web_fetch",
+      "web_browser",
+      "web_search",
+      "memory_search",
+      "ask_user_question"
+     ],
+     "skill_names": [
+      "cite_sources"
+     ],
+     "is_builtin": true
+    },
+    {
+     "agent_id": "<a2>",
+     "name": "Plan",
+     "description": "Produce a concrete plan without performing actions.",
+     "tool_names": [],
+     "skill_names": [
+      "step_by_step"
+     ],
+     "is_builtin": true
+    },
+    {
+     "agent_id": "<a3>",
+     "name": "代码审查员",
+     "description": "审阅补丁并指出风险",
+     "tool_names": [
+      "read_file",
+      "grep"
+     ],
+     "skill_names": [
+      "step_by_step"
+     ],
+     "is_builtin": false
+    },
+    {
+     "agent_id": "<a4>",
+     "name": "夜间搬运工",
+     "description": "整理目录并保持命名一致",
+     "tool_names": null,
+     "skill_names": [],
+     "is_builtin": false
+    }
+   ],
+   "cases": [
+    {
+     "keyword": "",
+     "hits": [
+      "<a0>",
+      "<a1>",
+      "<a2>",
+      "<a3>",
+      "<a4>"
+     ],
+     "hits_with_name": [
+      "<a0>",
+      "<a1>",
+      "<a2>",
+      "<a3>",
+      "<a4>"
+     ]
+    },
+    {
+     "keyword": "   ",
+     "hits": [
+      "<a0>",
+      "<a1>",
+      "<a2>",
+      "<a3>",
+      "<a4>"
+     ],
+     "hits_with_name": [
+      "<a0>",
+      "<a1>",
+      "<a2>",
+      "<a3>",
+      "<a4>"
+     ]
+    },
+    {
+     "keyword": "\t\n ",
+     "hits": [
+      "<a0>",
+      "<a1>",
+      "<a2>",
+      "<a3>",
+      "<a4>"
+     ],
+     "hits_with_name": [
+      "<a0>",
+      "<a1>",
+      "<a2>",
+      "<a3>",
+      "<a4>"
+     ]
+    },
+    {
+     "keyword": "构建",
+     "hits": [
+      "<a0>"
+     ],
+     "hits_with_name": []
+    },
+    {
+     "keyword": "问答",
+     "hits": [
+      "<a1>"
+     ],
+     "hits_with_name": []
+    },
+    {
+     "keyword": "规划",
+     "hits": [
+      "<a2>"
+     ],
+     "hits_with_name": []
+    },
+    {
+     "keyword": "build",
+     "hits": [],
+     "hits_with_name": [
+      "<a0>"
+     ]
+    },
+    {
+     "keyword": "BUILD",
+     "hits": [],
+     "hits_with_name": [
+      "<a0>"
+     ]
+    },
+    {
+     "keyword": "  Build  ",
+     "hits": [],
+     "hits_with_name": [
+      "<a0>"
+     ]
+    },
+    {
+     "keyword": "plan",
+     "hits": [
+      "<a2>"
+     ],
+     "hits_with_name": [
+      "<a2>"
+     ]
+    },
+    {
+     "keyword": "搬运工",
+     "hits": [
+      "<a4>"
+     ],
+     "hits_with_name": [
+      "<a4>"
+     ]
+    },
+    {
+     "keyword": "搬运",
+     "hits": [
+      "<a4>"
+     ],
+     "hits_with_name": [
+      "<a4>"
+     ]
+    },
+    {
+     "keyword": "补丁",
+     "hits": [
+      "<a3>"
+     ],
+     "hits_with_name": [
+      "<a3>"
+     ]
+    },
+    {
+     "keyword": "审阅",
+     "hits": [
+      "<a3>"
+     ],
+     "hits_with_name": [
+      "<a3>"
+     ]
+    },
+    {
+     "keyword": "grep",
+     "hits": [
+      "<a1>",
+      "<a3>"
+     ],
+     "hits_with_name": [
+      "<a1>",
+      "<a3>"
+     ]
+    },
+    {
+     "keyword": "read_file",
+     "hits": [
+      "<a1>",
+      "<a3>"
+     ],
+     "hits_with_name": [
+      "<a1>",
+      "<a3>"
+     ]
+    },
+    {
+     "keyword": "self_reflect",
+     "hits": [
+      "<a0>"
+     ],
+     "hits_with_name": [
+      "<a0>"
+     ]
+    },
+    {
+     "keyword": "cite_sources",
+     "hits": [
+      "<a1>"
+     ],
+     "hits_with_name": [
+      "<a1>"
+     ]
+    },
+    {
+     "keyword": "step_by_step",
+     "hits": [
+      "<a0>",
+      "<a2>",
+      "<a3>"
+     ],
+     "hits_with_name": [
+      "<a0>",
+      "<a2>",
+      "<a3>"
+     ]
+    },
+    {
+     "keyword": "read-only",
+     "hits": [
+      "<a1>"
+     ],
+     "hits_with_name": [
+      "<a1>"
+     ]
+    },
+    {
+     "keyword": "-",
+     "hits": [
+      "<a0>",
+      "<a1>"
+     ],
+     "hits_with_name": [
+      "<a0>",
+      "<a1>"
+     ]
+    },
+    {
+     "keyword": ".",
+     "hits": [
+      "<a0>",
+      "<a1>",
+      "<a2>"
+     ],
+     "hits_with_name": [
+      "<a0>",
+      "<a1>",
+      "<a2>"
+     ]
+    },
+    {
+     "keyword": "not-a-real-needle",
+     "hits": [],
+     "hits_with_name": []
+    }
+   ]
+  },
+  {
+   "page": "workspaces",
+   "fields": [
+    "name",
+    "root_path"
+   ],
+   "keywords": [
+    "",
+    "   ",
+    "\t\n ",
+    "实验场",
+    "实验室",
+    "lab-python",
+    "ngy-rust-agent",
+    "E:/projects",
+    "e:/projects",
+    "D:/scratch",
+    "scratch",
+    "临时",
+    "-",
+    "/",
+    ".",
+    "not-a-real-needle"
+   ],
+   "rows": [
+    {
+     "workspace_id": "<w0>",
+     "name": "实验室",
+     "root_path": "E:/projects/ngy-rust-agent"
+    },
+    {
+     "workspace_id": "<w1>",
+     "name": "实验场",
+     "root_path": "E:/projects/ngy-lab-python"
+    },
+    {
+     "workspace_id": "<w2>",
+     "name": "临时工地",
+     "root_path": "D:/scratch"
+    }
+   ],
+   "cases": [
+    {
+     "keyword": "",
+     "hits": [
+      "<w0>",
+      "<w1>",
+      "<w2>"
+     ]
+    },
+    {
+     "keyword": "   ",
+     "hits": [
+      "<w0>",
+      "<w1>",
+      "<w2>"
+     ]
+    },
+    {
+     "keyword": "\t\n ",
+     "hits": [
+      "<w0>",
+      "<w1>",
+      "<w2>"
+     ]
+    },
+    {
+     "keyword": "实验场",
+     "hits": [
+      "<w1>"
+     ]
+    },
+    {
+     "keyword": "实验室",
+     "hits": [
+      "<w0>"
+     ]
+    },
+    {
+     "keyword": "lab-python",
+     "hits": [
+      "<w1>"
+     ]
+    },
+    {
+     "keyword": "ngy-rust-agent",
+     "hits": [
+      "<w0>"
+     ]
+    },
+    {
+     "keyword": "E:/projects",
+     "hits": [
+      "<w0>",
+      "<w1>"
+     ]
+    },
+    {
+     "keyword": "e:/projects",
+     "hits": [
+      "<w0>",
+      "<w1>"
+     ]
+    },
+    {
+     "keyword": "D:/scratch",
+     "hits": [
+      "<w2>"
+     ]
+    },
+    {
+     "keyword": "scratch",
+     "hits": [
+      "<w2>"
+     ]
+    },
+    {
+     "keyword": "临时",
+     "hits": [
+      "<w2>"
+     ]
+    },
+    {
+     "keyword": "-",
+     "hits": [
+      "<w0>",
+      "<w1>"
+     ]
+    },
+    {
+     "keyword": "/",
+     "hits": [
+      "<w0>",
+      "<w1>",
+      "<w2>"
+     ]
+    },
+    {
+     "keyword": ".",
+     "hits": []
+    },
+    {
+     "keyword": "not-a-real-needle",
+     "hits": []
+    }
+   ]
+  }
+ ]
+}

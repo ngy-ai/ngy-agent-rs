@@ -594,6 +594,26 @@ fn manager_search_inputs(
     (provider, model, mcp, subscriptions)
 }
 
+/// 智能体页与工作区页的搜索框。
+///
+/// 源里这两页也各有一个 `ManagerSearch`，与三张表用的是同一个组件；占位符同样取自
+/// `zh-CN.json`（`agentSearchPlaceholder` = 「搜索名称、描述、工具或技能」，
+/// `workspaceSearchPlaceholder` = 「搜索名称或根路径」），所以读它的人不必先打开筛选
+/// 逻辑才知道能搜什么。
+fn agent_workspace_search_inputs(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+) -> (Entity<InputState>, Entity<InputState>, [Subscription; 2]) {
+    let agent =
+        cx.new(|cx| InputState::new(window, cx).placeholder("搜索名称、描述、工具或技能"));
+    let workspace = cx.new(|cx| InputState::new(window, cx).placeholder("搜索名称或根路径"));
+    let subscriptions = [
+        cx.subscribe(&agent, |_, _, _: &InputEvent, cx| cx.notify()),
+        cx.subscribe(&workspace, |_, _, _: &InputEvent, cx| cx.notify()),
+    ];
+    (agent, workspace, subscriptions)
+}
+
 /// The config page's three numbers, seeded with the values the loaders answered.
 ///
 /// `default_value` rather than `placeholder`: a placeholder is grey text that looks
@@ -1258,6 +1278,12 @@ struct Shell {
     _provider_search_subscription: Subscription,
     _model_search_subscription: Subscription,
     _mcp_search_subscription: Subscription,
+    /// 智能体页与工作区页的搜索框。源里同样是 `ManagerSearch`，但这两页的桩不在
+    /// fixture 里，而在 `agentDisplayName` 里——见 ADR-045。
+    agent_search: Entity<InputState>,
+    workspace_search: Entity<InputState>,
+    _agent_search_subscription: Subscription,
+    _workspace_search_subscription: Subscription,
     llm_form_inputs: LlmFormInputs,
     agents_scroll: ScrollHandle,
     /// Where the overview was scrolled to. The page is taller than the window
@@ -1518,6 +1544,8 @@ impl Shell {
         let llm_form_inputs = llm_form_inputs(window, cx);
         let (provider_search, model_search, mcp_search, [provider_search_sub, model_search_sub, mcp_search_sub]) =
             manager_search_inputs(window, cx);
+        let (agent_search, workspace_search, [agent_search_sub, workspace_search_sub]) =
+            agent_workspace_search_inputs(window, cx);
         let policy_root = path.parent().map(Path::to_path_buf).unwrap_or_default();
         Self {
             page: Page::Overview,
@@ -1580,6 +1608,10 @@ impl Shell {
             _provider_search_subscription: provider_search_sub,
             _model_search_subscription: model_search_sub,
             _mcp_search_subscription: mcp_search_sub,
+            agent_search,
+            workspace_search,
+            _agent_search_subscription: agent_search_sub,
+            _workspace_search_subscription: workspace_search_sub,
             llm_form_inputs,
             agents_scroll: ScrollHandle::default(),
             overview_scroll: ScrollHandle::default(),
@@ -1725,6 +1757,8 @@ impl Shell {
         let llm_form_inputs = llm_form_inputs(window, cx);
         let (provider_search, model_search, mcp_search, [provider_search_sub, model_search_sub, mcp_search_sub]) =
             manager_search_inputs(window, cx);
+        let (agent_search, workspace_search, [agent_search_sub, workspace_search_sub]) =
+            agent_workspace_search_inputs(window, cx);
         let memory_enabled = true;
         let memory_auto_extract = true;
         Self {
@@ -1825,6 +1859,10 @@ impl Shell {
             _provider_search_subscription: provider_search_sub,
             _model_search_subscription: model_search_sub,
             _mcp_search_subscription: mcp_search_sub,
+            agent_search,
+            workspace_search,
+            _agent_search_subscription: agent_search_sub,
+            _workspace_search_subscription: workspace_search_sub,
             llm_form_inputs,
             agents_scroll: ScrollHandle::default(),
             selected_schedule: None,
@@ -5855,11 +5893,25 @@ impl Shell {
             );
         }
 
+        let keyword = self.agent_search.read(cx).value();
+        // 与源一样：筛选只影响「画哪些行」，计数栏的分子分母都来自同一个列表。
+        let matched: Vec<&Agent> = data
+            .agents
+            .iter()
+            .filter(|agent| agent_matches(&keyword, agent))
+            .collect();
+        let total = data.agents.len();
+
         let mut rows = v_flex();
-        if data.agents.is_empty() {
-            rows = rows.child(empty_note(theme, "没有记录"));
+        // 两种空是两个意思：没有配置，和「筛掉了所有行」。源在这里也分两支
+        // （`agentListEmpty` / `managerSearchNoMatch`），后者若说成「暂无」，
+        // 会让人去查库而问题在搜索框里。
+        if total == 0 {
+            rows = rows.child(empty_note(theme, "暂无智能体配置"));
+        } else if matched.is_empty() {
+            rows = rows.child(empty_note(theme, "没有匹配结果"));
         }
-        for agent in &data.agents {
+        for agent in &matched {
             let mut name_cell = h_flex()
                 .gap_2()
                 .items_center()
@@ -5979,7 +6031,13 @@ impl Shell {
             .gap_4()
             .overflow_y_scroll()
             .track_scroll(&self.agents_scroll)
-            .child(toolbar);
+            .child(toolbar)
+            .child(manager_search_bar(
+                theme,
+                &self.agent_search,
+                matched.len(),
+                total,
+            ));
         if self.agent_form_open {
             page = page.child(self.agent_form(theme, weak));
         }
@@ -7984,14 +8042,26 @@ impl Shell {
             // (`WorkspaceManager.jsx` → `onOpenTasks`), so this row clicks through
             // instead of only reporting numbers.
             Page::Workspaces => {
-                let mut body = v_flex();
-                if data.workspaces.is_empty() {
-                    body = body.child(empty_note(theme, "没有记录"));
+                // 与智能体页同一条线：搜索只决定画哪些行，计数栏报的是同一个列表。
+                // 空态同样分两支，源的两句文案各归其位。
+                let keyword = self.workspace_search.read(cx).value();
+                let matched: Vec<&Workspace> = data
+                    .workspaces
+                    .iter()
+                    .filter(|workspace| workspace_matches(&keyword, workspace))
+                    .collect();
+                let total = data.workspaces.len();
+
+                let mut rows = v_flex();
+                if total == 0 {
+                    rows = rows.child(empty_note(theme, "暂无工作空间配置"));
+                } else if matched.is_empty() {
+                    rows = rows.child(empty_note(theme, "没有匹配结果"));
                 }
-                for workspace in &data.workspaces {
+                for workspace in &matched {
                     let workspace_id = workspace.workspace_id.clone();
                     let target = weak.clone();
-                    body = body.child(
+                    rows = rows.child(
                         table_row(
                             theme,
                             vec![
@@ -8011,9 +8081,19 @@ impl Shell {
                         }),
                     );
                 }
-                table_frame(theme)
-                    .child(table_header(theme, &["名称", "根目录", "会话数"]))
-                    .child(body)
+                v_flex()
+                    .gap_4()
+                    .child(manager_search_bar(
+                        theme,
+                        &self.workspace_search,
+                        matched.len(),
+                        total,
+                    ))
+                    .child(
+                        table_frame(theme)
+                            .child(table_header(theme, &["名称", "根目录", "会话数"]))
+                            .child(rows),
+                    )
                     .into_any_element()
             }
             // The dispatcher sends only these four pages here, so anything else is a
@@ -9509,6 +9589,64 @@ fn mcp_matches(keyword: &str, server: &McpServer) -> bool {
     keyword_matches(keyword, &mcp_fields(server))
 }
 
+/// 智能体页与工作区页的字段表，与上面三张同一个形状：参数列表就是过滤器。
+///
+/// 唯一的例外是智能体页的第一条。源写的不是 `agent.name`，而是
+/// `agentDisplayName(agent, translate)`：内置的三行（`build` / `ask` / `plan`）在源里
+/// 显示并搜索的是译名（构建 / 问答 / 规划），英文 `name` 反而搜不到——搜 `build`
+/// 在源里一行都不中。本端 ADR-017 已定名称列显示 `agent.name`，搜索跟着显示走：
+/// 搜得到的必是看得见的。夹具里 `display_name` 这个标签就是这一处，ADR-045 记下
+/// 这笔交易，两边的偏差各有用例钉住。
+///
+/// 后两条也照抄源的写法：`(agent.tool_names || []).join(" ")` 与
+/// `(agent.skill_names || []).join(" ")` 是拼成一个字符串再匹配，不是逐个匹配；
+/// `NULL`（全部工具）join 出空串，与源的 `?? []` 一致。
+const AGENT_SEARCH_FIELDS: [&str; 4] = ["name", "description", "tool_names", "skill_names"];
+const WORKSPACE_SEARCH_FIELDS: [&str; 2] = ["name", "root_path"];
+
+fn agent_fields(agent: &Agent) -> Vec<(&'static str, String)> {
+    AGENT_SEARCH_FIELDS
+        .iter()
+        .map(|field| match *field {
+            "name" => (*field, agent.name.clone()),
+            "description" => (*field, agent.description.clone()),
+            "tool_names" => (
+                *field,
+                agent
+                    .tool_names
+                    .as_ref()
+                    .map(|names| names.join(" "))
+                    .unwrap_or_default(),
+            ),
+            _ => (*field, agent.skill_names.join(" ")),
+        })
+        .collect()
+}
+
+fn workspace_fields(workspace: &Workspace) -> Vec<(&'static str, String)> {
+    WORKSPACE_SEARCH_FIELDS
+        .iter()
+        .map(|field| match *field {
+            "name" => (*field, workspace.name.clone()),
+            _ => (*field, workspace.root_path.clone()),
+        })
+        .collect()
+}
+
+/// 一张表的字段值，按表的顺序。测试也用它：去掉一列重算，就能证明那一列真的在
+/// 起作用，而不是被别的列顺带命中。
+fn field_values<'a>(fields: &'a [(&'static str, String)]) -> Vec<&'a str> {
+    fields.iter().map(|(_, value)| value.as_str()).collect()
+}
+
+fn agent_matches(keyword: &str, agent: &Agent) -> bool {
+    keyword_matches(keyword, &field_values(&agent_fields(agent)))
+}
+
+fn workspace_matches(keyword: &str, workspace: &Workspace) -> bool {
+    keyword_matches(keyword, &field_values(&workspace_fields(workspace)))
+}
+
 /// `PermissionRulesManager.jsx` is the only admin panel in the source that pages. The
 /// constant is written there and nowhere else, so it is written once here.
 const PERMISSION_PAGE_SIZE: usize = 10;
@@ -10719,6 +10857,302 @@ mod manager_search {
             checked >= 6,
             "the fixture carries the empty and the blank needle on every page"
         );
+    }
+}
+
+/// 智能体页与工作区页的搜索，比对的是源里那两个 `useMemo` 的返回值。
+///
+/// 夹具由 `dao-rs/fixtures/gen_agent_workspace_search.py` 生成：行来自临时库上的真
+/// 路由，过滤器是 node 求值的真 `.jsx`（`agentDisplayName` 从 `shared.jsx` 抽出，
+/// `translate` 读真的 `zh-CN.json`）。所以这里断的不是「看起来像」，是同一句话在两
+/// 边命中了同一批行。
+#[cfg(test)]
+mod agent_workspace_search {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn fixture() -> serde_json::Value {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("dao-rs")
+            .join("fixtures")
+            .join("agent_workspace_search.json");
+        let text =
+            std::fs::read_to_string(path).expect("dao-rs/fixtures/agent_workspace_search.json");
+        serde_json::from_str(&text).expect("fixture is JSON")
+    }
+
+    fn text(value: &serde_json::Value, field: &str) -> String {
+        value[field].as_str().unwrap_or_default().to_string()
+    }
+
+    fn strings(value: &serde_json::Value) -> Vec<String> {
+        value
+            .as_array()
+            .expect("an array")
+            .iter()
+            .map(|item| item.as_str().unwrap_or("").to_string())
+            .collect()
+    }
+
+    /// `NULL` is "every registered tool", and the source joins it to nothing — the
+    /// same empty string this row gets, which is why `null` is kept rather than
+    /// flattened to `[]`.
+    fn agent_from(value: &serde_json::Value) -> Agent {
+        Agent {
+            agent_id: text(value, "agent_id"),
+            name: text(value, "name"),
+            icon: String::new(),
+            description: text(value, "description"),
+            system_prompt: String::new(),
+            tool_names: if value["tool_names"].is_null() {
+                None
+            } else {
+                Some(strings(&value["tool_names"]))
+            },
+            skill_names: strings(&value["skill_names"]),
+            mcp_servers: Vec::new(),
+            is_builtin: value["is_builtin"].as_bool().unwrap_or(false),
+            created_at: String::new(),
+            updated_at: String::new(),
+        }
+    }
+
+    fn workspace_from(value: &serde_json::Value) -> Workspace {
+        Workspace {
+            workspace_id: text(value, "workspace_id"),
+            name: text(value, "name"),
+            root_path: text(value, "root_path"),
+            created_at: String::new(),
+            updated_at: String::new(),
+            session_count: 0,
+        }
+    }
+
+    fn hits_of(
+        keyword: &str,
+        agents: &[Agent],
+        workspaces: &[Workspace],
+        page: &str,
+    ) -> Vec<String> {
+        match page {
+            "agents" => agents
+                .iter()
+                .filter(|agent| agent_matches(keyword, agent))
+                .map(|agent| agent.agent_id.clone())
+                .collect(),
+            _ => workspaces
+                .iter()
+                .filter(|workspace| workspace_matches(keyword, workspace))
+                .map(|workspace| workspace.workspace_id.clone())
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn filters_match_the_javascript() {
+        let fixture = fixture();
+        let mut checked_fields = 0;
+        let mut checked_cases = 0;
+
+        for page in fixture["pages"].as_array().expect("pages") {
+            let name = page["page"].as_str().expect("page");
+            let rows = page["rows"].as_array().expect("rows");
+            let (agents, workspaces): (Vec<Agent>, Vec<Workspace>) = if name == "agents" {
+                (rows.iter().map(agent_from).collect(), Vec::new())
+            } else {
+                (Vec::new(), rows.iter().map(workspace_from).collect())
+            };
+
+            let expected: &[&str] = match name {
+                "agents" => &AGENT_SEARCH_FIELDS,
+                "workspaces" => &WORKSPACE_SEARCH_FIELDS,
+                other => panic!("unknown page {other}"),
+            };
+            let recorded = strings(&page["fields"]);
+            // 源的第一条参数是 `agentDisplayName(agent, translate)`，夹具按它的角色记
+            // 成 `display_name`；本端读的是 `name`（ADR-017 的列口径，ADR-045 记下）。
+            if name == "agents" {
+                assert_eq!(
+                    recorded.first().map(String::as_str),
+                    Some("display_name"),
+                    "源的第一条不是列，是函数——这一处差异不能被抹平"
+                );
+            }
+            let mapped: Vec<&str> = recorded
+                .iter()
+                .map(|field| {
+                    if name == "agents" && field == "display_name" {
+                        "name"
+                    } else {
+                        field.as_str()
+                    }
+                })
+                .collect();
+            assert_eq!(expected, mapped.as_slice(), "{name}: 参数表");
+            checked_fields += expected.len();
+
+            let keywords = strings(&page["keywords"]);
+            assert_eq!(
+                page["cases"].as_array().expect("cases").len(),
+                keywords.len(),
+                "{name}: 每个关键词一例"
+            );
+            for case in page["cases"].as_array().expect("cases") {
+                let keyword = case["keyword"].as_str().expect("keyword");
+                // 智能体页读的是 `hits_with_name`：源的第一条参数换成 `agent.name`
+                // 之后的结果，也就是本端声明的那一处口径。源自己的答案在 `hits` 里，
+                // 由 `the_translated_name_is_exactly_where_the_two_sides_part` 比对，
+                // 免得「已声明的差异」被当成「可以有一堆差异」。
+                let expected_hits = match case.get("hits_with_name") {
+                    Some(value) => strings(value),
+                    None => strings(&case["hits"]),
+                };
+                let hits = hits_of(keyword, &agents, &workspaces, name);
+                assert_eq!(hits, expected_hits, "{name} {keyword:?}");
+                checked_cases += 1;
+            }
+        }
+
+        assert_eq!(
+            checked_fields,
+            AGENT_SEARCH_FIELDS.len() + WORKSPACE_SEARCH_FIELDS.len()
+        );
+        assert!(checked_cases >= 35, "两页的关键词都跑过了：{checked_cases}");
+    }
+
+    /// 空针（含只有空白的）在两页都保留全部行——清空输入框与没有搜索是同一件事。
+    #[test]
+    fn a_blank_needle_keeps_every_row() {
+        let fixture = fixture();
+        let mut checked = 0;
+        for page in fixture["pages"].as_array().expect("pages") {
+            let rows = page["rows"].as_array().expect("rows");
+            for case in page["cases"].as_array().expect("cases") {
+                let keyword = case["keyword"].as_str().expect("keyword");
+                if !keyword.trim().is_empty() {
+                    continue;
+                }
+                assert_eq!(strings(&case["hits"]).len(), rows.len(), "{keyword:?}");
+                checked += 1;
+            }
+        }
+        assert!(checked >= 6, "两页各带三种空针：{checked}");
+    }
+
+    /// 每一列都真的在起作用：去掉它，至少有一个关键词的答案会变。
+    ///
+    /// 这条比「字段表一致」强——字段表可以照抄，而一个从不影响结果的列（比如恒为
+    /// 空串）在两边都一样没用。断言的对象是本端的行为，不借夹具的期望。
+    #[test]
+    fn every_column_changes_an_answer() {
+        let fixture = fixture();
+        for page in fixture["pages"].as_array().expect("pages") {
+            let name = page["page"].as_str().expect("page");
+            let rows = page["rows"].as_array().expect("rows");
+            let (agents, workspaces): (Vec<Agent>, Vec<Workspace>) = if name == "agents" {
+                (rows.iter().map(agent_from).collect(), Vec::new())
+            } else {
+                (Vec::new(), rows.iter().map(workspace_from).collect())
+            };
+            let fields: &[&str] = match name {
+                "agents" => &AGENT_SEARCH_FIELDS,
+                _ => &WORKSPACE_SEARCH_FIELDS,
+            };
+
+            for field in fields {
+                let changed = page["cases"].as_array().expect("cases").iter().any(|case| {
+                    let keyword = case["keyword"].as_str().expect("keyword");
+                    let all = hits_of(keyword, &agents, &workspaces, name);
+                    let without: Vec<String> = match name {
+                        "agents" => agents
+                            .iter()
+                            .filter(|agent| {
+                                let kept: Vec<(&'static str, String)> = agent_fields(agent)
+                                    .into_iter()
+                                    .filter(|(label, _)| label != field)
+                                    .collect();
+                                keyword_matches(keyword, &field_values(&kept))
+                            })
+                            .map(|agent| agent.agent_id.clone())
+                            .collect(),
+                        _ => workspaces
+                            .iter()
+                            .filter(|workspace| {
+                                let kept: Vec<(&'static str, String)> = workspace_fields(workspace)
+                                    .into_iter()
+                                    .filter(|(label, _)| label != field)
+                                    .collect();
+                                keyword_matches(keyword, &field_values(&kept))
+                            })
+                            .map(|workspace| workspace.workspace_id.clone())
+                            .collect(),
+                    };
+                    all != without
+                });
+                assert!(changed, "{name}: 去掉 {field} 后没有任何一词的答案改变");
+            }
+        }
+    }
+
+    /// 译名是两边唯一的实质差异，钉在这里，免得哪天被「修好」。
+    ///
+    /// 源：`build` 命中 0 行，`构建` 命中内置 build 那一行——因为第一条参数是
+    /// `agentDisplayName`，英文 `name` 根本不参与匹配。本端：`build` 命中，`构建`
+    /// 不命中——因为名称列显示的就是 `agent.name`。两边各自自洽：搜得到的必是看得
+    /// 见的。要改的只有一件事，改之前先看 ADR-017。
+    #[test]
+    fn the_translated_name_is_exactly_where_the_two_sides_part() {
+        let fixture = fixture();
+        let page = fixture["pages"]
+            .as_array()
+            .expect("pages")
+            .iter()
+            .find(|page| page["page"] == "agents")
+            .expect("the agents page");
+        let agents: Vec<Agent> = page["rows"]
+            .as_array()
+            .expect("rows")
+            .iter()
+            .map(agent_from)
+            .collect();
+        let builtin = agents
+            .iter()
+            .find(|agent| agent.is_builtin && agent.agent_id == "<a0>")
+            .expect("the first built-in row is build");
+
+        let expected = |keyword: &str| {
+            page["cases"]
+                .as_array()
+                .expect("cases")
+                .iter()
+                .find(|case| case["keyword"] == keyword)
+                .map(|case| strings(&case["hits"]))
+                .expect("the fixture carries both needles")
+        };
+        let with_name = |keyword: &str| {
+            page["cases"]
+                .as_array()
+                .expect("cases")
+                .iter()
+                .find(|case| case["keyword"] == keyword)
+                .map(|case| strings(&case["hits_with_name"]))
+                .expect("both cases carry the second run")
+        };
+
+        assert_eq!(expected("build"), Vec::<String>::new(), "源搜不到英文名");
+        assert_eq!(expected("构建"), vec!["<a0>".to_string()], "源搜的是译名");
+        assert_eq!(
+            with_name("build"),
+            vec!["<a0>".to_string()],
+            "换回 name 就搜得到"
+        );
+        assert_eq!(
+            with_name("构建"),
+            Vec::<String>::new(),
+            "换回 name 就不认译名"
+        );
+        assert!(agent_matches("build", builtin), "本端搜的是 name");
+        assert!(!agent_matches("构建", builtin), "本端不认译名");
     }
 }
 
