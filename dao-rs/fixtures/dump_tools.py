@@ -11,6 +11,10 @@ Both descriptions are recorded: the English source (`tool.description`) and the
 searches and shows either, so a dump with only one of them cannot answer what a
 keyword finds.
 
+The parameter schema is recorded whole, for the same reason: the blacklist form
+offers the argument names a tool declares (`DenyListManager.jsx`), and a name that
+the schema does not declare is a rule that never matches.
+
 Run from the repository root:
 
     ./.venv/Scripts/python.exe rust/dao-rs/fixtures/dump_tools.py
@@ -65,6 +69,11 @@ def described_row(item: dict, agents: list) -> dict[str, object]:
         "has_preview": item["has_preview"],
         "source": item["source"],
         "parameter_count": len(properties),
+        # The whole schema the registry hands the route, not the slice a page reads:
+        # today only `properties`' names are consumed (the blacklist form's argument
+        # picker, ADR-047), but a dump is meant to answer what the route answered —
+        # and the tool detail view is the next reader, not this script's business.
+        "parameters": item.get("parameters") or {},
         # `_agent_uses` from `routes/tool_api.py`: `None` means every registered
         # tool, an explicit list means exactly that list (so `[]` means no tools).
         "agent_ids": [

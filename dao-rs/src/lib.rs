@@ -333,6 +333,18 @@ mod overview_fixture {
         serde_json::from_str(&text).expect("fixture is JSON")
     }
 
+    /// `Object.keys(properties)` as node spells it. `serde_json`'s objects are sorted,
+    /// so the order a schema declares its parameters in cannot be read back from
+    /// `tools.json` — only from the script that ran the source expression.
+    fn parameter_fixture() -> serde_json::Value {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("fixtures")
+            .join("tool_parameters.json");
+        let text =
+            std::fs::read_to_string(&path).expect("fixtures/tool_parameters.json is readable");
+        serde_json::from_str(&text).expect("fixture is JSON")
+    }
+
     /// `None` when this checkout has no data file, so the suite still runs where the
     /// database is absent. The dump script is what produces both.
     fn store() -> Option<Store> {
@@ -420,6 +432,17 @@ mod overview_fixture {
         let expected = tool_fixture();
         let expected_tools = expected["tools"].as_array().expect("tools is an array");
         assert_eq!(expected_tools.len(), TOOLS.len(), "tool count");
+        let parameters = parameter_fixture();
+        let declared = |name: &str| {
+            parameters["tools"]
+                .as_array()
+                .expect("tools")
+                .iter()
+                .find(|tool| tool["name"] == name)
+                .map(|tool| tool["parameter_names"].clone())
+                .unwrap_or_else(|| panic!("{name} is in tool_parameters.json"))
+        };
+        let mut parameter_total = 0;
         for (index, expected) in expected_tools.iter().enumerate() {
             let actual = &TOOLS[index];
             let name = expected["name"].as_str().expect("name");
@@ -461,11 +484,17 @@ mod overview_fixture {
                 "{name} source"
             );
             assert_eq!(
-                actual.parameter_count,
+                actual.parameter_count(),
                 expected["parameter_count"].as_u64().expect("parameter_count") as usize,
                 "{name} parameter_count"
             );
+            // Every parameter name, in the order the schema declares them: the
+            // blacklist form's picker offers exactly this list (ADR-047), so a name
+            // lost or reordered here is a rule the form cannot write.
+            assert_eq!(to_json(actual.parameters), declared(name), "{name} parameters");
+            parameter_total += actual.parameters.len();
         }
+        assert_eq!(parameter_total, 115, "the registry's total parameter count");
     }
 
     /// Who may call a tool is a join, not a column: `tool_names == None` means

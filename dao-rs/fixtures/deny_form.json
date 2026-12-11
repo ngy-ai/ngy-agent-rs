@@ -1,0 +1,6165 @@
+{
+ "_source": "web-admin/src/components/admin/DenyListManager.jsx (toolNames/exactChoices/pickTool/selectedTool/parameterNames, chooseTool, fieldChoices) evaluated by node against fixtures/tools.json",
+ "match_fixed": "fixed",
+ "ghost_field": "ghost_argument",
+ "tool_names": [
+  "todo_write",
+  "memory_search",
+  "memory_save",
+  "task_create",
+  "task_update",
+  "task_list",
+  "task_get",
+  "task_claim",
+  "task_complete",
+  "subagent",
+  "workflow",
+  "team_spawn",
+  "team_send",
+  "team_status",
+  "team_shutdown",
+  "code_interpreter",
+  "glob",
+  "grep",
+  "web_search",
+  "web_fetch",
+  "web_browser",
+  "vault_http",
+  "read_file",
+  "edit_file",
+  "write_file",
+  "delete_file",
+  "exec_command",
+  "write_stdin",
+  "computer_observe",
+  "computer_control",
+  "ask_user_question",
+  "skill_create"
+ ],
+ "parameter_cases": [
+  {
+   "tool": "todo_write",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "todos"
+   ]
+  },
+  {
+   "tool": "todo_write",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "todos"
+   ]
+  },
+  {
+   "tool": "memory_search",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "query",
+    "limit"
+   ]
+  },
+  {
+   "tool": "memory_search",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "query",
+    "limit"
+   ]
+  },
+  {
+   "tool": "memory_save",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "name",
+    "type",
+    "description",
+    "body",
+    "scope"
+   ]
+  },
+  {
+   "tool": "memory_save",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "name",
+    "type",
+    "description",
+    "body",
+    "scope"
+   ]
+  },
+  {
+   "tool": "task_create",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "subject",
+    "description"
+   ]
+  },
+  {
+   "tool": "task_create",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "subject",
+    "description"
+   ]
+  },
+  {
+   "tool": "task_update",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "task_id",
+    "add_blocked_by"
+   ]
+  },
+  {
+   "tool": "task_update",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "task_id",
+    "add_blocked_by"
+   ]
+  },
+  {
+   "tool": "task_list",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": []
+  },
+  {
+   "tool": "task_list",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": []
+  },
+  {
+   "tool": "task_get",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "task_id"
+   ]
+  },
+  {
+   "tool": "task_get",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "task_id"
+   ]
+  },
+  {
+   "tool": "task_claim",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "task_id"
+   ]
+  },
+  {
+   "tool": "task_claim",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "task_id"
+   ]
+  },
+  {
+   "tool": "task_complete",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "task_id"
+   ]
+  },
+  {
+   "tool": "task_complete",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "task_id"
+   ]
+  },
+  {
+   "tool": "subagent",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "prompt"
+   ]
+  },
+  {
+   "tool": "subagent",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "prompt"
+   ]
+  },
+  {
+   "tool": "workflow",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "name",
+    "args",
+    "resume_from_run_id"
+   ]
+  },
+  {
+   "tool": "workflow",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "name",
+    "args",
+    "resume_from_run_id"
+   ]
+  },
+  {
+   "tool": "team_spawn",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "name",
+    "role",
+    "prompt",
+    "task_id"
+   ]
+  },
+  {
+   "tool": "team_spawn",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "name",
+    "role",
+    "prompt",
+    "task_id"
+   ]
+  },
+  {
+   "tool": "team_send",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "to",
+    "content"
+   ]
+  },
+  {
+   "tool": "team_send",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "to",
+    "content"
+   ]
+  },
+  {
+   "tool": "team_status",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "wait_seconds"
+   ]
+  },
+  {
+   "tool": "team_status",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "wait_seconds"
+   ]
+  },
+  {
+   "tool": "team_shutdown",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "name"
+   ]
+  },
+  {
+   "tool": "team_shutdown",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "name"
+   ]
+  },
+  {
+   "tool": "code_interpreter",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "code"
+   ]
+  },
+  {
+   "tool": "code_interpreter",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "code"
+   ]
+  },
+  {
+   "tool": "glob",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "pattern",
+    "path"
+   ]
+  },
+  {
+   "tool": "glob",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "pattern",
+    "path"
+   ]
+  },
+  {
+   "tool": "grep",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "pattern",
+    "path",
+    "glob",
+    "type",
+    "output_mode",
+    "case_insensitive",
+    "multiline",
+    "line_numbers",
+    "context",
+    "before_context",
+    "after_context",
+    "head_limit",
+    "offset"
+   ]
+  },
+  {
+   "tool": "grep",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "pattern",
+    "path",
+    "glob",
+    "type",
+    "output_mode",
+    "case_insensitive",
+    "multiline",
+    "line_numbers",
+    "context",
+    "before_context",
+    "after_context",
+    "head_limit",
+    "offset"
+   ]
+  },
+  {
+   "tool": "web_search",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "query",
+    "allowed_domains",
+    "blocked_domains",
+    "num_results",
+    "search_type",
+    "context_max_characters"
+   ]
+  },
+  {
+   "tool": "web_search",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "query",
+    "allowed_domains",
+    "blocked_domains",
+    "num_results",
+    "search_type",
+    "context_max_characters"
+   ]
+  },
+  {
+   "tool": "web_fetch",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "url"
+   ]
+  },
+  {
+   "tool": "web_fetch",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "url"
+   ]
+  },
+  {
+   "tool": "web_browser",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "url",
+    "action"
+   ]
+  },
+  {
+   "tool": "web_browser",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "url",
+    "action"
+   ]
+  },
+  {
+   "tool": "vault_http",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "url",
+    "vault_auth_key",
+    "reason",
+    "method",
+    "auth_scheme",
+    "auth_header_name",
+    "body",
+    "body_content_type"
+   ]
+  },
+  {
+   "tool": "vault_http",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "url",
+    "vault_auth_key",
+    "reason",
+    "method",
+    "auth_scheme",
+    "auth_header_name",
+    "body",
+    "body_content_type"
+   ]
+  },
+  {
+   "tool": "read_file",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "file_path",
+    "offset",
+    "limit",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "read_file",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "file_path",
+    "offset",
+    "limit",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "edit_file",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "file_path",
+    "old_string",
+    "new_string",
+    "replace_all",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "edit_file",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "file_path",
+    "old_string",
+    "new_string",
+    "replace_all",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "write_file",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "file_path",
+    "content",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "write_file",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "file_path",
+    "content",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "delete_file",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "file_path"
+   ]
+  },
+  {
+   "tool": "delete_file",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "file_path"
+   ]
+  },
+  {
+   "tool": "exec_command",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "command",
+    "timeout",
+    "description",
+    "run_in_background",
+    "tty",
+    "dangerouslyDisableSandbox"
+   ]
+  },
+  {
+   "tool": "exec_command",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "command",
+    "timeout",
+    "description",
+    "run_in_background",
+    "tty",
+    "dangerouslyDisableSandbox"
+   ]
+  },
+  {
+   "tool": "write_stdin",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "session_id",
+    "chars",
+    "yield_time_ms",
+    "max_output_tokens"
+   ]
+  },
+  {
+   "tool": "write_stdin",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "session_id",
+    "chars",
+    "yield_time_ms",
+    "max_output_tokens"
+   ]
+  },
+  {
+   "tool": "computer_observe",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "action",
+    "pid",
+    "window_id",
+    "screenshot"
+   ]
+  },
+  {
+   "tool": "computer_observe",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "action",
+    "pid",
+    "window_id",
+    "screenshot"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "ask_user_question",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "questions"
+   ]
+  },
+  {
+   "tool": "ask_user_question",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "questions"
+   ]
+  },
+  {
+   "tool": "skill_create",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "name",
+    "files"
+   ]
+  },
+  {
+   "tool": "skill_create",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": [
+    "name",
+    "files"
+   ]
+  },
+  {
+   "tool": "",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": []
+  },
+  {
+   "tool": "",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": []
+  },
+  {
+   "tool": "web_",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "web_",
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": []
+  },
+  {
+   "tool": "web_",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "web_",
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": []
+  },
+  {
+   "tool": "computer_",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "computer_",
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": []
+  },
+  {
+   "tool": "computer_",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "computer_",
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": []
+  },
+  {
+   "tool": "exec_command_",
+   "tool_match": "fixed",
+   "pick_tool": true,
+   "tool_choices": [
+    "exec_command_",
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": []
+  },
+  {
+   "tool": "exec_command_",
+   "tool_match": "regex",
+   "pick_tool": false,
+   "tool_choices": [
+    "exec_command_",
+    "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
+    "subagent",
+    "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
+    "code_interpreter",
+    "glob",
+    "grep",
+    "web_search",
+    "web_fetch",
+    "web_browser",
+    "vault_http",
+    "read_file",
+    "edit_file",
+    "write_file",
+    "delete_file",
+    "exec_command",
+    "write_stdin",
+    "computer_observe",
+    "computer_control",
+    "ask_user_question",
+    "skill_create"
+   ],
+   "parameter_names": []
+  }
+ ],
+ "field_cases": [
+  {
+   "tool": "todo_write",
+   "field": "todos",
+   "field_choices": [
+    "todos"
+   ]
+  },
+  {
+   "tool": "todo_write",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "todos"
+   ]
+  },
+  {
+   "tool": "todo_write",
+   "field": "",
+   "field_choices": [
+    "todos"
+   ]
+  },
+  {
+   "tool": "memory_search",
+   "field": "query",
+   "field_choices": [
+    "query",
+    "limit"
+   ]
+  },
+  {
+   "tool": "memory_search",
+   "field": "limit",
+   "field_choices": [
+    "query",
+    "limit"
+   ]
+  },
+  {
+   "tool": "memory_search",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "query",
+    "limit"
+   ]
+  },
+  {
+   "tool": "memory_search",
+   "field": "",
+   "field_choices": [
+    "query",
+    "limit"
+   ]
+  },
+  {
+   "tool": "memory_save",
+   "field": "name",
+   "field_choices": [
+    "name",
+    "type",
+    "description",
+    "body",
+    "scope"
+   ]
+  },
+  {
+   "tool": "memory_save",
+   "field": "type",
+   "field_choices": [
+    "name",
+    "type",
+    "description",
+    "body",
+    "scope"
+   ]
+  },
+  {
+   "tool": "memory_save",
+   "field": "description",
+   "field_choices": [
+    "name",
+    "type",
+    "description",
+    "body",
+    "scope"
+   ]
+  },
+  {
+   "tool": "memory_save",
+   "field": "body",
+   "field_choices": [
+    "name",
+    "type",
+    "description",
+    "body",
+    "scope"
+   ]
+  },
+  {
+   "tool": "memory_save",
+   "field": "scope",
+   "field_choices": [
+    "name",
+    "type",
+    "description",
+    "body",
+    "scope"
+   ]
+  },
+  {
+   "tool": "memory_save",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "name",
+    "type",
+    "description",
+    "body",
+    "scope"
+   ]
+  },
+  {
+   "tool": "memory_save",
+   "field": "",
+   "field_choices": [
+    "name",
+    "type",
+    "description",
+    "body",
+    "scope"
+   ]
+  },
+  {
+   "tool": "task_create",
+   "field": "subject",
+   "field_choices": [
+    "subject",
+    "description"
+   ]
+  },
+  {
+   "tool": "task_create",
+   "field": "description",
+   "field_choices": [
+    "subject",
+    "description"
+   ]
+  },
+  {
+   "tool": "task_create",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "subject",
+    "description"
+   ]
+  },
+  {
+   "tool": "task_create",
+   "field": "",
+   "field_choices": [
+    "subject",
+    "description"
+   ]
+  },
+  {
+   "tool": "task_update",
+   "field": "task_id",
+   "field_choices": [
+    "task_id",
+    "add_blocked_by"
+   ]
+  },
+  {
+   "tool": "task_update",
+   "field": "add_blocked_by",
+   "field_choices": [
+    "task_id",
+    "add_blocked_by"
+   ]
+  },
+  {
+   "tool": "task_update",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "task_id",
+    "add_blocked_by"
+   ]
+  },
+  {
+   "tool": "task_update",
+   "field": "",
+   "field_choices": [
+    "task_id",
+    "add_blocked_by"
+   ]
+  },
+  {
+   "tool": "task_get",
+   "field": "task_id",
+   "field_choices": [
+    "task_id"
+   ]
+  },
+  {
+   "tool": "task_get",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "task_id"
+   ]
+  },
+  {
+   "tool": "task_get",
+   "field": "",
+   "field_choices": [
+    "task_id"
+   ]
+  },
+  {
+   "tool": "task_claim",
+   "field": "task_id",
+   "field_choices": [
+    "task_id"
+   ]
+  },
+  {
+   "tool": "task_claim",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "task_id"
+   ]
+  },
+  {
+   "tool": "task_claim",
+   "field": "",
+   "field_choices": [
+    "task_id"
+   ]
+  },
+  {
+   "tool": "task_complete",
+   "field": "task_id",
+   "field_choices": [
+    "task_id"
+   ]
+  },
+  {
+   "tool": "task_complete",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "task_id"
+   ]
+  },
+  {
+   "tool": "task_complete",
+   "field": "",
+   "field_choices": [
+    "task_id"
+   ]
+  },
+  {
+   "tool": "subagent",
+   "field": "prompt",
+   "field_choices": [
+    "prompt"
+   ]
+  },
+  {
+   "tool": "subagent",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "prompt"
+   ]
+  },
+  {
+   "tool": "subagent",
+   "field": "",
+   "field_choices": [
+    "prompt"
+   ]
+  },
+  {
+   "tool": "workflow",
+   "field": "name",
+   "field_choices": [
+    "name",
+    "args",
+    "resume_from_run_id"
+   ]
+  },
+  {
+   "tool": "workflow",
+   "field": "args",
+   "field_choices": [
+    "name",
+    "args",
+    "resume_from_run_id"
+   ]
+  },
+  {
+   "tool": "workflow",
+   "field": "resume_from_run_id",
+   "field_choices": [
+    "name",
+    "args",
+    "resume_from_run_id"
+   ]
+  },
+  {
+   "tool": "workflow",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "name",
+    "args",
+    "resume_from_run_id"
+   ]
+  },
+  {
+   "tool": "workflow",
+   "field": "",
+   "field_choices": [
+    "name",
+    "args",
+    "resume_from_run_id"
+   ]
+  },
+  {
+   "tool": "team_spawn",
+   "field": "name",
+   "field_choices": [
+    "name",
+    "role",
+    "prompt",
+    "task_id"
+   ]
+  },
+  {
+   "tool": "team_spawn",
+   "field": "role",
+   "field_choices": [
+    "name",
+    "role",
+    "prompt",
+    "task_id"
+   ]
+  },
+  {
+   "tool": "team_spawn",
+   "field": "prompt",
+   "field_choices": [
+    "name",
+    "role",
+    "prompt",
+    "task_id"
+   ]
+  },
+  {
+   "tool": "team_spawn",
+   "field": "task_id",
+   "field_choices": [
+    "name",
+    "role",
+    "prompt",
+    "task_id"
+   ]
+  },
+  {
+   "tool": "team_spawn",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "name",
+    "role",
+    "prompt",
+    "task_id"
+   ]
+  },
+  {
+   "tool": "team_spawn",
+   "field": "",
+   "field_choices": [
+    "name",
+    "role",
+    "prompt",
+    "task_id"
+   ]
+  },
+  {
+   "tool": "team_send",
+   "field": "to",
+   "field_choices": [
+    "to",
+    "content"
+   ]
+  },
+  {
+   "tool": "team_send",
+   "field": "content",
+   "field_choices": [
+    "to",
+    "content"
+   ]
+  },
+  {
+   "tool": "team_send",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "to",
+    "content"
+   ]
+  },
+  {
+   "tool": "team_send",
+   "field": "",
+   "field_choices": [
+    "to",
+    "content"
+   ]
+  },
+  {
+   "tool": "team_status",
+   "field": "wait_seconds",
+   "field_choices": [
+    "wait_seconds"
+   ]
+  },
+  {
+   "tool": "team_status",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "wait_seconds"
+   ]
+  },
+  {
+   "tool": "team_status",
+   "field": "",
+   "field_choices": [
+    "wait_seconds"
+   ]
+  },
+  {
+   "tool": "team_shutdown",
+   "field": "name",
+   "field_choices": [
+    "name"
+   ]
+  },
+  {
+   "tool": "team_shutdown",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "name"
+   ]
+  },
+  {
+   "tool": "team_shutdown",
+   "field": "",
+   "field_choices": [
+    "name"
+   ]
+  },
+  {
+   "tool": "code_interpreter",
+   "field": "code",
+   "field_choices": [
+    "code"
+   ]
+  },
+  {
+   "tool": "code_interpreter",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "code"
+   ]
+  },
+  {
+   "tool": "code_interpreter",
+   "field": "",
+   "field_choices": [
+    "code"
+   ]
+  },
+  {
+   "tool": "glob",
+   "field": "pattern",
+   "field_choices": [
+    "pattern",
+    "path"
+   ]
+  },
+  {
+   "tool": "glob",
+   "field": "path",
+   "field_choices": [
+    "pattern",
+    "path"
+   ]
+  },
+  {
+   "tool": "glob",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "pattern",
+    "path"
+   ]
+  },
+  {
+   "tool": "glob",
+   "field": "",
+   "field_choices": [
+    "pattern",
+    "path"
+   ]
+  },
+  {
+   "tool": "grep",
+   "field": "pattern",
+   "field_choices": [
+    "pattern",
+    "path",
+    "glob",
+    "type",
+    "output_mode",
+    "case_insensitive",
+    "multiline",
+    "line_numbers",
+    "context",
+    "before_context",
+    "after_context",
+    "head_limit",
+    "offset"
+   ]
+  },
+  {
+   "tool": "grep",
+   "field": "path",
+   "field_choices": [
+    "pattern",
+    "path",
+    "glob",
+    "type",
+    "output_mode",
+    "case_insensitive",
+    "multiline",
+    "line_numbers",
+    "context",
+    "before_context",
+    "after_context",
+    "head_limit",
+    "offset"
+   ]
+  },
+  {
+   "tool": "grep",
+   "field": "glob",
+   "field_choices": [
+    "pattern",
+    "path",
+    "glob",
+    "type",
+    "output_mode",
+    "case_insensitive",
+    "multiline",
+    "line_numbers",
+    "context",
+    "before_context",
+    "after_context",
+    "head_limit",
+    "offset"
+   ]
+  },
+  {
+   "tool": "grep",
+   "field": "type",
+   "field_choices": [
+    "pattern",
+    "path",
+    "glob",
+    "type",
+    "output_mode",
+    "case_insensitive",
+    "multiline",
+    "line_numbers",
+    "context",
+    "before_context",
+    "after_context",
+    "head_limit",
+    "offset"
+   ]
+  },
+  {
+   "tool": "grep",
+   "field": "output_mode",
+   "field_choices": [
+    "pattern",
+    "path",
+    "glob",
+    "type",
+    "output_mode",
+    "case_insensitive",
+    "multiline",
+    "line_numbers",
+    "context",
+    "before_context",
+    "after_context",
+    "head_limit",
+    "offset"
+   ]
+  },
+  {
+   "tool": "grep",
+   "field": "case_insensitive",
+   "field_choices": [
+    "pattern",
+    "path",
+    "glob",
+    "type",
+    "output_mode",
+    "case_insensitive",
+    "multiline",
+    "line_numbers",
+    "context",
+    "before_context",
+    "after_context",
+    "head_limit",
+    "offset"
+   ]
+  },
+  {
+   "tool": "grep",
+   "field": "multiline",
+   "field_choices": [
+    "pattern",
+    "path",
+    "glob",
+    "type",
+    "output_mode",
+    "case_insensitive",
+    "multiline",
+    "line_numbers",
+    "context",
+    "before_context",
+    "after_context",
+    "head_limit",
+    "offset"
+   ]
+  },
+  {
+   "tool": "grep",
+   "field": "line_numbers",
+   "field_choices": [
+    "pattern",
+    "path",
+    "glob",
+    "type",
+    "output_mode",
+    "case_insensitive",
+    "multiline",
+    "line_numbers",
+    "context",
+    "before_context",
+    "after_context",
+    "head_limit",
+    "offset"
+   ]
+  },
+  {
+   "tool": "grep",
+   "field": "context",
+   "field_choices": [
+    "pattern",
+    "path",
+    "glob",
+    "type",
+    "output_mode",
+    "case_insensitive",
+    "multiline",
+    "line_numbers",
+    "context",
+    "before_context",
+    "after_context",
+    "head_limit",
+    "offset"
+   ]
+  },
+  {
+   "tool": "grep",
+   "field": "before_context",
+   "field_choices": [
+    "pattern",
+    "path",
+    "glob",
+    "type",
+    "output_mode",
+    "case_insensitive",
+    "multiline",
+    "line_numbers",
+    "context",
+    "before_context",
+    "after_context",
+    "head_limit",
+    "offset"
+   ]
+  },
+  {
+   "tool": "grep",
+   "field": "after_context",
+   "field_choices": [
+    "pattern",
+    "path",
+    "glob",
+    "type",
+    "output_mode",
+    "case_insensitive",
+    "multiline",
+    "line_numbers",
+    "context",
+    "before_context",
+    "after_context",
+    "head_limit",
+    "offset"
+   ]
+  },
+  {
+   "tool": "grep",
+   "field": "head_limit",
+   "field_choices": [
+    "pattern",
+    "path",
+    "glob",
+    "type",
+    "output_mode",
+    "case_insensitive",
+    "multiline",
+    "line_numbers",
+    "context",
+    "before_context",
+    "after_context",
+    "head_limit",
+    "offset"
+   ]
+  },
+  {
+   "tool": "grep",
+   "field": "offset",
+   "field_choices": [
+    "pattern",
+    "path",
+    "glob",
+    "type",
+    "output_mode",
+    "case_insensitive",
+    "multiline",
+    "line_numbers",
+    "context",
+    "before_context",
+    "after_context",
+    "head_limit",
+    "offset"
+   ]
+  },
+  {
+   "tool": "grep",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "pattern",
+    "path",
+    "glob",
+    "type",
+    "output_mode",
+    "case_insensitive",
+    "multiline",
+    "line_numbers",
+    "context",
+    "before_context",
+    "after_context",
+    "head_limit",
+    "offset"
+   ]
+  },
+  {
+   "tool": "grep",
+   "field": "",
+   "field_choices": [
+    "pattern",
+    "path",
+    "glob",
+    "type",
+    "output_mode",
+    "case_insensitive",
+    "multiline",
+    "line_numbers",
+    "context",
+    "before_context",
+    "after_context",
+    "head_limit",
+    "offset"
+   ]
+  },
+  {
+   "tool": "web_search",
+   "field": "query",
+   "field_choices": [
+    "query",
+    "allowed_domains",
+    "blocked_domains",
+    "num_results",
+    "search_type",
+    "context_max_characters"
+   ]
+  },
+  {
+   "tool": "web_search",
+   "field": "allowed_domains",
+   "field_choices": [
+    "query",
+    "allowed_domains",
+    "blocked_domains",
+    "num_results",
+    "search_type",
+    "context_max_characters"
+   ]
+  },
+  {
+   "tool": "web_search",
+   "field": "blocked_domains",
+   "field_choices": [
+    "query",
+    "allowed_domains",
+    "blocked_domains",
+    "num_results",
+    "search_type",
+    "context_max_characters"
+   ]
+  },
+  {
+   "tool": "web_search",
+   "field": "num_results",
+   "field_choices": [
+    "query",
+    "allowed_domains",
+    "blocked_domains",
+    "num_results",
+    "search_type",
+    "context_max_characters"
+   ]
+  },
+  {
+   "tool": "web_search",
+   "field": "search_type",
+   "field_choices": [
+    "query",
+    "allowed_domains",
+    "blocked_domains",
+    "num_results",
+    "search_type",
+    "context_max_characters"
+   ]
+  },
+  {
+   "tool": "web_search",
+   "field": "context_max_characters",
+   "field_choices": [
+    "query",
+    "allowed_domains",
+    "blocked_domains",
+    "num_results",
+    "search_type",
+    "context_max_characters"
+   ]
+  },
+  {
+   "tool": "web_search",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "query",
+    "allowed_domains",
+    "blocked_domains",
+    "num_results",
+    "search_type",
+    "context_max_characters"
+   ]
+  },
+  {
+   "tool": "web_search",
+   "field": "",
+   "field_choices": [
+    "query",
+    "allowed_domains",
+    "blocked_domains",
+    "num_results",
+    "search_type",
+    "context_max_characters"
+   ]
+  },
+  {
+   "tool": "web_fetch",
+   "field": "url",
+   "field_choices": [
+    "url"
+   ]
+  },
+  {
+   "tool": "web_fetch",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "url"
+   ]
+  },
+  {
+   "tool": "web_fetch",
+   "field": "",
+   "field_choices": [
+    "url"
+   ]
+  },
+  {
+   "tool": "web_browser",
+   "field": "url",
+   "field_choices": [
+    "url",
+    "action"
+   ]
+  },
+  {
+   "tool": "web_browser",
+   "field": "action",
+   "field_choices": [
+    "url",
+    "action"
+   ]
+  },
+  {
+   "tool": "web_browser",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "url",
+    "action"
+   ]
+  },
+  {
+   "tool": "web_browser",
+   "field": "",
+   "field_choices": [
+    "url",
+    "action"
+   ]
+  },
+  {
+   "tool": "vault_http",
+   "field": "url",
+   "field_choices": [
+    "url",
+    "vault_auth_key",
+    "reason",
+    "method",
+    "auth_scheme",
+    "auth_header_name",
+    "body",
+    "body_content_type"
+   ]
+  },
+  {
+   "tool": "vault_http",
+   "field": "vault_auth_key",
+   "field_choices": [
+    "url",
+    "vault_auth_key",
+    "reason",
+    "method",
+    "auth_scheme",
+    "auth_header_name",
+    "body",
+    "body_content_type"
+   ]
+  },
+  {
+   "tool": "vault_http",
+   "field": "reason",
+   "field_choices": [
+    "url",
+    "vault_auth_key",
+    "reason",
+    "method",
+    "auth_scheme",
+    "auth_header_name",
+    "body",
+    "body_content_type"
+   ]
+  },
+  {
+   "tool": "vault_http",
+   "field": "method",
+   "field_choices": [
+    "url",
+    "vault_auth_key",
+    "reason",
+    "method",
+    "auth_scheme",
+    "auth_header_name",
+    "body",
+    "body_content_type"
+   ]
+  },
+  {
+   "tool": "vault_http",
+   "field": "auth_scheme",
+   "field_choices": [
+    "url",
+    "vault_auth_key",
+    "reason",
+    "method",
+    "auth_scheme",
+    "auth_header_name",
+    "body",
+    "body_content_type"
+   ]
+  },
+  {
+   "tool": "vault_http",
+   "field": "auth_header_name",
+   "field_choices": [
+    "url",
+    "vault_auth_key",
+    "reason",
+    "method",
+    "auth_scheme",
+    "auth_header_name",
+    "body",
+    "body_content_type"
+   ]
+  },
+  {
+   "tool": "vault_http",
+   "field": "body",
+   "field_choices": [
+    "url",
+    "vault_auth_key",
+    "reason",
+    "method",
+    "auth_scheme",
+    "auth_header_name",
+    "body",
+    "body_content_type"
+   ]
+  },
+  {
+   "tool": "vault_http",
+   "field": "body_content_type",
+   "field_choices": [
+    "url",
+    "vault_auth_key",
+    "reason",
+    "method",
+    "auth_scheme",
+    "auth_header_name",
+    "body",
+    "body_content_type"
+   ]
+  },
+  {
+   "tool": "vault_http",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "url",
+    "vault_auth_key",
+    "reason",
+    "method",
+    "auth_scheme",
+    "auth_header_name",
+    "body",
+    "body_content_type"
+   ]
+  },
+  {
+   "tool": "vault_http",
+   "field": "",
+   "field_choices": [
+    "url",
+    "vault_auth_key",
+    "reason",
+    "method",
+    "auth_scheme",
+    "auth_header_name",
+    "body",
+    "body_content_type"
+   ]
+  },
+  {
+   "tool": "read_file",
+   "field": "file_path",
+   "field_choices": [
+    "file_path",
+    "offset",
+    "limit",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "read_file",
+   "field": "offset",
+   "field_choices": [
+    "file_path",
+    "offset",
+    "limit",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "read_file",
+   "field": "limit",
+   "field_choices": [
+    "file_path",
+    "offset",
+    "limit",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "read_file",
+   "field": "encoding",
+   "field_choices": [
+    "file_path",
+    "offset",
+    "limit",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "read_file",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "file_path",
+    "offset",
+    "limit",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "read_file",
+   "field": "",
+   "field_choices": [
+    "file_path",
+    "offset",
+    "limit",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "edit_file",
+   "field": "file_path",
+   "field_choices": [
+    "file_path",
+    "old_string",
+    "new_string",
+    "replace_all",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "edit_file",
+   "field": "old_string",
+   "field_choices": [
+    "file_path",
+    "old_string",
+    "new_string",
+    "replace_all",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "edit_file",
+   "field": "new_string",
+   "field_choices": [
+    "file_path",
+    "old_string",
+    "new_string",
+    "replace_all",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "edit_file",
+   "field": "replace_all",
+   "field_choices": [
+    "file_path",
+    "old_string",
+    "new_string",
+    "replace_all",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "edit_file",
+   "field": "encoding",
+   "field_choices": [
+    "file_path",
+    "old_string",
+    "new_string",
+    "replace_all",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "edit_file",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "file_path",
+    "old_string",
+    "new_string",
+    "replace_all",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "edit_file",
+   "field": "",
+   "field_choices": [
+    "file_path",
+    "old_string",
+    "new_string",
+    "replace_all",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "write_file",
+   "field": "file_path",
+   "field_choices": [
+    "file_path",
+    "content",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "write_file",
+   "field": "content",
+   "field_choices": [
+    "file_path",
+    "content",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "write_file",
+   "field": "encoding",
+   "field_choices": [
+    "file_path",
+    "content",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "write_file",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "file_path",
+    "content",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "write_file",
+   "field": "",
+   "field_choices": [
+    "file_path",
+    "content",
+    "encoding"
+   ]
+  },
+  {
+   "tool": "delete_file",
+   "field": "file_path",
+   "field_choices": [
+    "file_path"
+   ]
+  },
+  {
+   "tool": "delete_file",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "file_path"
+   ]
+  },
+  {
+   "tool": "delete_file",
+   "field": "",
+   "field_choices": [
+    "file_path"
+   ]
+  },
+  {
+   "tool": "exec_command",
+   "field": "command",
+   "field_choices": [
+    "command",
+    "timeout",
+    "description",
+    "run_in_background",
+    "tty",
+    "dangerouslyDisableSandbox"
+   ]
+  },
+  {
+   "tool": "exec_command",
+   "field": "timeout",
+   "field_choices": [
+    "command",
+    "timeout",
+    "description",
+    "run_in_background",
+    "tty",
+    "dangerouslyDisableSandbox"
+   ]
+  },
+  {
+   "tool": "exec_command",
+   "field": "description",
+   "field_choices": [
+    "command",
+    "timeout",
+    "description",
+    "run_in_background",
+    "tty",
+    "dangerouslyDisableSandbox"
+   ]
+  },
+  {
+   "tool": "exec_command",
+   "field": "run_in_background",
+   "field_choices": [
+    "command",
+    "timeout",
+    "description",
+    "run_in_background",
+    "tty",
+    "dangerouslyDisableSandbox"
+   ]
+  },
+  {
+   "tool": "exec_command",
+   "field": "tty",
+   "field_choices": [
+    "command",
+    "timeout",
+    "description",
+    "run_in_background",
+    "tty",
+    "dangerouslyDisableSandbox"
+   ]
+  },
+  {
+   "tool": "exec_command",
+   "field": "dangerouslyDisableSandbox",
+   "field_choices": [
+    "command",
+    "timeout",
+    "description",
+    "run_in_background",
+    "tty",
+    "dangerouslyDisableSandbox"
+   ]
+  },
+  {
+   "tool": "exec_command",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "command",
+    "timeout",
+    "description",
+    "run_in_background",
+    "tty",
+    "dangerouslyDisableSandbox"
+   ]
+  },
+  {
+   "tool": "exec_command",
+   "field": "",
+   "field_choices": [
+    "command",
+    "timeout",
+    "description",
+    "run_in_background",
+    "tty",
+    "dangerouslyDisableSandbox"
+   ]
+  },
+  {
+   "tool": "write_stdin",
+   "field": "session_id",
+   "field_choices": [
+    "session_id",
+    "chars",
+    "yield_time_ms",
+    "max_output_tokens"
+   ]
+  },
+  {
+   "tool": "write_stdin",
+   "field": "chars",
+   "field_choices": [
+    "session_id",
+    "chars",
+    "yield_time_ms",
+    "max_output_tokens"
+   ]
+  },
+  {
+   "tool": "write_stdin",
+   "field": "yield_time_ms",
+   "field_choices": [
+    "session_id",
+    "chars",
+    "yield_time_ms",
+    "max_output_tokens"
+   ]
+  },
+  {
+   "tool": "write_stdin",
+   "field": "max_output_tokens",
+   "field_choices": [
+    "session_id",
+    "chars",
+    "yield_time_ms",
+    "max_output_tokens"
+   ]
+  },
+  {
+   "tool": "write_stdin",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "session_id",
+    "chars",
+    "yield_time_ms",
+    "max_output_tokens"
+   ]
+  },
+  {
+   "tool": "write_stdin",
+   "field": "",
+   "field_choices": [
+    "session_id",
+    "chars",
+    "yield_time_ms",
+    "max_output_tokens"
+   ]
+  },
+  {
+   "tool": "computer_observe",
+   "field": "action",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "screenshot"
+   ]
+  },
+  {
+   "tool": "computer_observe",
+   "field": "pid",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "screenshot"
+   ]
+  },
+  {
+   "tool": "computer_observe",
+   "field": "window_id",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "screenshot"
+   ]
+  },
+  {
+   "tool": "computer_observe",
+   "field": "screenshot",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "screenshot"
+   ]
+  },
+  {
+   "tool": "computer_observe",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "action",
+    "pid",
+    "window_id",
+    "screenshot"
+   ]
+  },
+  {
+   "tool": "computer_observe",
+   "field": "",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "screenshot"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "action",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "pid",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "window_id",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "element_token",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "x",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "y",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "from_x",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "from_y",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "to_x",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "to_y",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "delta_x",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "delta_y",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "direction",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "amount",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "text",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "key",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "keys",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "path",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "name",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "aumid",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "urls",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "width",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "height",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "delivery_mode",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "params",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "computer_control",
+   "field": "",
+   "field_choices": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "tool": "ask_user_question",
+   "field": "questions",
+   "field_choices": [
+    "questions"
+   ]
+  },
+  {
+   "tool": "ask_user_question",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "questions"
+   ]
+  },
+  {
+   "tool": "ask_user_question",
+   "field": "",
+   "field_choices": [
+    "questions"
+   ]
+  },
+  {
+   "tool": "skill_create",
+   "field": "name",
+   "field_choices": [
+    "name",
+    "files"
+   ]
+  },
+  {
+   "tool": "skill_create",
+   "field": "files",
+   "field_choices": [
+    "name",
+    "files"
+   ]
+  },
+  {
+   "tool": "skill_create",
+   "field": "ghost_argument",
+   "field_choices": [
+    "ghost_argument",
+    "name",
+    "files"
+   ]
+  },
+  {
+   "tool": "skill_create",
+   "field": "",
+   "field_choices": [
+    "name",
+    "files"
+   ]
+  },
+  {
+   "tool": "task_list",
+   "field": "ghost_argument",
+   "field_choices": []
+  }
+ ],
+ "prune_cases": [
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "todo_write",
+   "tool_after": "todo_write",
+   "fields_after": [
+    "todos",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "memory_search",
+   "tool_after": "memory_search",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "memory_save",
+   "tool_after": "memory_save",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "task_create",
+   "tool_after": "task_create",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "task_update",
+   "tool_after": "task_update",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "task_list",
+   "tool_after": "task_list",
+   "fields_after": [
+    "todos",
+    "ghost_argument",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "task_get",
+   "tool_after": "task_get",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "task_claim",
+   "tool_after": "task_claim",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "task_complete",
+   "tool_after": "task_complete",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "subagent",
+   "tool_after": "subagent",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "workflow",
+   "tool_after": "workflow",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "team_spawn",
+   "tool_after": "team_spawn",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "team_send",
+   "tool_after": "team_send",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "team_status",
+   "tool_after": "team_status",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "team_shutdown",
+   "tool_after": "team_shutdown",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "code_interpreter",
+   "tool_after": "code_interpreter",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "glob",
+   "tool_after": "glob",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "grep",
+   "tool_after": "grep",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "web_search",
+   "tool_after": "web_search",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "web_fetch",
+   "tool_after": "web_fetch",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "web_browser",
+   "tool_after": "web_browser",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "vault_http",
+   "tool_after": "vault_http",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "read_file",
+   "tool_after": "read_file",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "edit_file",
+   "tool_after": "edit_file",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "write_file",
+   "tool_after": "write_file",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "delete_file",
+   "tool_after": "delete_file",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "exec_command",
+   "tool_after": "exec_command",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "write_stdin",
+   "tool_after": "write_stdin",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "computer_observe",
+   "tool_after": "computer_observe",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "computer_control",
+   "tool_after": "computer_control",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "ask_user_question",
+   "tool_after": "ask_user_question",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos",
+    "ghost_argument",
+    ""
+   ],
+   "to_tool": "skill_create",
+   "tool_after": "skill_create",
+   "fields_after": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos"
+   ],
+   "to_tool": "task_list",
+   "tool_after": "task_list",
+   "fields_after": [
+    "todos"
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos"
+   ],
+   "to_tool": "todo_write",
+   "tool_after": "todo_write",
+   "fields_after": [
+    "todos"
+   ]
+  },
+  {
+   "from_tool": "todo_write",
+   "fields": [
+    "todos"
+   ],
+   "to_tool": "ghost_argument",
+   "tool_after": "ghost_argument",
+   "fields_after": [
+    "todos"
+   ]
+  }
+ ]
+}

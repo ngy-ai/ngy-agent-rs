@@ -12,6 +12,7 @@ Run from the repository root (after `dump_tools.py`):
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -53,13 +54,25 @@ pub struct ToolSpec {
     pub has_preview: bool,
     /// Implementing file in the Python tree.
     pub source: &'static str,
-    pub parameter_count: usize,
+    /// `parameters.properties`' names, in the order the schema declares them —
+    /// `Object.keys(selectedTool?.parameters?.properties || {})` in
+    /// `DenyListManager.jsx`, which is what the blacklist form's argument picker
+    /// offers (ADR-047). Types and descriptions belong to a detail view that does
+    /// not exist yet, so they are not carried here.
+    pub parameters: &'static [&'static str],
     /// Ids of the agents whose configuration enables this tool — the join
     /// `GET /api/tools` performs, with `tool_names == None` meaning all of them.
     pub agent_ids: &'static [&'static str],
 }
 
 impl ToolSpec {
+    /// The list page's arity column. Derived rather than stored: a count that
+    /// travels beside the names can disagree with them, and the names are what the
+    /// blacklist form offers.
+    pub fn parameter_count(&self) -> usize {
+        self.parameters.len()
+    }
+
     /// `ToolRow`'s rule from `ToolManager.jsx`: the translation replaces the
     /// English description unless the toggle asks for English — never a mix. A
     /// tool without a translation falls back to the English text either way.
@@ -117,6 +130,12 @@ def agent_ids(values: list[str]) -> str:
     return "&[\n" + inner + "\n        ]"
 
 
+def parameter_names(tool: dict) -> str:
+    """The schema's property names, in declaration order."""
+    names = list(((tool.get("parameters") or {}).get("properties") or {}))
+    return scopes(names)
+
+
 def entry(tool: dict) -> str:
     return f"""    ToolSpec {{
         name: {rust_str(tool['name'])},
@@ -127,7 +146,7 @@ def entry(tool: dict) -> str:
         category: {rust_str(tool['category'])},
         has_preview: {str(tool['has_preview']).lower()},
         source: {rust_str(tool['source'])},
-        parameter_count: {tool['parameter_count']},
+        parameters: {parameter_names(tool)},
         agent_ids: {agent_ids(tool['agent_ids'])},
     }},
 """
@@ -146,6 +165,19 @@ def main() -> int:
         "pub fn tool_count() -> usize {\n    TOOLS.len()\n}\n"
     )
     OUT.write_text("".join(parts), encoding="utf-8")
+    # Then hand the layout to rustfmt. A generated file has to survive
+    # `cargo fmt --check` like any other, and guessing its array-width heuristic from
+    # Python got the boundary wrong twice (`write_stdin` stays on one line, `edit_file`
+    # does not) — so the tool that owns the rule runs it.
+    layout = subprocess.run(
+        ["rustfmt", "--edition", "2024", str(OUT)], capture_output=True, text=True
+    )
+    if layout.returncode != 0:
+        raise SystemExit(f"rustfmt failed on {OUT}: {layout.stderr}")
+    # rustfmt writes LF, and this file has been CRLF since Python's text mode wrote it.
+    # Normalising back keeps a regeneration diff to the content that actually changed,
+    # instead of replacing every line of a 500-line table.
+    OUT.write_bytes(OUT.read_bytes().replace(b"\n", b"\r\n"))
     print(f"wrote {OUT.relative_to(HERE.parent)}: {len(tools)} tools")
     return 0
 

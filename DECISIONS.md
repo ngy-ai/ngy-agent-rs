@@ -1364,8 +1364,9 @@ Consequences:
   副本上移除第二条规则后 12 → 11 条，文件与新写的字节相等。没有点按钮，同前三条 ADR。
 - 顺手修掉 `pycompat::normalize_key` 的既有失败：它没有先做 `lower()`，
   `X-Api-Key` 得到 `_pi_ey`，与它自己的测试（和 Python 的 `re.sub` 用法）不符。
-- 未做：网页端白名单的搜索/分页；黑名单表单的"从注册工具表选工具、从 schema 选参数名"；
-  两页的 busy 态（源端按钮转圈，桌面端同步写文件，没有可转的等待）。
+- 未做：网页端白名单的搜索/分页；黑名单表单的"从注册工具表选工具、从 schema 选参数名"
+  （2026-12-11 补注：两个选择器已由 ADR-047 补上）；两页的 busy 态（源端按钮转圈，
+  桌面端同步写文件，没有可转的等待）。
 
 ## ADR-035: 技能的导入与删除——证据是文件树，不是行
 
@@ -2287,6 +2288,89 @@ Consequences:
   不是本端挑的。
 - 未做：工具详情对话框与 `/api/tools/test`（源有 `ToolDetailDialog` +
   `ToolDetailBody`，要能执行工具才谈得上）；`parameter_count` 之外没有参数 schema，
-  所以详情里的参数表还没数据；工具页的刷新按钮（桌面端每次写后重读，没有轮询）；
-  真机探针——本轮只跑了测试，没有像 ADR-045 那样插环境变量探针（`Shell::new` 的
-  注入点上一轮踩过一次，改动更大，视觉确认仍留给 G3）。
+  所以详情里的参数表还没数据（2026-12-11 补注：ADR-047 把**参数名**带进了目录，
+  类型 / 描述 / 默认值 / 枚举仍没有，详情视图要的是后四样）；工具页的刷新按钮
+  （桌面端每次写后重读，没有轮询）；真机探针——ADR-046 那一轮只跑了测试，没有像
+  ADR-045 那样插环境变量探针（`Shell::new` 的注入点上一轮踩过一次，改动更大，
+  视觉确认仍留给 G3）。
+
+## ADR-047: 黑名单表单的两级联动——名字不是可以随便打的文本
+
+Status: accepted (2026-12-11)
+
+Context:
+ADR-023 把「从注册工具表选工具、从 schema 选参数名」写进了未做，这一轮补上。源
+`DenyListManager.jsx` 的两个 `<select>` 各管一件事：
+
+```js
+const toolNames = (tools || []).map((item) => item.name).filter(Boolean)
+const exactChoices = tool && !toolNames.includes(tool) ? [tool, ...toolNames] : toolNames
+const pickTool = toolMatch === MATCH_FIXED && exactChoices.length > 0
+
+const selectedTool = toolNames.includes(tool) ? tools.find((t) => t.name === tool) : null
+const parameterNames = Object.keys(selectedTool?.parameters?.properties || {})
+```
+
+本端原来两个都是纯文本框。后果不是「不好看」：`exec_comand` 这样的拼写、`commnd`
+这样的参数名，写进 JSON 就是一条永远不命中的规则，而黑名单是安全边界——一条永不命中
+的规则和没有这条规则的区别，只有出事那天才看得见。同一份数据文件里已经躺着一条
+`"match": "fixed"` 的错条目，说明手写这类结构的手感并不牢靠（那条是匹配方式的错，
+选择器救不了它，但它说明错法长什么样）。
+
+数据这边也缺一块：`ToolSpec` 只有 `parameter_count`，没有参数名；而这个数字是**单独存
+的**，可以与名字对不上。
+
+Decision:
+- 目录：`ToolSpec.parameters: &'static [&'static str]`，即 `properties` 的键，保持声明
+  顺序；`parameter_count` 从字段改成方法（`parameters.len()`）——数出来的数不会再和
+  名字矛盾。`dump_tools.py` 记整份 `parameters`（22 KB，`tools.json` 里成为事实），
+  `gen_catalog.py` 只取键名：类型的 `" | "` 合并、`default`、`enum` 属于还不存在的详情
+  视图，不带。
+- 五个纯函数，逐一对应源里的表达式：
+  - `deny_tool_choices(tool, names)`：注册名，未注册的当前值插在最前，不丢；
+  - `deny_pick_tool(match_kind, choices)`：正则时关掉选择器——模式不是名字；
+  - `deny_parameter_names(tool)`：**只按名字找**，不看匹配方式；
+  - `deny_field_choices(field, declared)`：声明名 + 未声明的当前值；空 schema 返回空；
+  - `deny_prune_fields(fields, declared)`：切工具时清空新工具不声明的名字，就地清、不删行。
+- 界面：`<select>` → chip 行，与 ADR-044 白名单页同一个手法（32 个名字，关着的下拉把
+  它们全藏起来）。工具名占一整行；参数条件从「一行三格」改成块：第一行 `参数名` +
+  chip 行（或文本框），第二行 `精确 / 正则` + 值，`删除这个条件` 单独一行。空选项
+  `选择工具` / `选择参数` 就是源里的 `<option value="">`。
+- 两个选择器都写回原来那个 `InputState`，`submit_deny_rule` 不需要第二条取值路径。
+- 工具框加了 `InputEvent` 订阅。理由不是美观：正则模式下打字会改变参数选择器
+  （`deny_parameter_names` 不看匹配方式），不订阅的话 chip 行会慢一个字符。
+
+Consequences:
+- 夹具 `deny_form.json` 由 `dao-rs/fixtures/gen_deny_form.mjs` 生成：把组件里的状态块
+  （`toolNames` … `parameterNames`）、`chooseTool` 闭包、参数行里那段 `fieldChoices`
+  三元表达式按文本切出来，在 node 里注入每一例的初值跑一遍；`chooseTool` 的两个 setter
+  换成「替换」与「函数式更新」两种语义（它只用到这两种）。名字来源是 `tools.json`。
+  规模：72 个参数例（32 工具 × 2 种匹配 + 4 个模式 × 2）、178 个字段例、35 个切换例。
+  同一支脚本还写出 `tool_parameters.json`：**node 拼出的** `Object.keys` 顺序，因为
+  `serde_json` 的对象是排序的，顺序不能从 `tools.json` 读回来。
+- 测试 5 个（main 侧）：逐例三件（列表、给不给选择器、参数名）、未声明名字留在最前、
+  切工具清空、零 schema 不动行、两处「顺手优化会错」的地方。dao 侧的目录测试加了
+  `parameters` 逐名比对与 `parameter_count()`，并断言全表共 115 个参数。
+- 两处容易读错的事实，各有一条测试钉住：
+  - 正则模式关掉的是工具选择器，不是参数名：打 `grep` 仍给出它的 13 个参数；
+  - 新工具一个参数都不声明时，行**原样留着**（源里的提前 `return`）。「一行都不对，
+    那就全清」看着更顺，但那会抹掉操作者刚填的条件，切回原工具也拿不回来。
+- 变异验证：`deny_prune_fields` 空 schema 时清空所有行 → 红 2；`deny_tool_choices`
+  不插入未注册名 → 红 2；`deny_pick_tool` 忽略匹配方式 → 红 2。三次都改回后全绿。
+- 第一次实现就错过一次：`deny_field_choices` 在空 schema 时仍把当前值插进列表，而源
+  的外层分支 `parameterNames.length > 0` 先返回 `[]`。夹具当场抓到（`task_list`
+  的 `ghost_argument`：本端 `["ghost_argument"]`，源 `[]`）。先写夹具再写实现的顺序，
+  这就是它买到的东西。
+- 端到端探针（已删）在真库上跑了五种形态，全部 `exit=124`（窗口留着）、无 panic：
+  `todo_write|todos` 32 选 1 中、1 个参数名；`grep|pattern` 13 个；`web_|ghost`
+  33 条且 `web_` 在最前、0 个参数名（退成文本框）；`grep|pattern|regex` 工具选择器关、
+  参数名照给 13 个；空白草稿 32 条、无参数名。注入的是初值，**没有点** chip，
+  「点了以后表单跟着变」由 `pick_deny_name` 直接写回 `InputState` 保证，视觉确认留给 G3。
+- `cargo test --workspace`：**111 通过，0 失败**（dao 47、main 35、其余 29），
+  `cargo build` 零警告。`catalog.rs` 重生成后 `cargo fmt --check` 干净。
+- 生成器两处改动值得记：①布局交给 `rustfmt` 本身（用 Python 猜 `array_width` 猜错了
+  两次：`write_stdin` 的四个名字留在一行、`edit_file` 的五个要拆开）；②`rustfmt` 写
+  LF，而这份文件的仓库版本是 CRLF，所以最后转回去——否则一次重生成会把 500 行的表
+  整份「改写」，真正的改动被埋在行尾噪音里。
+- 未做：工具详情对话框（现在有名字了，类型、描述、默认值、枚举还没有；`/api/tools/test`
+  更要能执行工具）；黑名单页的 busy 态（源端按钮转圈，桌面端是同步写文件）。

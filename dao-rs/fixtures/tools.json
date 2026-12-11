@@ -32,6 +32,40 @@
    "has_preview": false,
    "source": "agent/tools/todo_write/tool.py",
    "parameter_count": 1,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "todos": {
+      "type": "array",
+      "description": "The complete plan in order. Replaces the previous list; send finished steps too, marked 'completed'.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "content": {
+         "type": "string",
+         "description": "One short imperative sentence naming the step."
+        },
+        "status": {
+         "type": "string",
+         "enum": [
+          "pending",
+          "in_progress",
+          "completed"
+         ],
+         "description": "'pending' not started, 'in_progress' being worked on now (at most one), 'completed' done."
+        }
+       },
+       "required": [
+        "content",
+        "status"
+       ]
+      }
+     }
+    },
+    "required": [
+     "todos"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -68,6 +102,24 @@
    "has_preview": false,
    "source": "agent/tools/memory_search/tool.py",
    "parameter_count": 2,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "Keywords to look for, such as 'indentation', 'auth rewrite' or a tool name. Every word is matched against names, descriptions and bodies."
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10,
+      "description": "How many notes to read back, at most 10 and 5 by default."
+     }
+    },
+    "required": [
+     "query"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -104,6 +156,48 @@
    "has_preview": false,
    "source": "agent/tools/memory_save/tool.py",
    "parameter_count": 5,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "Short identifier used as the key, such as 'user-prefers-tabs' or 'auth-rewrite-driven-by-compliance'. Saving the same name replaces what it held."
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "user",
+       "feedback",
+       "project",
+       "reference"
+      ],
+      "description": "user = a lasting preference of the user (tooling, style, language); feedback = working feedback that still applies next time (how to do the work); project = a stable fact about the project (decisions, constraints, layout); reference = where something lives outside the repo (a page, a ticket, a system)."
+     },
+     "description": {
+      "type": "string",
+      "description": "One line for the memory index: what this note is about, not a summary of the whole body. At most 200 characters."
+     },
+     "body": {
+      "type": "string",
+      "description": "The note itself, in the user's language: what was learned and what a later session needs in order to act on it. At most 4000 characters."
+     },
+     "scope": {
+      "type": "string",
+      "enum": [
+       "persistent",
+       "current_task"
+      ],
+      "description": "'persistent' when the fact still matters in a later session (this is the only value that gets stored); 'current_task' when it only constrains the work at hand."
+     }
+    },
+    "required": [
+     "name",
+     "type",
+     "description",
+     "body",
+     "scope"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -140,6 +234,22 @@
    "has_preview": false,
    "source": "agent/tools/task_create/tool.py",
    "parameter_count": 2,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "subject": {
+      "type": "string",
+      "description": "One short imperative line: what the task delivers."
+     },
+     "description": {
+      "type": "string",
+      "description": "What done means: acceptance checks, files involved, constraints. Left empty when the subject says it all."
+     }
+    },
+    "required": [
+     "subject"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -176,6 +286,27 @@
    "has_preview": false,
    "source": "agent/tools/task_update/tool.py",
    "parameter_count": 2,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "task_id": {
+      "type": "string",
+      "description": "The task to change, exactly as task_create returned it."
+     },
+     "add_blocked_by": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "minItems": 1,
+      "description": "Ids of the tasks that must be completed before this one can start. Added to the existing list, never replacing it."
+     }
+    },
+    "required": [
+     "task_id",
+     "add_blocked_by"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -212,6 +343,10 @@
    "has_preview": false,
    "source": "agent/tools/task_list/tool.py",
    "parameter_count": 0,
+   "parameters": {
+    "type": "object",
+    "properties": {}
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -248,6 +383,18 @@
    "has_preview": false,
    "source": "agent/tools/task_get/tool.py",
    "parameter_count": 1,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "task_id": {
+      "type": "string",
+      "description": "The task to read, exactly as the board lists it."
+     }
+    },
+    "required": [
+     "task_id"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -284,6 +431,18 @@
    "has_preview": false,
    "source": "agent/tools/task_claim/tool.py",
    "parameter_count": 1,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "task_id": {
+      "type": "string",
+      "description": "The task to claim, exactly as the board lists it."
+     }
+    },
+    "required": [
+     "task_id"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -320,6 +479,18 @@
    "has_preview": false,
    "source": "agent/tools/task_complete/tool.py",
    "parameter_count": 1,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "task_id": {
+      "type": "string",
+      "description": "The task to complete, exactly as the board lists it."
+     }
+    },
+    "required": [
+     "task_id"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -356,6 +527,18 @@
    "has_preview": false,
    "source": "agent/tools/subagent/tool.py",
    "parameter_count": 1,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "prompt": {
+      "type": "string",
+      "description": "Complete instructions for the subagent. It knows nothing about this conversation, so include the goal, the context it needs, and the exact result to report back."
+     }
+    },
+    "required": [
+     "prompt"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -392,6 +575,29 @@
    "has_preview": false,
    "source": "agent/tools/workflow/tool.py",
    "parameter_count": 3,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "enum": [
+       "review-changes"
+      ],
+      "description": "Which saved workflow to run."
+     },
+     "args": {
+      "type": "object",
+      "description": "Input for the workflow. The sub-agents cannot read anything on their own, so the text they need belongs here (review-changes reads args.changes)."
+     },
+     "resume_from_run_id": {
+      "type": "string",
+      "description": "Run id from an earlier call. The script re-runs, but every agent() whose inputs are unchanged returns its journaled result instead of calling the model again. Omit 'args' to reuse the original ones."
+     }
+    },
+    "required": [
+     "name"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -428,6 +634,32 @@
    "has_preview": false,
    "source": "agent/tools/team_spawn/tool.py",
    "parameter_count": 4,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "Short handle other agents address it by: letters, digits, underscores or dashes (for example 'tests' or 'auth-refactor')."
+     },
+     "role": {
+      "type": "string",
+      "description": "One short line: what this teammate is responsible for."
+     },
+     "prompt": {
+      "type": "string",
+      "description": "The brief that starts it: scope, files it owns, what done means, what to avoid, how to verify. It does not see this conversation."
+     },
+     "task_id": {
+      "type": "string",
+      "description": "Optional board task id to claim for it before it starts. The task must be pending, unowned and unblocked."
+     }
+    },
+    "required": [
+     "name",
+     "role",
+     "prompt"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -464,6 +696,23 @@
    "has_preview": false,
    "source": "agent/tools/team_send/tool.py",
    "parameter_count": 2,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "to": {
+      "type": "string",
+      "description": "Teammate name, or 'lead' to message the coordinator."
+     },
+     "content": {
+      "type": "string",
+      "description": "The message itself: one concrete instruction or finding, not a status report (those arrive by themselves)."
+     }
+    },
+    "required": [
+     "to",
+     "content"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -500,6 +749,16 @@
    "has_preview": false,
    "source": "agent/tools/team_status/tool.py",
    "parameter_count": 1,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "wait_seconds": {
+      "type": "number",
+      "description": "How long to wait for the next team event before answering (0 returns immediately, at most 300)."
+     }
+    },
+    "required": []
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -536,6 +795,18 @@
    "has_preview": false,
    "source": "agent/tools/team_shutdown/tool.py",
    "parameter_count": 1,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The teammate to shut down."
+     }
+    },
+    "required": [
+     "name"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -572,6 +843,18 @@
    "has_preview": false,
    "source": "agent/tools/code_interpreter/tool.py",
    "parameter_count": 1,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "type": "string",
+      "description": "Python code to execute. Use Python operators: ** for exponentiation (2 ** 10), not ^. In Python, ^ is bitwise XOR."
+     }
+    },
+    "required": [
+     "code"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -608,6 +891,22 @@
    "has_preview": false,
    "source": "agent/tools/glob/tool.py",
    "parameter_count": 2,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "pattern": {
+      "type": "string",
+      "description": "Glob pattern for the file names to find: '*' for every file at every depth, '*.py' for every Python file, 'src/*.py' to stay one level below 'src/'. '**', '*', '?', '[...]' and '{a,b}' behave as described above, and a pattern with no '/' is matched against the file name at any depth."
+     },
+     "path": {
+      "type": "string",
+      "description": "Directory to start from, relative to the workspace root (absolute paths are accepted only when they stay inside the workspace). Defaults to the workspace root. The search below it is recursive, so a pattern like 'src/*' is how you keep it to one level."
+     }
+    },
+    "required": [
+     "pattern"
+    ]
+   },
    "agent_ids": [
     "build",
     "plan",
@@ -645,6 +944,76 @@
    "has_preview": false,
    "source": "agent/tools/grep/tool.py",
    "parameter_count": 13,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "pattern": {
+      "type": "string",
+      "description": "Regular expression to search for (Python 're' syntax). Special characters must be escaped: use 'interface\\{\\}' to find 'interface{}'."
+     },
+     "path": {
+      "type": "string",
+      "description": "File or directory to search, relative to the workspace root (absolute paths are accepted only when they stay inside the workspace). Defaults to the workspace root."
+     },
+     "glob": {
+      "type": "string",
+      "description": "Only search files matching this pattern, e.g. '*.py' or '*.{ts,tsx}'. Several patterns may be given separated by commas or spaces."
+     },
+     "type": {
+      "type": "string",
+      "description": "Only search one language's files, e.g. 'py', 'js', 'ts', 'rust', 'go', 'java', 'json', 'yaml', 'markdown', 'sh'. An unknown name is rejected with the supported list."
+     },
+     "output_mode": {
+      "type": "string",
+      "enum": [
+       "content",
+       "files_with_matches",
+       "count"
+      ],
+      "description": "'files_with_matches' (default) for paths, 'content' for the matching lines, 'count' for how many lines match in each file."
+     },
+     "case_insensitive": {
+      "type": "boolean",
+      "description": "Ignore case while matching. Defaults to false."
+     },
+     "multiline": {
+      "type": "boolean",
+      "description": "Let the pattern span lines ('.' also matches a newline, so 'struct \\{[\\s\\S]*?field' style searches work). Defaults to false."
+     },
+     "line_numbers": {
+      "type": "boolean",
+      "description": "Prefix each 'content' line with its 1-based line number. Defaults to true; the other modes always report file level results, and 'multiline' matches always carry the line they start on."
+     },
+     "context": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Lines of context before and after each match in 'content' mode. Overrides 'before_context'/'after_context'; ignored when 'multiline' is set."
+     },
+     "before_context": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Lines of context before each match in 'content' mode."
+     },
+     "after_context": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Lines of context after each match in 'content' mode."
+     },
+     "head_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Maximum number of output lines (content), paths (files_with_matches) or counts (count). Defaults to 250; 0 removes the limit."
+     },
+     "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Skip this many results first, to page through a long answer."
+     }
+    },
+    "required": [
+     "pattern"
+    ]
+   },
    "agent_ids": [
     "build",
     "plan",
@@ -682,6 +1051,49 @@
    "has_preview": false,
    "source": "agent/tools/web_search/tool.py",
    "parameter_count": 6,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "What to search for. At least 2 characters; write it the way you would type it into a search box."
+     },
+     "allowed_domains": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Return results only from these sites, as bare domains such as 'example.com' (subdomains included). Cannot be combined with 'blocked_domains'."
+     },
+     "blocked_domains": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Never return results from these sites, as bare domains. Cannot be combined with 'allowed_domains'."
+     },
+     "num_results": {
+      "type": "integer",
+      "description": "How many results to return. Default 8; values above 20 are clamped to 20."
+     },
+     "search_type": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "fast",
+       "deep"
+      ],
+      "description": "'auto' (default) balances speed and coverage, 'fast' asks for fewer results quickly, 'deep' asks for a more thorough search. Only the providers that support a depth setting honour it."
+     },
+     "context_max_characters": {
+      "type": "integer",
+      "description": "Upper bound on the characters of the returned result list. Default 10000; results beyond it are dropped and reported."
+     }
+    },
+    "required": [
+     "query"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -718,6 +1130,18 @@
    "has_preview": false,
    "source": "agent/tools/web_fetch/tool.py",
    "parameter_count": 1,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "url": {
+      "type": "string",
+      "description": "Absolute http:// or https:// URL of the page to read. URLs with an embedded user name or password are refused."
+     }
+    },
+    "required": [
+     "url"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -754,6 +1178,27 @@
    "has_preview": false,
    "source": "agent/tools/web_browser/tool.py",
    "parameter_count": 2,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "url": {
+      "type": "string",
+      "description": "Absolute http:// or https:// URL of the page to open. URLs with an embedded user name or password are refused."
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "navigate",
+       "screenshot"
+      ],
+      "default": "navigate",
+      "description": "'navigate' (default) opens the page and returns its text. 'screenshot' returns the same text plus a PNG of the viewport, reported as 'screenshot_path' and attached as an image when the model accepts images."
+     }
+    },
+    "required": [
+     "url"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -790,6 +1235,61 @@
    "has_preview": false,
    "source": "agent/tools/vault_http/tool.py",
    "parameter_count": 8,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "url": {
+      "type": "string",
+      "description": "Absolute https:// URL of the endpoint. http:// and other schemes are refused, as are URLs with an embedded user name or password."
+     },
+     "vault_auth_key": {
+      "type": "string",
+      "description": "Name of the vault entry that holds the secret (1-128 letters, digits, '.', '_', ':' or '-'), for example 'gh-token'. The secret itself is never passed as an argument."
+     },
+     "reason": {
+      "type": "string",
+      "description": "Why this request is needed (1-500 characters). Shown in the permission dialog and in the audit log, so write it for the person approving it."
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "GET",
+       "POST",
+       "PUT",
+       "PATCH",
+       "DELETE"
+      ],
+      "description": "HTTP method. Defaults to GET."
+     },
+     "auth_scheme": {
+      "type": "string",
+      "enum": [
+       "bearer",
+       "basic",
+       "header_x_api_key",
+       "custom"
+      ],
+      "description": "How the secret is attached. 'bearer' (default) -> 'Authorization: Bearer <secret>'; 'basic' -> 'Authorization: Basic base64(<secret>)' with the stored secret written as 'user:password'; 'header_x_api_key' -> 'X-Api-Key: <secret>'; 'custom' -> the header named by 'auth_header_name'."
+     },
+     "auth_header_name": {
+      "type": "string",
+      "description": "Header that carries the secret. Required when auth_scheme is 'custom' and refused otherwise. 1-64 letters, digits, '_' or '-'; framing headers such as host or content-length are not allowed."
+     },
+     "body": {
+      "type": "string",
+      "description": "Request body, sent as UTF-8. Allowed with POST, PUT, PATCH and DELETE; refused with GET."
+     },
+     "body_content_type": {
+      "type": "string",
+      "description": "Content-Type of 'body'. Defaults to 'application/json' (max 128 characters)."
+     }
+    },
+    "required": [
+     "url",
+     "vault_auth_key",
+     "reason"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -826,6 +1326,33 @@
    "has_preview": false,
    "source": "agent/tools/read_file/tool.py",
    "parameter_count": 4,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "file_path": {
+      "type": "string",
+      "description": "Path to the file, relative to the workspace root (absolute paths are accepted only when they stay inside the workspace)."
+     },
+     "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "1-based line number to start from. Defaults to 1; 0 is treated as 1."
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of lines to read. Omit it (or pass 0) to read from 'offset' to the end of the file."
+     },
+     "encoding": {
+      "type": "string",
+      "description": "Text encoding used to decode the file (required). Use UTF-8 unless you have a reason not to. A byte order mark always wins over this value. When decoding fails the error lists candidate encodings; retry with the one that fits."
+     }
+    },
+    "required": [
+     "file_path",
+     "encoding"
+    ]
+   },
    "agent_ids": [
     "build",
     "ask",
@@ -864,6 +1391,37 @@
    "has_preview": true,
    "source": "agent/tools/edit_file/tool.py",
    "parameter_count": 5,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "file_path": {
+      "type": "string",
+      "description": "Path to the file, relative to the workspace root."
+     },
+     "old_string": {
+      "type": "string",
+      "description": "Exact text to replace. Must be unique unless 'replace_all' is true."
+     },
+     "new_string": {
+      "type": "string",
+      "description": "Replacement text. An empty string deletes the matched text."
+     },
+     "replace_all": {
+      "type": "boolean",
+      "description": "Replace every occurrence instead of requiring a unique match. Defaults to false."
+     },
+     "encoding": {
+      "type": "string",
+      "description": "Text encoding used to decode and re-encode the file. Defaults to UTF-8. Use the 'encoding' value reported by read_file. A byte order mark always wins over this value."
+     }
+    },
+    "required": [
+     "file_path",
+     "old_string",
+     "new_string",
+     "encoding"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -900,6 +1458,28 @@
    "has_preview": false,
    "source": "agent/tools/write_file/tool.py",
    "parameter_count": 3,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "file_path": {
+      "type": "string",
+      "description": "Path to the file, relative to the workspace root."
+     },
+     "content": {
+      "type": "string",
+      "description": "The complete new content of the file. It replaces whatever was there; an empty string empties the file."
+     },
+     "encoding": {
+      "type": "string",
+      "description": "Text encoding used to encode the content (required). Use UTF-8 unless the file needs something else. A byte order mark always wins over this value."
+     }
+    },
+    "required": [
+     "file_path",
+     "content",
+     "encoding"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -935,6 +1515,18 @@
    "has_preview": false,
    "source": "agent/tools/delete_file/tool.py",
    "parameter_count": 1,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "file_path": {
+      "type": "string",
+      "description": "Path to the file to delete, relative to the workspace root."
+     }
+    },
+    "required": [
+     "file_path"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -971,6 +1563,40 @@
    "has_preview": false,
    "source": "agent/tools/exec_command/tool.py",
    "parameter_count": 6,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "command": {
+      "type": "string",
+      "description": "The command line to run in this platform's shell."
+     },
+     "timeout": {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 1800000,
+      "description": "Timeout in MILLISECONDS. Defaults to 120000 (2 minutes); the maximum is 1800000 (30 minutes). On timeout the process tree is stopped and 'interrupted' is true."
+     },
+     "description": {
+      "type": "string",
+      "description": "A short, plain-language summary of what the command does, written for a human deciding whether to allow it (for example 'Install lodash utility library'). It is shown in the confirmation prompt before the command runs and recorded for the audit trail."
+     },
+     "run_in_background": {
+      "type": "boolean",
+      "description": "Start the command and return immediately instead of waiting. The result carries the pid, a session_id (pass it to write_stdin to interact while it runs) and the log path. When the command ends, a <task_notification> with its exit code and the tail of its output arrives in a later turn. The command is stopped when the task ends. Defaults to false."
+     },
+     "tty": {
+      "type": "boolean",
+      "description": "True allocates a PTY for the command; false or omitted uses plain pipes."
+     },
+     "dangerouslyDisableSandbox": {
+      "type": "boolean",
+      "description": "Skip the additional containment layer (integrity level) for this command. Resource limits and process-tree termination cannot be disabled. Defaults to false."
+     }
+    },
+    "required": [
+     "command"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -1006,6 +1632,33 @@
    "has_preview": false,
    "source": "agent/tools/write_stdin/tool.py",
    "parameter_count": 4,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "session_id": {
+      "type": "string",
+      "description": "The session id exec_command returned for a command still running. A finished session is rejected."
+     },
+     "chars": {
+      "type": "string",
+      "description": "Text to write to the command's stdin. Empty (the default) only polls for new output. A single Ctrl-C character ('\\u0003') interrupts the command."
+     },
+     "yield_time_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 300000,
+      "description": "How long to wait for output, in MILLISECONDS. A poll (empty 'chars') is raised to at least 5000 and capped at 300000; a write waits at most 30000. Defaults to 250."
+     },
+     "max_output_tokens": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Token budget for the returned output. Defaults to 10000; a larger request may be capped by policy. Output above the budget is persisted and its path is returned."
+     }
+    },
+    "required": [
+     "session_id"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -1042,6 +1695,38 @@
    "has_preview": false,
    "source": "agent/tools/computer_observe/tool.py",
    "parameter_count": 4,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "list_apps",
+       "list_windows",
+       "get_window_state",
+       "get_desktop_state",
+       "get_browser_state"
+      ],
+      "description": "Which observation to perform."
+     },
+     "pid": {
+      "type": "integer",
+      "description": "Process id of the target app (from list_apps or launch_app)."
+     },
+     "window_id": {
+      "type": "integer",
+      "description": "Window handle from list_windows, not the window title. Decimal or 0x-prefixed hex are both accepted."
+     },
+     "screenshot": {
+      "type": "boolean",
+      "default": true,
+      "description": "Write a PNG screenshot next to the run's scratch output and report its path. Defaults to true; the accessibility tree is returned either way."
+     }
+    },
+    "required": [
+     "action"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -1077,6 +1762,139 @@
    "has_preview": true,
    "source": "agent/tools/computer_control/tool.py",
    "parameter_count": 25,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "launch_app",
+       "click",
+       "double_click",
+       "right_click",
+       "drag",
+       "scroll",
+       "press_key",
+       "hotkey",
+       "type_text",
+       "set_window_frame",
+       "invoke_menu",
+       "bring_to_front"
+      ],
+      "description": "Which desktop action to perform."
+     },
+     "pid": {
+      "type": "integer",
+      "description": "Target process id (from list_apps or launch_app)."
+     },
+     "window_id": {
+      "type": "integer",
+      "description": "Target window handle from list_windows (decimal or 0x-prefixed hex)."
+     },
+     "element_token": {
+      "type": "string",
+      "description": "Token for a control in the last get_window_state snapshot. Preferred over coordinates; it becomes stale after any new snapshot or UI change."
+     },
+     "x": {
+      "type": "number",
+      "description": "Client-area x coordinate (pixel path)."
+     },
+     "y": {
+      "type": "number",
+      "description": "Client-area y coordinate (pixel path)."
+     },
+     "from_x": {
+      "type": "number",
+      "description": "Drag start x."
+     },
+     "from_y": {
+      "type": "number",
+      "description": "Drag start y."
+     },
+     "to_x": {
+      "type": "number",
+      "description": "Drag end x."
+     },
+     "to_y": {
+      "type": "number",
+      "description": "Drag end y."
+     },
+     "delta_x": {
+      "type": "number",
+      "description": "Horizontal scroll delta."
+     },
+     "delta_y": {
+      "type": "number",
+      "description": "Vertical scroll delta."
+     },
+     "direction": {
+      "type": "string",
+      "description": "Scroll direction when the driver expects a direction rather than a delta."
+     },
+     "amount": {
+      "type": "number",
+      "description": "Scroll amount."
+     },
+     "text": {
+      "type": "string",
+      "description": "Text to type (type_text)."
+     },
+     "key": {
+      "type": "string",
+      "description": "Single key to press (press_key)."
+     },
+     "keys": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Key combination for hotkey, e.g. ['alt', 'f4']."
+     },
+     "path": {
+      "type": "string",
+      "description": "Executable path (launch_app)."
+     },
+     "name": {
+      "type": "string",
+      "description": "App name (launch_app)."
+     },
+     "aumid": {
+      "type": "string",
+      "description": "Application user model id for packaged Windows apps (launch_app)."
+     },
+     "urls": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "URLs to open, one window each (launch_app)."
+     },
+     "width": {
+      "type": "number",
+      "description": "Window width (set_window_frame)."
+     },
+     "height": {
+      "type": "number",
+      "description": "Window height (set_window_frame)."
+     },
+     "delivery_mode": {
+      "type": "string",
+      "enum": [
+       "background",
+       "foreground"
+      ],
+      "default": "background",
+      "description": "Input delivery. Keep 'background' (never steals focus); use 'foreground' only for a single action that returned background_unavailable."
+     },
+     "params": {
+      "type": "object",
+      "description": "Driver-native fields for an action not covered by the named parameters."
+     }
+    },
+    "required": [
+     "action"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"
@@ -1113,6 +1931,61 @@
    "has_preview": false,
    "source": "agent/tools/ask_user_question/tool.py",
    "parameter_count": 1,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "questions": {
+      "type": "array",
+      "description": "Questions to show the user. Prefer 1 and do not exceed 3.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string",
+         "description": "Stable identifier for mapping answers (snake_case)."
+        },
+        "header": {
+         "type": "string",
+         "description": "Short header label shown in the UI (12 or fewer chars)."
+        },
+        "question": {
+         "type": "string",
+         "description": "Single-sentence prompt shown to the user."
+        },
+        "options": {
+         "type": "array",
+         "description": "Provide 2-3 mutually exclusive choices, and at least one: a question with no options cannot be rendered as a choice. Put the recommended option first and suffix its label with \"(Recommended)\". Do not include an \"Other\" option in this list; the client will add a free-form \"Other\" option automatically.",
+         "items": {
+          "type": "object",
+          "properties": {
+           "label": {
+            "type": "string",
+            "description": "User-facing label (1-5 words)."
+           },
+           "description": {
+            "type": "string",
+            "description": "One short sentence explaining impact/tradeoff if selected."
+           }
+          },
+          "required": [
+           "label"
+          ]
+         }
+        }
+       },
+       "required": [
+        "id",
+        "header",
+        "question",
+        "options"
+       ]
+      }
+     }
+    },
+    "required": [
+     "questions"
+    ]
+   },
    "agent_ids": [
     "build",
     "plan",
@@ -1150,6 +2023,40 @@
    "has_preview": false,
    "source": "agent/tools/skill_create/tool.py",
    "parameter_count": 2,
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "Lowercase ASCII directory name for the skill, e.g. 'weekly-report'. The display name belongs in SKILL.md frontmatter."
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "path": {
+         "type": "string",
+         "description": "Relative POSIX path inside the skill folder, e.g. 'SKILL.md'."
+        },
+        "content": {
+         "type": "string",
+         "description": "UTF-8 text of the file."
+        }
+       },
+       "required": [
+        "path",
+        "content"
+       ]
+      },
+      "description": "The skill's files; must include a top-level SKILL.md with frontmatter 'name' and 'description'."
+     }
+    },
+    "required": [
+     "name",
+     "files"
+    ]
+   },
    "agent_ids": [
     "build",
     "d21796d8-0c25-4c77-b296-81e3ce847b25"

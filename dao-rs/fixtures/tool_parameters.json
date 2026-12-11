@@ -1,0 +1,279 @@
+{
+ "_source": "tools.json `parameters.properties` keys read by node, i.e. Object.keys(selectedTool?.parameters?.properties || {}) in DenyListManager.jsx",
+ "tools": [
+  {
+   "name": "todo_write",
+   "parameter_names": [
+    "todos"
+   ]
+  },
+  {
+   "name": "memory_search",
+   "parameter_names": [
+    "query",
+    "limit"
+   ]
+  },
+  {
+   "name": "memory_save",
+   "parameter_names": [
+    "name",
+    "type",
+    "description",
+    "body",
+    "scope"
+   ]
+  },
+  {
+   "name": "task_create",
+   "parameter_names": [
+    "subject",
+    "description"
+   ]
+  },
+  {
+   "name": "task_update",
+   "parameter_names": [
+    "task_id",
+    "add_blocked_by"
+   ]
+  },
+  {
+   "name": "task_list",
+   "parameter_names": []
+  },
+  {
+   "name": "task_get",
+   "parameter_names": [
+    "task_id"
+   ]
+  },
+  {
+   "name": "task_claim",
+   "parameter_names": [
+    "task_id"
+   ]
+  },
+  {
+   "name": "task_complete",
+   "parameter_names": [
+    "task_id"
+   ]
+  },
+  {
+   "name": "subagent",
+   "parameter_names": [
+    "prompt"
+   ]
+  },
+  {
+   "name": "workflow",
+   "parameter_names": [
+    "name",
+    "args",
+    "resume_from_run_id"
+   ]
+  },
+  {
+   "name": "team_spawn",
+   "parameter_names": [
+    "name",
+    "role",
+    "prompt",
+    "task_id"
+   ]
+  },
+  {
+   "name": "team_send",
+   "parameter_names": [
+    "to",
+    "content"
+   ]
+  },
+  {
+   "name": "team_status",
+   "parameter_names": [
+    "wait_seconds"
+   ]
+  },
+  {
+   "name": "team_shutdown",
+   "parameter_names": [
+    "name"
+   ]
+  },
+  {
+   "name": "code_interpreter",
+   "parameter_names": [
+    "code"
+   ]
+  },
+  {
+   "name": "glob",
+   "parameter_names": [
+    "pattern",
+    "path"
+   ]
+  },
+  {
+   "name": "grep",
+   "parameter_names": [
+    "pattern",
+    "path",
+    "glob",
+    "type",
+    "output_mode",
+    "case_insensitive",
+    "multiline",
+    "line_numbers",
+    "context",
+    "before_context",
+    "after_context",
+    "head_limit",
+    "offset"
+   ]
+  },
+  {
+   "name": "web_search",
+   "parameter_names": [
+    "query",
+    "allowed_domains",
+    "blocked_domains",
+    "num_results",
+    "search_type",
+    "context_max_characters"
+   ]
+  },
+  {
+   "name": "web_fetch",
+   "parameter_names": [
+    "url"
+   ]
+  },
+  {
+   "name": "web_browser",
+   "parameter_names": [
+    "url",
+    "action"
+   ]
+  },
+  {
+   "name": "vault_http",
+   "parameter_names": [
+    "url",
+    "vault_auth_key",
+    "reason",
+    "method",
+    "auth_scheme",
+    "auth_header_name",
+    "body",
+    "body_content_type"
+   ]
+  },
+  {
+   "name": "read_file",
+   "parameter_names": [
+    "file_path",
+    "offset",
+    "limit",
+    "encoding"
+   ]
+  },
+  {
+   "name": "edit_file",
+   "parameter_names": [
+    "file_path",
+    "old_string",
+    "new_string",
+    "replace_all",
+    "encoding"
+   ]
+  },
+  {
+   "name": "write_file",
+   "parameter_names": [
+    "file_path",
+    "content",
+    "encoding"
+   ]
+  },
+  {
+   "name": "delete_file",
+   "parameter_names": [
+    "file_path"
+   ]
+  },
+  {
+   "name": "exec_command",
+   "parameter_names": [
+    "command",
+    "timeout",
+    "description",
+    "run_in_background",
+    "tty",
+    "dangerouslyDisableSandbox"
+   ]
+  },
+  {
+   "name": "write_stdin",
+   "parameter_names": [
+    "session_id",
+    "chars",
+    "yield_time_ms",
+    "max_output_tokens"
+   ]
+  },
+  {
+   "name": "computer_observe",
+   "parameter_names": [
+    "action",
+    "pid",
+    "window_id",
+    "screenshot"
+   ]
+  },
+  {
+   "name": "computer_control",
+   "parameter_names": [
+    "action",
+    "pid",
+    "window_id",
+    "element_token",
+    "x",
+    "y",
+    "from_x",
+    "from_y",
+    "to_x",
+    "to_y",
+    "delta_x",
+    "delta_y",
+    "direction",
+    "amount",
+    "text",
+    "key",
+    "keys",
+    "path",
+    "name",
+    "aumid",
+    "urls",
+    "width",
+    "height",
+    "delivery_mode",
+    "params"
+   ]
+  },
+  {
+   "name": "ask_user_question",
+   "parameter_names": [
+    "questions"
+   ]
+  },
+  {
+   "name": "skill_create",
+   "parameter_names": [
+    "name",
+    "files"
+   ]
+  }
+ ]
+}

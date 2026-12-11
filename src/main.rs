@@ -377,6 +377,103 @@ enum DenyMatchSlot {
     Argument(usize),
 }
 
+/// Which picker a name click belongs to: the tool box, or one argument row's field.
+#[derive(Clone, Copy)]
+enum DenyPickSlot {
+    Tool,
+    Argument(usize),
+}
+
+/// The tool names the blacklist form's exact-match picker offers.
+///
+/// `DenyListManager.jsx`:
+///
+/// ```js
+/// const toolNames = (tools || []).map((item) => item.name).filter(Boolean)
+/// const exactChoices = tool && !toolNames.includes(tool) ? [tool, ...toolNames] : toolNames
+/// ```
+///
+/// A value the registry does not know — typed as a pattern and then switched to exact,
+/// or left behind by a hand-edited file — is kept at the head of the list instead of
+/// being dropped, so switching the matcher never silently rewrites what the operator
+/// wrote. The list itself is the same in both match kinds; only the control differs
+/// (`deny_pick_tool`).
+fn deny_tool_choices(tool: &str, names: &[&'static str]) -> Vec<String> {
+    let mut choices: Vec<String> = names.iter().map(|name| name.to_string()).collect();
+    if !tool.is_empty() && !names.contains(&tool) {
+        choices.insert(0, tool.to_string());
+    }
+    choices
+}
+
+/// `pickTool`: the picker replaces the text box only when there is something to pick.
+///
+/// A regex stays free text — a pattern is not a name, and offering 32 `<option>`s for
+/// `^computer_` would be offering the wrong control.
+fn deny_pick_tool(tool_match: &str, choices: &[String]) -> bool {
+    tool_match == policy_rs::deny::MATCH_FIXED && !choices.is_empty()
+}
+
+/// The argument names the form offers for a tool: the schema's `properties` keys.
+///
+/// `selectedTool` is looked up by name alone (`toolNames.includes(tool)`) with no
+/// regard for the match kind, so a regex that happens to spell a registered name —
+/// `grep`, which as a pattern matches exactly that one tool — does offer its
+/// arguments. An unknown name has no schema, and that empty answer is what turns the
+/// field back into a text box.
+fn deny_parameter_names(tool: &str) -> &'static [&'static str] {
+    dao_rs::TOOLS
+        .iter()
+        .find(|spec| spec.name == tool)
+        .map_or(&[], |spec| spec.parameters)
+}
+
+/// One argument row's picker: the declared names, with an undeclared value kept at
+/// the head so a stale name stays visible instead of blanking mid-edit.
+///
+/// ```js
+/// fieldChoices = parameterNames.length > 0
+///   ? (item.field && !parameterNames.includes(item.field) ? [item.field, ...parameterNames] : parameterNames)
+///   : []
+/// ```
+///
+/// The empty answer is the third branch above, and it means "no schema, no picker".
+fn deny_field_choices(field: &str, declared: &[&'static str]) -> Vec<String> {
+    // The outer branch of that ternary is `parameterNames.length > 0`: a tool without
+    // a schema has no picker, and the current value is not offered as one either.
+    if declared.is_empty() {
+        return Vec::new();
+    }
+    let mut choices: Vec<String> = declared.iter().map(|name| name.to_string()).collect();
+    if !field.is_empty() && !declared.contains(&field) {
+        choices.insert(0, field.to_string());
+    }
+    choices
+}
+
+/// What `chooseTool` does to the draft's argument rows when a different tool is
+/// picked: a name the new tool does not declare is cleared, not removed, so the row
+/// stays where the operator put it and the value box keeps its contents.
+///
+/// A tool that declares nothing leaves every row alone. Clearing them all — the
+/// obvious reading of "the new tool has no parameters" — would erase work that
+/// switching back does not bring back, which is why the source returns early.
+fn deny_prune_fields(fields: &[String], declared: &[&'static str]) -> Vec<String> {
+    if declared.is_empty() {
+        return fields.to_vec();
+    }
+    fields
+        .iter()
+        .map(|field| {
+            if declared.contains(&field.as_str()) {
+                field.clone()
+            } else {
+                String::new()
+            }
+        })
+        .collect()
+}
+
 fn deny_matcher_row(
     theme: &Theme,
     current: &str,
@@ -425,6 +522,48 @@ fn deny_matcher_row(
         );
     }
     chips.into_any_element()
+}
+
+/// One name the form offers, as a chip — the port's translation of a `<select>`'s
+/// `<option>`, the same way the whitelist page turned its tool `<select>` into
+/// counting chips (ADR-044). A closed dropdown hides 32 names; a chip row shows them.
+///
+/// `name` is what gets written into the field, `label` what it reads as; they differ
+/// only for the empty choice, which the source spells as `<option value="">`.
+fn deny_name_chip(
+    theme: &Theme,
+    prefix: &str,
+    name: &str,
+    label: &str,
+    active: bool,
+    slot: DenyPickSlot,
+    weak: WeakEntity<Shell>,
+) -> AnyElement {
+    let target = weak;
+    let value = name.to_string();
+    let id = format!("{prefix}-{}", if name.is_empty() { "none" } else { name });
+    div()
+        .id(SharedString::from(id))
+        .px_2()
+        .py_1()
+        .rounded_md()
+        .border_1()
+        .border_color(if active { theme.accent } else { theme.border })
+        .text_color(if active {
+            theme.accent
+        } else {
+            theme.muted_foreground
+        })
+        .text_xs()
+        .cursor_pointer()
+        .child(label.to_string())
+        .on_click(move |_, window, app| {
+            let value = value.clone();
+            let _ = target.update(app, |this, cx| {
+                this.pick_deny_name(value, slot, window, cx);
+            });
+        })
+        .into_any_element()
 }
 
 /// The database the Python server writes. `NGY_DB` overrides it for a checkout
@@ -1222,6 +1361,10 @@ struct Shell {
     /// row is an input entity, which is why adding one needs a window.
     deny_form_open: bool,
     deny_tool_input: Entity<InputState>,
+    /// The tool box's keystrokes repaint the page: the argument pickers and the tool
+    /// picker both read its value, and a name typed in regex mode still selects a
+    /// schema (`deny_parameter_names`).
+    _deny_tool_input_subscription: Subscription,
     deny_tool_match: String,
     deny_reason_input: Entity<InputState>,
     deny_args: Vec<DenyArgRow>,
@@ -1543,6 +1686,8 @@ impl Shell {
         });
         let deny_reason_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("拒绝时告诉模型的理由（可留空）"));
+        let deny_tool_input_subscription =
+            cx.subscribe(&deny_tool_input, |_, _, _: &InputEvent, cx| cx.notify());
         let permission_search = cx.new(|cx| {
             InputState::new(window, cx).placeholder("搜索工具或目标")
         });
@@ -1577,6 +1722,7 @@ impl Shell {
             permission_page: 1,
             deny_form_open: false,
             deny_tool_input,
+            _deny_tool_input_subscription: deny_tool_input_subscription,
             deny_tool_match: policy_rs::deny::MATCH_FIXED.to_string(),
             deny_reason_input,
             deny_args,
@@ -1760,6 +1906,8 @@ impl Shell {
         });
         let deny_reason_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("拒绝时告诉模型的理由（可留空）"));
+        let deny_tool_input_subscription =
+            cx.subscribe(&deny_tool_input, |_, _, _: &InputEvent, cx| cx.notify());
         let permission_search = cx.new(|cx| {
             InputState::new(window, cx).placeholder("搜索工具或目标")
         });
@@ -1832,6 +1980,7 @@ impl Shell {
             permission_page: 1,
             deny_form_open: false,
             deny_tool_input,
+            _deny_tool_input_subscription: deny_tool_input_subscription,
             deny_tool_match: policy_rs::deny::MATCH_FIXED.to_string(),
             deny_reason_input,
             deny_args,
@@ -2872,6 +3021,52 @@ impl Shell {
         }
     }
 
+    /// A name clicked in one of the form's two pickers.
+    ///
+    /// The pickers write into the same `InputState` the text box would have owned, so
+    /// the value has one home and `submit_deny_rule` needs no second path. Picking a
+    /// tool also runs `chooseTool`'s pruning: a row whose field the new tool does not
+    /// declare is cleared in place, because a rule naming an argument the tool never
+    /// receives is a rule that never matches.
+    fn pick_deny_name(
+        &mut self,
+        value: String,
+        slot: DenyPickSlot,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.deny_write_error = None;
+        match slot {
+            DenyPickSlot::Tool => {
+                self.deny_tool_input
+                    .update(cx, |state, cx| state.set_value(value.clone(), window, cx));
+                let declared = deny_parameter_names(&value);
+                let fields: Vec<String> = self
+                    .deny_args
+                    .iter()
+                    .map(|row| row.field.read(cx).value().to_string())
+                    .collect();
+                for (row, field) in self
+                    .deny_args
+                    .iter()
+                    .zip(deny_prune_fields(&fields, declared))
+                {
+                    if row.field.read(cx).value().as_ref() != field {
+                        row.field
+                            .update(cx, |state, cx| state.set_value(field, window, cx));
+                    }
+                }
+            }
+            DenyPickSlot::Argument(index) => {
+                if let Some(row) = self.deny_args.get_mut(index) {
+                    row.field
+                        .update(cx, |state, cx| state.set_value(value, window, cx));
+                }
+            }
+        }
+        cx.notify();
+    }
+
     /// `POST /api/admin/denylist`, from the form.
     ///
     /// The page's two checks come first, in the same order the source's `submit` does
@@ -3637,7 +3832,7 @@ impl Shell {
         content = content.child(toolbar);
 
         if self.deny_form_open {
-            content = content.child(self.deny_form(theme, weak.clone()));
+            content = content.child(self.deny_form(theme, weak.clone(), cx));
         }
 
         if data.deny_rules.is_empty() {
@@ -3704,7 +3899,13 @@ impl Shell {
     /// one is refused by disabling its button rather than by an error message, because
     /// "remove this condition" and "block the whole tool" are easy to confuse when the
     /// list is empty.
-    fn deny_form(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
+    ///
+    /// Two of the five fields are pickers rather than text boxes, because a name the
+    /// registry never heard of makes a rule that can never match (ADR-047): the tool,
+    /// in exact-match mode, and each argument's field, from the selected tool's
+    /// schema. Both write into the same `InputState` the text box would, so
+    /// `submit_deny_rule` still reads one place per value.
+    fn deny_form(&self, theme: &Theme, weak: WeakEntity<Self>, cx: &Context<Self>) -> AnyElement {
         let caption = |text: &'static str| {
             div()
                 .text_xs()
@@ -3712,50 +3913,127 @@ impl Shell {
                 .child(text)
         };
 
+        let names: Vec<&'static str> = dao_rs::TOOLS.iter().map(|tool| tool.name).collect();
+        let tool = self.deny_tool_input.read(cx).value().to_string();
+        let choices = deny_tool_choices(&tool, &names);
+        let pick_tool = deny_pick_tool(&self.deny_tool_match, &choices);
+        let declared = deny_parameter_names(&tool);
+
+        // The tool: every registered name, or the text box when a pattern is being
+        // typed. `choices` already carries a value the registry does not know.
+        let tool_field: AnyElement = if pick_tool {
+            let mut chips = h_flex().flex_wrap().gap_1().child(deny_name_chip(
+                theme,
+                "deny-tool",
+                "",
+                "选择工具",
+                tool.is_empty(),
+                DenyPickSlot::Tool,
+                weak.clone(),
+            ));
+            for name in &choices {
+                chips = chips.child(deny_name_chip(
+                    theme,
+                    "deny-tool",
+                    name,
+                    name,
+                    tool == *name,
+                    DenyPickSlot::Tool,
+                    weak.clone(),
+                ));
+            }
+            chips.into_any_element()
+        } else {
+            div()
+                .w(px(360.))
+                .child(Input::new(&self.deny_tool_input).cleanable(true))
+                .into_any_element()
+        };
+
         let mut rows = v_flex().gap_2();
         for (index, row) in self.deny_args.iter().enumerate() {
-            let mut line = h_flex()
-                .gap_2()
-                .items_center()
-                .child(
-                    div()
-                        .w(px(180.))
-                        .child(Input::new(&row.field).cleanable(true)),
-                )
-                .child(deny_matcher_row(
+            // The field: the declared names, or the text box when the tool has no
+            // schema (a pattern, or a tool that takes no arguments).
+            let field: AnyElement = if declared.is_empty() {
+                div()
+                    .w(px(220.))
+                    .child(Input::new(&row.field).cleanable(true))
+                    .into_any_element()
+            } else {
+                let value = row.field.read(cx).value().to_string();
+                let mut chips = h_flex().flex_wrap().gap_1().child(deny_name_chip(
                     theme,
-                    &row.match_kind,
-                    format!("deny-arg-kind-{index}"),
-                    DenyMatchSlot::Argument(index),
+                    &format!("deny-field-{index}"),
+                    "",
+                    "选择参数",
+                    value.is_empty(),
+                    DenyPickSlot::Argument(index),
                     weak.clone(),
-                ))
+                ));
+                for name in deny_field_choices(&value, declared) {
+                    chips = chips.child(deny_name_chip(
+                        theme,
+                        &format!("deny-field-{index}"),
+                        &name,
+                        &name,
+                        value == name,
+                        DenyPickSlot::Argument(index),
+                        weak.clone(),
+                    ));
+                }
+                chips.into_any_element()
+            };
+
+            let mut block = v_flex()
+                .gap_2()
+                .p_3()
+                .rounded_md()
+                .border_1()
+                .border_color(theme.border)
                 .child(
-                    div()
-                        .flex_1()
-                        .child(Input::new(&row.value).cleanable(true)),
+                    h_flex()
+                        .items_center()
+                        .gap_2()
+                        .child(caption("参数名"))
+                        .child(field),
+                )
+                .child(
+                    h_flex()
+                        .items_center()
+                        .gap_2()
+                        .child(deny_matcher_row(
+                            theme,
+                            &row.match_kind,
+                            format!("deny-arg-kind-{index}"),
+                            DenyMatchSlot::Argument(index),
+                            weak.clone(),
+                        ))
+                        .child(div().flex_1().child(Input::new(&row.value).cleanable(true))),
                 );
             if self.deny_args.len() > 1 {
                 let target = weak.clone();
-                line = line.child(
-                    div()
-                        .id(SharedString::from(format!("remove-deny-arg-{index}")))
-                        .px_2()
-                        .py_1()
-                        .rounded_md()
-                        .border_1()
-                        .border_color(theme.border)
-                        .text_xs()
-                        .cursor_pointer()
-                        .child("×")
-                        .on_click(move |_, _, app| {
-                            let _ = target.update(app, |this, cx| {
-                                this.remove_deny_arg(index);
-                                cx.notify();
-                            });
-                        }),
+                block = block.child(
+                    h_flex().child(
+                        div()
+                            .id(SharedString::from(format!("remove-deny-arg-{index}")))
+                            .px_2()
+                            .py_1()
+                            .rounded_md()
+                            .border_1()
+                            .border_color(theme.border)
+                            .text_xs()
+                            .cursor_pointer()
+                            .child("删除这个条件")
+                            .on_click(move |_, _, app| {
+                                let _ = target.update(app, |this, cx| {
+                                    this.remove_deny_arg(index);
+                                    cx.notify();
+                                });
+                            }),
+                    ),
                 );
             }
-            rows = rows.child(line);
+            rows = rows.child(block);
         }
 
         let add_arg_target = weak.clone();
@@ -3779,17 +4057,20 @@ impl Shell {
             .bg(theme.muted)
             .child(div().text_sm().child("新增黑名单规则"))
             .child(
+                v_flex()
+                    .gap_1()
+                    .child(caption(if pick_tool {
+                        "工具（必填；从注册表选，写不进一个不存在的工具名）"
+                    } else {
+                        "工具名（必填；正则不按名字校验，切回精确后才需要是注册表里的名字）"
+                    }))
+                    .child(tool_field),
+            )
+            .child(
                 h_flex()
                     .flex_wrap()
                     .items_end()
                     .gap_4()
-                    .child(
-                        v_flex()
-                            .gap_1()
-                            .w(px(360.))
-                            .child(caption("工具名（必填；正则时是一段模式）"))
-                            .child(Input::new(&self.deny_tool_input).cleanable(true)),
-                    )
                     .child(
                         v_flex()
                             .gap_1()
@@ -8359,7 +8640,7 @@ fn tool_row(theme: &Theme, tool: &ToolSpec, agents: String, show_english: bool) 
             div()
                 .w(px(TOOL_PARAMS_WIDTH))
                 .text_sm()
-                .child(tool.parameter_count.to_string()),
+                .child(tool.parameter_count().to_string()),
         )
         .child(
             div()
@@ -11008,6 +11289,186 @@ mod manager_search {
     }
 }
 
+/// 黑名单表单的两级联动，比对的是源里三个表达式的返回值。
+///
+/// 夹具 `deny_form.json` 由 `dao-rs/fixtures/gen_deny_form.mjs` 生成：把
+/// `DenyListManager.jsx` 里的状态块（`toolNames` … `parameterNames`）、`chooseTool`
+/// 闭包、以及参数行里那段 `fieldChoices` 三元表达式按文本切出来，在 node 里注入
+/// 每一例的初值跑一遍。工具行来自 `tools.json`，也就是真注册表的 dump。
+///
+/// 两件只在对照里才看得见的事：
+/// - **参数名不看匹配方式**：`selectedTool` 只按 `toolNames.includes(tool)` 找，
+///   所以正则模式下打一个恰好等于注册名的模式（`grep`）仍会给出它的参数名；
+/// - **不认识的名字不丢**：两个选择器都把当前值排在列表最前面 —— 切回精确匹配时
+///   不会把刚打的模式改写掉，手改过的文件里那条名字也不会被静默抹掉。
+#[cfg(test)]
+mod deny_form {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn fixture() -> serde_json::Value {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("dao-rs")
+            .join("fixtures")
+            .join("deny_form.json");
+        let text = std::fs::read_to_string(path).expect("dao-rs/fixtures/deny_form.json");
+        serde_json::from_str(&text).expect("fixture is JSON")
+    }
+
+    fn strings(value: &serde_json::Value) -> Vec<String> {
+        value
+            .as_array()
+            .expect("an array")
+            .iter()
+            .map(|item| item.as_str().unwrap_or("").to_string())
+            .collect()
+    }
+
+    fn tool_names() -> Vec<&'static str> {
+        dao_rs::TOOLS.iter().map(|tool| tool.name).collect()
+    }
+
+    fn declared(tool: &str) -> Vec<String> {
+        deny_parameter_names(tool)
+            .iter()
+            .map(|name| name.to_string())
+            .collect()
+    }
+
+    /// 每一例：工具与匹配方式 → 选择器里有什么、给不给选择器、参数名是什么。
+    #[test]
+    fn the_pickers_offer_what_the_source_offered() {
+        let fixture = fixture();
+        let names = tool_names();
+        let mut checked = 0;
+        for case in fixture["parameter_cases"].as_array().expect("cases") {
+            let tool = case["tool"].as_str().expect("tool");
+            let kind = case["tool_match"].as_str().expect("tool_match");
+            let choices = deny_tool_choices(tool, &names);
+            assert_eq!(choices, strings(&case["tool_choices"]), "{tool:?} {kind}");
+            assert_eq!(
+                deny_pick_tool(kind, &choices),
+                case["pick_tool"].as_bool().expect("pick_tool"),
+                "{tool:?} {kind}"
+            );
+            assert_eq!(
+                declared(tool),
+                strings(&case["parameter_names"]),
+                "{tool:?} {kind}"
+            );
+            checked += 1;
+        }
+        assert_eq!(checked, 72, "32 个工具 × 2 种匹配 + 4 个模式 × 2");
+    }
+
+    /// 参数行的选择器：声明的名字按声明顺序；未声明的名字排在最前，不消失。
+    #[test]
+    fn an_undeclared_argument_stays_in_the_list() {
+        let fixture = fixture();
+        let ghost = fixture["ghost_field"].as_str().expect("ghost_field");
+        let mut ghosts = 0;
+        for case in fixture["field_cases"].as_array().expect("cases") {
+            let tool = case["tool"].as_str().expect("tool");
+            let field = case["field"].as_str().expect("field");
+            let got = deny_field_choices(field, deny_parameter_names(tool));
+            assert_eq!(got, strings(&case["field_choices"]), "{tool} {field:?}");
+            if field == ghost {
+                if deny_parameter_names(tool).is_empty() {
+                    // 没有 schema 的工具连当前值都不提供：那个字段是一个文本框。
+                    assert!(got.is_empty(), "{tool}");
+                } else {
+                    ghosts += 1;
+                    assert_eq!(got.first().map(String::as_str), Some(ghost), "{tool}");
+                }
+            }
+        }
+        assert!(ghosts >= 30, "每个带参数的工具都记了一例未声明的名字");
+    }
+
+    /// 选一个工具会把新工具不认识的参数名清掉——就地清空，不删行。
+    #[test]
+    fn picking_a_tool_clears_the_names_it_does_not_declare() {
+        let fixture = fixture();
+        let mut blanked = 0;
+        for case in fixture["prune_cases"].as_array().expect("cases") {
+            let target = case["to_tool"].as_str().expect("to_tool");
+            let fields = strings(&case["fields"]);
+            let expected = strings(&case["fields_after"]);
+            let got = deny_prune_fields(&fields, deny_parameter_names(target));
+            assert_eq!(got, expected, "{target}");
+            assert_eq!(got.len(), fields.len(), "行数不变：{target}");
+            if got.iter().any(String::is_empty) {
+                blanked += 1;
+            }
+        }
+        assert!(blanked >= 30, "夹具里绝大多数目标工具都会清掉至少一行");
+    }
+
+    /// 新工具一个参数都不声明时，行**原样**留着。
+    ///
+    /// 这是源里那个提前 `return`。看起来更顺的写法是「一行都不对，那就全清」，
+    /// 但那会把操作者刚填的条件抹掉，而且切回原工具时拿不回来 —— 夹具里
+    /// `task_list`（零参数）和未注册的名字都属于这一支。
+    #[test]
+    fn a_tool_without_a_schema_leaves_the_rows_alone() {
+        let fields = vec![
+            "todos".to_string(),
+            "ghost_argument".to_string(),
+            String::new(),
+        ];
+        assert_eq!(deny_prune_fields(&fields, &[]), fields);
+        assert_eq!(
+            deny_prune_fields(&["todos".to_string()], &["path"]),
+            vec![String::new()],
+            "有 schema 时照常清"
+        );
+
+        // 夹具里每一条「目标工具没有 schema」的例子都必须是原样；反过来不成立 ——
+        // 切回同一个工具时，字段本来就全都声明过，也原样。
+        let fixture = fixture();
+        let mut untouched = 0;
+        for case in fixture["prune_cases"].as_array().expect("cases") {
+            let target = case["to_tool"].as_str().expect("to_tool");
+            if !deny_parameter_names(target).is_empty() {
+                continue;
+            }
+            assert_eq!(
+                strings(&case["fields_after"]),
+                strings(&case["fields"]),
+                "{target}"
+            );
+            untouched += 1;
+        }
+        assert!(untouched >= 3, "task_list 与未注册的名字都在夹具里");
+    }
+
+    /// 两处「顺手优化」会弄错的地方，以及夹具对它们的说法。
+    #[test]
+    fn the_two_places_a_tidy_reading_is_wrong() {
+        let names = tool_names();
+        let ghost = "web_";
+
+        // 一：未注册的名字排在最前，注册名一个不多一个不少。
+        let choices = deny_tool_choices(ghost, &names);
+        assert_eq!(choices.len(), names.len() + 1);
+        assert_eq!(choices.first().map(String::as_str), Some(ghost));
+        assert_eq!(
+            deny_tool_choices("grep", &names),
+            names.iter().map(|n| n.to_string()).collect::<Vec<_>>()
+        );
+        assert_eq!(
+            deny_tool_choices("", &names),
+            names.iter().map(|n| n.to_string()).collect::<Vec<_>>(),
+            "空串不是名字，不往列表里插"
+        );
+
+        // 二：正则模式关掉的是**工具选择器**，不是参数名。
+        assert!(!deny_pick_tool("regex", &choices));
+        assert!(declared("grep").contains(&"pattern".to_string()));
+        assert!(declared(ghost).is_empty(), "没注册的名字没有 schema");
+    }
+}
+
 /// 工具页的搜索，比对的是源里 `const filtered = useMemo(...)` 的返回值。
 ///
 /// 夹具由 `dao-rs/fixtures/gen_tool_search.py` 生成：行来自真路由 `GET /api/tools`
@@ -11165,7 +11626,7 @@ mod tool_search {
             category: "other",
             has_preview: false,
             source: "",
-            parameter_count: 0,
+            parameters: &[],
             agent_ids: &[],
         };
         assert_eq!(bare.shown_description(false), "English only");

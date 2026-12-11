@@ -34,13 +34,25 @@ pub struct ToolSpec {
     pub has_preview: bool,
     /// Implementing file in the Python tree.
     pub source: &'static str,
-    pub parameter_count: usize,
+    /// `parameters.properties`' names, in the order the schema declares them —
+    /// `Object.keys(selectedTool?.parameters?.properties || {})` in
+    /// `DenyListManager.jsx`, which is what the blacklist form's argument picker
+    /// offers (ADR-047). Types and descriptions belong to a detail view that does
+    /// not exist yet, so they are not carried here.
+    pub parameters: &'static [&'static str],
     /// Ids of the agents whose configuration enables this tool — the join
     /// `GET /api/tools` performs, with `tool_names == None` meaning all of them.
     pub agent_ids: &'static [&'static str],
 }
 
 impl ToolSpec {
+    /// The list page's arity column. Derived rather than stored: a count that
+    /// travels beside the names can disagree with them, and the names are what the
+    /// blacklist form offers.
+    pub fn parameter_count(&self) -> usize {
+        self.parameters.len()
+    }
+
     /// `ToolRow`'s rule from `ToolManager.jsx`: the translation replaces the
     /// English description unless the toggle asks for English — never a mix. A
     /// tool without a translation falls back to the English text either way.
@@ -74,7 +86,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/todo_write/tool.py",
-        parameter_count: 1,
+        parameters: &["todos"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -86,7 +98,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "other",
         has_preview: false,
         source: "agent/tools/memory_search/tool.py",
-        parameter_count: 2,
+        parameters: &["query", "limit"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -98,7 +110,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "other",
         has_preview: false,
         source: "agent/tools/memory_save/tool.py",
-        parameter_count: 5,
+        parameters: &["name", "type", "description", "body", "scope"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -110,7 +122,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/task_create/tool.py",
-        parameter_count: 2,
+        parameters: &["subject", "description"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -122,7 +134,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/task_update/tool.py",
-        parameter_count: 2,
+        parameters: &["task_id", "add_blocked_by"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -134,7 +146,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/task_list/tool.py",
-        parameter_count: 0,
+        parameters: &[],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -146,7 +158,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/task_get/tool.py",
-        parameter_count: 1,
+        parameters: &["task_id"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -158,7 +170,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/task_claim/tool.py",
-        parameter_count: 1,
+        parameters: &["task_id"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -170,7 +182,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/task_complete/tool.py",
-        parameter_count: 1,
+        parameters: &["task_id"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -182,7 +194,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "other",
         has_preview: false,
         source: "agent/tools/subagent/tool.py",
-        parameter_count: 1,
+        parameters: &["prompt"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -194,7 +206,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/workflow/tool.py",
-        parameter_count: 3,
+        parameters: &["name", "args", "resume_from_run_id"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -206,7 +218,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/team_spawn/tool.py",
-        parameter_count: 4,
+        parameters: &["name", "role", "prompt", "task_id"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -218,7 +230,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/team_send/tool.py",
-        parameter_count: 2,
+        parameters: &["to", "content"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -230,7 +242,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/team_status/tool.py",
-        parameter_count: 1,
+        parameters: &["wait_seconds"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -242,7 +254,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/team_shutdown/tool.py",
-        parameter_count: 1,
+        parameters: &["name"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -254,7 +266,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "compute",
         has_preview: false,
         source: "agent/tools/code_interpreter/tool.py",
-        parameter_count: 1,
+        parameters: &["code"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -266,7 +278,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "file",
         has_preview: false,
         source: "agent/tools/glob/tool.py",
-        parameter_count: 2,
+        parameters: &["pattern", "path"],
         agent_ids: &["build", "plan", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -278,7 +290,21 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "file",
         has_preview: false,
         source: "agent/tools/grep/tool.py",
-        parameter_count: 13,
+        parameters: &[
+            "pattern",
+            "path",
+            "glob",
+            "type",
+            "output_mode",
+            "case_insensitive",
+            "multiline",
+            "line_numbers",
+            "context",
+            "before_context",
+            "after_context",
+            "head_limit",
+            "offset",
+        ],
         agent_ids: &["build", "plan", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -290,7 +316,14 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "network",
         has_preview: false,
         source: "agent/tools/web_search/tool.py",
-        parameter_count: 6,
+        parameters: &[
+            "query",
+            "allowed_domains",
+            "blocked_domains",
+            "num_results",
+            "search_type",
+            "context_max_characters",
+        ],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -302,7 +335,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "network",
         has_preview: false,
         source: "agent/tools/web_fetch/tool.py",
-        parameter_count: 1,
+        parameters: &["url"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -314,7 +347,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "network",
         has_preview: false,
         source: "agent/tools/web_browser/tool.py",
-        parameter_count: 2,
+        parameters: &["url", "action"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -326,7 +359,16 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "network",
         has_preview: false,
         source: "agent/tools/vault_http/tool.py",
-        parameter_count: 8,
+        parameters: &[
+            "url",
+            "vault_auth_key",
+            "reason",
+            "method",
+            "auth_scheme",
+            "auth_header_name",
+            "body",
+            "body_content_type",
+        ],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -338,7 +380,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "file",
         has_preview: false,
         source: "agent/tools/read_file/tool.py",
-        parameter_count: 4,
+        parameters: &["file_path", "offset", "limit", "encoding"],
         agent_ids: &[
             "build",
             "ask",
@@ -355,7 +397,13 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "file",
         has_preview: true,
         source: "agent/tools/edit_file/tool.py",
-        parameter_count: 5,
+        parameters: &[
+            "file_path",
+            "old_string",
+            "new_string",
+            "replace_all",
+            "encoding",
+        ],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -367,7 +415,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "file",
         has_preview: false,
         source: "agent/tools/write_file/tool.py",
-        parameter_count: 3,
+        parameters: &["file_path", "content", "encoding"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -379,7 +427,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "file",
         has_preview: false,
         source: "agent/tools/delete_file/tool.py",
-        parameter_count: 1,
+        parameters: &["file_path"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -391,7 +439,14 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "shell",
         has_preview: false,
         source: "agent/tools/exec_command/tool.py",
-        parameter_count: 6,
+        parameters: &[
+            "command",
+            "timeout",
+            "description",
+            "run_in_background",
+            "tty",
+            "dangerouslyDisableSandbox",
+        ],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -403,7 +458,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "shell",
         has_preview: false,
         source: "agent/tools/write_stdin/tool.py",
-        parameter_count: 4,
+        parameters: &["session_id", "chars", "yield_time_ms", "max_output_tokens"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -415,7 +470,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "computer",
         has_preview: false,
         source: "agent/tools/computer_observe/tool.py",
-        parameter_count: 4,
+        parameters: &["action", "pid", "window_id", "screenshot"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -427,7 +482,33 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "computer",
         has_preview: true,
         source: "agent/tools/computer_control/tool.py",
-        parameter_count: 25,
+        parameters: &[
+            "action",
+            "pid",
+            "window_id",
+            "element_token",
+            "x",
+            "y",
+            "from_x",
+            "from_y",
+            "to_x",
+            "to_y",
+            "delta_x",
+            "delta_y",
+            "direction",
+            "amount",
+            "text",
+            "key",
+            "keys",
+            "path",
+            "name",
+            "aumid",
+            "urls",
+            "width",
+            "height",
+            "delivery_mode",
+            "params",
+        ],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -439,7 +520,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "interaction",
         has_preview: false,
         source: "agent/tools/ask_user_question/tool.py",
-        parameter_count: 1,
+        parameters: &["questions"],
         agent_ids: &["build", "plan", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -451,7 +532,7 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "file",
         has_preview: false,
         source: "agent/tools/skill_create/tool.py",
-        parameter_count: 2,
+        parameters: &["name", "files"],
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
 ];
