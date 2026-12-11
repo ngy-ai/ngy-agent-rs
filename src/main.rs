@@ -566,6 +566,34 @@ fn llm_form_inputs(window: &mut Window, cx: &mut Context<Shell>) -> LlmFormInput
     }
 }
 
+/// The three manager tables' search boxes.
+///
+/// The source gives each page one `ManagerSearch`: an input, a clear button and a
+/// `matched/total` count — no scope dropdown, unlike the skills and memories pages.
+/// The placeholders are the source's own sentences (`providerSearchPlaceholder` …),
+/// which is also the only thing that says what the box reads without opening it.
+fn manager_search_inputs(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+) -> (
+    Entity<InputState>,
+    Entity<InputState>,
+    Entity<InputState>,
+    [Subscription; 3],
+) {
+    let provider = cx.new(|cx| InputState::new(window, cx).placeholder("搜索名称、协议或地址"));
+    let model = cx.new(|cx| InputState::new(window, cx).placeholder("搜索名称、Provider 或协议"));
+    let mcp = cx.new(|cx| {
+        InputState::new(window, cx).placeholder("搜索名称、描述、传输方式或目标")
+    });
+    let subscriptions = [
+        cx.subscribe(&provider, |_, _, _: &InputEvent, cx| cx.notify()),
+        cx.subscribe(&model, |_, _, _: &InputEvent, cx| cx.notify()),
+        cx.subscribe(&mcp, |_, _, _: &InputEvent, cx| cx.notify()),
+    ];
+    (provider, model, mcp, subscriptions)
+}
+
 /// The config page's three numbers, seeded with the values the loaders answered.
 ///
 /// `default_value` rather than `placeholder`: a placeholder is grey text that looks
@@ -1209,6 +1237,14 @@ struct Shell {
     providers_scroll: ScrollHandle,
     models_scroll: ScrollHandle,
     mcp_scroll: ScrollHandle,
+    /// 三张表各自的搜索框。源面板每页一个 `ManagerSearch`，都是「一个输入框 + 清除 +
+    /// 匹配数」，没有范围下拉——所以这里也没有 chip，只有输入框。
+    provider_search: Entity<InputState>,
+    model_search: Entity<InputState>,
+    mcp_search: Entity<InputState>,
+    _provider_search_subscription: Subscription,
+    _model_search_subscription: Subscription,
+    _mcp_search_subscription: Subscription,
     llm_form_inputs: LlmFormInputs,
     agents_scroll: ScrollHandle,
     /// Where the overview was scrolled to. The page is taller than the window
@@ -1457,6 +1493,8 @@ impl Shell {
         let (agent_name_input, agent_icon_input, agent_description_input, agent_prompt_input) =
             agent_inputs(window, cx);
         let llm_form_inputs = llm_form_inputs(window, cx);
+        let (provider_search, model_search, mcp_search, [provider_search_sub, model_search_sub, mcp_search_sub]) =
+            manager_search_inputs(window, cx);
         let policy_root = path.parent().map(Path::to_path_buf).unwrap_or_default();
         Self {
             page: Page::Overview,
@@ -1509,6 +1547,12 @@ impl Shell {
             providers_scroll: ScrollHandle::default(),
             models_scroll: ScrollHandle::default(),
             mcp_scroll: ScrollHandle::default(),
+            provider_search,
+            model_search,
+            mcp_search,
+            _provider_search_subscription: provider_search_sub,
+            _model_search_subscription: model_search_sub,
+            _mcp_search_subscription: mcp_search_sub,
             llm_form_inputs,
             agents_scroll: ScrollHandle::default(),
             overview_scroll: ScrollHandle::default(),
@@ -1642,6 +1686,8 @@ impl Shell {
         let (agent_name_input, agent_icon_input, agent_description_input, agent_prompt_input) =
             agent_inputs(window, cx);
         let llm_form_inputs = llm_form_inputs(window, cx);
+        let (provider_search, model_search, mcp_search, [provider_search_sub, model_search_sub, mcp_search_sub]) =
+            manager_search_inputs(window, cx);
         let memory_enabled = true;
         let memory_auto_extract = true;
         Self {
@@ -1732,6 +1778,12 @@ impl Shell {
             providers_scroll: ScrollHandle::default(),
             models_scroll: ScrollHandle::default(),
             mcp_scroll: ScrollHandle::default(),
+            provider_search,
+            model_search,
+            mcp_search,
+            _provider_search_subscription: provider_search_sub,
+            _model_search_subscription: model_search_sub,
+            _mcp_search_subscription: mcp_search_sub,
             llm_form_inputs,
             agents_scroll: ScrollHandle::default(),
             selected_schedule: None,
@@ -5902,10 +5954,20 @@ impl Shell {
         }
 
         let mut rows = v_flex();
+        // The box filters the list already in hand, so the count and the rows come from
+        // the same pass — no second query, and no chance of the two disagreeing.
+        let query = self.provider_search.read(cx).value().to_string();
+        let visible: Vec<&Provider> = data
+            .providers
+            .iter()
+            .filter(|provider| provider_matches(&query, provider))
+            .collect();
         if data.providers.is_empty() {
-            rows = rows.child(empty_note(theme, "没有记录"));
+            rows = rows.child(empty_note(theme, "暂无 Provider 配置"));
+        } else if visible.is_empty() {
+            rows = rows.child(empty_note(theme, "没有匹配结果"));
         }
-        for provider in &data.providers {
+        for provider in &visible {
             let mut row = h_flex()
                 .items_center()
                 .px_4()
@@ -5994,7 +6056,13 @@ impl Shell {
             .gap_4()
             .overflow_y_scroll()
             .track_scroll(&self.providers_scroll)
-            .child(toolbar);
+            .child(toolbar)
+            .child(manager_search_bar(
+                theme,
+                &self.provider_search,
+                visible.len(),
+                data.providers.len(),
+            ));
         if self.provider_form_open {
             page = page.child(self.provider_form(theme, weak.clone()));
         }
@@ -6231,10 +6299,18 @@ impl Shell {
         }
 
         let mut rows = v_flex();
+        let query = self.model_search.read(cx).value().to_string();
+        let visible: Vec<&Model> = data
+            .models
+            .iter()
+            .filter(|model| model_matches(&query, model))
+            .collect();
         if data.models.is_empty() {
-            rows = rows.child(empty_note(theme, "没有记录"));
+            rows = rows.child(empty_note(theme, "暂无模型配置"));
+        } else if visible.is_empty() {
+            rows = rows.child(empty_note(theme, "没有匹配结果"));
         }
-        for model in &data.models {
+        for model in &visible {
             let provider = if model.provider_name.is_empty() {
                 "-".to_string()
             } else if model.protocol.is_empty() {
@@ -6319,7 +6395,13 @@ impl Shell {
             .gap_4()
             .overflow_y_scroll()
             .track_scroll(&self.models_scroll)
-            .child(toolbar);
+            .child(toolbar)
+            .child(manager_search_bar(
+                theme,
+                &self.model_search,
+                visible.len(),
+                data.models.len(),
+            ));
         if self.model_form_open {
             page = page.child(self.model_form(theme, weak.clone()));
         }
@@ -6543,10 +6625,18 @@ impl Shell {
         }
 
         let mut rows = v_flex();
+        let query = self.mcp_search.read(cx).value().to_string();
+        let visible: Vec<&McpServer> = data
+            .mcp_servers
+            .iter()
+            .filter(|server| mcp_matches(&query, server))
+            .collect();
         if data.mcp_servers.is_empty() {
-            rows = rows.child(empty_note(theme, "没有记录"));
+            rows = rows.child(empty_note(theme, "暂无 MCP 配置"));
+        } else if visible.is_empty() {
+            rows = rows.child(empty_note(theme, "没有匹配结果"));
         }
-        for server in &data.mcp_servers {
+        for server in &visible {
             let mut row = h_flex()
                 .items_center()
                 .px_4()
@@ -6626,7 +6716,13 @@ impl Shell {
             .gap_4()
             .overflow_y_scroll()
             .track_scroll(&self.mcp_scroll)
-            .child(toolbar);
+            .child(toolbar)
+            .child(manager_search_bar(
+                theme,
+                &self.mcp_search,
+                visible.len(),
+                data.mcp_servers.len(),
+            ));
         if self.mcp_form_open {
             page = page.child(self.mcp_form(theme, weak.clone()));
         }
@@ -9186,7 +9282,9 @@ fn keyword_matches(keyword: &str, fields: &[&str]) -> bool {
     if needle.is_empty() {
         return true;
     }
-    fields.iter().any(|value| value.to_lowercase().contains(&needle))
+    fields
+        .iter()
+        .any(|value| value.to_lowercase().contains(&needle))
 }
 
 /// The memory page's five scopes, over the four columns they read.
@@ -9263,6 +9361,70 @@ impl SkillScope {
 
 fn skill_matches(keyword: &str, scope: SkillScope, skill: &Skill) -> bool {
     keyword_matches(keyword, &scope.fields(skill))
+}
+
+/// The three manager tables read one fixed field list each, written out in the .jsx:
+///
+/// ```text
+/// ProviderManager.jsx   matchesKeyword(search, provider.name, provider.protocol, provider.base_url)
+/// ModelManager.jsx      matchesKeyword(search, model.name, model.provider_name, model.protocol, model.base_url)
+/// McpServerManager.jsx  matchesKeyword(search, server.name, server.description, server.transport, server.target)
+/// ```
+///
+/// The lists are the filter, not a comment about it: each page reads its values through
+/// its own list, the way `MemoryScope::field_names` works, so a fixture that compares
+/// the list to the .jsx is comparing the thing that actually runs. Dropping a column
+/// from a hand-written array would not crash — it would only stop finding rows by that
+/// column, which is the kind of silence a test has to break on purpose.
+const PROVIDER_SEARCH_FIELDS: [&str; 3] = ["name", "protocol", "base_url"];
+const MODEL_SEARCH_FIELDS: [&str; 4] = ["name", "provider_name", "protocol", "base_url"];
+const MCP_SEARCH_FIELDS: [&str; 4] = ["name", "description", "transport", "target"];
+
+fn provider_fields<'a>(provider: &'a Provider) -> Vec<&'a str> {
+    PROVIDER_SEARCH_FIELDS
+        .iter()
+        .map(|field| match *field {
+            "name" => provider.name.as_str(),
+            "protocol" => provider.protocol.as_str(),
+            _ => provider.base_url.as_str(),
+        })
+        .collect()
+}
+
+fn model_fields<'a>(model: &'a Model) -> Vec<&'a str> {
+    MODEL_SEARCH_FIELDS
+        .iter()
+        .map(|field| match *field {
+            "name" => model.name.as_str(),
+            "provider_name" => model.provider_name.as_str(),
+            "protocol" => model.protocol.as_str(),
+            _ => model.base_url.as_str(),
+        })
+        .collect()
+}
+
+fn mcp_fields<'a>(server: &'a McpServer) -> Vec<&'a str> {
+    MCP_SEARCH_FIELDS
+        .iter()
+        .map(|field| match *field {
+            "name" => server.name.as_str(),
+            "description" => server.description.as_str(),
+            "transport" => server.transport.as_str(),
+            _ => server.target.as_str(),
+        })
+        .collect()
+}
+
+fn provider_matches(keyword: &str, provider: &Provider) -> bool {
+    keyword_matches(keyword, &provider_fields(provider))
+}
+
+fn model_matches(keyword: &str, model: &Model) -> bool {
+    keyword_matches(keyword, &model_fields(model))
+}
+
+fn mcp_matches(keyword: &str, server: &McpServer) -> bool {
+    keyword_matches(keyword, &mcp_fields(server))
 }
 
 fn memory_type_label(kind: &str) -> &'static str {
@@ -9576,6 +9738,32 @@ fn empty_note(theme: &Theme, text: impl Into<SharedString>) -> impl IntoElement 
         .text_sm()
         .text_color(theme.muted_foreground)
         .child(text)
+}
+
+/// One `ManagerSearch`, the shape the providers / models / MCP pages share: the box,
+/// and `匹配 m/n` beside it.
+///
+/// The clear button is the input's own `cleanable`, because the text belongs to the
+/// `InputState` — a second button writing `""` into it would be a second owner. Both
+/// numbers for the same reason the source prints `matched/total`: a lone "3" cannot
+/// say whether 3 is all of them.
+fn manager_search_bar(
+    theme: &Theme,
+    input: &Entity<InputState>,
+    matched: usize,
+    total: usize,
+) -> AnyElement {
+    h_flex()
+        .items_center()
+        .gap_3()
+        .child(div().w(px(320.)).child(Input::new(input).cleanable(true)))
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(format!("匹配 {matched}/{total}")),
+        )
+        .into_any_element()
 }
 
 /// `Div` rather than `impl IntoElement`: the overview attaches a click to it, and
@@ -10034,6 +10222,176 @@ mod skill_search {
                 assert_eq!(with_root, without_root, "{keyword:?} {}", skill.path);
             }
         }
+    }
+}
+
+/// The three manager tables' search boxes, judged against the JavaScript they replace.
+///
+/// `gen_manager_search.py` is the only generator here that needs both halves: the rows
+/// come from the three real list routes on a seeded temporary database, and the filter
+/// is the real `matchesKeyword` run in node over the real argument list. That argument
+/// list is the interesting part — dropping `protocol` or `base_url` from it changes no
+/// code, only which rows a person can find — so the fixture records it per page and
+/// this test compares it to the constant the page filters with.
+#[cfg(test)]
+mod manager_search {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn fixture() -> serde_json::Value {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("dao-rs")
+            .join("fixtures")
+            .join("manager_search.json");
+        let text = std::fs::read_to_string(path).expect("dao-rs/fixtures/manager_search.json");
+        serde_json::from_str(&text).expect("fixture is JSON")
+    }
+
+    fn text(value: &serde_json::Value, field: &str) -> String {
+        value[field].as_str().unwrap_or_default().to_string()
+    }
+
+    /// Only the columns the filter reads are recorded; the rest are given the values a
+    /// row with no data would have, because inventing them would suggest the test
+    /// checks them.
+    fn provider_from(value: &serde_json::Value) -> Provider {
+        Provider {
+            provider_id: text(value, "provider_id"),
+            name: text(value, "name"),
+            protocol: text(value, "protocol"),
+            base_url: text(value, "base_url"),
+            rpm_limit: 0,
+            model_count: 0,
+            created_at: String::new(),
+            updated_at: String::new(),
+        }
+    }
+
+    fn model_from(value: &serde_json::Value) -> Model {
+        Model {
+            model_id: text(value, "model_id"),
+            name: text(value, "name"),
+            provider_id: String::new(),
+            provider_name: text(value, "provider_name"),
+            protocol: text(value, "protocol"),
+            base_url: text(value, "base_url"),
+            supports_tool_calls: false,
+            supports_image_input: false,
+            thinking_mode: false,
+            max_input_tokens: 0,
+            max_output_tokens: 0,
+            created_at: String::new(),
+            updated_at: String::new(),
+        }
+    }
+
+    fn server_from(value: &serde_json::Value) -> McpServer {
+        McpServer {
+            mcp_id: text(value, "mcp_id"),
+            name: text(value, "name"),
+            description: text(value, "description"),
+            transport: text(value, "transport"),
+            target: text(value, "target"),
+            created_at: String::new(),
+            updated_at: String::new(),
+        }
+    }
+
+    fn strings(value: &serde_json::Value) -> Vec<String> {
+        value
+            .as_array()
+            .expect("an array")
+            .iter()
+            .map(|item| item.as_str().unwrap_or("").to_string())
+            .collect()
+    }
+
+    #[test]
+    fn filters_match_the_javascript() {
+        let fixture = fixture();
+        let keywords = strings(&fixture["keywords"]);
+        assert!(!keywords.is_empty());
+
+        let mut providers: Vec<Provider> = Vec::new();
+        let mut models: Vec<Model> = Vec::new();
+        let mut servers: Vec<McpServer> = Vec::new();
+        let mut seen = 0;
+
+        for page in fixture["pages"].as_array().expect("pages") {
+            let name = page["page"].as_str().expect("page");
+            let rows = page["rows"].as_array().expect("rows");
+            let expected_fields: &[&str] = match name {
+                "providers" => &PROVIDER_SEARCH_FIELDS,
+                "models" => &MODEL_SEARCH_FIELDS,
+                "mcp" => &MCP_SEARCH_FIELDS,
+                other => panic!("unknown page {other}"),
+            };
+            let recorded: Vec<String> = strings(&page["fields"]);
+            assert_eq!(
+                expected_fields,
+                recorded.as_slice(),
+                "{name}: the argument list the source passes, in its order"
+            );
+
+            match name {
+                "providers" => providers = rows.iter().map(provider_from).collect(),
+                "models" => models = rows.iter().map(model_from).collect(),
+                _ => servers = rows.iter().map(server_from).collect(),
+            }
+            assert!(!rows.is_empty(), "{name}: the fixture carries the rows too");
+
+            for case in page["cases"].as_array().expect("cases") {
+                let keyword = case["keyword"].as_str().expect("keyword");
+                let expected = strings(&case["hits"]);
+                let hits: Vec<String> = match name {
+                    "providers" => providers
+                        .iter()
+                        .filter(|provider| provider_matches(keyword, provider))
+                        .map(|provider| provider.provider_id.clone())
+                        .collect(),
+                    "models" => models
+                        .iter()
+                        .filter(|model| model_matches(keyword, model))
+                        .map(|model| model.model_id.clone())
+                        .collect(),
+                    _ => servers
+                        .iter()
+                        .filter(|server| mcp_matches(keyword, server))
+                        .map(|server| server.mcp_id.clone())
+                        .collect(),
+                };
+                assert_eq!(hits, expected, "{name} {keyword:?}");
+                seen += 1;
+            }
+        }
+
+        assert_eq!(
+            seen,
+            keywords.len() * fixture["pages"].as_array().expect("pages").len()
+        );
+    }
+
+    /// An empty or blank needle matches every row, on all three pages — which is what
+    /// makes clearing the box the same thing as not searching.
+    #[test]
+    fn a_blank_needle_keeps_every_row() {
+        let fixture = fixture();
+        let mut checked = 0;
+        for page in fixture["pages"].as_array().expect("pages") {
+            let rows = page["rows"].as_array().expect("rows");
+            for case in page["cases"].as_array().expect("cases") {
+                let keyword = case["keyword"].as_str().expect("keyword");
+                if !keyword.trim().is_empty() {
+                    continue;
+                }
+                assert_eq!(strings(&case["hits"]).len(), rows.len(), "{keyword:?}");
+                checked += 1;
+            }
+        }
+        assert!(
+            checked >= 6,
+            "the fixture carries the empty and the blank needle on every page"
+        );
     }
 }
 

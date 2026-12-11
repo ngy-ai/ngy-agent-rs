@@ -1,0 +1,769 @@
+{
+ "_source": "GET /api/providers, /api/models, /api/mcp-servers on a seeded temporary database + web-admin/src/components/admin/{shared,ProviderManager,ModelManager,McpServerManager}.jsx evaluated by node",
+ "keywords": [
+  "",
+  "   ",
+  "openai",
+  "OPENAI",
+  "  OpenAI  ",
+  "anthropic",
+  "compatible",
+  "claude",
+  "gemini",
+  "haimacloud",
+  "agnes",
+  "ISP",
+  "第三家",
+  "relay.example.net",
+  "11434",
+  "api.anthropic.com",
+  "qwen",
+  "9b",
+  "relay-mini",
+  "modelcontextprotocol",
+  "Docs",
+  "stdio",
+  "http",
+  "文件",
+  "文档",
+  "npx",
+  "-",
+  ".",
+  ":",
+  "not-a-real-needle"
+ ],
+ "pages": [
+  {
+   "page": "providers",
+   "fields": [
+    "name",
+    "protocol",
+    "base_url"
+   ],
+   "rows": [
+    {
+     "provider_id": "<p0>",
+     "name": "openai · http://localhost:11434/v1",
+     "protocol": "openai",
+     "base_url": "http://localhost:11434/v1"
+    },
+    {
+     "provider_id": "<p1>",
+     "name": "agnes-ai.com",
+     "protocol": "openai",
+     "base_url": "https://apihub.agnes-ai.com/v1"
+    },
+    {
+     "provider_id": "<p2>",
+     "name": "haimacloud",
+     "protocol": "openai",
+     "base_url": "https://api.haimacloud.com/v1"
+    },
+    {
+     "provider_id": "<p3>",
+     "name": "Anthropic 官方",
+     "protocol": "anthropic",
+     "base_url": "https://api.anthropic.com"
+    },
+    {
+     "provider_id": "<p4>",
+     "name": "本地 Gemini",
+     "protocol": "gemini",
+     "base_url": "https://generativelanguage.googleapis.com/v1beta"
+    },
+    {
+     "provider_id": "<p5>",
+     "name": "第三家 ISP",
+     "protocol": "openai",
+     "base_url": "https://relay.example.net/v1"
+    },
+    {
+     "provider_id": "<p6>",
+     "name": "Claude 兼容层",
+     "protocol": "anthropic_compatible",
+     "base_url": "https://compat.example.com/v1"
+    }
+   ],
+   "cases": [
+    {
+     "keyword": "",
+     "hits": [
+      "<p0>",
+      "<p1>",
+      "<p2>",
+      "<p3>",
+      "<p4>",
+      "<p5>",
+      "<p6>"
+     ]
+    },
+    {
+     "keyword": "   ",
+     "hits": [
+      "<p0>",
+      "<p1>",
+      "<p2>",
+      "<p3>",
+      "<p4>",
+      "<p5>",
+      "<p6>"
+     ]
+    },
+    {
+     "keyword": "openai",
+     "hits": [
+      "<p0>",
+      "<p1>",
+      "<p2>",
+      "<p5>"
+     ]
+    },
+    {
+     "keyword": "OPENAI",
+     "hits": [
+      "<p0>",
+      "<p1>",
+      "<p2>",
+      "<p5>"
+     ]
+    },
+    {
+     "keyword": "  OpenAI  ",
+     "hits": [
+      "<p0>",
+      "<p1>",
+      "<p2>",
+      "<p5>"
+     ]
+    },
+    {
+     "keyword": "anthropic",
+     "hits": [
+      "<p3>",
+      "<p6>"
+     ]
+    },
+    {
+     "keyword": "compatible",
+     "hits": [
+      "<p6>"
+     ]
+    },
+    {
+     "keyword": "claude",
+     "hits": [
+      "<p6>"
+     ]
+    },
+    {
+     "keyword": "gemini",
+     "hits": [
+      "<p4>"
+     ]
+    },
+    {
+     "keyword": "haimacloud",
+     "hits": [
+      "<p2>"
+     ]
+    },
+    {
+     "keyword": "agnes",
+     "hits": [
+      "<p1>"
+     ]
+    },
+    {
+     "keyword": "ISP",
+     "hits": [
+      "<p5>"
+     ]
+    },
+    {
+     "keyword": "第三家",
+     "hits": [
+      "<p5>"
+     ]
+    },
+    {
+     "keyword": "relay.example.net",
+     "hits": [
+      "<p5>"
+     ]
+    },
+    {
+     "keyword": "11434",
+     "hits": [
+      "<p0>"
+     ]
+    },
+    {
+     "keyword": "api.anthropic.com",
+     "hits": [
+      "<p3>"
+     ]
+    },
+    {
+     "keyword": "qwen",
+     "hits": []
+    },
+    {
+     "keyword": "9b",
+     "hits": []
+    },
+    {
+     "keyword": "relay-mini",
+     "hits": []
+    },
+    {
+     "keyword": "modelcontextprotocol",
+     "hits": []
+    },
+    {
+     "keyword": "Docs",
+     "hits": []
+    },
+    {
+     "keyword": "stdio",
+     "hits": []
+    },
+    {
+     "keyword": "http",
+     "hits": [
+      "<p0>",
+      "<p1>",
+      "<p2>",
+      "<p3>",
+      "<p4>",
+      "<p5>",
+      "<p6>"
+     ]
+    },
+    {
+     "keyword": "文件",
+     "hits": []
+    },
+    {
+     "keyword": "文档",
+     "hits": []
+    },
+    {
+     "keyword": "npx",
+     "hits": []
+    },
+    {
+     "keyword": "-",
+     "hits": [
+      "<p1>"
+     ]
+    },
+    {
+     "keyword": ".",
+     "hits": [
+      "<p1>",
+      "<p2>",
+      "<p3>",
+      "<p4>",
+      "<p5>",
+      "<p6>"
+     ]
+    },
+    {
+     "keyword": ":",
+     "hits": [
+      "<p0>",
+      "<p1>",
+      "<p2>",
+      "<p3>",
+      "<p4>",
+      "<p5>",
+      "<p6>"
+     ]
+    },
+    {
+     "keyword": "not-a-real-needle",
+     "hits": []
+    }
+   ]
+  },
+  {
+   "page": "models",
+   "fields": [
+    "name",
+    "provider_name",
+    "protocol",
+    "base_url"
+   ],
+   "rows": [
+    {
+     "model_id": "<m0>",
+     "name": "ornith-1.5:9b",
+     "provider_name": "openai · http://localhost:11434/v1",
+     "protocol": "openai",
+     "base_url": "http://localhost:11434/v1"
+    },
+    {
+     "model_id": "<m1>",
+     "name": "granite4.2:3b",
+     "provider_name": "openai · http://localhost:11434/v1",
+     "protocol": "openai",
+     "base_url": "http://localhost:11434/v1"
+    },
+    {
+     "model_id": "<m2>",
+     "name": "qwen3:0.6b",
+     "provider_name": "openai · http://localhost:11434/v1",
+     "protocol": "openai",
+     "base_url": "http://localhost:11434/v1"
+    },
+    {
+     "model_id": "<m3>",
+     "name": "agnes-3.0-flash",
+     "provider_name": "agnes-ai.com",
+     "protocol": "openai",
+     "base_url": "https://apihub.agnes-ai.com/v1"
+    },
+    {
+     "model_id": "<m4>",
+     "name": "deepseek-v4-pro",
+     "provider_name": "haimacloud",
+     "protocol": "openai",
+     "base_url": "https://api.haimacloud.com/v1"
+    },
+    {
+     "model_id": "<m5>",
+     "name": "claude-sonnet-4",
+     "provider_name": "Anthropic 官方",
+     "protocol": "anthropic",
+     "base_url": "https://api.anthropic.com"
+    },
+    {
+     "model_id": "<m6>",
+     "name": "gemini-2.5-pro",
+     "provider_name": "本地 Gemini",
+     "protocol": "gemini",
+     "base_url": "https://generativelanguage.googleapis.com/v1beta"
+    },
+    {
+     "model_id": "<m7>",
+     "name": "relay-mini",
+     "provider_name": "第三家 ISP",
+     "protocol": "openai",
+     "base_url": "https://relay.example.net/v1"
+    }
+   ],
+   "cases": [
+    {
+     "keyword": "",
+     "hits": [
+      "<m0>",
+      "<m1>",
+      "<m2>",
+      "<m3>",
+      "<m4>",
+      "<m5>",
+      "<m6>",
+      "<m7>"
+     ]
+    },
+    {
+     "keyword": "   ",
+     "hits": [
+      "<m0>",
+      "<m1>",
+      "<m2>",
+      "<m3>",
+      "<m4>",
+      "<m5>",
+      "<m6>",
+      "<m7>"
+     ]
+    },
+    {
+     "keyword": "openai",
+     "hits": [
+      "<m0>",
+      "<m1>",
+      "<m2>",
+      "<m3>",
+      "<m4>",
+      "<m7>"
+     ]
+    },
+    {
+     "keyword": "OPENAI",
+     "hits": [
+      "<m0>",
+      "<m1>",
+      "<m2>",
+      "<m3>",
+      "<m4>",
+      "<m7>"
+     ]
+    },
+    {
+     "keyword": "  OpenAI  ",
+     "hits": [
+      "<m0>",
+      "<m1>",
+      "<m2>",
+      "<m3>",
+      "<m4>",
+      "<m7>"
+     ]
+    },
+    {
+     "keyword": "anthropic",
+     "hits": [
+      "<m5>"
+     ]
+    },
+    {
+     "keyword": "compatible",
+     "hits": []
+    },
+    {
+     "keyword": "claude",
+     "hits": [
+      "<m5>"
+     ]
+    },
+    {
+     "keyword": "gemini",
+     "hits": [
+      "<m6>"
+     ]
+    },
+    {
+     "keyword": "haimacloud",
+     "hits": [
+      "<m4>"
+     ]
+    },
+    {
+     "keyword": "agnes",
+     "hits": [
+      "<m3>"
+     ]
+    },
+    {
+     "keyword": "ISP",
+     "hits": [
+      "<m7>"
+     ]
+    },
+    {
+     "keyword": "第三家",
+     "hits": [
+      "<m7>"
+     ]
+    },
+    {
+     "keyword": "relay.example.net",
+     "hits": [
+      "<m7>"
+     ]
+    },
+    {
+     "keyword": "11434",
+     "hits": [
+      "<m0>",
+      "<m1>",
+      "<m2>"
+     ]
+    },
+    {
+     "keyword": "api.anthropic.com",
+     "hits": [
+      "<m5>"
+     ]
+    },
+    {
+     "keyword": "qwen",
+     "hits": [
+      "<m2>"
+     ]
+    },
+    {
+     "keyword": "9b",
+     "hits": [
+      "<m0>"
+     ]
+    },
+    {
+     "keyword": "relay-mini",
+     "hits": [
+      "<m7>"
+     ]
+    },
+    {
+     "keyword": "modelcontextprotocol",
+     "hits": []
+    },
+    {
+     "keyword": "Docs",
+     "hits": []
+    },
+    {
+     "keyword": "stdio",
+     "hits": []
+    },
+    {
+     "keyword": "http",
+     "hits": [
+      "<m0>",
+      "<m1>",
+      "<m2>",
+      "<m3>",
+      "<m4>",
+      "<m5>",
+      "<m6>",
+      "<m7>"
+     ]
+    },
+    {
+     "keyword": "文件",
+     "hits": []
+    },
+    {
+     "keyword": "文档",
+     "hits": []
+    },
+    {
+     "keyword": "npx",
+     "hits": []
+    },
+    {
+     "keyword": "-",
+     "hits": [
+      "<m0>",
+      "<m3>",
+      "<m4>",
+      "<m5>",
+      "<m6>",
+      "<m7>"
+     ]
+    },
+    {
+     "keyword": ".",
+     "hits": [
+      "<m0>",
+      "<m1>",
+      "<m2>",
+      "<m3>",
+      "<m4>",
+      "<m5>",
+      "<m6>",
+      "<m7>"
+     ]
+    },
+    {
+     "keyword": ":",
+     "hits": [
+      "<m0>",
+      "<m1>",
+      "<m2>",
+      "<m3>",
+      "<m4>",
+      "<m5>",
+      "<m6>",
+      "<m7>"
+     ]
+    },
+    {
+     "keyword": "not-a-real-needle",
+     "hits": []
+    }
+   ]
+  },
+  {
+   "page": "mcp",
+   "fields": [
+    "name",
+    "description",
+    "transport",
+    "target"
+   ],
+   "rows": [
+    {
+     "mcp_id": "<s0>",
+     "name": "@modelcontextprotocol/server-everything",
+     "description": "https://modelscope.cn/mcp/servers/@modelcontextprotocol/everything",
+     "transport": "stdio",
+     "target": "npx -y @modelcontextprotocol/server-everything"
+    },
+    {
+     "mcp_id": "<s1>",
+     "name": "Files",
+     "description": "读本地文件的参考服务",
+     "transport": "stdio",
+     "target": "npx -y @modelcontextprotocol/server-filesystem"
+    },
+    {
+     "mcp_id": "<s2>",
+     "name": "Docs",
+     "description": "文档站点的 Streamable HTTP 服务",
+     "transport": "http",
+     "target": "https://example.com/mcp"
+    }
+   ],
+   "cases": [
+    {
+     "keyword": "",
+     "hits": [
+      "<s0>",
+      "<s1>",
+      "<s2>"
+     ]
+    },
+    {
+     "keyword": "   ",
+     "hits": [
+      "<s0>",
+      "<s1>",
+      "<s2>"
+     ]
+    },
+    {
+     "keyword": "openai",
+     "hits": []
+    },
+    {
+     "keyword": "OPENAI",
+     "hits": []
+    },
+    {
+     "keyword": "  OpenAI  ",
+     "hits": []
+    },
+    {
+     "keyword": "anthropic",
+     "hits": []
+    },
+    {
+     "keyword": "compatible",
+     "hits": []
+    },
+    {
+     "keyword": "claude",
+     "hits": []
+    },
+    {
+     "keyword": "gemini",
+     "hits": []
+    },
+    {
+     "keyword": "haimacloud",
+     "hits": []
+    },
+    {
+     "keyword": "agnes",
+     "hits": []
+    },
+    {
+     "keyword": "ISP",
+     "hits": []
+    },
+    {
+     "keyword": "第三家",
+     "hits": []
+    },
+    {
+     "keyword": "relay.example.net",
+     "hits": []
+    },
+    {
+     "keyword": "11434",
+     "hits": []
+    },
+    {
+     "keyword": "api.anthropic.com",
+     "hits": []
+    },
+    {
+     "keyword": "qwen",
+     "hits": []
+    },
+    {
+     "keyword": "9b",
+     "hits": []
+    },
+    {
+     "keyword": "relay-mini",
+     "hits": []
+    },
+    {
+     "keyword": "modelcontextprotocol",
+     "hits": [
+      "<s0>",
+      "<s1>"
+     ]
+    },
+    {
+     "keyword": "Docs",
+     "hits": [
+      "<s2>"
+     ]
+    },
+    {
+     "keyword": "stdio",
+     "hits": [
+      "<s0>",
+      "<s1>"
+     ]
+    },
+    {
+     "keyword": "http",
+     "hits": [
+      "<s0>",
+      "<s2>"
+     ]
+    },
+    {
+     "keyword": "文件",
+     "hits": [
+      "<s1>"
+     ]
+    },
+    {
+     "keyword": "文档",
+     "hits": [
+      "<s2>"
+     ]
+    },
+    {
+     "keyword": "npx",
+     "hits": [
+      "<s0>",
+      "<s1>"
+     ]
+    },
+    {
+     "keyword": "-",
+     "hits": [
+      "<s0>",
+      "<s1>"
+     ]
+    },
+    {
+     "keyword": ".",
+     "hits": [
+      "<s0>",
+      "<s2>"
+     ]
+    },
+    {
+     "keyword": ":",
+     "hits": [
+      "<s0>",
+      "<s2>"
+     ]
+    },
+    {
+     "keyword": "not-a-real-needle",
+     "hits": []
+    }
+   ]
+  }
+ ]
+}
