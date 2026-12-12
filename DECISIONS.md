@@ -2289,7 +2289,7 @@ Consequences:
 - 未做：工具详情对话框与 `/api/tools/test`（源有 `ToolDetailDialog` +
   `ToolDetailBody`，要能执行工具才谈得上）；`parameter_count` 之外没有参数 schema，
   所以详情里的参数表还没数据（2026-12-11 补注：ADR-047 把**参数名**带进了目录，
-  类型 / 描述 / 默认值 / 枚举仍没有，详情视图要的是后四样）；工具页的刷新按钮
+  类型 / 描述 / 默认值 / 枚举仍没有，详情视图要的是后四样）（2026-12-12 补注：ADR-048 把类型 / 描述 / 必填带进了目录并画出只读详情；默认值与枚举并不属于它——`ParamSchema` 只印名字 / 类型 / 必填 / 描述，那两样是测试输入那一半的）；工具页的刷新按钮
   （桌面端每次写后重读，没有轮询）；真机探针——ADR-046 那一轮只跑了测试，没有像
   ADR-045 那样插环境变量探针（`Shell::new` 的注入点上一轮踩过一次，改动更大，
   视觉确认仍留给 G3）。
@@ -2373,4 +2373,93 @@ Consequences:
   LF，而这份文件的仓库版本是 CRLF，所以最后转回去——否则一次重生成会把 500 行的表
   整份「改写」，真正的改动被埋在行尾噪音里。
 - 未做：工具详情对话框（现在有名字了，类型、描述、默认值、枚举还没有；`/api/tools/test`
-  更要能执行工具）；黑名单页的 busy 态（源端按钮转圈，桌面端是同步写文件）。
+  更要能执行工具）（2026-12-12 补注：只读半页由 ADR-048 补上，执行仍不做）；黑名单页的 busy 态（源端按钮转圈，桌面端是同步写文件）。
+
+
+## ADR-048: 工具详情的只读半页——参数只有一句英文
+
+Status: accepted (2026-12-12)
+
+Context:
+ADR-046 与 ADR-047 都把工具详情留在「未做」里，理由写的是「要能执行工具」，并且
+留了一句「详情要的是类型 / 描述 / 默认值 / 枚举」。这一轮把源读完了，那句话的后半
+截是错的：
+
+`ToolDetailDialog` 分两半。上半是 `ToolMeta`（权限门禁、确认框可答复什么、实现文件、
+确认前预演、谁在用）+ `ToolDescription`（一段描述，一种语言）+ 每个参数一行；下半
+是测试表单（`ParameterInput`、`buildArguments`、`POST /api/tools/{name}/test`，以及
+在本地再问一次的确认框）。**上半不执行任何东西**，它只印数据——所以「要能执行工具」
+是下半的前提，不是详情的前提。而默认值与枚举只喂下半：`ParamSchema` 只印
+`name` / `type` / 必填徽标 / `description`，`defaultValue` 与 `options` 是
+`initialValues` 与 `ParameterInput` 的东西。
+
+数据缺口仍然在：目录只有参数名（ADR-047）。类型、描述、必填在 schema 里，115 个参数
+全都有描述、全都写了一个 `type`（`string` 68 / `integer` 17 / `number` 12 / `array` 8 /
+`boolean` 8 / `object` 2）；`normalizeParameters` 的两个兜底（`type` 是数组时
+`" | "` 拼接、没有 `type` 时 `"any"`）在真数据里一次都不出现。参数译文一个都没有：
+`description_i18n.zh-CN` 在 32 行里只有 `description`，没有 `parameters`。
+
+Decision:
+- 目录：`ToolSpec.parameters: &[&str]` 换成 `params: &[ToolParam]`，一个
+  `ToolParam { name, ty, required, description }`。**一个列表两个读者**：黑名单的
+  picker 只要名字（ADR-047），详情要四样。不并存两份——ADR-047 修掉的正是「一个数
+  和一个名字列表能互相矛盾」。
+- `empty_schema_json: Option<&'static str>`：`parameters` 声明了但没有 `properties`
+  时，源贴的是 `JSON.stringify(parameters, null, 2)` 原文，不是「没有参数」。两支的
+  区别是「有声明、没东西可填」与「根本没写」，混成一句会让读者以为注册表里什么都没
+  写。`None` 是后者；`Some` 的那一份由 `gen_catalog.py` 用 `json.dumps(indent=2)` 写出，
+  测试拿 node 的 `JSON.stringify(..., null, 2)` 逐字节比。
+- 界面：**不是模态框，是行下方就地展开**。整行可点，再点收起，展开的那一行带
+  `accordion` 底色。理由三条：本端的表单全是行内面板（ADR-029 / 036 / 040），模态框
+  在这个窗口里一次也没用过；详情不是一次操作，是读；`open_dialog` 会把
+  `layout_budget` 那套「固定列 ≤ 977」绕过去，行内展开仍在表内。
+- 文案：`permission_label`（已有）、`scope_summary`（`仅本次 / 本任务 / 永久`，空 → `-`）、
+  `preview_label`（是 / 否）、`param_description`（空 → `暂无描述`）、
+  `shown_tool_description`（语言由开关定，空串退到 `暂无描述`）。
+- 语言开关只画一颗，放在「工具描述」标题旁。源有两颗（描述、参数各一），都指向同一个
+  `showEnglish`；参数那颗按下去只会改描述、自己那一栏一个字都不动，因为参数没有译文。
+  画两颗等于把「可以分别切换」这件事写给读者看。测试把「115 个参数、0 条译文」钉住，
+  哪天有译文，那条会红，那时才该补第二颗。
+- 智能体标签问的是**活的** agent 列表（`enabled_by`），不是目录里的 `agent_ids`。
+  源用 `resolveAgentNames`，查不到就显示 id——它的两侧是两次请求，id 可能没有对应行；
+  这里两侧来自同一次读数，那个「查不到」只会在目录过期时发生，而把一个已删除的
+  agent 的 id 当名字印出来，比不印更糟。
+
+Consequences:
+- 夹具 `dao-rs/fixtures/tool_detail.json`，由 `gen_tool_detail.mjs` 生成（node）。行来自
+  `tools.json`——`GET /api/tools` 在真库副本上的输出，与目录常量同一批；文本由源自己的
+  表达式算：`normalizeParameters` 与 `ParamSchema` 的两条 const + 三元
+  （`AgentDetail.jsx`）、`ToolDescription` 的三条 const（`ToolDetailBody.jsx`）、
+  `permissionLabel` / `scopeSummary` / `localizedText`（`toolMeta.js`），`translate`
+  读真的 `zh-CN.json`。规模：32 工具、115 参数、`translated_param_total = 0`、
+  六种类型、`empty_schema_tools = ["task_list"]`。
+- 生成器错过两次，都是「切错了东西」：① `dump_tools.py` 把路由的 `description` 改名成
+  `description_en`，脚本直接把 `tools.json` 的行喂给源表达式，于是 32 行全印成
+  「暂无描述」——夹具里 `empty english = 32` 才露出来，改成先按路由的形状补回
+  `description` 再跑；② `ParamSchema` 用「从函数名数括号」的方式切块，第一个 `{` 是
+  解构的 props，块在参数表那里就结束了，三元表达式根本没进切片（报 `no ternary in
+  ParamSchema`）——改成整文件按唯一片段取。
+- 测试 6 个：dao 侧一个（逐参数比 name / type / required / description，加上
+  `task_list` 的空 schema 原文，并断言全表 115 个参数）；main 侧五个（元信息与描述
+  两态、每个参数四个字段与那句说明、空 schema 两支、开关只动描述、智能体名单）。
+- 变异验证：`scope_summary` 恒返回 `-` → 红 1；`param_description` 退化成 `ty` → 红 1；
+  `shown_tool_description` 去掉空串退路 → 红 1（正好是「一句话都没有的工具两态都是
+  暂无描述」那条）。三次都改回后全绿。
+- 顺带修掉一处真 bug：列表行的描述直接取 `ToolSpec::shown_description`，英文态对一个
+  只有译名的工具会画出一行空白。真目录 32/32 都有英文，所以这一行没人看见——但它和
+  `ToolRow` / `ToolDescription` 末尾那半截 `|| translate("agentToolNoDescription")` 不一致，
+  现在两处都走 `shown_tool_description`。
+- 端到端探针（已删）：`task_list` / `grep` / `todo_write` 三例在真窗口上渲染，全部
+  `exit=124`（窗口留着）、无 panic；打出 `task_list` 的空 schema 原文三行、`grep` 的
+  13 个参数、`todo_write` 的 1 个，以及活的智能体名单（`["Build", "学习"]` 与
+  `["Build", "Plan", "学习"]`）。
+- `cargo test --workspace`：**117 通过，0 失败**（dao 48、main 40、其余 29），
+  `cargo build` 零警告。
+- **`cargo fmt --check` 这一轮没能当门用**：本机 rustfmt 1.11.0（2026-11-25）对 14 个
+  文件报差异，其中 13 个这一轮没碰（`git show HEAD:crates/cron-rs/src/lib.rs | rustfmt
+  --edition 2024 --check` 同样报差异），是版本漂移，不是改动。整仓重排会把 500 多行
+  无关代码换成噪声，所以只把新代码按文件现有风格手工对齐（长行、缩进、调用折叠都按
+  rustfmt 的建议改过），整仓格式化留给一次专门的提交。
+- 未做：测试输入与执行（`ParameterInput` / `buildArguments` / `/api/tools/{name}/test`
+  / 本地确认框）——要工具运行时；工具页的刷新按钮（桌面端每次写后重读，没有轮询）；
+  G3 的视觉走查仍卡在虚拟桌面授权。

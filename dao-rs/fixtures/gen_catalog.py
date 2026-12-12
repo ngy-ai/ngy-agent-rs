@@ -32,8 +32,30 @@ HEADER = '''//! The tool catalog, mirroring `agent/tools/catalog.py`.
 //! Both descriptions are carried because the page searches both: `description` is
 //! the registry's English text, `description_zh` its translation (ADR-046). The
 //! `agent_ids` list is `GET /api/tools`'s own join — ids, not names.
+//!
+//! Each argument carries its name, type, description and required flag: the detail
+//! view is read-only and has nothing else to ask the schema for (ADR-048). Defaults
+//! and enums are not here because the only reader of those is the test form, which
+//! executes tools this port cannot run.
 
 use crate::Agent;
+
+/// One argument of a tool's schema, as `normalizeParameters` (`AgentDetail.jsx`)
+/// normalizes it — the shape the detail view prints.
+pub struct ToolParam {
+    pub name: &'static str,
+    /// The schema's `type`. A list is joined with `" | "`, a missing one is `"any"`:
+    /// both fallbacks are `normalizeParameters`' own. Neither occurs in the registry
+    /// (all 115 arguments write one type), so they are kept for the rule, not for a
+    /// row.
+    pub ty: &'static str,
+    /// Whether the schema lists this argument under `required`; the detail view
+    /// prints a badge for it.
+    pub required: bool,
+    /// The schema's own text, English. No argument in the registry has a `zh-CN`
+    /// translation, so this is the only language there is to show.
+    pub description: &'static str,
+}
 
 /// One tool as the admin page shows it.
 pub struct ToolSpec {
@@ -54,12 +76,16 @@ pub struct ToolSpec {
     pub has_preview: bool,
     /// Implementing file in the Python tree.
     pub source: &'static str,
-    /// `parameters.properties`' names, in the order the schema declares them —
-    /// `Object.keys(selectedTool?.parameters?.properties || {})` in
-    /// `DenyListManager.jsx`, which is what the blacklist form's argument picker
-    /// offers (ADR-047). Types and descriptions belong to a detail view that does
-    /// not exist yet, so they are not carried here.
-    pub parameters: &'static [&'static str],
+    /// `parameters.properties`, in the order the schema declares them. One list for
+    /// two readers: the blacklist form's argument picker offers the names
+    /// (`Object.keys(...)` in `DenyListManager.jsx`, ADR-047) and the detail view
+    /// prints the rest of each argument (ADR-048). Two parallel lists would be one
+    /// more place for a name and its type to disagree.
+    pub params: &'static [ToolParam],
+    /// `parameters` itself, printed when a tool declares a schema but no properties:
+    /// `ToolDetailBody` shows the raw JSON in that case. `None` is the other branch —
+    /// no schema at all, which the view answers with "该工具没有参数".
+    pub empty_schema_json: Option<&'static str>,
     /// Ids of the agents whose configuration enables this tool — the join
     /// `GET /api/tools` performs, with `tool_names == None` meaning all of them.
     pub agent_ids: &'static [&'static str],
@@ -70,7 +96,7 @@ impl ToolSpec {
     /// travels beside the names can disagree with them, and the names are what the
     /// blacklist form offers.
     pub fn parameter_count(&self) -> usize {
-        self.parameters.len()
+        self.params.len()
     }
 
     /// `ToolRow`'s rule from `ToolManager.jsx`: the translation replaces the
@@ -130,10 +156,42 @@ def agent_ids(values: list[str]) -> str:
     return "&[\n" + inner + "\n        ]"
 
 
-def parameter_names(tool: dict) -> str:
-    """The schema's property names, in declaration order."""
-    names = list(((tool.get("parameters") or {}).get("properties") or {}))
-    return scopes(names)
+def param_type(schema: dict) -> str:
+    """`normalizeParameters`' type: a list joined, a missing one "any"."""
+    declared = schema.get("type")
+    if isinstance(declared, list):
+        return " | ".join(declared)
+    return declared or "any"
+
+
+def params(tool: dict) -> str:
+    """The schema's properties, in declaration order, with what the detail prints."""
+    parameters = tool.get("parameters") or {}
+    properties = parameters.get("properties") or {}
+    required = parameters.get("required") or []
+    if not properties:
+        return "&[]"
+    rows = "\n".join(
+        f"            ToolParam {{ name: {rust_str(name)}, ty: {rust_str(param_type(schema))}, "
+        f"required: {str(name in required).lower()}, "
+        f"description: {rust_str(schema.get('description') or '')} }},"
+        for name, schema in properties.items()
+    )
+    return "&[\n" + rows + "\n        ]"
+
+
+def empty_schema_json(tool: dict) -> str:
+    """The raw schema, for the one shape the dialog prints instead of a table.
+
+    `ToolDetailBody` prints `JSON.stringify(tool.parameters, null, 2)` when a tool
+    declares a schema with no properties. Two-space indent on both sides; the test
+    compares this string to node's own.
+    """
+    parameters = tool.get("parameters")
+    if not parameters or (parameters.get("properties") or {}):
+        return "None"
+    text = json.dumps(parameters, indent=2, ensure_ascii=False)
+    return f"Some({rust_str(text)})"
 
 
 def entry(tool: dict) -> str:
@@ -146,7 +204,8 @@ def entry(tool: dict) -> str:
         category: {rust_str(tool['category'])},
         has_preview: {str(tool['has_preview']).lower()},
         source: {rust_str(tool['source'])},
-        parameters: {parameter_names(tool)},
+        params: {params(tool)},
+        empty_schema_json: {empty_schema_json(tool)},
         agent_ids: {agent_ids(tool['agent_ids'])},
     }},
 """

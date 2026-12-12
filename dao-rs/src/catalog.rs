@@ -12,8 +12,30 @@
 //! Both descriptions are carried because the page searches both: `description` is
 //! the registry's English text, `description_zh` its translation (ADR-046). The
 //! `agent_ids` list is `GET /api/tools`'s own join — ids, not names.
+//!
+//! Each argument carries its name, type, description and required flag: the detail
+//! view is read-only and has nothing else to ask the schema for (ADR-048). Defaults
+//! and enums are not here because the only reader of those is the test form, which
+//! executes tools this port cannot run.
 
 use crate::Agent;
+
+/// One argument of a tool's schema, as `normalizeParameters` (`AgentDetail.jsx`)
+/// normalizes it — the shape the detail view prints.
+pub struct ToolParam {
+    pub name: &'static str,
+    /// The schema's `type`. A list is joined with `" | "`, a missing one is `"any"`:
+    /// both fallbacks are `normalizeParameters`' own. Neither occurs in the registry
+    /// (all 115 arguments write one type), so they are kept for the rule, not for a
+    /// row.
+    pub ty: &'static str,
+    /// Whether the schema lists this argument under `required`; the detail view
+    /// prints a badge for it.
+    pub required: bool,
+    /// The schema's own text, English. No argument in the registry has a `zh-CN`
+    /// translation, so this is the only language there is to show.
+    pub description: &'static str,
+}
 
 /// One tool as the admin page shows it.
 pub struct ToolSpec {
@@ -34,12 +56,16 @@ pub struct ToolSpec {
     pub has_preview: bool,
     /// Implementing file in the Python tree.
     pub source: &'static str,
-    /// `parameters.properties`' names, in the order the schema declares them —
-    /// `Object.keys(selectedTool?.parameters?.properties || {})` in
-    /// `DenyListManager.jsx`, which is what the blacklist form's argument picker
-    /// offers (ADR-047). Types and descriptions belong to a detail view that does
-    /// not exist yet, so they are not carried here.
-    pub parameters: &'static [&'static str],
+    /// `parameters.properties`, in the order the schema declares them. One list for
+    /// two readers: the blacklist form's argument picker offers the names
+    /// (`Object.keys(...)` in `DenyListManager.jsx`, ADR-047) and the detail view
+    /// prints the rest of each argument (ADR-048). Two parallel lists would be one
+    /// more place for a name and its type to disagree.
+    pub params: &'static [ToolParam],
+    /// `parameters` itself, printed when a tool declares a schema but no properties:
+    /// `ToolDetailBody` shows the raw JSON in that case. `None` is the other branch —
+    /// no schema at all, which the view answers with "该工具没有参数".
+    pub empty_schema_json: Option<&'static str>,
     /// Ids of the agents whose configuration enables this tool — the join
     /// `GET /api/tools` performs, with `tool_names == None` meaning all of them.
     pub agent_ids: &'static [&'static str],
@@ -50,7 +76,7 @@ impl ToolSpec {
     /// travels beside the names can disagree with them, and the names are what the
     /// blacklist form offers.
     pub fn parameter_count(&self) -> usize {
-        self.parameters.len()
+        self.params.len()
     }
 
     /// `ToolRow`'s rule from `ToolManager.jsx`: the translation replaces the
@@ -86,7 +112,13 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/todo_write/tool.py",
-        parameters: &["todos"],
+        params: &[ToolParam {
+            name: "todos",
+            ty: "array",
+            required: true,
+            description: "The complete plan in order. Replaces the previous list; send finished steps too, marked 'completed'.",
+        }],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -98,7 +130,21 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "other",
         has_preview: false,
         source: "agent/tools/memory_search/tool.py",
-        parameters: &["query", "limit"],
+        params: &[
+            ToolParam {
+                name: "query",
+                ty: "string",
+                required: true,
+                description: "Keywords to look for, such as 'indentation', 'auth rewrite' or a tool name. Every word is matched against names, descriptions and bodies.",
+            },
+            ToolParam {
+                name: "limit",
+                ty: "integer",
+                required: false,
+                description: "How many notes to read back, at most 10 and 5 by default.",
+            },
+        ],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -110,7 +156,39 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "other",
         has_preview: false,
         source: "agent/tools/memory_save/tool.py",
-        parameters: &["name", "type", "description", "body", "scope"],
+        params: &[
+            ToolParam {
+                name: "name",
+                ty: "string",
+                required: true,
+                description: "Short identifier used as the key, such as 'user-prefers-tabs' or 'auth-rewrite-driven-by-compliance'. Saving the same name replaces what it held.",
+            },
+            ToolParam {
+                name: "type",
+                ty: "string",
+                required: true,
+                description: "user = a lasting preference of the user (tooling, style, language); feedback = working feedback that still applies next time (how to do the work); project = a stable fact about the project (decisions, constraints, layout); reference = where something lives outside the repo (a page, a ticket, a system).",
+            },
+            ToolParam {
+                name: "description",
+                ty: "string",
+                required: true,
+                description: "One line for the memory index: what this note is about, not a summary of the whole body. At most 200 characters.",
+            },
+            ToolParam {
+                name: "body",
+                ty: "string",
+                required: true,
+                description: "The note itself, in the user's language: what was learned and what a later session needs in order to act on it. At most 4000 characters.",
+            },
+            ToolParam {
+                name: "scope",
+                ty: "string",
+                required: true,
+                description: "'persistent' when the fact still matters in a later session (this is the only value that gets stored); 'current_task' when it only constrains the work at hand.",
+            },
+        ],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -122,7 +200,21 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/task_create/tool.py",
-        parameters: &["subject", "description"],
+        params: &[
+            ToolParam {
+                name: "subject",
+                ty: "string",
+                required: true,
+                description: "One short imperative line: what the task delivers.",
+            },
+            ToolParam {
+                name: "description",
+                ty: "string",
+                required: false,
+                description: "What done means: acceptance checks, files involved, constraints. Left empty when the subject says it all.",
+            },
+        ],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -134,7 +226,21 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/task_update/tool.py",
-        parameters: &["task_id", "add_blocked_by"],
+        params: &[
+            ToolParam {
+                name: "task_id",
+                ty: "string",
+                required: true,
+                description: "The task to change, exactly as task_create returned it.",
+            },
+            ToolParam {
+                name: "add_blocked_by",
+                ty: "array",
+                required: true,
+                description: "Ids of the tasks that must be completed before this one can start. Added to the existing list, never replacing it.",
+            },
+        ],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -146,7 +252,8 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/task_list/tool.py",
-        parameters: &[],
+        params: &[],
+        empty_schema_json: Some("{\n  \"type\": \"object\",\n  \"properties\": {}\n}"),
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -158,7 +265,13 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/task_get/tool.py",
-        parameters: &["task_id"],
+        params: &[ToolParam {
+            name: "task_id",
+            ty: "string",
+            required: true,
+            description: "The task to read, exactly as the board lists it.",
+        }],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -170,7 +283,13 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/task_claim/tool.py",
-        parameters: &["task_id"],
+        params: &[ToolParam {
+            name: "task_id",
+            ty: "string",
+            required: true,
+            description: "The task to claim, exactly as the board lists it.",
+        }],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -182,7 +301,13 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/task_complete/tool.py",
-        parameters: &["task_id"],
+        params: &[ToolParam {
+            name: "task_id",
+            ty: "string",
+            required: true,
+            description: "The task to complete, exactly as the board lists it.",
+        }],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -194,7 +319,13 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "other",
         has_preview: false,
         source: "agent/tools/subagent/tool.py",
-        parameters: &["prompt"],
+        params: &[ToolParam {
+            name: "prompt",
+            ty: "string",
+            required: true,
+            description: "Complete instructions for the subagent. It knows nothing about this conversation, so include the goal, the context it needs, and the exact result to report back.",
+        }],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -206,7 +337,27 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/workflow/tool.py",
-        parameters: &["name", "args", "resume_from_run_id"],
+        params: &[
+            ToolParam {
+                name: "name",
+                ty: "string",
+                required: true,
+                description: "Which saved workflow to run.",
+            },
+            ToolParam {
+                name: "args",
+                ty: "object",
+                required: false,
+                description: "Input for the workflow. The sub-agents cannot read anything on their own, so the text they need belongs here (review-changes reads args.changes).",
+            },
+            ToolParam {
+                name: "resume_from_run_id",
+                ty: "string",
+                required: false,
+                description: "Run id from an earlier call. The script re-runs, but every agent() whose inputs are unchanged returns its journaled result instead of calling the model again. Omit 'args' to reuse the original ones.",
+            },
+        ],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -218,7 +369,33 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/team_spawn/tool.py",
-        parameters: &["name", "role", "prompt", "task_id"],
+        params: &[
+            ToolParam {
+                name: "name",
+                ty: "string",
+                required: true,
+                description: "Short handle other agents address it by: letters, digits, underscores or dashes (for example 'tests' or 'auth-refactor').",
+            },
+            ToolParam {
+                name: "role",
+                ty: "string",
+                required: true,
+                description: "One short line: what this teammate is responsible for.",
+            },
+            ToolParam {
+                name: "prompt",
+                ty: "string",
+                required: true,
+                description: "The brief that starts it: scope, files it owns, what done means, what to avoid, how to verify. It does not see this conversation.",
+            },
+            ToolParam {
+                name: "task_id",
+                ty: "string",
+                required: false,
+                description: "Optional board task id to claim for it before it starts. The task must be pending, unowned and unblocked.",
+            },
+        ],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -230,7 +407,21 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/team_send/tool.py",
-        parameters: &["to", "content"],
+        params: &[
+            ToolParam {
+                name: "to",
+                ty: "string",
+                required: true,
+                description: "Teammate name, or 'lead' to message the coordinator.",
+            },
+            ToolParam {
+                name: "content",
+                ty: "string",
+                required: true,
+                description: "The message itself: one concrete instruction or finding, not a status report (those arrive by themselves).",
+            },
+        ],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -242,7 +433,13 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/team_status/tool.py",
-        parameters: &["wait_seconds"],
+        params: &[ToolParam {
+            name: "wait_seconds",
+            ty: "number",
+            required: false,
+            description: "How long to wait for the next team event before answering (0 returns immediately, at most 300).",
+        }],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -254,7 +451,13 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "task",
         has_preview: false,
         source: "agent/tools/team_shutdown/tool.py",
-        parameters: &["name"],
+        params: &[ToolParam {
+            name: "name",
+            ty: "string",
+            required: true,
+            description: "The teammate to shut down.",
+        }],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -266,7 +469,13 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "compute",
         has_preview: false,
         source: "agent/tools/code_interpreter/tool.py",
-        parameters: &["code"],
+        params: &[ToolParam {
+            name: "code",
+            ty: "string",
+            required: true,
+            description: "Python code to execute. Use Python operators: ** for exponentiation (2 ** 10), not ^. In Python, ^ is bitwise XOR.",
+        }],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -278,7 +487,21 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "file",
         has_preview: false,
         source: "agent/tools/glob/tool.py",
-        parameters: &["pattern", "path"],
+        params: &[
+            ToolParam {
+                name: "pattern",
+                ty: "string",
+                required: true,
+                description: "Glob pattern for the file names to find: '*' for every file at every depth, '*.py' for every Python file, 'src/*.py' to stay one level below 'src/'. '**', '*', '?', '[...]' and '{a,b}' behave as described above, and a pattern with no '/' is matched against the file name at any depth.",
+            },
+            ToolParam {
+                name: "path",
+                ty: "string",
+                required: false,
+                description: "Directory to start from, relative to the workspace root (absolute paths are accepted only when they stay inside the workspace). Defaults to the workspace root. The search below it is recursive, so a pattern like 'src/*' is how you keep it to one level.",
+            },
+        ],
+        empty_schema_json: None,
         agent_ids: &["build", "plan", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -290,21 +513,87 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "file",
         has_preview: false,
         source: "agent/tools/grep/tool.py",
-        parameters: &[
-            "pattern",
-            "path",
-            "glob",
-            "type",
-            "output_mode",
-            "case_insensitive",
-            "multiline",
-            "line_numbers",
-            "context",
-            "before_context",
-            "after_context",
-            "head_limit",
-            "offset",
+        params: &[
+            ToolParam {
+                name: "pattern",
+                ty: "string",
+                required: true,
+                description: "Regular expression to search for (Python 're' syntax). Special characters must be escaped: use 'interface\\{\\}' to find 'interface{}'.",
+            },
+            ToolParam {
+                name: "path",
+                ty: "string",
+                required: false,
+                description: "File or directory to search, relative to the workspace root (absolute paths are accepted only when they stay inside the workspace). Defaults to the workspace root.",
+            },
+            ToolParam {
+                name: "glob",
+                ty: "string",
+                required: false,
+                description: "Only search files matching this pattern, e.g. '*.py' or '*.{ts,tsx}'. Several patterns may be given separated by commas or spaces.",
+            },
+            ToolParam {
+                name: "type",
+                ty: "string",
+                required: false,
+                description: "Only search one language's files, e.g. 'py', 'js', 'ts', 'rust', 'go', 'java', 'json', 'yaml', 'markdown', 'sh'. An unknown name is rejected with the supported list.",
+            },
+            ToolParam {
+                name: "output_mode",
+                ty: "string",
+                required: false,
+                description: "'files_with_matches' (default) for paths, 'content' for the matching lines, 'count' for how many lines match in each file.",
+            },
+            ToolParam {
+                name: "case_insensitive",
+                ty: "boolean",
+                required: false,
+                description: "Ignore case while matching. Defaults to false.",
+            },
+            ToolParam {
+                name: "multiline",
+                ty: "boolean",
+                required: false,
+                description: "Let the pattern span lines ('.' also matches a newline, so 'struct \\{[\\s\\S]*?field' style searches work). Defaults to false.",
+            },
+            ToolParam {
+                name: "line_numbers",
+                ty: "boolean",
+                required: false,
+                description: "Prefix each 'content' line with its 1-based line number. Defaults to true; the other modes always report file level results, and 'multiline' matches always carry the line they start on.",
+            },
+            ToolParam {
+                name: "context",
+                ty: "integer",
+                required: false,
+                description: "Lines of context before and after each match in 'content' mode. Overrides 'before_context'/'after_context'; ignored when 'multiline' is set.",
+            },
+            ToolParam {
+                name: "before_context",
+                ty: "integer",
+                required: false,
+                description: "Lines of context before each match in 'content' mode.",
+            },
+            ToolParam {
+                name: "after_context",
+                ty: "integer",
+                required: false,
+                description: "Lines of context after each match in 'content' mode.",
+            },
+            ToolParam {
+                name: "head_limit",
+                ty: "integer",
+                required: false,
+                description: "Maximum number of output lines (content), paths (files_with_matches) or counts (count). Defaults to 250; 0 removes the limit.",
+            },
+            ToolParam {
+                name: "offset",
+                ty: "integer",
+                required: false,
+                description: "Skip this many results first, to page through a long answer.",
+            },
         ],
+        empty_schema_json: None,
         agent_ids: &["build", "plan", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -316,14 +605,45 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "network",
         has_preview: false,
         source: "agent/tools/web_search/tool.py",
-        parameters: &[
-            "query",
-            "allowed_domains",
-            "blocked_domains",
-            "num_results",
-            "search_type",
-            "context_max_characters",
+        params: &[
+            ToolParam {
+                name: "query",
+                ty: "string",
+                required: true,
+                description: "What to search for. At least 2 characters; write it the way you would type it into a search box.",
+            },
+            ToolParam {
+                name: "allowed_domains",
+                ty: "array",
+                required: false,
+                description: "Return results only from these sites, as bare domains such as 'example.com' (subdomains included). Cannot be combined with 'blocked_domains'.",
+            },
+            ToolParam {
+                name: "blocked_domains",
+                ty: "array",
+                required: false,
+                description: "Never return results from these sites, as bare domains. Cannot be combined with 'allowed_domains'.",
+            },
+            ToolParam {
+                name: "num_results",
+                ty: "integer",
+                required: false,
+                description: "How many results to return. Default 8; values above 20 are clamped to 20.",
+            },
+            ToolParam {
+                name: "search_type",
+                ty: "string",
+                required: false,
+                description: "'auto' (default) balances speed and coverage, 'fast' asks for fewer results quickly, 'deep' asks for a more thorough search. Only the providers that support a depth setting honour it.",
+            },
+            ToolParam {
+                name: "context_max_characters",
+                ty: "integer",
+                required: false,
+                description: "Upper bound on the characters of the returned result list. Default 10000; results beyond it are dropped and reported.",
+            },
         ],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -335,7 +655,13 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "network",
         has_preview: false,
         source: "agent/tools/web_fetch/tool.py",
-        parameters: &["url"],
+        params: &[ToolParam {
+            name: "url",
+            ty: "string",
+            required: true,
+            description: "Absolute http:// or https:// URL of the page to read. URLs with an embedded user name or password are refused.",
+        }],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -347,7 +673,21 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "network",
         has_preview: false,
         source: "agent/tools/web_browser/tool.py",
-        parameters: &["url", "action"],
+        params: &[
+            ToolParam {
+                name: "url",
+                ty: "string",
+                required: true,
+                description: "Absolute http:// or https:// URL of the page to open. URLs with an embedded user name or password are refused.",
+            },
+            ToolParam {
+                name: "action",
+                ty: "string",
+                required: false,
+                description: "'navigate' (default) opens the page and returns its text. 'screenshot' returns the same text plus a PNG of the viewport, reported as 'screenshot_path' and attached as an image when the model accepts images.",
+            },
+        ],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -359,16 +699,57 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "network",
         has_preview: false,
         source: "agent/tools/vault_http/tool.py",
-        parameters: &[
-            "url",
-            "vault_auth_key",
-            "reason",
-            "method",
-            "auth_scheme",
-            "auth_header_name",
-            "body",
-            "body_content_type",
+        params: &[
+            ToolParam {
+                name: "url",
+                ty: "string",
+                required: true,
+                description: "Absolute https:// URL of the endpoint. http:// and other schemes are refused, as are URLs with an embedded user name or password.",
+            },
+            ToolParam {
+                name: "vault_auth_key",
+                ty: "string",
+                required: true,
+                description: "Name of the vault entry that holds the secret (1-128 letters, digits, '.', '_', ':' or '-'), for example 'gh-token'. The secret itself is never passed as an argument.",
+            },
+            ToolParam {
+                name: "reason",
+                ty: "string",
+                required: true,
+                description: "Why this request is needed (1-500 characters). Shown in the permission dialog and in the audit log, so write it for the person approving it.",
+            },
+            ToolParam {
+                name: "method",
+                ty: "string",
+                required: false,
+                description: "HTTP method. Defaults to GET.",
+            },
+            ToolParam {
+                name: "auth_scheme",
+                ty: "string",
+                required: false,
+                description: "How the secret is attached. 'bearer' (default) -> 'Authorization: Bearer <secret>'; 'basic' -> 'Authorization: Basic base64(<secret>)' with the stored secret written as 'user:password'; 'header_x_api_key' -> 'X-Api-Key: <secret>'; 'custom' -> the header named by 'auth_header_name'.",
+            },
+            ToolParam {
+                name: "auth_header_name",
+                ty: "string",
+                required: false,
+                description: "Header that carries the secret. Required when auth_scheme is 'custom' and refused otherwise. 1-64 letters, digits, '_' or '-'; framing headers such as host or content-length are not allowed.",
+            },
+            ToolParam {
+                name: "body",
+                ty: "string",
+                required: false,
+                description: "Request body, sent as UTF-8. Allowed with POST, PUT, PATCH and DELETE; refused with GET.",
+            },
+            ToolParam {
+                name: "body_content_type",
+                ty: "string",
+                required: false,
+                description: "Content-Type of 'body'. Defaults to 'application/json' (max 128 characters).",
+            },
         ],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -380,7 +761,33 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "file",
         has_preview: false,
         source: "agent/tools/read_file/tool.py",
-        parameters: &["file_path", "offset", "limit", "encoding"],
+        params: &[
+            ToolParam {
+                name: "file_path",
+                ty: "string",
+                required: true,
+                description: "Path to the file, relative to the workspace root (absolute paths are accepted only when they stay inside the workspace).",
+            },
+            ToolParam {
+                name: "offset",
+                ty: "integer",
+                required: false,
+                description: "1-based line number to start from. Defaults to 1; 0 is treated as 1.",
+            },
+            ToolParam {
+                name: "limit",
+                ty: "integer",
+                required: false,
+                description: "Number of lines to read. Omit it (or pass 0) to read from 'offset' to the end of the file.",
+            },
+            ToolParam {
+                name: "encoding",
+                ty: "string",
+                required: true,
+                description: "Text encoding used to decode the file (required). Use UTF-8 unless you have a reason not to. A byte order mark always wins over this value. When decoding fails the error lists candidate encodings; retry with the one that fits.",
+            },
+        ],
+        empty_schema_json: None,
         agent_ids: &[
             "build",
             "ask",
@@ -397,13 +804,39 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "file",
         has_preview: true,
         source: "agent/tools/edit_file/tool.py",
-        parameters: &[
-            "file_path",
-            "old_string",
-            "new_string",
-            "replace_all",
-            "encoding",
+        params: &[
+            ToolParam {
+                name: "file_path",
+                ty: "string",
+                required: true,
+                description: "Path to the file, relative to the workspace root.",
+            },
+            ToolParam {
+                name: "old_string",
+                ty: "string",
+                required: true,
+                description: "Exact text to replace. Must be unique unless 'replace_all' is true.",
+            },
+            ToolParam {
+                name: "new_string",
+                ty: "string",
+                required: true,
+                description: "Replacement text. An empty string deletes the matched text.",
+            },
+            ToolParam {
+                name: "replace_all",
+                ty: "boolean",
+                required: false,
+                description: "Replace every occurrence instead of requiring a unique match. Defaults to false.",
+            },
+            ToolParam {
+                name: "encoding",
+                ty: "string",
+                required: true,
+                description: "Text encoding used to decode and re-encode the file. Defaults to UTF-8. Use the 'encoding' value reported by read_file. A byte order mark always wins over this value.",
+            },
         ],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -415,7 +848,27 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "file",
         has_preview: false,
         source: "agent/tools/write_file/tool.py",
-        parameters: &["file_path", "content", "encoding"],
+        params: &[
+            ToolParam {
+                name: "file_path",
+                ty: "string",
+                required: true,
+                description: "Path to the file, relative to the workspace root.",
+            },
+            ToolParam {
+                name: "content",
+                ty: "string",
+                required: true,
+                description: "The complete new content of the file. It replaces whatever was there; an empty string empties the file.",
+            },
+            ToolParam {
+                name: "encoding",
+                ty: "string",
+                required: true,
+                description: "Text encoding used to encode the content (required). Use UTF-8 unless the file needs something else. A byte order mark always wins over this value.",
+            },
+        ],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -427,7 +880,13 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "file",
         has_preview: false,
         source: "agent/tools/delete_file/tool.py",
-        parameters: &["file_path"],
+        params: &[ToolParam {
+            name: "file_path",
+            ty: "string",
+            required: true,
+            description: "Path to the file to delete, relative to the workspace root.",
+        }],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -439,14 +898,45 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "shell",
         has_preview: false,
         source: "agent/tools/exec_command/tool.py",
-        parameters: &[
-            "command",
-            "timeout",
-            "description",
-            "run_in_background",
-            "tty",
-            "dangerouslyDisableSandbox",
+        params: &[
+            ToolParam {
+                name: "command",
+                ty: "string",
+                required: true,
+                description: "The command line to run in this platform's shell.",
+            },
+            ToolParam {
+                name: "timeout",
+                ty: "integer",
+                required: false,
+                description: "Timeout in MILLISECONDS. Defaults to 120000 (2 minutes); the maximum is 1800000 (30 minutes). On timeout the process tree is stopped and 'interrupted' is true.",
+            },
+            ToolParam {
+                name: "description",
+                ty: "string",
+                required: false,
+                description: "A short, plain-language summary of what the command does, written for a human deciding whether to allow it (for example 'Install lodash utility library'). It is shown in the confirmation prompt before the command runs and recorded for the audit trail.",
+            },
+            ToolParam {
+                name: "run_in_background",
+                ty: "boolean",
+                required: false,
+                description: "Start the command and return immediately instead of waiting. The result carries the pid, a session_id (pass it to write_stdin to interact while it runs) and the log path. When the command ends, a <task_notification> with its exit code and the tail of its output arrives in a later turn. The command is stopped when the task ends. Defaults to false.",
+            },
+            ToolParam {
+                name: "tty",
+                ty: "boolean",
+                required: false,
+                description: "True allocates a PTY for the command; false or omitted uses plain pipes.",
+            },
+            ToolParam {
+                name: "dangerouslyDisableSandbox",
+                ty: "boolean",
+                required: false,
+                description: "Skip the additional containment layer (integrity level) for this command. Resource limits and process-tree termination cannot be disabled. Defaults to false.",
+            },
         ],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -458,7 +948,33 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "shell",
         has_preview: false,
         source: "agent/tools/write_stdin/tool.py",
-        parameters: &["session_id", "chars", "yield_time_ms", "max_output_tokens"],
+        params: &[
+            ToolParam {
+                name: "session_id",
+                ty: "string",
+                required: true,
+                description: "The session id exec_command returned for a command still running. A finished session is rejected.",
+            },
+            ToolParam {
+                name: "chars",
+                ty: "string",
+                required: false,
+                description: "Text to write to the command's stdin. Empty (the default) only polls for new output. A single Ctrl-C character ('\\u0003') interrupts the command.",
+            },
+            ToolParam {
+                name: "yield_time_ms",
+                ty: "integer",
+                required: false,
+                description: "How long to wait for output, in MILLISECONDS. A poll (empty 'chars') is raised to at least 5000 and capped at 300000; a write waits at most 30000. Defaults to 250.",
+            },
+            ToolParam {
+                name: "max_output_tokens",
+                ty: "integer",
+                required: false,
+                description: "Token budget for the returned output. Defaults to 10000; a larger request may be capped by policy. Output above the budget is persisted and its path is returned.",
+            },
+        ],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -470,7 +986,33 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "computer",
         has_preview: false,
         source: "agent/tools/computer_observe/tool.py",
-        parameters: &["action", "pid", "window_id", "screenshot"],
+        params: &[
+            ToolParam {
+                name: "action",
+                ty: "string",
+                required: true,
+                description: "Which observation to perform.",
+            },
+            ToolParam {
+                name: "pid",
+                ty: "integer",
+                required: false,
+                description: "Process id of the target app (from list_apps or launch_app).",
+            },
+            ToolParam {
+                name: "window_id",
+                ty: "integer",
+                required: false,
+                description: "Window handle from list_windows, not the window title. Decimal or 0x-prefixed hex are both accepted.",
+            },
+            ToolParam {
+                name: "screenshot",
+                ty: "boolean",
+                required: false,
+                description: "Write a PNG screenshot next to the run's scratch output and report its path. Defaults to true; the accessibility tree is returned either way.",
+            },
+        ],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -482,33 +1024,159 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "computer",
         has_preview: true,
         source: "agent/tools/computer_control/tool.py",
-        parameters: &[
-            "action",
-            "pid",
-            "window_id",
-            "element_token",
-            "x",
-            "y",
-            "from_x",
-            "from_y",
-            "to_x",
-            "to_y",
-            "delta_x",
-            "delta_y",
-            "direction",
-            "amount",
-            "text",
-            "key",
-            "keys",
-            "path",
-            "name",
-            "aumid",
-            "urls",
-            "width",
-            "height",
-            "delivery_mode",
-            "params",
+        params: &[
+            ToolParam {
+                name: "action",
+                ty: "string",
+                required: true,
+                description: "Which desktop action to perform.",
+            },
+            ToolParam {
+                name: "pid",
+                ty: "integer",
+                required: false,
+                description: "Target process id (from list_apps or launch_app).",
+            },
+            ToolParam {
+                name: "window_id",
+                ty: "integer",
+                required: false,
+                description: "Target window handle from list_windows (decimal or 0x-prefixed hex).",
+            },
+            ToolParam {
+                name: "element_token",
+                ty: "string",
+                required: false,
+                description: "Token for a control in the last get_window_state snapshot. Preferred over coordinates; it becomes stale after any new snapshot or UI change.",
+            },
+            ToolParam {
+                name: "x",
+                ty: "number",
+                required: false,
+                description: "Client-area x coordinate (pixel path).",
+            },
+            ToolParam {
+                name: "y",
+                ty: "number",
+                required: false,
+                description: "Client-area y coordinate (pixel path).",
+            },
+            ToolParam {
+                name: "from_x",
+                ty: "number",
+                required: false,
+                description: "Drag start x.",
+            },
+            ToolParam {
+                name: "from_y",
+                ty: "number",
+                required: false,
+                description: "Drag start y.",
+            },
+            ToolParam {
+                name: "to_x",
+                ty: "number",
+                required: false,
+                description: "Drag end x.",
+            },
+            ToolParam {
+                name: "to_y",
+                ty: "number",
+                required: false,
+                description: "Drag end y.",
+            },
+            ToolParam {
+                name: "delta_x",
+                ty: "number",
+                required: false,
+                description: "Horizontal scroll delta.",
+            },
+            ToolParam {
+                name: "delta_y",
+                ty: "number",
+                required: false,
+                description: "Vertical scroll delta.",
+            },
+            ToolParam {
+                name: "direction",
+                ty: "string",
+                required: false,
+                description: "Scroll direction when the driver expects a direction rather than a delta.",
+            },
+            ToolParam {
+                name: "amount",
+                ty: "number",
+                required: false,
+                description: "Scroll amount.",
+            },
+            ToolParam {
+                name: "text",
+                ty: "string",
+                required: false,
+                description: "Text to type (type_text).",
+            },
+            ToolParam {
+                name: "key",
+                ty: "string",
+                required: false,
+                description: "Single key to press (press_key).",
+            },
+            ToolParam {
+                name: "keys",
+                ty: "array",
+                required: false,
+                description: "Key combination for hotkey, e.g. ['alt', 'f4'].",
+            },
+            ToolParam {
+                name: "path",
+                ty: "string",
+                required: false,
+                description: "Executable path (launch_app).",
+            },
+            ToolParam {
+                name: "name",
+                ty: "string",
+                required: false,
+                description: "App name (launch_app).",
+            },
+            ToolParam {
+                name: "aumid",
+                ty: "string",
+                required: false,
+                description: "Application user model id for packaged Windows apps (launch_app).",
+            },
+            ToolParam {
+                name: "urls",
+                ty: "array",
+                required: false,
+                description: "URLs to open, one window each (launch_app).",
+            },
+            ToolParam {
+                name: "width",
+                ty: "number",
+                required: false,
+                description: "Window width (set_window_frame).",
+            },
+            ToolParam {
+                name: "height",
+                ty: "number",
+                required: false,
+                description: "Window height (set_window_frame).",
+            },
+            ToolParam {
+                name: "delivery_mode",
+                ty: "string",
+                required: false,
+                description: "Input delivery. Keep 'background' (never steals focus); use 'foreground' only for a single action that returned background_unavailable.",
+            },
+            ToolParam {
+                name: "params",
+                ty: "object",
+                required: false,
+                description: "Driver-native fields for an action not covered by the named parameters.",
+            },
         ],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -520,7 +1188,13 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "interaction",
         has_preview: false,
         source: "agent/tools/ask_user_question/tool.py",
-        parameters: &["questions"],
+        params: &[ToolParam {
+            name: "questions",
+            ty: "array",
+            required: true,
+            description: "Questions to show the user. Prefer 1 and do not exceed 3.",
+        }],
+        empty_schema_json: None,
         agent_ids: &["build", "plan", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
     ToolSpec {
@@ -532,7 +1206,21 @@ pub static TOOLS: [ToolSpec; 32] = [
         category: "file",
         has_preview: false,
         source: "agent/tools/skill_create/tool.py",
-        parameters: &["name", "files"],
+        params: &[
+            ToolParam {
+                name: "name",
+                ty: "string",
+                required: true,
+                description: "Lowercase ASCII directory name for the skill, e.g. 'weekly-report'. The display name belongs in SKILL.md frontmatter.",
+            },
+            ToolParam {
+                name: "files",
+                ty: "array",
+                required: true,
+                description: "The skill's files; must include a top-level SKILL.md with frontmatter 'name' and 'description'.",
+            },
+        ],
+        empty_schema_json: None,
         agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
     },
 ];

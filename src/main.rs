@@ -9,7 +9,7 @@ use chrono::Local;
 use dao_rs::{
     Agent, AgentsMdConfig, EventMeta, MaxStepsConfig, McpServer, Memory, MemoryConfig, Model,
     PermissionModeConfig, Provider, RetentionConfig, Schedule, ScheduleRun, Session, Task,
-    ToolSpec, TranslationConfig, WebBackendConfig, WebEnv, Workspace,
+    ToolParam, ToolSpec, TranslationConfig, WebBackendConfig, WebEnv, Workspace,
 };
 use skill_rs::Skill;
 use policy_rs::deny::{DenyArgumentDraft, DenyRule, DenyRuleDraft};
@@ -421,11 +421,11 @@ fn deny_pick_tool(tool_match: &str, choices: &[String]) -> bool {
 /// `grep`, which as a pattern matches exactly that one tool — does offer its
 /// arguments. An unknown name has no schema, and that empty answer is what turns the
 /// field back into a text box.
-fn deny_parameter_names(tool: &str) -> &'static [&'static str] {
+fn deny_parameter_names(tool: &str) -> &'static [ToolParam] {
     dao_rs::TOOLS
         .iter()
         .find(|spec| spec.name == tool)
-        .map_or(&[], |spec| spec.parameters)
+        .map_or(&[], |spec| spec.params)
 }
 
 /// One argument row's picker: the declared names, with an undeclared value kept at
@@ -438,14 +438,17 @@ fn deny_parameter_names(tool: &str) -> &'static [&'static str] {
 /// ```
 ///
 /// The empty answer is the third branch above, and it means "no schema, no picker".
-fn deny_field_choices(field: &str, declared: &[&'static str]) -> Vec<String> {
+fn deny_field_choices(field: &str, declared: &[ToolParam]) -> Vec<String> {
     // The outer branch of that ternary is `parameterNames.length > 0`: a tool without
     // a schema has no picker, and the current value is not offered as one either.
     if declared.is_empty() {
         return Vec::new();
     }
-    let mut choices: Vec<String> = declared.iter().map(|name| name.to_string()).collect();
-    if !field.is_empty() && !declared.contains(&field) {
+    let mut choices: Vec<String> = declared
+        .iter()
+        .map(|param| param.name.to_string())
+        .collect();
+    if !field.is_empty() && !declared.iter().any(|param| param.name == field) {
         choices.insert(0, field.to_string());
     }
     choices
@@ -458,14 +461,14 @@ fn deny_field_choices(field: &str, declared: &[&'static str]) -> Vec<String> {
 /// A tool that declares nothing leaves every row alone. Clearing them all — the
 /// obvious reading of "the new tool has no parameters" — would erase work that
 /// switching back does not bring back, which is why the source returns early.
-fn deny_prune_fields(fields: &[String], declared: &[&'static str]) -> Vec<String> {
+fn deny_prune_fields(fields: &[String], declared: &[ToolParam]) -> Vec<String> {
     if declared.is_empty() {
         return fields.to_vec();
     }
     fields
         .iter()
         .map(|field| {
-            if declared.contains(&field.as_str()) {
+            if declared.iter().any(|param| param.name == field.as_str()) {
                 field.clone()
             } else {
                 String::new()
@@ -1442,6 +1445,9 @@ struct Shell {
     tool_search: Entity<InputState>,
     _tool_search_subscription: Subscription,
     show_english: bool,
+    /// 哪一条工具的详情是展开的（按名字，不按行对象：目录是常量，名字才是键）。
+    /// 源的详情是模态框并记 `detailName`，本端在行下方就地展开，理由见 ADR-048。
+    tool_detail: Option<String>,
     llm_form_inputs: LlmFormInputs,
     agents_scroll: ScrollHandle,
     /// Where the overview was scrolled to. The page is taller than the window
@@ -1777,6 +1783,7 @@ impl Shell {
             tool_search,
             _tool_search_subscription: tool_search_sub,
             show_english: false,
+            tool_detail: None,
             llm_form_inputs,
             agents_scroll: ScrollHandle::default(),
             overview_scroll: ScrollHandle::default(),
@@ -2035,6 +2042,7 @@ impl Shell {
             tool_search,
             _tool_search_subscription: tool_search_sub,
             show_english: false,
+            tool_detail: None,
             llm_form_inputs,
             agents_scroll: ScrollHandle::default(),
             selected_schedule: None,
@@ -2658,7 +2666,7 @@ impl Shell {
         }
 
         let body = match self.tools_tab {
-            ToolsTab::Catalog => self.tool_catalog(theme, &keyword),
+            ToolsTab::Catalog => self.tool_catalog(theme, &keyword, weak.clone()),
             ToolsTab::WebSearch => web_backend_panel(
                 theme,
                 "tools-websearch-scroll",
@@ -2695,9 +2703,11 @@ impl Shell {
     /// 组头数字是该组**命中**的行数——`groupTools` 只把有行的类别放进桶里，所以
     /// 源也不会留下空组标题。
     ///
-    /// Descriptions are cut at 140 characters, like the source row; the full text
-    /// and the parameter schema belong to a detail view that does not exist yet.
-    fn tool_catalog(&self, theme: &Theme, keyword: &str) -> AnyElement {
+    /// Descriptions are cut at 140 characters, like the source row; the full text and
+    /// the parameter schema are a click away, in the row's detail block (ADR-048).
+    /// 一行一画、展开的那一行带底色：桌面端的表格都点行，源每行末尾那颗「详情」
+    /// 按钮在这里没有第二次必要。
+    fn tool_catalog(&self, theme: &Theme, keyword: &str, weak: WeakEntity<Self>) -> AnyElement {
         let matched = dao_rs::TOOLS
             .iter()
             .filter(|tool| tool_matches(keyword, tool))
@@ -2716,23 +2726,25 @@ impl Shell {
             }
             let mut rows = v_flex();
             for tool in &tools {
-                let agents: Vec<&str> = self
-                    .data
-                    .agents
-                    .iter()
-                    .filter(|agent| tool.enabled_by(agent))
-                    .map(|agent| agent.name.as_str())
-                    .collect();
+                let agents = agent_names(tool, &self.data.agents);
+                let open = self.tool_detail.as_deref() == Some(tool.name);
                 rows = rows.child(tool_row(
                     theme,
                     tool,
-                    if agents.is_empty() {
-                        "-".to_string()
-                    } else {
-                        agents.join(", ")
-                    },
+                    &agents,
                     self.show_english,
+                    open,
+                    weak.clone(),
                 ));
+                if open {
+                    rows = rows.child(tool_detail_block(
+                        theme,
+                        tool,
+                        &self.data.agents,
+                        self.show_english,
+                        weak.clone(),
+                    ));
+                }
             }
             content = content.child(
                 v_flex()
@@ -8600,57 +8612,90 @@ fn tool_header(theme: &Theme) -> AnyElement {
 
 /// One tool: name over its truncated description, the gate, the arity, and who
 /// may call it.
-fn tool_row(theme: &Theme, tool: &ToolSpec, agents: String, show_english: bool) -> Div {
-    h_flex()
+///
+/// 整行可点：源的每行末尾有一个「详情」按钮，本端的表格（会话、记忆、定时运行）
+/// 一律点行，多开一列按钮只为重复这件事。展开的那一行带底色，理由见 ADR-048。
+fn tool_row(
+    theme: &Theme,
+    tool: &ToolSpec,
+    agents: &[&str],
+    show_english: bool,
+    open: bool,
+    weak: WeakEntity<Shell>,
+) -> AnyElement {
+    let name = tool.name;
+    let mut row = h_flex()
+        .id(SharedString::from(format!("tool-{}", tool.name)))
         .px_4()
         .py_2()
         .border_b_1()
         .border_color(theme.border)
-        .child(
-            v_flex()
-                .w(px(TOOL_NAME_WIDTH))
-                .gap_1()
-                .child(div().text_sm().child(tool.name))
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .whitespace_nowrap()
-                        .text_ellipsis()
-                        // 源 `ToolRow`：语言开关关着时显示译名，开着时显示英文源，
-                        // 没有译名的工具两种状态都显示英文——`shown_description`
-                        // 就是这条规则，行里不再各写一遍。
-                        .child(shorten(tool.shown_description(show_english), 140)),
-                ),
-        )
-        .child(
-            div()
-                .w(px(TOOL_PERMISSION_WIDTH))
-                .text_xs()
-                // Only gates that ask for confirmation are coloured: a column where
-                // every row is highlighted highlights nothing.
-                .text_color(if tool.permission == "none" {
-                    theme.muted_foreground
-                } else {
-                    theme.accent
-                })
-                .child(permission_label(tool.permission)),
-        )
-        .child(
-            div()
-                .w(px(TOOL_PARAMS_WIDTH))
-                .text_sm()
-                .child(tool.parameter_count().to_string()),
-        )
-        .child(
-            div()
-                .flex_1()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .child(agents),
-        )
+        .cursor_pointer();
+    if open {
+        row = row.bg(theme.accordion);
+    }
+    row.child(
+        v_flex()
+            .w(px(TOOL_NAME_WIDTH))
+            .gap_1()
+            .child(div().text_sm().child(tool.name))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    // 源 `ToolRow`：语言开关关着时显示译名，开着时显示英文源，
+                    // 没有译名的工具两种状态都显示英文——`shown_description`
+                    // 就是这条规则，行里不再各写一遍。空串再退到「暂无描述」，
+                    // 与源表达式末尾那半截 `|| translate("agentToolNoDescription")` 一致。
+                    .child(shorten(shown_tool_description(tool, show_english), 140)),
+            ),
+    )
+    .child(
+        div()
+            .w(px(TOOL_PERMISSION_WIDTH))
+            .text_xs()
+            // Only gates that ask for confirmation are coloured: a column where
+            // every row is highlighted highlights nothing.
+            .text_color(if tool.permission == "none" {
+                theme.muted_foreground
+            } else {
+                theme.accent
+            })
+            .child(permission_label(tool.permission)),
+    )
+    .child(
+        div()
+            .w(px(TOOL_PARAMS_WIDTH))
+            .text_sm()
+            .child(tool.parameter_count().to_string()),
+    )
+    .child(
+        div()
+            .flex_1()
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            .whitespace_nowrap()
+            .text_ellipsis()
+            .child(if agents.is_empty() {
+                "-".to_string()
+            } else {
+                agents.join(", ")
+            }),
+    )
+    .on_click(move |_, _, app| {
+        let _ = weak.update(app, |this, cx| {
+            // 再点一次收起：源里关掉对话框是同一个意思。
+            this.tool_detail = if this.tool_detail.as_deref() == Some(name) {
+                None
+            } else {
+                Some(name.to_string())
+            };
+            cx.notify();
+        });
+    })
+    .into_any_element()
 }
 
 /// `PERMISSION_LABEL_KEYS` from `toolMeta.js`; `none` is the fallback, matching
@@ -8664,6 +8709,291 @@ fn permission_label(permission: &str) -> &'static str {
         "vault" => "携带保险柜密钥的请求需确认",
         _ => "无需确认",
     }
+}
+
+/// `SCOPE_LABEL_KEYS` from `toolMeta.js`, `zh-CN` values. An unknown scope prints
+/// itself, the way `translate(SCOPE_LABEL_KEYS[scope] || scope)` does there.
+fn scope_label(scope: &str) -> &str {
+    match scope {
+        "once" => "仅本次",
+        "session" => "本任务",
+        "always" => "永久",
+        other => other,
+    }
+}
+
+/// `scopeSummary`: the answers a confirmation dialog may offer, or `-` when the tool
+/// never asks — an empty cell would read as "unknown", which is a different claim.
+fn scope_summary(tool: &ToolSpec) -> String {
+    if tool.scopes.is_empty() {
+        return "-".to_string();
+    }
+    tool.scopes
+        .iter()
+        .map(|scope| scope_label(scope))
+        .collect::<Vec<&str>>()
+        .join(" / ")
+}
+
+/// `tool.has_preview ? translate("yes") : translate("no")`.
+fn preview_label(has_preview: bool) -> &'static str {
+    if has_preview { "是" } else { "否" }
+}
+
+/// A tool's description as both readers show it: `ToolSpec::shown_description`
+/// picks the language, and the page's own fallback handles a tool with neither —
+/// `ToolRow` and `ToolDescription` both end their expression with
+/// `|| translate("agentToolNoDescription")`, so an empty string is never printed.
+fn shown_tool_description(tool: &ToolSpec, show_english: bool) -> &'static str {
+    let text = tool.shown_description(show_english);
+    if text.is_empty() {
+        "暂无描述"
+    } else {
+        text
+    }
+}
+
+/// `ParamSchema`'s sentence for one argument. Every argument in the registry has
+/// one (115/115), so this fallback is the rule rather than a row — kept because the
+/// source's rule has it, and a hand-added tool may not.
+fn param_description(param: &ToolParam) -> &str {
+    if param.description.is_empty() {
+        "暂无描述"
+    } else {
+        param.description
+    }
+}
+
+/// Who may call this tool, by name: the same list the row's last column shows.
+///
+/// The source derives it from `tool.agent_ids` and falls back to the id when the
+/// agent page has not loaded that row (`resolveAgentNames`). Here both sides come
+/// from one read of the store, so an id without a row cannot happen — but the ids in
+/// the catalog are a compile-time snapshot, and printing a since-deleted agent's id
+/// as if it were one would be the stale answer, so the live rows win.
+fn agent_names<'a>(tool: &ToolSpec, agents: &'a [Agent]) -> Vec<&'a str> {
+    agents
+        .iter()
+        .filter(|agent| tool.enabled_by(agent))
+        .map(|agent| agent.name.as_str())
+        .collect()
+}
+
+/// One label/value line of the detail's metadata block.
+fn detail_row(theme: &Theme, label: &'static str, value: AnyElement) -> AnyElement {
+    h_flex()
+        .gap_2()
+        .items_start()
+        .child(
+            div()
+                .w(px(160.))
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(label),
+        )
+        .child(div().flex_1().child(value))
+        .into_any_element()
+}
+
+/// The dialog's read-only half, expanded under the row it belongs to.
+///
+/// `ToolDetailDialog` 上半截是 `ToolMeta` + `ToolDescription` + 参数表，下半截是测试
+/// 表单（`ParameterInput` + `buildArguments` + `POST /api/tools/{name}/test`）。下半
+/// 截要能执行工具，本端没有运行时，所以这一轮只做上半截（ADR-048）。
+fn tool_detail_block(
+    theme: &Theme,
+    tool: &ToolSpec,
+    agents: &[Agent],
+    show_english: bool,
+    weak: WeakEntity<Shell>,
+) -> AnyElement {
+    let gate_color = if tool.permission == "none" {
+        theme.muted_foreground
+    } else {
+        theme.accent
+    };
+
+    // 使用该工具的智能体：一枚小标签一个名字，没有就是一句解释——空着会让人以为是
+    // 没查到，而这里查过了。
+    let names = agent_names(tool, agents);
+    let mut who = h_flex().flex_wrap().gap_1();
+    if names.is_empty() {
+        who = who.child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child("没有智能体启用该工具"),
+        );
+    } else {
+        for name in names {
+            who = who.child(
+                div()
+                    .px_1()
+                    .rounded_sm()
+                    .border_1()
+                    .border_color(theme.border)
+                    .text_xs()
+                    .child(name.to_string()),
+            );
+        }
+    }
+
+    let meta = v_flex()
+        .gap_1()
+        .child(detail_row(
+            theme,
+            "权限门禁",
+            status_badge(permission_label(tool.permission), gate_color).into_any_element(),
+        ))
+        .child(detail_row(
+            theme,
+            "确认框可提供的答复",
+            div()
+                .text_sm()
+                .child(scope_summary(tool))
+                .into_any_element(),
+        ))
+        .child(detail_row(
+            theme,
+            "实现文件",
+            div()
+                .text_xs()
+                .child(tool.source.to_string())
+                .into_any_element(),
+        ))
+        .child(detail_row(
+            theme,
+            "确认前预演",
+            div()
+                .text_sm()
+                .child(preview_label(tool.has_preview))
+                .into_any_element(),
+        ))
+        .child(detail_row(
+            theme,
+            "使用该工具的智能体",
+            who.into_any_element(),
+        ));
+
+    // 语言开关照源重复一次：窗口顶部那个在滚动后看不见，而详情里换语言时读的就是
+    // 这一段。两个开关是同一个状态，源里的两个按钮也是这样（它那边还有一颗在参数
+    // 标题旁，那颗只改描述语言、自己那一栏什么都不动，所以本端只画一颗）。
+    let target = weak;
+    let toggle = div()
+        .id(SharedString::from(format!(
+            "tool-detail-language-{}",
+            tool.name
+        )))
+        .px_3()
+        .py_1()
+        .rounded_md()
+        .border_1()
+        .border_color(if show_english {
+            theme.accent
+        } else {
+            theme.border
+        })
+        .text_color(if show_english {
+            theme.accent
+        } else {
+            theme.muted_foreground
+        })
+        .text_sm()
+        .cursor_pointer()
+        .child(if show_english {
+            "语言：English"
+        } else {
+            "语言：中文"
+        })
+        .on_click(move |_, _, app| {
+            let _ = target.update(app, |this, cx| {
+                this.show_english = !this.show_english;
+                cx.notify();
+            });
+        });
+
+    let description = v_flex()
+        .gap_1()
+        .child(
+            h_flex()
+                .items_center()
+                .justify_between()
+                .child(div().text_sm().child("工具描述"))
+                .child(toggle),
+        )
+        .child(
+            div()
+                .text_sm()
+                .child(shown_tool_description(tool, show_english)),
+        );
+
+    let mut params = v_flex().gap_2().child(
+        h_flex()
+            .items_center()
+            .gap_2()
+            .child(div().text_sm().child("参数")),
+    );
+    if tool.params.is_empty() {
+        // `ToolDetailBody` 的两支：声明了 schema 但没有可填的属性时把原文贴出来，
+        // 连 schema 都没有时才说「没有参数」——后者是「不用填」，前者是「有声明但
+        // 没有东西可填」，混成一句会让读者以为注册表里什么都没写。
+        params = match tool.empty_schema_json {
+            Some(json) => params.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(json.to_string()),
+            ),
+            None => params.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child("该工具没有参数。"),
+            ),
+        };
+    } else {
+        for param in tool.params {
+            let mut head = h_flex()
+                .items_center()
+                .gap_2()
+                .child(div().text_sm().child(param.name.to_string()))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(param.ty.to_string()),
+                );
+            if param.required {
+                head = head.child(status_badge("必填", theme.accent));
+            }
+            params = params.child(
+                v_flex().gap_1().child(head).child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(param_description(param).to_string()),
+                ),
+            );
+        }
+    }
+
+    v_flex()
+        .gap_3()
+        .px_4()
+        .py_3()
+        .border_b_1()
+        .border_color(theme.border)
+        .bg(theme.accordion)
+        .child(meta)
+        .child(description)
+        .child(params)
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child("测试输入不在桌面端：它要真的执行工具，而这里没有工具运行时。"),
+        )
+        .into_any_element()
 }
 
 /// The window the app opens with, and the frame the layout budget is checked
@@ -11331,7 +11661,7 @@ mod deny_form {
     fn declared(tool: &str) -> Vec<String> {
         deny_parameter_names(tool)
             .iter()
-            .map(|name| name.to_string())
+            .map(|param| param.name.to_string())
             .collect()
     }
 
@@ -11417,8 +11747,16 @@ mod deny_form {
             String::new(),
         ];
         assert_eq!(deny_prune_fields(&fields, &[]), fields);
+        // A one-argument schema, to say "this name is not declared here": the answer
+        // must not depend on the rest of that tool's schema.
+        let path_only = [ToolParam {
+            name: "path",
+            ty: "string",
+            required: true,
+            description: "",
+        }];
         assert_eq!(
-            deny_prune_fields(&["todos".to_string()], &["path"]),
+            deny_prune_fields(&["todos".to_string()], &path_only),
             vec![String::new()],
             "有 schema 时照常清"
         );
@@ -11626,7 +11964,8 @@ mod tool_search {
             category: "other",
             has_preview: false,
             source: "",
-            parameters: &[],
+            params: &[],
+            empty_schema_json: None,
             agent_ids: &[],
         };
         assert_eq!(bare.shown_description(false), "English only");
@@ -11638,6 +11977,276 @@ mod tool_search {
         assert!(keyword_matches("plan", &values));
         assert!(!keyword_matches("学习", &values), "名字不在任何一列");
         assert!(hits("学习").is_empty(), "源也是 0 条：名字不是可搜的那一列");
+    }
+}
+
+/// 工具详情（只读的那半页），比对的是源对话框上半截印出来的每一句话。
+///
+/// 夹具 `tool_detail.json` 由 `dao-rs/fixtures/gen_tool_detail.mjs` 生成：行来自
+/// `tools.json`（真路由 `GET /api/tools` 在真库副本上的输出），文本由源自己的表达式
+/// 算出来——`normalizeParameters` 与 `ParamSchema`（`AgentDetail.jsx`）、
+/// `ToolDescription`（`ToolDetailBody.jsx`）、`permissionLabel` / `scopeSummary` /
+/// `localizedText`（`toolMeta.js`），语言表读真的 `zh-CN.json`。
+///
+/// 对话框下半截是测试输入与执行，需要工具运行时，不在这一轮：这里没有一条断言碰
+/// 输入框、`buildArguments` 或 `/api/tools/{name}/test`。
+#[cfg(test)]
+mod tool_detail {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn fixture() -> serde_json::Value {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("dao-rs")
+            .join("fixtures")
+            .join("tool_detail.json");
+        let text = std::fs::read_to_string(path).expect("dao-rs/fixtures/tool_detail.json");
+        serde_json::from_str(&text).expect("fixture is JSON")
+    }
+
+    fn cases(fixture: &serde_json::Value) -> &Vec<serde_json::Value> {
+        fixture["cases"].as_array().expect("cases")
+    }
+
+    fn case<'a>(fixture: &'a serde_json::Value, name: &str) -> &'a serde_json::Value {
+        cases(fixture)
+            .iter()
+            .find(|case| case["name"] == name)
+            .unwrap_or_else(|| panic!("{name} is in tool_detail.json"))
+    }
+
+    fn tool(name: &str) -> &'static ToolSpec {
+        dao_rs::TOOLS
+            .iter()
+            .find(|tool| tool.name == name)
+            .unwrap_or_else(|| panic!("{name} is in TOOLS"))
+    }
+
+    fn strings(value: &serde_json::Value) -> Vec<String> {
+        value
+            .as_array()
+            .expect("an array")
+            .iter()
+            .map(|item| item.as_str().unwrap_or("").to_string())
+            .collect()
+    }
+
+    /// 一个能过 `enabled_by` 的智能体：`None` 是全选，`Some([])` 是一个都不选。
+    fn agent(name: &str, tool_names: Option<Vec<String>>) -> Agent {
+        Agent {
+            agent_id: format!("id-{name}"),
+            name: name.to_string(),
+            icon: String::new(),
+            description: String::new(),
+            system_prompt: String::new(),
+            tool_names,
+            skill_names: Vec::new(),
+            mcp_servers: Vec::new(),
+            is_builtin: false,
+            created_at: "2026-01-01 00:00:00".to_string(),
+            updated_at: "2026-01-01 00:00:00".to_string(),
+        }
+    }
+
+    /// 五条元信息与描述的两态，逐字等于源。
+    #[test]
+    fn the_metadata_and_description_are_the_dialog_texts() {
+        let fixture = fixture();
+        assert_eq!(
+            cases(&fixture).len(),
+            dao_rs::TOOLS.len(),
+            "每一行工具都有一例"
+        );
+        for case in cases(&fixture) {
+            let name = case["name"].as_str().expect("name");
+            let spec = tool(name);
+            assert_eq!(
+                permission_label(spec.permission),
+                case["permission"].as_str().expect("permission"),
+                "{name} 权限门禁"
+            );
+            assert_eq!(
+                scope_summary(spec),
+                case["scopes"].as_str().expect("scopes"),
+                "{name} 答复"
+            );
+            assert_eq!(
+                preview_label(spec.has_preview),
+                case["preview"].as_str().expect("preview"),
+                "{name} 预演"
+            );
+            assert_eq!(
+                spec.source,
+                case["source"].as_str().expect("source"),
+                "{name} 实现文件"
+            );
+            assert_eq!(
+                shown_tool_description(spec, true),
+                case["description_en"].as_str().expect("description_en"),
+                "{name} 英文态"
+            );
+            assert_eq!(
+                shown_tool_description(spec, false),
+                case["description_zh"].as_str().expect("description_zh"),
+                "{name} 中文态"
+            );
+        }
+    }
+
+    /// 每个参数：名字、类型、必填徽标、以及它自己那句说明。
+    #[test]
+    fn every_argument_prints_its_type_and_its_own_sentence() {
+        let fixture = fixture();
+        let mut total = 0;
+        let mut required = 0;
+        let mut types: Vec<String> = Vec::new();
+        for case in cases(&fixture) {
+            let name = case["name"].as_str().expect("name");
+            let spec = tool(name);
+            let expected = case["params"].as_array().expect("params");
+            assert_eq!(spec.params.len(), expected.len(), "{name} 参数个数");
+            for (param, expected) in spec.params.iter().zip(expected) {
+                assert_eq!(param.name, expected["name"].as_str().expect("name"));
+                assert_eq!(
+                    param.ty,
+                    expected["type"].as_str().expect("type"),
+                    "{name}.{} 类型",
+                    param.name
+                );
+                assert_eq!(
+                    param.required,
+                    expected["required"].as_bool().expect("required"),
+                    "{name}.{} 必填",
+                    param.name
+                );
+                assert_eq!(
+                    param_description(param),
+                    expected["shown_zh"].as_str().expect("shown_zh"),
+                    "{name}.{} 说明",
+                    param.name
+                );
+                // 源在 `bilingual={false}` 时只贴一种语言，而注册表里没有一个参数译文
+                // （下面 `translated_param_total` 是 0），所以两态是同一句。
+                assert_eq!(
+                    expected["shown_en"], expected["shown_zh"],
+                    "{} 没有参数译文",
+                    param.name
+                );
+                types.push(param.ty.to_string());
+                total += 1;
+                required += usize::from(param.required);
+            }
+        }
+        assert_eq!(
+            total,
+            fixture["param_total"].as_u64().expect("param_total") as usize
+        );
+        assert_eq!(total, 115, "注册表一共 115 个参数");
+        assert_eq!(
+            required,
+            cases(&fixture)
+                .iter()
+                .flat_map(|case| case["params"].as_array().expect("params"))
+                .filter(|param| param["required"].as_bool().expect("required"))
+                .count(),
+            "必填数"
+        );
+        assert_eq!(fixture["translated_param_total"], 0, "没有参数译文");
+        types.sort();
+        types.dedup();
+        assert_eq!(types, strings(&fixture["types"]), "出现过的类型");
+    }
+
+    /// `task_list` 声明了 `{"type": "object", "properties": {}}`：源在那一支贴的是
+    /// `JSON.stringify(parameters, null, 2)`，不是一句「没有参数」——一支是「有声明、
+    /// 没东西可填」，另一支是「根本没写」。
+    #[test]
+    fn an_empty_schema_prints_its_own_text() {
+        let fixture = fixture();
+        let task_list = tool("task_list");
+        assert!(task_list.params.is_empty());
+        let expected = case(&fixture, "task_list")["empty_schema"]
+            .as_str()
+            .expect("task_list 有一份 schema 原文");
+        assert_eq!(task_list.empty_schema_json, Some(expected));
+        assert!(
+            expected.contains("\"properties\": {}"),
+            "原文里那对空括号要留着，它才是「声明了、没属性」的样子"
+        );
+
+        // 「根本没写」那一支在真目录里没有一行：每个工具要么有参数，要么有可以贴
+        // 的 schema。留着那句文案是照着源的两个分支写，不是因为有人会走到。
+        for spec in &dao_rs::TOOLS {
+            assert!(
+                !spec.params.is_empty() || spec.empty_schema_json.is_some(),
+                "{} 既没有参数也没有 schema",
+                spec.name
+            );
+        }
+    }
+
+    /// 语言开关只动描述。参数一句译文都没有，所以详情里只有一颗按钮：源里参数标题
+    /// 旁那颗按下去改的也是描述，自己那一栏什么都不变（ADR-048）。
+    #[test]
+    fn the_toggle_moves_the_description_and_nothing_else() {
+        let fixture = fixture();
+        let mut translated = 0;
+        for case in cases(&fixture) {
+            let name = case["name"].as_str().expect("name");
+            let spec = tool(name);
+            let english = shown_tool_description(spec, true);
+            let chinese = shown_tool_description(spec, false);
+            if case["has_translation"].as_bool().expect("has_translation") {
+                assert_ne!(english, chinese, "{name} 有译名，两态必须不同");
+                translated += 1;
+            } else {
+                assert_eq!(english, chinese, "{name} 没有译名，两态都是英文源");
+            }
+        }
+        assert_eq!(translated, 32, "真目录 32/32 都有译名");
+
+        // 只有英文的工具两态都英文；一句都没有的工具两态都是「暂无描述」——
+        // 后者是本轮修的：早先英文态会画一个空白行，源在那里退到 `agentToolNoDescription`。
+        let english_only = ToolSpec {
+            name: "english_only",
+            description: "English only",
+            description_zh: "",
+            permission: "none",
+            scopes: &[],
+            category: "other",
+            has_preview: false,
+            source: "",
+            params: &[],
+            empty_schema_json: None,
+            agent_ids: &[],
+        };
+        assert_eq!(shown_tool_description(&english_only, true), "English only");
+        assert_eq!(shown_tool_description(&english_only, false), "English only");
+
+        let silent = ToolSpec {
+            description: "",
+            name: "silent",
+            ..english_only
+        };
+        assert_eq!(shown_tool_description(&silent, true), "暂无描述");
+        assert_eq!(shown_tool_description(&silent, false), "暂无描述");
+    }
+
+    /// 第四列与详情里的标签是同一份名单：`tool_names == None` 是全选，显式列表只算
+    /// 列出的，一个都没读到时不编一个名字出来。
+    #[test]
+    fn the_agent_names_come_from_the_live_rows() {
+        let agents = [
+            agent("build", None),
+            agent("reader", Some(vec!["grep".to_string()])),
+            agent("idle", Some(Vec::new())),
+        ];
+        assert_eq!(agent_names(tool("grep"), &agents), vec!["build", "reader"]);
+        assert_eq!(agent_names(tool("todo_write"), &agents), vec!["build"]);
+        assert!(
+            agent_names(tool("grep"), &[]).is_empty(),
+            "没有行就没有名字，不拿 id 充数"
+        );
     }
 }
 

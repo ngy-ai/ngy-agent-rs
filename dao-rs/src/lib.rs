@@ -35,7 +35,7 @@ pub use agents::{
     MAX_MCP_ID_CHARS, MAX_MCP_NAME_CHARS, MAX_MCP_TARGET_CHARS, MAX_MCP_TRANSPORT_CHARS, McpEntry,
     McpSelection, legacy_mcp_id, resolve_mcp_servers, split_mcp_servers,
 };
-pub use catalog::{TOOLS, ToolSpec, tool_count};
+pub use catalog::{TOOLS, ToolParam, ToolSpec, tool_count};
 pub use events::EventMeta;
 pub use llm::{
     LlmWriteError, MAX_MODEL_NAME_CHARS, MAX_PROVIDER_BASE_URL_CHARS, MAX_PROVIDER_NAME_CHARS,
@@ -491,8 +491,9 @@ mod overview_fixture {
             // Every parameter name, in the order the schema declares them: the
             // blacklist form's picker offers exactly this list (ADR-047), so a name
             // lost or reordered here is a rule the form cannot write.
-            assert_eq!(to_json(actual.parameters), declared(name), "{name} parameters");
-            parameter_total += actual.parameters.len();
+            let names: Vec<&str> = actual.params.iter().map(|param| param.name).collect();
+            assert_eq!(to_json(&names), declared(name), "{name} parameters");
+            parameter_total += actual.params.len();
         }
         assert_eq!(parameter_total, 115, "the registry's total parameter count");
     }
@@ -518,6 +519,80 @@ mod overview_fixture {
                 .collect();
             assert_eq!(to_json(&got), expected["agent_ids"], "{name} agent_ids");
         }
+    }
+
+    /// What each argument *is* — its type, its required flag, its own description —
+    /// plus the one schema the dialog prints verbatim instead of laying out.
+    ///
+    /// `tool_detail.json` is the page's `normalizeParameters` and its
+    /// `JSON.stringify(parameters, null, 2)` run over the route's rows (ADR-048), so
+    /// this compares the catalog to the page's normalization rather than to the raw
+    /// schema: `ty` is that function's `" | "` join (and its `"any"` fallback), and
+    /// `required` is membership in the schema's list, not a field of the property.
+    #[test]
+    fn tool_arguments_match_the_normalized_schema() {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("fixtures")
+            .join("tool_detail.json");
+        let text = std::fs::read_to_string(&path).expect("fixtures/tool_detail.json is readable");
+        let fixture: serde_json::Value = serde_json::from_str(&text).expect("fixture is JSON");
+        let cases = fixture["cases"].as_array().expect("cases");
+        assert_eq!(cases.len(), TOOLS.len(), "tool count");
+        let mut total = 0;
+        let mut printed = Vec::new();
+        for case in cases {
+            let name = case["name"].as_str().expect("name");
+            let tool = TOOLS
+                .iter()
+                .find(|tool| tool.name == name)
+                .unwrap_or_else(|| panic!("{name} is in TOOLS"));
+            let expected = case["params"].as_array().expect("params");
+            assert_eq!(tool.params.len(), expected.len(), "{name} argument count");
+            for (param, expected) in tool.params.iter().zip(expected) {
+                assert_eq!(
+                    param.name,
+                    expected["name"].as_str().expect("name"),
+                    "{name} argument name"
+                );
+                assert_eq!(
+                    param.ty,
+                    expected["type"].as_str().expect("type"),
+                    "{name}.{} type",
+                    param.name
+                );
+                assert_eq!(
+                    param.required,
+                    expected["required"].as_bool().expect("required"),
+                    "{name}.{} required",
+                    param.name
+                );
+                assert_eq!(
+                    param.description,
+                    expected["description"].as_str().expect("description"),
+                    "{name}.{} description",
+                    param.name
+                );
+            }
+            total += tool.params.len();
+            match (tool.empty_schema_json, case["empty_schema"].as_str()) {
+                (None, None) => {}
+                (Some(got), Some(expected)) => {
+                    assert_eq!(got, expected, "{name} printed schema");
+                    printed.push(name);
+                }
+                (got, expected) => panic!("{name}: catalog {got:?}, fixture {expected:?}"),
+            }
+        }
+        assert_eq!(
+            total,
+            fixture["param_total"].as_u64().expect("param_total") as usize
+        );
+        assert_eq!(total, 115, "the registry's total argument count");
+        assert_eq!(
+            printed,
+            vec!["task_list"],
+            "the one schema the dialog prints raw"
+        );
     }
 
     /// The logs live in their own fixture: 7,681 event lines are 2 MB of metadata
