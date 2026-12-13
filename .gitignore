@@ -10,3 +10,6 @@
 # Leftover from a probe that copied a fixture tree into the crate directory; the tests
 # rebuild their trees in a temporary folder and never read this one.
 /crates/skill-rs/root0
+
+# Walkthrough screenshots (`tools/shot.py`) are working copies, not sources.
+/.workbuddy/

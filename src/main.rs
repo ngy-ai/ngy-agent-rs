@@ -500,9 +500,9 @@ fn deny_matcher_row(
                 .py_1()
                 .rounded_md()
                 .border_1()
-                .border_color(if active { theme.accent } else { theme.border })
+                .border_color(if active { theme.primary } else { theme.border })
                 .text_color(if active {
-                    theme.accent
+                    theme.primary
                 } else {
                     theme.muted_foreground
                 })
@@ -551,9 +551,9 @@ fn deny_name_chip(
         .py_1()
         .rounded_md()
         .border_1()
-        .border_color(if active { theme.accent } else { theme.border })
+        .border_color(if active { theme.primary } else { theme.border })
         .text_color(if active {
-            theme.accent
+            theme.primary
         } else {
             theme.muted_foreground
         })
@@ -942,9 +942,9 @@ fn schedule_choice_row(
                 .py_1()
                 .rounded_md()
                 .border_1()
-                .border_color(if active { theme.accent } else { theme.border })
+                .border_color(if active { theme.primary } else { theme.border })
                 .text_color(if active {
-                    theme.accent
+                    theme.primary
                 } else {
                     theme.muted_foreground
                 })
@@ -1001,9 +1001,9 @@ fn config_choice_row(
                 .py_1()
                 .rounded_md()
                 .border_1()
-                .border_color(if active { theme.accent } else { theme.border })
+                .border_color(if active { theme.primary } else { theme.border })
                 .text_color(if active {
-                    theme.accent
+                    theme.primary
                 } else {
                     theme.muted_foreground
                 })
@@ -2232,9 +2232,12 @@ impl Shell {
         // page: the web admin keeps rendering the overview with zeroed counters
         // and an "unavailable" health, and that is the state an operator can act
         // on (it still says where the data should have come from).
+        // 表格按 977 设计（`CONTENT`）。窗口窄于它时，整页横向滚动，而不是把右边
+        // 一列裁掉：裁掉的那一列用户既看不见也点不到，滚一下至少还在（ADR-049）。
         let mut page = v_flex()
             .flex_1()
             .h_full()
+            .min_w(px(CONTENT_MIN_WIDTH))
             .p(px(PAGE_PADDING))
             .gap_4()
             .child(div().text_2xl().child(self.page.label()))
@@ -2272,7 +2275,13 @@ impl Shell {
             Page::Mcp => self.mcp_page(cx),
             Page::Workspaces => self.settings_table(cx),
         };
-        page.child(content).into_any_element()
+        v_flex()
+            .id("page-scroll")
+            .flex_1()
+            .h_full()
+            .overflow_x_scroll()
+            .child(page.child(content))
+            .into_any_element()
     }
 
     fn overview(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -2290,7 +2299,8 @@ impl Shell {
             .child(stat_card(theme, "提供商", data.providers.len()));
 
         let weak: WeakEntity<Self> = cx.weak_entity();
-        let mut workspace_grid = h_flex().flex_wrap().gap_3();
+        // 同一行的卡片拉到一样高：一段多行预览会把邻居的下边框留在半空（走查所见）。
+        let mut workspace_grid = h_flex().flex_wrap().items_stretch().gap_3();
         if data.workspaces.is_empty() {
             workspace_grid = workspace_grid.child(empty_note(theme, "还没有工作区"));
         } else {
@@ -2322,7 +2332,7 @@ impl Shell {
             .collect();
         global.sort_by(|left, right| right.updated_at.cmp(&left.updated_at));
 
-        let mut session_list = h_flex().flex_wrap().gap_3();
+        let mut session_list = h_flex().flex_wrap().items_stretch().gap_3();
         if global.is_empty() {
             session_list = session_list.child(empty_note(theme, "没有独立的全局会话"));
         } else {
@@ -2412,12 +2422,13 @@ impl Shell {
                     .py_1()
                     .rounded_md()
                     .border_1()
-                    .border_color(theme.accent)
+                    .border_color(theme.primary)
                     .cursor_pointer()
                     .child(
                         div()
                             .text_xs()
                             .text_ellipsis()
+                            .pr_4()
                             .child(format!("工作区：{label}")),
                     )
                     .child(
@@ -2454,6 +2465,7 @@ impl Shell {
                             .text_sm()
                             .whitespace_nowrap()
                             .text_ellipsis()
+                            .pr_4()
                             .child(session_title(session)),
                     )
                     .child(
@@ -2498,7 +2510,7 @@ impl Shell {
             let dot = match task.status.as_str() {
                 "success" => theme.success,
                 "failed" => theme.danger,
-                "running" | "waiting" => theme.accent,
+                "running" | "waiting" => theme.info,
                 _ => theme.muted_foreground,
             };
             let target = weak.clone();
@@ -2527,6 +2539,7 @@ impl Shell {
                         div()
                             .text_sm()
                             .text_ellipsis()
+                            .pr_4()
                             .child(shorten(&task.query, 80)),
                     )
                     .on_click(move |_, _, app| {
@@ -2607,9 +2620,9 @@ impl Shell {
                     .py_1()
                     .rounded_md()
                     .border_1()
-                    .border_color(if active { theme.accent } else { theme.border })
+                    .border_color(if active { theme.primary } else { theme.border })
                     .text_color(if active {
-                        theme.accent
+                        theme.primary
                     } else {
                         theme.muted_foreground
                     })
@@ -2643,9 +2656,9 @@ impl Shell {
                         .py_1()
                         .rounded_md()
                         .border_1()
-                        .border_color(if english { theme.accent } else { theme.border })
+                        .border_color(if english { theme.primary } else { theme.border })
                         .text_color(if english {
-                            theme.accent
+                            theme.primary
                         } else {
                             theme.muted_foreground
                         })
@@ -3256,7 +3269,7 @@ impl Shell {
                 .items_center()
                 .child(div().flex_1().text_sm().child(path.clone()));
             if *is_default {
-                line = line.child(status_badge("默认", theme.accent).into_any_element());
+                line = line.child(status_badge("默认", theme.primary).into_any_element());
             }
             line = line.child(
                 div()
@@ -3431,9 +3444,9 @@ impl Shell {
                     .py_1()
                     .rounded_md()
                     .border_1()
-                    .border_color(if active { theme.accent } else { theme.border })
+                    .border_color(if active { theme.primary } else { theme.border })
                     .text_color(if active {
-                        theme.accent
+                        theme.primary
                     } else {
                         theme.muted_foreground
                     })
@@ -4667,9 +4680,9 @@ impl Shell {
                     .py_1()
                     .rounded_md()
                     .border_1()
-                    .border_color(if active { theme.accent } else { theme.border })
+                    .border_color(if active { theme.primary } else { theme.border })
                     .text_color(if active {
-                        theme.accent
+                        theme.primary
                     } else {
                         theme.muted_foreground
                     })
@@ -4770,9 +4783,11 @@ impl Shell {
                 .child(
                     div()
                         .w(px(MEMORY_NAME_WIDTH))
+                        .min_w(px(0.))
                         .text_sm()
                         .whitespace_nowrap()
                         .text_ellipsis()
+                        .pr_4()
                         .child(memory.name.clone()),
                 )
                 .child(
@@ -4785,10 +4800,12 @@ impl Shell {
                 .child(
                     div()
                         .flex_1()
+                        .min_w(px(0.))
                         .text_xs()
                         .text_color(theme.muted_foreground)
                         .whitespace_nowrap()
                         .text_ellipsis()
+                        .pr_4()
                         .child(dash_if_empty(&memory.description)),
                 )
                 .child(
@@ -4898,7 +4915,7 @@ impl Shell {
                                 .border_1()
                                 .border_color(theme.border)
                                 .text_xs()
-                                .text_color(theme.accent)
+                                .text_color(theme.primary)
                                 .cursor_pointer()
                                 .child(format!("打开来源任务 {}", short_id(&task_id)))
                                 .on_click(move |_, _, app| {
@@ -5742,6 +5759,7 @@ impl Shell {
                         .text_color(theme.muted_foreground)
                         .whitespace_nowrap()
                         .text_ellipsis()
+                        .pr_4()
                         .child(run.task_query.clone().unwrap_or_default()),
                 )
                 .child(
@@ -6217,9 +6235,11 @@ impl Shell {
             .child(
                 div()
                     .flex_1()
+                    .min_w(px(0.))
                     .text_xs()
                     .whitespace_nowrap()
                     .text_ellipsis()
+                    .pr_4()
                     .text_color(if run.task_id.is_empty() {
                         theme.danger
                     } else {
@@ -6311,6 +6331,7 @@ impl Shell {
                         .text_sm()
                         .whitespace_nowrap()
                         .text_ellipsis()
+                        .pr_4()
                         .child(agent.name.clone()),
                 );
             if agent.is_builtin {
@@ -6327,10 +6348,12 @@ impl Shell {
                 .child(
                     div()
                         .flex_1()
+                        .min_w(px(0.))
                         .text_xs()
                         .text_color(theme.muted_foreground)
                         .whitespace_nowrap()
                         .text_ellipsis()
+                        .pr_4()
                         .child(match &agent.tool_names {
                             // `NULL` is "every registered tool", not "none".
                             None => "全部工具".to_string(),
@@ -6340,10 +6363,12 @@ impl Shell {
                 .child(
                     div()
                         .flex_1()
+                        .min_w(px(0.))
                         .text_xs()
                         .text_color(theme.muted_foreground)
                         .whitespace_nowrap()
                         .text_ellipsis()
+                        .pr_4()
                         .child(join_or_dash(&agent.skill_names)),
                 )
                 .child(
@@ -6494,10 +6519,12 @@ impl Shell {
                 .child(
                     div()
                         .w(px(PROVIDER_NAME_WIDTH))
+                        .min_w(px(0.))
                         .flex_shrink_0()
                         .text_sm()
                         .whitespace_nowrap()
                         .text_ellipsis()
+                        .pr_4()
                         .child(provider.name.clone()),
                 )
                 .child(
@@ -6511,10 +6538,12 @@ impl Shell {
                 .child(
                     div()
                         .flex_1()
+                        .min_w(px(0.))
                         .text_xs()
                         .text_color(theme.muted_foreground)
                         .whitespace_nowrap()
                         .text_ellipsis()
+                        .pr_4()
                         .child(dash_if_empty(&provider.base_url)),
                 )
                 .child(
@@ -6638,9 +6667,9 @@ impl Shell {
                     .py_1()
                     .rounded_md()
                     .border_1()
-                    .border_color(if selected { theme.accent } else { theme.border })
+                    .border_color(if selected { theme.primary } else { theme.border })
                     .text_color(if selected {
-                        theme.accent
+                        theme.primary
                     } else {
                         theme.muted_foreground
                     })
@@ -6844,19 +6873,23 @@ impl Shell {
                 .child(
                     div()
                         .w(px(MODEL_NAME_WIDTH))
+                        .min_w(px(0.))
                         .flex_shrink_0()
                         .text_sm()
                         .whitespace_nowrap()
                         .text_ellipsis()
+                        .pr_4()
                         .child(model.name.clone()),
                 )
                 .child(
                     div()
                         .flex_1()
+                        .min_w(px(0.))
                         .text_xs()
                         .text_color(theme.muted_foreground)
                         .whitespace_nowrap()
                         .text_ellipsis()
+                        .pr_4()
                         .child(provider),
                 )
                 .child(flag_cell(theme, MODEL_FLAG_WIDTH, model.supports_tool_calls))
@@ -6977,9 +7010,9 @@ impl Shell {
                     .py_1()
                     .rounded_md()
                     .border_1()
-                    .border_color(if selected { theme.accent } else { theme.border })
+                    .border_color(if selected { theme.primary } else { theme.border })
                     .text_color(if selected {
-                        theme.accent
+                        theme.primary
                     } else {
                         theme.muted_foreground
                     })
@@ -7010,9 +7043,9 @@ impl Shell {
                     .py_1()
                     .rounded_md()
                     .border_1()
-                    .border_color(if on { theme.accent } else { theme.border })
+                    .border_color(if on { theme.primary } else { theme.border })
                     .text_color(if on {
-                        theme.accent
+                        theme.primary
                     } else {
                         theme.muted_foreground
                     })
@@ -7163,10 +7196,12 @@ impl Shell {
                 .child(
                     div()
                         .w(px(MCP_NAME_WIDTH))
+                        .min_w(px(0.))
                         .flex_shrink_0()
                         .text_sm()
                         .whitespace_nowrap()
                         .text_ellipsis()
+                        .pr_4()
                         .child(server.name.clone()),
                 )
                 .child(
@@ -7180,19 +7215,23 @@ impl Shell {
                 .child(
                     div()
                         .flex_1()
+                        .min_w(px(0.))
                         .text_xs()
                         .text_color(theme.muted_foreground)
                         .whitespace_nowrap()
                         .text_ellipsis()
+                        .pr_4()
                         .child(dash_if_empty(&server.target)),
                 )
                 .child(
                     div()
                         .flex_1()
+                        .min_w(px(0.))
                         .text_xs()
                         .text_color(theme.muted_foreground)
                         .whitespace_nowrap()
                         .text_ellipsis()
+                        .pr_4()
                         .child(dash_if_empty(&server.description)),
                 );
 
@@ -7288,9 +7327,9 @@ impl Shell {
                     .py_1()
                     .rounded_md()
                     .border_1()
-                    .border_color(if selected { theme.accent } else { theme.border })
+                    .border_color(if selected { theme.primary } else { theme.border })
                     .text_color(if selected {
-                        theme.accent
+                        theme.primary
                     } else {
                         theme.muted_foreground
                     })
@@ -7413,12 +7452,12 @@ impl Shell {
                     .rounded_md()
                     .border_1()
                     .border_color(if self.agent_all_tools {
-                        theme.accent
+                        theme.primary
                     } else {
                         theme.border
                     })
                     .text_color(if self.agent_all_tools {
-                        theme.accent
+                        theme.primary
                     } else {
                         theme.muted_foreground
                     })
@@ -7453,9 +7492,9 @@ impl Shell {
                     .py_1()
                     .rounded_md()
                     .border_1()
-                    .border_color(if selected { theme.accent } else { theme.border })
+                    .border_color(if selected { theme.primary } else { theme.border })
                     .text_color(if selected {
-                        theme.accent
+                        theme.primary
                     } else {
                         theme.muted_foreground
                     })
@@ -7510,9 +7549,9 @@ impl Shell {
                     .py_1()
                     .rounded_md()
                     .border_1()
-                    .border_color(if selected { theme.accent } else { theme.border })
+                    .border_color(if selected { theme.primary } else { theme.border })
                     .text_color(if selected {
-                        theme.accent
+                        theme.primary
                     } else {
                         theme.muted_foreground
                     })
@@ -7560,9 +7599,9 @@ impl Shell {
                     .py_1()
                     .rounded_md()
                     .border_1()
-                    .border_color(if selected { theme.accent } else { theme.border })
+                    .border_color(if selected { theme.primary } else { theme.border })
                     .text_color(if selected {
-                        theme.accent
+                        theme.primary
                     } else {
                         theme.muted_foreground
                     })
@@ -7591,9 +7630,9 @@ impl Shell {
                     .py_1()
                     .rounded_md()
                     .border_1()
-                    .border_color(if selected { theme.accent } else { theme.danger })
+                    .border_color(if selected { theme.primary } else { theme.danger })
                     .text_color(if selected {
-                        theme.accent
+                        theme.primary
                     } else {
                         theme.danger
                     })
@@ -8543,6 +8582,7 @@ fn table_row(theme: &Theme, cells: Vec<String>) -> Div {
             .text_sm()
             .whitespace_nowrap()
             .text_ellipsis()
+            .pr_4()
             .child(cell);
         let element = if index == 0 { element.w(px(200.)) } else { element.flex_1() };
         line = line.child(element);
@@ -8632,7 +8672,7 @@ fn tool_row(
         .border_color(theme.border)
         .cursor_pointer();
     if open {
-        row = row.bg(theme.accordion);
+        row = row.bg(theme.accent);
     }
     row.child(
         v_flex()
@@ -8645,6 +8685,7 @@ fn tool_row(
                     .text_color(theme.muted_foreground)
                     .whitespace_nowrap()
                     .text_ellipsis()
+                    .pr_4()
                     // 源 `ToolRow`：语言开关关着时显示译名，开着时显示英文源，
                     // 没有译名的工具两种状态都显示英文——`shown_description`
                     // 就是这条规则，行里不再各写一遍。空串再退到「暂无描述」，
@@ -8661,7 +8702,7 @@ fn tool_row(
             .text_color(if tool.permission == "none" {
                 theme.muted_foreground
             } else {
-                theme.accent
+                theme.warning
             })
             .child(permission_label(tool.permission)),
     )
@@ -8674,10 +8715,12 @@ fn tool_row(
     .child(
         div()
             .flex_1()
+            .min_w(px(0.))
             .text_xs()
             .text_color(theme.muted_foreground)
             .whitespace_nowrap()
             .text_ellipsis()
+            .pr_4()
             .child(if agents.is_empty() {
                 "-".to_string()
             } else {
@@ -8791,7 +8834,9 @@ fn detail_row(theme: &Theme, label: &'static str, value: AnyElement) -> AnyEleme
                 .text_color(theme.muted_foreground)
                 .child(label),
         )
-        .child(div().flex_1().child(value))
+        // 值这一栏是行不是块：块会把里面那枚徽标拉到整行宽（走查所见：门禁标签
+        // 变成一条横贯面板的胶囊）。
+        .child(h_flex().flex_1().min_w(px(0.)).child(value))
         .into_any_element()
 }
 
@@ -8810,7 +8855,7 @@ fn tool_detail_block(
     let gate_color = if tool.permission == "none" {
         theme.muted_foreground
     } else {
-        theme.accent
+        theme.warning
     };
 
     // 使用该工具的智能体：一枚小标签一个名字，没有就是一句解释——空着会让人以为是
@@ -8889,12 +8934,12 @@ fn tool_detail_block(
         .rounded_md()
         .border_1()
         .border_color(if show_english {
-            theme.accent
+            theme.primary
         } else {
             theme.border
         })
         .text_color(if show_english {
-            theme.accent
+            theme.primary
         } else {
             theme.muted_foreground
         })
@@ -8964,7 +9009,7 @@ fn tool_detail_block(
                         .child(param.ty.to_string()),
                 );
             if param.required {
-                head = head.child(status_badge("必填", theme.accent));
+                head = head.child(status_badge("必填", theme.primary));
             }
             params = params.child(
                 v_flex().gap_1().child(head).child(
@@ -8983,7 +9028,7 @@ fn tool_detail_block(
         .py_3()
         .border_b_1()
         .border_color(theme.border)
-        .bg(theme.accordion)
+        .bg(theme.accent)
         .child(meta)
         .child(description)
         .child(params)
@@ -9010,6 +9055,10 @@ const SIDEBAR_WIDTH: f32 = 255.;
 
 /// `p_6` on the page body. Both sides, hence two of them in the budget.
 const PAGE_PADDING: f32 = 24.;
+
+/// 表格按这个宽度设计（= 默认窗口减侧栏与页面留白，见 `layout_budget`）。页面以它
+/// 为宽度下限：窗口更窄时整页横向滚动，而不是把最右一列裁在窗口外（ADR-049）。
+const CONTENT_MIN_WIDTH: f32 = 977.;
 
 /// The task console's two fixed panes; the log pane takes the rest.
 const SESSION_PANE_WIDTH: f32 = 240.;
@@ -9326,27 +9375,33 @@ fn skill_row(theme: &Theme, skill: &Skill, action: Option<AnyElement>) -> Div {
         .child(
             div()
                 .w(px(SKILL_NAME_WIDTH))
+                .min_w(px(0.))
                 .text_sm()
                 .whitespace_nowrap()
                 .text_ellipsis()
+                .pr_4()
                 .child(skill.display_name.clone()),
         )
         .child(
             div()
                 .flex_1()
+                .min_w(px(0.))
                 .text_xs()
                 .text_color(theme.muted_foreground)
                 .whitespace_nowrap()
                 .text_ellipsis()
+                .pr_4()
                 .child(dash_if_empty(&skill.description)),
         )
         .child(
             div()
                 .w(px(SKILL_DIR_WIDTH))
+                .min_w(px(0.))
                 .text_xs()
                 .text_color(theme.muted_foreground)
                 .whitespace_nowrap()
                 .text_ellipsis()
+                .pr_4()
                 .child(skill.name.clone()),
         );
     if let Some(action) = action {
@@ -9397,10 +9452,12 @@ fn permission_rule_row(
         .child(
             div()
                 .w(px(PERMISSION_TOOL_WIDTH))
+                .min_w(px(0.))
                 .flex_shrink_0()
                 .text_sm()
                 .whitespace_nowrap()
                 .text_ellipsis()
+                .pr_4()
                 .child(rule.tool.clone()),
         )
         .child(target);
@@ -9434,7 +9491,7 @@ fn deny_rule_card(theme: &Theme, rule: &DenyRule, action: Option<AnyElement>) ->
         .items_center()
         .child(status_badge(&rule.id, theme.muted_foreground).into_any_element())
         .child(spec_chip(theme, &rule.tool))
-        .child(div().text_sm().text_color(theme.accent).child(rule.tool.label()));
+        .child(div().text_sm().text_color(theme.primary).child(rule.tool.label()));
 
     let mut head = h_flex()
         .items_start()
@@ -9472,7 +9529,7 @@ fn deny_rule_card(theme: &Theme, rule: &DenyRule, action: Option<AnyElement>) ->
                     .child(
                         div()
                             .text_sm()
-                            .text_color(theme.accent)
+                            .text_color(theme.primary)
                             .child(arg.spec.label()),
                     ),
             );
@@ -9516,9 +9573,9 @@ fn memory_kind_row(theme: &Theme, current: &str, weak: WeakEntity<Shell>) -> Any
                 .py_1()
                 .rounded_md()
                 .border_1()
-                .border_color(if active { theme.accent } else { theme.border })
+                .border_color(if active { theme.primary } else { theme.border })
                 .text_color(if active {
-                    theme.accent
+                    theme.primary
                 } else {
                     theme.muted_foreground
                 })
@@ -9697,7 +9754,7 @@ fn schedule_card(
             },
         ));
     if running {
-        head = head.child(status_badge("运行中", theme.accent));
+        head = head.child(status_badge("运行中", theme.info));
     }
     if !schedule.recurring {
         head = head.child(status_badge("仅一次", theme.muted_foreground));
@@ -9733,7 +9790,7 @@ fn schedule_card(
         .p_4()
         .rounded_lg()
         .border_1()
-        .border_color(if selected { theme.accent } else { theme.border })
+        .border_color(if selected { theme.primary } else { theme.border })
         .child(head)
         .child(
             div()
@@ -9822,7 +9879,7 @@ fn task_status_label(status: &str) -> &'static str {
 /// `getTaskStatusClass`: the state a colour is chosen for, not a second label.
 fn task_status_color(theme: &Theme, status: &str) -> gpui_kit::Hsla {
     match normalize_status(status).as_str() {
-        "running" | "waiting" | "pending" | "in_progress" | "processing" | "started" => theme.accent,
+        "running" | "waiting" | "pending" | "in_progress" | "processing" | "started" => theme.info,
         "success" => theme.success,
         "failed" | "degraded" => theme.danger,
         _ => theme.muted_foreground,
@@ -9867,7 +9924,7 @@ fn run_state_for(
         ),
         // A `started` run whose task is gone: the task was deleted, and its fate is
         // no longer recorded anywhere. The source prints `statusUnknown`.
-        None => ("未知", theme.accent),
+        None => ("未知", theme.primary),
     }
 }
 
@@ -10052,7 +10109,7 @@ fn masked_key(key: &str) -> String {
 fn source_badge(theme: &Theme, source: &str) -> impl IntoElement {
     match source {
         "database" => status_badge("数据库", theme.success),
-        "env" => status_badge("环境变量", theme.accent),
+        "env" => status_badge("环境变量", theme.primary),
         _ => status_badge("默认值", theme.muted_foreground),
     }
 }
@@ -10617,7 +10674,7 @@ fn row(theme: &Theme, selected: bool) -> Div {
         .p_2()
         .rounded_md()
         .border_1()
-        .border_color(if selected { theme.accent } else { theme.border })
+        .border_color(if selected { theme.primary } else { theme.border })
         .cursor_pointer()
 }
 
@@ -10848,9 +10905,9 @@ fn permission_tool_chip(
         .py_1()
         .rounded_md()
         .border_1()
-        .border_color(if active { theme.accent } else { theme.border })
+        .border_color(if active { theme.primary } else { theme.border })
         .text_color(if active {
-            theme.accent
+            theme.primary
         } else {
             theme.muted_foreground
         })
@@ -11005,6 +11062,7 @@ fn workspace_card(theme: &Theme, workspace: &Workspace) -> Div {
                 .text_base()
                 .whitespace_nowrap()
                 .text_ellipsis()
+                .pr_4()
                 .child(workspace.name.clone()),
         )
         .child(
@@ -11013,6 +11071,7 @@ fn workspace_card(theme: &Theme, workspace: &Workspace) -> Div {
                 .text_color(theme.muted_foreground)
                 .whitespace_nowrap()
                 .text_ellipsis()
+                .pr_4()
                 .child(workspace.root_path.clone()),
         )
         .child(
@@ -11042,6 +11101,7 @@ fn session_card(theme: &Theme, session: &Session, previews: Option<&Previews>) -
                 .text_sm()
                 .whitespace_nowrap()
                 .text_ellipsis()
+                .pr_4()
                 .child(session.name.clone()),
         )
         .child(
@@ -11050,6 +11110,7 @@ fn session_card(theme: &Theme, session: &Session, previews: Option<&Previews>) -
                 .text_color(theme.muted_foreground)
                 .whitespace_nowrap()
                 .text_ellipsis()
+                .pr_4()
                 .child(line),
         )
         .child(
@@ -12829,7 +12890,7 @@ mod layout_budget {
     use super::*;
 
     /// The default window, minus the sidebar and the page body's padding.
-    const CONTENT: f32 = WINDOW_SIZE.0 - SIDEBAR_WIDTH - PAGE_PADDING * 2.;
+    const CONTENT: f32 = CONTENT_MIN_WIDTH;
 
     /// `px_4` on both sides of every table row.
     const ROW_PADDING: f32 = 32.;
@@ -12933,7 +12994,91 @@ mod layout_budget {
     /// that moved, instead of leaving a table quietly clipped.
     #[test]
     fn content_width_is_the_one_the_tables_assume() {
+        assert_eq!(
+            CONTENT_MIN_WIDTH,
+            WINDOW_SIZE.0 - SIDEBAR_WIDTH - PAGE_PADDING * 2.,
+            "这张数是算出来的，不是量的"
+        );
         assert_eq!(CONTENT, 977.);
+    }
+}
+
+/// 这套主题里 `accent` 是「悬停 / 选中底色」那个 token，不是前景色：亮色下它是
+/// `hsl(0 0% 96%)`，拿去当字色就是白底白字。走查时 55 处选中态（标签、筛选 chip、
+/// 门禁徽标）全是隐形的，都换成了 `primary`；需要语义的地方用 `warning` / `info`。
+///
+/// 这条测试守的是一类错误，不是某一行，所以它扫源码：颜色写错没有类型能挡，而它
+/// 在窗口里只表现为「看不见」——单测看不见窗口，只能看见这行代码。
+#[cfg(test)]
+mod theme_tokens {
+    const SOURCE: &str = include_str!("main.rs");
+
+    /// 拿颜色当字色 / 边框色的几个方法名。拼出来是为了让这段代码自己不被扫到。
+    fn foregrounds() -> Vec<String> {
+        vec![
+            format!("{}color(", "text_"),
+            format!("{}color(", "border_"),
+            format!("{}{}", "status_", "badge("),
+        ]
+    }
+
+    /// 每个调用的参数区间：从 `(` 到配对的 `)`。语句边界太粗——一格里的
+    /// `.border_color(theme.border)` 和 `.bg(theme.accent)` 是同一条语句，
+    /// 按行按分号都会把前者算成后者的父亲。
+    fn argument_spans(source: &str, needle: &str) -> Vec<(&'static str, usize, usize)> {
+        let mut spans = Vec::new();
+        let mut from = 0;
+        while let Some(found) = source[from..].find(needle) {
+            let open = from + found + needle.len() - 1;
+            let mut depth = 0usize;
+            let mut close = open;
+            for (offset, ch) in source[open..].char_indices() {
+                match ch {
+                    '(' => depth += 1,
+                    ')' => {
+                        depth -= 1;
+                        if depth == 0 {
+                            close = open + offset;
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            let name: &'static str = match needle {
+                n if n.starts_with("text_") => "text_color",
+                n if n.starts_with("border_") => "border_color",
+                _ => "status_badge",
+            };
+            spans.push((name, open, close));
+            from = open + 1;
+        }
+        spans
+    }
+
+    fn line_of(source: &str, offset: usize) -> usize {
+        source[..offset].matches('\n').count() + 1
+    }
+
+    #[test]
+    fn accent_stays_a_background() {
+        let accent = format!("theme.{}", "accent");
+        let spans: Vec<(&str, usize, usize)> = foregrounds()
+            .iter()
+            .flat_map(|needle| argument_spans(SOURCE, needle))
+            .collect();
+        let mut from = 0;
+        while let Some(found) = SOURCE[from..].find(&accent) {
+            let at = from + found;
+            for (name, open, close) in &spans {
+                assert!(
+                    !(at > *open && at < *close),
+                    "line {}: {name} 的实参是 accent — 它是底色，字色用 primary",
+                    line_of(SOURCE, at)
+                );
+            }
+            from = at + accent.len();
+        }
     }
 }
 
