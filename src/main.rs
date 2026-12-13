@@ -122,6 +122,47 @@ impl ThemeChoice {
             Self::Dark => ThemeMode::Dark,
         }
     }
+
+    /// 落盘的写法：固定的英文词，不用 `Debug` 的名字——`Debug` 不是格式，改一次变体名
+    /// 就会悄悄读不回自己写的文件（ADR-054）。
+    fn saved(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::Light => "light",
+            Self::Dark => "dark",
+        }
+    }
+
+    /// 从盘上读回来。认不出的值落到「跟随系统」——那是这条设置的默认，也是唯一不需要
+    /// 再解释的状态。
+    fn from_saved(text: &str) -> Self {
+        match text {
+            "light" => Self::Light,
+            "dark" => Self::Dark,
+            _ => Self::System,
+        }
+    }
+}
+
+/// 偏好文件长这样：`{"theme":"dark"}`。
+///
+/// 一个键也写成对象，因为下一件要记的偏好（窗口尺寸、上次停在那一页）迟早会来，换格式
+/// 就要迁移；而多一层花括号是免费的。
+fn theme_choice_state(choice: ThemeChoice) -> String {
+    format!("{{\"theme\":\"{}\"}}\n", choice.saved())
+}
+
+/// 读回偏好。文件不是 JSON、没有 `theme`、值不认识、读不了，全都落到「跟随系统」：
+/// 这是启动路径上第一件要做完的事，也是最不重要的一件，不该拦住窗口。
+fn theme_choice_from_state(text: &str) -> ThemeChoice {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
+        return ThemeChoice::System;
+    };
+    value
+        .get("theme")
+        .and_then(serde_json::Value::as_str)
+        .map(ThemeChoice::from_saved)
+        .unwrap_or(ThemeChoice::System)
 }
 
 /// The source app's sidebar, verbatim: four groups, fourteen entries
@@ -673,6 +714,48 @@ fn database_path() -> PathBuf {
         .join("..")
         .join("ngy-py-agent")
         .join("monitor_tasks.db")
+}
+
+/// 窗口自己的偏好存在这里，而不是数据库里。
+///
+/// 数据库是 Python 端写的真身：桌面壳默认只读打开（ADR-028 的 `--write` 只管源数据），
+/// 也没有权利往里塞自己的行。`%APPDATA%` 是「这一份用户」的地方，换个 Windows 账户就
+/// 该有自己的一套外观。`NGY_UI` 覆盖路径，与 `NGY_DB` 同一个形状。
+const UI_STATE_FILE: &str = "ui.json";
+
+fn ui_state_path() -> Option<PathBuf> {
+    if let Ok(path) = std::env::var("NGY_UI") {
+        return Some(PathBuf::from(path));
+    }
+    let base = std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from))
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))?;
+    Some(base.join("ngy-rust-agent").join(UI_STATE_FILE))
+}
+
+fn load_theme_choice() -> ThemeChoice {
+    match ui_state_path() {
+        Some(path) => read_theme_choice(&path),
+        None => ThemeChoice::System,
+    }
+}
+
+fn read_theme_choice(path: &Path) -> ThemeChoice {
+    match std::fs::read_to_string(path) {
+        Ok(text) => theme_choice_from_state(&text),
+        Err(_) => ThemeChoice::System,
+    }
+}
+
+/// 存偏好，尽力而为：写不进去（只读的 `%APPDATA%`、路径被占）时窗口照常工作，只是下次
+/// 启动回到「跟随系统」。不弹错误——失败的是「记住」，不是用户刚要求的那件事。
+fn save_theme_choice(choice: ThemeChoice) {
+    let Some(path) = ui_state_path() else { return };
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let _ = std::fs::write(&path, theme_choice_state(choice));
 }
 
 /// The four fields the new-schedule form collects.
@@ -1724,8 +1807,12 @@ struct Shell {
 /// 必须在第一帧之前做完：`gpui_component::theme::init` 已经装过一次浅色，晚一步就是
 /// 一帧白闪。回调里先看 `theme_choice`：手动选过深色之后，系统再广播也不该把界面掀
 /// 回去——用户刚点的那一下比他没做的事更该被尊重。
-fn follow_appearance(window: &mut Window, cx: &mut Context<Shell>) -> Subscription {
-    apply_appearance(ThemeChoice::System, window, cx);
+fn follow_appearance(
+    choice: ThemeChoice,
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+) -> Subscription {
+    apply_appearance(choice, window, cx);
     cx.observe_window_appearance(window, |this, window, cx| {
         if this.theme_choice == ThemeChoice::System {
             apply_appearance(this.theme_choice, window, cx);
@@ -1889,7 +1976,8 @@ impl Shell {
             agent_workspace_search_inputs(window, cx);
         let (tool_search, tool_search_sub) = tool_search_input(window, cx);
         let policy_root = path.parent().map(Path::to_path_buf).unwrap_or_default();
-        let appearance_subscription = follow_appearance(window, cx);
+        let theme_choice = load_theme_choice();
+        let appearance_subscription = follow_appearance(theme_choice, window, cx);
         Self {
             page: Page::Overview,
             data,
@@ -2030,7 +2118,7 @@ impl Shell {
             config_permission_choice,
             config_agents_md_enabled,
             config_write_error: None,
-            theme_choice: ThemeChoice::System,
+            theme_choice,
             _appearance_subscription: appearance_subscription,
         }
     }
@@ -2114,7 +2202,8 @@ impl Shell {
         let (tool_search, tool_search_sub) = tool_search_input(window, cx);
         let memory_enabled = true;
         let memory_auto_extract = true;
-        let appearance_subscription = follow_appearance(window, cx);
+        let theme_choice = load_theme_choice();
+        let appearance_subscription = follow_appearance(theme_choice, window, cx);
         Self {
             page: Page::Overview,
             data: OverviewData::default(),
@@ -2257,7 +2346,7 @@ impl Shell {
             config_permission_choice: Some(ConfigView::default().permission_mode.mode),
             config_agents_md_enabled: ConfigView::default().agents_md.enabled,
             config_write_error: None,
-            theme_choice: ThemeChoice::System,
+            theme_choice,
             _appearance_subscription: appearance_subscription,
         }
     }
@@ -2420,6 +2509,7 @@ impl Shell {
                 let _ = target.update(cx, |this, cx| {
                     this.theme_choice = this.theme_choice.next();
                     apply_appearance(this.theme_choice, window, cx);
+                    save_theme_choice(this.theme_choice);
                     cx.notify();
                 });
             });
@@ -13402,6 +13492,65 @@ fn main() {
             gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| Shell::new(window, cx)))
                 .detach_and_log_err(cx);
         });
+}
+
+#[cfg(test)]
+mod ui_state {
+    use super::*;
+
+    /// 三个选择都要原样回来。少一个就是「这次选了深色，明早启动是浅色」——这种错不编译
+    /// 红、不测试红，只有第二天早上看得见。
+    #[test]
+    fn every_choice_survives_the_file() {
+        for choice in [ThemeChoice::System, ThemeChoice::Light, ThemeChoice::Dark] {
+            let text = theme_choice_state(choice);
+            assert_eq!(
+                theme_choice_from_state(&text),
+                choice,
+                "写出去的是 {text:?}，读回来变了"
+            );
+        }
+    }
+
+    /// 别的版本写的、手改的、根本不是 JSON 的，都落到「跟随系统」而不是随便挑一档：
+    /// 猜一个比说不出来更糟——用户会以为程序记住了别的什么。
+    #[test]
+    fn a_value_this_build_does_not_know_falls_back() {
+        for text in [
+            r#"{"theme":"sepia"}"#,
+            r#"{"theme":null}"#,
+            r#"{"theme":7}"#,
+            r#"{"vibe":"dark"}"#,
+            r#"{}"#,
+            "[]",
+            "",
+            "not json",
+        ] {
+            assert_eq!(
+                theme_choice_from_state(text),
+                ThemeChoice::System,
+                "{text:?} 不该被认成某一档"
+            );
+        }
+    }
+
+    /// 真的过一遍磁盘，包括「目录还不存在」这个第一次启动才有的情形。这条测的是
+    /// 「下次启动还记得」，而不是两个纯函数互相点头。
+    #[test]
+    fn a_saved_choice_is_read_back_from_disk() {
+        let dir = std::env::temp_dir().join(format!("ngy-ui-state-{}", std::process::id()));
+        let path = dir.join("nested").join(UI_STATE_FILE);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            read_theme_choice(&path),
+            ThemeChoice::System,
+            "第一次启动没有文件，就该是跟随系统"
+        );
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, theme_choice_state(ThemeChoice::Dark)).unwrap();
+        assert_eq!(read_theme_choice(&path), ThemeChoice::Dark);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
 
 #[cfg(test)]
