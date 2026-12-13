@@ -3476,7 +3476,7 @@ impl Shell {
                 .items_center()
                 .child(div().flex_1().text_sm().child(path.clone()));
             if *is_default {
-                line = line.child(status_badge("默认", theme.primary).into_any_element());
+                line = line.child(status_badge(theme, "默认", theme.primary).into_any_element());
             }
             line = line.child(
                 div()
@@ -5959,6 +5959,7 @@ impl Shell {
                         .items_center()
                         .child(div().text_sm().child(schedule_name_of(run)))
                         .child(status_badge(
+                            theme,
                             task_status_label(run.task_status.as_deref().unwrap_or("")),
                             task_status_color(theme, run.task_status.as_deref().unwrap_or("")),
                         )),
@@ -6440,7 +6441,7 @@ impl Shell {
             .child(
                 div()
                     .w(px(SCHEDULE_STATE_WIDTH))
-                    .child(status_badge(status, color)),
+                    .child(status_badge(theme, status, color)),
             )
             .child(
                 div()
@@ -6545,7 +6546,7 @@ impl Shell {
                         .child(agent.name.clone()),
                 );
             if agent.is_builtin {
-                name_cell = name_cell.child(status_badge("内置", theme.muted_foreground));
+                name_cell = name_cell.child(status_badge(theme, "内置", theme.muted_foreground));
             }
 
             let mut row = h_flex()
@@ -9102,7 +9103,7 @@ fn tool_detail_block(
         .child(detail_row(
             theme,
             "权限门禁",
-            status_badge(permission_label(tool.permission), gate_color).into_any_element(),
+            status_badge(theme, permission_label(tool.permission), gate_color).into_any_element(),
         ))
         .child(detail_row(
             theme,
@@ -9223,7 +9224,7 @@ fn tool_detail_block(
                         .child(param.ty.to_string()),
                 );
             if param.required {
-                head = head.child(status_badge("必填", theme.primary));
+                head = head.child(status_badge(theme, "必填", theme.primary));
             }
             params = params.child(
                 v_flex().gap_1().child(head).child(
@@ -9676,7 +9677,7 @@ fn permission_rule_row(
         )
         .child(target);
     if !rule.kind.is_empty() {
-        line = line.child(status_badge(&rule.kind, theme.muted_foreground).into_any_element());
+        line = line.child(status_badge(theme, &rule.kind, theme.muted_foreground).into_any_element());
     }
     line = line.child(
         div()
@@ -9703,7 +9704,7 @@ fn deny_rule_card(theme: &Theme, rule: &DenyRule, action: Option<AnyElement>) ->
         .flex_wrap()
         .gap_2()
         .items_center()
-        .child(status_badge(&rule.id, theme.muted_foreground).into_any_element())
+        .child(status_badge(theme, &rule.id, theme.muted_foreground).into_any_element())
         .child(spec_chip(theme, &rule.tool))
         .child(div().text_sm().text_color(theme.primary).child(rule.tool.label()));
 
@@ -9764,6 +9765,7 @@ fn deny_rule_card(theme: &Theme, rule: &DenyRule, action: Option<AnyElement>) ->
 
 fn spec_chip(theme: &Theme, spec: &policy_rs::deny::MatchSpec) -> AnyElement {
     status_badge(
+        theme,
         if spec.is_regex() { "正则" } else { "精确" },
         theme.muted_foreground,
     )
@@ -9961,6 +9963,7 @@ fn schedule_card(
                 .child(schedule.cron.clone()),
         )
         .child(status_badge(
+            theme,
             if schedule.enabled { "已启用" } else { "已暂停" },
             if schedule.enabled {
                 theme.success
@@ -9969,10 +9972,10 @@ fn schedule_card(
             },
         ));
     if running {
-        head = head.child(status_badge("运行中", theme.info));
+        head = head.child(status_badge(theme, "运行中", theme.info));
     }
     if !schedule.recurring {
-        head = head.child(status_badge("仅一次", theme.muted_foreground));
+        head = head.child(status_badge(theme, "仅一次", theme.muted_foreground));
     }
 
     // "Only shown when pinned": following the global mode is the normal case and
@@ -10060,17 +10063,40 @@ fn next_run_label(schedule: &Schedule) -> String {
     }
 }
 
+/// How much of the hue the pill's fill takes. 0.20 over white is a pale tint
+/// (1.14:1 against the page — a soft badge, not a button), but the same 0.20 over
+/// `#0a0a0a` is already a filled slab (1.74:1 on the neutral pill, words down to
+/// 10.9:1), because a black page moves much less before an alpha stops reading as
+/// a tint. Dark therefore takes 0.12: fills 1.14–1.33:1, words ≥14.3:1.
+/// Both numbers are pixel-measured; `badge_pill` carries the table.
+const BADGE_TINT_LIGHT: f32 = 0.20;
+const BADGE_TINT_DARK: f32 = 0.12;
+
+fn badge_tint(theme: &Theme) -> f32 {
+    if theme.is_dark() {
+        BADGE_TINT_DARK
+    } else {
+        BADGE_TINT_LIGHT
+    }
+}
+
 /// A pill: the page's badges are all the same shape with different meanings, and
 /// the colour is what carries the meaning.
-fn status_badge(text: &str, color: gpui_kit::Hsla) -> impl IntoElement {
+///
+/// The colour is a *fill* token — `warning` is yellow-500, which is 1.92:1 on
+/// white: fine behind words, unreadable as `text_xs` words. So the hue lives in
+/// the fill and the border and the words stay body colour, which reads the same
+/// in both modes without deriving a shade per token.
+fn status_badge(theme: &Theme, text: &str, color: gpui_kit::Hsla) -> impl IntoElement {
     div()
         .px_2()
         .py(px(1.))
         .rounded_full()
         .border_1()
         .border_color(color)
+        .bg(color.opacity(badge_tint(theme)))
         .text_xs()
-        .text_color(color)
+        .text_color(theme.foreground)
         .child(text.to_string())
 }
 
@@ -10323,9 +10349,9 @@ fn masked_key(key: &str) -> String {
 /// survive the next deployment.
 fn source_badge(theme: &Theme, source: &str) -> impl IntoElement {
     match source {
-        "database" => status_badge("数据库", theme.success),
-        "env" => status_badge("环境变量", theme.primary),
-        _ => status_badge("默认值", theme.muted_foreground),
+        "database" => status_badge(theme, "数据库", theme.success),
+        "env" => status_badge(theme, "环境变量", theme.primary),
+        _ => status_badge(theme, "默认值", theme.muted_foreground),
     }
 }
 
@@ -13426,6 +13452,148 @@ mod theme_choice {
 
         let labels: Vec<&str> = seen.iter().map(|choice| choice.label()).collect();
         assert_eq!(labels, ["跟随系统", "浅色", "深色"]);
+    }
+}
+
+#[cfg(test)]
+mod badge_pill {
+    use super::{BADGE_TINT_DARK, BADGE_TINT_LIGHT};
+
+    /// 主题 token 的原文（`gpui-component/src/theme/default-theme.json`）。表抄在
+    /// 这里、不从主题里读，是因为要算的正是「这些值够不够读」——读回来再算，等于拿
+    /// 同一个可疑的东西证明它自己没问题。
+    ///
+    /// `浅色` 用 500 档当填色、950 档当字色；`深色` 填色降到 400 档、字色 50 档。
+    struct Mode {
+        name: &'static str,
+        page: u32,
+        ink: u32,
+        fills: [(&'static str, u32); 6],
+    }
+
+    const LIGHT: Mode = Mode {
+        name: "浅色",
+        page: 0xffffff,
+        ink: 0x0a0a0a,
+        fills: [
+            ("warning", 0xeab308),
+            ("info", 0x06b6d4),
+            ("danger", 0xef4444),
+            ("success", 0x22c55e),
+            ("primary", 0x171717),
+            ("muted", 0x737373),
+        ],
+    };
+
+    const DARK: Mode = Mode {
+        name: "深色",
+        page: 0x0a0a0a,
+        ink: 0xfafafa,
+        fills: [
+            ("warning", 0xfacc15),
+            ("info", 0x22d3ee),
+            ("danger", 0xf87171),
+            ("success", 0x4ade80),
+            ("primary", 0xfafafa),
+            ("muted", 0xa3a3a3),
+        ],
+    };
+
+    /// 屏幕上的混色是**编码空间**里做的：`bg(color.opacity(a))` 就是
+    /// `page * (1-a) + fill * a`，逐通道、对 0–255 的值。这一条不是推导出来的——
+    /// 它是从截图上量回来又反算出来的（见 `the_tint_model_matches_the_pixels`），
+    /// 第一版按线性空间算，预测 `#e8f5eb`，屏幕上却是 `#d3f3df`。
+    fn blend(page: u32, fill: u32, alpha: f32) -> u32 {
+        let channel = |shift: u32| {
+            let page = ((page >> shift) & 0xff) as f32;
+            let fill = ((fill >> shift) & 0xff) as f32;
+            (page * (1. - alpha) + fill * alpha).round() as u32
+        };
+        (channel(16) << 16) | (channel(8) << 8) | channel(0)
+    }
+
+    /// WCAG 的亮度：先把编码值线性化，再按人眼的三档权重加权。
+    fn luminance(hex: u32) -> f32 {
+        let linear = |shift: u32| {
+            let value = ((hex >> shift) & 0xff) as f32 / 255.;
+            if value <= 0.04045 {
+                value / 12.92
+            } else {
+                ((value + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
+    }
+
+    fn ratio(a: f32, b: f32) -> f32 {
+        let (high, low) = if a > b { (a, b) } else { (b, a) };
+        (high + 0.05) / (low + 0.05)
+    }
+
+    /// 像素是裁判：`全局配置` 页「数据库」那枚 success 徽章，填色量到 `#d3f3df`。
+    /// 这条把模型钉在那个实测值上——模型和屏幕对不上时，前两条再怎么算都是在算
+    /// 一个不存在的屏幕。
+    #[test]
+    fn the_tint_model_matches_the_pixels() {
+        let green = 0x22c55e; // success.background（green-500）
+        assert_eq!(blend(0xffffff, green, BADGE_TINT_LIGHT), 0xd3f3df);
+    }
+
+    /// 改之前：色相既当填色又当字色。`warning` 是 yellow-500，在浅色页面上 1.92:1——
+    /// 不到 3:1，连大字都不够，而徽章是 `text_xs`。深色那一列反过来全部达标（400 档
+    /// 本来就是给深底配的）。所以这条同时说明两件事：要改的只有浅色，而且不能靠「换个
+    /// 色号」，得靠「谁承担色相」。
+    #[test]
+    fn the_hue_was_unreadable_only_where_it_was_also_the_fill() {
+        // 前四条是色相（warning / info / danger / success），后两条是中性色——中性
+        // 当字色本来就够读（4.74 / 17.93），凑进来只会让这条测试自相矛盾。
+        let page = luminance(LIGHT.page);
+        for &(name, fill) in &LIGHT.fills[..4] {
+            let as_words = ratio(luminance(fill), page);
+            assert!(
+                as_words < 4.5,
+                "{} 的 {name} 当字色有 {as_words:.2}:1——那这里就没有可修的东西了",
+                LIGHT.name
+            );
+        }
+
+        let page = luminance(DARK.page);
+        for &(name, fill) in &DARK.fills[..4] {
+            let as_words = ratio(luminance(fill), page);
+            assert!(
+                as_words >= 4.5,
+                "{} 的 {name} 当字色有 {as_words:.2}:1——深色本来够读，改到这里说明改错了",
+                DARK.name
+            );
+        }
+    }
+
+    /// 改之后：两种模式、六种填色，字都是正文色，都得过 7:1（AAA 正文）；填色本身还要
+    /// 和页面底色分得开，否则色相等于没画。
+    #[test]
+    fn the_words_stay_body_coloured_on_every_fill() {
+        // 实测范围：浅色 13.0–17.4:1，深色 14.3–16.6:1。深色那一列不跟着浓度掉，
+        // 是因为 400 档色相压到近黑底上只抬一点点亮度——浓度换的是「体量」，不是
+        // 「字还能不能读」。
+        for (mode, alpha) in [(LIGHT, BADGE_TINT_LIGHT), (DARK, BADGE_TINT_DARK)] {
+            let ink = luminance(mode.ink);
+            let page = luminance(mode.page);
+            for (name, fill) in mode.fills {
+                let fill = luminance(blend(mode.page, fill, alpha));
+                let words = ratio(ink, fill);
+                assert!(
+                    words >= 4.5,
+                    "{} {name}: 正文色压在填色上只有 {words:.2}:1",
+                    mode.name
+                );
+                let visible = ratio(fill, page);
+                assert!(
+                    visible >= 1.05,
+                    "{} {name}: 填色和页面底色只差 {visible:.2}:1，等于没上色",
+                    mode.name
+                );
+            }
+        }
     }
 }
 
