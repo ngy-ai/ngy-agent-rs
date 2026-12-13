@@ -15,7 +15,7 @@ use skill_rs::Skill;
 use policy_rs::deny::{DenyArgumentDraft, DenyRule, DenyRuleDraft};
 use policy_rs::permission::PermissionRule;
 use gpui_kit::component::sidebar::{
-    Sidebar, SidebarCollapsible, SidebarGroup, SidebarMenuItem,
+    Sidebar, SidebarCollapsible, SidebarGroup, SidebarMenuItem, SidebarToggleButton,
 };
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
@@ -1800,6 +1800,14 @@ struct Shell {
     /// 系统外观的订阅。只有「跟随系统」用得上，但不能不收：丢掉它，窗口这一辈子停在
     /// 启动时那一套，而那条路径没有编译错误也没有测试会红。
     _appearance_subscription: Subscription,
+    /// 窗口比 1280 窄（ADR-055）。表格按 977 设计，而窄窗里「侧栏 + 977 + 留白」放
+    /// 不下，所以侧栏让位：offcanvas 收起，页面拿回那 255。这个标志只在尺寸事件里改，
+    /// `render` 里读——它决定的是结构，不是样式。
+    narrow: bool,
+    /// 窄窗下侧栏是否被用户临时拉开。宽窗里没有意义（永远展开）。
+    sidebar_open: bool,
+    /// 尺寸订阅。拖窗口不会重跑 `render`，没有它这个标志会永远停在启动时那一档。
+    _bounds_subscription: Subscription,
 }
 
 /// 接上外观：装当前该装的那一套，并在「跟随系统」时订阅窗口外观变化（ADR-051）。
@@ -1817,6 +1825,24 @@ fn follow_appearance(
         if this.theme_choice == ThemeChoice::System {
             apply_appearance(this.theme_choice, window, cx);
         }
+    })
+}
+
+/// 窗口一跨过断点就换结构，而不是等到下一次点按才换（ADR-055）。
+///
+/// 崩掉的写法是「render 里读一次窗口宽度」：gpui 只在 `cx.notify()` 时重跑
+/// `render`，拖窗口边框不在其中，于是把窗口拉窄之后界面还是宽窗的样子，
+/// 拉到 1024 才发现内容被裁——而且再点任何东西都恢复正常，看起来像「偶发」。
+fn follow_window_width(window: &mut Window, cx: &mut Context<Shell>) -> Subscription {
+    cx.observe_window_bounds(window, move |this, window, cx| {
+        let narrow = is_narrow(f32::from(window.viewport_size().width));
+        if narrow == this.narrow {
+            return;
+        }
+        this.narrow = narrow;
+        // 换了结构就把临时拉开的那一下收回去：宽窗里它是常驻的，窄窗里它是例外。
+        this.sidebar_open = false;
+        cx.notify();
     })
 }
 
@@ -1978,6 +2004,8 @@ impl Shell {
         let policy_root = path.parent().map(Path::to_path_buf).unwrap_or_default();
         let theme_choice = load_theme_choice();
         let appearance_subscription = follow_appearance(theme_choice, window, cx);
+        let narrow = is_narrow(f32::from(window.viewport_size().width));
+        let bounds_subscription = follow_window_width(window, cx);
         Self {
             page: Page::Overview,
             data,
@@ -2120,6 +2148,9 @@ impl Shell {
             config_write_error: None,
             theme_choice,
             _appearance_subscription: appearance_subscription,
+            narrow,
+            sidebar_open: false,
+            _bounds_subscription: bounds_subscription,
         }
     }
 
@@ -2204,6 +2235,8 @@ impl Shell {
         let memory_auto_extract = true;
         let theme_choice = load_theme_choice();
         let appearance_subscription = follow_appearance(theme_choice, window, cx);
+        let narrow = is_narrow(f32::from(window.viewport_size().width));
+        let bounds_subscription = follow_window_width(window, cx);
         Self {
             page: Page::Overview,
             data: OverviewData::default(),
@@ -2348,6 +2381,9 @@ impl Shell {
             config_write_error: None,
             theme_choice,
             _appearance_subscription: appearance_subscription,
+            narrow,
+            sidebar_open: false,
+            _bounds_subscription: bounds_subscription,
         }
     }
 
@@ -2469,6 +2505,9 @@ impl Shell {
                                 if page == Page::Tasks {
                                     this.workspace_scope = None;
                                 }
+                                // 窄窗里侧栏是临时拉开的：选完一页就该收回去，
+                                // 否则页面还没看，先被它占了 255（ADR-055）。
+                                this.sidebar_open = false;
                                 cx.notify();
                             });
                         }),
@@ -2515,7 +2554,12 @@ impl Shell {
             });
 
         let mut sidebar = Sidebar::new("shell-nav")
-            .collapsible(SidebarCollapsible::None)
+            .collapsible(if self.narrow {
+                SidebarCollapsible::Offcanvas
+            } else {
+                SidebarCollapsible::None
+            })
+            .collapsed(self.narrow && !self.sidebar_open)
             .header(header);
         for group in groups {
             sidebar = sidebar.child(group);
@@ -2523,7 +2567,33 @@ impl Shell {
         sidebar.footer(theme_toggle)
     }
 
+    /// 页面标题那一行。窄窗里侧栏是收起的，必须留一个看得见的入口把它拉回来，
+    /// 否则导航就只剩启动时那一页——收起来省下的宽度会把「怎么回去」一起收走
+    /// （ADR-055）。宽窗没有这个按钮：侧栏一直在，按钮只会是个多余的方块。
+    fn page_title(&self, cx: &mut Context<Self>) -> AnyElement {
+        let mut row = h_flex().items_center().gap_3();
+        if self.narrow {
+            let weak: WeakEntity<Self> = cx.weak_entity();
+            row = row.child(
+                SidebarToggleButton::new()
+                    .collapsed(!self.sidebar_open)
+                    .accessibility_label("侧栏")
+                    .on_click(move |_, _, app| {
+                        let _ = weak.update(app, |this, cx| {
+                            this.sidebar_open = !this.sidebar_open;
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+        row.child(div().text_2xl().child(self.page.label()))
+            .into_any_element()
+    }
+
     fn body(&self, cx: &mut Context<Self>) -> AnyElement {
+        // 标题行先建：它要 `cx` 的可变借用（按钮的回调），而 `theme` 拿的是不可变借用，
+        // 两者不能同时活着。
+        let title = self.page_title(cx);
         let theme = cx.theme();
         // A failed load is a banner over an otherwise empty page, not a different
         // page: the web admin keeps rendering the overview with zeroed counters
@@ -2531,13 +2601,21 @@ impl Shell {
         // on (it still says where the data should have come from).
         // 表格按 977 设计（`CONTENT`）。窗口窄于它时，整页横向滚动，而不是把右边
         // 一列裁掉：裁掉的那一列用户既看不见也点不到，滚一下至少还在（ADR-049）。
+        //
+        // 窄窗（< 1280）先把侧栏让出去，页面拿回那 255（ADR-055）：从 1280 掉到 1024
+        // 时，少的是侧栏而不是表格的右列。留白同时收到 16，多留一点给内容。
+        let padding = if self.narrow {
+            NARROW_PAGE_PADDING
+        } else {
+            PAGE_PADDING
+        };
         let mut page = v_flex()
             .flex_1()
             .h_full()
             .min_w(px(CONTENT_MIN_WIDTH))
-            .p(px(PAGE_PADDING))
+            .p(px(padding))
             .gap_4()
-            .child(div().text_2xl().child(self.page.label()))
+            .child(title)
             .child(
                 div()
                     .text_sm()
@@ -9372,6 +9450,22 @@ const PAGE_PADDING: f32 = 24.;
 /// 为宽度下限：窗口更窄时整页横向滚动，而不是把最右一列裁在窗口外（ADR-049）。
 const CONTENT_MIN_WIDTH: f32 = 977.;
 
+/// 窄窗的断点就是设计宽度本身（ADR-055）。1280 以下是「977 的表格 + 255 的侧栏 +
+/// 两侧留白」算不平的区间——不是某张表超预算，而是三样加起来必然超。所以门槛取在
+/// 1280 而不是某个更小的整数：只要窗口比它窄，页面就没有它被设计时的宽度。
+const NARROW_BELOW: f32 = WINDOW_SIZE.0;
+
+/// 窄窗下页面的留白。24 是宽窗的呼吸感，窄窗下省下来的是实打实的内容宽度。
+const NARROW_PAGE_PADDING: f32 = 16.;
+
+/// 窗口能缩到的最小宽度：再窄，977 的表格就装不下了。与其让最右一列被裁在窗口外
+/// （点不到也看不见），不如不让窗口走到那里——这条数由下面两行推出来，不是拍的。
+const NARROW_MIN_WIDTH: f32 = CONTENT_MIN_WIDTH + NARROW_PAGE_PADDING * 2.;
+
+fn is_narrow(width: f32) -> bool {
+    width < NARROW_BELOW
+}
+
 /// The task console's two fixed panes; the log pane takes the rest.
 const SESSION_PANE_WIDTH: f32 = 240.;
 const TASK_PANE_WIDTH: f32 = 320.;
@@ -13339,6 +13433,25 @@ mod layout_budget {
         );
         assert_eq!(CONTENT, 977.);
     }
+
+    /// 窄窗不是「把宽窗压窄」：侧栏整条让出去，页面拿回 255（ADR-055）。
+    ///
+    /// 这条测试守的是断点与最小窗口宽两条数，它们不在窗口里显形，只在这个算式里：
+    /// 断点定高了，1024 还会裁列；最小宽度定小了，窗口能拖到表格装不下的地方。
+    #[test]
+    fn a_narrow_window_hands_the_sidebar_to_the_page() {
+        assert!(!is_narrow(WINDOW_SIZE.0), "设计宽度本身还算宽窗");
+        assert!(is_narrow(WINDOW_SIZE.0 - 1.), "少一像素就该换结构");
+        assert!(is_narrow(1024.));
+        // 最窄的窗口 = 表格要的 977 + 两侧窄留白，一像素不多。
+        assert_eq!(NARROW_MIN_WIDTH, 1009.);
+        assert_eq!(
+            NARROW_MIN_WIDTH - NARROW_PAGE_PADDING * 2.,
+            CONTENT_MIN_WIDTH
+        );
+        // 1024 这个最常见的窄档还留有余量（992 ≥ 977），不是刚好卡在线上。
+        assert!(1024. - NARROW_PAGE_PADDING * 2. >= CONTENT_MIN_WIDTH);
+    }
 }
 
 /// 这套主题里 `accent` 是「悬停 / 选中底色」那个 token，不是前景色：亮色下它是
@@ -13431,7 +13544,13 @@ mod click_affordance {
     const SOURCE: &str = include_str!("main.rs");
 
     /// 组件自带悬停态、因此不该走 `ClickTo` 的调用点，靠这条标记认出来。
-    const COMPONENT_OWNED: [&str; 2] = ["SidebarMenuItem::new", "Checkbox::new"];
+    /// `SidebarToggleButton` 是 `Button` 的包装，悬停与按下由 `Button` 画（ADR-055 的
+    /// 窄窗入口就是这个按钮）——它和侧栏菜单项同属一类，不是漏装。
+    const COMPONENT_OWNED: [&str; 3] = [
+        "SidebarMenuItem::new",
+        "Checkbox::new",
+        "SidebarToggleButton::new",
+    ];
 
     fn line_of(source: &str, offset: usize) -> usize {
         source[..offset].matches('\n').count() + 1
@@ -13487,6 +13606,10 @@ fn main() {
                     title: Some("ngy agent".into()),
                     ..Default::default()
                 }),
+                // 再窄就装不下 977 的表格了（ADR-055）。挡在这里，比让用户把窗口拖到
+                // 800 再发现最右一列点不到要好——那种状态下没有任何一列是「被裁」的，
+                // 看起来只是表格少了一列。
+                window_min_size: Some(size(px(NARROW_MIN_WIDTH), px(600.))),
                 ..Default::default()
             };
             gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| Shell::new(window, cx)))

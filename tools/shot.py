@@ -28,9 +28,20 @@ and lands a few rows away (2026-12-13: that "click offset" was this, not the app
 
 usage: python tools/shot.py <exe-name-or-title-substring> <out.png>
                              [--crop x,y,w,h] [--scale 0.62] [--from-shot 0.62]
-                             [--wait 8] [--pid N]
+                             [--wait 8] [--pid N] [--resize 1024x800]
                              [--hover x,y] [--click x,y] [--probe x,y] [--press x,y]
-                             [--pixel x,y ...] [--bitmap-pixel x,y ...]
+                             [--wheel notches] [--pixel x,y ...] [--bitmap-pixel x,y ...]
+
+`--resize WxH` sets the **client** area before capturing, in app-logical pixels: the
+only way to look at the narrow-window layout instead of arguing about it from the
+source. `SetWindowPos` sizes the whole window, so the frame is measured and added
+back; the window's own minimum (`window_min_size`) still wins, and the tool prints
+what it actually got.
+
+`--wheel N` sends N wheel notches (positive = up) over the `--hover` point (or the
+client centre) after the other actions. A vertical wheel over a container that only
+scrolls sideways is mapped onto that axis by gpui, so this is how "can the clipped
+column be reached at all" gets answered with pixels rather than with a promise.
 
 `--pixel x,y` prints the colour at a client logical point — the check a contrast
 or theme assertion actually needs, in the same units as the click. `--bitmap-pixel`
@@ -70,6 +81,7 @@ PW_RENDERFULLCONTENT = 0x00000002
 DIB_RGB_COLORS = 0
 MOUSEEVENTF_LEFTDOWN = 0x0002
 MOUSEEVENTF_LEFTUP = 0x0004
+MOUSEEVENTF_WHEEL = 0x0800
 # 一个像素的 RGB 三通道差之和小于它就算没变：125% 缩放下同一块颜色在不同帧里
 # 会有一级左右的量化抖动，不设容忍会把整块背景判成「变了」。
 PIXEL_EPSILON = 3
@@ -180,6 +192,32 @@ def non_client_origin(hwnd):
     return corner.x - window.left, corner.y - window.top
 
 
+def resize_client(hwnd, width, height):
+    """Set the **client** area to width x height app-logical pixels.
+
+    `SetWindowPos` sizes the whole window (title bar + borders), so the frame is
+    measured first and added back. Resizing needs the window to be resizable at
+    all: the app leaves `window_min_size` unset, so this is the only thing that
+    lets the narrow-window layout be looked at instead of guessed at.
+    """
+    window, client = RECT(), RECT()
+    if not user32.GetWindowRect(hwnd, ctypes.byref(window)):
+        raise OSError(ctypes.get_last_error(), "GetWindowRect")
+    if not user32.GetClientRect(hwnd, ctypes.byref(client)):
+        raise OSError(ctypes.get_last_error(), "GetClientRect")
+    frame_w = (window.right - window.left) - client.right
+    frame_h = (window.bottom - window.top) - client.bottom
+    scale = dpi_of(hwnd) / 96.0
+    want_w = int(round(width * scale)) + frame_w
+    want_h = int(round(height * scale)) + frame_h
+    SWP_NOMOVE, SWP_NOZORDER, SWP_NOACTIVATE = 0x0002, 0x0004, 0x0010
+    if not user32.SetWindowPos(hwnd, 0, 0, 0, want_w, want_h,
+                               SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE):
+        raise OSError(ctypes.get_last_error(), "SetWindowPos")
+    time.sleep(0.8)
+    return client_size(hwnd)
+
+
 def raise_window(hwnd):
     """Put the window on top, returning the window that now owns the foreground.
 
@@ -240,6 +278,13 @@ def click_at(hwnd, x, y):
     # 0.4 s 不够：整页重排的那一帧有时还没合成，PrintWindow 交回的是点击前的画面
     # （2026-12-13 深色走查里，切页后的截图连着两张还是旧页）。宁可多等半秒。
     time.sleep(0.9)
+
+
+def wheel_at(hwnd, x, y, notches):
+    """Send `notches` wheel steps (positive = up/away) over a client point."""
+    pointer_to(hwnd, x, y, settle=0.2)
+    user32.mouse_event(MOUSEEVENTF_WHEEL, 0, 0, int(round(notches * 120)), 0)
+    time.sleep(0.7)
 
 
 def press_at(hwnd, x, y):
@@ -437,6 +482,8 @@ def main():
     probe = None
     press = None
     shot_scale = None
+    resize = None
+    wheel = None
     pixels = []
     bitmap_pixels = []
     deadline = time.time() + 8
@@ -460,6 +507,11 @@ def main():
             press = tuple(int(part) for part in rest.pop(0).split(","))
         elif flag == "--from-shot":
             shot_scale = float(rest.pop(0))
+        elif flag == "--resize":
+            width, height = rest.pop(0).lower().split("x")
+            resize = (int(width), int(height))
+        elif flag == "--wheel":
+            wheel = float(rest.pop(0))
         elif flag == "--pixel":
             pixels.append(tuple(int(part) for part in rest.pop(0).split(",")))
         elif flag == "--bitmap-pixel":
@@ -475,6 +527,11 @@ def main():
     dpi_scale = dpi_of(hwnd) / 96.0
     print(f"hwnd={hwnd} pid={window_pid} exe={exe} title={title!r} dpi={dpi_of(hwnd)}")
     print(f"client_origin={origin} dpi_scale={dpi_scale} shot_scale={shot_scale}")
+    if resize is not None:
+        got = resize_client(hwnd, *resize)
+        origin = non_client_origin(hwnd)
+        print(f"resized to {resize[0]}x{resize[1]} logical, client now "
+              f"{got[0]:.0f}x{got[1]:.0f}")
     if shot_scale is not None:
         def to_client(point):
             """A pixel read off a `--from-shot K` shot -> client logical point."""
@@ -521,6 +578,13 @@ def main():
         pointer_to(hwnd, *hover)
         width, height, rows = grab(hwnd)
         print(f"hovered={hover}")
+
+    if wheel is not None:
+        spot = hover if hover is not None else (
+            client_size(hwnd)[0] / 2, client_size(hwnd)[1] / 2)
+        wheel_at(hwnd, *spot, wheel)
+        width, height, rows = grab(hwnd)
+        print(f"wheel={wheel} at {spot}")
 
     if probe is not None:
         pointer_park(hwnd)
