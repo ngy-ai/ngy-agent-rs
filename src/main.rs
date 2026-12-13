@@ -19,12 +19,12 @@ use gpui_kit::component::sidebar::{
 };
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
-use gpui_kit::component::{ActiveTheme as _, Theme, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Theme, ThemeMode, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, App, AppContext as _, Bounds, ClickEvent, Context, Div, Entity, InteractiveElement,
     FontWeight, IntoElement, ParentElement as _, Render, ScrollHandle, SharedString, Stateful,
     StatefulInteractiveElement, Styled, Subscription, TaskExt as _, TitlebarOptions,
-    WeakEntity, Window, WindowBounds, WindowOptions, div, px, size,
+    WeakEntity, Window, WindowAppearance, WindowBounds, WindowOptions, div, px, size,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -67,6 +67,60 @@ impl ClickTo for Stateful<Div> {
             .hover(|style| style.bg(theme.accent))
             .active(|style| style.bg(theme.secondary_active))
             .on_click(listener)
+    }
+}
+
+/// 外观三态：跟随系统、固定浅色、固定深色（ADR-051）。
+///
+/// 为什么默认是 `System`：`gpui_component::theme::init` 里写死了
+/// `Theme::change(ThemeMode::Light, …)`，所以应用在深色桌面上也一直是白的——那不是
+/// 「浅色是默认」，是没人问过系统。Windows 后端在窗口创建时用
+/// `UISettings.GetColorValue(Foreground)` 读真实值（`gpui-fast-windows/src/util.rs`），
+/// 系统广播 `WM_SETTINGCHANGE("ImmersiveColorSet")` 时还会把新值推出来
+/// （`events.rs` 的 `handle_system_theme_changed`），所以「跟随」两端都是平台给的，
+/// 不需要自己读注册表。
+///
+/// 手动选过之后本次运行不再跟随：用户刚点了「深色」，系统恰好在这时广播一次变化就
+/// 把界面掀回去，是最难受的一种「智能」。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ThemeChoice {
+    System,
+    Light,
+    Dark,
+}
+
+impl ThemeChoice {
+    /// 点一下往下走：跟随系统 → 浅色 → 深色 → 跟随系统。
+    ///
+    /// 循环而不是两态，是因为「回到跟随系统」得有个入口；脚注写的是**当前值**，
+    /// 所以走到哪一步是看得见的，不是三个猜谜按钮。
+    fn next(self) -> Self {
+        match self {
+            Self::System => Self::Light,
+            Self::Light => Self::Dark,
+            Self::Dark => Self::System,
+        }
+    }
+
+    /// 侧栏脚下那行字的后半句。
+    fn label(self) -> &'static str {
+        match self {
+            Self::System => "跟随系统",
+            Self::Light => "浅色",
+            Self::Dark => "深色",
+        }
+    }
+
+    /// 要装哪一套主题。`System` 的答案只有窗口知道，所以由调用方传进来。
+    fn mode(self, system: WindowAppearance) -> ThemeMode {
+        match self {
+            Self::System => match system {
+                WindowAppearance::Dark | WindowAppearance::VibrantDark => ThemeMode::Dark,
+                WindowAppearance::Light | WindowAppearance::VibrantLight => ThemeMode::Light,
+            },
+            Self::Light => ThemeMode::Light,
+            Self::Dark => ThemeMode::Dark,
+        }
     }
 }
 
@@ -1656,7 +1710,88 @@ struct Shell {
     /// retention window, and a message under the wrong card would look like the other
     /// write had failed.
     config_write_error: Option<(ConfigSection, String)>,
+    /// 外观选择（ADR-051）。`System` 时窗口外观一变就重装主题；手动选过之后本次运行
+    /// 不再跟随。默认 `System`，因为浅色只是 `gpui_component::init` 的默认，不是这个
+    /// 应用对一套深色桌面的回答。
+    theme_choice: ThemeChoice,
+    /// 系统外观的订阅。只有「跟随系统」用得上，但不能不收：丢掉它，窗口这一辈子停在
+    /// 启动时那一套，而那条路径没有编译错误也没有测试会红。
+    _appearance_subscription: Subscription,
 }
+
+/// 接上外观：装当前该装的那一套，并在「跟随系统」时订阅窗口外观变化（ADR-051）。
+///
+/// 必须在第一帧之前做完：`gpui_component::theme::init` 已经装过一次浅色，晚一步就是
+/// 一帧白闪。回调里先看 `theme_choice`：手动选过深色之后，系统再广播也不该把界面掀
+/// 回去——用户刚点的那一下比他没做的事更该被尊重。
+fn follow_appearance(window: &mut Window, cx: &mut Context<Shell>) -> Subscription {
+    apply_appearance(ThemeChoice::System, window, cx);
+    cx.observe_window_appearance(window, |this, window, cx| {
+        if this.theme_choice == ThemeChoice::System {
+            apply_appearance(this.theme_choice, window, cx);
+        }
+    })
+}
+
+/// 装一套外观，连原生标题栏一起（ADR-051）。
+///
+/// 拆出来是因为有三个调用点（首帧、系统广播、脚注点击），而漏掉标题栏这件事不会
+/// 编译错、不会测试红：黑底上顶着一条白标题栏，只有看得见。
+fn apply_appearance(choice: ThemeChoice, window: &mut Window, cx: &mut App) {
+    let mode = choice.mode(window.appearance());
+    Theme::change(mode, Some(&mut *window), cx);
+    paint_native_titlebar(window, mode == ThemeMode::Dark);
+}
+
+/// 让原生标题栏跟着主题走。
+///
+/// `gpui` 只在窗口创建时按**系统**外观设一次 DWM 属性（`gpui-fast-windows/src/util.rs`
+/// 的 `configure_dwm_dark_mode`），系统广播 `ImmersiveColorSet` 时再设一次。手动在
+/// 脚注里选深色，这两条路都不经过，标题栏就留在浅色——2026-12-13 的走查里，它比正文
+/// 还显眼。
+///
+/// 不为一行调用引入 `windows` crate：一个 `#[link(name = "dwmapi")]` 的 `extern` 就
+/// 够了，句柄从 `Window` 的 `HasWindowHandle` 取（`raw-window-handle` 本来就在树里）。
+#[cfg(windows)]
+fn paint_native_titlebar(window: &Window, dark: bool) {
+    use raw_window_handle::RawWindowHandle;
+
+    /// `DWMWA_USE_IMMERSIVE_DARK_MODE`；20H1 起是 20，预览版用的是 19。
+    const DWMWA_USE_IMMERSIVE_DARK_MODE: u32 = 20;
+
+    #[link(name = "dwmapi")]
+    unsafe extern "system" {
+        fn DwmSetWindowAttribute(
+            hwnd: isize,
+            attribute: u32,
+            value: *const core::ffi::c_void,
+            size: u32,
+        ) -> i32;
+    }
+
+    // `Window::window_handle()` 是 gpui 自己的 `AnyWindowHandle`，会盖住 trait 上那个；
+    // 这里要的是平台的原始句柄，所以显式走 `HasWindowHandle`。
+    let Ok(handle) = raw_window_handle::HasWindowHandle::window_handle(window) else {
+        return;
+    };
+    let RawWindowHandle::Win32(handle) = handle.as_raw() else {
+        return;
+    };
+    let enabled: i32 = i32::from(dark);
+    let size = std::mem::size_of::<i32>() as u32;
+    // SAFETY: `handle` 属于这扇窗且窗口还活着；`enabled` 是一个 BOOL 的地址，长度对得上。
+    unsafe {
+        DwmSetWindowAttribute(
+            handle.hwnd.get(),
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+            &enabled as *const i32 as *const core::ffi::c_void,
+            size,
+        );
+    }
+}
+
+#[cfg(not(windows))]
+fn paint_native_titlebar(_window: &Window, _dark: bool) {}
 
 impl Shell {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -1754,6 +1889,7 @@ impl Shell {
             agent_workspace_search_inputs(window, cx);
         let (tool_search, tool_search_sub) = tool_search_input(window, cx);
         let policy_root = path.parent().map(Path::to_path_buf).unwrap_or_default();
+        let appearance_subscription = follow_appearance(window, cx);
         Self {
             page: Page::Overview,
             data,
@@ -1894,6 +2030,8 @@ impl Shell {
             config_permission_choice,
             config_agents_md_enabled,
             config_write_error: None,
+            theme_choice: ThemeChoice::System,
+            _appearance_subscription: appearance_subscription,
         }
     }
 
@@ -1976,6 +2114,7 @@ impl Shell {
         let (tool_search, tool_search_sub) = tool_search_input(window, cx);
         let memory_enabled = true;
         let memory_auto_extract = true;
+        let appearance_subscription = follow_appearance(window, cx);
         Self {
             page: Page::Overview,
             data: OverviewData::default(),
@@ -2118,6 +2257,8 @@ impl Shell {
             config_permission_choice: Some(ConfigView::default().permission_mode.mode),
             config_agents_md_enabled: ConfigView::default().agents_md.enabled,
             config_write_error: None,
+            theme_choice: ThemeChoice::System,
+            _appearance_subscription: appearance_subscription,
         }
     }
 
@@ -2260,13 +2401,36 @@ impl Shell {
                     .child("本地运行"),
             );
 
+        // 外观是这扇窗里唯一一个「设置」级的选择，所以放在导航脚下，而不是另开一页：
+        // 它得在任何页面都点得到，而它改的正是整扇窗的底（ADR-051）。点一下走一档
+        // （跟随系统 → 浅色 → 深色），标签写**当前值**——「跟随系统」不是藏起来的
+        // 默认，是循环里的一档，所以不用再解释「怎么回到自动」。
+        let choice = self.theme_choice;
+        let theme_toggle = div()
+            .id("theme-toggle")
+            .w_full()
+            .px_2()
+            .py_1()
+            .rounded(theme.radius)
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            .child(format!("外观 · {}", choice.label()))
+            .click(theme, move |_, window, cx| {
+                let target = weak.clone();
+                let _ = target.update(cx, |this, cx| {
+                    this.theme_choice = this.theme_choice.next();
+                    apply_appearance(this.theme_choice, window, cx);
+                    cx.notify();
+                });
+            });
+
         let mut sidebar = Sidebar::new("shell-nav")
             .collapsible(SidebarCollapsible::None)
             .header(header);
         for group in groups {
             sidebar = sidebar.child(group);
         }
-        sidebar
+        sidebar.footer(theme_toggle)
     }
 
     fn body(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -13205,6 +13369,64 @@ fn main() {
             gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| Shell::new(window, cx)))
                 .detach_and_log_err(cx);
         });
+}
+
+#[cfg(test)]
+mod theme_choice {
+    use super::*;
+
+    /// 跟随系统就是跟着走，四种外观一个都不漏。`VibrantLight` / `VibrantDark` 是
+    /// macOS 的两档，Windows 不给；这条测的不是 Windows 的行为，而是那个 `match`
+    /// 有没有把两个平台都算进来（漏一档编译不过，映射反了只有这里会红）。
+    #[test]
+    fn following_the_system_reads_both_answers() {
+        assert_eq!(
+            ThemeChoice::System.mode(WindowAppearance::Light),
+            ThemeMode::Light
+        );
+        assert_eq!(
+            ThemeChoice::System.mode(WindowAppearance::VibrantLight),
+            ThemeMode::Light
+        );
+        assert_eq!(
+            ThemeChoice::System.mode(WindowAppearance::Dark),
+            ThemeMode::Dark
+        );
+        assert_eq!(
+            ThemeChoice::System.mode(WindowAppearance::VibrantDark),
+            ThemeMode::Dark
+        );
+    }
+
+    /// 手选过就不再问系统。这条钉的是那个 bug 的形状：把 `mode` 写成「先看系统、再
+    /// 看选择」，用户亲手点的深色会在桌面换主题的那一刻消失，而且只在那一刻。
+    #[test]
+    fn a_manual_choice_ignores_the_system() {
+        for system in [WindowAppearance::Light, WindowAppearance::Dark] {
+            assert_eq!(ThemeChoice::Light.mode(system), ThemeMode::Light);
+            assert_eq!(ThemeChoice::Dark.mode(system), ThemeMode::Dark);
+        }
+    }
+
+    /// 三步回到原点，且每一步的标签都不一样：标签是唯一说明「现在在哪一档、下一档是
+    /// 什么」的东西，两个档共用一句话就等于没有标签。
+    #[test]
+    fn the_cycle_visits_three_distinct_stops() {
+        let mut choice = ThemeChoice::System;
+        let mut seen = vec![choice];
+        for _ in 0..2 {
+            choice = choice.next();
+            seen.push(choice);
+        }
+        assert_eq!(
+            seen,
+            [ThemeChoice::System, ThemeChoice::Light, ThemeChoice::Dark]
+        );
+        assert_eq!(choice.next(), ThemeChoice::System, "循环必须回得来");
+
+        let labels: Vec<&str> = seen.iter().map(|choice| choice.label()).collect();
+        assert_eq!(labels, ["跟随系统", "浅色", "深色"]);
+    }
 }
 
 #[cfg(test)]

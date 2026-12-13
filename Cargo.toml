@@ -23,6 +23,10 @@ skill-rs = { path = "crates/skill-rs" }
 # skill-rs: not rows, so not dao-rs.
 policy-rs = { path = "crates/policy-rs" }
 chrono = "0.4"
+# 原生标题栏也要跟着深色走（ADR-051）：`DwmSetWindowAttribute` 需要窗口句柄，
+# 而句柄只能从 `Window` 的 `HasWindowHandle` 拿。这个 crate 已经在依赖树里
+# （gpui 自己用它取句柄），同版本不会多编译一次。
+raw-window-handle = "0.6"
 
 [dev-dependencies]
 # The memories search fixture is what the source .jsx produced, so the test reads

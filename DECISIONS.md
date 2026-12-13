@@ -2581,3 +2581,102 @@ Consequences:
 - 仍未做：**暗色主题一次没走查**——它需要先有一个「怎么进暗色」的决定（跟随系统？标题栏
   开关？持久化到哪？），那是产品决定，不该由探针顺手塞一个环境变量冒充；1024 逻辑宽以下的
   窄窗布局（ADR-049 已记）；hover 在只读页是否需要（那里唯一可点的是导航与展开行）。
+
+## ADR-051: 暗色：谁来决定，以及原生标题栏也得跟着
+
+Status: accepted (2026-12-13)
+
+Context:
+ADR-050 结尾留的缺口是「暗色一次没走查」，理由写的是它先要一个产品决定：跟随系统，还是
+标题栏开关，状态存哪。这一轮先回答第一半——**它到底为什么一直是白的**，答案在源码里：
+
+```rust
+// gpui-component-0.13.0/src/theme/mod.rs:40
+pub fn init(cx: &mut App) {
+    registry::init(cx);
+    Theme::change(ThemeMode::Light, None, cx);   // ← 写死
+    Theme::sync_scrollbar_appearance(cx);
+}
+```
+
+所以「浅色」不是这个应用的选择，是组件库的默认值，没有人问过系统。而平台那边两件事都是
+现成的（同样是读出来的，不是猜的）：
+
+- 窗口创建时 `gpui-fast-windows/src/util.rs:159` 的 `system_appearance()` 用
+  `UISettings.GetColorValue(Foreground)` 读真值，取反判断深浅；
+- `WM_SETTINGCHANGE` 且 lParam 是 `"ImmersiveColorSet"` 时
+  `events.rs:1253` 的 `handle_system_theme_changed` 把新值写进 `state.appearance` 并回调
+  `appearance_changed`，gpui 的 `cx.observe_window_appearance` 正挂在这条回调上。
+
+也就是说「跟随系统」两端都由引擎给了，应用侧只欠三步：启动时问一次、变化时听一次、
+给一个能手动覆盖的入口。
+
+Decision:
+1. **三态，默认跟随系统。** `ThemeChoice { System, Light, Dark }`，三个纯函数：
+   `mode(WindowAppearance)`（`System` 时把平台的答案翻成 `ThemeMode`，四个变体一个不漏）、
+   `next()`（循环）、`label()`。纯函数是因为这三件事是唯一能被单测钉住的：窗口外观、
+   DWM 属性、系统广播都进不了 `cargo test`。
+2. **入口在侧栏脚下，一行字。** `外观 · 跟随系统`，点一下走一档（跟随系统 → 浅色 → 深色），
+   标签写**当前值**。放在脚注而不是另开设置页：它是这扇窗里唯一一个「设置」级的选择，
+   必须在任何页面都点得到，而它改的正是整页的底。循环而不是两态，是为了让「回到跟随
+   系统」有一个入口——否则重启才能回去，那等于没有。
+3. **手选即钉住。** 观察者里先看 `theme_choice`：
+
+   ```rust
+   if this.theme_choice == ThemeChoice::System {
+       apply_appearance(this.theme_choice, window, cx);
+   }
+   ```
+
+   用户刚点了深色，系统恰好在这时广播一次变化就把界面掀回去，是最难受的一种「智能」。
+4. **原生标题栏一起换。** 见下面 Consequences 的第一条：只改 gpui 的主题，标题栏不会动。
+   `paint_native_titlebar` 用 `#[link(name = "dwmapi")]` 的 `DwmSetWindowAttribute`
+   （`DWMWA_USE_IMMERSIVE_DARK_MODE` = 20），句柄走 `raw-window-handle` 的
+   `HasWindowHandle`。没有引入 `windows` crate：只为一个函数开一整套 feature 不划算，
+   而 `raw-window-handle` 本来就在树里（gpui 自己用它取句柄），同版本不多编译一次。
+5. **选择不持久化。** 跨重启记住它需要先有一个设置文件，而这个应用现在只有数据库路径
+   （`database_path`）。把一份 `ui.toml` 塞在 `%APPDATA%` 下是十几行，但它会先于
+   「设置存在哪、坏了怎么办」这两个问题存在——留到有设置层的时候。
+
+Consequences:
+- **标题栏是这轮唯一的真缺陷，而且是这一轮自己造成的。** 深色下正文 `#0a0a0a`，标题栏
+  还是 `#f7f1f2`：`gpui` 只在窗口创建时按**系统**外观设一次 DWM 属性，手动选深色不经过
+  那条路。修后同一位置 `#211f20`。这也是「一个决定要连带上限」的例子：主题只有客户端
+  一半，非客户区是另一套 API。
+- **跟随系统实测（不是读代码推断）。** 把 `HKCU\...\Themes\Personalize\AppsUseLightTheme`
+  置 0，再用 `SendMessageTimeout(HWND_BROADCAST, WM_SETTINGCHANGE, "ImmersiveColorSet")`
+  广播（Windows 自己就是这么通知的），1 秒后抓帧：正文 `#0a0a0a`、标题栏 `#211f20`；
+  写回原值再广播：`#ffffff` / `#f7f1f2`。整个过程在 `finally` 里还原，读回确认是 1。
+  只动 `AppsUseLightTheme`，不动 `SystemUsesLightTheme`（任务栏），尽量少碰用户桌面。
+- **钉住的证据是同一组翻转下的静帧。** 手选深色后再翻转两次系统外观，正文始终
+  `#0a0a0a`：守卫有效。这条只能这样验——它是运行期分支，没有测试能红。
+- **深色的四级底色比亮色更分得开。** 实拍：静止 `#0a0a0a` → 悬停 `#262626`（1.31:1）→
+  按下 `#212121`（1.23:1）；亮色对照 `#ffffff` → `#f5f5f5`（1.07:1）→ `#d4d4d4`（1.50:1）。
+  所以上一轮那个问题有了答案：**悬停换到深色底上不但没变糊，还比亮色明显**；按下步的
+  幅度反而比亮色小（两个方向都是「比悬停深一档」，语义没倒）。
+- **探针在深色下量到同一个盒子。** 工具表一整行 `changed=92656 box=1219×77`（亮色
+  `92318 / 1219×77`）、卡片整张、chip 一颗，坐标与亮色同一套逻辑像素。
+- **顺带量出一张对比度表，问题的位置和预期相反。** 由主题 token 算（不是像素）：
+  亮色 `warning` 1.92:1、`info` 2.43:1、`danger` 3.76:1、`muted_foreground` 4.74:1；
+  暗色 12.93 / 10.96 / 7.16 / 7.85。**暗色全过，亮色才是那个不达标的**：这三个 token
+  在 shadcn 的语义里是**底色**（和 `*-foreground` 成对），拿来当字色在白底上只有 1.9–3.8:1。
+  这不是这轮改出来的，是这轮才量出来的（见「未做」）。
+- **`Window::window_handle()` 会盖住 trait 上同名的方法。** 先写成
+  `window.window_handle()`，编译报 `expected AnyWindowHandle, found Result`——gpui 自己有
+  一个返回 `AnyWindowHandle` 的同名方法，且优先。要拿平台句柄得显式写
+  `raw_window_handle::HasWindowHandle::window_handle(window)`。这条值得记：报错指向的是
+  `let Ok(...) =` 那一行，看不出是「同名方法遮蔽」。
+- **测试 46 通过（43 + 3）**，零警告。变异：把 `System` 的深色映射改成 `ThemeMode::Light`，
+  只有 `following_the_system_reads_both_answers` 红（`left: Light, right: Dark`），另两条
+  照旧绿——它们各钉一件事，不互相兜底。
+- **`shot.py` 的点击等待从 0.4 s 加到 0.9 s。** 切页后的头两帧有时还是旧页（DWM 合成没
+  跟上），这一轮因此两次把「已经切过去的页」读成上一页。探针不受影响：它自己会移指针
+  逼一次重绘。
+- 仍未做：**状态字色的对比度**（亮色 1.92 / 2.43 / 3.76，见上）——改法得先定形状：
+  徽标改成「淡底 + 正文色字」还是「中性底 + 彩色点」，两种都要动 `status_badge` 的 16 个
+  调用点；**选择不持久化**；1024 逻辑宽以下的窄窗布局；暗色下逐页走查只做了概览、技能、
+  记忆、智能体、工具五页，任务台的日志、白名单/黑名单表单、配置的五张卡没进过深色。
+  另有一处没定论的观察：侧栏 `y=291/300/305` 三次点击都落在「智能体」，而同一批坐标下
+  `--probe` 报出的悬停盒是 286–314（工具行）、新实例里指针停在 305 时高亮的也是「工具」。
+  同一个坐标，悬停与点击落在不同行。可能是 gpui 的命中树用的是上一帧的布局，也可能是
+  这轮标定本身不干净（三个坐标挤在两行边界附近）——留作下轮的实验，不写成结论。

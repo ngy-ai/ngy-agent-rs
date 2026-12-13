@@ -4348,6 +4348,7 @@ dependencies = [
  "dao-rs",
  "gpui-kit",
  "policy-rs",
+ "raw-window-handle",
  "serde_json",
  "skill-rs",
 ]

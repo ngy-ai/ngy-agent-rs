@@ -160,7 +160,9 @@ def click_at(hwnd, x, y):
     user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
     time.sleep(0.05)
     user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
-    time.sleep(0.4)
+    # 0.4 s 不够：整页重排的那一帧有时还没合成，PrintWindow 交回的是点击前的画面
+    # （2026-12-13 深色走查里，切页后的截图连着两张还是旧页）。宁可多等半秒。
+    time.sleep(0.9)
 
 
 def press_at(hwnd, x, y):
