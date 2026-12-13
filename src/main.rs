@@ -13549,6 +13549,34 @@ mod theme_tokens {
             from = at + accent.len();
         }
     }
+
+    /// 色相（`warning` / `info` / `success` / `danger` / `yellow`）一旦当字色就必然掉到
+    /// AA 以下：浅色对白底 1.92 / 2.43 / 2.28 / 3.76 / 1.92。ADR-052 把 25 处这样的字
+    /// 换成 `theme.red` 或正文色，色相退回填色与描边。这条守的是「别再写回来」——
+    /// 编译器不会说话，这种错只有在窗口里认出一片看不清的字才会发现。
+    ///
+    /// 只查 `text_color`。描边用色相是对的（1px 线条的门槛是 3:1，`danger` 有 3.76），
+    /// 而 `status_badge(theme, …, theme.warning)` 的第三个实参是填色，压根不在这条范围里。
+    #[test]
+    fn a_hue_never_carries_the_words() {
+        let spans: Vec<(&str, usize, usize)> =
+            argument_spans(SOURCE, &format!("{}color(", "text_"));
+        for hue in ["warning", "info", "success", "danger", "yellow"] {
+            let token = format!("theme.{hue}");
+            let mut from = 0;
+            while let Some(found) = SOURCE[from..].find(&token) {
+                let at = from + found;
+                from = at + token.len();
+                for (name, open, close) in &spans {
+                    assert!(
+                        !(at > *open && at < *close),
+                        "line {}: {name} 的实参是 {hue} — 它是填色，字色用 foreground / red",
+                        line_of(SOURCE, at)
+                    );
+                }
+            }
+        }
+    }
 }
 
 /// 可点元素必须有可点提示：手型、悬停底色、按下底色（ADR-050）。三态装在
@@ -13927,6 +13955,33 @@ mod ink_tokens {
         let page = luminance(0x0a0a0a);
         let dark = ratio(luminance(0xf87171), page);
         assert!(dark >= 4.5, "red-400 压在近黑底上只有 {dark:.2}:1");
+    }
+
+    /// 琥珀色的字到底有没有合规档位。ADR-052 当时的记录是「600 档 `#ca8a04` 只有
+    /// 3.2:1，再往深就不是黄了」，于是「给每个 token 配一个暗字色」整条路被否掉。
+    /// 实测：600 是 2.94、700 `#a16207` 是 4.92——合规的那一档一直在，只是没人用过
+    /// （源码里色相当字色 0 处）。结论不变（六种色相用同一个形状更省事），但那句
+    /// 「没有档位」是错的，不能再拿它当理由。
+    ///
+    /// 深色那一半说的是另一件事：`#a16207` 在浅底上是 4.92、在近黑底上只有 4.02，
+    /// 所以两套档位不能互换——这也解释了为什么「字用正文色」比「逐 token 挑暗色」
+    /// 稳：后者要为每种模式各挑一次。
+    #[test]
+    fn amber_ink_has_one_usable_tier_per_mode() {
+        let page = luminance(0xffffff);
+        let six = ratio(luminance(0xca8a04), page);
+        let seven = ratio(luminance(0xa16207), page);
+        assert!(six < 4.5, "yellow-600 当字色有 {six:.2}:1——那就没有可换的档位了");
+        assert!(seven >= 4.5, "yellow-700 当字色只有 {seven:.2}:1");
+
+        let page = luminance(0x0a0a0a);
+        let four = ratio(luminance(0xfacc15), page);
+        let seven_dark = ratio(luminance(0xa16207), page);
+        assert!(four >= 4.5, "yellow-400 压在近黑底上只有 {four:.2}:1");
+        assert!(
+            seven_dark < 4.5,
+            "yellow-700 在深色下也有 {seven_dark:.2}:1——那两套档位就能互换了"
+        );
     }
 }
 
