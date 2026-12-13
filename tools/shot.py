@@ -13,13 +13,22 @@ Two things the first version got wrong, worth keeping:
 - A whole window at 1618 px is wider than the image viewer keeps, so pass
   `--scale 0.62` for a full-window look and `--crop` for 1:1 detail.
 
-Point flags (`--hover`, `--click`, `--probe`) take **the app's own pixels** —
-the same units as `WINDOW_SIZE` and the table column widths — and scale to the
-screen by the window's DPI, so a coordinate read off a screenshot converts the
-same way everywhere.
+Three coordinate spaces, two of them one constant apart — worth stating, because
+reading a coordinate off a scaled shot and pasting it into `--click` looks right
+and lands a few rows away (2026-12-13: that "click offset" was this, not the app):
+
+- point flags (`--hover`, `--click`, `--probe`, `--press`) take **client logical
+  pixels**: the app's own units, the same ones as `WINDOW_SIZE` and the column
+  widths, mapped to the screen through the window's DPI.
+- `--crop` takes physical pixels **of the whole window bitmap**, which starts at
+  the window edge and therefore includes the title bar and borders.
+- `--from-shot K` says "every pixel argument here was read off a shot taken with
+  `--scale K`" and converts them, using the measured `client_origin`. For a
+  0.62 shot: `image_y = 0.62 * (38 + 1.25 * client_y)`.
 
 usage: python tools/shot.py <exe-name-or-title-substring> <out.png>
-                             [--crop x,y,w,h] [--scale 0.62] [--wait 8] [--pid N]
+                             [--crop x,y,w,h] [--scale 0.62] [--from-shot 0.62]
+                             [--wait 8] [--pid N]
                              [--hover x,y] [--click x,y] [--probe x,y] [--press x,y]
 
 `--probe x,y` captures, moves the pointer onto x,y, captures again, and prints
@@ -140,6 +149,22 @@ def client_size(hwnd):
         raise OSError(ctypes.get_last_error(), "GetClientRect")
     scale = dpi_of(hwnd) / 96.0
     return rect.right / scale, rect.bottom / scale
+
+
+def non_client_origin(hwnd):
+    """Where the client area starts inside the window bitmap, in physical pixels.
+
+    `grab()` captures `GetWindowRect`, so the bitmap begins at the window edge
+    (title bar, left border) while the pointer flags begin at the client edge.
+    The two spaces are exactly this far apart — measure it, never assume 0.
+    """
+    window = RECT()
+    if not user32.GetWindowRect(hwnd, ctypes.byref(window)):
+        raise OSError(ctypes.get_last_error(), "GetWindowRect")
+    corner = POINT(0, 0)
+    if not user32.ClientToScreen(hwnd, ctypes.byref(corner)):
+        raise OSError(ctypes.get_last_error(), "ClientToScreen")
+    return corner.x - window.left, corner.y - window.top
 
 
 def pointer_park(hwnd):
@@ -359,6 +384,7 @@ def main():
     click = None
     probe = None
     press = None
+    shot_scale = None
     deadline = time.time() + 8
     while rest:
         flag = rest.pop(0)
@@ -378,6 +404,8 @@ def main():
             probe = tuple(int(part) for part in rest.pop(0).split(","))
         elif flag == "--press":
             press = tuple(int(part) for part in rest.pop(0).split(","))
+        elif flag == "--from-shot":
+            shot_scale = float(rest.pop(0))
         else:
             raise SystemExit(f"unknown option {flag}")
 
@@ -385,7 +413,32 @@ def main():
     if found is None:
         return 1
     hwnd, window_pid, exe, title = found
+    origin = non_client_origin(hwnd)
+    dpi_scale = dpi_of(hwnd) / 96.0
     print(f"hwnd={hwnd} pid={window_pid} exe={exe} title={title!r} dpi={dpi_of(hwnd)}")
+    print(f"client_origin={origin} dpi_scale={dpi_scale} shot_scale={shot_scale}")
+    if shot_scale is not None:
+        def to_client(point):
+            """A pixel read off a `--from-shot K` shot -> client logical point."""
+            shot_x, shot_y = point
+            return (
+                (shot_x / shot_scale - origin[0]) / dpi_scale,
+                (shot_y / shot_scale - origin[1]) / dpi_scale,
+            )
+
+        read = {"hover": hover, "click": click, "probe": probe, "press": press}
+        for name, point in read.items():
+            if point is not None:
+                client = to_client(point)
+                print(f"{name}: shot {point} -> client ({client[0]:.1f}, {client[1]:.1f})")
+        hover, click, probe, press = (
+            to_client(read[name]) if read[name] is not None else None
+            for name in ("hover", "click", "probe", "press")
+        )
+        if box is not None:
+            box = tuple(int(round(part / shot_scale)) for part in box)
+            print(f"crop in shot space -> bitmap {box}")
+
     width, height, rows = grab(hwnd)
     print(f"window={width}x{height}")
 
@@ -408,6 +461,11 @@ def main():
         write(f"{out_path}.after.png", width, height, after)
         changed, bounds, mean = diff(before, after, width, height)
         print(f"probe={probe} changed={changed} box={bounds} mean_delta={mean:.2f}")
+        if shot_scale is not None:
+            # The box comes out of the bitmap; report it in the space the shot was
+            # read in, so "which row lit up" compares to the picture, not to maths.
+            print("box in shot space=%s" % (
+                tuple(int(round(part * shot_scale)) for part in bounds),))
         if changed == 0:
             print("hover changed nothing")
 
