@@ -2935,6 +2935,9 @@ impl Shell {
         let mut event_column = v_flex()
             .id("console-events")
             .flex_1()
+            // 日志栏是这一行里唯一的弹性列，而它的内容（整条 URL）没有可断的位置：
+            // 不放开 min-width，`flex_1` 会被 min-content 顶宽，把整页撑出窗口（ADR-056）。
+            .min_w(px(0.))
             .h_full()
             .gap_1()
             .p_3()
@@ -11133,6 +11136,9 @@ fn pane_title(theme: &Theme, title: &'static str, count: usize) -> impl IntoElem
 fn event_row(theme: &Theme, event: &EventMeta) -> Div {
     v_flex()
         .gap_1()
+        // 同 ADR-049：`min-width: auto` 让这一行按 URL 的宽度撑开，外层再怎么
+        // `overflow` 也只能硬切。链上每一层都要允许缩到 0，最后一层的省略号才有宽度可用。
+        .min_w(px(0.))
         .px_2()
         .py_1()
         .rounded_md()
@@ -11165,7 +11171,19 @@ fn event_row(theme: &Theme, event: &EventMeta) -> Div {
                         .child(event.source.clone()),
                 ),
         )
-        .child(div().text_sm().child(event.title.clone()))
+        .child(
+            // 事件标题里有整条 URL，而 URL 没有可断词的位置：不给它截断，它会把日志栏
+            // 撑宽，再被栏位硬切在右缘（2026-12-13 深色走查 1:1 裁切看到的是半截字母，
+            // 没有省略号，读的人不知道少了东西）。中间截断而不是结尾：这类文本的头
+            // （协议与主机）和尾（文件名）都有信息，断在中间两边都留着。
+            div()
+                .text_sm()
+                .min_w(px(0.))
+                .whitespace_nowrap()
+                .text_ellipsis_middle()
+                .pr_2()
+                .child(event.title.clone()),
+        )
 }
 
 /// The clock half of a stored ISO timestamp (`2026-12-10T08:21:54.841204+00:00`).
