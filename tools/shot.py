@@ -30,10 +30,23 @@ usage: python tools/shot.py <exe-name-or-title-substring> <out.png>
                              [--crop x,y,w,h] [--scale 0.62] [--from-shot 0.62]
                              [--wait 8] [--pid N]
                              [--hover x,y] [--click x,y] [--probe x,y] [--press x,y]
+                             [--pixel x,y ...] [--bitmap-pixel x,y ...]
+
+`--pixel x,y` prints the colour at a client logical point — the check a contrast
+or theme assertion actually needs, in the same units as the click. `--bitmap-pixel`
+does the same in window-bitmap pixels, which is the only way to read the title bar
+(it sits outside the client area, so a client point cannot name it).
 
 `--probe x,y` captures, moves the pointer onto x,y, captures again, and prints
 how much of the window changed — the difference between "hover is wired up" and
 "hover looks wired up in the source".
+
+Point actions raise the window first and then **verify the point belongs to it**.
+A capture does not need this (PrintWindow reads an occluded window fine) but a
+click does: it lands on whatever is topmost at that screen point. 2026-12-13 two
+clicks meant for the sidebar went into the host IDE instead, changed nothing, and
+the screenshots looked correct throughout. If the point belongs to another
+window the tool refuses and says whose it is.
 """
 
 import ctypes
@@ -165,6 +178,45 @@ def non_client_origin(hwnd):
     if not user32.ClientToScreen(hwnd, ctypes.byref(corner)):
         raise OSError(ctypes.get_last_error(), "ClientToScreen")
     return corner.x - window.left, corner.y - window.top
+
+
+def raise_window(hwnd):
+    """Put the window on top, returning the window that now owns the foreground.
+
+    `SetForegroundWindow` is refused for a process that is not already foreground,
+    so fall back to a topmost/normal bounce: the window ends up raised even when
+    the foreground lock stays where it was, and a click only needs the window to be
+    topmost *at the point*.
+    """
+    user32.SetForegroundWindow(hwnd)
+    time.sleep(0.2)
+    if user32.GetForegroundWindow() == hwnd:
+        return hwnd
+    HWND_TOPMOST, HWND_NOTOPMOST = -1, -2
+    SWP_NOMOVE, SWP_NOSIZE, SWP_NOACTIVATE = 0x0002, 0x0001, 0x0010
+    user32.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
+    user32.SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0,
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
+    time.sleep(0.2)
+    return user32.GetForegroundWindow()
+
+
+def window_at(hwnd, x, y):
+    """Which top-level window a click at this client point would land on."""
+    screen_x, screen_y = to_screen(hwnd, x, y)
+    point = POINT(screen_x, screen_y)
+    return user32.GetAncestor(user32.WindowFromPoint(point), 2)  # GA_ROOT
+
+
+def describe(hwnd):
+    length = user32.GetWindowTextLengthW(hwnd)
+    title = ctypes.create_unicode_buffer(length + 1)
+    user32.GetWindowTextW(hwnd, title, length + 1)
+    pid = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    exe = process_names().get(pid.value, "?")
+    return f"{exe} (hwnd {hwnd}, {title.value!r})"
 
 
 def pointer_park(hwnd):
@@ -385,6 +437,8 @@ def main():
     probe = None
     press = None
     shot_scale = None
+    pixels = []
+    bitmap_pixels = []
     deadline = time.time() + 8
     while rest:
         flag = rest.pop(0)
@@ -406,6 +460,10 @@ def main():
             press = tuple(int(part) for part in rest.pop(0).split(","))
         elif flag == "--from-shot":
             shot_scale = float(rest.pop(0))
+        elif flag == "--pixel":
+            pixels.append(tuple(int(part) for part in rest.pop(0).split(",")))
+        elif flag == "--bitmap-pixel":
+            bitmap_pixels.append(tuple(int(part) for part in rest.pop(0).split(",")))
         else:
             raise SystemExit(f"unknown option {flag}")
 
@@ -442,6 +500,18 @@ def main():
     width, height, rows = grab(hwnd)
     print(f"window={width}x{height}")
 
+    points = [point for point in (click, hover, probe, press) if point is not None]
+    if points:
+        foreground = raise_window(hwnd)
+        state = "foreground" if foreground == hwnd else f"NOT foreground ({describe(foreground)})"
+        print(f"raised: {state}")
+        for point in points:
+            owner = window_at(hwnd, *point)
+            if owner != hwnd:
+                print(f"refusing to use point {point}: it belongs to {describe(owner)}, "
+                      f"not to the window being captured")
+                return 1
+
     if click is not None:
         click_at(hwnd, *click)
         width, height, rows = grab(hwnd)
@@ -473,6 +543,17 @@ def main():
         width, height, rows = press_at(hwnd, press[0], press[1])
         write(f"{out_path}.pressed.png", width, height, rows)
         print(f"pressed={press}")
+
+    if pixels or bitmap_pixels:
+        width, height, rows = grab(hwnd)
+        for x, y in pixels:
+            bx = int(round(x * dpi_scale + origin[0]))
+            by = int(round(y * dpi_scale + origin[1]))
+            r, g, b = rows[min(by, height - 1)][min(bx, width - 1) * 3:][:3]
+            print(f"pixel client ({x},{y}) -> bitmap ({bx},{by}) #{r:02x}{g:02x}{b:02x}")
+        for bx, by in bitmap_pixels:
+            r, g, b = rows[min(by, height - 1)][min(bx, width - 1) * 3:][:3]
+            print(f"pixel bitmap ({bx},{by}) #{r:02x}{g:02x}{b:02x}")
 
     print("size=%dx%d" % write(out_path, width, height, rows, box, factor))
     print(f"saved={out_path}")
