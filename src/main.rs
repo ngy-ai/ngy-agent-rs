@@ -3566,7 +3566,7 @@ impl Shell {
                 roots_panel = roots_panel.child(
                     div()
                         .text_xs()
-                        .text_color(theme.danger)
+                        .text_color(theme.red)
                         .child(error.clone()),
                 );
             }
@@ -3610,7 +3610,7 @@ impl Shell {
                 roots_panel = roots_panel.child(
                     div()
                         .text_xs()
-                        .text_color(theme.danger)
+                        .text_color(theme.red)
                         .child(error.clone()),
                 );
             }
@@ -3618,7 +3618,7 @@ impl Shell {
                 roots_panel = roots_panel.child(
                     div()
                         .text_xs()
-                        .text_color(theme.danger)
+                        .text_color(theme.red)
                         .child(error.clone()),
                 );
             }
@@ -3829,7 +3829,7 @@ impl Shell {
             content = content.child(
                 div()
                     .text_xs()
-                    .text_color(theme.danger)
+                    .text_color(theme.red)
                     .child(error.clone()),
             );
         }
@@ -3901,7 +3901,7 @@ impl Shell {
                             .border_1()
                             .border_color(theme.danger)
                             .text_xs()
-                            .text_color(theme.danger)
+                            .text_color(theme.red)
                             .cursor_pointer()
                             .child(if armed { "确认移除" } else { "移除" })
                             .click(theme, move |_, _, app| {
@@ -4030,7 +4030,7 @@ impl Shell {
                     .child(
                         div()
                             .text_sm()
-                            .text_color(theme.danger)
+                            .text_color(theme.red)
                             .child("以下条目无法解析，已被忽略："),
                     )
                     .child(list),
@@ -4057,7 +4057,7 @@ impl Shell {
             toolbar = toolbar.child(
                 div()
                     .text_xs()
-                    .text_color(theme.danger)
+                    .text_color(theme.red)
                     .child(error.clone()),
             );
         }
@@ -4085,7 +4085,7 @@ impl Shell {
                         .border_1()
                         .border_color(theme.danger)
                         .text_xs()
-                        .text_color(theme.danger)
+                        .text_color(theme.red)
                         .cursor_pointer()
                         .child(if armed { "确认移除" } else { "移除" })
                         .click(theme, move |_, _, app| {
@@ -4586,7 +4586,7 @@ impl Shell {
                 editor = editor.child(
                     div()
                         .text_xs()
-                        .text_color(theme.danger)
+                        .text_color(theme.red)
                         .child(message.clone()),
                 );
             }
@@ -4854,7 +4854,7 @@ impl Shell {
                 editor = editor.child(
                     div()
                         .text_xs()
-                        .text_color(theme.danger)
+                        .text_color(theme.red)
                         .child(error.clone()),
                 );
             }
@@ -5069,7 +5069,7 @@ impl Shell {
                                 .border_1()
                                 .border_color(theme.danger)
                                 .text_xs()
-                                .text_color(theme.danger)
+                                .text_color(theme.red)
                                 .cursor_pointer()
                                 // The armed label is the confirmation: deleting a note
                                 // is not undoable, and a dialog for one row would be
@@ -5238,7 +5238,7 @@ impl Shell {
             toolbar = toolbar.child(
                 div()
                     .text_xs()
-                    .text_color(theme.danger)
+                    .text_color(theme.red)
                     .child(error.clone()),
             );
         }
@@ -6162,7 +6162,7 @@ impl Shell {
             page = page.child(
                 div()
                     .text_xs()
-                    .text_color(theme.danger)
+                    .text_color(theme.red)
                     .child(error.clone()),
             );
         }
@@ -6439,7 +6439,8 @@ impl Shell {
                     .child(trigger_label(&run.trigger)),
             )
             .child(
-                div()
+                h_flex()
+                    .items_center()
                     .w(px(SCHEDULE_STATE_WIDTH))
                     .child(status_badge(theme, status, color)),
             )
@@ -6452,7 +6453,7 @@ impl Shell {
                     .text_ellipsis()
                     .pr_4()
                     .text_color(if run.task_id.is_empty() {
-                        theme.danger
+                        theme.red
                     } else {
                         theme.muted_foreground
                     })
@@ -6510,7 +6511,7 @@ impl Shell {
             toolbar = toolbar.child(
                 div()
                     .text_xs()
-                    .text_color(theme.danger)
+                    .text_color(theme.red)
                     .child(error.clone()),
             );
         }
@@ -6632,7 +6633,7 @@ impl Shell {
                             .border_color(if armed { theme.danger } else { theme.border })
                             .text_xs()
                             .text_color(if armed {
-                                theme.danger
+                                theme.red
                             } else {
                                 theme.muted_foreground
                             })
@@ -6701,7 +6702,7 @@ impl Shell {
             toolbar = toolbar.child(
                 div()
                     .text_xs()
-                    .text_color(theme.danger)
+                    .text_color(theme.red)
                     .child(error.clone()),
             );
         }
@@ -6929,7 +6930,7 @@ impl Shell {
                         theme.border
                     })
                     .text_color(if self.provider_clear_key {
-                        theme.danger
+                        theme.red
                     } else {
                         theme.muted_foreground
                     })
@@ -7050,7 +7051,7 @@ impl Shell {
             toolbar = toolbar.child(
                 div()
                     .text_xs()
-                    .text_color(theme.danger)
+                    .text_color(theme.red)
                     .child(error.clone()),
             );
         }
@@ -7206,7 +7207,7 @@ impl Shell {
             provider_chips = provider_chips.child(
                 div()
                     .text_xs()
-                    .text_color(theme.danger)
+                    .text_color(theme.red)
                     .child("还没有提供商，先去「提供商」页建一个。"),
             );
         }
@@ -7380,7 +7381,7 @@ impl Shell {
             toolbar = toolbar.child(
                 div()
                     .text_xs()
-                    .text_color(theme.danger)
+                    .text_color(theme.red)
                     .child(error.clone()),
             );
         }
@@ -7845,7 +7846,7 @@ impl Shell {
                     .text_color(if selected {
                         theme.primary
                     } else {
-                        theme.danger
+                        theme.red
                     })
                     .text_xs()
                     .cursor_pointer()
@@ -8909,17 +8910,23 @@ fn tool_row(
             ),
     )
     .child(
-        div()
+        h_flex()
+            .items_center()
             .w(px(TOOL_PERMISSION_WIDTH))
             .text_xs()
-            // Only gates that ask for confirmation are coloured: a column where
-            // every row is highlighted highlights nothing.
-            .text_color(if tool.permission == "none" {
-                theme.muted_foreground
+            // Only gates that ask for confirmation are marked: a column where every
+            // row is highlighted highlights nothing. The mark is the same pill the
+            // detail panel uses, so the amber reads as a fill instead of as 1.92:1
+            // words — and 无需确认 stays plain grey text.
+            .child(if tool.permission == "none" {
+                div()
+                    .text_color(theme.muted_foreground)
+                    .child(permission_label(tool.permission))
+                    .into_any_element()
             } else {
-                theme.warning
-            })
-            .child(permission_label(tool.permission)),
+                status_badge(theme, permission_label(tool.permission), theme.warning)
+                    .into_any_element()
+            }),
     )
     .child(
         div()
@@ -9377,7 +9384,7 @@ fn row_actions(
                 .border_color(if armed { theme.danger } else { theme.border })
                 .text_xs()
                 .text_color(if armed {
-                    theme.danger
+                    theme.red
                 } else {
                     theme.muted_foreground
                 })
@@ -10021,7 +10028,7 @@ fn schedule_card(
             // before the clock says it: at 09:00 nobody is watching the history.
             div()
                 .text_xs()
-                .text_color(theme.danger)
+                .text_color(theme.red)
                 .child(format!("启动会失败：{error}"))
         }))
         .child(meta)
@@ -10259,7 +10266,7 @@ fn web_backend_panel(
     let (note, note_color) = match (needs_key, backend.api_key.is_empty()) {
         (true, true) => (
             "该后端需要 API 密钥：未配置前每次调用都会失败。",
-            theme.danger,
+            theme.red,
         ),
         (true, false) => ("该后端需要 API 密钥，已配置。", theme.muted_foreground),
         (false, _) => ("该后端无需密钥。", theme.muted_foreground),
@@ -11050,7 +11057,7 @@ fn fact(theme: &Theme, label: &'static str, value: String) -> impl IntoElement {
 /// clickable member of that vocabulary. `danger` is for the one action that cannot
 /// be undone.
 fn action_button(theme: &Theme, label: &str, danger: bool) -> Div {
-    let color = if danger { theme.danger } else { theme.foreground };
+    let color = if danger { theme.red } else { theme.foreground };
     div()
         .px_3()
         .py_1()
@@ -11075,7 +11082,7 @@ fn write_bar(
     error: Option<&str>,
 ) -> impl IntoElement {
     let (text, color) = match (error, writable) {
-        (Some(error), _) => (error.to_string(), theme.danger),
+        (Some(error), _) => (error.to_string(), theme.red),
         (None, true) => (
             match backup {
                 Some(path) => format!("可写模式 · 本次已备份到 {path}"),
@@ -13455,8 +13462,48 @@ mod theme_choice {
     }
 }
 
+/// 对比度只用到一个公式，两个测试模块共用：WCAG 的相对亮度 + 比值。
+///
+/// 混色那条（`blend`）是**编码空间**里的逐通道插值，不是线性空间——这一条不是
+/// 推导出来的，是从截图上量回来又反算出来的（见 `badge_pill::the_tint_model_matches_the_pixels`）。
+#[cfg(test)]
+mod contrast {
+/// 屏幕上的混色是**编码空间**里做的：`bg(color.opacity(a))` 就是
+/// `page * (1-a) + fill * a`，逐通道、对 0–255 的值。这一条不是推导出来的——
+/// 它是从截图上量回来又反算出来的（见 `the_tint_model_matches_the_pixels`），
+/// 第一版按线性空间算，预测 `#e8f5eb`，屏幕上却是 `#d3f3df`。
+pub fn blend(page: u32, fill: u32, alpha: f32) -> u32 {
+    let channel = |shift: u32| {
+        let page = ((page >> shift) & 0xff) as f32;
+        let fill = ((fill >> shift) & 0xff) as f32;
+        (page * (1. - alpha) + fill * alpha).round() as u32
+    };
+    (channel(16) << 16) | (channel(8) << 8) | channel(0)
+}
+
+/// WCAG 的亮度：先把编码值线性化，再按人眼的三档权重加权。
+pub fn luminance(hex: u32) -> f32 {
+    let linear = |shift: u32| {
+        let value = ((hex >> shift) & 0xff) as f32 / 255.;
+        if value <= 0.04045 {
+            value / 12.92
+        } else {
+            ((value + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
+}
+
+pub fn ratio(a: f32, b: f32) -> f32 {
+    let (high, low) = if a > b { (a, b) } else { (b, a) };
+    (high + 0.05) / (low + 0.05)
+}
+
+}
+
 #[cfg(test)]
 mod badge_pill {
+    use super::contrast::{blend, luminance, ratio};
     use super::{BADGE_TINT_DARK, BADGE_TINT_LIGHT};
 
     /// 主题 token 的原文（`gpui-component/src/theme/default-theme.json`）。表抄在
@@ -13498,37 +13545,6 @@ mod badge_pill {
             ("muted", 0xa3a3a3),
         ],
     };
-
-    /// 屏幕上的混色是**编码空间**里做的：`bg(color.opacity(a))` 就是
-    /// `page * (1-a) + fill * a`，逐通道、对 0–255 的值。这一条不是推导出来的——
-    /// 它是从截图上量回来又反算出来的（见 `the_tint_model_matches_the_pixels`），
-    /// 第一版按线性空间算，预测 `#e8f5eb`，屏幕上却是 `#d3f3df`。
-    fn blend(page: u32, fill: u32, alpha: f32) -> u32 {
-        let channel = |shift: u32| {
-            let page = ((page >> shift) & 0xff) as f32;
-            let fill = ((fill >> shift) & 0xff) as f32;
-            (page * (1. - alpha) + fill * alpha).round() as u32
-        };
-        (channel(16) << 16) | (channel(8) << 8) | channel(0)
-    }
-
-    /// WCAG 的亮度：先把编码值线性化，再按人眼的三档权重加权。
-    fn luminance(hex: u32) -> f32 {
-        let linear = |shift: u32| {
-            let value = ((hex >> shift) & 0xff) as f32 / 255.;
-            if value <= 0.04045 {
-                value / 12.92
-            } else {
-                ((value + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
-    }
-
-    fn ratio(a: f32, b: f32) -> f32 {
-        let (high, low) = if a > b { (a, b) } else { (b, a) };
-        (high + 0.05) / (low + 0.05)
-    }
 
     /// 像素是裁判：`全局配置` 页「数据库」那枚 success 徽章，填色量到 `#d3f3df`。
     /// 这条把模型钉在那个实测值上——模型和屏幕对不上时，前两条再怎么算都是在算
@@ -13594,6 +13610,33 @@ mod badge_pill {
                 );
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod ink_tokens {
+    use super::contrast::{luminance, ratio};
+
+    /// `danger` / `warning` 是填色那一档，被当成字色写在错误文案上的那个版本，
+    /// 浅色下只有 3.76 / 1.92:1。`theme.red` 走的是 600 档（清爽的 4.83:1），深色
+    /// 两档本来就是同一个 400 档，所以这一改只动浅色——这条测的就是「只动浅色」。
+    #[test]
+    fn the_error_ink_needs_the_600_step_only_in_light() {
+        let page = luminance(0xffffff);
+        let five_hundred = ratio(luminance(0xef4444), page);
+        let six_hundred = ratio(luminance(0xdc2626), page);
+        assert!(
+            five_hundred < 4.5,
+            "red-500 当字色有 {five_hundred:.2}:1，那就没有可换的理由了"
+        );
+        assert!(
+            six_hundred >= 4.5,
+            "red-600 当字色只有 {six_hundred:.2}:1"
+        );
+
+        let page = luminance(0x0a0a0a);
+        let dark = ratio(luminance(0xf87171), page);
+        assert!(dark >= 4.5, "red-400 压在近黑底上只有 {dark:.2}:1");
     }
 }
 
