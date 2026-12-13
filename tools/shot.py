@@ -13,8 +13,18 @@ Two things the first version got wrong, worth keeping:
 - A whole window at 1618 px is wider than the image viewer keeps, so pass
   `--scale 0.62` for a full-window look and `--crop` for 1:1 detail.
 
+Point flags (`--hover`, `--click`, `--probe`) take **the app's own pixels** —
+the same units as `WINDOW_SIZE` and the table column widths — and scale to the
+screen by the window's DPI, so a coordinate read off a screenshot converts the
+same way everywhere.
+
 usage: python tools/shot.py <exe-name-or-title-substring> <out.png>
                              [--crop x,y,w,h] [--scale 0.62] [--wait 8] [--pid N]
+                             [--hover x,y] [--click x,y] [--probe x,y] [--press x,y]
+
+`--probe x,y` captures, moves the pointer onto x,y, captures again, and prints
+how much of the window changed — the difference between "hover is wired up" and
+"hover looks wired up in the source".
 """
 
 import ctypes
@@ -36,11 +46,20 @@ gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
 
 PW_RENDERFULLCONTENT = 0x00000002
 DIB_RGB_COLORS = 0
+MOUSEEVENTF_LEFTDOWN = 0x0002
+MOUSEEVENTF_LEFTUP = 0x0004
+# 一个像素的 RGB 三通道差之和小于它就算没变：125% 缩放下同一块颜色在不同帧里
+# 会有一级左右的量化抖动，不设容忍会把整块背景判成「变了」。
+PIXEL_EPSILON = 3
 
 
 class RECT(ctypes.Structure):
     _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long),
                 ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
+
+
+class POINT(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
 
 
 class BITMAPINFOHEADER(ctypes.Structure):
@@ -88,6 +107,79 @@ def process_names():
     return names
 
 
+def dpi_of(hwnd):
+    """The window's own scale. 96 means 100%; this display is 125%."""
+    try:
+        return user32.GetDpiForWindow(hwnd) or 96
+    except AttributeError:  # pragma: no cover - Windows 7
+        return 96
+
+
+def to_screen(hwnd, x, y):
+    """App-logical client point -> screen pixel, through the window's DPI."""
+    scale = dpi_of(hwnd) / 96.0
+    point = POINT(int(round(x * scale)), int(round(y * scale)))
+    if not user32.ClientToScreen(hwnd, ctypes.byref(point)):
+        raise OSError(ctypes.get_last_error(), "ClientToScreen")
+    return point.x, point.y
+
+
+def pointer_to(hwnd, x, y, settle=0.5):
+    """Put the pointer on an app-logical client point and let gpui see the move."""
+    screen_x, screen_y = to_screen(hwnd, x, y)
+    if not user32.SetCursorPos(screen_x, screen_y):
+        raise OSError(ctypes.get_last_error(), "SetCursorPos")
+    time.sleep(settle)
+    return screen_x, screen_y
+
+
+def client_size(hwnd):
+    """The client area in the app's own pixels."""
+    rect = RECT()
+    if not user32.GetClientRect(hwnd, ctypes.byref(rect)):
+        raise OSError(ctypes.get_last_error(), "GetClientRect")
+    scale = dpi_of(hwnd) / 96.0
+    return rect.right / scale, rect.bottom / scale
+
+
+def pointer_park(hwnd):
+    """Move the pointer somewhere inert *inside* the window, and let it repaint.
+
+    Not outside the window: a move outside sends the window no mouse message, so
+    nothing repaints and PrintWindow keeps handing back the frame that still has
+    the last hovered row shaded. The baseline then carries a hover of its own and
+    the diff blames it on the new position. The client's top-right corner is
+    padding around a page title — no target can be there.
+    """
+    width, height = client_size(hwnd)
+    return pointer_to(hwnd, width - 10, 10, settle=0.6)
+
+
+def click_at(hwnd, x, y):
+    pointer_to(hwnd, x, y, settle=0.2)
+    user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
+    time.sleep(0.05)
+    user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
+    time.sleep(0.4)
+
+
+def press_at(hwnd, x, y):
+    """Hold the button down on x,y, then let go somewhere inert.
+
+    Letting go over the element would fire its click (a card would open a page);
+    releasing on the page padding cancels it, so a pressed-state screenshot
+    leaves the app where it was.
+    """
+    pointer_to(hwnd, x, y, settle=0.2)
+    user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
+    time.sleep(0.3)
+    rows = grab(hwnd)
+    pointer_park(hwnd)
+    user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
+    time.sleep(0.2)
+    return rows
+
+
 def box_scale(rows, width, height, factor):
     """Average `factor`-sized boxes down; whole-window shots are 1618 px wide and
     the viewer crops anything past ~1085, so a full window has to be one image."""
@@ -123,7 +215,8 @@ def crop(rows, width, height, box):
     ], box_w, box_h
 
 
-def capture(hwnd, out_path, box=None, factor=1.0):
+def grab(hwnd):
+    """The window's pixels as top-down RGB rows, at physical size."""
     rect = RECT()
     if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
         raise OSError(ctypes.get_last_error(), "GetWindowRect")
@@ -151,7 +244,6 @@ def capture(hwnd, out_path, box=None, factor=1.0):
     if lines != height:
         raise OSError(ctypes.get_last_error(), f"GetDIBits copied {lines}/{height}")
 
-    stride = (width * 3 + 3) & ~3
     rows = []
     for y in range(height):
         row = buffer.raw[y * width * 4:(y + 1) * width * 4]
@@ -160,7 +252,39 @@ def capture(hwnd, out_path, box=None, factor=1.0):
             b, g, r = row[x * 4], row[x * 4 + 1], row[x * 4 + 2]
             rgb[x * 3:x * 3 + 3] = bytes((r, g, b))
         rows.append(bytes(rgb))
+    return width, height, rows
 
+
+def diff(before, after, width, height):
+    """How many pixels changed, where, and by how much.
+
+    Rows that are byte-identical are skipped whole: a hover repaint touches one
+    row of a table, not the window, so this stays fast enough for a 1.7 M-pixel
+    image.
+    """
+    changed = 0
+    total = 0
+    left, top, right, bottom = width, height, -1, -1
+    for y in range(height):
+        row_before, row_after = before[y], after[y]
+        if row_before == row_after:
+            continue
+        for x in range(width):
+            i = x * 3
+            delta = (abs(row_before[i] - row_after[i])
+                     + abs(row_before[i + 1] - row_after[i + 1])
+                     + abs(row_before[i + 2] - row_after[i + 2]))
+            if delta <= PIXEL_EPSILON:
+                continue
+            changed += 1
+            total += delta
+            left, right = min(left, x), max(right, x)
+            top, bottom = min(top, y), max(bottom, y)
+    mean = (total / (changed * 3)) if changed else 0.0
+    return changed, (left, top, right + 1, bottom + 1), mean
+
+
+def write(out_path, width, height, rows, box=None, factor=1.0):
     if out_path.lower().endswith(".png"):
         if box is not None:
             rows, width, height = crop(rows, width, height, box)
@@ -169,6 +293,7 @@ def capture(hwnd, out_path, box=None, factor=1.0):
         write_png(out_path, width, height, rows)
         return width, height
 
+    stride = (width * 3 + 3) & ~3
     padded = []
     for rgb in reversed(rows):  # BMP is bottom-up
         padded.append(rgb + b"\x00" * (stride - width * 3))
@@ -202,6 +327,23 @@ def write_png(out_path, width, height, rows):
         handle.write(chunk(b"IEND", b""))
 
 
+def find_window(target, pid, deadline):
+    names = process_names()
+    while True:
+        for hwnd, window_pid, title in windows():
+            exe = names.get(window_pid, "")
+            if pid is not None:
+                hit = window_pid == pid
+            else:
+                hit = target.lower() in exe.lower() or target.lower() in title.lower()
+            if hit:
+                return hwnd, window_pid, exe, title
+        if time.time() >= deadline:
+            print(f"no visible window matching {target!r}")
+            return None
+        time.sleep(0.2)
+
+
 def main():
     if len(sys.argv) < 3:
         print(__doc__.strip())
@@ -211,6 +353,10 @@ def main():
     pid = None
     box = None
     factor = 1.0
+    hover = None
+    click = None
+    probe = None
+    press = None
     deadline = time.time() + 8
     while rest:
         flag = rest.pop(0)
@@ -222,26 +368,55 @@ def main():
             box = tuple(int(part) for part in rest.pop(0).split(","))
         elif flag == "--scale":
             factor = float(rest.pop(0))
+        elif flag == "--hover":
+            hover = tuple(int(part) for part in rest.pop(0).split(","))
+        elif flag == "--click":
+            click = tuple(int(part) for part in rest.pop(0).split(","))
+        elif flag == "--probe":
+            probe = tuple(int(part) for part in rest.pop(0).split(","))
+        elif flag == "--press":
+            press = tuple(int(part) for part in rest.pop(0).split(","))
         else:
             raise SystemExit(f"unknown option {flag}")
-    names = process_names()
-    while True:
-        for hwnd, window_pid, title in windows():
-            exe = names.get(window_pid, "")
-            if pid is not None:
-                hit = window_pid == pid
-            else:
-                hit = target.lower() in exe.lower() or target.lower() in title.lower()
-            if not hit:
-                continue
-            print(f"hwnd={hwnd} pid={window_pid} exe={exe} title={title!r}")
-            print("size=%dx%d" % capture(hwnd, out_path, box, factor))
-            print(f"saved={out_path}")
-            return 0
-        if time.time() >= deadline:
-            print(f"no visible window matching {target!r}")
-            return 1
-        time.sleep(0.2)
+
+    found = find_window(target, pid, deadline)
+    if found is None:
+        return 1
+    hwnd, window_pid, exe, title = found
+    print(f"hwnd={hwnd} pid={window_pid} exe={exe} title={title!r} dpi={dpi_of(hwnd)}")
+    width, height, rows = grab(hwnd)
+    print(f"window={width}x{height}")
+
+    if click is not None:
+        click_at(hwnd, *click)
+        width, height, rows = grab(hwnd)
+        print(f"clicked={click}")
+
+    if hover is not None:
+        pointer_to(hwnd, *hover)
+        width, height, rows = grab(hwnd)
+        print(f"hovered={hover}")
+
+    if probe is not None:
+        pointer_park(hwnd)
+        width, height, before = grab(hwnd)
+        write(f"{out_path}.before.png", width, height, before)
+        pointer_to(hwnd, *probe)
+        width, height, after = grab(hwnd)
+        write(f"{out_path}.after.png", width, height, after)
+        changed, bounds, mean = diff(before, after, width, height)
+        print(f"probe={probe} changed={changed} box={bounds} mean_delta={mean:.2f}")
+        if changed == 0:
+            print("hover changed nothing")
+
+    if press is not None:
+        width, height, rows = press_at(hwnd, press[0], press[1])
+        write(f"{out_path}.pressed.png", width, height, rows)
+        print(f"pressed={press}")
+
+    print("size=%dx%d" % write(out_path, width, height, rows, box, factor))
+    print(f"saved={out_path}")
+    return 0
 
 
 if __name__ == "__main__":

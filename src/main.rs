@@ -21,14 +21,54 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::{ActiveTheme as _, Theme, h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, App, AppContext as _, Bounds, Context, Div, Entity, InteractiveElement as _,
-    IntoElement,
-    ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Subscription, TaskExt as _, TitlebarOptions, WeakEntity, Window, WindowBounds,
-    WindowOptions, div, px, size,
+    AnyElement, App, AppContext as _, Bounds, ClickEvent, Context, Div, Entity, InteractiveElement,
+    FontWeight, IntoElement, ParentElement as _, Render, ScrollHandle, SharedString, Stateful,
+    StatefulInteractiveElement, Styled, Subscription, TaskExt as _, TitlebarOptions,
+    WeakEntity, Window, WindowBounds, WindowOptions, div, px, size,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+
+/// 可点元素的三种状态，只在一个地方装配（ADR-050）。
+///
+/// 2026-12-13 的窗口走查里，卡片、表格行、操作按钮、chip 全都没有悬停反馈：鼠标
+/// 移上去窗口毫无变化，只有指针形状是线索，而这些元素里有一半连 `cursor_pointer`
+/// 都没写。逐个调用点补三行，迟早有一处漏——漏掉的那处不会编译错，也不会测试红，
+/// 只会在一周后又变成一条「这里点得动吗」的疑问。
+///
+/// 所以把三件事收进一个方法：手型（`cursor_pointer`）、悬停底色（`accent`，亮色下
+/// `#f5f5f5`——shadcn 里就是「悬停」这个角色）、按下底色（`secondary_active`，
+/// `#d4d4d4`，与应用里按下的 secondary 按钮同色）。四种状态都量过：静止 `#ffffff`、
+/// 悬停 `#f5f5f5`、展开的详情块 `#e5e5e5`、按下 `#d4d4d4`，互不相等。`click` 是可点
+/// 元素唯一该用的装配点，调用点只写一次，不需要再手写 `on_click`。
+///
+/// 只实现在 `Stateful<Div>`（即 `.id()` 之后的 `div()`）上：悬停与按下态都由元素
+/// 自己的交互状态驱动，没有 id 的元素拿不到按下态，与其给一个只有一半效果的方法，
+/// 不如让类型系统要求先给一个 id。
+///
+/// 不改变字色的原因：`text_color` 由各元素自己决定（状态徽标、危险按钮、只读灰
+/// 各有各的），悬停时统一改字色会把「这个按钮是危险的」这类信息盖掉。
+trait ClickTo {
+    /// 手型 + 悬停 + 按下 + 点击，一次装好。
+    fn click(
+        self,
+        theme: &Theme,
+        listener: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self;
+}
+
+impl ClickTo for Stateful<Div> {
+    fn click(
+        self,
+        theme: &Theme,
+        listener: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.cursor_pointer()
+            .hover(|style| style.bg(theme.accent))
+            .active(|style| style.bg(theme.secondary_active))
+            .on_click(listener)
+    }
+}
 
 /// The source app's sidebar, verbatim: four groups, fourteen entries
 /// (`web-admin/src/components/shell/navigation.js`). Coding mode is absent on
@@ -509,7 +549,7 @@ fn deny_matcher_row(
                 .text_xs()
                 .cursor_pointer()
                 .child(label)
-                .on_click(move |_, _, app| {
+                .click(theme, move |_, _, app| {
                     let _ = target.update(app, |this, cx| {
                         match slot {
                             DenyMatchSlot::Tool => this.deny_tool_match = kind.to_string(),
@@ -560,7 +600,7 @@ fn deny_name_chip(
         .text_xs()
         .cursor_pointer()
         .child(label.to_string())
-        .on_click(move |_, window, app| {
+        .click(theme, move |_, window, app| {
             let value = value.clone();
             let _ = target.update(app, |this, cx| {
                 this.pick_deny_name(value, slot, window, cx);
@@ -951,7 +991,7 @@ fn schedule_choice_row(
                 .text_xs()
                 .cursor_pointer()
                 .child(text.clone())
-                .on_click(move |_, _, app| {
+                .click(theme, move |_, _, app| {
                     let picked = picked.clone();
                     let _ = target.update(app, |this, cx| {
                         match field {
@@ -1010,7 +1050,7 @@ fn config_choice_row(
                 .text_xs()
                 .cursor_pointer()
                 .child(text.clone())
-                .on_click(move |_, _, app| {
+                .click(theme, move |_, _, app| {
                     let picked = picked.clone();
                     let _ = target.update(app, |this, cx| {
                         match field {
@@ -2187,6 +2227,9 @@ impl Shell {
                     SidebarMenuItem::new(page.label())
                         .id(page.id())
                         .active(page == current)
+                        // 侧栏菜单项自带悬停态（`sidebar/menu.rs` 用
+                        // `sidebar_accent.opacity(0.8)`），所以这里直接用 `on_click`，
+                        // 不经过 `Clickable`——再过一遍会把组件的选中态底色盖掉。
                         .on_click(move |_, _, app| {
                             let _ = target.update(app, |this, cx| {
                                 this.page = page;
@@ -2311,7 +2354,7 @@ impl Shell {
                     workspace_card(theme, workspace)
                         .id(SharedString::from(format!("card-{workspace_id}")))
                         .cursor_pointer()
-                        .on_click(move |_, _, app| {
+                        .click(theme, move |_, _, app| {
                             let workspace_id = workspace_id.clone();
                             let _ = target.update(app, |this, cx| {
                                 this.open_workspace(workspace_id);
@@ -2437,7 +2480,7 @@ impl Shell {
                             .text_color(theme.muted_foreground)
                             .child("×"),
                     )
-                    .on_click(move |_, _, app| {
+                    .click(theme, move |_, _, app| {
                         let _ = target.update(app, |this, cx| {
                             this.workspace_scope = None;
                             cx.notify();
@@ -2478,7 +2521,7 @@ impl Shell {
                                 date_of(&session.updated_at)
                             )),
                     )
-                    .on_click(move |_, _, app| {
+                    .click(theme, move |_, _, app| {
                         let id = id.clone();
                         let _ = target.update(app, |this, cx| {
                             this.selected_session = Some(id);
@@ -2542,7 +2585,7 @@ impl Shell {
                             .pr_4()
                             .child(shorten(&task.query, 80)),
                     )
-                    .on_click(move |_, _, app| {
+                    .click(theme, move |_, _, app| {
                         let id = id.clone();
                         let _ = target.update(app, |this, cx| {
                             this.select_task(id);
@@ -2629,7 +2672,7 @@ impl Shell {
                     .text_sm()
                     .cursor_pointer()
                     .child(tab.label())
-                    .on_click(move |_, _, app| {
+                    .click(theme, move |_, _, app| {
                         let _ = target.update(app, |this, cx| {
                             // A tab switch starts at the top: keeping the catalog's
                             // offset would drop the reader halfway into the list.
@@ -2669,7 +2712,7 @@ impl Shell {
                         } else {
                             "描述：中文"
                         })
-                        .on_click(move |_, _, app| {
+                        .click(theme, move |_, _, app| {
                             let _ = target.update(app, |this, cx| {
                                 this.show_english = !this.show_english;
                                 cx.notify();
@@ -3284,7 +3327,7 @@ impl Shell {
                     line = line.child(
                         action_button(theme, "设为默认", false)
                             .id(SharedString::from(format!("skill-default-{index}")))
-                            .on_click(move |_, _, app| {
+                            .click(theme, move |_, _, app| {
                                 let _ = target.update(app, |this, cx| {
                                     this.set_default_skill_root(chosen);
                                     cx.notify();
@@ -3297,7 +3340,7 @@ impl Shell {
                 line = line.child(
                     action_button(theme, "移除", true)
                         .id(SharedString::from(format!("skill-remove-{index}")))
-                        .on_click(move |_, _, app| {
+                        .click(theme, move |_, _, app| {
                             let _ = target.update(app, |this, cx| {
                                 this.remove_skill_root(removed);
                                 cx.notify();
@@ -3325,7 +3368,7 @@ impl Shell {
                         .child(
                             action_button(theme, "添加", false)
                                 .id("skill-add")
-                                .on_click(move |_, window, app| {
+                                .click(theme, move |_, window, app| {
                                     let _ = add_target.update(app, |this, cx| {
                                         this.add_skill_root(window, cx);
                                         cx.notify();
@@ -3341,7 +3384,7 @@ impl Shell {
                     .child(
                         action_button(theme, "保存技能根", false)
                             .id("skill-save")
-                            .on_click(move |_, _, app| {
+                            .click(theme, move |_, _, app| {
                                 let _ = save_target.update(app, |this, cx| {
                                     this.save_skill_roots();
                                     cx.notify();
@@ -3382,7 +3425,7 @@ impl Shell {
                             .child(
                                 action_button(theme, "导入", false)
                                     .id("skill-import")
-                                    .on_click(move |_, window, app| {
+                                    .click(theme, move |_, window, app| {
                                         let _ = import_target.update(app, |this, cx| {
                                             this.import_skill(window, cx);
                                             cx.notify();
@@ -3453,7 +3496,7 @@ impl Shell {
                     .text_xs()
                     .cursor_pointer()
                     .child(label)
-                    .on_click(move |_, _, app| {
+                    .click(theme, move |_, _, app| {
                         let _ = target.update(app, |this, cx| {
                             this.skill_scope = scope;
                             cx.notify();
@@ -3512,7 +3555,7 @@ impl Shell {
                                 "skill-delete-{}-{}",
                                 root.path, skill.name
                             )))
-                            .on_click(move |_, _, app| {
+                            .click(theme, move |_, _, app| {
                                 let _ = target.update(app, |this, cx| {
                                     this.click_delete_skill(&named_root, &name);
                                     cx.notify();
@@ -3697,7 +3740,7 @@ impl Shell {
                             .text_color(theme.danger)
                             .cursor_pointer()
                             .child(if armed { "确认移除" } else { "移除" })
-                            .on_click(move |_, _, app| {
+                            .click(theme, move |_, _, app| {
                                 app.stop_propagation();
                                 let tool = remove_tool.clone();
                                 let target = remove_target.clone();
@@ -3838,7 +3881,7 @@ impl Shell {
             toolbar = toolbar.child(
                 action_button(theme, "新增规则", false)
                     .id("new-deny-rule")
-                    .on_click(move |_, window, app| {
+                    .click(theme, move |_, window, app| {
                         let _ = target.update(app, |this, cx| {
                             this.open_deny_form(window, cx);
                             cx.notify();
@@ -3881,7 +3924,7 @@ impl Shell {
                         .text_color(theme.danger)
                         .cursor_pointer()
                         .child(if armed { "确认移除" } else { "移除" })
-                        .on_click(move |_, _, app| {
+                        .click(theme, move |_, _, app| {
                             let remove_id = remove_id.clone();
                             let _ = target.update(app, |this, cx| {
                                 this.click_remove_deny_rule(remove_id);
@@ -4049,7 +4092,7 @@ impl Shell {
                             .text_xs()
                             .cursor_pointer()
                             .child("删除这个条件")
-                            .on_click(move |_, _, app| {
+                            .click(theme, move |_, _, app| {
                                 let _ = target.update(app, |this, cx| {
                                     this.remove_deny_arg(index);
                                     cx.notify();
@@ -4064,7 +4107,7 @@ impl Shell {
         let add_arg_target = weak.clone();
         let add_arg = action_button(theme, "添加参数条件", false)
             .id("add-deny-arg")
-            .on_click(move |_, window, app| {
+            .click(theme, move |_, window, app| {
                 let _ = add_arg_target.update(app, |this, cx| {
                     this.add_deny_arg(window, cx);
                     cx.notify();
@@ -4129,7 +4172,7 @@ impl Shell {
                     .child(
                         action_button(theme, "保存", false)
                             .id("submit-deny-rule")
-                            .on_click(move |_, _, app| {
+                            .click(theme, move |_, _, app| {
                                 let _ = submit_target.update(app, |this, cx| {
                                     this.submit_deny_rule(cx);
                                     cx.notify();
@@ -4139,7 +4182,7 @@ impl Shell {
                     .child(
                         action_button(theme, "取消", false)
                             .id("cancel-deny-rule")
-                            .on_click(move |_, _, app| {
+                            .click(theme, move |_, _, app| {
                                 let _ = cancel_target.update(app, |this, cx| {
                                     this.deny_form_open = false;
                                     this.deny_write_error = None;
@@ -4365,7 +4408,7 @@ impl Shell {
         row = row.child(
             action_button(theme, "保存", false)
                 .id(SharedString::from(format!("save-{section:?}")))
-                .on_click(move |_, _, app| {
+                .click(theme, move |_, _, app| {
                     let _ = target.update(app, |this, cx| {
                         this.save_config(section, cx);
                         cx.notify();
@@ -4636,7 +4679,7 @@ impl Shell {
                 .child(
                     action_button(theme, "保存", false)
                         .id("save-memory-config")
-                        .on_click(move |_, _, app| {
+                        .click(theme, move |_, _, app| {
                             let _ = target.update(app, |this, cx| {
                                 this.save_memory_config(cx);
                                 cx.notify();
@@ -4689,7 +4732,7 @@ impl Shell {
                     .text_xs()
                     .cursor_pointer()
                     .child(label)
-                    .on_click(move |_, _, app| {
+                    .click(theme, move |_, _, app| {
                         let _ = target.update(app, |this, cx| {
                             this.memory_scope = scope;
                             cx.notify();
@@ -4743,7 +4786,7 @@ impl Shell {
                 .border_b_1()
                 .border_color(theme.border)
                 .cursor_pointer()
-                .on_click(move |_, _, app| {
+                .click(theme, move |_, _, app| {
                     let memory_id = memory_id.clone();
                     let _ = target.update(app, |this, cx| {
                         // Clicking the open note closes it, so one row is the whole
@@ -4768,6 +4811,9 @@ impl Shell {
                     div().w(px(MEMORY_SELECT_WIDTH)).flex_shrink_0().child(
                         Checkbox::new(SharedString::from(format!("pick-memory-{tick}")))
                             .checked(ticked)
+                            // 复选框是组件，自己不管指针：给它一个手型，点击仍走 `on_click`
+                            // （选中态由组件自己画，`ClickTo` 的底色会盖住那个方框）。
+                            .cursor_pointer()
                             .on_click(move |_, _, app| {
                                 app.stop_propagation();
                                 let tick = tick.clone();
@@ -4841,7 +4887,7 @@ impl Shell {
                                 .text_xs()
                                 .cursor_pointer()
                                 .child("编辑")
-                                .on_click(move |_, window, app| {
+                                .click(theme, move |_, window, app| {
                                     app.stop_propagation();
                                     let edit_id = edit_id.clone();
                                     let _ = edit_target.update(app, |this, cx| {
@@ -4865,7 +4911,7 @@ impl Shell {
                                 // is not undoable, and a dialog for one row would be
                                 // heavier than the row itself.
                                 .child(if armed { "确认删除" } else { "删除" })
-                                .on_click(move |_, _, app| {
+                                .click(theme, move |_, _, app| {
                                     app.stop_propagation();
                                     let delete_id = delete_id.clone();
                                     let _ = delete_target.update(app, |this, cx| {
@@ -4918,7 +4964,7 @@ impl Shell {
                                 .text_color(theme.primary)
                                 .cursor_pointer()
                                 .child(format!("打开来源任务 {}", short_id(&task_id)))
-                                .on_click(move |_, _, app| {
+                                .click(theme, move |_, _, app| {
                                     let session_id = session_id.clone();
                                     let task_id = task_id.clone();
                                     let _ = target.update(app, |this, cx| {
@@ -4971,7 +5017,7 @@ impl Shell {
             toolbar = toolbar.child(
                 action_button(theme, "新增记忆", false)
                     .id("new-memory")
-                    .on_click(move |_, window, app| {
+                    .click(theme, move |_, window, app| {
                         let _ = target.update(app, |this, cx| {
                             this.open_memory_create(window, cx);
                             cx.notify();
@@ -4993,7 +5039,7 @@ impl Shell {
                 toolbar = toolbar.child(
                     action_button(theme, &label, true)
                         .id("delete-selected-memories")
-                        .on_click(move |_, _, app| {
+                        .click(theme, move |_, _, app| {
                             let _ = bulk_target.update(app, |this, cx| {
                                 this.click_delete_memories();
                                 cx.notify();
@@ -5004,7 +5050,7 @@ impl Shell {
                 toolbar = toolbar.child(
                     action_button(theme, "清除选择", false)
                         .id("clear-memory-selection")
-                        .on_click(move |_, _, app| {
+                        .click(theme, move |_, _, app| {
                             let _ = clear_target.update(app, |this, cx| {
                                 this.clear_memory_selection();
                                 cx.notify();
@@ -5125,7 +5171,7 @@ impl Shell {
                     .child(
                         action_button(theme, submit_label, false)
                             .id("submit-memory")
-                            .on_click(move |_, _, app| {
+                            .click(theme, move |_, _, app| {
                                 let _ = submit_target.update(app, |this, cx| {
                                     this.submit_memory(cx);
                                     cx.notify();
@@ -5135,7 +5181,7 @@ impl Shell {
                     .child(
                         action_button(theme, "取消", false)
                             .id("cancel-memory")
-                            .on_click(move |_, _, app| {
+                            .click(theme, move |_, _, app| {
                                 let _ = cancel_target.update(app, |this, cx| {
                                     this.memory_form_open = false;
                                     this.memory_editing = None;
@@ -5772,7 +5818,7 @@ impl Shell {
                         .child(format!("{} (UTC)", stamp_of(&run.created_at))),
                 );
             if !session_id.is_empty() && !task_id.is_empty() {
-                line = line.cursor_pointer().on_click(move |_, _, app| {
+                line = line.cursor_pointer().click(theme, move |_, _, app| {
                     let session_id = session_id.clone();
                     let task_id = task_id.clone();
                     let _ = target.update(app, |this, cx| {
@@ -5812,7 +5858,7 @@ impl Shell {
             )
             .id(SharedString::from(format!("schedule-{schedule_id}")))
             .cursor_pointer()
-            .on_click(move |_, _, app| {
+            .click(theme, move |_, _, app| {
                 let schedule_id = schedule_id.clone();
                 let _ = target.update(app, |this, cx| {
                     this.select_schedule(schedule_id);
@@ -5838,7 +5884,7 @@ impl Shell {
                         .child(
                             action_button(theme, "编辑", false)
                                 .id(SharedString::from(format!("edit-{edit_id}")))
-                                .on_click(move |_, _, app| {
+                                .click(theme, move |_, _, app| {
                                     let edit_id = edit_id.clone();
                                     let _ = edit_target.update_in(app, |this, window, cx| {
                                         this.open_schedule_editor(edit_id, window, cx);
@@ -5849,7 +5895,7 @@ impl Shell {
                         .child(
                             action_button(theme, if enabled { "暂停" } else { "启用" }, false)
                                 .id(SharedString::from(format!("toggle-{toggle_id}")))
-                                .on_click(move |_, _, app| {
+                                .click(theme, move |_, _, app| {
                                     let toggle_id = toggle_id.clone();
                                     let _ = toggle_target.update(app, |this, cx| {
                                         this.set_schedule_enabled(toggle_id, !enabled);
@@ -5860,7 +5906,7 @@ impl Shell {
                         .child(
                             action_button(theme, if armed { "确认删除" } else { "删除" }, true)
                                 .id(SharedString::from(format!("delete-{delete_id}")))
-                                .on_click(move |_, _, app| {
+                                .click(theme, move |_, _, app| {
                                     let delete_id = delete_id.clone();
                                     let _ = delete_target.update(app, |this, cx| {
                                         this.click_delete_schedule(delete_id);
@@ -5920,7 +5966,7 @@ impl Shell {
             header = header.child(
                 action_button(theme, self.schedule_button_label(), false)
                     .id("new-schedule")
-                    .on_click(move |_, _, app| {
+                    .click(theme, move |_, _, app| {
                         let _ = target.update_in(app, |this, window, cx| {
                             if this.schedule_form_open {
                                 this.schedule_form_open = false;
@@ -6163,7 +6209,7 @@ impl Shell {
                     .child(
                         action_button(theme, submit_label, false)
                             .id("submit-schedule")
-                            .on_click(move |_, _, app| {
+                            .click(theme, move |_, _, app| {
                                 let _ = submit_target.update(app, |this, cx| {
                                     this.submit_schedule(cx);
                                     cx.notify();
@@ -6173,7 +6219,7 @@ impl Shell {
                     .child(
                         action_button(theme, "取消", false)
                             .id("cancel-schedule")
-                            .on_click(move |_, _, app| {
+                            .click(theme, move |_, _, app| {
                                 let _ = cancel_target.update(app, |this, cx| {
                                     this.schedule_form_open = false;
                                     this.schedule_editing = None;
@@ -6250,7 +6296,7 @@ impl Shell {
         if !run.session_id.is_empty() && !run.task_id.is_empty() {
             let session_id = run.session_id.clone();
             let task_id = run.task_id.clone();
-            row = row.cursor_pointer().on_click(move |_, _, app| {
+            row = row.cursor_pointer().click(theme, move |_, _, app| {
                     let session_id = session_id.clone();
                     let task_id = task_id.clone();
                     let _ = weak.update(app, |this, cx| {
@@ -6287,7 +6333,7 @@ impl Shell {
             toolbar = toolbar.child(
                 action_button(theme, "新建智能体", false)
                     .id("new-agent")
-                    .on_click(move |_, window, app| {
+                    .click(theme, move |_, window, app| {
                         let _ = target.update(app, |this, cx| {
                             this.open_agent_create(window, cx);
                             cx.notify();
@@ -6403,7 +6449,7 @@ impl Shell {
                             .text_xs()
                             .cursor_pointer()
                             .child("编辑")
-                            .on_click(move |_, window, app| {
+                            .click(theme, move |_, window, app| {
                                 let _ = edit_target.update(app, |this, cx| {
                                     this.open_agent_editor(edit_id.clone(), window, cx);
                                     cx.notify();
@@ -6427,7 +6473,7 @@ impl Shell {
                             })
                             .cursor_pointer()
                             .child(if armed { "确认删除" } else { "移除" })
-                            .on_click(move |_, _, app| {
+                            .click(theme, move |_, _, app| {
                                 let agent_id = agent_id.clone();
                                 let _ = delete_target.update(app, |this, cx| {
                                     this.click_delete_agent(agent_id);
@@ -6478,7 +6524,7 @@ impl Shell {
             toolbar = toolbar.child(
                 action_button(theme, "新建提供商", false)
                     .id("new-provider")
-                    .on_click(move |_, window, app| {
+                    .click(theme, move |_, window, app| {
                         let _ = target.update(app, |this, cx| {
                             this.open_provider_create(window, cx);
                             cx.notify();
@@ -6676,7 +6722,7 @@ impl Shell {
                     .text_xs()
                     .cursor_pointer()
                     .child(protocol)
-                    .on_click(move |_, _, app| {
+                    .click(theme, move |_, _, app| {
                         let clicked = clicked.clone();
                         let _ = target.update(app, |this, cx| {
                             this.provider_protocol = clicked;
@@ -6729,7 +6775,7 @@ impl Shell {
                     } else {
                         "清除密钥"
                     })
-                    .on_click(move |_, _, app| {
+                    .click(theme, move |_, _, app| {
                         let _ = target.update(app, |this, cx| {
                             this.provider_clear_key = !this.provider_clear_key;
                             cx.notify();
@@ -6790,7 +6836,7 @@ impl Shell {
                     .child(
                         action_button(theme, submit_label, false)
                             .id("submit-provider")
-                            .on_click(move |_, _, app| {
+                            .click(theme, move |_, _, app| {
                                 let _ = submit_target.update(app, |this, cx| {
                                     this.submit_provider(cx);
                                     cx.notify();
@@ -6800,7 +6846,7 @@ impl Shell {
                     .child(
                         action_button(theme, "取消", false)
                             .id("cancel-provider")
-                            .on_click(move |_, _, app| {
+                            .click(theme, move |_, _, app| {
                                 let _ = cancel_target.update(app, |this, cx| {
                                     this.provider_form_open = false;
                                     this.provider_editing = None;
@@ -6827,7 +6873,7 @@ impl Shell {
             toolbar = toolbar.child(
                 action_button(theme, "新建模型", false)
                     .id("new-model")
-                    .on_click(move |_, window, app| {
+                    .click(theme, move |_, window, app| {
                         let _ = target.update(app, |this, cx| {
                             this.open_model_create(window, cx);
                             cx.notify();
@@ -7019,7 +7065,7 @@ impl Shell {
                     .text_xs()
                     .cursor_pointer()
                     .child(format!("{} · {}", provider.name, provider.protocol))
-                    .on_click(move |_, _, app| {
+                    .click(theme, move |_, _, app| {
                         let provider_id = provider_id.clone();
                         let _ = target.update(app, |this, cx| {
                             this.model_provider_choice = Some(provider_id);
@@ -7052,7 +7098,7 @@ impl Shell {
                     .text_xs()
                     .cursor_pointer()
                     .child(label)
-                    .on_click(move |_, _, app| {
+                    .click(theme, move |_, _, app| {
                         let _ = target.update(app, |this, cx| {
                             match key {
                                 0 => this.model_tools = !this.model_tools,
@@ -7121,7 +7167,7 @@ impl Shell {
                     .child(
                         action_button(theme, submit_label, false)
                             .id("submit-model")
-                            .on_click(move |_, _, app| {
+                            .click(theme, move |_, _, app| {
                                 let _ = submit_target.update(app, |this, cx| {
                                     this.submit_model(cx);
                                     cx.notify();
@@ -7131,7 +7177,7 @@ impl Shell {
                     .child(
                         action_button(theme, "取消", false)
                             .id("cancel-model")
-                            .on_click(move |_, _, app| {
+                            .click(theme, move |_, _, app| {
                                 let _ = cancel_target.update(app, |this, cx| {
                                     this.model_form_open = false;
                                     this.model_editing = None;
@@ -7157,7 +7203,7 @@ impl Shell {
             toolbar = toolbar.child(
                 action_button(theme, "新建服务", false)
                     .id("new-mcp")
-                    .on_click(move |_, window, app| {
+                    .click(theme, move |_, window, app| {
                         let _ = target.update(app, |this, cx| {
                             this.open_mcp_create(window, cx);
                             cx.notify();
@@ -7336,7 +7382,7 @@ impl Shell {
                     .text_xs()
                     .cursor_pointer()
                     .child(transport)
-                    .on_click(move |_, _, app| {
+                    .click(theme, move |_, _, app| {
                         let clicked = clicked.clone();
                         let _ = target.update(app, |this, cx| {
                             this.mcp_transport = clicked;
@@ -7384,7 +7430,7 @@ impl Shell {
                     .child(
                         action_button(theme, submit_label, false)
                             .id("submit-mcp")
-                            .on_click(move |_, _, app| {
+                            .click(theme, move |_, _, app| {
                                 let _ = submit_target.update(app, |this, cx| {
                                     this.submit_mcp(cx);
                                     cx.notify();
@@ -7394,7 +7440,7 @@ impl Shell {
                     .child(
                         action_button(theme, "取消", false)
                             .id("cancel-mcp")
-                            .on_click(move |_, _, app| {
+                            .click(theme, move |_, _, app| {
                                 let _ = cancel_target.update(app, |this, cx| {
                                     this.mcp_form_open = false;
                                     this.mcp_editing = None;
@@ -7464,7 +7510,7 @@ impl Shell {
                     .text_xs()
                     .cursor_pointer()
                     .child("全部工具")
-                    .on_click(move |_, _, app| {
+                    .click(theme, move |_, _, app| {
                         let _ = target.update(app, |this, cx| {
                             this.agent_all_tools = true;
                             this.agent_tools.clear();
@@ -7501,7 +7547,7 @@ impl Shell {
                     .text_xs()
                     .cursor_pointer()
                     .child(name)
-                    .on_click(move |_, _, app| {
+                    .click(theme, move |_, _, app| {
                         let clicked = clicked.clone();
                         let every = every.clone();
                         let _ = target.update(app, |this, cx| {
@@ -7558,7 +7604,7 @@ impl Shell {
                     .text_xs()
                     .cursor_pointer()
                     .child(format!("{label}（{name}）"))
-                    .on_click(move |_, _, app| {
+                    .click(theme, move |_, _, app| {
                         let clicked = clicked.clone();
                         let _ = target.update(app, |this, cx| {
                             if let Some(index) =
@@ -7608,7 +7654,7 @@ impl Shell {
                     .text_xs()
                     .cursor_pointer()
                     .child(server.name.clone())
-                    .on_click(move |_, _, app| {
+                    .click(theme, move |_, _, app| {
                         let clicked = clicked.clone();
                         let _ = target.update(app, |this, cx| {
                             toggle_selection_id(&mut this.agent_mcp_selection, clicked);
@@ -7639,7 +7685,7 @@ impl Shell {
                     .text_xs()
                     .cursor_pointer()
                     .child(label)
-                    .on_click(move |_, _, app| {
+                    .click(theme, move |_, _, app| {
                         let clicked = clicked.clone();
                         let _ = target.update(app, |this, cx| {
                             toggle_selection_id(&mut this.agent_mcp_selection, clicked);
@@ -7714,7 +7760,7 @@ impl Shell {
                     .child(
                         action_button(theme, submit_label, false)
                             .id("submit-agent")
-                            .on_click(move |_, _, app| {
+                            .click(theme, move |_, _, app| {
                                 let _ = submit_target.update(app, |this, cx| {
                                     this.submit_agent(cx);
                                     cx.notify();
@@ -7724,7 +7770,7 @@ impl Shell {
                     .child(
                         action_button(theme, "取消", false)
                             .id("cancel-agent")
-                            .on_click(move |_, _, app| {
+                            .click(theme, move |_, _, app| {
                                 let _ = cancel_target.update(app, |this, cx| {
                                     this.agent_form_open = false;
                                     this.agent_editing = None;
@@ -8502,7 +8548,7 @@ impl Shell {
                         )
                         .id(SharedString::from(format!("workspace-{workspace_id}")))
                         .cursor_pointer()
-                        .on_click(move |_, _, app| {
+                        .click(theme, move |_, _, app| {
                             let workspace_id = workspace_id.clone();
                             let _ = target.update(app, |this, cx| {
                                 this.open_workspace(workspace_id);
@@ -8664,21 +8710,25 @@ fn tool_row(
     weak: WeakEntity<Shell>,
 ) -> AnyElement {
     let name = tool.name;
-    let mut row = h_flex()
+    // 展开态不再靠整行底色：那一档灰和悬停底色是同一个 `secondary_hover`，两个都
+    // 要就没有一个看得清。开着的那一行写名字加粗，证据是紧贴在下面的详情块——它本身
+    // 有底色，行与块连在一起就说明这块是从哪一行开的（ADR-050）。
+    let mut name_cell = div().text_sm().child(tool.name);
+    if open {
+        name_cell = name_cell.font_weight(FontWeight::MEDIUM);
+    }
+    h_flex()
         .id(SharedString::from(format!("tool-{}", tool.name)))
         .px_4()
         .py_2()
         .border_b_1()
         .border_color(theme.border)
-        .cursor_pointer();
-    if open {
-        row = row.bg(theme.accent);
-    }
-    row.child(
+        .cursor_pointer()
+    .child(
         v_flex()
             .w(px(TOOL_NAME_WIDTH))
             .gap_1()
-            .child(div().text_sm().child(tool.name))
+            .child(name_cell)
             .child(
                 div()
                     .text_xs()
@@ -8727,7 +8777,7 @@ fn tool_row(
                 agents.join(", ")
             }),
     )
-    .on_click(move |_, _, app| {
+    .click(theme, move |_, _, app| {
         let _ = weak.update(app, |this, cx| {
             // 再点一次收起：源里关掉对话框是同一个意思。
             this.tool_detail = if this.tool_detail.as_deref() == Some(name) {
@@ -8950,7 +9000,7 @@ fn tool_detail_block(
         } else {
             "语言：中文"
         })
-        .on_click(move |_, _, app| {
+        .click(theme, move |_, _, app| {
             let _ = target.update(app, |this, cx| {
                 this.show_english = !this.show_english;
                 cx.notify();
@@ -9028,7 +9078,7 @@ fn tool_detail_block(
         .py_3()
         .border_b_1()
         .border_color(theme.border)
-        .bg(theme.accent)
+        .bg(theme.secondary_hover)
         .child(meta)
         .child(description)
         .child(params)
@@ -9150,7 +9200,7 @@ fn row_actions(
                 .text_xs()
                 .cursor_pointer()
                 .child("编辑")
-                .on_click(move |_, window, app| on_edit(window, app)),
+                .click(theme, move |_, window, app| on_edit(window, app)),
         )
         .child(
             div()
@@ -9168,7 +9218,7 @@ fn row_actions(
                 })
                 .cursor_pointer()
                 .child(if armed { "确认删除" } else { "移除" })
-                .on_click(move |_, window, app| on_delete(window, app)),
+                .click(theme, move |_, window, app| on_delete(window, app)),
         )
         .into_any_element()
 }
@@ -9582,7 +9632,7 @@ fn memory_kind_row(theme: &Theme, current: &str, weak: WeakEntity<Shell>) -> Any
                 .text_xs()
                 .cursor_pointer()
                 .child(memory_type_label(kind))
-                .on_click(move |_, _, app| {
+                .click(theme, move |_, _, app| {
                     let _ = target.update(app, |this, cx| {
                         this.memory_kind = kind.to_string();
                         cx.notify();
@@ -9624,6 +9674,7 @@ fn memory_header(
             div().w(px(MEMORY_SELECT_WIDTH)).flex_shrink_0().child(
                 Checkbox::new("pick-all-memories")
                     .checked(all_ticked)
+                    .cursor_pointer()
                     .on_click(move |_, _, app| {
                         let visible_ids = visible_ids.clone();
                         let _ = target.update(app, |this, cx| {
@@ -10915,7 +10966,7 @@ fn permission_tool_chip(
         .px_2()
         .cursor_pointer()
         .child(label)
-        .on_click(move |_, _, app| {
+        .click(theme, move |_, _, app| {
             let tool = tool.clone();
             let _ = weak.update(app, |this, cx| {
                 let next = match &tool {
@@ -10964,7 +11015,7 @@ fn permission_pager_button(
     }
     button
         .child(label)
-        .on_click(move |_, _, app| {
+        .click(theme, move |_, _, app| {
             if !enabled {
                 return;
             }
@@ -13079,6 +13130,61 @@ mod theme_tokens {
             }
             from = at + accent.len();
         }
+    }
+}
+
+/// 可点元素必须有可点提示：手型、悬停底色、按下底色（ADR-050）。三态装在
+/// `ClickTo::click` 里，调用点只写 `.click(theme, …)`。
+///
+/// 这条测试守的是「漏装」：漏了不会编译错、也不会在单测里红，只会在窗口里变成一句
+/// 「这里点得动吗」。裸的 `on_click` 只允许留在两种地方——`ClickTo` 自己的实现，和
+/// 悬停态由组件自己画的控件（侧栏菜单项、复选框）。
+#[cfg(test)]
+mod click_affordance {
+    const SOURCE: &str = include_str!("main.rs");
+
+    /// 组件自带悬停态、因此不该走 `ClickTo` 的调用点，靠这条标记认出来。
+    const COMPONENT_OWNED: [&str; 2] = ["SidebarMenuItem::new", "Checkbox::new"];
+
+    fn line_of(source: &str, offset: usize) -> usize {
+        source[..offset].matches('\n').count() + 1
+    }
+
+    #[test]
+    fn raw_on_click_only_survives_on_components() {
+        let needle = format!(".{}(", "on_click");
+        let mut from = 0;
+        while let Some(found) = SOURCE[from..].find(&needle) {
+            let at = from + found;
+            from = at + needle.len();
+            let after = &SOURCE[from..];
+            if after.starts_with("listener)") {
+                continue; // `ClickTo::click` 自己那一句
+            }
+            let line = line_of(SOURCE, at);
+            let start = SOURCE[..at].rfind('\n').map_or(0, |index| index + 1);
+            let context_start = SOURCE[..start]
+                .rmatch_indices('\n')
+                .nth(24)
+                .map_or(0, |(index, _)| index);
+            let context = &SOURCE[context_start..at];
+            assert!(
+                COMPONENT_OWNED.iter().any(|marker| context.contains(marker)),
+                "line {line}: 裸 on_click —— 组件的悬停态自己画；其余元素改用 .click(theme, …)"
+            );
+        }
+    }
+
+    /// 悬停样式只有一个来源。多写一处就多一个和主题脱节的灰，而且下一次走查要先
+    /// 找出它。
+    #[test]
+    fn hover_style_has_one_source() {
+        let needle = format!(".{}(", "hover");
+        assert_eq!(
+            SOURCE.matches(&needle).count(),
+            1,
+            "悬停样式只该在 ClickTo::click 里出现一次"
+        );
     }
 }
 
