@@ -13,31 +13,31 @@ pub(crate) fn load_overview(
 ) -> Result<OverviewData, String> {
     let workspaces = store
         .list_workspaces()
-        .map_err(|error| format!("读取工作区失败：{error}"))?;
+        .map_err(|error| trf(lang, "guiLoadWorkspacesFailed", &[&error.to_string()]))?;
     let sessions = store
         .list_sessions()
-        .map_err(|error| format!("读取会话失败：{error}"))?;
+        .map_err(|error| trf(lang, "guiLoadSessionsFailed", &[&error.to_string()]))?;
     let tasks = store
         .list_tasks(None)
-        .map_err(|error| format!("读取任务失败：{error}"))?;
+        .map_err(|error| trf(lang, "guiLoadTasksFailed", &[&error.to_string()]))?;
     let agents = store
         .list_agents()
-        .map_err(|error| format!("读取智能体失败：{error}"))?;
+        .map_err(|error| trf(lang, "guiLoadAgentsFailed", &[&error.to_string()]))?;
     let models = store
         .list_models()
-        .map_err(|error| format!("读取模型失败：{error}"))?;
+        .map_err(|error| trf(lang, "guiLoadModelsFailed", &[&error.to_string()]))?;
     let providers = store
         .list_providers()
-        .map_err(|error| format!("读取提供商失败：{error}"))?;
+        .map_err(|error| trf(lang, "guiLoadProvidersFailed", &[&error.to_string()]))?;
     let mcp_servers = store
         .list_mcp_servers()
-        .map_err(|error| format!("读取 MCP 服务失败：{error}"))?;
+        .map_err(|error| trf(lang, "guiLoadMcpFailed", &[&error.to_string()]))?;
     let memories = store
         .list_memories()
-        .map_err(|error| format!("读取记忆失败：{error}"))?;
+        .map_err(|error| trf(lang, "guiLoadMemoriesFailed", &[&error.to_string()]))?;
     let memory_config = store
         .memory_config()
-        .map_err(|error| format!("读取记忆设置失败：{error}"))?;
+        .map_err(|error| trf(lang, "guiLoadMemoryConfigFailed", &[&error.to_string()]))?;
     // The five global switches. Each carries its own `source`, and
     // `permission_mode` also reads `PERMISSION_MODE` — the environment is passed in
     // so the resolution order (row, then variable, then `ask`) stays in one place.
@@ -45,19 +45,19 @@ pub(crate) fn load_overview(
     let config = ConfigView {
         max_steps: store
             .max_steps_config()
-            .map_err(|error| format!("读取最大步数设置失败：{error}"))?,
+            .map_err(|error| trf(lang, "guiLoadMaxStepsFailed", &[&error.to_string()]))?,
         agents_md: store
             .agents_md_config()
-            .map_err(|error| format!("读取 AGENTS.md 设置失败：{error}"))?,
+            .map_err(|error| trf(lang, "guiLoadAgentsMdFailed", &[&error.to_string()]))?,
         permission_mode: store
             .permission_mode_config(permission_mode_env.as_deref())
-            .map_err(|error| format!("读取工具确认设置失败：{error}"))?,
+            .map_err(|error| trf(lang, "guiLoadPermissionModeFailed", &[&error.to_string()]))?,
         translation: store
             .translation_config()
-            .map_err(|error| format!("读取翻译模型设置失败：{error}"))?,
+            .map_err(|error| trf(lang, "guiLoadTranslationFailed", &[&error.to_string()]))?,
         retention: store
             .retention_config()
-            .map_err(|error| format!("读取保留设置失败：{error}"))?,
+            .map_err(|error| trf(lang, "guiLoadRetentionFailed", &[&error.to_string()]))?,
     };
     // The tools page's two network backends. Each loader reads one `settings` row and
     // falls back to `WEB_SEARCH_*` / `WEB_FETCH_*`, so the six variables are read here
@@ -74,7 +74,7 @@ pub(crate) fn load_overview(
             api_key: search_key.as_deref(),
             base_url: search_base.as_deref(),
         })
-        .map_err(|error| format!("读取联网搜索设置失败：{error}"))?;
+        .map_err(|error| trf(lang, "guiLoadWebSearchFailed", &[&error.to_string()]))?;
     let (fetch_provider, fetch_key, fetch_base) = env_triplet([
         "WEB_FETCH_PROVIDER",
         "WEB_FETCH_API_KEY",
@@ -86,22 +86,22 @@ pub(crate) fn load_overview(
             api_key: fetch_key.as_deref(),
             base_url: fetch_base.as_deref(),
         })
-        .map_err(|error| format!("读取网页抓取设置失败：{error}"))?;
+        .map_err(|error| trf(lang, "guiLoadWebFetchFailed", &[&error.to_string()]))?;
     let network = NetworkBackends { search, fetch };
 
     let schedules = store
         .list_schedules()
-        .map_err(|error| format!("读取定时任务失败：{error}"))?;
+        .map_err(|error| trf(lang, "guiLoadSchedulesFailed", &[&error.to_string()]))?;
     let running_runs = store
         .list_running_schedule_runs()
-        .map_err(|error| format!("读取运行中的定时任务失败：{error}"))?;
+        .map_err(|error| trf(lang, "guiLoadRunningSchedulesFailed", &[&error.to_string()]))?;
     // `_schedule_response` asks for one run per schedule to report "the last run".
     // It is the same question here, asked once at load instead of once per frame.
     let mut latest_runs = HashMap::new();
     for schedule in &schedules {
         if let Some(run) = store
             .list_schedule_runs(&schedule.schedule_id, 1)
-            .map_err(|error| format!("读取定时任务运行记录失败：{error}"))?
+            .map_err(|error| trf(lang, "guiLoadScheduleRunsFailed", &[&error.to_string()]))?
             .into_iter()
             .next()
         {
@@ -171,23 +171,24 @@ pub(crate) fn load_overview(
 impl Shell {
     pub(crate) fn overview(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
+        let lang = self.lang;
         let data = &self.data;
 
         // The five tiles are the five things the shell loads beside the session
         // list. They are readouts, not links, until the pages behind them exist.
         let stats = h_flex()
             .gap_3()
-            .child(stat_card(theme, "会话", data.sessions.len()))
-            .child(stat_card(theme, "智能体", data.agents.len()))
-            .child(stat_card(theme, "工具", data.tools))
-            .child(stat_card(theme, "模型", data.models.len()))
-            .child(stat_card(theme, "提供商", data.providers.len()));
+            .child(stat_card(theme, tr(lang, "overviewStatSessions"), data.sessions.len()))
+            .child(stat_card(theme, tr(lang, "overviewStatAgents"), data.agents.len()))
+            .child(stat_card(theme, tr(lang, "overviewStatTools"), data.tools))
+            .child(stat_card(theme, tr(lang, "overviewStatModels"), data.models.len()))
+            .child(stat_card(theme, tr(lang, "overviewStatProviders"), data.providers.len()));
 
         let weak: WeakEntity<Self> = cx.weak_entity();
         // 同一行的卡片拉到一样高：一段多行预览会把邻居的下边框留在半空（走查所见）。
         let mut workspace_grid = h_flex().flex_wrap().items_stretch().gap_3();
         if data.workspaces.is_empty() {
-            workspace_grid = workspace_grid.child(empty_note(theme, "还没有工作区"));
+            workspace_grid = workspace_grid.child(empty_note(theme, tr(lang, "guiOverviewWorkspacesEmpty")));
         } else {
             for workspace in &data.workspaces {
                 let workspace_id = workspace.workspace_id.clone();
@@ -219,7 +220,7 @@ impl Shell {
 
         let mut session_list = h_flex().flex_wrap().items_stretch().gap_3();
         if global.is_empty() {
-            session_list = session_list.child(empty_note(theme, "没有独立的全局会话"));
+            session_list = session_list.child(empty_note(theme, tr(lang, "guiOverviewGlobalEmpty")));
         } else {
             for session in &global {
                 session_list = session_list.child(session_card(
@@ -242,21 +243,21 @@ impl Shell {
             .track_scroll(&self.overview_scroll)
             .child(section_title(
                 theme,
-                "工作区",
-                "每个卡片对应会话开始时所在的文件夹",
+                tr(lang, "overviewSystemWorkspaces"),
+                tr(lang, "guiOverviewWorkspacesHint"),
             ))
             .child(workspace_grid)
             .child(section_title(
                 theme,
-                "全局会话",
-                "未被工作区归属、且已运行过的会话",
+                tr(lang, "guiGlobalSessions"),
+                tr(lang, "guiOverviewGlobalHint"),
             ))
             .child(session_list)
             .child(stats)
             .child(section_title(
                 theme,
-                "运行环境",
-                "数据来源与外部服务的连接情况",
+                tr(lang, "overviewSystem"),
+                tr(lang, "guiOverviewSystemHint"),
             ))
             .child(system_panel(theme, data, self.lang))
             .into_any_element()

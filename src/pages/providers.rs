@@ -19,7 +19,7 @@ impl Shell {
         if self.writable {
             let target = weak.clone();
             toolbar = toolbar.child(
-                action_button(theme, "新建提供商", false)
+                action_button(theme, tr(self.lang, "providerFormCreate"), false)
                     .id("new-provider")
                     .click(theme, move |_, window, app| {
                         let _ = target.update(app, |this, cx| {
@@ -43,9 +43,9 @@ impl Shell {
             .filter(|provider| provider_matches(&query, provider))
             .collect();
         if data.providers.is_empty() {
-            rows = rows.child(empty_note(theme, "暂无 Provider 配置"));
+            rows = rows.child(empty_note(theme, tr(self.lang, "providerListEmpty")));
         } else if visible.is_empty() {
-            rows = rows.child(empty_note(theme, "没有匹配结果"));
+            rows = rows.child(empty_note(theme, tr(self.lang, "managerSearchNoMatch")));
         }
         for provider in &visible {
             let mut row = h_flex()
@@ -92,7 +92,7 @@ impl Shell {
                         .child(if provider.rpm_limit > 0 {
                             provider.rpm_limit.to_string()
                         } else {
-                            "不限".to_string()
+                            tr(self.lang, "providerRpmUnlimited").to_string()
                         }),
                 )
                 .child(
@@ -167,19 +167,19 @@ impl Shell {
         let submit_target = weak.clone();
         let cancel_target = weak.clone();
         let title = match &self.provider_editing {
-            None => "新建提供商".to_string(),
+            None => tr(self.lang, "providerFormCreate").to_string(),
             Some(provider_id) => self
                 .data
                 .providers
                 .iter()
                 .find(|provider| &provider.provider_id == provider_id)
-                .map(|provider| format!("编辑：{}", provider.name))
-                .unwrap_or_else(|| "编辑提供商".to_string()),
+                .map(|provider| trf(self.lang, "guiEditingName", &[&provider.name]))
+                .unwrap_or_else(|| tr(self.lang, "providerFormEdit").to_string()),
         };
         let submit_label = if self.provider_editing.is_some() {
-            "保存"
+            tr(self.lang, "providerFormSave")
         } else {
-            "创建"
+            tr(self.lang, "guiCreate")
         };
         let caption = |text: &'static str| {
             div()
@@ -233,16 +233,18 @@ impl Shell {
         // The stored key is never read back. On an edit the field starts empty and
         // means "leave it"; the chip is the only way to say "empty it" (ADR-037).
         let key_state = match (self.provider_editing.is_some(), self.provider_key_length) {
-            (true, Some(length)) if length > 0 => format!("已配置（{length} 字符）"),
-            (true, _) => "未配置密钥".to_string(),
-            _ => "密钥存进库后不再回显".to_string(),
+            (true, Some(length)) if length > 0 => {
+                trf(self.lang, "guiKeyConfigured", &[&length.to_string()])
+            }
+            (true, _) => tr(self.lang, "guiKeyMissing").to_string(),
+            _ => tr(self.lang, "guiKeyNotEchoed").to_string(),
         };
         let mut key_line = h_flex().items_center().gap_2().child(
             div()
                 .text_xs()
                 .text_color(theme.muted_foreground)
                 .child(if self.provider_clear_key {
-                    "保存时清空密钥".to_string()
+                    tr(self.lang, "guiKeyClearOnSave").to_string()
                 } else {
                     key_state
                 }),
@@ -269,9 +271,9 @@ impl Shell {
                     .text_xs()
                     .cursor_pointer()
                     .child(if self.provider_clear_key {
-                        "取消清除"
+                        tr(self.lang, "guiKeyClearCancel")
                     } else {
-                        "清除密钥"
+                        tr(self.lang, "guiKeyClear")
                     })
                     .click(theme, move |_, _, app| {
                         let _ = target.update(app, |this, cx| {
@@ -298,29 +300,30 @@ impl Shell {
                         v_flex()
                             .gap_1()
                             .flex_1()
-                            .child(caption("名称（必填，120 字内）"))
+                            .child(caption(tr(self.lang, "guiAgentNamePlaceholder")))
                             .child(Input::new(&self.llm_form_inputs.provider_name).cleanable(true)),
                     )
                     .child(
                         v_flex()
                             .gap_1()
                             .w(px(220.))
-                            .child(caption("RPM 上限（0 = 不限）"))
+                            .child(caption(tr(self.lang, "guiRpmPlaceholderShort")))
                             .child(Input::new(&self.llm_form_inputs.provider_rpm).cleanable(true)),
                     ),
             )
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption("协议"))
+                    .child(caption(tr(self.lang, "providerFormProtocol")))
                     .child(protocol_chips),
             )
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption(
-                        "Base URL（anthropic_compatible 必填；留空用协议默认）",
-                    ))
+                    .child(caption(tr(
+                        self.lang,
+                        "guiProviderBaseUrlRequiredPlaceholder",
+                    )))
                     .child(Input::new(&self.llm_form_inputs.provider_base_url).cleanable(true)),
             )
             .child(
@@ -344,7 +347,7 @@ impl Shell {
                             }),
                     )
                     .child(
-                        action_button(theme, "取消", false)
+                        action_button(theme, tr(self.lang, "modelFormCancel"), false)
                             .id("cancel-provider")
                             .click(theme, move |_, _, app| {
                                 let _ = cancel_target.update(app, |this, cx| {
@@ -363,15 +366,17 @@ impl Shell {
     /// Re-read both LLM tables together: a provider edit changes `provider_name` and
     /// `protocol` on every model row, and those two are joined at read time.
     pub(crate) fn reload_llm(&mut self) -> Result<(), String> {
+        // 先取语言：闭包与 `&self.store` 同时活着，闭包里读 `self.lang` 会撞借用。
+        let lang = self.lang;
         let Some(store) = &self.store else {
             return Ok(());
         };
         self.data.providers = store
             .list_providers()
-            .map_err(|error| format!("读取提供商失败：{error}"))?;
+            .map_err(|error| trf(lang, "guiLoadProvidersFailed", &[&error.to_string()]))?;
         self.data.models = store
             .list_models()
-            .map_err(|error| format!("读取模型失败：{error}"))?;
+            .map_err(|error| trf(lang, "guiLoadModelsFailed", &[&error.to_string()]))?;
         Ok(())
     }
 
@@ -453,7 +458,7 @@ impl Shell {
     pub(crate) fn submit_provider(&mut self, cx: &mut Context<Self>) {
         self.provider_write_error = None;
         if !self.writable {
-            self.provider_write_error = Some("只读模式，无法写入。".to_string());
+            self.provider_write_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
             return;
         }
         let name = self
@@ -484,13 +489,13 @@ impl Shell {
             .to_string();
         let protocol = self.provider_protocol.clone();
         if name.is_empty() {
-            self.provider_write_error = Some("名称不能为空。".to_string());
+            self.provider_write_error = Some(tr(self.lang, "memoryNameRequired").to_string());
             return;
         }
         // `providerBaseUrlRequired`: the source dialog refuses this before posting,
         // and the route would answer 400 with the same sentence.
         if protocol == "anthropic_compatible" && base_url.is_empty() {
-            self.provider_write_error = Some("这个协议必须填 Base URL。".to_string());
+            self.provider_write_error = Some(tr(self.lang, "guiBaseUrlRequired").to_string());
             return;
         }
         // `Number(form.rpm_limit) || 0`: anything unparsable is 0, i.e. unlimited.
