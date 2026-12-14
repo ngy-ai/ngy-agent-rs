@@ -41,7 +41,7 @@ impl Shell {
             .border_r_1()
             .border_color(theme.border)
             .overflow_y_scroll()
-            .child(pane_title(theme, "会话", sessions.len()));
+            .child(pane_title(theme, tr(self.lang, "overviewStatSessions"), sessions.len()));
 
         // The scope is a filter, and a filter the user cannot see is a trap: the
         // chip names the folder and clears it on click.
@@ -64,7 +64,7 @@ impl Shell {
                             .text_xs()
                             .text_ellipsis()
                             .pr_4()
-                            .child(format!("工作区：{label}")),
+                            .child(trf(self.lang, "guiWorkspaceLabel", &[&label])),
                     )
                     .child(
                         div()
@@ -82,9 +82,9 @@ impl Shell {
         }
         if sessions.is_empty() {
             let hint = if self.workspace_scope.is_some() {
-                "这个工作区还没有会话"
+                tr(self.lang, "guiWorkspaceNoSessions")
             } else {
-                "还没有会话"
+                tr(self.lang, "guiNoSessions")
             };
             session_column = session_column.child(empty_note(theme, hint));
         }
@@ -107,10 +107,10 @@ impl Shell {
                         div()
                             .text_xs()
                             .text_color(theme.muted_foreground)
-                            .child(format!(
-                                "{} 轮 · {}",
-                                session.task_count,
-                                date_of(&session.updated_at)
+                            .child(trf(
+                                self.lang,
+                                "sessionRounds",
+                                &[&session.task_count.to_string(), &date_of(&session.updated_at)],
                             )),
                     )
                     .click(theme, move |_, _, app| {
@@ -135,9 +135,9 @@ impl Shell {
             .border_color(theme.border)
             .overflow_y_scroll()
             .track_scroll(&self.tasks_scroll)
-            .child(pane_title(theme, "对话", tasks.len()));
+            .child(pane_title(theme, tr(self.lang, "guiConversation"), tasks.len()));
         if tasks.is_empty() {
-            task_column = task_column.child(empty_note(theme, "这个会话还没有对话"));
+            task_column = task_column.child(empty_note(theme, tr(self.lang, "guiSessionNoMessages")));
         }
         for task in &tasks {
             let id = task.task_id.clone();
@@ -167,7 +167,11 @@ impl Shell {
                                 div()
                                     .text_xs()
                                     .text_color(theme.muted_foreground)
-                                    .child(format!("{} 条事件", task.event_count)),
+                                    .child(trf(
+                                        self.lang,
+                                        "guiEventCount",
+                                        &[&task.event_count.to_string()],
+                                    )),
                             ),
                     )
                     .child(
@@ -206,14 +210,19 @@ impl Shell {
         match selected_task {
             None => {
                 event_column =
-                    event_column.child(empty_note(theme, "选择一个对话，查看它的执行日志"));
+                    event_column.child(empty_note(theme, tr(self.lang, "guiPickConversationHint")));
             }
             Some(task) => {
                 event_column = event_column
-                    .child(pane_title(theme, "执行日志", self.events.len()))
+                    .child(pane_title(
+                        theme,
+                        tr(self.lang, "guiExecutionLog"),
+                        self.events.len(),
+                    ))
                     .child(div().pb_2().text_sm().child(shorten(&task.query, 120)));
                 if self.events.is_empty() {
-                    event_column = event_column.child(empty_note(theme, "这一轮没有记录事件"));
+                    event_column =
+                        event_column.child(empty_note(theme, tr(self.lang, "guiRoundNoEvents")));
                 }
                 for event in &self.events {
                     event_column = event_column.child(event_row(theme, event));

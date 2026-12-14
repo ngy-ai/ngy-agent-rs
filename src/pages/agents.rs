@@ -30,7 +30,7 @@ impl Shell {
         if self.writable {
             let target = weak.clone();
             toolbar = toolbar.child(
-                action_button(theme, "新建智能体", false)
+                action_button(theme, tr(self.lang, "agentFormCreate"), false)
                     .id("new-agent")
                     .click(theme, move |_, window, app| {
                         let _ = target.update(app, |this, cx| {
@@ -58,9 +58,9 @@ impl Shell {
         // （`agentListEmpty` / `managerSearchNoMatch`），后者若说成「暂无」，
         // 会让人去查库而问题在搜索框里。
         if total == 0 {
-            rows = rows.child(empty_note(theme, "暂无智能体配置"));
+            rows = rows.child(empty_note(theme, tr(self.lang, "agentListEmpty")));
         } else if matched.is_empty() {
-            rows = rows.child(empty_note(theme, "没有匹配结果"));
+            rows = rows.child(empty_note(theme, tr(self.lang, "managerSearchNoMatch")));
         }
         for agent in &matched {
             let mut name_cell = h_flex().gap_2().items_center().child(
@@ -72,7 +72,11 @@ impl Shell {
                     .child(agent.name.clone()),
             );
             if agent.is_builtin {
-                name_cell = name_cell.child(status_badge(theme, "内置", theme.muted_foreground));
+                name_cell = name_cell.child(status_badge(
+                    theme,
+                    tr(self.lang, "agentBuiltin"),
+                    theme.muted_foreground,
+                ));
             }
 
             let mut row = h_flex()
@@ -98,7 +102,7 @@ impl Shell {
                         .pr_4()
                         .child(match &agent.tool_names {
                             // `NULL` is "every registered tool", not "none".
-                            None => "全部工具".to_string(),
+                            None => tr(self.lang, "agentAllTools").to_string(),
                             Some(names) => join_or_dash(names),
                         }),
                 )
@@ -144,7 +148,7 @@ impl Shell {
                             .border_color(theme.border)
                             .text_xs()
                             .cursor_pointer()
-                            .child("编辑")
+                            .child(tr(self.lang, "scheduleEdit"))
                             .click(theme, move |_, window, app| {
                                 let _ = edit_target.update(app, |this, cx| {
                                     this.open_agent_editor(edit_id.clone(), window, cx);
@@ -168,7 +172,11 @@ impl Shell {
                                 theme.muted_foreground
                             })
                             .cursor_pointer()
-                            .child(if armed { "确认删除" } else { "移除" })
+                            .child(if armed {
+                                tr(self.lang, "guiConfirmDelete")
+                            } else {
+                                tr(self.lang, "permissionRulesRemove")
+                            })
                             .click(theme, move |_, _, app| {
                                 let agent_id = agent_id.clone();
                                 let _ = delete_target.update(app, |this, cx| {
@@ -242,9 +250,10 @@ impl Shell {
         let Some(store) = &self.store else {
             return Ok(());
         };
+        let lang = self.lang;
         self.data.agents = store
             .list_agents()
-            .map_err(|error| format!("读取智能体失败：{error}"))?;
+            .map_err(|error| trf(lang, "guiLoadAgentsFailed", &[&error.to_string()]))?;
         Ok(())
     }
 }

@@ -21,7 +21,7 @@ impl Shell {
 
         let mut running_rows = v_flex();
         if data.running_runs.is_empty() {
-            running_rows = running_rows.child(empty_note(theme, "当前没有运行中的定时任务。"));
+            running_rows = running_rows.child(empty_note(theme, tr(self.lang, "scheduleRunningEmpty")));
         }
         for run in &data.running_runs {
             let session_id = run.session_id.clone();
@@ -79,7 +79,7 @@ impl Shell {
 
         let mut cards = v_flex().gap_2();
         if data.schedules.is_empty() {
-            cards = cards.child(empty_note(theme, "还没有定时任务。"));
+            cards = cards.child(empty_note(theme, tr(self.lang, "schedulesEmpty")));
         }
         for schedule in &data.schedules {
             let schedule_id = schedule.schedule_id.clone();
@@ -129,7 +129,7 @@ impl Shell {
                         .px_4()
                         .pb_3()
                         .child(
-                            action_button(theme, "编辑", false)
+                            action_button(theme, tr(self.lang, "scheduleEdit"), false)
                                 .id(SharedString::from(format!("edit-{edit_id}")))
                                 .click(theme, move |_, _, app| {
                                     let edit_id = edit_id.clone();
@@ -140,7 +140,7 @@ impl Shell {
                                 }),
                         )
                         .child(
-                            action_button(theme, if enabled { "暂停" } else { "启用" }, false)
+                            action_button(theme, if enabled { tr(self.lang, "schedulePause") } else { tr(self.lang, "scheduleResume") }, false)
                                 .id(SharedString::from(format!("toggle-{toggle_id}")))
                                 .click(theme, move |_, _, app| {
                                     let toggle_id = toggle_id.clone();
@@ -151,7 +151,7 @@ impl Shell {
                                 }),
                         )
                         .child(
-                            action_button(theme, if armed { "确认删除" } else { "删除" }, true)
+                            action_button(theme, if armed { tr(self.lang, "guiConfirmDelete") } else { tr(self.lang, "taskDelete") }, true)
                                 .id(SharedString::from(format!("delete-{delete_id}")))
                                 .click(theme, move |_, _, app| {
                                     let delete_id = delete_id.clone();
@@ -169,10 +169,10 @@ impl Shell {
         let mut runs_body = v_flex();
         match self.selected_schedule.as_deref() {
             None => {
-                runs_body = runs_body.child(empty_note(theme, "选择一个定时任务查看它的运行记录。"))
+                runs_body = runs_body.child(empty_note(theme, tr(self.lang, "scheduleRunsSelectHint")))
             }
             Some(_) if self.schedule_runs.is_empty() => {
-                runs_body = runs_body.child(empty_note(theme, "这个任务还没有运行过。"))
+                runs_body = runs_body.child(empty_note(theme, tr(self.lang, "scheduleRunsEmpty")))
             }
             Some(_) => {
                 for run in &self.schedule_runs {
@@ -194,7 +194,7 @@ impl Shell {
                 format!(
                     "{} — {}",
                     if schedule.name.is_empty() {
-                        "未命名任务".to_string()
+                        tr(self.lang, "scheduleUnnamed").to_string()
                     } else {
                         schedule.name.clone()
                     },
@@ -207,8 +207,8 @@ impl Shell {
             .justify_between()
             .child(section_title(
                 theme,
-                "定时任务",
-                "点一行查看它的运行记录；执行由执行器负责，本窗口只写定义，会让启动失败的原因标在卡片上",
+                tr(self.lang, "schedulesTitle"),
+                tr(self.lang, "guiSchedulesListHint"),
             ));
         if self.writable {
             let target = weak.clone();
@@ -249,8 +249,8 @@ impl Shell {
         page = page
             .child(section_title(
                 theme,
-                "运行中的任务",
-                "由定时任务启动、仍在执行的任务（等待确认也算在执行中）",
+                tr(self.lang, "scheduleRunningTitle"),
+                tr(self.lang, "guiScheduleRunningHint"),
             ))
             .child(running_panel)
             .child(header);
@@ -260,8 +260,8 @@ impl Shell {
         page.child(cards)
             .child(section_title(
                 theme,
-                "运行记录",
-                runs_hint.as_deref().unwrap_or("最近 50 次"),
+                tr(self.lang, "scheduleRunsTitle"),
+                runs_hint.as_deref().unwrap_or_else(|| tr(self.lang, "guiLatest50Runs")),
             ))
             .child(runs_table(theme, runs_body, self.lang))
             .into_any_element()
@@ -351,20 +351,23 @@ impl Shell {
     /// `load_overview` would let a failed skills read break a schedule edit, so the
     /// refresh is scoped to what changed.
     pub(crate) fn reload_schedules(&mut self) -> Result<(), String> {
+        // 先取出语言：下面几个 `map_err` 闭包与 `&self.store` 同时活着，
+        // 在闭包里读 `self.lang` 会和写 `self.data` 撞借用。
+        let lang = self.lang;
         let Some(store) = &self.store else {
             return Ok(());
         };
         let schedules = store
             .list_schedules()
-            .map_err(|error| format!("读取定时任务失败：{error}"))?;
+            .map_err(|error| trf(lang, "guiLoadSchedulesFailed", &[&error.to_string()]))?;
         let running_runs = store
             .list_running_schedule_runs()
-            .map_err(|error| format!("读取运行中的定时任务失败：{error}"))?;
+            .map_err(|error| trf(lang, "guiLoadRunningSchedulesFailed", &[&error.to_string()]))?;
         let mut latest_runs = HashMap::new();
         for schedule in &schedules {
             if let Some(run) = store
                 .list_schedule_runs(&schedule.schedule_id, 1)
-                .map_err(|error| format!("读取定时任务运行记录失败：{error}"))?
+                .map_err(|error| trf(lang, "guiLoadScheduleRunsFailed", &[&error.to_string()]))?
                 .into_iter()
                 .next()
             {
@@ -391,7 +394,7 @@ impl Shell {
             Some(schedule_id) => {
                 self.schedule_runs = store
                     .list_schedule_runs(&schedule_id, 50)
-                    .map_err(|error| format!("读取定时任务运行记录失败：{error}"))?;
+                    .map_err(|error| trf(lang, "guiLoadScheduleRunsFailed", &[&error.to_string()]))?;
             }
         }
         Ok(())

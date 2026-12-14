@@ -16,15 +16,16 @@ impl Shell {
         let mut toolbar = h_flex().items_center().gap_3();
         if self.writable {
             let target = weak.clone();
-            toolbar = toolbar.child(action_button(theme, "新建服务", false).id("new-mcp").click(
-                theme,
-                move |_, window, app| {
-                    let _ = target.update(app, |this, cx| {
-                        this.open_mcp_create(window, cx);
-                        cx.notify();
-                    });
-                },
-            ));
+            toolbar = toolbar.child(
+                action_button(theme, tr(self.lang, "mcpFormCreate"), false)
+                    .id("new-mcp")
+                    .click(theme, move |_, window, app| {
+                        let _ = target.update(app, |this, cx| {
+                            this.open_mcp_create(window, cx);
+                            cx.notify();
+                        });
+                    }),
+            );
         }
         if let Some(error) = &self.mcp_write_error {
             toolbar = toolbar.child(div().text_xs().text_color(theme.red).child(error.clone()));
@@ -38,9 +39,9 @@ impl Shell {
             .filter(|server| mcp_matches(&query, server))
             .collect();
         if data.mcp_servers.is_empty() {
-            rows = rows.child(empty_note(theme, "暂无 MCP 配置"));
+            rows = rows.child(empty_note(theme, tr(self.lang, "mcpListEmpty")));
         } else if visible.is_empty() {
-            rows = rows.child(empty_note(theme, "没有匹配结果"));
+            rows = rows.child(empty_note(theme, tr(self.lang, "managerSearchNoMatch")));
         }
         for server in &visible {
             let mut row = h_flex()
@@ -152,19 +153,19 @@ impl Shell {
         let submit_target = weak.clone();
         let cancel_target = weak.clone();
         let title = match &self.mcp_editing {
-            None => "新建 MCP 服务".to_string(),
+            None => tr(self.lang, "mcpFormCreate").to_string(),
             Some(mcp_id) => self
                 .data
                 .mcp_servers
                 .iter()
                 .find(|server| &server.mcp_id == mcp_id)
-                .map(|server| format!("编辑：{}", server.name))
-                .unwrap_or_else(|| "编辑 MCP 服务".to_string()),
+                .map(|server| trf(self.lang, "guiEditingName", &[&server.name]))
+                .unwrap_or_else(|| tr(self.lang, "mcpFormEdit").to_string()),
         };
         let submit_label = if self.mcp_editing.is_some() {
-            "保存"
+            tr(self.lang, "mcpFormSave")
         } else {
-            "创建"
+            tr(self.lang, "guiCreate")
         };
         let caption = |text: &'static str| {
             div()
@@ -219,7 +220,7 @@ impl Shell {
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption("名称（必填，200 字内）"))
+                    .child(caption(tr(self.lang, "guiMcpNamePlaceholder")))
                     .child(Input::new(&self.llm_form_inputs.mcp_name).cleanable(true)),
             )
             .child(
@@ -231,13 +232,13 @@ impl Shell {
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption("Target（stdio 是命令行，sse / http 是 URL）"))
+                    .child(caption(tr(self.lang, "guiMcpTargetLongPlaceholder")))
                     .child(Input::new(&self.llm_form_inputs.mcp_target).cleanable(true)),
             )
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption("描述（1024 字内，可留空）"))
+                    .child(caption(tr(self.lang, "guiMcpDescriptionLongPlaceholder")))
                     .child(Input::new(&self.llm_form_inputs.mcp_description).cleanable(true)),
             )
             .child(
@@ -253,17 +254,18 @@ impl Shell {
                                 });
                             }),
                     )
-                    .child(action_button(theme, "取消", false).id("cancel-mcp").click(
-                        theme,
-                        move |_, _, app| {
-                            let _ = cancel_target.update(app, |this, cx| {
-                                this.mcp_form_open = false;
-                                this.mcp_editing = None;
-                                this.mcp_write_error = None;
-                                cx.notify();
-                            });
-                        },
-                    )),
+                    .child(
+                        action_button(theme, tr(self.lang, "modelFormCancel"), false)
+                            .id("cancel-mcp")
+                            .click(theme, move |_, _, app| {
+                                let _ = cancel_target.update(app, |this, cx| {
+                                    this.mcp_form_open = false;
+                                    this.mcp_editing = None;
+                                    this.mcp_write_error = None;
+                                    cx.notify();
+                                });
+                            }),
+                    ),
             )
             .into_any_element()
     }
@@ -272,9 +274,10 @@ impl Shell {
         let Some(store) = &self.store else {
             return Ok(());
         };
+        let lang = self.lang;
         self.data.mcp_servers = store
             .list_mcp_servers()
-            .map_err(|error| format!("读取 MCP 服务失败：{error}"))?;
+            .map_err(|error| trf(lang, "guiLoadMcpFailed", &[&error.to_string()]))?;
         Ok(())
     }
 
@@ -330,7 +333,7 @@ impl Shell {
     pub(crate) fn submit_mcp(&mut self, cx: &mut Context<Self>) {
         self.mcp_write_error = None;
         if !self.writable {
-            self.mcp_write_error = Some("只读模式，无法写入。".to_string());
+            self.mcp_write_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
             return;
         }
         // `McpServerManager.jsx` refuses a blank name before posting; the create
@@ -344,7 +347,7 @@ impl Shell {
             .trim()
             .to_string();
         if name.is_empty() {
-            self.mcp_write_error = Some("名称不能为空。".to_string());
+            self.mcp_write_error = Some(tr(self.lang, "memoryNameRequired").to_string());
             return;
         }
         let description = self
