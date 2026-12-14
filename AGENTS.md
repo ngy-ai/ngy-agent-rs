@@ -67,8 +67,8 @@ junction，两边看到的是同一批文件（ADR-002）。
 
 ### 写操作
 
-- 默认只读。`--write` 或 `NGY_ALLOW_WRITE=1` 才可写，写前 `VACUUM INTO` 备份到 `<db>/backups/`，
-  备份失败退回只读（ADR-028）。
+- 窗口只有写模式（ADR-069）：启动即读写打开，每次启动先 `VACUUM INTO` 备份到 `<db>/backups/`；
+  备份失败只是调度页顶一行红字，不拦写、也不再有只读态可以退。
 - 只在**副本**上验证：复制库到临时目录、`NGY_DB` 指过去。生成器/探针前后对真实库做只读行数
   比对，不等就退出——ADR-045 真的误写过一次真实库。
 - 端到端探针是一次性的：跑完删掉，不提交；结论写进 ADR。
@@ -133,8 +133,7 @@ python tools/shot.py "ngy agent" shots/x.png --probe X,Y --pixel X,Y
 - 跑 `cargo build` / `cargo test` 前先关掉正在运行的窗口，否则目标 exe 被占用、链接失败。
 - 界面验收 = 实拍，不是读源码：`--resize` 看窄窗（最小 1009×600）、`--probe` 验悬停是真的、
   `--pixel` 取色算对比度、`--from-shot` 啃从缩放截图读来的坐标。
-- 环境变量可把一次走查钉死：`NGY_DB`（库路径）、`NGY_UI`（外观文件）、`NGY_LANG`（语言）、
-  `NGY_ALLOW_WRITE=1`（写模式）。
+- 环境变量可把一次走查钉死：`NGY_DB`（库路径）、`NGY_UI`（外观文件）、`NGY_LANG`（语言）。
 
 ## 环境说明
 

@@ -182,10 +182,6 @@ impl Shell {
     /// would then block every call of that tool.
     pub(crate) fn submit_deny_rule(&mut self, cx: &mut Context<Self>) {
         self.deny_write_error = None;
-        if !self.writable {
-            self.deny_write_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
-            return;
-        }
         let tool = self.deny_tool_input.read(cx).value().to_string();
         if tool.trim().is_empty() {
             self.deny_write_error = Some(tr(self.lang, "guiToolNameRequired").to_string());
@@ -242,10 +238,6 @@ impl Shell {
     /// so it is the armed state.
     pub(crate) fn click_remove_deny_rule(&mut self, id: String) {
         self.deny_write_error = None;
-        if !self.writable {
-            self.deny_write_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
-            return;
-        }
         if self.confirm_deny_delete.as_deref() != Some(id.as_str()) {
             self.confirm_deny_delete = Some(id);
             return;

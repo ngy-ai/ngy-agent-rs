@@ -14,19 +14,17 @@ impl Shell {
         let data = &self.data;
 
         let mut toolbar = h_flex().items_center().gap_3();
-        if self.writable {
-            let target = weak.clone();
-            toolbar = toolbar.child(
-                action_button(theme, tr(self.lang, "mcpFormCreate"), false)
-                    .id("new-mcp")
-                    .click(theme, move |_, window, app| {
-                        let _ = target.update(app, |this, cx| {
-                            this.open_mcp_create(window, cx);
-                            cx.notify();
-                        });
-                    }),
-            );
-        }
+        let target = weak.clone();
+        toolbar = toolbar.child(
+            action_button(theme, tr(self.lang, "mcpFormCreate"), false)
+                .id("new-mcp")
+                .click(theme, move |_, window, app| {
+                    let _ = target.update(app, |this, cx| {
+                        this.open_mcp_create(window, cx);
+                        cx.notify();
+                    });
+                }),
+        );
         if let Some(error) = &self.mcp_write_error {
             toolbar = toolbar.child(div().text_xs().text_color(theme.red).child(error.clone()));
         }
@@ -92,36 +90,33 @@ impl Shell {
                         .child(dash_if_empty(&server.description)),
                 );
 
-            if self.writable {
-                let mcp_id = server.mcp_id.clone();
-                let edit_id = server.mcp_id.clone();
-                let delete_id = server.mcp_id.clone();
-                let edit_target = weak.clone();
-                let delete_target = weak.clone();
-                let armed = self.confirm_mcp_delete.as_deref() == Some(mcp_id.as_str());
-                row = row.child(row_actions(
-                    theme,
-                    self.lang,
-                    "mcp",
-                    &mcp_id,
-                    armed,
-                    true,
-                    MCP_ACTIONS_WIDTH,
-                    move |window, app| {
-                        let _ = edit_target.update(app, |this, cx| {
-                            this.open_mcp_editor(edit_id.clone(), window, cx);
-                            cx.notify();
-                        });
-                    },
-                    move |_, app| {
-                        let mcp_id = delete_id.clone();
-                        let _ = delete_target.update(app, |this, cx| {
-                            this.click_delete_mcp(mcp_id);
-                            cx.notify();
-                        });
-                    },
-                ));
-            }
+            let mcp_id = server.mcp_id.clone();
+            let edit_id = server.mcp_id.clone();
+            let delete_id = server.mcp_id.clone();
+            let edit_target = weak.clone();
+            let delete_target = weak.clone();
+            let armed = self.confirm_mcp_delete.as_deref() == Some(mcp_id.as_str());
+            row = row.child(row_actions(
+                theme,
+                self.lang,
+                "mcp",
+                &mcp_id,
+                armed,
+                MCP_ACTIONS_WIDTH,
+                move |window, app| {
+                    let _ = edit_target.update(app, |this, cx| {
+                        this.open_mcp_editor(edit_id.clone(), window, cx);
+                        cx.notify();
+                    });
+                },
+                move |_, app| {
+                    let mcp_id = delete_id.clone();
+                    let _ = delete_target.update(app, |this, cx| {
+                        this.click_delete_mcp(mcp_id);
+                        cx.notify();
+                    });
+                },
+            ));
             rows = rows.child(row);
         }
 
@@ -144,7 +139,7 @@ impl Shell {
         }
         page.child(
             table_frame(theme)
-                .child(mcp_header(theme, self.writable, self.lang))
+                .child(mcp_header(theme, self.lang))
                 .child(rows),
         )
         .into_any_element()
@@ -333,10 +328,6 @@ impl Shell {
 
     pub(crate) fn submit_mcp(&mut self, cx: &mut Context<Self>) {
         self.mcp_write_error = None;
-        if !self.writable {
-            self.mcp_write_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
-            return;
-        }
         // `McpServerManager.jsx` refuses a blank name before posting; the create
         // route has `min_length=1` too (the update route does not, but the form is
         // the same one, so an edit cannot clear it either).

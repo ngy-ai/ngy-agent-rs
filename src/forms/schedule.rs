@@ -341,10 +341,6 @@ impl Shell {
     /// more useful than an empty form, and the closed panel is the signal that it stored.
     pub(crate) fn submit_schedule(&mut self, cx: &mut Context<Self>) {
         self.schedule_write_error = None;
-        if !self.writable {
-            self.schedule_write_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
-            return;
-        }
         let text = |input: &Entity<InputState>| input.read(cx).value().to_string();
         let prompt = self.schedule_prompt_input.read(cx).value().to_string();
         let cron = text(&self.schedule_cron_input);

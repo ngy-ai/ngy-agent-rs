@@ -112,64 +112,60 @@ impl Shell {
                     cx.notify();
                 });
             });
-            // The action row exists only in write mode: a read-only window that
-            // paints disabled buttons is advertising something it cannot do.
-            if self.writable {
-                let toggle_id = schedule.schedule_id.clone();
-                let toggle_target = weak.clone();
-                let enabled = schedule.enabled;
-                let delete_id = schedule.schedule_id.clone();
-                let delete_target = weak.clone();
-                let edit_id = schedule.schedule_id.clone();
-                let edit_target = weak.clone();
-                let armed = self.confirm_delete.as_deref() == Some(schedule.schedule_id.as_str());
-                card = card.child(
-                    h_flex()
-                        .gap_2()
-                        .px_4()
-                        .pb_3()
-                        .child(
-                            action_button(theme, tr(self.lang, "scheduleEdit"), false)
-                                .id(SharedString::from(format!("edit-{edit_id}")))
-                                // `update_in` looks like the right call here (it hands
-                                // the entity a `Window`), but it resolves the window
-                                // through `App::window_handle()` and comes back `Err`
-                                // inside a click listener — and `let _ =` hides that, so
-                                // the button silently did nothing (2026-12-14, found by
-                                // clicking it in a Russian write-mode walkthrough). The
-                                // listener already carries the window: use it.
-                                .click(theme, move |_, window, app| {
-                                    let edit_id = edit_id.clone();
-                                    let _ = edit_target.update(app, |this, cx| {
-                                        this.open_schedule_editor(edit_id, window, cx);
-                                        cx.notify();
-                                    });
-                                }),
-                        )
-                        .child(
-                            action_button(theme, if enabled { tr(self.lang, "schedulePause") } else { tr(self.lang, "scheduleResume") }, false)
-                                .id(SharedString::from(format!("toggle-{toggle_id}")))
-                                .click(theme, move |_, _, app| {
-                                    let toggle_id = toggle_id.clone();
-                                    let _ = toggle_target.update(app, |this, cx| {
-                                        this.set_schedule_enabled(toggle_id, !enabled);
-                                        cx.notify();
-                                    });
-                                }),
-                        )
-                        .child(
-                            action_button(theme, if armed { tr(self.lang, "guiConfirmDelete") } else { tr(self.lang, "taskDelete") }, true)
-                                .id(SharedString::from(format!("delete-{delete_id}")))
-                                .click(theme, move |_, _, app| {
-                                    let delete_id = delete_id.clone();
-                                    let _ = delete_target.update(app, |this, cx| {
-                                        this.click_delete_schedule(delete_id);
-                                        cx.notify();
-                                    });
-                                }),
-                        ),
-                );
-            }
+            let toggle_id = schedule.schedule_id.clone();
+            let toggle_target = weak.clone();
+            let enabled = schedule.enabled;
+            let delete_id = schedule.schedule_id.clone();
+            let delete_target = weak.clone();
+            let edit_id = schedule.schedule_id.clone();
+            let edit_target = weak.clone();
+            let armed = self.confirm_delete.as_deref() == Some(schedule.schedule_id.as_str());
+            card = card.child(
+                h_flex()
+                    .gap_2()
+                    .px_4()
+                    .pb_3()
+                    .child(
+                        action_button(theme, tr(self.lang, "scheduleEdit"), false)
+                            .id(SharedString::from(format!("edit-{edit_id}")))
+                            // `update_in` looks like the right call here (it hands
+                            // the entity a `Window`), but it resolves the window
+                            // through `App::window_handle()` and comes back `Err`
+                            // inside a click listener — and `let _ =` hides that, so
+                            // the button silently did nothing (2026-12-14, found by
+                            // clicking it in a Russian walkthrough). The listener
+                            // already carries the window: use it.
+                            .click(theme, move |_, window, app| {
+                                let edit_id = edit_id.clone();
+                                let _ = edit_target.update(app, |this, cx| {
+                                    this.open_schedule_editor(edit_id, window, cx);
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        action_button(theme, if enabled { tr(self.lang, "schedulePause") } else { tr(self.lang, "scheduleResume") }, false)
+                            .id(SharedString::from(format!("toggle-{toggle_id}")))
+                            .click(theme, move |_, _, app| {
+                                let toggle_id = toggle_id.clone();
+                                let _ = toggle_target.update(app, |this, cx| {
+                                    this.set_schedule_enabled(toggle_id, !enabled);
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        action_button(theme, if armed { tr(self.lang, "guiConfirmDelete") } else { tr(self.lang, "taskDelete") }, true)
+                            .id(SharedString::from(format!("delete-{delete_id}")))
+                            .click(theme, move |_, _, app| {
+                                let delete_id = delete_id.clone();
+                                let _ = delete_target.update(app, |this, cx| {
+                                    this.click_delete_schedule(delete_id);
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            );
             cards = cards.child(card);
         }
 
@@ -218,39 +214,40 @@ impl Shell {
                 tr(self.lang, "schedulesTitle"),
                 tr(self.lang, "guiSchedulesListHint"),
             ));
-        if self.writable {
-            let target = weak.clone();
-            header = header.child(
-                action_button(theme, self.schedule_button_label(), false)
-                    .id("new-schedule")
-                    .click(theme, move |_, window, app| {
-                        let _ = target.update(app, |this, cx| {
-                            if this.schedule_form_open {
-                                this.schedule_form_open = false;
-                                this.schedule_editing = None;
-                                this.schedule_write_error = None;
-                            } else {
-                                this.reset_schedule_form(window, cx);
-                            }
-                            cx.notify();
-                        });
-                    }),
-            );
-        }
+        let target = weak.clone();
+        header = header.child(
+            action_button(theme, self.schedule_button_label(), false)
+                .id("new-schedule")
+                .click(theme, move |_, window, app| {
+                    let _ = target.update(app, |this, cx| {
+                        if this.schedule_form_open {
+                            this.schedule_form_open = false;
+                            this.schedule_editing = None;
+                            this.schedule_write_error = None;
+                        } else {
+                            this.reset_schedule_form(window, cx);
+                        }
+                        cx.notify();
+                    });
+                }),
+        );
 
         let mut page = v_flex()
             .id("schedules-scroll")
             .flex_1()
             .gap_4()
             .overflow_y_scroll()
-            .track_scroll(&self.schedules_scroll)
-            .child(write_bar(
+            .track_scroll(&self.schedules_scroll);
+        // 有备份或者备份失败时才画这行：写模式是唯一模式之后，「我能写」不再值得
+        // 单独说一句，值得说的是「写之前留了副本」（ADR-069）。
+        if self.backup_path.is_some() || self.write_error.is_some() {
+            page = page.child(write_bar(
                 theme,
-                self.writable,
                 self.backup_path.as_deref(),
                 self.write_error.as_deref(),
                 self.lang,
             ));
+        }
         if let Some(error) = &self.schedule_write_error {
             page = page.child(div().text_xs().text_color(theme.red).child(error.clone()));
         }

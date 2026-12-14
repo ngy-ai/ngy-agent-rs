@@ -27,19 +27,17 @@ impl Shell {
         let data = &self.data;
 
         let mut toolbar = h_flex().items_center().gap_3();
-        if self.writable {
-            let target = weak.clone();
-            toolbar = toolbar.child(
-                action_button(theme, tr(self.lang, "agentFormCreate"), false)
-                    .id("new-agent")
-                    .click(theme, move |_, window, app| {
-                        let _ = target.update(app, |this, cx| {
-                            this.open_agent_create(window, cx);
-                            cx.notify();
-                        });
-                    }),
-            );
-        }
+        let target = weak.clone();
+        toolbar = toolbar.child(
+            action_button(theme, tr(self.lang, "agentFormCreate"), false)
+                .id("new-agent")
+                .click(theme, move |_, window, app| {
+                    let _ = target.update(app, |this, cx| {
+                        this.open_agent_create(window, cx);
+                        cx.notify();
+                    });
+                }),
+        );
         if let Some(error) = &self.agent_write_error {
             toolbar = toolbar.child(div().text_xs().text_color(theme.red).child(error.clone()));
         }
@@ -126,68 +124,66 @@ impl Shell {
                         .child(count_or_dash(agent.mcp_servers.len())),
                 );
 
-            if self.writable {
-                let agent_id = agent.agent_id.clone();
-                let edit_id = agent.agent_id.clone();
-                let edit_target = weak.clone();
-                let delete_target = weak.clone();
-                let armed = self.confirm_agent_delete.as_deref() == Some(agent_id.as_str());
-                let mut actions = h_flex()
-                    .w(px(AGENT_ACTIONS_WIDTH))
-                    .flex_shrink_0()
-                    .gap_2()
-                    .items_center()
-                    .justify_end()
-                    .child(
-                        div()
-                            .id(SharedString::from(format!("edit-agent-{edit_id}")))
-                            .px_2()
-                            .py_1()
-                            .rounded_md()
-                            .border_1()
-                            .border_color(theme.border)
-                            .text_xs()
-                            .cursor_pointer()
-                            .child(tr(self.lang, "scheduleEdit"))
-                            .click(theme, move |_, window, app| {
-                                let _ = edit_target.update(app, |this, cx| {
-                                    this.open_agent_editor(edit_id.clone(), window, cx);
-                                    cx.notify();
-                                });
-                            }),
-                    );
-                if !agent.is_builtin {
-                    actions = actions.child(
-                        div()
-                            .id(SharedString::from(format!("delete-agent-{agent_id}")))
-                            .px_2()
-                            .py_1()
-                            .rounded_md()
-                            .border_1()
-                            .border_color(if armed { theme.danger } else { theme.border })
-                            .text_xs()
-                            .text_color(if armed {
-                                theme.red
-                            } else {
-                                theme.muted_foreground
-                            })
-                            .cursor_pointer()
-                            .child(if armed {
-                                tr(self.lang, "guiConfirmDelete")
-                            } else {
-                                tr(self.lang, "permissionRulesRemove")
-                            })
-                            .click(theme, move |_, _, app| {
-                                let agent_id = agent_id.clone();
-                                let _ = delete_target.update(app, |this, cx| {
-                                    this.click_delete_agent(agent_id);
-                                    cx.notify();
-                                });
-                            }),
-                    );
-                }
-                row = row.child(actions);
+            let agent_id = agent.agent_id.clone();
+            let edit_id = agent.agent_id.clone();
+            let edit_target = weak.clone();
+            let delete_target = weak.clone();
+            let armed = self.confirm_agent_delete.as_deref() == Some(agent_id.as_str());
+            let mut actions = h_flex()
+                .w(px(AGENT_ACTIONS_WIDTH))
+                .flex_shrink_0()
+                .gap_2()
+                .items_center()
+                .justify_end()
+                .child(
+                    div()
+                        .id(SharedString::from(format!("edit-agent-{edit_id}")))
+                        .px_2()
+                        .py_1()
+                        .rounded_md()
+                        .border_1()
+                        .border_color(theme.border)
+                        .text_xs()
+                        .cursor_pointer()
+                        .child(tr(self.lang, "scheduleEdit"))
+                        .click(theme, move |_, window, app| {
+                            let _ = edit_target.update(app, |this, cx| {
+                                this.open_agent_editor(edit_id.clone(), window, cx);
+                                cx.notify();
+                            });
+                        }),
+                );
+            if !agent.is_builtin {
+                actions = actions.child(
+                    div()
+                        .id(SharedString::from(format!("delete-agent-{agent_id}")))
+                        .px_2()
+                        .py_1()
+                        .rounded_md()
+                        .border_1()
+                        .border_color(if armed { theme.danger } else { theme.border })
+                        .text_xs()
+                        .text_color(if armed {
+                            theme.red
+                        } else {
+                            theme.muted_foreground
+                        })
+                        .cursor_pointer()
+                        .child(if armed {
+                            tr(self.lang, "guiConfirmDelete")
+                        } else {
+                            tr(self.lang, "permissionRulesRemove")
+                        })
+                        .click(theme, move |_, _, app| {
+                            let agent_id = agent_id.clone();
+                            let _ = delete_target.update(app, |this, cx| {
+                                this.click_delete_agent(agent_id);
+                                cx.notify();
+                            });
+                        }),
+                );
             }
+            row = row.child(actions);
             rows = rows.child(row);
         }
 
@@ -210,7 +206,7 @@ impl Shell {
         }
         page.child(
             table_frame(theme)
-                .child(agent_header(theme, self.writable, self.lang))
+                .child(agent_header(theme, self.lang))
                 .child(rows),
         )
         .into_any_element()

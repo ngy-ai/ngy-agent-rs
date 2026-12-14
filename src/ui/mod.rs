@@ -318,29 +318,21 @@ pub(crate) fn action_button(theme: &Theme, label: &str, danger: bool) -> Div {
         .child(label.to_string())
 }
 
-/// The one line that says whether this window may change anything.
+/// The one line that says what the launch-time backup did.
 ///
-/// Read-only is the normal state, so it gets the quiet colour; write mode names its
-/// backup, because "I can write" is only reassuring if the copy exists and the user
-/// knows where it is.
+/// Success names the copy so it can be found later; failure is red, because a
+/// safety net that did not deploy must not look like one that did (ADR-069).
 pub(crate) fn write_bar(
     theme: &Theme,
-    writable: bool,
     backup: Option<&str>,
     error: Option<&str>,
     lang: Lang,
 ) -> impl IntoElement {
-    let (text, color) = match (error, writable) {
+    let (text, color) = match (error, backup) {
         (Some(error), _) => (error.to_string(), theme.red),
-        (None, true) => (
-            match backup {
-                Some(path) => trf(lang, "guiWriteModeBackup", &[path]),
-                None => tr(lang, "guiWriteMode").to_string(),
-            },
-            theme.success,
-        ),
-        (None, false) => (
-            tr(lang, "guiReadOnlyBar").to_string(),
+        (None, Some(path)) => (trf(lang, "guiWriteModeBackup", &[path]), theme.success),
+        (None, None) => (
+            tr(lang, "guiWriteMode").to_string(),
             theme.muted_foreground,
         ),
     };

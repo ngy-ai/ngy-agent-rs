@@ -2,8 +2,8 @@
 //! database handle, and the one-line JSON file they are kept in.
 //!
 //! `%APPDATA%\ngy-rust-agent\ui.json` belongs to this window, not to the
-//! Python store (ADR-054). The rest is the read-only opening of that store:
-//! `--write` decides whether the connection may change anything (ADR-028).
+//! Python store (ADR-054). The rest is the opening of that store: it is always
+//! opened read-write, after a backup (ADR-069).
 
 use crate::*;
 
@@ -147,9 +147,9 @@ pub(crate) fn database_path() -> PathBuf {
 
 /// 窗口自己的偏好存在这里，而不是数据库里。
 ///
-/// 数据库是 Python 端写的真身：桌面壳默认只读打开（ADR-028 的 `--write` 只管源数据），
-/// 也没有权利往里塞自己的行。`%APPDATA%` 是「这一份用户」的地方，换个 Windows 账户就
-/// 该有自己的一套外观。`NGY_UI` 覆盖路径，与 `NGY_DB` 同一个形状。
+/// 数据库是 Python 端写的真身，里面只该有它的行；窗口的两档偏好不属于那里。
+/// `%APPDATA%` 是「这一份用户」的地方，换个 Windows 账户就该有自己的一套外观。
+/// `NGY_UI` 覆盖路径，与 `NGY_DB` 同一个形状。
 pub(crate) const UI_STATE_FILE: &str = "ui.json";
 
 pub(crate) fn ui_state_path() -> Option<PathBuf> {
@@ -180,58 +180,38 @@ pub(crate) fn save_ui_prefs(prefs: UiPrefs) {
     let _ = std::fs::write(&path, ui_prefs_state(prefs));
 }
 
-/// Whether the window was asked to write.
-///
-/// A flag rather than a preference because the source of truth is the database the
-/// Python server still owns: read-only has to be the default, and turning it on
-/// has to be a deliberate act at launch.
-pub(crate) fn write_requested() -> bool {
-    if std::env::args()
-        .skip(1)
-        .any(|argument| argument == "--write")
-    {
-        return true;
-    }
-    matches!(
-        std::env::var("NGY_ALLOW_WRITE").as_deref(),
-        Ok("1") | Ok("true") | Ok("TRUE")
-    )
+/// The store the window works on, plus what the launch-time backup did.
+pub(crate) struct OpenedStore {
+    pub(crate) store: dao_rs::Store,
+    /// Where the copy went, when it was taken.
+    pub(crate) backup: Option<String>,
+    /// Why it was not taken. Writing does not depend on this answer (ADR-069).
+    pub(crate) backup_error: Option<String>,
 }
 
-/// Open the database the way the window was asked to.
+/// Open the database read-write, taking a copy first.
 ///
-/// Read-write only after a backup succeeds. A failed backup is not a reason to
-/// exit: it is a reason to stay read-only, because writing without one is exactly
-/// what the check exists to prevent.
-pub(crate) fn open_store(
-    path: &Path,
-    lang: Lang,
-) -> Result<(dao_rs::Store, bool, Option<String>, Option<String>), String> {
-    let open_read_only = || {
-        dao_rs::Store::open_read_only(path)
-            .map_err(|error| trf(
-                lang,
-                "guiDbOpenFailed",
-                &[&path.display().to_string(), &error.to_string()],
-            ))
-    };
-    if !write_requested() {
-        return Ok((open_read_only()?, false, None, None));
-    }
-    let store = dao_rs::Store::open(path)
-        .map_err(|error| trf(
-            lang,
-            "guiDbOpenWritableFailed",
-            &[&path.display().to_string(), &error.to_string()],
-        ))?;
+/// There is no read-only mode: the window exists to edit this store, and a viewer
+/// that silently refused every save read as broken (ADR-069). The backup is still
+/// taken on every launch; when it fails the window opens anyway and says so — the
+/// alternative, falling back to read-only, was the very mode being removed.
+pub(crate) fn open_store(path: &Path, lang: Lang) -> Result<OpenedStore, String> {
+    let store = dao_rs::Store::open(path).map_err(|error| trf(
+        lang,
+        "guiDbOpenWritableFailed",
+        &[&path.display().to_string(), &error.to_string()],
+    ))?;
     match backup_database(&store, path, lang) {
-        Ok(target) => Ok((store, true, Some(target.display().to_string()), None)),
-        Err(error) => Ok((
-            open_read_only()?,
-            false,
-            None,
-            Some(trf(lang, "guiDbBackupFailed", &[&error.to_string()])),
-        )),
+        Ok(target) => Ok(OpenedStore {
+            store,
+            backup: Some(target.display().to_string()),
+            backup_error: None,
+        }),
+        Err(error) => Ok(OpenedStore {
+            store,
+            backup: None,
+            backup_error: Some(trf(lang, "guiDbBackupFailed", &[&error.to_string()])),
+        }),
     }
 }
 

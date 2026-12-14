@@ -164,8 +164,8 @@ pub(crate) struct Shell {
     /// `App.jsx` does the same with `workspaceScopeId`).
     pub(crate) workspace_scope: Option<String>,
     /// The memory page's open note. The list shows the one-line index; the body is
-    /// the note, so a read-only viewer has to be able to show it — expanding is the
-    /// read-only equivalent of the source's edit dialog.
+    /// the note, so expanding is how the page shows what the source's edit dialog
+    /// showed.
     pub(crate) open_memory: Option<String>,
     pub(crate) memories_scroll: ScrollHandle,
     /// The memory search box. A state entity rather than a string, because the input
@@ -254,15 +254,12 @@ pub(crate) struct Shell {
     /// the moment the window resized.
     pub(crate) tools_tab: ToolsTab,
     pub(crate) tools_scroll: ScrollHandle,
-    /// Whether the database is open read-write. Off unless `--write` (or
-    /// `NGY_ALLOW_WRITE=1`) asked for it: a half-ported window must not be the thing
-    /// that first writes the file the Python server still owns. The open path backs
-    /// the file up before handing back a writable handle.
-    pub(crate) writable: bool,
-    /// Where that backup went, shown beside the mode so it can be found later.
+    /// Where the launch-time backup went, shown on the schedules page so it can be
+    /// found later. Writing is not conditional on it (ADR-069).
     pub(crate) backup_path: Option<String>,
-    /// Why write mode was refused (backup failed). The window stays open, read-only,
-    /// instead of exiting — losing the viewer over a full disk would be worse.
+    /// Why the backup failed. The window still opens read-write — there is no
+    /// read-only mode to fall back to — but it says so in red instead of staying
+    /// silent about a safety net that did not deploy.
     pub(crate) write_error: Option<String>,
     /// The schedule form: whether it is open, which row it edits (`None` = new), its
     /// four fields, and the last rejection. The fields live on the shell for the same

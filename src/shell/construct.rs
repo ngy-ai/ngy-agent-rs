@@ -1,5 +1,4 @@
-//! How the window starts: the normal path, the read-only fallback, and the two
-//! ways it opens without data.
+//! How the window starts: the normal path, and the two ways it opens without data.
 //!
 //! `empty` and `failed` are not error screens — the window opens and says what
 //! is missing, because a database that is absent is a state the source also
@@ -12,7 +11,11 @@ impl Shell {
         // 语言要先读出来：下面一整排输入框的占位符都要它（ADR-064）。
         let prefs = UiPrefs::load();
         let path = database_path();
-        let (store, writable, backup_path, write_error) = match open_store(&path, prefs.lang) {
+        let OpenedStore {
+            store,
+            backup: backup_path,
+            backup_error,
+        } = match open_store(&path, prefs.lang) {
             Ok(opened) => opened,
             Err(error) => return Self::failed(window, cx, error),
         };
@@ -243,9 +246,8 @@ impl Shell {
             config_scroll: ScrollHandle::default(),
             tools_tab: ToolsTab::default(),
             tools_scroll: ScrollHandle::default(),
-            writable,
             backup_path,
-            write_error,
+            write_error: backup_error,
             schedule_form_open: false,
             schedule_editing: None,
             schedule_name_input,
@@ -493,7 +495,6 @@ impl Shell {
             config_scroll: ScrollHandle::default(),
             tools_tab: ToolsTab::default(),
             tools_scroll: ScrollHandle::default(),
-            writable: false,
             backup_path: None,
             write_error: None,
             schedule_form_open: false,

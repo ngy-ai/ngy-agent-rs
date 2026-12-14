@@ -78,20 +78,14 @@ impl Shell {
         let data = &self.data;
         let weak: WeakEntity<Self> = cx.weak_entity();
 
-        // Write mode shows the **draft**, not the stored list. The page is a form there,
-        // and a form showing a different list from the one a save would store is the
-        // one thing worse than no form at all.
-        let shown: Vec<(String, bool)> = if self.writable {
-            self.skill_roots_draft
-                .iter()
-                .map(|root| (root.path.clone(), root.is_default))
-                .collect()
-        } else {
-            data.skill_roots
-                .iter()
-                .map(|root| (root.path.clone(), root.is_default))
-                .collect()
-        };
+        // The page is a form, so it shows the **draft**, not the stored list: a form
+        // showing a different list from the one a save would store is the one thing
+        // worse than no form at all (ADR-069).
+        let shown: Vec<(String, bool)> = self
+            .skill_roots_draft
+            .iter()
+            .map(|root| (root.path.clone(), root.is_default))
+            .collect();
         let shown_default = shown
             .iter()
             .find(|(_, is_default)| *is_default)
@@ -162,141 +156,132 @@ impl Shell {
                         &[&count.to_string()],
                     )),
             );
-            if self.writable {
-                if !*is_default {
-                    let target = weak.clone();
-                    let chosen = index;
-                    line = line.child(
-                        action_button(theme, tr(self.lang, "skillRootSetDefault"), false)
-                            .id(SharedString::from(format!("skill-default-{index}")))
-                            .click(theme, move |_, _, app| {
-                                let _ = target.update(app, |this, cx| {
-                                    this.set_default_skill_root(chosen);
-                                    cx.notify();
-                                });
-                            }),
-                    );
-                }
+            if !*is_default {
                 let target = weak.clone();
-                let removed = index;
+                let chosen = index;
                 line = line.child(
-                    action_button(theme, tr(self.lang, "skillRootRemove"), true)
-                        .id(SharedString::from(format!("skill-remove-{index}")))
+                    action_button(theme, tr(self.lang, "skillRootSetDefault"), false)
+                        .id(SharedString::from(format!("skill-default-{index}")))
                         .click(theme, move |_, _, app| {
                             let _ = target.update(app, |this, cx| {
-                                this.remove_skill_root(removed);
+                                this.set_default_skill_root(chosen);
                                 cx.notify();
                             });
                         }),
                 );
             }
+            let target = weak.clone();
+            let removed = index;
+            line = line.child(
+                action_button(theme, tr(self.lang, "skillRootRemove"), true)
+                    .id(SharedString::from(format!("skill-remove-{index}")))
+                    .click(theme, move |_, _, app| {
+                        let _ = target.update(app, |this, cx| {
+                            this.remove_skill_root(removed);
+                            cx.notify();
+                        });
+                    }),
+            );
             roots_panel = roots_panel.child(line);
         }
 
-        if self.writable {
-            // One box, one button: adding a root is the only edit that needs typing, so
-            // it gets the row, and "add" only stages the entry — the save below writes.
-            let add_target = weak.clone();
-            roots_panel = roots_panel.child(
-                h_flex()
-                    .gap_2()
-                    .items_center()
-                    .child(
-                        div()
-                            .flex_1()
-                            .child(Input::new(&self.skill_root_input).cleanable(true)),
-                    )
-                    .child(action_button(theme, tr(self.lang, "skillRootAdd"), false).id("skill-add").click(
-                        theme,
-                        move |_, window, app| {
-                            let _ = add_target.update(app, |this, cx| {
-                                this.add_skill_root(window, cx);
+        // One box, one button: adding a root is the only edit that needs typing, so
+        // it gets the row, and "add" only stages the entry — the save below writes.
+        let add_target = weak.clone();
+        roots_panel = roots_panel.child(
+            h_flex()
+                .gap_2()
+                .items_center()
+                .child(
+                    div()
+                        .flex_1()
+                        .child(Input::new(&self.skill_root_input).cleanable(true)),
+                )
+                .child(action_button(theme, tr(self.lang, "skillRootAdd"), false).id("skill-add").click(
+                    theme,
+                    move |_, window, app| {
+                        let _ = add_target.update(app, |this, cx| {
+                            this.add_skill_root(window, cx);
+                            cx.notify();
+                        });
+                    },
+                )),
+        );
+        let save_target = weak.clone();
+        roots_panel = roots_panel.child(
+            h_flex()
+                .gap_3()
+                .items_center()
+                .child(
+                    action_button(theme, tr(self.lang, "guiSaveSkillRoots"), false)
+                        .id("skill-save")
+                        .click(theme, move |_, _, app| {
+                            let _ = save_target.update(app, |this, cx| {
+                                this.save_skill_roots();
                                 cx.notify();
                             });
-                        },
-                    )),
-            );
-            let save_target = weak.clone();
-            roots_panel = roots_panel.child(
-                h_flex()
-                    .gap_3()
-                    .items_center()
-                    .child(
-                        action_button(theme, tr(self.lang, "guiSaveSkillRoots"), false)
-                            .id("skill-save")
-                            .click(theme, move |_, _, app| {
-                                let _ = save_target.update(app, |this, cx| {
-                                    this.save_skill_roots();
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .child(tr(self.lang, "guiSkillRootsReplaceHint")),
-                    ),
-            );
-            if let Some(error) = &self.skill_roots_error {
-                roots_panel =
-                    roots_panel.child(div().text_xs().text_color(theme.red).child(error.clone()));
-            }
+                        }),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(tr(self.lang, "guiSkillRootsReplaceHint")),
+                ),
+        );
+        if let Some(error) = &self.skill_roots_error {
+            roots_panel =
+                roots_panel.child(div().text_xs().text_color(theme.red).child(error.clone()));
+        }
 
-            // Import copies a folder into the default root, so the line says where it
-            // will land: the answer changes the moment the save above is used.
-            let import_target = weak.clone();
-            roots_panel = roots_panel.child(
-                v_flex()
-                    .gap_2()
-                    .child(
-                        h_flex()
-                            .gap_3()
-                            .items_center()
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .child(Input::new(&self.skill_import_input).cleanable(true)),
-                            )
-                            .child(
-                                action_button(theme, tr(self.lang, "skillAddGithubImport"), false)
-                                    .id("skill-import")
-                                    .click(theme, move |_, window, app| {
-                                        let _ = import_target.update(app, |this, cx| {
-                                            this.import_skill(window, cx);
-                                            cx.notify();
-                                        });
-                                    }),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .child(trf(
-                                self.lang,
-                                "guiSkillImportCopyHint",
-                                &[if data.skill_default_root.is_empty() {
-                                    "-"
-                                } else {
-                                    data.skill_default_root.as_str()
-                                }],
-                            )),
-                    ),
-            );
-            if let Some(error) = &self.skill_import_error {
-                roots_panel =
-                    roots_panel.child(div().text_xs().text_color(theme.red).child(error.clone()));
-            }
-            if let Some(error) = &self.skill_delete_error {
-                roots_panel =
-                    roots_panel.child(div().text_xs().text_color(theme.red).child(error.clone()));
-            }
-        } else {
-            roots_panel = roots_panel
-                .child(div().text_xs().text_color(theme.muted_foreground).child(
-                tr(self.lang, "guiSkillRootsReadOnly"),
-            ));
+        // Import copies a folder into the default root, so the line says where it
+        // will land: the answer changes the moment the save above is used.
+        let import_target = weak.clone();
+        roots_panel = roots_panel.child(
+            v_flex()
+                .gap_2()
+                .child(
+                    h_flex()
+                        .gap_3()
+                        .items_center()
+                        .child(
+                            div()
+                                .flex_1()
+                                .child(Input::new(&self.skill_import_input).cleanable(true)),
+                        )
+                        .child(
+                            action_button(theme, tr(self.lang, "skillAddGithubImport"), false)
+                                .id("skill-import")
+                                .click(theme, move |_, window, app| {
+                                    let _ = import_target.update(app, |this, cx| {
+                                        this.import_skill(window, cx);
+                                        cx.notify();
+                                    });
+                                }),
+                        ),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(trf(
+                            self.lang,
+                            "guiSkillImportCopyHint",
+                            &[if data.skill_default_root.is_empty() {
+                                "-"
+                            } else {
+                                data.skill_default_root.as_str()
+                            }],
+                        )),
+                ),
+        );
+        if let Some(error) = &self.skill_import_error {
+            roots_panel =
+                roots_panel.child(div().text_xs().text_color(theme.red).child(error.clone()));
+        }
+        if let Some(error) = &self.skill_delete_error {
+            roots_panel =
+                roots_panel.child(div().text_xs().text_color(theme.red).child(error.clone()));
         }
 
         let mut content = v_flex().gap_4().child(roots_panel);
@@ -374,51 +359,44 @@ impl Shell {
                 rows = rows.child(empty_note(theme, tr(self.lang, "guiSkillRootEmpty")));
             }
             for skill in &skills {
-                let action = if self.writable {
-                    // Armed by the pair, so a rescan between the clicks cannot move
-                    // the confirmation onto another root's skill of the same name.
-                    let armed = self.confirm_skill_delete.as_ref()
-                        == Some(&(root.path.clone(), skill.name.clone()));
-                    let target = weak.clone();
-                    let named_root = root.path.clone();
-                    let name = skill.name.clone();
-                    Some(
-                        action_button(
-                                theme,
-                                if armed {
-                                    tr(self.lang, "guiConfirmRemove")
-                                } else {
-                                    tr(self.lang, "skillRootRemove")
-                                },
-                                true,
-                            )
-                            .id(SharedString::from(format!(
-                                "skill-delete-{}-{}",
-                                root.path, skill.name
-                            )))
-                            .click(theme, move |_, _, app| {
-                                let _ = target.update(app, |this, cx| {
-                                    this.click_delete_skill(&named_root, &name);
-                                    cx.notify();
-                                });
-                            })
-                            .into_any_element(),
-                    )
-                } else {
-                    None
-                };
+                // Armed by the pair, so a rescan between the clicks cannot move
+                // the confirmation onto another root's skill of the same name.
+                let armed = self.confirm_skill_delete.as_ref()
+                    == Some(&(root.path.clone(), skill.name.clone()));
+                let target = weak.clone();
+                let named_root = root.path.clone();
+                let name = skill.name.clone();
+                let action = Some(
+                    action_button(
+                            theme,
+                            if armed {
+                                tr(self.lang, "guiConfirmRemove")
+                            } else {
+                                tr(self.lang, "skillRootRemove")
+                            },
+                            true,
+                        )
+                        .id(SharedString::from(format!(
+                            "skill-delete-{}-{}",
+                            root.path, skill.name
+                        )))
+                        .click(theme, move |_, _, app| {
+                            let _ = target.update(app, |this, cx| {
+                                this.click_delete_skill(&named_root, &name);
+                                cx.notify();
+                            });
+                        })
+                        .into_any_element(),
+                );
                 rows = rows.child(skill_row(theme, skill, action));
             }
-            let mut head = skill_header(theme, self.lang);
-            if self.writable {
-                head = head.child(
-                    div()
-                        .w(px(SKILL_ACTION_WIDTH))
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(""),
-                );
-            }
+            let head = skill_header(theme, self.lang).child(
+                div()
+                    .w(px(SKILL_ACTION_WIDTH))
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(""),
+            );
             content = content.child(
                 v_flex()
                     .gap_2()
@@ -513,10 +491,6 @@ impl Shell {
     /// `PUT /api/admin/skills-roots`: the whole list, in one write.
     pub(crate) fn save_skill_roots(&mut self) {
         self.skill_roots_error = None;
-        if !self.writable {
-            self.skill_roots_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
-            return;
-        }
         let draft = self.skill_roots_draft.clone();
         let written = match self.store.as_ref() {
             None => return,
@@ -542,10 +516,6 @@ impl Shell {
     pub(crate) fn import_skill(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.skill_import_error = None;
         self.skill_delete_error = None;
-        if !self.writable {
-            self.skill_import_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
-            return;
-        }
         let source = self.skill_import_input.read(cx).value().trim().to_string();
         if source.is_empty() {
             self.skill_import_error = Some(tr(self.lang, "guiSkillImportRequired").to_string());
@@ -570,10 +540,6 @@ impl Shell {
     /// groups by root to show.
     pub(crate) fn click_delete_skill(&mut self, root: &str, name: &str) {
         self.skill_delete_error = None;
-        if !self.writable {
-            self.skill_delete_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
-            return;
-        }
         let pair = (root.to_string(), name.to_string());
         if self.confirm_skill_delete.as_ref() != Some(&pair) {
             self.confirm_skill_delete = Some(pair);

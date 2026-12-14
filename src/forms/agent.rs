@@ -419,10 +419,6 @@ impl Shell {
     /// the window and `AgentManager.jsx` agree byte for byte (ADR-039).
     pub(crate) fn submit_agent(&mut self, cx: &mut Context<Self>) {
         self.agent_write_error = None;
-        if !self.writable {
-            self.agent_write_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
-            return;
-        }
         // `form.name.trim()` in `AgentManager.jsx`: the dialog sends the name without
         // its surrounding spaces, and the other three fields raw. Matching that keeps
         // the two front ends from storing differently-spelled copies of one name.

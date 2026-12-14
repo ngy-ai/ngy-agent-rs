@@ -53,10 +53,6 @@ impl Shell {
     pub(crate) fn save_config(&mut self, section: ConfigSection, cx: &mut Context<Self>) {
         let lang = self.lang;
         self.config_write_error = None;
-        if !self.writable {
-            self.config_write_error = Some((section, tr(lang, "guiReadOnlyNoWrite").to_string()));
-            return;
-        }
         let steps_text = self.config_max_steps_input.read(cx).value().to_string();
         let bytes_text = self
             .config_agents_md_bytes_input
@@ -113,12 +109,11 @@ impl Shell {
         }
     }
 
-    /// The controls under one config card, in write mode only.
+    /// The controls under one config card.
     ///
-    /// A read-only window would otherwise show five forms whose buttons all refuse —
-    /// which is a worse lie than showing no form at all. The fields are seeded from the
-    /// loaders (see `config_inputs`), so the first thing an operator does is confirm or
-    /// correct a value they can already read on the card above.
+    /// The fields are seeded from the loaders (see `config_inputs`), so the first thing
+    /// an operator does is confirm or correct a value they can already read on the card
+    /// above.
     pub(crate) fn config_editor(
         &self,
         section: ConfigSection,
@@ -249,10 +244,9 @@ impl Shell {
     /// The global settings page: five panels from `SettingsPanels.jsx`.
     ///
     /// Each card keeps the two things a form's input box cannot show: the value in
-    /// force and the **source** that decided it. In write mode the card also carries
-    /// the form — the same value pre-filled, a save button, and the store's refusal
-    /// under the card that produced it. Read-only keeps just the facts, because five
-    /// forms whose buttons all refuse would be a worse lie than no forms at all.
+    /// force and the **source** that decided it. The card also carries the form — the
+    /// same value pre-filled, a save button, and the store's refusal under the card
+    /// that produced it.
     pub(crate) fn config_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
@@ -277,13 +271,7 @@ impl Shell {
                 &[&config.retention.retention_days.to_string()],
             )
         };
-        let editor = |section: ConfigSection| {
-            if self.writable {
-                Some(self.config_editor(section, theme, &weak))
-            } else {
-                None
-            }
-        };
+        let editor = |section: ConfigSection| Some(self.config_editor(section, theme, &weak));
 
         let cards = v_flex()
             .gap_4()
@@ -379,11 +367,7 @@ impl Shell {
                 self.lang,
             ));
 
-        let note = if self.writable {
-            tr(self.lang, "guiConfigWriteNote")
-        } else {
-            tr(self.lang, "guiConfigReadOnlyNote")
-        };
+        let note = tr(self.lang, "guiConfigWriteNote");
 
         v_flex()
             .id("config-scroll")

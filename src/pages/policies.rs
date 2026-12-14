@@ -116,49 +116,45 @@ impl Shell {
                 // One handler per row, armed on the pair: the pair is the identity the
                 // file keys on, so a refresh between the two clicks cannot move the
                 // confirmation to another rule.
-                let action = if self.writable {
-                    let remove_tool = rule.tool.clone();
-                    let remove_target = rule.target.clone();
-                    let armed = self
-                        .confirm_permission_delete
-                        .as_ref()
-                        .is_some_and(|(tool, target)| tool == &rule.tool && target == &rule.target);
-                    let target_weak = weak.clone();
-                    Some(
-                        div()
-                            .id(SharedString::from(format!(
-                                "remove-permission-{}-{}",
-                                rule.tool, rule.target
-                            )))
-                            .w(px(PERMISSION_ACTION_WIDTH))
-                            .flex_shrink_0()
-                            .px_2()
-                            .py_1()
-                            .rounded_md()
-                            .border_1()
-                            .border_color(theme.danger)
-                            .text_xs()
-                            .text_color(theme.red)
-                            .cursor_pointer()
-                            .child(if armed {
-                                tr(self.lang, "guiConfirmRemove")
-                            } else {
-                                tr(self.lang, "permissionRulesRemove")
-                            })
-                            .click(theme, move |_, _, app| {
-                                app.stop_propagation();
-                                let tool = remove_tool.clone();
-                                let target = remove_target.clone();
-                                let _ = target_weak.update(app, |this, cx| {
-                                    this.click_remove_permission_rule(tool, target);
-                                    cx.notify();
-                                });
-                            })
-                            .into_any_element(),
-                    )
-                } else {
-                    None
-                };
+                let remove_tool = rule.tool.clone();
+                let remove_target = rule.target.clone();
+                let armed = self
+                    .confirm_permission_delete
+                    .as_ref()
+                    .is_some_and(|(tool, target)| tool == &rule.tool && target == &rule.target);
+                let target_weak = weak.clone();
+                let action = Some(
+                    div()
+                        .id(SharedString::from(format!(
+                            "remove-permission-{}-{}",
+                            rule.tool, rule.target
+                        )))
+                        .w(px(PERMISSION_ACTION_WIDTH))
+                        .flex_shrink_0()
+                        .px_2()
+                        .py_1()
+                        .rounded_md()
+                        .border_1()
+                        .border_color(theme.danger)
+                        .text_xs()
+                        .text_color(theme.red)
+                        .cursor_pointer()
+                        .child(if armed {
+                            tr(self.lang, "guiConfirmRemove")
+                        } else {
+                            tr(self.lang, "permissionRulesRemove")
+                        })
+                        .click(theme, move |_, _, app| {
+                            app.stop_propagation();
+                            let tool = remove_tool.clone();
+                            let target = remove_target.clone();
+                            let _ = target_weak.update(app, |this, cx| {
+                                this.click_remove_permission_rule(tool, target);
+                                cx.notify();
+                            });
+                        })
+                        .into_any_element(),
+                );
                 rows = rows.child(permission_rule_row(theme, rule, action));
             }
             content = content.child(table_frame(theme).child(rows));
@@ -174,11 +170,7 @@ impl Shell {
             ));
         }
         content = content.child(div().text_xs().text_color(theme.muted_foreground).child(
-            if self.writable {
-                tr(self.lang, "guiPermissionRulesHintLong")
-            } else {
-                tr(self.lang, "guiPermissionRulesReadOnly")
-            },
+            tr(self.lang, "guiPermissionRulesHintLong"),
         ));
 
         v_flex()
@@ -199,10 +191,6 @@ impl Shell {
     /// destructive all the same, and the source has no undo either.
     pub(crate) fn click_remove_permission_rule(&mut self, tool: String, target: String) {
         self.permission_write_error = None;
-        if !self.writable {
-            self.permission_write_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
-            return;
-        }
         let key = (tool.clone(), target.clone());
         if self.confirm_permission_delete.as_ref() != Some(&key) {
             self.confirm_permission_delete = Some(key);
@@ -319,7 +307,7 @@ impl Shell {
         // The toolbar opens the form; the error line sits beside it because a refusal
         // can come from a delete, which has no form to hold a message.
         let mut toolbar = h_flex().items_center().gap_3();
-        if self.writable && !self.deny_form_open {
+        if !self.deny_form_open {
             let target = weak.clone();
             toolbar = toolbar.child(
                 action_button(theme, tr(self.lang, "denyListAddTitle"), false)
@@ -345,48 +333,40 @@ impl Shell {
             content = content.child(empty_note(theme, tr(self.lang, "denyListEmpty")));
         }
         for rule in &data.deny_rules {
-            let action = if self.writable {
-                let remove_id = rule.id.clone();
-                let armed = self.confirm_deny_delete.as_deref() == Some(remove_id.as_str());
-                let target = weak.clone();
-                Some(
-                    div()
-                        .id(SharedString::from(format!("remove-deny-{remove_id}")))
-                        .flex_shrink_0()
-                        .px_2()
-                        .py_1()
-                        .rounded_md()
-                        .border_1()
-                        .border_color(theme.danger)
-                        .text_xs()
-                        .text_color(theme.red)
-                        .cursor_pointer()
-                        .child(if armed {
-                                tr(self.lang, "guiConfirmRemove")
-                            } else {
-                                tr(self.lang, "permissionRulesRemove")
-                            })
-                        .click(theme, move |_, _, app| {
-                            let remove_id = remove_id.clone();
-                            let _ = target.update(app, |this, cx| {
-                                this.click_remove_deny_rule(remove_id);
-                                cx.notify();
-                            });
-                        })
-                        .into_any_element(),
-                )
-            } else {
-                None
-            };
+            let remove_id = rule.id.clone();
+            let armed = self.confirm_deny_delete.as_deref() == Some(remove_id.as_str());
+            let target = weak.clone();
+            let action = Some(
+                div()
+                    .id(SharedString::from(format!("remove-deny-{remove_id}")))
+                    .flex_shrink_0()
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(theme.danger)
+                    .text_xs()
+                    .text_color(theme.red)
+                    .cursor_pointer()
+                    .child(if armed {
+                        tr(self.lang, "guiConfirmRemove")
+                    } else {
+                        tr(self.lang, "permissionRulesRemove")
+                    })
+                    .click(theme, move |_, _, app| {
+                        let remove_id = remove_id.clone();
+                        let _ = target.update(app, |this, cx| {
+                            this.click_remove_deny_rule(remove_id);
+                            cx.notify();
+                        });
+                    })
+                    .into_any_element(),
+            );
             content = content.child(deny_rule_card(theme, rule, action, self.lang));
         }
 
         content = content.child(div().text_xs().text_color(theme.muted_foreground).child(
-            if self.writable {
-                tr(self.lang, "guiDenyListWriteHint")
-            } else {
-                tr(self.lang, "guiDenyListReadOnly")
-            },
+            tr(self.lang, "guiDenyListWriteHint"),
         ));
 
         v_flex()

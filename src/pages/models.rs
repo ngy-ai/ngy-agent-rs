@@ -12,13 +12,9 @@ impl Shell {
     pub(crate) fn models_header_actions(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
-        // 刷新不是写操作：只读窗口里数据也会被别的进程改（web 端在写这个库），
-        // 所以它一直在，且不受 `writable` 影响。
+        // 刷新重读整个列表：别的进程（web 端）也在写这个库，所以它一直在。
         let refresh_target = weak.clone();
-        // 「新建」在只读窗口里也画出来：理由同提供商页——藏起来的话，看到的是
-        // 「这个页面没有添加功能」，而不是「这个窗口只读」。点了给一句原因。
         let create_target = weak;
-        let writable = self.writable;
         h_flex()
             .items_center()
             .gap_3()
@@ -40,12 +36,7 @@ impl Shell {
                     .id("new-model")
                     .click(theme, move |_, window, app| {
                         let _ = create_target.update(app, |this, cx| {
-                            if writable {
-                                this.open_model_create(window, cx);
-                            } else {
-                                this.model_write_error =
-                                    Some(tr(this.lang, "guiReadOnlyNoWrite").to_string());
-                            }
+                            this.open_model_create(window, cx);
                             cx.notify();
                         });
                     }),
@@ -149,44 +140,29 @@ impl Shell {
                         )),
                 );
 
-            // 操作列在只读窗口里也在——两枚按钮是灰的，点了说原因。理由同提供商页
-            // （ADR-065）：整列消失时，看不出是「没有这个功能」还是「这个窗口只读」。
             let model_id = model.model_id.clone();
             let edit_id = model.model_id.clone();
             let delete_id = model.model_id.clone();
             let edit_target = weak.clone();
             let delete_target = weak.clone();
-            let armed = self.writable
-                && self.confirm_model_delete.as_deref() == Some(model_id.as_str());
-            let writable = self.writable;
+            let armed = self.confirm_model_delete.as_deref() == Some(model_id.as_str());
             row = row.child(row_actions(
                 theme,
                 self.lang,
                 "model",
                 &model_id,
                 armed,
-                writable,
                 MODEL_ACTIONS_WIDTH,
                 move |window, app| {
                     let _ = edit_target.update(app, |this, cx| {
-                        if writable {
-                            this.open_model_editor(edit_id.clone(), window, cx);
-                        } else {
-                            this.model_write_error =
-                                Some(tr(this.lang, "guiReadOnlyNoWrite").to_string());
-                        }
+                        this.open_model_editor(edit_id.clone(), window, cx);
                         cx.notify();
                     });
                 },
                 move |_, app| {
                     let model_id = delete_id.clone();
                     let _ = delete_target.update(app, |this, cx| {
-                        if writable {
-                            this.click_delete_model(model_id);
-                        } else {
-                            this.model_write_error =
-                                Some(tr(this.lang, "guiReadOnlyNoWrite").to_string());
-                        }
+                        this.click_delete_model(model_id);
                         cx.notify();
                     });
                 },
@@ -200,7 +176,7 @@ impl Shell {
             .gap_4()
             .overflow_y_scroll()
             .track_scroll(&self.models_scroll);
-        // 写失败/只读的提示留在页内第一行：按钮已经挪到标题行右侧，理由同提供商页
+        // 写失败的提示留在页内第一行：按钮已经挪到标题行右侧，理由同提供商页
         // （ADR-066）——红字跟着上去会把标题挤走。
         if let Some(error) = &self.model_write_error {
             page = page.child(div().text_xs().text_color(theme.red).child(error.clone()));
@@ -595,10 +571,6 @@ impl Shell {
 
     pub(crate) fn submit_model(&mut self, cx: &mut Context<Self>) {
         self.model_write_error = None;
-        if !self.writable {
-            self.model_write_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
-            return;
-        }
         let name = self
             .llm_form_inputs
             .model_name

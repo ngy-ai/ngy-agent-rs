@@ -23,13 +23,9 @@ impl Shell {
     pub(crate) fn providers_header_actions(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
-        // 刷新不是写操作：只读窗口里数据也会被别的进程改（web 端在写这个库），
-        // 所以它一直在，且不受 `writable` 影响。
+        // 刷新重读整个列表：别的进程（web 端）也在写这个库，所以它一直在。
         let refresh_target = weak.clone();
-        // 「新建」在只读窗口里也画出来：藏起来的话，看到的是「这个页面没有添加
-        // 功能」，而不是「这个窗口只读」。点了给一句原因，而不是没反应。
         let create_target = weak;
-        let writable = self.writable;
         h_flex()
             .items_center()
             .gap_3()
@@ -51,12 +47,7 @@ impl Shell {
                     .id("new-provider")
                     .click(theme, move |_, window, app| {
                         let _ = create_target.update(app, |this, cx| {
-                            if writable {
-                                this.open_provider_create(window, cx);
-                            } else {
-                                this.provider_write_error =
-                                    Some(tr(this.lang, "guiReadOnlyNoWrite").to_string());
-                            }
+                            this.open_provider_create(window, cx);
                             cx.notify();
                         });
                     }),
@@ -145,44 +136,29 @@ impl Shell {
                         .child(provider.model_count.to_string()),
                 );
 
-            // 操作列在只读窗口里也在——两枚按钮是灰的，点了说原因。理由同上面的
-            // 「新建」：整列消失时，看不出是「没有这个功能」还是「这个窗口只读」。
             let provider_id = provider.provider_id.clone();
             let edit_id = provider.provider_id.clone();
             let delete_id = provider.provider_id.clone();
             let edit_target = weak.clone();
             let delete_target = weak.clone();
-            let armed = self.writable
-                && self.confirm_provider_delete.as_deref() == Some(provider_id.as_str());
-            let writable = self.writable;
+            let armed = self.confirm_provider_delete.as_deref() == Some(provider_id.as_str());
             row = row.child(row_actions(
                 theme,
                 self.lang,
                 "provider",
                 &provider_id,
                 armed,
-                writable,
                 PROVIDER_ACTIONS_WIDTH,
                 move |window, app| {
                     let _ = edit_target.update(app, |this, cx| {
-                        if writable {
-                            this.open_provider_editor(edit_id.clone(), window, cx);
-                        } else {
-                            this.provider_write_error =
-                                Some(tr(this.lang, "guiReadOnlyNoWrite").to_string());
-                        }
+                        this.open_provider_editor(edit_id.clone(), window, cx);
                         cx.notify();
                     });
                 },
                 move |_, app| {
                     let provider_id = delete_id.clone();
                     let _ = delete_target.update(app, |this, cx| {
-                        if writable {
-                            this.click_delete_provider(provider_id);
-                        } else {
-                            this.provider_write_error =
-                                Some(tr(this.lang, "guiReadOnlyNoWrite").to_string());
-                        }
+                        this.click_delete_provider(provider_id);
                         cx.notify();
                     });
                 },
@@ -196,8 +172,8 @@ impl Shell {
             .gap_4()
             .overflow_y_scroll()
             .track_scroll(&self.providers_scroll);
-        // 写失败/只读的提示留在页内第一行：按钮已经挪到标题行右侧，红字跟着上去
-        // 会把标题挤走，而且那句话说的是「这一页能不能写」，挨着表格读才顺。
+        // 写失败的提示留在页内第一行：按钮已经挪到标题行右侧，红字跟着上去会把
+        // 标题挤走，而且那句话说的是「这一次保存怎么了」，挨着表格读才顺。
         if let Some(error) = &self.provider_write_error {
             page = page.child(div().text_xs().text_color(theme.red).child(error.clone()));
         }
@@ -407,10 +383,6 @@ impl Shell {
 
     pub(crate) fn submit_provider(&mut self, cx: &mut Context<Self>) {
         self.provider_write_error = None;
-        if !self.writable {
-            self.provider_write_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
-            return;
-        }
         let name = self
             .llm_form_inputs
             .provider_name

@@ -12,8 +12,7 @@ use crate::*;
 /// line instead of being run through `whitespace_nowrap` — a rule the user cannot
 /// read is a rule they cannot judge.
 ///
-/// The action is passed in rather than built here: the row draws what it is given,
-/// and a read-only window simply gives nothing.
+/// The action is passed in rather than built here: the row draws what it is given.
 pub(crate) fn permission_rule_row(
     theme: &Theme,
     rule: &PermissionRule,

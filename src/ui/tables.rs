@@ -7,14 +7,14 @@
 
 use crate::*;
 
-/// The 编辑 / 两击 移除 pair every editable row carries in write mode.
+/// The 编辑 / 两击 移除 pair every editable row carries.
 ///
 /// The ids carry the page's `prefix` so three pages can use the same helper without
 /// colliding, and the two handlers are the page's own — they need its `WeakEntity`
 /// and the row's id.
-/// 行尾的「编辑 / 删除」。`writable` 为假时两枚按钮仍在，只是灰着、指针不变——
-/// 调用方在点击回调里说明为什么不能写（提供商页 ADR-065）；其余页面只在写模式
-/// 画这一列，把 `true` 传进来即可。
+///
+/// 行尾的「编辑 / 删除」。窗口只有写模式之后这两枚按钮不再有「灰着」这一档
+/// （ADR-069），列常数照旧由 `layout_budget` 守着。
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn row_actions(
     theme: &Theme,
@@ -22,16 +22,10 @@ pub(crate) fn row_actions(
     prefix: &'static str,
     row_id: &str,
     armed: bool,
-    writable: bool,
     width: f32,
     on_edit: impl Fn(&mut Window, &mut App) + 'static,
     on_delete: impl Fn(&mut Window, &mut App) + 'static,
 ) -> AnyElement {
-    let edit_color = if writable {
-        theme.foreground
-    } else {
-        theme.muted_foreground
-    };
     h_flex()
         .w(px(width))
         .flex_shrink_0()
@@ -47,7 +41,7 @@ pub(crate) fn row_actions(
                 .border_1()
                 .border_color(theme.border)
                 .text_xs()
-                .text_color(edit_color)
+                .text_color(theme.foreground)
                 .cursor_pointer()
                 .child(tr(lang, "modelEdit"))
                 .click(theme, move |_, window, app| on_edit(window, app)),
@@ -92,9 +86,7 @@ pub(crate) fn flag_cell(theme: &Theme, width: f32, value: bool, lang: Lang) -> A
         .into_any_element()
 }
 
-/// 提供商表头。操作列**始终**在：只读模式下那两枚按钮是灰的，点了会说明为什么
-/// 不能写——把整列藏起来时，用户看到的是「这个页面没有编辑功能」，而不是
-/// 「这个窗口只读」（ADR-065）。
+/// 提供商表头。操作列始终在（ADR-065 的形状保留，ADR-069 之后不再有「灰着」那一档）。
 pub(crate) fn provider_header(theme: &Theme, lang: Lang) -> Div {
     let caption = |text: &'static str| {
         div()
@@ -129,8 +121,7 @@ pub(crate) fn provider_header(theme: &Theme, lang: Lang) -> Div {
     head
 }
 
-/// 模型表头。操作列**始终**在：只读模式下那两枚按钮是灰的，点了会说明为什么
-/// 不能写（ADR-065，照提供商页的样子）。
+/// 模型表头。操作列始终在，照提供商页的样子（ADR-065）。
 pub(crate) fn model_header(theme: &Theme, lang: Lang) -> Div {
     let caption = |text: &'static str| {
         div()
@@ -174,14 +165,14 @@ pub(crate) fn model_header(theme: &Theme, lang: Lang) -> Div {
     head
 }
 
-pub(crate) fn mcp_header(theme: &Theme, writable: bool, lang: Lang) -> Div {
+pub(crate) fn mcp_header(theme: &Theme, lang: Lang) -> Div {
     let caption = |text: &'static str| {
         div()
             .text_xs()
             .text_color(theme.muted_foreground)
             .child(text)
     };
-    let mut head = h_flex()
+    let head = h_flex()
         .flex_shrink_0()
         .px_4()
         .py_2()
@@ -194,14 +185,12 @@ pub(crate) fn mcp_header(theme: &Theme, writable: bool, lang: Lang) -> Div {
                 .child(caption(tr(lang, "mcpListTransport"))),
         )
         .child(div().flex_1().child(caption(tr(lang, "mcpListTarget"))))
-        .child(div().flex_1().child(caption(tr(lang, "mcpListDescription"))));
-    if writable {
-        head = head.child(
+        .child(div().flex_1().child(caption(tr(lang, "mcpListDescription"))))
+        .child(
             div()
                 .w(px(MCP_ACTIONS_WIDTH))
                 .child(caption(tr(lang, "modelListActions"))),
         );
-    }
     head
 }
 
@@ -253,14 +242,14 @@ pub(crate) fn batch_delete_notice(deleted: usize, requested: usize, lang: Lang) 
     }
 }
 
-pub(crate) fn agent_header(theme: &Theme, writable: bool, lang: Lang) -> Div {
+pub(crate) fn agent_header(theme: &Theme, lang: Lang) -> Div {
     let caption = |text: &'static str| {
         div()
             .text_xs()
             .text_color(theme.muted_foreground)
             .child(text)
     };
-    let mut head = h_flex()
+    h_flex()
         .flex_shrink_0()
         .px_4()
         .py_2()
@@ -273,15 +262,12 @@ pub(crate) fn agent_header(theme: &Theme, writable: bool, lang: Lang) -> Div {
             div()
                 .w(px(AGENT_MCP_WIDTH))
                 .child(caption(tr(lang, "agentListMcp"))),
-        );
-    if writable {
-        head = head.child(
+        )
+        .child(
             div()
                 .w(px(AGENT_ACTIONS_WIDTH))
                 .child(caption(tr(lang, "modelListActions"))),
-        );
-    }
-    head
+        )
 }
 
 pub(crate) fn skill_header(theme: &Theme, lang: Lang) -> Div {
@@ -314,8 +300,8 @@ pub(crate) fn skill_header(theme: &Theme, lang: Lang) -> Div {
         )
 }
 
-/// One skill. The action is passed in rather than built here: a read-only window
-/// gives nothing, and the write table gives the two-step remove.
+/// One skill. The action is passed in rather than built here: the skill table gives
+/// the two-step remove.
 pub(crate) fn skill_row(theme: &Theme, skill: &Skill, action: Option<AnyElement>) -> Div {
     let mut row = h_flex()
         .px_4()
@@ -427,24 +413,22 @@ pub(crate) fn memory_kind_row(
 
 pub(crate) fn memory_header(
     theme: &Theme,
-    writable: bool,
     visible_ids: Vec<String>,
     all_ticked: bool,
     weak: WeakEntity<Shell>,
     lang: Lang,
 ) -> AnyElement {
-    let mut header = h_flex()
+    let target = weak;
+    // The header's box is the bulk "select everything this filter shows" control. It
+    // acts on the visible ids only — the ticks outside the filter are neither added nor
+    // removed by it, which is the one reading that cannot destroy a hidden selection.
+    let header = h_flex()
         .flex_shrink_0()
         .px_4()
         .py_2()
         .border_b_1()
-        .border_color(theme.border);
-    // The header's box is the bulk "select everything this filter shows" control. It
-    // acts on the visible ids only — the ticks outside the filter are neither added nor
-    // removed by it, which is the one reading that cannot destroy a hidden selection.
-    if writable {
-        let target = weak;
-        header = header.child(
+        .border_color(theme.border)
+        .child(
             div().w(px(MEMORY_SELECT_WIDTH)).flex_shrink_0().child(
                 Checkbox::new("pick-all-memories")
                     .checked(all_ticked)
@@ -457,9 +441,7 @@ pub(crate) fn memory_header(
                         });
                     }),
             ),
-        );
-    }
-    let mut header = header
+        )
         .child(
             div()
                 .w(px(MEMORY_NAME_WIDTH))
@@ -490,17 +472,13 @@ pub(crate) fn memory_header(
                 // through `toLocaleString`. Labelling the unit is what stops the two
                 // from looking like they disagree by eight hours.
                 .child(format!("{} (UTC)", tr(lang, "memoryListUpdated"))),
-        );
-    // Only in write mode: a column of buttons that all refuse would be worse than no
-    // column, and the rows below draw their actions under the same condition.
-    if writable {
-        header = header.child(
+        )
+        .child(
             div()
                 .w(px(MEMORY_ACTIONS_WIDTH))
                 .text_xs()
                 .text_color(theme.muted_foreground)
                 .child(tr(lang, "modelListActions")),
         );
-    }
     header.into_any_element()
 }

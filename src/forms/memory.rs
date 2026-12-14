@@ -131,12 +131,7 @@ impl Shell {
 
     /// `PUT /api/admin/memory-config`, from the three controls beside the list.
     pub(crate) fn save_memory_config(&mut self, cx: &mut Context<Self>) {
-        let lang = self.lang;
         self.memory_config_error = None;
-        if !self.writable {
-            self.memory_config_error = Some(tr(lang, "guiReadOnlyNoWrite").to_string());
-            return;
-        }
         let chars_text = self.memory_chars_input.read(cx).value().to_string();
         let enabled = self.memory_enabled;
         let auto_extract = self.memory_auto_extract;
@@ -224,13 +219,8 @@ impl Shell {
     /// a save says "make it this", not "I did not look at these" — the same reasoning as
     /// the schedule editor's `Value(None)` for a detached model.
     pub(crate) fn submit_memory(&mut self, cx: &mut Context<Self>) {
-        let lang = self.lang;
         self.memory_write_error = None;
         self.memory_notice = None;
-        if !self.writable {
-            self.memory_write_error = Some(tr(lang, "guiReadOnlyNoWrite").to_string());
-            return;
-        }
         let name = self.memory_name_input.read(cx).value().to_string();
         let description = self.memory_description_input.read(cx).value().to_string();
         let body = self.memory_body_input.read(cx).value().to_string();

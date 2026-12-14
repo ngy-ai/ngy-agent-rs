@@ -30,6 +30,8 @@
 | dropdown button | 页面里的一枚下拉，收起写当前值、向下展开；与 dropdown row 共用菜单装配 | `ui::select::dropdown_button`（ADR-068） |
 | pager | 表格底下的「上一页 / 页码 p / n / 下一页」，两端禁用而不隐藏 | `ui::pager::pager`（ADR-044/068） |
 | modal layer | 挂在窗口根上的绝对定位遮罩 + 居中卡片；页面内的 `absolute` 会被滚动容器裁掉 | `Shell::provider_modal`（ADR-068） |
+| write mode | 窗口的唯一打开方式：读写连接 + 启动时 `VACUUM INTO` 备份；没有只读态 | `prefs::open_store` → `OpenedStore`（ADR-069） |
+| backup bar | 调度页顶部那一行，只说备份到哪（绿）或为什么没备成（红） | `ui::write_bar`（ADR-069） |
 | chip | 直接摊开的可点选项（ADR-044/061 用它替代过 `<select>`；脚部两项已改下拉） | 无类型，`div().click(..)` |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
