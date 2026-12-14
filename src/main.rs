@@ -2650,6 +2650,9 @@ impl Shell {
             Page::Mcp => self.mcp_page(cx),
             Page::Workspaces => self.settings_table(cx),
         };
+        // 横向滚动在这里没有可见的滚动条：gpui 只为它预留布局宽度，不画它；会画的是
+        // gpui-component 的 `overflow_x_scrollbar`，但它把内容改成 `w_auto`，1280 下
+        // 卡片就拉成一排不再换行（ADR-059 有实拍）。所以下限仍钉在 1009。
         v_flex()
             .id("page-scroll")
             .flex_1()
@@ -9461,8 +9464,9 @@ const NARROW_BELOW: f32 = WINDOW_SIZE.0;
 /// 窄窗下页面的留白。24 是宽窗的呼吸感，窄窗下省下来的是实打实的内容宽度。
 const NARROW_PAGE_PADDING: f32 = 16.;
 
-/// 窗口能缩到的最小宽度：再窄，977 的表格就装不下了。与其让最右一列被裁在窗口外
-/// （点不到也看不见），不如不让窗口走到那里——这条数由下面两行推出来，不是拍的。
+/// 窗口能缩到的最小宽度：再窄，977 的表格就装不下了。往下走只能靠横向滚动，而
+/// gpui 0.1.22 不画滚动条（ADR-059 试过两种接法都不行），屏幕上就变成「表格好像
+/// 少了一列」。所以这条数由下面两行推出来，不是拍的。
 const NARROW_MIN_WIDTH: f32 = CONTENT_MIN_WIDTH + NARROW_PAGE_PADDING * 2.;
 
 fn is_narrow(width: f32) -> bool {
@@ -13654,7 +13658,7 @@ fn main() {
                 }),
                 // 再窄就装不下 977 的表格了（ADR-055）。挡在这里，比让用户把窗口拖到
                 // 800 再发现最右一列点不到要好——那种状态下没有任何一列是「被裁」的，
-                // 看起来只是表格少了一列。
+                // 看起来只是表格少了一列（ADR-059 重新试过，仍没有可见滚动条可用）。
                 window_min_size: Some(size(px(NARROW_MIN_WIDTH), px(600.))),
                 ..Default::default()
             };
