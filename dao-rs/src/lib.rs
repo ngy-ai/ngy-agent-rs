@@ -21,6 +21,7 @@ use std::path::Path;
 
 mod agents;
 mod catalog;
+mod console;
 mod events;
 mod llm;
 mod mcp;
@@ -37,6 +38,7 @@ pub use agents::{
     McpSelection, legacy_mcp_id, resolve_mcp_servers, split_mcp_servers,
 };
 pub use catalog::{TOOLS, ToolParam, ToolSpec, tool_count};
+pub use console::{ContextUsage, ForkResult};
 pub use events::{EventMeta, event_payload};
 pub use llm::{
     LlmWriteError, MAX_MODEL_NAME_CHARS, MAX_PROVIDER_BASE_URL_CHARS, MAX_PROVIDER_NAME_CHARS,
