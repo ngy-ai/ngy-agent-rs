@@ -97,6 +97,72 @@ pub(crate) fn model_fields<'a>(model: &'a Model) -> Vec<&'a str> {
         .collect()
 }
 
+/// 模型页的属性过滤。源面板没有这一层——它只有一个关键词框——这四档
+/// （Provider、工具调用、图片输入、思考）是 GUI 端 2026-12-14 按要求补的。
+///
+/// 三个布尔列各是三态：不筛（`Any`）、只要「是」、只要「否」。两态开关表达不了
+/// 「撤销」——点了「只要工具调用」之后没有地方回到全部；第三档就是那个回去的地方。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum ModelFlagFilter {
+    Any,
+    Yes,
+    No,
+}
+
+impl ModelFlagFilter {
+    /// chip 不是下拉，用不上选项表；留三态的完整形状给读代码的人
+    /// （与 `ProviderScope::OPTIONS` 同一习惯），测试引用它钉住档数。
+    #[cfg(test)]
+    pub(crate) const OPTIONS: [ModelFlagFilter; 3] = [
+        ModelFlagFilter::Any,
+        ModelFlagFilter::Yes,
+        ModelFlagFilter::No,
+    ];
+
+    pub(crate) fn label(self, lang: Lang) -> &'static str {
+        tr(
+            lang,
+            match self {
+                ModelFlagFilter::Any => "modelFilterAll",
+                ModelFlagFilter::Yes => "yes",
+                ModelFlagFilter::No => "no",
+            },
+        )
+    }
+
+    pub(crate) fn id(self) -> &'static str {
+        match self {
+            ModelFlagFilter::Any => "any",
+            ModelFlagFilter::Yes => "yes",
+            ModelFlagFilter::No => "no",
+        }
+    }
+
+    pub(crate) fn matches(self, flag: bool) -> bool {
+        match self {
+            ModelFlagFilter::Any => true,
+            ModelFlagFilter::Yes => flag,
+            ModelFlagFilter::No => !flag,
+        }
+    }
+}
+
+/// 模型页在属性过滤下的匹配。Provider 按 `provider_id` 比对——页面上显示的是
+/// join 出来的展示名，但选择器列的是当前端点，端点删除后遗留的模型跟着消失，
+/// 与「按这个端点找模型」的语义一致；`None` 是不过滤。
+pub(crate) fn model_filter_matches(
+    provider: Option<&str>,
+    tools: ModelFlagFilter,
+    image: ModelFlagFilter,
+    thinking: ModelFlagFilter,
+    model: &Model,
+) -> bool {
+    provider.map_or(true, |id| model.provider_id == id)
+        && tools.matches(model.supports_tool_calls)
+        && image.matches(model.supports_image_input)
+        && thinking.matches(model.thinking_mode)
+}
+
 pub(crate) fn mcp_fields<'a>(server: &'a McpServer) -> Vec<&'a str> {
     MCP_SEARCH_FIELDS
         .iter()
@@ -130,6 +196,51 @@ pub(crate) fn provider_matches(
         .collect();
     let refs: Vec<&str> = fields.iter().map(String::as_str).collect();
     keyword_matches(keyword, &refs)
+}
+
+/// 提供商表一页几行。白名单那张表是源里唯一会翻页的，这里是第二张——所以它
+/// **没有源常量可抄**，取与白名单相同的十行（窗口里两张表一屏都放得下十行）。
+pub(crate) const PROVIDER_PAGE_SIZE: usize = 10;
+
+/// 一次绘制的提供商列表：命中的行，以及落在那上面的那一页。
+///
+/// `page` 是 1 起的；越界时按 `total_pages` 夹回来再切行，与
+/// `permission_view` 同一套规矩——删掉最后一行不会让页面停在空页上。
+pub(crate) struct ProviderView<'a> {
+    pub(crate) matched: usize,
+    pub(crate) total: usize,
+    pub(crate) total_pages: usize,
+    pub(crate) page: usize,
+    pub(crate) rows: Vec<&'a Provider>,
+}
+
+pub(crate) fn provider_view<'a>(
+    providers: &'a [Provider],
+    keyword: &str,
+    scope: ProviderScope,
+    lang: Lang,
+    page: usize,
+) -> ProviderView<'a> {
+    let filtered: Vec<&Provider> = providers
+        .iter()
+        .filter(|provider| provider_matches(keyword, scope, lang, provider))
+        .collect();
+    let total_pages = filtered.len().div_ceil(PROVIDER_PAGE_SIZE).max(1);
+    let page = page.clamp(1, total_pages);
+    let start = (page - 1) * PROVIDER_PAGE_SIZE;
+    let rows = filtered
+        .iter()
+        .skip(start)
+        .take(PROVIDER_PAGE_SIZE)
+        .copied()
+        .collect();
+    ProviderView {
+        matched: filtered.len(),
+        total: providers.len(),
+        total_pages,
+        page,
+        rows,
+    }
 }
 
 pub(crate) fn model_matches(keyword: &str, model: &Model) -> bool {

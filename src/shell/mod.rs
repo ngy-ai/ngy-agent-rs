@@ -108,11 +108,21 @@ pub(crate) struct Shell {
     pub(crate) mcp_scroll: ScrollHandle,
     /// 三张表各自的搜索框。源面板每页一个 `ManagerSearch`，都是「一个输入框 + 清除 +
     /// 匹配数」，没有范围下拉——所以这里也没有 chip，只有输入框。
-    /// 唯一的例外是提供商页的 `provider_scope`：范围选择是 GUI 端补的（见
-    /// `ProviderScope`），输入框本身仍是同一个 `ManagerSearch`。
+    /// 两个例外都是 GUI 端补的：提供商页的 `provider_scope`（见 `ProviderScope`）、
+    /// 模型页的四档属性过滤（见 `ModelFlagFilter`），输入框本身仍是同一个
+    /// `ManagerSearch`。
     pub(crate) provider_search: Entity<InputState>,
     pub(crate) provider_scope: ProviderScope,
+    /// 提供商表的页码，1 起。表是 GUI 端补的分页（ADR-068）：关键词或范围一变就回
+    /// 第一页，删掉最后一行只夹回边界、不改写这里——显示用的页由 `provider_view` 夹。
+    pub(crate) provider_page: usize,
     pub(crate) model_search: Entity<InputState>,
+    /// 模型页的属性过滤：Provider 选当前端点之一（`None` = 全部），三个布尔列
+    /// 各自三态。与关键词框同形状：都在手头的数据上筛，不落库。
+    pub(crate) model_filter_provider: Option<String>,
+    pub(crate) model_filter_tools: ModelFlagFilter,
+    pub(crate) model_filter_image: ModelFlagFilter,
+    pub(crate) model_filter_thinking: ModelFlagFilter,
     pub(crate) mcp_search: Entity<InputState>,
     pub(crate) _provider_search_subscription: Subscription,
     pub(crate) _model_search_subscription: Subscription,
@@ -322,13 +332,27 @@ pub(crate) struct Shell {
 
 impl Render for Shell {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        h_flex()
+        // 颜色先取出来（`Hsla` 是 Copy）：下面 `sidebar` / `body` 要 `cx` 的可变借用，
+        // 与 `cx.theme()` 借出的那一个不能同时活着。
+        let background = cx.theme().background;
+        let foreground = cx.theme().foreground;
+        let mut frame = div()
+            .relative()
             .size_full()
-            .bg(theme.background)
-            .text_color(theme.foreground)
-            .child(self.sidebar(cx))
-            .child(self.body(cx))
+            .bg(background)
+            .text_color(foreground)
+            .child(
+                h_flex()
+                    .size_full()
+                    .child(self.sidebar(cx))
+                    .child(self.body(cx)),
+            );
+        // 模态层挂在窗口**根**上（ADR-068）：页面自己的 `overflow` 容器会把
+        // `absolute` 的子元素裁在自己那一块里，只有这一层是整扇窗。
+        if self.provider_form_open {
+            frame = frame.child(self.provider_modal(cx));
+        }
+        frame
     }
 }
 

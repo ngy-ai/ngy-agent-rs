@@ -192,6 +192,7 @@ impl Shell {
     fn header_actions(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         match self.page {
             Page::Providers => Some(self.providers_header_actions(cx)),
+            Page::Models => Some(self.models_header_actions(cx)),
             _ => None,
         }
     }

@@ -6,6 +6,53 @@
 use crate::*;
 
 impl Shell {
+    /// 标题行右端的两枚按钮：刷新与新建。形状照提供商页（ADR-066）：标题与说明
+    /// 由壳层画，按钮挂在标题行右端；留在页面内容里的话，它会掉到标题下方、
+    /// 并且从左边排起。
+    pub(crate) fn models_header_actions(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        // 刷新不是写操作：只读窗口里数据也会被别的进程改（web 端在写这个库），
+        // 所以它一直在，且不受 `writable` 影响。
+        let refresh_target = weak.clone();
+        // 「新建」在只读窗口里也画出来：理由同提供商页——藏起来的话，看到的是
+        // 「这个页面没有添加功能」，而不是「这个窗口只读」。点了给一句原因。
+        let create_target = weak;
+        let writable = self.writable;
+        h_flex()
+            .items_center()
+            .gap_3()
+            .child(
+                action_button(theme, tr(self.lang, "modelListRefresh"), false)
+                    .id("refresh-models")
+                    .click(theme, move |_, _, app| {
+                        let _ = refresh_target.update(app, |this, cx| {
+                            this.model_write_error = this.reload_llm().err();
+                            // 重读之后，待确认的那个 id 可能已经不在了；留着它会让下一次
+                            // 点击删掉一个用户没在看的目标。
+                            this.confirm_model_delete = None;
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                action_button(theme, tr(self.lang, "modelFormCreate"), false)
+                    .id("new-model")
+                    .click(theme, move |_, window, app| {
+                        let _ = create_target.update(app, |this, cx| {
+                            if writable {
+                                this.open_model_create(window, cx);
+                            } else {
+                                this.model_write_error =
+                                    Some(tr(this.lang, "guiReadOnlyNoWrite").to_string());
+                            }
+                            cx.notify();
+                        });
+                    }),
+            )
+            .into_any_element()
+    }
+
     /// 模型：一行是「某个端点上的一个模型名」。提供商只能从已有端点里选——模型离开
     /// 端点就无法构建，源路由也会以 400 拒绝。
     pub(crate) fn models_page(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -13,30 +60,22 @@ impl Shell {
         let weak: WeakEntity<Self> = cx.weak_entity();
         let data = &self.data;
 
-        let mut toolbar = h_flex().items_center().gap_3();
-        if self.writable {
-            let target = weak.clone();
-            toolbar = toolbar.child(
-                action_button(theme, tr(self.lang, "modelFormCreate"), false)
-                    .id("new-model")
-                    .click(theme, move |_, window, app| {
-                        let _ = target.update(app, |this, cx| {
-                            this.open_model_create(window, cx);
-                            cx.notify();
-                        });
-                    }),
-            );
-        }
-        if let Some(error) = &self.model_write_error {
-            toolbar = toolbar.child(div().text_xs().text_color(theme.red).child(error.clone()));
-        }
-
         let mut rows = v_flex();
         let query = self.model_search.read(cx).value().to_string();
+        let provider_filter = self.model_filter_provider.clone();
         let visible: Vec<&Model> = data
             .models
             .iter()
-            .filter(|model| model_matches(&query, model))
+            .filter(|model| {
+                model_matches(&query, model)
+                    && model_filter_matches(
+                        provider_filter.as_deref(),
+                        self.model_filter_tools,
+                        self.model_filter_image,
+                        self.model_filter_thinking,
+                        model,
+                    )
+            })
             .collect();
         if data.models.is_empty() {
             rows = rows.child(empty_note(theme, tr(self.lang, "modelListEmpty")));
@@ -110,36 +149,48 @@ impl Shell {
                         )),
                 );
 
-            if self.writable {
-                let model_id = model.model_id.clone();
-                let edit_id = model.model_id.clone();
-                let delete_id = model.model_id.clone();
-                let edit_target = weak.clone();
-                let delete_target = weak.clone();
-                let armed = self.confirm_model_delete.as_deref() == Some(model_id.as_str());
-                row = row.child(row_actions(
-                    theme,
-                    self.lang,
-                    "model",
-                    &model_id,
-                    armed,
-                    true,
-                    MODEL_ACTIONS_WIDTH,
-                    move |window, app| {
-                        let _ = edit_target.update(app, |this, cx| {
+            // 操作列在只读窗口里也在——两枚按钮是灰的，点了说原因。理由同提供商页
+            // （ADR-065）：整列消失时，看不出是「没有这个功能」还是「这个窗口只读」。
+            let model_id = model.model_id.clone();
+            let edit_id = model.model_id.clone();
+            let delete_id = model.model_id.clone();
+            let edit_target = weak.clone();
+            let delete_target = weak.clone();
+            let armed = self.writable
+                && self.confirm_model_delete.as_deref() == Some(model_id.as_str());
+            let writable = self.writable;
+            row = row.child(row_actions(
+                theme,
+                self.lang,
+                "model",
+                &model_id,
+                armed,
+                writable,
+                MODEL_ACTIONS_WIDTH,
+                move |window, app| {
+                    let _ = edit_target.update(app, |this, cx| {
+                        if writable {
                             this.open_model_editor(edit_id.clone(), window, cx);
-                            cx.notify();
-                        });
-                    },
-                    move |_, app| {
-                        let model_id = delete_id.clone();
-                        let _ = delete_target.update(app, |this, cx| {
+                        } else {
+                            this.model_write_error =
+                                Some(tr(this.lang, "guiReadOnlyNoWrite").to_string());
+                        }
+                        cx.notify();
+                    });
+                },
+                move |_, app| {
+                    let model_id = delete_id.clone();
+                    let _ = delete_target.update(app, |this, cx| {
+                        if writable {
                             this.click_delete_model(model_id);
-                            cx.notify();
-                        });
-                    },
-                ));
-            }
+                        } else {
+                            this.model_write_error =
+                                Some(tr(this.lang, "guiReadOnlyNoWrite").to_string());
+                        }
+                        cx.notify();
+                    });
+                },
+            ));
             rows = rows.child(row);
         }
 
@@ -148,24 +199,136 @@ impl Shell {
             .flex_1()
             .gap_4()
             .overflow_y_scroll()
-            .track_scroll(&self.models_scroll)
-            .child(toolbar)
-            .child(manager_search_bar(
-                theme,
-                &self.model_search,
-                visible.len(),
-                data.models.len(),
-                self.lang,
-            ));
+            .track_scroll(&self.models_scroll);
+        // 写失败/只读的提示留在页内第一行：按钮已经挪到标题行右侧，理由同提供商页
+        // （ADR-066）——红字跟着上去会把标题挤走。
+        if let Some(error) = &self.model_write_error {
+            page = page.child(div().text_xs().text_color(theme.red).child(error.clone()));
+        }
+        page = page.child(self.model_filter_bar(
+            theme,
+            visible.len(),
+            data.models.len(),
+            weak.clone(),
+        ));
         if self.model_form_open {
             page = page.child(self.model_form(theme, weak.clone()));
         }
         page.child(
             table_frame(theme)
-                .child(model_header(theme, self.writable, self.lang))
+                .child(model_header(theme, self.lang))
                 .child(rows),
         )
         .into_any_element()
+    }
+
+    /// 搜索行：属性过滤 chips 在输入框**前边**（用户指定）。Provider 一档是当前
+    /// 端点之一的 chips，三个布尔列各是一个三态 chip：一次点击在 全部 → 是 → 否
+    /// 之间循环，当前档写在 chip 上，不点开也看得见。
+    fn model_filter_bar(
+        &self,
+        theme: &Theme,
+        matched: usize,
+        total: usize,
+        weak: WeakEntity<Self>,
+    ) -> AnyElement {
+        let chip = |theme: &Theme, active: bool| {
+            div()
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .border_1()
+                .border_color(if active { theme.primary } else { theme.border })
+                .text_color(if active {
+                    theme.primary
+                } else {
+                    theme.muted_foreground
+                })
+                .text_xs()
+                .cursor_pointer()
+        };
+
+        let mut provider_chips = h_flex().flex_wrap().gap_1();
+        let all_target = weak.clone();
+        provider_chips = provider_chips.child(
+            chip(theme, self.model_filter_provider.is_none())
+                .id("model-filter-provider-all")
+                .child(tr(self.lang, "modelFilterAll"))
+                .click(theme, move |_, _, app| {
+                    let _ = all_target.update(app, |this, cx| {
+                        this.model_filter_provider = None;
+                        cx.notify();
+                    });
+                }),
+        );
+        for provider in &self.data.providers {
+            let selected =
+                self.model_filter_provider.as_deref() == Some(provider.provider_id.as_str());
+            let target = weak.clone();
+            let provider_id = provider.provider_id.clone();
+            provider_chips = provider_chips.child(
+                chip(theme, selected)
+                    .id(SharedString::from(format!("model-filter-provider-{provider_id}")))
+                    .child(provider.name.clone())
+                    .click(theme, move |_, _, app| {
+                        let provider_id = provider_id.clone();
+                        let _ = target.update(app, |this, cx| {
+                            this.model_filter_provider = Some(provider_id);
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+
+        let mut flag_chips = h_flex().flex_wrap().gap_1();
+        for (label, filter, key) in [
+            (tr(self.lang, "modelListToolCalls"), self.model_filter_tools, 0usize),
+            (tr(self.lang, "modelListImageInput"), self.model_filter_image, 1),
+            (tr(self.lang, "modelListThinking"), self.model_filter_thinking, 2),
+        ] {
+            let target = weak.clone();
+            let value = filter.label(self.lang);
+            flag_chips = flag_chips.child(
+                chip(theme, filter != ModelFlagFilter::Any)
+                    .id(SharedString::from(format!("model-filter-{key}-{}", filter.id())))
+                    .child(format!("{label} · {value}"))
+                    .click(theme, move |_, _, app| {
+                        let _ = target.update(app, |this, cx| {
+                            let next = match key {
+                                0 => &mut this.model_filter_tools,
+                                1 => &mut this.model_filter_image,
+                                _ => &mut this.model_filter_thinking,
+                            };
+                            *next = match *next {
+                                ModelFlagFilter::Any => ModelFlagFilter::Yes,
+                                ModelFlagFilter::Yes => ModelFlagFilter::No,
+                                ModelFlagFilter::No => ModelFlagFilter::Any,
+                            };
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+
+        // 长语言下这一行会超过窗口宽度：折行而不是把输入框推出窗口
+        // （ADR-064 的 `min-width: auto` 教训）。
+        h_flex()
+            .items_center()
+            .flex_wrap()
+            .gap_3()
+            .child(provider_chips)
+            .child(flag_chips)
+            .child(div().w(px(320.)).child(Input::new(&self.model_search).cleanable(true)))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(format!(
+                        "{} {matched}/{total}",
+                        tr(self.lang, "managerSearchResult")
+                    )),
+            )
+            .into_any_element()
     }
 
     pub(crate) fn model_form(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {

@@ -1197,5 +1197,6 @@
   "providerSearchScopeName": "Имя",
   "providerSearchScopeProtocol": "Протокол",
   "providerSearchScopeUrl": "URL",
-  "providerSearchScopeRpm": "RPM"
+  "providerSearchScopeRpm": "RPM",
+  "modelFilterAll": "Все"
 }

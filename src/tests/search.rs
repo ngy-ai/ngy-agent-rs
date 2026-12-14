@@ -502,4 +502,51 @@ mod manager_search {
             "the fixture carries the empty and the blank needle on every page"
         );
     }
+
+    /// 模型页的属性过滤是 GUI 补的一层（源的 `matchesKeyword` 只认关键词）。这里
+    /// 钉住三件事：三个布尔列各是三态、Provider 按 `provider_id` 比对、四档全开
+    /// 时是「与」——每档各自收窄，而不是谁覆盖谁。
+    #[test]
+    fn the_model_filter_picks_the_attributes() {
+        let model = Model {
+            model_id: "m".into(),
+            name: "qwen3:0.6b".into(),
+            provider_id: "p1".into(),
+            provider_name: "openai".into(),
+            protocol: "openai".into(),
+            base_url: "http://localhost:11434/v1".into(),
+            supports_tool_calls: true,
+            supports_image_input: false,
+            thinking_mode: false,
+            max_input_tokens: 32000,
+            max_output_tokens: 8000,
+            created_at: String::new(),
+            updated_at: String::new(),
+        };
+        let hits = |provider: Option<&str>, tools, image, thinking| {
+            model_filter_matches(provider, tools, image, thinking, &model)
+        };
+        assert_eq!(ModelFlagFilter::OPTIONS.len(), 3, "any, yes, no");
+
+        // Any 三档都放行：不过滤就是不筛。
+        assert!(hits(None, ModelFlagFilter::Any, ModelFlagFilter::Any, ModelFlagFilter::Any));
+
+        // 同一个模型，三态给出三个答案——第三档是「撤销」的回去之处。
+        assert!(hits(None, ModelFlagFilter::Yes, ModelFlagFilter::Any, ModelFlagFilter::Any));
+        assert!(!hits(None, ModelFlagFilter::No, ModelFlagFilter::Any, ModelFlagFilter::Any));
+        assert!(!hits(None, ModelFlagFilter::Any, ModelFlagFilter::Yes, ModelFlagFilter::Any));
+        assert!(hits(None, ModelFlagFilter::Any, ModelFlagFilter::No, ModelFlagFilter::Any));
+
+        // Provider 按 id 比对：别的端点找不着它。
+        assert!(hits(Some("p1"), ModelFlagFilter::Any, ModelFlagFilter::Any, ModelFlagFilter::Any));
+        assert!(!hits(Some("p2"), ModelFlagFilter::Any, ModelFlagFilter::Any, ModelFlagFilter::Any));
+
+        // 全开是与：一档不合就不见。
+        assert!(!hits(
+            Some("p1"),
+            ModelFlagFilter::Yes,
+            ModelFlagFilter::Yes,
+            ModelFlagFilter::Yes
+        ));
+    }
 }

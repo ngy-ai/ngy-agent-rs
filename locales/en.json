@@ -1197,5 +1197,6 @@
   "providerSearchScopeName": "Name",
   "providerSearchScopeProtocol": "Protocol",
   "providerSearchScopeUrl": "URL",
-  "providerSearchScopeRpm": "RPM"
+  "providerSearchScopeRpm": "RPM",
+  "modelFilterAll": "All"
 }

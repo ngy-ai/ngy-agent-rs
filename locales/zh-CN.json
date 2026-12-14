@@ -1197,5 +1197,6 @@
   "providerSearchScopeName": "名称",
   "providerSearchScopeProtocol": "协议",
   "providerSearchScopeUrl": "URL",
-  "providerSearchScopeRpm": "RPM"
+  "providerSearchScopeRpm": "RPM",
+  "modelFilterAll": "全部"
 }

@@ -129,14 +129,16 @@ pub(crate) fn provider_header(theme: &Theme, lang: Lang) -> Div {
     head
 }
 
-pub(crate) fn model_header(theme: &Theme, writable: bool, lang: Lang) -> Div {
+/// 模型表头。操作列**始终**在：只读模式下那两枚按钮是灰的，点了会说明为什么
+/// 不能写（ADR-065，照提供商页的样子）。
+pub(crate) fn model_header(theme: &Theme, lang: Lang) -> Div {
     let caption = |text: &'static str| {
         div()
             .text_xs()
             .text_color(theme.muted_foreground)
             .child(text)
     };
-    let mut head = h_flex()
+    let head = h_flex()
         .flex_shrink_0()
         .px_4()
         .py_2()
@@ -163,14 +165,12 @@ pub(crate) fn model_header(theme: &Theme, writable: bool, lang: Lang) -> Div {
             div()
                 .w(px(MODEL_CONTEXT_WIDTH))
                 .child(caption(tr(lang, "modelListContext"))),
-        );
-    if writable {
-        head = head.child(
+        )
+        .child(
             div()
                 .w(px(MODEL_ACTIONS_WIDTH))
                 .child(caption(tr(lang, "modelListActions"))),
         );
-    }
     head
 }
 
