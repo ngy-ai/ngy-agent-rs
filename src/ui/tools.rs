@@ -139,6 +139,10 @@ pub(crate) fn tool_row(
                     div()
                         .w(px(TOOL_PERMISSION_WIDTH))
                         .min_w_0()
+                        // 12 的右内边距是留给下一列的：德语 `Bestätigt sensible
+                        // Lesezugriffe` 正好把 200 用满，胶囊右缘和「参数」的数字贴成
+                        // 一个字（实拍读成 `Lesezugriffe2`）。
+                        .pr_3()
                         .child(if tool.permission == "none" {
                             div()
                                 .text_color(theme.muted_foreground)
