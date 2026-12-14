@@ -18,6 +18,7 @@ use gpui_kit::component::sidebar::{
     Sidebar, SidebarCollapsible, SidebarGroup, SidebarMenuItem, SidebarToggleButton,
 };
 use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::scroll::{Scrollbar, ScrollbarMode};
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::{ActiveTheme as _, Theme, ThemeMode, h_flex, v_flex};
 use gpui_kit::{
@@ -3210,6 +3211,7 @@ impl Shell {
 
         v_flex()
             .flex_1()
+            .min_h(px(0.))
             .gap_4()
             .child(strip)
             .child(body)
@@ -3303,20 +3305,33 @@ impl Shell {
             content.into_any_element()
         };
 
+        // 常显的竖直滚动条叠在列表自己的视口上（`Scrollbar` 读的是 handle 的
+        // bounds，所以只要它是这个盒子的兄弟节点，位置就自动对）。gpui 的
+        // `overflow_y_scroll` 只裁不画，没有这条，下面的分类看上去就是「没有了」。
+        // 外面这层必须是 `v_flex`：`div()` 默认 `display: Block`，block 容器里
+        // 的 `flex_1` 不起作用，列表又会按内容撑高、什么也滚不动。
         v_flex()
-            .id("tools-catalog-scroll")
+            .relative()
             .flex_1()
-            .gap_4()
-            .overflow_y_scroll()
-            .track_scroll(&self.tools_scroll)
+            .min_h(px(0.))
             .child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child("列出智能体可调用的全部工具，可查看权限门禁与参数结构。"),
+                v_flex()
+                    .id("tools-catalog-scroll")
+                    .flex_1()
+                    .min_h(px(0.))
+                    .gap_4()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.tools_scroll)
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child("列出智能体可调用的全部工具，可查看权限门禁与参数结构。"),
+                    )
+                    .child(manager_search_bar(theme, &self.tool_search, matched, total))
+                    .child(list),
             )
-            .child(manager_search_bar(theme, &self.tool_search, matched, total))
-            .child(list)
+            .child(Scrollbar::vertical(&self.tools_scroll).mode(ScrollbarMode::Always))
             .into_any_element()
     }
 
