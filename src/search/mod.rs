@@ -54,6 +54,10 @@ impl MemoryScope {
         )
     }
 
+    /// Used by the fixture test, which keys cases by the source's scope id. The page
+    /// never parses an id — it iterates `OPTIONS` and the dropdown names each row by
+    /// `label` — so both this and `id` are test-only on purpose (ADR-081).
+    #[cfg(test)]
     pub(crate) fn id(self) -> &'static str {
         match self {
             MemoryScope::All => "all",
@@ -64,8 +68,6 @@ impl MemoryScope {
         }
     }
 
-    /// Used by the fixture test, which keys cases by the source's scope id. The page
-    /// never parses an id — it iterates `OPTIONS` — so this is test-only on purpose.
     #[cfg(test)]
     pub(crate) fn from_id(id: &str) -> Self {
         Self::OPTIONS

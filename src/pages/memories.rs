@@ -3,6 +3,11 @@
 //!
 //! Only the page is here; the form and every write live in `forms/memory.rs`,
 //! which is what keeps this file from being the largest one in the crate.
+//!
+//! 2026-12-14 按用户要求把搜索范围的五枚 chip 收成一枚下拉（ADR-081），位置从
+//! 输入框**后边**挪到前边：收起时写着当前范围，「在搜哪一列」不点开也知道。
+
+use std::rc::Rc;
 
 use crate::*;
 
@@ -152,49 +157,43 @@ impl Shell {
             tr(self.lang, "guiMemoryConfigHint"),
         ));
 
-        // The search bar is the source panel's `.skill-search-bar`: a scope selector
-        // then the box. The selector is five chips instead of a `<select>` because a
-        // desktop window has room to show the options, and the current scope is
-        // otherwise invisible until opened.
-        let mut scope_chips = h_flex().gap_1();
-        for (scope, _) in MemoryScope::OPTIONS {
-            let label = scope.label(self.lang);
-            let target = weak.clone();
-            let active = self.memory_scope == scope;
-            scope_chips = scope_chips.child(
-                div()
-                    .id(SharedString::from(format!("memory-scope-{}", scope.id())))
-                    .px_2()
-                    .py_1()
-                    .rounded_md()
-                    .border_1()
-                    .border_color(if active { theme.primary } else { theme.border })
-                    .text_color(if active {
-                        theme.primary
-                    } else {
-                        theme.muted_foreground
-                    })
-                    .text_xs()
-                    .cursor_pointer()
-                    .child(label)
-                    .click(theme, move |_, _, app| {
-                        let _ = target.update(app, |this, cx| {
+        // 搜索行：范围下拉在输入框**前边**（ADR-081）。收起时写的是当前范围，
+        // 所以「我现在在搜哪一列」不用点开就知道；五枚 chip 与输入框、计数挤在
+        // 同一行，长语言（俄/德）下必然折行。
+        let current = self.memory_scope;
+        let options: Vec<SelectOption> = MemoryScope::OPTIONS
+            .into_iter()
+            .map(|(scope, _)| {
+                let target = weak.clone();
+                SelectOption {
+                    label: scope.label(self.lang).to_string(),
+                    active: scope == current,
+                    pick: Rc::new(move |_, _, cx| {
+                        let _ = target.update(cx, |this, cx| {
                             this.memory_scope = scope;
                             cx.notify();
                         });
                     }),
-            );
-        }
+                }
+            })
+            .collect();
 
         let search_bar = h_flex()
             .items_center()
-            .gap_2()
+            .flex_wrap()
+            .gap_3()
+            .child(dropdown_button(
+                "memory-scope",
+                current.label(self.lang).to_string(),
+                options,
+                // 向下展开：这一行在窗口顶部，向上会把菜单弹到窗口外。
+                Anchor::TopLeft,
+            ))
             .child(
                 div()
                     .w(px(300.))
                     .child(Input::new(&self.memory_search).cleanable(true)),
             )
-            .child(scope_chips)
             // Both numbers, because "3" alone cannot say whether 3 is all of them:
             // the source prints `matched/total` for the same reason.
             .child(
