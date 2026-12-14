@@ -194,29 +194,19 @@ mod localized_shell {
     /// `tr` 查不到时退回键名（那是给人看的缺翻译信号），而壳层的键是字面量——拼错一个，
     /// 那一行就变成 `guiSummaryOverveiw`。这类错编译得过、界面照画，只有人肉扫页面才
     /// 发现得了，所以在这里扫源码。
+    ///
+    /// 不按 `tr(lang, "` 这种整串去找：实参一旦换行或被写成 `self.lang`／`Lang::ZhCn`／
+    /// `descriptions_follow_chinese(..)` 之外的表达式，整串就不匹配，漏掉的键悄悄退回键名。
+    /// 这里先剥注释，再按括号读「第二个实参是字符串字面量」——换行、空格、哪种 lang
+    /// 表达式都不影响（2026-12-14：`trf(\n self.lang,\n "guiByteCount"` 就是这么漏的）。
     #[test]
     fn every_key_the_shell_asks_for_exists() {
-        let patterns = [
-            "tr(lang, \"",
-            "tr(self.lang, \"",
-            "tr(Lang::ZhCn, \"",
-            "trf(lang, \"",
-            "trf(self.lang, \"",
-        ];
         let mut keys = Vec::new();
         for (_, text) in crate::tests::source::FILES {
-            for pattern in patterns {
-                let mut rest = text;
-                while let Some(at) = rest.find(pattern) {
-                    let after = &rest[at + pattern.len()..];
-                    let end = after.find('"').expect("tr 的第二个实参应该是字符串字面量");
-                    keys.push(&after[..end]);
-                    rest = &after[end..];
-                }
-            }
+            keys.extend(keys_asked_of(printable(text)));
         }
-        assert!(keys.len() >= 6, "只扫到 {} 个键，模式写错了", keys.len());
-        for key in keys {
+        assert!(keys.len() >= 200, "只扫到 {} 个键，扫描器写错了", keys.len());
+        for key in &keys {
             assert!(
                 i18n::has_key(Lang::En, key),
                 "{key} 不在英文包里——壳层那一行会显示成键名"
@@ -226,6 +216,130 @@ mod localized_shell {
         for (group, _) in NAV_GROUPS {
             assert!(i18n::has_key(Lang::En, group), "{group} 不在英文包里");
         }
+    }
+
+    /// 注释掉的部分不算「壳层要的键」：说明文字里写 `tr(..)` 的例子不该让测试变红。
+    ///
+    /// `#[cfg(test)]` 之后的一整段也跳过：那是文件里的内嵌测试，`i18n.rs` 的
+    /// 「查不到就退回键名」用的假键（`noSuchKeyAnywhere`）住在那里，它不是壳层要的键。
+    fn printable(source: &str) -> String {
+        let source = match source.find("#[cfg(test)]") {
+            Some(at) => &source[..at],
+            None => source,
+        };
+        let chars: Vec<char> = source.chars().collect();
+        let mut out = String::with_capacity(source.len());
+        let mut i = 0;
+        while i < chars.len() {
+            let c = chars[i];
+            if c == '/' && chars.get(i + 1) == Some(&'/') {
+                while i < chars.len() && chars[i] != '\n' {
+                    i += 1;
+                }
+                continue;
+            }
+            if c == '/' && chars.get(i + 1) == Some(&'*') {
+                i += 2;
+                while i < chars.len() && !(chars[i] == '*' && chars.get(i + 1) == Some(&'/')) {
+                    if chars[i] == '\n' {
+                        out.push('\n');
+                    }
+                    i += 1;
+                }
+                i += 2;
+                continue;
+            }
+            if c == '"' {
+                // 字符串原样抄进去，里面的 `//` 与 `/*` 不是注释。
+                out.push(c);
+                i += 1;
+                while i < chars.len() {
+                    out.push(chars[i]);
+                    if chars[i] == '\\' {
+                        if let Some(next) = chars.get(i + 1) {
+                            out.push(*next);
+                            i += 2;
+                            continue;
+                        }
+                    }
+                    if chars[i] == '"' {
+                        i += 1;
+                        break;
+                    }
+                    i += 1;
+                }
+                continue;
+            }
+            out.push(c);
+            i += 1;
+        }
+        out
+    }
+
+    /// 每一处 `tr(..)` / `trf(..)` 的第二个实参。
+    fn keys_asked_of(source: String) -> Vec<String> {
+        let chars: Vec<char> = source.chars().collect();
+        let mut keys = Vec::new();
+        let mut i = 0;
+        while i + 3 <= chars.len() {
+            // 前面不能接着标识符字符，`attr(` 里的 `tr(` 才有这种前缀。
+            let starts_call = chars[i] == 't'
+                && chars[i + 1] == 'r'
+                && (chars[i + 2] == '('
+                    || (chars[i + 2] == 'f' && chars.get(i + 3) == Some(&'(')))
+                && (i == 0 || !(chars[i - 1].is_alphanumeric() || chars[i - 1] == '_'));
+            if !starts_call {
+                i += 1;
+                continue;
+            }
+            let open = if chars[i + 2] == '(' { i + 2 } else { i + 3 };
+            let Some((comma, _)) = skip_argument(&chars, open + 1) else {
+                i = open + 1;
+                continue;
+            };
+            let mut at = comma + 1;
+            while chars.get(at).is_some_and(|c| c.is_whitespace()) {
+                at += 1;
+            }
+            if chars.get(at) != Some(&'"') {
+                i = comma + 1;
+                continue;
+            }
+            let mut end = at + 1;
+            while end < chars.len() && chars[end] != '"' {
+                end += if chars[end] == '\\' { 2 } else { 1 };
+            }
+            keys.push(chars[at + 1..end].iter().collect());
+            i = end + 1;
+        }
+        keys
+    }
+
+    /// 从 `from` 起找到当前这一层的逗号（跳过括号与字符串）。
+    fn skip_argument(chars: &[char], from: usize) -> Option<(usize, usize)> {
+        let mut depth = 0;
+        let mut i = from;
+        while i < chars.len() {
+            match chars[i] {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => {
+                    if depth == 0 {
+                        return None;
+                    }
+                    depth -= 1;
+                }
+                ',' if depth == 0 => return Some((i, i)),
+                '"' => {
+                    i += 1;
+                    while i < chars.len() && chars[i] != '"' {
+                        i += if chars[i] == '\\' { 2 } else { 1 };
+                    }
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+        None
     }
 }
 

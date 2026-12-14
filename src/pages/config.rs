@@ -16,6 +16,8 @@ impl Shell {
     /// is these five rows — re-running `load_overview` would let an unrelated read
     /// failure turn a successful save into an error message.
     pub(crate) fn reload_config(&mut self) -> Result<(), String> {
+        // 先取语言：几个 `map_err` 闭包与 `&self.store` 同时活着。
+        let lang = self.lang;
         let Some(store) = &self.store else {
             return Ok(());
         };
@@ -23,19 +25,19 @@ impl Shell {
         let config = ConfigView {
             max_steps: store
                 .max_steps_config()
-                .map_err(|error| format!("读取最大步数失败：{error}"))?,
+                .map_err(|error| trf(lang, "guiLoadMaxStepsFailed", &[&error.to_string()]))?,
             agents_md: store
                 .agents_md_config()
-                .map_err(|error| format!("读取 AGENTS.md 配置失败：{error}"))?,
+                .map_err(|error| trf(lang, "guiLoadAgentsMdFailed", &[&error.to_string()]))?,
             permission_mode: store
                 .permission_mode_config(permission_mode_env.as_deref())
-                .map_err(|error| format!("读取工具确认模式失败：{error}"))?,
+                .map_err(|error| trf(lang, "guiLoadPermissionModeFailed", &[&error.to_string()]))?,
             translation: store
                 .translation_config()
-                .map_err(|error| format!("读取翻译模型失败：{error}"))?,
+                .map_err(|error| trf(lang, "guiLoadTranslationFailed", &[&error.to_string()]))?,
             retention: store
                 .retention_config()
-                .map_err(|error| format!("读取保留设置失败：{error}"))?,
+                .map_err(|error| trf(lang, "guiLoadRetentionFailed", &[&error.to_string()]))?,
         };
         self.data.config = config;
         Ok(())
@@ -49,9 +51,10 @@ impl Shell {
     /// the text-to-integer step, which the source does in the browser and the window
     /// has to do somewhere.
     pub(crate) fn save_config(&mut self, section: ConfigSection, cx: &mut Context<Self>) {
+        let lang = self.lang;
         self.config_write_error = None;
         if !self.writable {
-            self.config_write_error = Some((section, "只读模式，无法写入。".to_string()));
+            self.config_write_error = Some((section, tr(lang, "guiReadOnlyNoWrite").to_string()));
             return;
         }
         let steps_text = self.config_max_steps_input.read(cx).value().to_string();
@@ -90,7 +93,7 @@ impl Shell {
                 ConfigSection::Permission => match permission {
                     Some(mode) => store.set_permission_mode(&mode).map(|_| ()),
                     None => Err(dao_rs::ConfigWriteError::Rejected(
-                        "请选择一种工具确认模式。".to_string(),
+                        tr(lang, "guiPickPermissionMode").to_string(),
                     )),
                 },
                 ConfigSection::Retention => dao_rs::parse_int_input(&days_text)
@@ -134,7 +137,7 @@ impl Shell {
                 row = row.child(
                     v_flex()
                         .gap_1()
-                        .child(caption("最大步数（1–10000）"))
+                        .child(caption(tr(self.lang, "guiMaxStepsPlaceholder")))
                         .child(
                             div()
                                 .w(px(160.))
@@ -146,7 +149,7 @@ impl Shell {
                 // The model list is the same one the schedule editor offers, plus
                 // "不翻译" first: an empty id is how the feature is turned off, and
                 // that is a state worth being able to click rather than type.
-                let mut options: Vec<(Option<String>, String)> = vec![(None, "不翻译".to_string())];
+                let mut options: Vec<(Option<String>, String)> = vec![(None, tr(self.lang, "translationModelOff").to_string())];
                 options.extend(self.data.models.iter().map(|model| {
                     (
                         Some(model.model_id.clone()),
@@ -159,7 +162,7 @@ impl Shell {
                 }));
                 row = row.child(config_choice_row(
                     theme,
-                    "翻译模型",
+                    tr(self.lang, "translationModelLabel"),
                     ConfigChoice::Translation,
                     self.config_translation_choice.as_deref(),
                     &options,
@@ -168,8 +171,8 @@ impl Shell {
             }
             ConfigSection::AgentsMd => {
                 let options: Vec<(Option<String>, String)> = vec![
-                    (Some("on".to_string()), "读取".to_string()),
-                    (Some("off".to_string()), "不读取".to_string()),
+                    (Some("on".to_string()), tr(self.lang, "guiReadOn").to_string()),
+                    (Some("off".to_string()), tr(self.lang, "guiReadOff").to_string()),
                 ];
                 let current = if self.config_agents_md_enabled {
                     Some("on")
@@ -179,7 +182,7 @@ impl Shell {
                 row = row
                     .child(config_choice_row(
                         theme,
-                        "是否读取",
+                        tr(self.lang, "guiReadAgentsMd"),
                         ConfigChoice::AgentsMdToggle,
                         current,
                         &options,
@@ -188,7 +191,7 @@ impl Shell {
                     .child(
                         v_flex()
                             .gap_1()
-                            .child(caption("单文件字节上限（1024–1048576）"))
+                            .child(caption(tr(self.lang, "guiAgentsMdBytesPlaceholder")))
                             .child(div().w(px(180.)).child(
                                 Input::new(&self.config_agents_md_bytes_input).cleanable(true),
                             )),
@@ -196,13 +199,13 @@ impl Shell {
             }
             ConfigSection::Permission => {
                 let options: Vec<(Option<String>, String)> = vec![
-                    (Some("ask".to_string()), "询问".to_string()),
-                    (Some("auto_approve".to_string()), "自动批准".to_string()),
-                    (Some("deny_all".to_string()), "全部拒绝".to_string()),
+                    (Some("ask".to_string()), tr(self.lang, "permissionModeAsk").to_string()),
+                    (Some("auto_approve".to_string()), tr(self.lang, "permissionModeAuto").to_string()),
+                    (Some("deny_all".to_string()), tr(self.lang, "permissionModeDenyAll").to_string()),
                 ];
                 row = row.child(config_choice_row(
                     theme,
-                    "全局模式",
+                    tr(self.lang, "guiGlobalMode"),
                     ConfigChoice::Permission,
                     self.config_permission_choice.as_deref(),
                     &options,
@@ -214,7 +217,7 @@ impl Shell {
                     row.child(
                         v_flex()
                             .gap_1()
-                            .child(caption("保留天数（0 表示保留全部）"))
+                            .child(caption(tr(self.lang, "guiRetentionDaysPlaceholder")))
                             .child(div().w(px(160.)).child(
                                 Input::new(&self.config_retention_days_input).cleanable(true),
                             )),
@@ -224,7 +227,7 @@ impl Shell {
 
         let target = weak.clone();
         row = row.child(
-            action_button(theme, "保存", false)
+            action_button(theme, tr(self.lang, "webSearchSave"), false)
                 .id(SharedString::from(format!("save-{section:?}")))
                 .click(theme, move |_, _, app| {
                     let _ = target.update(app, |this, cx| {
@@ -256,7 +259,7 @@ impl Shell {
         let config = &self.data.config;
 
         let translation_value = if config.translation.model_name.is_empty() {
-            "不翻译".to_string()
+            tr(self.lang, "translationModelOff").to_string()
         } else {
             config.translation.model_name.clone()
         };
@@ -266,9 +269,13 @@ impl Shell {
             config.translation.model_id.clone()
         };
         let retention_value = if config.retention.retention_days == 0 {
-            "0 天（保留全部）".to_string()
+            tr(self.lang, "guiRetentionKeepAllDays").to_string()
         } else {
-            format!("{} 天", config.retention.retention_days)
+            trf(
+                self.lang,
+                "guiDayCount",
+                &[&config.retention.retention_days.to_string()],
+            )
         };
         let editor = |section: ConfigSection| {
             if self.writable {
@@ -282,80 +289,100 @@ impl Shell {
             .gap_4()
             .child(config_card(
                 theme,
-                "全局最大步数",
+                tr(self.lang, "maxStepsTitle"),
                 &config.max_steps.source,
                 &[
-                    ("最大步数", format!("{} 步", config.max_steps.max_steps)),
-                    ("取值范围", "1–10000，超出直接拒绝".to_string()),
+                    (
+                        tr(self.lang, "guiMaxSteps"),
+                        trf(
+                            self.lang,
+                            "guiStepCount",
+                            &[&config.max_steps.max_steps.to_string()],
+                        ),
+                    ),
+                    (
+                        tr(self.lang, "guiAllowedRange"),
+                        tr(self.lang, "guiAllowedRangeSteps").to_string(),
+                    ),
                 ],
                 "settings.agent_max_steps",
-                "设置全局 ReAct 最大步数，对所有新创建的任务生效。",
+                tr(self.lang, "maxStepsHint"),
                 editor(ConfigSection::MaxSteps),
                 self.lang,
             ))
             .child(config_card(
                 theme,
-                "深度思考翻译",
+                tr(self.lang, "translationTitle"),
                 &config.translation.source,
-                &[("翻译模型", translation_value), ("模型 ID", translation_id)],
+                &[
+                    (tr(self.lang, "translationModelLabel"), translation_value),
+                    (tr(self.lang, "guiModelId"), translation_id),
+                ],
                 "settings.translation_model_id",
-                "任务完成后，用这个模型把深度思考内容翻译成当前界面语言；不指定模型就不翻译。\
-                 选了模型又被删除的，按未配置处理。",
+                tr(self.lang, "guiTranslationCardHint"),
                 editor(ConfigSection::Translation),
                 self.lang,
             ))
             .child(config_card(
                 theme,
-                "AGENTS.md 项目指令",
+                tr(self.lang, "agentsMdTitle"),
                 &config.agents_md.source,
                 &[
-                    ("读取工作区 AGENTS.md", yes_no(config.agents_md.enabled, self.lang)),
                     (
-                        "单文件字节上限",
-                        format!(
-                            "{} 字节（{} KB）",
-                            config.agents_md.max_bytes,
-                            config.agents_md.max_bytes / 1024
+                        tr(self.lang, "agentsMdEnabled"),
+                        yes_no(config.agents_md.enabled, self.lang),
+                    ),
+                    (
+                        tr(self.lang, "agentsMdMaxBytes"),
+                        trf(
+                            self.lang,
+                            "guiByteCount",
+                            &[
+                                &config.agents_md.max_bytes.to_string(),
+                                &(config.agents_md.max_bytes / 1024).to_string(),
+                            ],
                         ),
                     ),
                 ],
                 "settings.agents_md_config",
-                "工作区根目录的 AGENTS.md 会全文进入系统提示词，子目录的只列成索引。\
-                 单文件 1024–1048576 字节。",
+                tr(self.lang, "agentsMdHint"),
                 editor(ConfigSection::AgentsMd),
                 self.lang,
             ))
             .child(config_card(
                 theme,
-                "工具确认",
+                tr(self.lang, "permissionModeTitle"),
                 &config.permission_mode.source,
                 &[
-                    ("模式", permission_mode_label(&config.permission_mode.mode, self.lang)),
-                    ("模式值", config.permission_mode.mode.clone()),
+                    (
+                        tr(self.lang, "permissionModeSet"),
+                        permission_mode_label(&config.permission_mode.mode, self.lang),
+                    ),
+                    (
+                        tr(self.lang, "guiModeValue"),
+                        config.permission_mode.mode.clone(),
+                    ),
                 ],
-                "settings.permission_mode（未设置时读 PERMISSION_MODE）",
-                "自动批准会关闭确认弹窗；全部拒绝会拒绝所有受门禁的工具调用。\
-                 除非弹窗确实妨碍你，否则保持每次都确认。",
+                tr(self.lang, "guiPermissionModeSource"),
+                tr(self.lang, "guiPermissionCardHint"),
                 editor(ConfigSection::Permission),
                 self.lang,
             ))
             .child(config_card(
                 theme,
-                "保留设置",
+                tr(self.lang, "retentionTitle"),
                 &config.retention.source,
-                &[("保留天数", retention_value)],
+                &[(tr(self.lang, "guiRetentionDays"), retention_value)],
                 "settings.task_retention_days",
-                "设置为 0 表示保留全部任务记录；清理由后台每小时扫一次，不在保存时执行。",
+                tr(self.lang, "guiRetentionCleanupHint"),
                 editor(ConfigSection::Retention),
                 self.lang,
             ));
 
         let note = if self.writable {
-            "写模式：五项各自是一个 settings 行，保存后立刻对下一个任务生效，不等重启。\
-             来源一栏说明当前值是谁定的——数据库里没有行时才会读环境变量或代码默认值。"
+            tr(self.lang, "guiConfigWriteNote")
         } else {
-            "只读视图：这五项存在 settings 表里，由 web 端的全局配置面板写入。\
-             来源一栏说明当前值是谁定的——数据库里没有行时才会读环境变量或代码默认值。"
+            tr(self.lang, "guiConfigReadOnlyNote")
         };
 
         v_flex()
@@ -395,9 +422,9 @@ impl Shell {
 
                 let mut rows = v_flex();
                 if total == 0 {
-                    rows = rows.child(empty_note(theme, "暂无工作空间配置"));
+                    rows = rows.child(empty_note(theme, tr(self.lang, "workspaceListEmpty")));
                 } else if matched.is_empty() {
-                    rows = rows.child(empty_note(theme, "没有匹配结果"));
+                    rows = rows.child(empty_note(theme, tr(self.lang, "managerSearchNoMatch")));
                 }
                 for workspace in &matched {
                     let workspace_id = workspace.workspace_id.clone();
@@ -433,7 +460,14 @@ impl Shell {
                     ))
                     .child(
                         table_frame(theme)
-                            .child(table_header(theme, &["名称", "根目录", "会话数"]))
+                            .child(table_header(
+                            theme,
+                            &[
+                                tr(self.lang, "providerListName"),
+                                tr(self.lang, "workspaceFormRoot"),
+                                tr(self.lang, "workspaceListSessions"),
+                            ],
+                        ))
                             .child(rows),
                     )
                     .into_any_element()
