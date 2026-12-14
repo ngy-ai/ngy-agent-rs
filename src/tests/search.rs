@@ -1,0 +1,445 @@
+//! The three search boxes whose needles are enumerated in the source: memory,
+//! skills, and the three manager tables. Each compares its page's hits to the
+//! JavaScript's own answer, case by case.
+
+use crate::*;
+
+/// The memories search box, judged against the JavaScript it replaces.
+///
+/// The filter runs in the browser in the source app (`matchesKeyword` over the
+/// list already loaded), so the oracle cannot be a Python loader: `gen_memory_search.mjs`
+/// evaluates the two .jsx declarations and records what they returned for the same
+/// 19 real notes. Five scopes times 28 needles, including an empty needle, a
+/// whitespace-only one, and needles that would be a pattern in a regex engine.
+#[cfg(test)]
+mod memory_search {
+    use super::*;
+
+    fn fixture() -> serde_json::Value {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("dao-rs")
+            .join("fixtures")
+            .join("memory_search.json");
+        let text = std::fs::read_to_string(path).expect("dao-rs/fixtures/memory_search.json");
+        serde_json::from_str(&text).expect("fixture is JSON")
+    }
+
+    /// The fixture records what the five fields held; the search reads no other
+    /// column, so the timestamps are left empty rather than invented.
+    fn memory_from(value: &serde_json::Value) -> Memory {
+        let text = |field: &str| value[field].as_str().unwrap_or_default().to_string();
+        Memory {
+            memory_id: text("memory_id"),
+            name: text("name"),
+            kind: text("type"),
+            description: text("description"),
+            body: text("body"),
+            source_task_id: String::new(),
+            created_at: String::new(),
+            updated_at: String::new(),
+        }
+    }
+
+    #[test]
+    fn keyword_results_match_the_javascript() {
+        let fixture = fixture();
+        let memories: Vec<Memory> = fixture["memories"]
+            .as_array()
+            .expect("memories")
+            .iter()
+            .map(memory_from)
+            .collect();
+
+        // The scope ids and their field lists come from the fixture, not from the
+        // enum, so a scope added on one side and not the other fails here rather
+        // than silently reading the wrong column.
+        let scopes = fixture["scopes"].as_array().expect("scopes");
+        assert_eq!(scopes.len(), MemoryScope::OPTIONS.len());
+        for (scope, recorded) in MemoryScope::OPTIONS.iter().zip(scopes) {
+            assert_eq!(scope.0.id(), recorded["id"].as_str().unwrap_or(""));
+            let fields: Vec<&str> = recorded["fields"]
+                .as_array()
+                .expect("fields")
+                .iter()
+                .map(|field| field.as_str().unwrap_or(""))
+                .collect();
+            assert_eq!(
+                scope.0.field_names(),
+                fields.as_slice(),
+                "scope {}",
+                scope.0.id()
+            );
+        }
+
+        let mut seen = 0;
+        for case in fixture["cases"].as_array().expect("cases") {
+            let keyword = case["keyword"].as_str().expect("keyword");
+            let scope = MemoryScope::from_id(case["scope"].as_str().expect("scope"));
+            let expected: Vec<&str> = case["hits"]
+                .as_array()
+                .expect("hits")
+                .iter()
+                .map(|hit| hit.as_str().unwrap_or(""))
+                .collect();
+            let got: Vec<&str> = memories
+                .iter()
+                .filter(|memory| memory_matches(keyword, scope, memory))
+                .map(|memory| memory.memory_id.as_str())
+                .collect();
+            assert_eq!(
+                got,
+                expected,
+                "keyword {keyword:?} scope {}",
+                case["scope"].as_str().unwrap_or("")
+            );
+            seen += 1;
+        }
+        assert_eq!(
+            seen,
+            fixture["keywords"].as_array().expect("keywords").len() * MemoryScope::OPTIONS.len()
+        );
+    }
+
+    /// A scope id the enum does not know falls back to `all`, which is what the
+    /// dropdown does when its stored value is gone: it selects the first option.
+    #[test]
+    fn unknown_scope_ids_fall_back_to_all() {
+        for id in ["", "NAME", "kind", " title "] {
+            assert_eq!(MemoryScope::from_id(id), MemoryScope::All, "{id:?}");
+        }
+        for (scope, _) in MemoryScope::OPTIONS {
+            assert_eq!(MemoryScope::from_id(scope.id()), scope);
+        }
+    }
+
+    /// The task button shows eight characters so a UUID does not set the row's
+    /// width. A byte slice would panic on the multibyte case below.
+    #[test]
+    fn short_ids_count_characters_not_bytes() {
+        assert_eq!(
+            short_id("7f3329d4-099c-40bf-b940-41f8d9b8d7ba"),
+            "7f3329d4…"
+        );
+        assert_eq!(short_id("abc"), "abc");
+        assert_eq!(short_id(""), "");
+        assert_eq!(short_id("记忆任务标识"), "记忆任务标识");
+        assert_eq!(short_id("记忆任务标识abc"), "记忆任务标识ab…");
+    }
+}
+
+/// The skills page's search box, judged against the JavaScript it replaces.
+///
+/// The same oracle as the memories box: the source filters in the browser, so
+/// `gen_skill_search.mjs` pulls `matchesKeyword` and `SkillManager.jsx`'s
+/// `SEARCH_SCOPE_FIELDS` out of the .jsx by text, evaluates them in node, and records
+/// what they returned for the 28 skills the real scanner found on this machine. Four
+/// scopes times 32 needles — the empty one, a whitespace-only one, case-only
+/// differences, a needle that lives only in a description, one that lives only in a
+/// path, a folder name two roots share, and text that would be a pattern in a regex
+/// engine but is plain here.
+#[cfg(test)]
+mod skill_search {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn fixture() -> serde_json::Value {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("dao-rs")
+            .join("fixtures")
+            .join("skill_search.json");
+        let text = std::fs::read_to_string(path).expect("dao-rs/fixtures/skill_search.json");
+        serde_json::from_str(&text).expect("fixture is JSON")
+    }
+
+    fn skill_from(value: &serde_json::Value) -> Skill {
+        let text = |field: &str| value[field].as_str().unwrap_or_default().to_string();
+        Skill {
+            name: text("name"),
+            display_name: text("display_name"),
+            description: text("description"),
+            path: text("path"),
+            root: text("root"),
+        }
+    }
+
+    fn corpus(fixture: &serde_json::Value) -> Vec<Skill> {
+        fixture["skills"]
+            .as_array()
+            .expect("skills")
+            .iter()
+            .map(skill_from)
+            .collect()
+    }
+
+    #[test]
+    fn keyword_results_match_the_javascript() {
+        let fixture = fixture();
+        let skills = corpus(&fixture);
+
+        // The scope ids and their field lists come from the fixture, not from the
+        // enum, so a scope added on one side and not the other fails here rather than
+        // silently reading the wrong field.
+        let scopes = fixture["scopes"].as_array().expect("scopes");
+        assert_eq!(scopes.len(), SkillScope::OPTIONS.len());
+        for (scope, recorded) in SkillScope::OPTIONS.iter().zip(scopes) {
+            assert_eq!(scope.0.id(), recorded["id"].as_str().unwrap_or(""));
+            let fields: Vec<&str> = recorded["fields"]
+                .as_array()
+                .expect("fields")
+                .iter()
+                .map(|field| field.as_str().unwrap_or(""))
+                .collect();
+            assert_eq!(
+                scope.0.field_names(),
+                fields.as_slice(),
+                "scope {}",
+                scope.0.id()
+            );
+        }
+
+        let mut seen = 0;
+        for case in fixture["cases"].as_array().expect("cases") {
+            let keyword = case["keyword"].as_str().expect("keyword");
+            let scope = SkillScope::from_id(case["scope"].as_str().expect("scope"));
+            let expected: Vec<&str> = case["hits"]
+                .as_array()
+                .expect("hits")
+                .iter()
+                .map(|hit| hit.as_str().unwrap_or(""))
+                .collect();
+            let got: Vec<&str> = skills
+                .iter()
+                .filter(|skill| skill_matches(keyword, scope, skill))
+                .map(|skill| skill.path.as_str())
+                .collect();
+            assert_eq!(
+                got,
+                expected,
+                "keyword {keyword:?} scope {}",
+                case["scope"].as_str().unwrap_or("")
+            );
+            seen += 1;
+        }
+        assert_eq!(
+            seen,
+            fixture["keywords"].as_array().expect("keywords").len() * SkillScope::OPTIONS.len()
+        );
+    }
+
+    /// A scope id the enum does not know falls back to `all`, which is what a chip row
+    /// does when its stored value is gone: it falls back to the first option.
+    #[test]
+    fn unknown_scope_ids_fall_back_to_all() {
+        for id in ["", "NAME", "root", " path "] {
+            assert_eq!(SkillScope::from_id(id), SkillScope::All, "{id:?}");
+        }
+        for (scope, _) in SkillScope::OPTIONS {
+            assert_eq!(SkillScope::from_id(scope.id()), scope);
+        }
+    }
+
+    /// `all` lists `root`, and every scanned path is that root plus the folder — so
+    /// the field can never change an answer. Pinned rather than dropped: the day the
+    /// scanner produces a path outside its root, this fails and the `all` list has to
+    /// be read again.
+    #[test]
+    fn the_root_field_cannot_change_an_answer() {
+        let fixture = fixture();
+        let skills = corpus(&fixture);
+        assert!(!skills.is_empty());
+        for skill in &skills {
+            assert!(
+                skill.path.starts_with(&skill.root),
+                "{} is not under {}",
+                skill.path,
+                skill.root
+            );
+        }
+        for case in fixture["cases"].as_array().expect("cases") {
+            let keyword = case["keyword"].as_str().expect("keyword");
+            for skill in &skills {
+                let with_root = skill_matches(keyword, SkillScope::All, skill);
+                let without_root = keyword_matches(
+                    keyword,
+                    &[
+                        skill.display_name.as_str(),
+                        skill.name.as_str(),
+                        skill.description.as_str(),
+                        skill.path.as_str(),
+                    ],
+                );
+                assert_eq!(with_root, without_root, "{keyword:?} {}", skill.path);
+            }
+        }
+    }
+}
+
+/// The three manager tables' search boxes, judged against the JavaScript they replace.
+///
+/// `gen_manager_search.py` is the only generator here that needs both halves: the rows
+/// come from the three real list routes on a seeded temporary database, and the filter
+/// is the real `matchesKeyword` run in node over the real argument list. That argument
+/// list is the interesting part — dropping `protocol` or `base_url` from it changes no
+/// code, only which rows a person can find — so the fixture records it per page and
+/// this test compares it to the constant the page filters with.
+#[cfg(test)]
+mod manager_search {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn fixture() -> serde_json::Value {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("dao-rs")
+            .join("fixtures")
+            .join("manager_search.json");
+        let text = std::fs::read_to_string(path).expect("dao-rs/fixtures/manager_search.json");
+        serde_json::from_str(&text).expect("fixture is JSON")
+    }
+
+    fn text(value: &serde_json::Value, field: &str) -> String {
+        value[field].as_str().unwrap_or_default().to_string()
+    }
+
+    /// Only the columns the filter reads are recorded; the rest are given the values a
+    /// row with no data would have, because inventing them would suggest the test
+    /// checks them.
+    fn provider_from(value: &serde_json::Value) -> Provider {
+        Provider {
+            provider_id: text(value, "provider_id"),
+            name: text(value, "name"),
+            protocol: text(value, "protocol"),
+            base_url: text(value, "base_url"),
+            rpm_limit: 0,
+            model_count: 0,
+            created_at: String::new(),
+            updated_at: String::new(),
+        }
+    }
+
+    fn model_from(value: &serde_json::Value) -> Model {
+        Model {
+            model_id: text(value, "model_id"),
+            name: text(value, "name"),
+            provider_id: String::new(),
+            provider_name: text(value, "provider_name"),
+            protocol: text(value, "protocol"),
+            base_url: text(value, "base_url"),
+            supports_tool_calls: false,
+            supports_image_input: false,
+            thinking_mode: false,
+            max_input_tokens: 0,
+            max_output_tokens: 0,
+            created_at: String::new(),
+            updated_at: String::new(),
+        }
+    }
+
+    fn server_from(value: &serde_json::Value) -> McpServer {
+        McpServer {
+            mcp_id: text(value, "mcp_id"),
+            name: text(value, "name"),
+            description: text(value, "description"),
+            transport: text(value, "transport"),
+            target: text(value, "target"),
+            created_at: String::new(),
+            updated_at: String::new(),
+        }
+    }
+
+    fn strings(value: &serde_json::Value) -> Vec<String> {
+        value
+            .as_array()
+            .expect("an array")
+            .iter()
+            .map(|item| item.as_str().unwrap_or("").to_string())
+            .collect()
+    }
+
+    #[test]
+    fn filters_match_the_javascript() {
+        let fixture = fixture();
+        let keywords = strings(&fixture["keywords"]);
+        assert!(!keywords.is_empty());
+
+        let mut providers: Vec<Provider> = Vec::new();
+        let mut models: Vec<Model> = Vec::new();
+        let mut servers: Vec<McpServer> = Vec::new();
+        let mut seen = 0;
+
+        for page in fixture["pages"].as_array().expect("pages") {
+            let name = page["page"].as_str().expect("page");
+            let rows = page["rows"].as_array().expect("rows");
+            let expected_fields: &[&str] = match name {
+                "providers" => &PROVIDER_SEARCH_FIELDS,
+                "models" => &MODEL_SEARCH_FIELDS,
+                "mcp" => &MCP_SEARCH_FIELDS,
+                other => panic!("unknown page {other}"),
+            };
+            let recorded: Vec<String> = strings(&page["fields"]);
+            assert_eq!(
+                expected_fields,
+                recorded.as_slice(),
+                "{name}: the argument list the source passes, in its order"
+            );
+
+            match name {
+                "providers" => providers = rows.iter().map(provider_from).collect(),
+                "models" => models = rows.iter().map(model_from).collect(),
+                _ => servers = rows.iter().map(server_from).collect(),
+            }
+            assert!(!rows.is_empty(), "{name}: the fixture carries the rows too");
+
+            for case in page["cases"].as_array().expect("cases") {
+                let keyword = case["keyword"].as_str().expect("keyword");
+                let expected = strings(&case["hits"]);
+                let hits: Vec<String> = match name {
+                    "providers" => providers
+                        .iter()
+                        .filter(|provider| provider_matches(keyword, provider))
+                        .map(|provider| provider.provider_id.clone())
+                        .collect(),
+                    "models" => models
+                        .iter()
+                        .filter(|model| model_matches(keyword, model))
+                        .map(|model| model.model_id.clone())
+                        .collect(),
+                    _ => servers
+                        .iter()
+                        .filter(|server| mcp_matches(keyword, server))
+                        .map(|server| server.mcp_id.clone())
+                        .collect(),
+                };
+                assert_eq!(hits, expected, "{name} {keyword:?}");
+                seen += 1;
+            }
+        }
+
+        assert_eq!(
+            seen,
+            keywords.len() * fixture["pages"].as_array().expect("pages").len()
+        );
+    }
+
+    /// An empty or blank needle matches every row, on all three pages — which is what
+    /// makes clearing the box the same thing as not searching.
+    #[test]
+    fn a_blank_needle_keeps_every_row() {
+        let fixture = fixture();
+        let mut checked = 0;
+        for page in fixture["pages"].as_array().expect("pages") {
+            let rows = page["rows"].as_array().expect("rows");
+            for case in page["cases"].as_array().expect("cases") {
+                let keyword = case["keyword"].as_str().expect("keyword");
+                if !keyword.trim().is_empty() {
+                    continue;
+                }
+                assert_eq!(strings(&case["hits"]).len(), rows.len(), "{keyword:?}");
+                checked += 1;
+            }
+        }
+        assert!(
+            checked >= 6,
+            "the fixture carries the empty and the blank needle on every page"
+        );
+    }
+}

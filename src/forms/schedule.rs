@@ -1,0 +1,481 @@
+//! The scheduled-task form: create and edit share one sheet, and the blocker
+//! line explains what would stop a run before anyone presses it.
+//!
+//! An edit sends only what is shown — the other five fields go out as `Unset`,
+//! because a `Null` there would unbind a model nobody touched (ADR-029).
+
+use crate::*;
+
+/// The refusal each schedule's manual trigger would carry, keyed by id.
+///
+/// `plan_manual_run` answers three things and only one of them belongs on a card: a
+/// `Skipped` plan is a run in flight (the card already says "运行中"), and `Ready`
+/// is a schedule with nothing to warn about. What is left is the sentence a
+/// `failed` run row would hold — the one an operator would otherwise read only
+/// after an unattended fire.
+pub(crate) fn schedule_blockers(
+    store: &dao_rs::Store,
+    schedules: &[Schedule],
+) -> Result<HashMap<String, String>, String> {
+    let mut blockers = HashMap::new();
+    for schedule in schedules {
+        let plan = store
+            .plan_manual_run(schedule)
+            .map_err(|error| format!("读取定时任务启动预检失败：{error}"))?;
+        if let Some(error) = plan.blocker() {
+            blockers.insert(schedule.schedule_id.clone(), error.to_string());
+        }
+    }
+    Ok(blockers)
+}
+
+impl Shell {
+    /// The new-schedule form.
+    ///
+    /// Four fields, in the order the route checks them: prompt, cron, agent, name.
+    /// The name is last because it is the optional one — leaving it empty derives a
+    /// label from the prompt, which is what an operator expects when they skip it.
+    pub(crate) fn schedule_form(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
+        let submit_target = weak.clone();
+        let cancel_target = weak.clone();
+
+        let editing = self.schedule_editing.as_deref();
+        let title = match editing {
+            None => "新建定时任务".to_string(),
+            Some(id) => self
+                .data
+                .schedules
+                .iter()
+                .find(|schedule| schedule.schedule_id == id)
+                .map(|schedule| {
+                    if schedule.name.is_empty() {
+                        "编辑：未命名任务".to_string()
+                    } else {
+                        format!("编辑：{}", schedule.name)
+                    }
+                })
+                .unwrap_or_else(|| "编辑定时任务".to_string()),
+        };
+        let submit_label = if editing.is_some() {
+            "保存"
+        } else {
+            "创建"
+        };
+
+        // A model or workspace with no name is shown by its id: an unnamed row is a
+        // hand-edited one, and a blank chip would be unclickable in practice.
+        let model_options: Vec<(Option<String>, String)> =
+            std::iter::once((None, "跟随默认".to_string()))
+                .chain(self.data.models.iter().map(|model| {
+                    (
+                        Some(model.model_id.clone()),
+                        if model.name.is_empty() {
+                            model.model_id.clone()
+                        } else {
+                            model.name.clone()
+                        },
+                    )
+                }))
+                .collect();
+        let workspace_options: Vec<(Option<String>, String)> =
+            std::iter::once((None, "不指定".to_string()))
+                .chain(self.data.workspaces.iter().map(|workspace| {
+                    (
+                        Some(workspace.workspace_id.clone()),
+                        if workspace.name.is_empty() {
+                            workspace.workspace_id.clone()
+                        } else {
+                            workspace.name.clone()
+                        },
+                    )
+                }))
+                .collect();
+        let permission_options: Vec<(Option<String>, String)> = vec![
+            (None, "跟随全局".to_string()),
+            (Some("ask".to_string()), "询问".to_string()),
+            (Some("auto_approve".to_string()), "自动批准".to_string()),
+            (Some("deny_all".to_string()), "全部拒绝".to_string()),
+        ];
+        // `"period"` is not an id, it is this row's word for "the bool is true"; the
+        // mapping happens in `schedule_choice_row`.
+        let repeat_options: Vec<(Option<String>, String)> = vec![
+            (Some("period".to_string()), "周期".to_string()),
+            (None, "仅一次".to_string()),
+        ];
+        let repeat_current = if self.schedule_recurring {
+            Some("period")
+        } else {
+            None
+        };
+
+        v_flex()
+            .gap_3()
+            .p_4()
+            .rounded_lg()
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.muted)
+            .child(div().text_sm().child(title))
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child("提示词（必填，最多 8000 字）"),
+                    )
+                    .child(Textarea::new(&self.schedule_prompt_input).h(px(88.))),
+            )
+            .child(
+                h_flex()
+                    .gap_3()
+                    .items_end()
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .flex_1()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.muted_foreground)
+                                    .child("cron（分 时 日 月 周）"),
+                            )
+                            .child(Input::new(&self.schedule_cron_input).cleanable(true)),
+                    )
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .flex_1()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.muted_foreground)
+                                    .child("智能体 id（留空用 build）"),
+                            )
+                            .child(Input::new(&self.schedule_agent_input).cleanable(true)),
+                    ),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child("名称（可选）"),
+                    )
+                    .child(Input::new(&self.schedule_name_input).cleanable(true)),
+            )
+            .child(
+                h_flex()
+                    .gap_4()
+                    .child(div().flex_1().child(schedule_choice_row(
+                        theme,
+                        "模型（可选）",
+                        ScheduleChoice::Model,
+                        self.schedule_model_choice.as_deref(),
+                        &model_options,
+                        weak.clone(),
+                    )))
+                    .child(div().flex_1().child(schedule_choice_row(
+                        theme,
+                        "工作区（可选）",
+                        ScheduleChoice::Workspace,
+                        self.schedule_workspace_choice.as_deref(),
+                        &workspace_options,
+                        weak.clone(),
+                    ))),
+            )
+            .child(
+                h_flex()
+                    .gap_4()
+                    .child(div().flex_1().child(schedule_choice_row(
+                        theme,
+                        "权限模式",
+                        ScheduleChoice::Permission,
+                        self.schedule_permission_choice.as_deref(),
+                        &permission_options,
+                        weak.clone(),
+                    )))
+                    .child(div().flex_1().child(schedule_choice_row(
+                        theme,
+                        "重复",
+                        ScheduleChoice::Recurring,
+                        repeat_current,
+                        &repeat_options,
+                        weak.clone(),
+                    ))),
+            )
+            .child(
+                h_flex()
+                    .gap_2()
+                    .child(
+                        action_button(theme, submit_label, false)
+                            .id("submit-schedule")
+                            .click(theme, move |_, _, app| {
+                                let _ = submit_target.update(app, |this, cx| {
+                                    this.submit_schedule(cx);
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        action_button(theme, "取消", false)
+                            .id("cancel-schedule")
+                            .click(theme, move |_, _, app| {
+                                let _ = cancel_target.update(app, |this, cx| {
+                                    this.schedule_form_open = false;
+                                    this.schedule_editing = None;
+                                    this.schedule_write_error = None;
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// Load a stored schedule into the form.
+    ///
+    /// The four fields come from what the page already loaded, cron included — an
+    /// operator editing a task should see the row as stored, not a normalised version
+    /// of it. A hand-edited cron that never passed through the form is exactly the case
+    /// worth being able to see.
+    ///
+    /// Filling an input needs the window (the text system lives there), so the callers
+    /// pass it down instead of reaching for a `WeakEntity` that has no window.
+    pub(crate) fn open_schedule_editor(
+        &mut self,
+        schedule_id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let schedule = self
+            .data
+            .schedules
+            .iter()
+            .find(|schedule| schedule.schedule_id == schedule_id)
+            .cloned();
+        let Some(schedule) = schedule else {
+            self.schedule_write_error = Some("Scheduled task not found.".to_string());
+            return;
+        };
+        self.schedule_form_open = true;
+        self.schedule_editing = Some(schedule_id);
+        self.schedule_write_error = None;
+        self.confirm_delete = None;
+        self.schedule_prompt_input.update(cx, |state, cx| {
+            state.set_value(schedule.prompt.clone(), window, cx)
+        });
+        self.schedule_cron_input.update(cx, |state, cx| {
+            state.set_value(schedule.cron.clone(), window, cx)
+        });
+        self.schedule_name_input.update(cx, |state, cx| {
+            state.set_value(schedule.name.clone(), window, cx)
+        });
+        self.schedule_agent_input.update(cx, |state, cx| {
+            state.set_value(schedule.agent_id.clone(), window, cx)
+        });
+        // The three optional bindings are ids, so they are restored as choices rather
+        // than as text: a wrong id would silently fall back to the default on save, and
+        // an empty `permission_mode` means "follow the global setting", not "ask".
+        self.schedule_model_choice = schedule.model_id.clone();
+        self.schedule_workspace_choice = schedule.workspace_id.clone();
+        self.schedule_permission_choice = if schedule.permission_mode.is_empty() {
+            None
+        } else {
+            Some(schedule.permission_mode.clone())
+        };
+        self.schedule_recurring = schedule.recurring;
+    }
+
+    /// Empty the form and point it at "new".
+    ///
+    /// The header button and a cancel both land here: the next "新建" must not start
+    /// from the last task's text, which would look like an edit and quietly create a
+    /// second copy of it.
+    pub(crate) fn reset_schedule_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.schedule_form_open = true;
+        self.schedule_editing = None;
+        self.schedule_write_error = None;
+        self.confirm_delete = None;
+        self.schedule_prompt_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.schedule_cron_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.schedule_name_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.schedule_agent_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.schedule_model_choice = None;
+        self.schedule_workspace_choice = None;
+        self.schedule_permission_choice = None;
+        self.schedule_recurring = true;
+    }
+
+    /// What the header button says. Three states, because the form can be open on a new
+    /// task or on a stored one and "收起" should say which.
+    pub(crate) fn schedule_button_label(&self) -> &'static str {
+        schedule_button_label(self.schedule_form_open, self.schedule_editing.is_some())
+    }
+
+    /// Read the form, let the ported checker decide, then write.
+    ///
+    /// Creating and editing share the four fields, so they share this function; only the
+    /// checker differs (`check_schedule_create` turns a blank form into a draft,
+    /// `check_schedule_update` patches a stored row). The window still re-implements no
+    /// rule — an empty prompt, a bad cron and an unknown agent all come back as the
+    /// route's own sentence.
+    ///
+    /// On success the form closes but keeps its text: reopening it with the last draft is
+    /// more useful than an empty form, and the closed panel is the signal that it stored.
+    pub(crate) fn submit_schedule(&mut self, cx: &mut Context<Self>) {
+        self.schedule_write_error = None;
+        if !self.writable {
+            self.schedule_write_error = Some("只读模式，无法写入。".to_string());
+            return;
+        }
+        let text = |input: &Entity<InputState>| input.read(cx).value().to_string();
+        let prompt = self.schedule_prompt_input.read(cx).value().to_string();
+        let cron = text(&self.schedule_cron_input);
+        let name = text(&self.schedule_name_input);
+        // `Some("")` rather than `None`: the checker already treats blank and missing the
+        // same, and the form always has a value for this field.
+        let agent_id = text(&self.schedule_agent_input);
+        // Copied out before the store borrow: `check_schedule_*` needs `&self.store`,
+        // and holding `&self.schedule_model_choice` across it would borrow the whole
+        // shell twice.
+        let model_id = self.schedule_model_choice.clone();
+        let workspace_id = self.schedule_workspace_choice.clone();
+        let permission_mode = self.schedule_permission_choice.clone();
+        let recurring = self.schedule_recurring;
+
+        let editing = self.schedule_editing.clone();
+        let written = {
+            let Some(store) = &self.store else {
+                return;
+            };
+            match editing {
+                None => match store.check_schedule_create(dao_rs::ScheduleInput {
+                    name,
+                    cron,
+                    prompt,
+                    agent_id: Some(agent_id),
+                    model_id,
+                    workspace_id,
+                    permission_mode,
+                    enabled: true,
+                    recurring,
+                }) {
+                    Ok(draft) => store.create_schedule(&draft).map(Some),
+                    Err(error) => {
+                        self.schedule_write_error = Some(error.detail());
+                        return;
+                    }
+                },
+                Some(schedule_id) => {
+                    // The row comes from what the page loaded, not a fresh read: the
+                    // checker wants the *current* prompt (a blank name is derived from
+                    // it) and the current agent (a repeated field keeps it), and the
+                    // loaded list is exactly that.
+                    let current = self
+                        .data
+                        .schedules
+                        .iter()
+                        .find(|schedule| schedule.schedule_id == schedule_id)
+                        .cloned();
+                    let Some(current) = current else {
+                        self.schedule_write_error = Some("Scheduled task not found.".to_string());
+                        return;
+                    };
+                    let patch = schedule_form_patch(
+                        name,
+                        cron,
+                        prompt,
+                        agent_id,
+                        model_id,
+                        workspace_id,
+                        // The checker wants `""` for "follow the global mode", which is
+                        // also what the column stores; an `Option` here would make the
+                        // page's "跟随全局" and the row's empty string two spellings of
+                        // one thing, one of which nobody could write.
+                        permission_mode.unwrap_or_default(),
+                        recurring,
+                    );
+                    match store.check_schedule_update(&current, patch) {
+                        Ok(checked) => store.update_schedule(&schedule_id, &checked),
+                        Err(error) => {
+                            self.schedule_write_error = Some(error.detail());
+                            return;
+                        }
+                    }
+                }
+            }
+        };
+        match written {
+            Err(error) => self.schedule_write_error = Some(format!("写入失败：{error}")),
+            Ok(None) => self.schedule_write_error = Some("Scheduled task not found.".to_string()),
+            Ok(Some(schedule)) => {
+                self.schedule_form_open = false;
+                self.schedule_editing = None;
+                self.confirm_delete = None;
+                self.selected_schedule = Some(schedule.schedule_id);
+                if let Err(error) = self.reload_schedules() {
+                    self.schedule_write_error = Some(error);
+                }
+            }
+        }
+    }
+
+    /// The pause switch. One row, one column; the page then re-reads.
+    pub(crate) fn set_schedule_enabled(&mut self, schedule_id: String, enabled: bool) {
+        self.schedule_write_error = None;
+        let result = self
+            .store
+            .as_ref()
+            .map(|store| store.set_schedule_enabled(&schedule_id, enabled));
+        match result {
+            None => {}
+            Some(Err(error)) => self.schedule_write_error = Some(format!("写入失败：{error}")),
+            Some(Ok(false)) => {
+                self.schedule_write_error = Some("Scheduled task not found.".to_string())
+            }
+            Some(Ok(true)) => {
+                if let Err(error) = self.reload_schedules() {
+                    self.schedule_write_error = Some(error);
+                }
+            }
+        }
+    }
+
+    /// Delete, on the second click.
+    ///
+    /// The runs go with the definition and nothing restores them, so the first
+    /// click only arms the button; clicking another row's delete re-arms that row
+    /// instead of deleting the first one by accident.
+    pub(crate) fn click_delete_schedule(&mut self, schedule_id: String) {
+        self.schedule_write_error = None;
+        if self.confirm_delete.as_deref() != Some(schedule_id.as_str()) {
+            self.confirm_delete = Some(schedule_id);
+            return;
+        }
+        let result = self
+            .store
+            .as_ref()
+            .map(|store| store.delete_schedule(&schedule_id));
+        self.confirm_delete = None;
+        match result {
+            None => {}
+            Some(Err(error)) => self.schedule_write_error = Some(format!("删除失败：{error}")),
+            Some(Ok(false)) => {
+                self.schedule_write_error = Some("Scheduled task not found.".to_string())
+            }
+            Some(Ok(true)) => {
+                if let Err(error) = self.reload_schedules() {
+                    self.schedule_write_error = Some(error);
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,101 @@
+//! Every number the layout is built on: the design window, the sidebar, the
+//! content width the tables assume, and each table's fixed columns.
+//!
+//! They are in one place because a column added on a page has to be paid for
+//! out of `CONTENT_MIN_WIDTH`; a test spends that budget (ADR-027/055), so
+//! the numbers and the sum live side by side.
+
+/// The window the app opens with, and the frame the layout budget is checked
+/// against. Named because two places compute with it: `main` opens the window, and
+/// the `layout_budget` test asks whether a page's fixed columns still fit inside it.
+pub(crate) const WINDOW_SIZE: (f32, f32) = (1280., 800.);
+
+/// `SidebarCollapsible::None`, so the sidebar is always at its default 255 px
+/// (`gpui-component/src/sidebar/mod.rs::DEFAULT_WIDTH`, private to that crate).
+/// Test-only: the sidebar has no public width setter, so this is a number read out
+/// of the component, not a knob the app turns.
+#[cfg(test)]
+pub(crate) const SIDEBAR_WIDTH: f32 = 255.;
+
+/// `p_6` on the page body. Both sides, hence two of them in the budget.
+pub(crate) const PAGE_PADDING: f32 = 24.;
+
+/// 表格按这个宽度设计（= 默认窗口减侧栏与页面留白，见 `layout_budget`）。页面以它
+/// 为宽度下限：窗口更窄时整页横向滚动，而不是把最右一列裁在窗口外（ADR-049）。
+pub(crate) const CONTENT_MIN_WIDTH: f32 = 977.;
+
+/// 窄窗的断点就是设计宽度本身（ADR-055）。1280 以下是「977 的表格 + 255 的侧栏 +
+/// 两侧留白」算不平的区间——不是某张表超预算，而是三样加起来必然超。所以门槛取在
+/// 1280 而不是某个更小的整数：只要窗口比它窄，页面就没有它被设计时的宽度。
+pub(crate) const NARROW_BELOW: f32 = WINDOW_SIZE.0;
+
+/// 窄窗下页面的留白。24 是宽窗的呼吸感，窄窗下省下来的是实打实的内容宽度。
+pub(crate) const NARROW_PAGE_PADDING: f32 = 16.;
+
+/// 窗口能缩到的最小宽度：再窄，977 的表格就装不下了。往下走只能靠横向滚动，而
+/// gpui 0.1.22 不画滚动条（ADR-059 试过两种接法都不行），屏幕上就变成「表格好像
+/// 少了一列」。所以这条数由下面两行推出来，不是拍的。
+pub(crate) const NARROW_MIN_WIDTH: f32 = CONTENT_MIN_WIDTH + NARROW_PAGE_PADDING * 2.;
+
+pub(crate) fn is_narrow(width: f32) -> bool {
+    width < NARROW_BELOW
+}
+
+/// The task console's two fixed panes; the log pane takes the rest.
+pub(crate) const SESSION_PANE_WIDTH: f32 = 240.;
+pub(crate) const TASK_PANE_WIDTH: f32 = 320.;
+
+/// Column widths for the memory table, shared by header and rows: the note name is
+/// the longest stable field, `description` absorbs the rest because it is prose.
+pub(crate) const MEMORY_NAME_WIDTH: f32 = 320.;
+pub(crate) const MEMORY_TYPE_WIDTH: f32 = 96.;
+pub(crate) const MEMORY_UPDATED_WIDTH: f32 = 170.;
+/// The action column exists only in write mode; the budget test includes it anyway,
+/// because a table has to fit in the mode where it is widest.
+pub(crate) const MEMORY_ACTIONS_WIDTH: f32 = 120.;
+/// The tick column, also write mode only: one 16 px box and the gap before the name.
+pub(crate) const MEMORY_SELECT_WIDTH: f32 = 36.;
+
+/// The whitelist row: the target is elastic, the timestamp is a fixed column so a
+/// long code snippet does not push it around, and the remove button is the same width
+/// as the memories page's single-action column (the label becomes 确认移除 when armed).
+pub(crate) const PERMISSION_TIME_WIDTH: f32 = 190.;
+pub(crate) const PERMISSION_ACTION_WIDTH: f32 = 96.;
+/// The whitelist's tool column. It exists because the page stopped grouping by tool:
+/// a flat table has to say on every row what the section header used to say once.
+pub(crate) const PERMISSION_TOOL_WIDTH: f32 = 160.;
+
+/// The skills table: the display name is what a person scans for, the folder name is
+/// the id and the only stable thing when two roots disagree about a display name, and
+/// the description takes whatever is left.
+pub(crate) const SKILL_NAME_WIDTH: f32 = 260.;
+pub(crate) const SKILL_DIR_WIDTH: f32 = 240.;
+/// The remove column, only in write mode. One button, so the whitelist's width —
+/// the memories page's column carries two and is wider.
+pub(crate) const SKILL_ACTION_WIDTH: f32 = 96.;
+
+/// The agents table: the name column carries the built-in badge, the two allow lists
+/// share what is left, the MCP count is a number, and 操作 only exists in write mode.
+pub(crate) const AGENT_NAME_WIDTH: f32 = 200.;
+pub(crate) const AGENT_MCP_WIDTH: f32 = 60.;
+pub(crate) const AGENT_ACTIONS_WIDTH: f32 = 120.;
+
+/// 提供商表的列宽：名称是稳定字段，Base URL 是弹性列（长得像 URL，允许被压缩），
+/// RPM 与模型数是两位数，操作列只在写模式出现。
+pub(crate) const PROVIDER_NAME_WIDTH: f32 = 200.;
+pub(crate) const PROVIDER_PROTOCOL_WIDTH: f32 = 120.;
+pub(crate) const PROVIDER_RPM_WIDTH: f32 = 80.;
+pub(crate) const PROVIDER_MODELS_WIDTH: f32 = 70.;
+pub(crate) const PROVIDER_ACTIONS_WIDTH: f32 = 120.;
+
+/// 模型表：名称 + 弹性提供商列 + 三个是/否徽标 + `in/out` 上下文列。
+pub(crate) const MODEL_NAME_WIDTH: f32 = 200.;
+pub(crate) const MODEL_FLAG_WIDTH: f32 = 80.;
+pub(crate) const MODEL_THINKING_WIDTH: f32 = 70.;
+pub(crate) const MODEL_CONTEXT_WIDTH: f32 = 130.;
+pub(crate) const MODEL_ACTIONS_WIDTH: f32 = 120.;
+
+/// MCP 表：名称与 transport 是固定列，target 与描述共享剩下的宽度。
+pub(crate) const MCP_NAME_WIDTH: f32 = 200.;
+pub(crate) const MCP_TRANSPORT_WIDTH: f32 = 90.;
+pub(crate) const MCP_ACTIONS_WIDTH: f32 = 120.;

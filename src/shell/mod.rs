@@ -1,0 +1,422 @@
+//! The window: its state, the navigation that moves between pages, and the one
+//! `Render` impl.
+//!
+//! `Shell` holds every loaded row and every draft a form is editing — the
+//! source kept that in a process-wide `state` module, and a window has exactly
+//! one of these, so it is a struct instead of a global.
+
+pub(crate) mod chrome;
+pub(crate) mod construct;
+
+use crate::*;
+
+pub(crate) struct Shell {
+    pub(crate) page: Page,
+    pub(crate) data: OverviewData,
+    /// Kept open for the whole run: the console reads one task's log when it is
+    /// selected, and reopening the database per click would re-run the file
+    /// resolution and the SQLite handshake for every row.
+    pub(crate) store: Option<dao_rs::Store>,
+    pub(crate) error: Option<String>,
+    /// Where the two policy files are resolved from: the database's folder, i.e. the
+    /// source's `ROOT_DIR`. Both stores honour their own environment override, so the
+    /// path is resolved again on every write instead of being remembered as a string.
+    pub(crate) policy_root: PathBuf,
+    /// The last refusal on the whitelist page, and the pair whose remove button was
+    /// clicked once. Removing a remembered approval is not undoable — the agent will
+    /// ask again — so the second click is the confirmation, the same two-step the
+    /// memories page uses.
+    pub(crate) permission_write_error: Option<String>,
+    pub(crate) confirm_permission_delete: Option<(String, String)>,
+    /// The whitelist's search box, its tool filter and its page. The three belong to
+    /// one another because the source resets the page whenever either of the others
+    /// changes: page 2 of the old list means nothing in the new one.
+    pub(crate) permission_search: Entity<InputState>,
+    /// Load-bearing like the memories page's: dropping it stops the repaint a
+    /// keystroke needs, and the list would lag one character behind.
+    pub(crate) _permission_search_subscription: Subscription,
+    /// `None` is the source's empty option — every tool.
+    pub(crate) permission_tool: Option<String>,
+    /// 1-based, like `page` in the .jsx, and *not* clamped here: the list can shrink
+    /// under it (a removal, a refresh), and the source clamps only for display. The
+    /// unclamped value is what makes clearing a filter land back where it was.
+    pub(crate) permission_page: usize,
+    /// The blacklist form: the tool matcher, the argument rows, and the reason. Every
+    /// row is an input entity, which is why adding one needs a window.
+    pub(crate) deny_form_open: bool,
+    pub(crate) deny_tool_input: Entity<InputState>,
+    /// The tool box's keystrokes repaint the page: the argument pickers and the tool
+    /// picker both read its value, and a name typed in regex mode still selects a
+    /// schema (`deny_parameter_names`).
+    pub(crate) _deny_tool_input_subscription: Subscription,
+    pub(crate) deny_tool_match: String,
+    pub(crate) deny_reason_input: Entity<InputState>,
+    pub(crate) deny_args: Vec<DenyArgRow>,
+    pub(crate) deny_write_error: Option<String>,
+    /// The deny rule id whose remove button was clicked once.
+    pub(crate) confirm_deny_delete: Option<String>,
+    /// The agent editor: one form for both modes, `agent_editing` deciding which
+    /// route it calls. `agent_all_tools` is a third state on purpose — `tool_names:
+    /// null` means "every registered tool", and an empty allow list means the
+    /// opposite, so a checkbox cannot carry it.
+    pub(crate) agent_form_open: bool,
+    pub(crate) agent_editing: Option<String>,
+    pub(crate) agent_name_input: Entity<InputState>,
+    pub(crate) agent_icon_input: Entity<InputState>,
+    pub(crate) agent_description_input: Entity<InputState>,
+    pub(crate) agent_prompt_input: Entity<TextareaState>,
+    pub(crate) agent_all_tools: bool,
+    pub(crate) agent_tools: Vec<String>,
+    pub(crate) agent_skills: Vec<String>,
+    /// MCP 勾选：集市里的行按 `mcp_id`，集市已删的孤儿按 `legacy::<name>`；
+    /// 提交时 `resolve_mcp_servers` 把它们还原成列里那张快照。
+    pub(crate) agent_mcp_selection: Vec<String>,
+    pub(crate) agent_mcp_legacy: Vec<dao_rs::LegacyMcp>,
+    pub(crate) agent_write_error: Option<String>,
+    /// The agent whose 删除 button was clicked once.
+    pub(crate) confirm_agent_delete: Option<String>,
+    /// 提供商页：一张表单两种模式（新建 / 编辑同一行），`provider_editing` 决定走哪个
+    /// 方法。`provider_protocol` 是 chip 行的当前值，`provider_key_length` 只在编辑时
+    /// 有值——密钥本身不读出来，表单只报「已配置（N 字符）」。
+    pub(crate) provider_form_open: bool,
+    pub(crate) provider_editing: Option<String>,
+    pub(crate) provider_protocol: String,
+    /// 编辑时把密钥清成空串。留空输入框是「不改」，只有这个开关能表达「清掉」。
+    pub(crate) provider_clear_key: bool,
+    pub(crate) provider_key_length: Option<i64>,
+    pub(crate) provider_write_error: Option<String>,
+    pub(crate) confirm_provider_delete: Option<String>,
+    /// 模型页。提供商是 chip 选择（一行必须挂在某个端点上），三个开关是布尔，
+    /// 两个上限是文本输入。
+    pub(crate) model_form_open: bool,
+    pub(crate) model_editing: Option<String>,
+    pub(crate) model_provider_choice: Option<String>,
+    pub(crate) model_tools: bool,
+    pub(crate) model_image: bool,
+    pub(crate) model_thinking: bool,
+    pub(crate) model_write_error: Option<String>,
+    pub(crate) confirm_model_delete: Option<String>,
+    /// MCP 页。transport 是三个 chip，其余是输入框。
+    pub(crate) mcp_form_open: bool,
+    pub(crate) mcp_editing: Option<String>,
+    pub(crate) mcp_transport: String,
+    pub(crate) mcp_write_error: Option<String>,
+    pub(crate) confirm_mcp_delete: Option<String>,
+    /// 三张表各自的滚动条：几十行就会超过窗口。
+    pub(crate) providers_scroll: ScrollHandle,
+    pub(crate) models_scroll: ScrollHandle,
+    pub(crate) mcp_scroll: ScrollHandle,
+    /// 三张表各自的搜索框。源面板每页一个 `ManagerSearch`，都是「一个输入框 + 清除 +
+    /// 匹配数」，没有范围下拉——所以这里也没有 chip，只有输入框。
+    pub(crate) provider_search: Entity<InputState>,
+    pub(crate) model_search: Entity<InputState>,
+    pub(crate) mcp_search: Entity<InputState>,
+    pub(crate) _provider_search_subscription: Subscription,
+    pub(crate) _model_search_subscription: Subscription,
+    pub(crate) _mcp_search_subscription: Subscription,
+    /// 智能体页与工作区页的搜索框。源里同样是 `ManagerSearch`，但这两页的桩不在
+    /// fixture 里，而在 `agentDisplayName` 里——见 ADR-045。
+    pub(crate) agent_search: Entity<InputState>,
+    pub(crate) workspace_search: Entity<InputState>,
+    pub(crate) _agent_search_subscription: Subscription,
+    pub(crate) _workspace_search_subscription: Subscription,
+    /// 工具页的搜索框，以及源页面标题栏上那个「切换描述语言」开关。开关只改
+    /// **显示**哪种语言，不改搜索——两种语言始终都能被搜到（`ToolManager.jsx`
+    /// 在这个 useMemo 上方把这条写死了）。
+    pub(crate) tool_search: Entity<InputState>,
+    pub(crate) _tool_search_subscription: Subscription,
+    pub(crate) show_english: bool,
+    /// 哪一条工具的详情是展开的（按名字，不按行对象：目录是常量，名字才是键）。
+    /// 源的详情是模态框并记 `detailName`，本端在行下方就地展开，理由见 ADR-048。
+    pub(crate) tool_detail: Option<String>,
+    pub(crate) llm_form_inputs: LlmFormInputs,
+    pub(crate) agents_scroll: ScrollHandle,
+    /// Where the overview was scrolled to. The page is taller than the window
+    /// (four workspace cards, then the session list), so it scrolls instead of
+    /// being clipped at the last panel.
+    pub(crate) overview_scroll: ScrollHandle,
+    /// The console's selection: a session, then one of its tasks, then that
+    /// task's log. `events` is loaded on selection rather than up front — 7,681
+    /// rows is 2 MB of metadata for a page that shows one task at a time.
+    pub(crate) selected_session: Option<String>,
+    pub(crate) selected_task: Option<String>,
+    pub(crate) events: Vec<EventMeta>,
+    pub(crate) tasks_scroll: ScrollHandle,
+    pub(crate) events_scroll: ScrollHandle,
+    /// Set when the console was opened from a workspace: the session column then
+    /// shows only that folder's conversations (`openWorkspaceConsole` in
+    /// `App.jsx` does the same with `workspaceScopeId`).
+    pub(crate) workspace_scope: Option<String>,
+    /// The memory page's open note. The list shows the one-line index; the body is
+    /// the note, so a read-only viewer has to be able to show it — expanding is the
+    /// read-only equivalent of the source's edit dialog.
+    pub(crate) open_memory: Option<String>,
+    pub(crate) memories_scroll: ScrollHandle,
+    /// The memory search box. A state entity rather than a string, because the input
+    /// handling (IME included) belongs to `InputState`; the page only reads the value
+    /// back on every paint. Kept on the shell for the same reason as `tools_tab`: the
+    /// page is rebuilt on each notify, and a local would lose the text.
+    pub(crate) memory_search: Entity<InputState>,
+    /// The `_` is load-bearing: dropping the subscription stops the repaint that a
+    /// keystroke needs, which would make the list lag one character behind.
+    pub(crate) _memory_search_subscription: Subscription,
+    pub(crate) memory_scope: MemoryScope,
+    /// The three switches beside the list, as the page's forms hold them: two booleans
+    /// and one text field. The text is text because the input owns the characters; the
+    /// conversion to the integer the route wants happens in `save_memory_config`.
+    pub(crate) memory_chars_input: Entity<InputState>,
+    pub(crate) memory_enabled: bool,
+    pub(crate) memory_auto_extract: bool,
+    pub(crate) memory_config_error: Option<String>,
+    /// The note form. One form for both modes, like the schedule editor: `None` in
+    /// `memory_editing` creates, `Some(id)` patches that row.
+    pub(crate) memory_form_open: bool,
+    pub(crate) memory_editing: Option<String>,
+    pub(crate) memory_name_input: Entity<InputState>,
+    pub(crate) memory_description_input: Entity<InputState>,
+    pub(crate) memory_body_input: Entity<TextareaState>,
+    /// The kind chip row's selection. A `String` rather than an enum: the column is
+    /// plain text and the four values are the tool's vocabulary, not this page's.
+    pub(crate) memory_kind: String,
+    pub(crate) memory_write_error: Option<String>,
+    /// The note whose delete button was clicked once. Deleting a note a conversation
+    /// learned is not undoable, so the second click is the confirmation.
+    pub(crate) confirm_memory_delete: Option<String>,
+    /// The ids ticked for a bulk delete, in the order they were ticked.
+    ///
+    /// Deliberately *not* intersected with the search: ticking three notes and then
+    /// narrowing the box to one of them must not silently drop the other two, and
+    /// widening it again must not resurrect anything. The toolbar says how many of
+    /// the ticks the current filter hides, which is the cost of that choice.
+    pub(crate) memory_selected: Vec<String>,
+    /// The bulk button's first click. Kept apart from `confirm_memory_delete`
+    /// because the two confirmations must not be armed at the same time.
+    pub(crate) confirm_memory_batch: bool,
+    /// The last bulk outcome. A sentence rather than an error: deleting three of the
+    /// five ids asked for is a success, and the page should still say which happened.
+    pub(crate) memory_notice: Option<String>,
+    /// The skills roots as the write form is editing them. A copy rather than a
+    /// reference into `data`: a save that fails must leave the form holding what the
+    /// operator typed, and a save that succeeds replaces this with what the store
+    /// read back.
+    pub(crate) skill_roots_draft: Vec<dao_rs::SkillRoot>,
+    pub(crate) skill_root_input: Entity<InputState>,
+    pub(crate) skill_roots_error: Option<String>,
+    /// The import box: a local folder copied into the default root. The source page's
+    /// dialog offers a folder picker, a ZIP and a GitHub URL — none of which a desktop
+    /// window can hand to a browser, and the route behind them takes a path anyway.
+    pub(crate) skill_import_input: Entity<InputState>,
+    pub(crate) skill_import_error: Option<String>,
+    /// Deleting a skill removes folders from disk, so the first click arms and the
+    /// second removes. Armed by **root and name**, not by row: the same folder name
+    /// can exist under two roots, and a rescan between the clicks renumbers the rows.
+    pub(crate) confirm_skill_delete: Option<(String, String)>,
+    pub(crate) skill_delete_error: Option<String>,
+    /// The skills page's search box and scope, the same arrangement as the memories
+    /// one: the input state owns the text, the shell only remembers which scope reads
+    /// it, and dropping the subscription would make the list lag one keystroke.
+    pub(crate) skill_search: Entity<InputState>,
+    pub(crate) _skill_search_subscription: Subscription,
+    pub(crate) skill_scope: SkillScope,
+    /// The scheduled-task page's selection, and the history read for it. Loaded on
+    /// click rather than up front: the page shows one schedule's history at a time.
+    pub(crate) selected_schedule: Option<String>,
+    pub(crate) schedule_runs: Vec<ScheduleRun>,
+    pub(crate) schedules_scroll: ScrollHandle,
+    /// The skills page is a list of roots, each with its own table; it scrolls for
+    /// the same reason the others do — four roots and 28 folders outrun the window.
+    pub(crate) skills_scroll: ScrollHandle,
+    /// The two policy pages: one scroll each, because both lists are longer than
+    /// the window once the file has a few dozen entries.
+    pub(crate) permissions_scroll: ScrollHandle,
+    pub(crate) denylist_scroll: ScrollHandle,
+    /// Five cards of prose plus their facts: taller than the window at the default
+    /// size, so the config page scrolls like the rest.
+    pub(crate) config_scroll: ScrollHandle,
+    /// Which tab the tools page is on. Kept on the shell rather than inside the page
+    /// because the page is rebuilt on every notify, and a local would reset the tab
+    /// the moment the window resized.
+    pub(crate) tools_tab: ToolsTab,
+    pub(crate) tools_scroll: ScrollHandle,
+    /// Whether the database is open read-write. Off unless `--write` (or
+    /// `NGY_ALLOW_WRITE=1`) asked for it: a half-ported window must not be the thing
+    /// that first writes the file the Python server still owns. The open path backs
+    /// the file up before handing back a writable handle.
+    pub(crate) writable: bool,
+    /// Where that backup went, shown beside the mode so it can be found later.
+    pub(crate) backup_path: Option<String>,
+    /// Why write mode was refused (backup failed). The window stays open, read-only,
+    /// instead of exiting — losing the viewer over a full disk would be worse.
+    pub(crate) write_error: Option<String>,
+    /// The schedule form: whether it is open, which row it edits (`None` = new), its
+    /// four fields, and the last rejection. The fields live on the shell for the same
+    /// reason the memory search does — the page is rebuilt on every notify, and locals
+    /// would lose the text.
+    pub(crate) schedule_form_open: bool,
+    /// `Some(id)` when the open form edits that row instead of creating one. The four
+    /// fields are the only thing the two modes share, so the checker is the only thing
+    /// that differs: create builds a draft from nothing, edit patches a stored row.
+    pub(crate) schedule_editing: Option<String>,
+    pub(crate) schedule_name_input: Entity<InputState>,
+    pub(crate) schedule_cron_input: Entity<InputState>,
+    pub(crate) schedule_prompt_input: Entity<TextareaState>,
+    pub(crate) schedule_agent_input: Entity<InputState>,
+    pub(crate) schedule_write_error: Option<String>,
+    /// The editor's three optional bindings, held as ids. `None` means "follow the
+    /// default" in all three: no model override, no workspace, and the global
+    /// confirmation mode. They live beside the text fields because the form is one
+    /// object — a half-restored form would be worse than a stale one.
+    pub(crate) schedule_model_choice: Option<String>,
+    pub(crate) schedule_workspace_choice: Option<String>,
+    /// `Some("ask")` / `Some("auto_approve")` / `Some("deny_all")` pins this
+    /// schedule's runs; `None` follows the global setting.
+    pub(crate) schedule_permission_choice: Option<String>,
+    /// Whether it fires more than once.
+    pub(crate) schedule_recurring: bool,
+    /// The schedule whose delete button was clicked once. Deleting is not undoable
+    /// and the runs go with it, so the second click is the confirmation.
+    pub(crate) confirm_delete: Option<String>,
+    /// The config page's three numeric fields. They live on the shell for the reason
+    /// every other form does: the page is rebuilt on each notify, so a local would be
+    /// erased on the first keystroke. Their initial text is what the loaders answered,
+    /// not a constant — the page's job is to show the value in force and let it be
+    /// edited, so starting from anything else would be a second source of truth.
+    pub(crate) config_max_steps_input: Entity<InputState>,
+    pub(crate) config_agents_md_bytes_input: Entity<InputState>,
+    pub(crate) config_retention_days_input: Entity<InputState>,
+    /// The three choices that are not text: which model translates reasoning (or
+    /// none), which permission mode is global, and whether AGENTS.md is read. The
+    /// source's forms use a select and a pair of radios for these; the window uses
+    /// chips, the same control the schedule editor uses, so one page does not have
+    /// two ways to pick a value from five.
+    pub(crate) config_translation_choice: Option<String>,
+    pub(crate) config_permission_choice: Option<String>,
+    pub(crate) config_agents_md_enabled: bool,
+    /// Which panel's last save failed, and why. Per panel because the five are five
+    /// independent `settings` rows: a refusal on the step cap says nothing about the
+    /// retention window, and a message under the wrong card would look like the other
+    /// write had failed.
+    pub(crate) config_write_error: Option<(ConfigSection, String)>,
+    /// 外观选择（ADR-051）。`System` 时窗口外观一变就重装主题；手动选过之后本次运行
+    /// 不再跟随。默认 `System`，因为浅色只是 `gpui_component::init` 的默认，不是这个
+    /// 应用对一套深色桌面的回答。
+    pub(crate) theme_choice: ThemeChoice,
+    /// 界面语言（ADR-061）。六档之一，侧栏脚下点一下就换；首帧就按它建，不留一帧
+    /// 中文再翻成英文的闪动。
+    pub(crate) lang: Lang,
+    /// 系统外观的订阅。只有「跟随系统」用得上，但不能不收：丢掉它，窗口这一辈子停在
+    /// 启动时那一套，而那条路径没有编译错误也没有测试会红。
+    pub(crate) _appearance_subscription: Subscription,
+    /// 窗口比 1280 窄（ADR-055）。表格按 977 设计，而窄窗里「侧栏 + 977 + 留白」放
+    /// 不下，所以侧栏让位：offcanvas 收起，页面拿回那 255。这个标志只在尺寸事件里改，
+    /// `render` 里读——它决定的是结构，不是样式。
+    pub(crate) narrow: bool,
+    /// 窄窗下侧栏是否被用户临时拉开。宽窗里没有意义（永远展开）。
+    pub(crate) sidebar_open: bool,
+    /// 尺寸订阅。拖窗口不会重跑 `render`，没有它这个标志会永远停在启动时那一档。
+    pub(crate) _bounds_subscription: Subscription,
+}
+
+impl Render for Shell {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        h_flex()
+            .size_full()
+            .bg(theme.background)
+            .text_color(theme.foreground)
+            .child(self.sidebar(cx))
+            .child(self.body(cx))
+    }
+}
+
+impl Shell {
+    pub(crate) fn session_tasks(&self) -> Vec<&Task> {
+        let Some(session_id) = self.selected_session.as_deref() else {
+            return Vec::new();
+        };
+        self.data
+            .tasks
+            .iter()
+            .filter(|task| task.session_id.as_deref() == Some(session_id))
+            .collect()
+    }
+
+    /// Select a task and read its log. A failed read is reported, not swallowed:
+    /// an empty transcript and a broken one look the same otherwise.
+    pub(crate) fn select_task(&mut self, task_id: String) {
+        self.events = match &self.store {
+            Some(store) => match store.list_events(&task_id) {
+                Ok(events) => events,
+                Err(error) => {
+                    self.error = Some(format!("读取事件失败：{error}"));
+                    Vec::new()
+                }
+            },
+            None => Vec::new(),
+        };
+        self.selected_task = Some(task_id);
+        self.events_scroll = ScrollHandle::default();
+    }
+
+    /// Selecting a schedule reads its history. `None` closes it: the source keeps
+    /// the runs tab on whatever is selected, and a selection the page cannot see
+    /// would be a trap.
+    pub(crate) fn select_schedule(&mut self, schedule_id: String) {
+        self.schedule_runs = match &self.store {
+            Some(store) => match store.list_schedule_runs(&schedule_id, SCHEDULE_RUN_LIMIT) {
+                Ok(runs) => runs,
+                Err(error) => {
+                    // A history that failed to read is not the same as one that is
+                    // empty, so it is reported instead of shown as "never ran".
+                    self.error = Some(format!("读取定时任务运行记录失败：{error}"));
+                    Vec::new()
+                }
+            },
+            None => Vec::new(),
+        };
+        self.selected_schedule = Some(schedule_id);
+        self.schedules_scroll = ScrollHandle::default();
+    }
+
+    /// A scheduled run's "打开": the console on the conversation and turn that run
+    /// created (`onOpenRun` does the same). The workspace scope is cleared, because
+    /// the console would otherwise filter the session out and land on nothing.
+    pub(crate) fn open_task(&mut self, session_id: String, task_id: String) {
+        self.page = Page::Tasks;
+        self.workspace_scope = None;
+        self.selected_session = Some(session_id);
+        self.select_task(task_id);
+    }
+
+    /// The workspace name behind the current scope, for the chip that clears it.
+    pub(crate) fn scope_label(&self) -> Option<String> {
+        let scope = self.workspace_scope.as_deref()?;
+        Some(
+            self.data
+                .workspaces
+                .iter()
+                .find(|workspace| workspace.workspace_id == scope)
+                .map(|workspace| workspace.name.clone())
+                // A workspace row can be gone from a stale read while a session
+                // still points at it; show the id rather than dropping the filter.
+                .unwrap_or_else(|| scope.to_string()),
+        )
+    }
+
+    /// Opening a workspace lands on that folder's most recently active
+    /// conversation, the same place `openWorkspaceConsole` lands. The source
+    /// creates a session when the folder has none; a read-only port cannot, so the
+    /// empty state says so instead of inventing a conversation.
+    pub(crate) fn open_workspace(&mut self, workspace_id: String) {
+        self.selected_session = self
+            .data
+            .sessions
+            .iter()
+            .filter(|session| session.workspace_id.as_deref() == Some(workspace_id.as_str()))
+            .max_by(|left, right| left.updated_at.cmp(&right.updated_at))
+            .map(|session| session.session_id.clone());
+        self.workspace_scope = Some(workspace_id);
+        self.page = Page::Tasks;
+        clear_task_selection(self);
+    }
+}

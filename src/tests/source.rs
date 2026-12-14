@@ -1,0 +1,54 @@
+//! The window's own source, for the three tests that have to read code instead of
+//! calling it.
+//!
+//! They used to `include_str!("main.rs")`, because every page lived in that one
+//! file. Now they read the tree: what they check ("a hue never carries the words",
+//! "a click always has a hover state", "every key the shell asks for exists") is a
+//! property of every file that draws, not of one. The tests are skipped by file
+//! name, so a new page is covered the moment it is added to this list — which is
+//! also the one place a new file has to be declared twice.
+//!
+//! Test files are deliberately absent: they contain the same method names in
+//! assertions, and scanning them would find the needle in the haystack that looks
+//! for it.
+
+pub(crate) const FILES: [(&str, &str); 35] = [
+    ("main.rs", include_str!("../main.rs")),
+    ("prelude.rs", include_str!("../prelude.rs")),
+    ("types.rs", include_str!("../types.rs")),
+    ("prefs.rs", include_str!("../prefs.rs")),
+    ("layout.rs", include_str!("../layout.rs")),
+    ("i18n.rs", include_str!("../i18n.rs")),
+    ("ui/mod.rs", include_str!("../ui/mod.rs")),
+    ("ui/cards.rs", include_str!("../ui/cards.rs")),
+    ("ui/tables.rs", include_str!("../ui/tables.rs")),
+    ("ui/tools.rs", include_str!("../ui/tools.rs")),
+    ("ui/permissions.rs", include_str!("../ui/permissions.rs")),
+    ("search/mod.rs", include_str!("../search/mod.rs")),
+    ("search/managers.rs", include_str!("../search/managers.rs")),
+    (
+        "search/permissions.rs",
+        include_str!("../search/permissions.rs"),
+    ),
+    ("forms/mod.rs", include_str!("../forms/mod.rs")),
+    ("forms/deny.rs", include_str!("../forms/deny.rs")),
+    ("forms/memory.rs", include_str!("../forms/memory.rs")),
+    ("forms/schedule.rs", include_str!("../forms/schedule.rs")),
+    ("forms/agent.rs", include_str!("../forms/agent.rs")),
+    ("pages/mod.rs", include_str!("../pages/mod.rs")),
+    ("pages/overview.rs", include_str!("../pages/overview.rs")),
+    ("pages/tasks.rs", include_str!("../pages/tasks.rs")),
+    ("pages/tools.rs", include_str!("../pages/tools.rs")),
+    ("pages/skills.rs", include_str!("../pages/skills.rs")),
+    ("pages/policies.rs", include_str!("../pages/policies.rs")),
+    ("pages/config.rs", include_str!("../pages/config.rs")),
+    ("pages/memories.rs", include_str!("../pages/memories.rs")),
+    ("pages/schedules.rs", include_str!("../pages/schedules.rs")),
+    ("pages/agents.rs", include_str!("../pages/agents.rs")),
+    ("pages/providers.rs", include_str!("../pages/providers.rs")),
+    ("pages/models.rs", include_str!("../pages/models.rs")),
+    ("pages/mcp.rs", include_str!("../pages/mcp.rs")),
+    ("shell/mod.rs", include_str!("../shell/mod.rs")),
+    ("shell/construct.rs", include_str!("../shell/construct.rs")),
+    ("shell/chrome.rs", include_str!("../shell/chrome.rs")),
+];

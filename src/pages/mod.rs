@@ -1,0 +1,23 @@
+//! One file per page. A page owns its drawing and its handlers; anything two
+//! pages share lives in `ui/` or `forms/` instead.
+//!
+//! Most of these files hold nothing but `impl Shell` blocks, and an impl
+//! contributes no name — so they are declared and not re-exported. The two that
+//! do own free functions (`load_overview`, `load_skills`) re-export them, which
+//! is what puts them in reach of `use crate::*`.
+
+pub(crate) mod agents;
+pub(crate) mod config;
+pub(crate) mod mcp;
+pub(crate) mod memories;
+pub(crate) mod models;
+pub(crate) mod overview;
+pub(crate) mod policies;
+pub(crate) mod providers;
+pub(crate) mod schedules;
+pub(crate) mod skills;
+pub(crate) mod tasks;
+pub(crate) mod tools;
+
+pub(crate) use overview::*;
+pub(crate) use skills::*;

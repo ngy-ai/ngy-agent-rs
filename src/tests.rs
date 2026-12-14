@@ -1,0 +1,15 @@
+//! The window's tests, one file per page or concern.
+//!
+//! They were inline in `src/main.rs` until it crossed the size rule; the
+//! modules themselves are unchanged, and each still starts with
+//! `use super::*`, which here reaches this file's `use crate::*`.
+
+mod source;
+
+mod agents_workspaces;
+mod deny_and_paging;
+mod layout;
+mod schedules;
+mod search;
+mod shell;
+mod tools;

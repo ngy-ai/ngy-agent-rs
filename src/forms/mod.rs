@@ -1,0 +1,413 @@
+//! The write forms' shared parts: the draft each one is editing, its inputs,
+//! and the choice rows the four chips are drawn from.
+//!
+//! A form's draft is state on `Shell`, so it is built here and read by the
+//! page. `Unset` versus `Value(None)` versus `Value("")` is the distinction
+//! this file's patchers exist to keep straight (ADR-029/030).
+
+pub(crate) mod agent;
+pub(crate) mod deny;
+pub(crate) mod memory;
+pub(crate) mod schedule;
+
+// The blacklist's pickers are read by its own form and by the tests that compare
+// them to the source's three expressions; outside those, nothing needs them.
+#[cfg_attr(not(test), allow(unused_imports))]
+pub(crate) use deny::*;
+pub(crate) use schedule::*;
+
+use crate::*;
+
+/// The four fields the new-schedule form collects.
+///
+/// `prompt` is a `TextareaState`: a scheduled prompt is a paragraph, and a
+/// single-line field would hide everything after the first screenful. The other
+/// three are one-line; no IME work is done by hand, so composition survives.
+pub(crate) fn schedule_inputs(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+) -> (
+    Entity<InputState>,
+    Entity<InputState>,
+    Entity<TextareaState>,
+    Entity<InputState>,
+) {
+    let name = cx.new(|cx| {
+        InputState::new(window, cx).placeholder("名称（留空则取提示词首行，最多 40 字）")
+    });
+    let cron = cx
+        .new(|cx| InputState::new(window, cx).placeholder("cron：分 时 日 月 周，例如 0 9 * * *"));
+    let prompt = cx.new(|cx| TextareaState::new(window, cx).placeholder("每次运行要执行的提示词"));
+    let agent = cx.new(|cx| InputState::new(window, cx).placeholder("智能体 id（留空用 build）"));
+    (name, cron, prompt, agent)
+}
+
+/// The note form's three text fields, one per column a person writes.
+///
+/// The name is a `InputState` and not a slug preview: the route is what slugs it, and
+/// showing a normalised copy would let the operator believe an invalid name was fine.
+pub(crate) fn memory_inputs(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+) -> (
+    Entity<InputState>,
+    Entity<InputState>,
+    Entity<TextareaState>,
+) {
+    let name =
+        cx.new(|cx| InputState::new(window, cx).placeholder("名称：保存同一个名称会替换旧内容"));
+    let description =
+        cx.new(|cx| InputState::new(window, cx).placeholder("一行描述（用于提示词索引，可留空）"));
+    let body = cx.new(|cx| TextareaState::new(window, cx).placeholder("正文"));
+    (name, description, body)
+}
+
+/// The agent editor's four text fields.
+///
+/// The tool and skill selections are not inputs: they are chips over a known list
+/// (`agent_tools` / `agent_skills` on the shell), because `tool_names` is matched
+/// against registered names at run time and a typo there is a tool that silently
+/// never runs.
+pub(crate) fn agent_inputs(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+) -> (
+    Entity<InputState>,
+    Entity<InputState>,
+    Entity<InputState>,
+    Entity<TextareaState>,
+) {
+    let name = cx.new(|cx| InputState::new(window, cx).placeholder("名称（必填，120 字内）"));
+    let icon = cx.new(|cx| InputState::new(window, cx).placeholder("图标键，如 wrench（可留空）"));
+    let description = cx.new(|cx| {
+        InputState::new(window, cx).placeholder("一行说明，显示在智能体名字下面（可留空）")
+    });
+    let prompt = cx.new(|cx| TextareaState::new(window, cx).placeholder("系统提示词"));
+    (name, icon, description, prompt)
+}
+
+/// The three skills `agent/modes.py::SKILLS` registers, in its order.
+///
+/// A skill contributes an instruction block to the system prompt, and the runtime
+/// resolves `skill_names` against **this** namespace only (`if name in SKILLS`). The
+/// library folders the skills page lists are not part of it, which is why the editor
+/// offers these three and merely keeps any other stored name visible.
+pub(crate) const BUILTIN_SKILLS: [(&str, &str); 3] = [
+    ("step_by_step", "Step-by-step reasoning"),
+    ("self_reflect", "Self-reflection"),
+    ("cite_sources", "Cite sources"),
+];
+
+pub(crate) fn llm_form_inputs(window: &mut Window, cx: &mut Context<Shell>) -> LlmFormInputs {
+    LlmFormInputs {
+        provider_name: cx.new(|cx| {
+            InputState::new(window, cx).placeholder("显示名，如 本地 Ollama（必填，120 字内）")
+        }),
+        provider_base_url: cx
+            .new(|cx| InputState::new(window, cx).placeholder("https://…（留空用协议默认端点）")),
+        // The key is never read back — an edit that leaves this empty keeps the
+        // stored one, and the clear chip is the only way to empty it (ADR-037).
+        provider_key: cx
+            .new(|cx| InputState::new(window, cx).placeholder("API Key（留空表示不改动）")),
+        provider_rpm: cx.new(|cx| {
+            InputState::new(window, cx).placeholder("每分钟请求数，0 表示不限（上限 6000）")
+        }),
+        model_name: cx.new(|cx| {
+            InputState::new(window, cx).placeholder("模型名，如 qwen3:0.6b（必填，200 字内）")
+        }),
+        model_input_tokens: cx
+            .new(|cx| InputState::new(window, cx).placeholder("输入上限，0 表示未知")),
+        model_output_tokens: cx
+            .new(|cx| InputState::new(window, cx).placeholder("输出上限，0 表示未知")),
+        mcp_name: cx.new(|cx| InputState::new(window, cx).placeholder("服务名（必填，200 字内）")),
+        mcp_description: cx
+            .new(|cx| InputState::new(window, cx).placeholder("一句话说明它提供什么（可留空）")),
+        mcp_target: cx
+            .new(|cx| InputState::new(window, cx).placeholder("命令（stdio）或 URL（sse / http）")),
+    }
+}
+
+/// The three manager tables' search boxes.
+///
+/// The source gives each page one `ManagerSearch`: an input, a clear button and a
+/// `matched/total` count — no scope dropdown, unlike the skills and memories pages.
+/// The placeholders are the source's own sentences (`providerSearchPlaceholder` …),
+/// which is also the only thing that says what the box reads without opening it.
+pub(crate) fn manager_search_inputs(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+) -> (
+    Entity<InputState>,
+    Entity<InputState>,
+    Entity<InputState>,
+    [Subscription; 3],
+) {
+    let provider = cx.new(|cx| InputState::new(window, cx).placeholder("搜索名称、协议或地址"));
+    let model = cx.new(|cx| InputState::new(window, cx).placeholder("搜索名称、Provider 或协议"));
+    let mcp =
+        cx.new(|cx| InputState::new(window, cx).placeholder("搜索名称、描述、传输方式或目标"));
+    let subscriptions = [
+        cx.subscribe(&provider, |_, _, _: &InputEvent, cx| cx.notify()),
+        cx.subscribe(&model, |_, _, _: &InputEvent, cx| cx.notify()),
+        cx.subscribe(&mcp, |_, _, _: &InputEvent, cx| cx.notify()),
+    ];
+    (provider, model, mcp, subscriptions)
+}
+
+/// 智能体页与工作区页的搜索框。
+///
+/// 源里这两页也各有一个 `ManagerSearch`，与三张表用的是同一个组件；占位符同样取自
+/// `zh-CN.json`（`agentSearchPlaceholder` = 「搜索名称、描述、工具或技能」，
+/// `workspaceSearchPlaceholder` = 「搜索名称或根路径」），所以读它的人不必先打开筛选
+/// 逻辑才知道能搜什么。
+pub(crate) fn agent_workspace_search_inputs(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+) -> (Entity<InputState>, Entity<InputState>, [Subscription; 2]) {
+    let agent = cx.new(|cx| InputState::new(window, cx).placeholder("搜索名称、描述、工具或技能"));
+    let workspace = cx.new(|cx| InputState::new(window, cx).placeholder("搜索名称或根路径"));
+    let subscriptions = [
+        cx.subscribe(&agent, |_, _, _: &InputEvent, cx| cx.notify()),
+        cx.subscribe(&workspace, |_, _, _: &InputEvent, cx| cx.notify()),
+    ];
+    (agent, workspace, subscriptions)
+}
+
+/// 工具页的搜索框。占位符是 `zh-CN.json` 的 `toolSearchPlaceholder`：源页面
+/// 明说能搜的是「工具名、描述或智能体」，四种语料（两种语言的描述、使用它的
+/// 智能体）都在这一句里露出了名字。
+pub(crate) fn tool_search_input(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+) -> (Entity<InputState>, Subscription) {
+    let search = cx.new(|cx| InputState::new(window, cx).placeholder("搜索工具名、描述或智能体"));
+    let subscription = cx.subscribe(&search, |_, _, _: &InputEvent, cx| cx.notify());
+    (search, subscription)
+}
+
+/// The config page's three numbers, seeded with the values the loaders answered.
+///
+/// `default_value` rather than `placeholder`: a placeholder is grey text that looks
+/// like a hint and saves nothing, while these fields are the actual value an operator
+/// confirms or changes. The bounds are enforced by the setters, so the fields only
+/// carry text — a second copy of the ranges here would be a second place to drift.
+pub(crate) fn config_inputs(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+    config: &ConfigView,
+) -> (Entity<InputState>, Entity<InputState>, Entity<InputState>) {
+    let steps = cx.new(|cx| {
+        InputState::new(window, cx)
+            .default_value(config.max_steps.max_steps.to_string())
+            .placeholder("1–10000")
+    });
+    let bytes = cx.new(|cx| {
+        InputState::new(window, cx)
+            .default_value(config.agents_md.max_bytes.to_string())
+            .placeholder("1024–1048576")
+    });
+    let days = cx.new(|cx| {
+        InputState::new(window, cx)
+            .default_value(config.retention.retention_days.to_string())
+            .placeholder("0 表示保留全部")
+    });
+    (steps, bytes, days)
+}
+
+/// The three labels of the header button, as a function so a test can check that the
+/// wording never claims "新建" while the form is editing a row.
+pub(crate) fn schedule_button_label(open: bool, editing: bool) -> &'static str {
+    if !open {
+        "新建定时任务"
+    } else if editing {
+        "收起编辑"
+    } else {
+        "收起新建"
+    }
+}
+
+/// One chip row for an optional binding.
+///
+/// All four are "pick one of these" over an `Option<String>`, so they are painted by the
+/// same function: `None` is whatever that binding calls its default — the followed
+/// model, no workspace, the global permission mode, fire once. Three of them are ids and
+/// the fourth is the literal `"period"`; the mapping to the shell's `bool` lives in the
+/// click handler, which keeps the row itself unaware of which one it is.
+///
+/// Chips rather than a `<select>` for the same reason the memory scope uses them: the
+/// window has room to show every option, and the current one stays visible without a
+/// click.
+pub(crate) fn schedule_choice_row(
+    theme: &Theme,
+    label: &'static str,
+    field: ScheduleChoice,
+    current: Option<&str>,
+    options: &[(Option<String>, String)],
+    weak: WeakEntity<Shell>,
+) -> AnyElement {
+    let mut chips = h_flex().flex_wrap().gap_1();
+    for (index, (value, text)) in options.iter().enumerate() {
+        let target = weak.clone();
+        let picked = value.clone();
+        let active = current == value.as_deref();
+        chips = chips.child(
+            div()
+                .id(SharedString::from(format!("choice-{label}-{index}")))
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .border_1()
+                .border_color(if active { theme.primary } else { theme.border })
+                .text_color(if active {
+                    theme.primary
+                } else {
+                    theme.muted_foreground
+                })
+                .text_xs()
+                .cursor_pointer()
+                .child(text.clone())
+                .click(theme, move |_, _, app| {
+                    let picked = picked.clone();
+                    let _ = target.update(app, |this, cx| {
+                        match field {
+                            ScheduleChoice::Model => this.schedule_model_choice = picked,
+                            ScheduleChoice::Workspace => this.schedule_workspace_choice = picked,
+                            ScheduleChoice::Permission => this.schedule_permission_choice = picked,
+                            ScheduleChoice::Recurring => {
+                                this.schedule_recurring = picked.as_deref() == Some("period")
+                            }
+                        }
+                        cx.notify();
+                    });
+                }),
+        );
+    }
+    v_flex()
+        .gap_1()
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(label),
+        )
+        .child(chips)
+        .into_any_element()
+}
+
+/// One chip row of the config page.
+///
+/// The same control as `schedule_choice_row`, and deliberately not the same function:
+/// these rows write three shell fields that are not a form's draft — a config choice is
+/// saved only when its card's button is pressed, while a schedule choice is part of the
+/// draft the form submits. Sharing the widget would need a shared draft type, and the
+/// two pages would then save each other's fields.
+pub(crate) fn config_choice_row(
+    theme: &Theme,
+    label: &'static str,
+    field: ConfigChoice,
+    current: Option<&str>,
+    options: &[(Option<String>, String)],
+    weak: WeakEntity<Shell>,
+) -> AnyElement {
+    let mut chips = h_flex().flex_wrap().gap_1();
+    for (index, (value, text)) in options.iter().enumerate() {
+        let target = weak.clone();
+        let picked = value.clone();
+        let active = current == value.as_deref();
+        chips = chips.child(
+            div()
+                .id(SharedString::from(format!("config-choice-{label}-{index}")))
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .border_1()
+                .border_color(if active { theme.primary } else { theme.border })
+                .text_color(if active {
+                    theme.primary
+                } else {
+                    theme.muted_foreground
+                })
+                .text_xs()
+                .cursor_pointer()
+                .child(text.clone())
+                .click(theme, move |_, _, app| {
+                    let picked = picked.clone();
+                    let _ = target.update(app, |this, cx| {
+                        match field {
+                            ConfigChoice::Translation => this.config_translation_choice = picked,
+                            ConfigChoice::Permission => this.config_permission_choice = picked,
+                            // The chip says "读取"/"不读取"; the row stores a bool, and
+                            // "on" is this page's word for it — the same trick the
+                            // repeat row plays with "period".
+                            ConfigChoice::AgentsMdToggle => {
+                                this.config_agents_md_enabled = picked.as_deref() == Some("on")
+                            }
+                            ConfigChoice::MemoryEnabled => {
+                                this.memory_enabled = picked.as_deref() == Some("on")
+                            }
+                            ConfigChoice::MemoryAutoExtract => {
+                                this.memory_auto_extract = picked.as_deref() == Some("on")
+                            }
+                        }
+                        cx.notify();
+                    });
+                }),
+        );
+    }
+    v_flex()
+        .gap_1()
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(label),
+        )
+        .child(chips)
+        .into_any_element()
+}
+
+/// The patch an edit submits: every field the form has, all as `Value`.
+///
+/// The one field it does not have is `enabled` — pausing is a card button, not a form
+/// control — so that stays `Unset`. `Unset` and `Null` are different instructions here,
+/// not two spellings: `Null` on `enabled` is an error, and leaving it `Unset` is the
+/// only way to say "the button owns this, not the form".
+pub(crate) fn schedule_form_patch(
+    name: String,
+    cron: String,
+    prompt: String,
+    agent_id: String,
+    model_id: Option<String>,
+    workspace_id: Option<String>,
+    permission_mode: String,
+    recurring: bool,
+) -> dao_rs::SchedulePatch {
+    dao_rs::SchedulePatch {
+        name: dao_rs::Patch::Value(name),
+        cron: dao_rs::Patch::Value(cron),
+        prompt: dao_rs::Patch::Value(prompt),
+        agent_id: dao_rs::Patch::Value(agent_id),
+        // `Value(None)` is deliberate: the form shows "跟随默认" for an unbound model,
+        // so saving it says "unbind", not "I did not look". `Unset` would be right for
+        // a widget the form does not have — and after this change it has all of them
+        // except the pause switch, which stays a card button.
+        model_id: dao_rs::Patch::Value(model_id),
+        workspace_id: dao_rs::Patch::Value(workspace_id),
+        permission_mode: dao_rs::Patch::Value(permission_mode),
+        recurring: dao_rs::Patch::Value(recurring),
+        // The only field the form has no widget for: pausing is the card's button, and
+        // `Null` here would be an error rather than a no-op.
+        enabled: dao_rs::Patch::Unset,
+    }
+}
+
+/// The three variables one network-backend loader reads, read once.
+///
+/// Nothing is normalised here: an unset variable and one set to whitespace arrive as
+/// `None` and `Some("")`/`Some("   ")`, and the loader already treats both as "not
+/// set". Doing the trimming twice would make a test that pins one side disagree with
+/// the other.
+pub(crate) fn env_triplet(names: [&str; 3]) -> (Option<String>, Option<String>, Option<String>) {
+    let read = |name: &str| std::env::var(name).ok();
+    (read(names[0]), read(names[1]), read(names[2]))
+}

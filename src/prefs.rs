@@ -1,0 +1,358 @@
+//! The window's own preferences and the store it reads: appearance, the
+//! database handle, and the one-line JSON file they are kept in.
+//!
+//! `%APPDATA%\ngy-rust-agent\ui.json` belongs to this window, not to the
+//! Python store (ADR-054). The rest is the read-only opening of that store:
+//! `--write` decides whether the connection may change anything (ADR-028).
+
+use crate::*;
+
+/// 外观三态：跟随系统、固定浅色、固定深色（ADR-051）。
+///
+/// 为什么默认是 `System`：`gpui_component::theme::init` 里写死了
+/// `Theme::change(ThemeMode::Light, …)`，所以应用在深色桌面上也一直是白的——那不是
+/// 「浅色是默认」，是没人问过系统。Windows 后端在窗口创建时用
+/// `UISettings.GetColorValue(Foreground)` 读真实值（`gpui-fast-windows/src/util.rs`），
+/// 系统广播 `WM_SETTINGCHANGE("ImmersiveColorSet")` 时还会把新值推出来
+/// （`events.rs` 的 `handle_system_theme_changed`），所以「跟随」两端都是平台给的，
+/// 不需要自己读注册表。
+///
+/// 手动选过之后本次运行不再跟随：用户刚点了「深色」，系统恰好在这时广播一次变化就
+/// 把界面掀回去，是最难受的一种「智能」。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ThemeChoice {
+    System,
+    Light,
+    Dark,
+}
+
+impl ThemeChoice {
+    /// 点一下往下走：跟随系统 → 浅色 → 深色 → 跟随系统。
+    ///
+    /// 循环而不是两态，是因为「回到跟随系统」得有个入口；脚注写的是**当前值**，
+    /// 所以走到哪一步是看得见的，不是三个猜谜按钮。
+    pub(crate) fn next(self) -> Self {
+        match self {
+            Self::System => Self::Light,
+            Self::Light => Self::Dark,
+            Self::Dark => Self::System,
+        }
+    }
+
+    /// 侧栏脚下那行字的后半句。
+    pub(crate) fn label(self, lang: Lang) -> &'static str {
+        match self {
+            Self::System => tr(lang, "guiFollowSystem"),
+            Self::Light => tr(lang, "themeLight"),
+            Self::Dark => tr(lang, "themeDark"),
+        }
+    }
+
+    /// 要装哪一套主题。`System` 的答案只有窗口知道，所以由调用方传进来。
+    pub(crate) fn mode(self, system: WindowAppearance) -> ThemeMode {
+        match self {
+            Self::System => match system {
+                WindowAppearance::Dark | WindowAppearance::VibrantDark => ThemeMode::Dark,
+                WindowAppearance::Light | WindowAppearance::VibrantLight => ThemeMode::Light,
+            },
+            Self::Light => ThemeMode::Light,
+            Self::Dark => ThemeMode::Dark,
+        }
+    }
+
+    /// 落盘的写法：固定的英文词，不用 `Debug` 的名字——`Debug` 不是格式，改一次变体名
+    /// 就会悄悄读不回自己写的文件（ADR-054）。
+    pub(crate) fn saved(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::Light => "light",
+            Self::Dark => "dark",
+        }
+    }
+
+    /// 从盘上读回来。认不出的值落到「跟随系统」——那是这条设置的默认，也是唯一不需要
+    /// 再解释的状态。
+    pub(crate) fn from_saved(text: &str) -> Self {
+        match text {
+            "light" => Self::Light,
+            "dark" => Self::Dark,
+            _ => Self::System,
+        }
+    }
+}
+
+/// 窗口自己的两档偏好：外观与语言（ADR-054 / ADR-061）。
+///
+/// 合成一个结构而不是两个文件：两件事的读取时机完全相同（首帧之前），写的时候也必须
+/// 一起写——分成两份文件就会出现「换了语言、外观丢了」这种只在磁盘满的时候发作的错。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct UiPrefs {
+    pub(crate) theme: ThemeChoice,
+    pub(crate) lang: Lang,
+}
+
+impl UiPrefs {
+    /// 第一次启动（没有文件）时的默认：跟随系统外观、系统语言。
+    pub(crate) fn fallback() -> Self {
+        Self {
+            theme: ThemeChoice::System,
+            lang: i18n::from_os(),
+        }
+    }
+
+    pub(crate) fn load() -> Self {
+        let mut prefs = match ui_state_path() {
+            Some(path) => read_ui_prefs(&path),
+            None => Self::fallback(),
+        };
+        // `NGY_LANG` 盖过盘上的选择（与 `NGY_DB` / `NGY_UI` 同一个规矩）：它说的是
+        // 「这一次跑成哪种语言」，文件说的是「以后默认哪种」。截图和走查靠这条钉住一档。
+        if let Some(lang) = i18n::forced() {
+            prefs.lang = lang;
+        }
+        prefs
+    }
+}
+
+/// 偏好文件长这样：`{"theme":"dark","lang":"zh-TW"}`。
+///
+/// 一个键也写成对象，因为下一件要记的偏好（窗口尺寸、上次停在那一页）迟早会来，换格式
+/// 就要迁移；而多一层花括号是免费的。旧的只有 `theme` 的那份照样读得动：缺 `lang` 就
+/// 落到系统语言。
+pub(crate) fn ui_prefs_state(prefs: UiPrefs) -> String {
+    format!(
+        "{{\"theme\":\"{}\",\"lang\":\"{}\"}}\n",
+        prefs.theme.saved(),
+        prefs.lang.code()
+    )
+}
+
+/// 读回偏好。字段坏掉只影响它自己：`theme` 认不出就跟随系统，`lang` 认不出就系统语言，
+/// 整份不是 JSON 就都回默认——这是启动路径上最不重要的一件事，不该拦住窗口。
+pub(crate) fn ui_prefs_from_state(text: &str) -> UiPrefs {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
+        return UiPrefs::fallback();
+    };
+    let field = |name: &str| value.get(name).and_then(serde_json::Value::as_str);
+    UiPrefs {
+        theme: field("theme")
+            .map(ThemeChoice::from_saved)
+            .unwrap_or(ThemeChoice::System),
+        lang: field("lang")
+            .map(Lang::from_saved)
+            .unwrap_or_else(i18n::from_os),
+    }
+}
+
+/// The database the Python server writes. `NGY_DB` overrides it for a checkout
+/// that keeps its data somewhere else.
+pub(crate) fn database_path() -> PathBuf {
+    if let Ok(path) = std::env::var("NGY_DB") {
+        return PathBuf::from(path);
+    }
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("ngy-py-agent")
+        .join("monitor_tasks.db")
+}
+
+/// 窗口自己的偏好存在这里，而不是数据库里。
+///
+/// 数据库是 Python 端写的真身：桌面壳默认只读打开（ADR-028 的 `--write` 只管源数据），
+/// 也没有权利往里塞自己的行。`%APPDATA%` 是「这一份用户」的地方，换个 Windows 账户就
+/// 该有自己的一套外观。`NGY_UI` 覆盖路径，与 `NGY_DB` 同一个形状。
+pub(crate) const UI_STATE_FILE: &str = "ui.json";
+
+pub(crate) fn ui_state_path() -> Option<PathBuf> {
+    if let Ok(path) = std::env::var("NGY_UI") {
+        return Some(PathBuf::from(path));
+    }
+    let base = std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from))
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))?;
+    Some(base.join("ngy-rust-agent").join(UI_STATE_FILE))
+}
+
+pub(crate) fn read_ui_prefs(path: &Path) -> UiPrefs {
+    match std::fs::read_to_string(path) {
+        Ok(text) => ui_prefs_from_state(&text),
+        Err(_) => UiPrefs::fallback(),
+    }
+}
+
+/// 存偏好，尽力而为：写不进去（只读的 `%APPDATA%`、路径被占）时窗口照常工作，只是下次
+/// 启动回到默认。不弹错误——失败的是「记住」，不是用户刚要求的那件事。
+pub(crate) fn save_ui_prefs(prefs: UiPrefs) {
+    let Some(path) = ui_state_path() else { return };
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let _ = std::fs::write(&path, ui_prefs_state(prefs));
+}
+
+/// Whether the window was asked to write.
+///
+/// A flag rather than a preference because the source of truth is the database the
+/// Python server still owns: read-only has to be the default, and turning it on
+/// has to be a deliberate act at launch.
+pub(crate) fn write_requested() -> bool {
+    if std::env::args()
+        .skip(1)
+        .any(|argument| argument == "--write")
+    {
+        return true;
+    }
+    matches!(
+        std::env::var("NGY_ALLOW_WRITE").as_deref(),
+        Ok("1") | Ok("true") | Ok("TRUE")
+    )
+}
+
+/// Open the database the way the window was asked to.
+///
+/// Read-write only after a backup succeeds. A failed backup is not a reason to
+/// exit: it is a reason to stay read-only, because writing without one is exactly
+/// what the check exists to prevent.
+pub(crate) fn open_store(
+    path: &Path,
+) -> Result<(dao_rs::Store, bool, Option<String>, Option<String>), String> {
+    let open_read_only = || {
+        dao_rs::Store::open_read_only(path)
+            .map_err(|error| format!("无法打开 {}：{error}", path.display()))
+    };
+    if !write_requested() {
+        return Ok((open_read_only()?, false, None, None));
+    }
+    let store = dao_rs::Store::open(path)
+        .map_err(|error| format!("无法以可写方式打开 {}：{error}", path.display()))?;
+    match backup_database(&store, path) {
+        Ok(target) => Ok((store, true, Some(target.display().to_string()), None)),
+        Err(error) => Ok((
+            open_read_only()?,
+            false,
+            None,
+            Some(format!("备份失败，已退回只读模式：{error}")),
+        )),
+    }
+}
+
+/// Put a copy of the database beside itself, named for the moment it was taken.
+///
+/// The directory is `<db dir>/backups` so the copy travels with the file it
+/// protects. Nothing is pruned here: a backup that silently disappears is not a
+/// backup, and the user can see the folder.
+pub(crate) fn backup_database(store: &dao_rs::Store, path: &Path) -> Result<PathBuf, String> {
+    let directory = path
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .join("backups");
+    std::fs::create_dir_all(&directory)
+        .map_err(|error| format!("创建 {} 失败：{error}", directory.display()))?;
+    let stem = path
+        .file_stem()
+        .and_then(|name| name.to_str())
+        .unwrap_or("monitor_tasks");
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S-%3f");
+    let target = directory.join(format!("{stem}-{stamp}.db"));
+    store
+        .backup_to(&target)
+        .map_err(|error| format!("写入 {} 失败：{error}", target.display()))?;
+    Ok(target)
+}
+
+/// 接上外观：装当前该装的那一套，并在「跟随系统」时订阅窗口外观变化（ADR-051）。
+///
+/// 必须在第一帧之前做完：`gpui_component::theme::init` 已经装过一次浅色，晚一步就是
+/// 一帧白闪。回调里先看 `theme_choice`：手动选过深色之后，系统再广播也不该把界面掀
+/// 回去——用户刚点的那一下比他没做的事更该被尊重。
+pub(crate) fn follow_appearance(
+    choice: ThemeChoice,
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+) -> Subscription {
+    apply_appearance(choice, window, cx);
+    cx.observe_window_appearance(window, |this, window, cx| {
+        if this.theme_choice == ThemeChoice::System {
+            apply_appearance(this.theme_choice, window, cx);
+        }
+    })
+}
+
+/// 窗口一跨过断点就换结构，而不是等到下一次点按才换（ADR-055）。
+///
+/// 崩掉的写法是「render 里读一次窗口宽度」：gpui 只在 `cx.notify()` 时重跑
+/// `render`，拖窗口边框不在其中，于是把窗口拉窄之后界面还是宽窗的样子，
+/// 拉到 1024 才发现内容被裁——而且再点任何东西都恢复正常，看起来像「偶发」。
+pub(crate) fn follow_window_width(window: &mut Window, cx: &mut Context<Shell>) -> Subscription {
+    cx.observe_window_bounds(window, move |this, window, cx| {
+        let narrow = is_narrow(f32::from(window.viewport_size().width));
+        if narrow == this.narrow {
+            return;
+        }
+        this.narrow = narrow;
+        // 换了结构就把临时拉开的那一下收回去：宽窗里它是常驻的，窄窗里它是例外。
+        this.sidebar_open = false;
+        cx.notify();
+    })
+}
+
+/// 装一套外观，连原生标题栏一起（ADR-051）。
+///
+/// 拆出来是因为有三个调用点（首帧、系统广播、脚注点击），而漏掉标题栏这件事不会
+/// 编译错、不会测试红：黑底上顶着一条白标题栏，只有看得见。
+pub(crate) fn apply_appearance(choice: ThemeChoice, window: &mut Window, cx: &mut App) {
+    let mode = choice.mode(window.appearance());
+    Theme::change(mode, Some(&mut *window), cx);
+    paint_native_titlebar(window, mode == ThemeMode::Dark);
+}
+
+/// 让原生标题栏跟着主题走。
+///
+/// `gpui` 只在窗口创建时按**系统**外观设一次 DWM 属性（`gpui-fast-windows/src/util.rs`
+/// 的 `configure_dwm_dark_mode`），系统广播 `ImmersiveColorSet` 时再设一次。手动在
+/// 脚注里选深色，这两条路都不经过，标题栏就留在浅色——2026-12-13 的走查里，它比正文
+/// 还显眼。
+///
+/// 不为一行调用引入 `windows` crate：一个 `#[link(name = "dwmapi")]` 的 `extern` 就
+/// 够了，句柄从 `Window` 的 `HasWindowHandle` 取（`raw-window-handle` 本来就在树里）。
+#[cfg(windows)]
+pub(crate) fn paint_native_titlebar(window: &Window, dark: bool) {
+    use raw_window_handle::RawWindowHandle;
+
+    /// `DWMWA_USE_IMMERSIVE_DARK_MODE`；20H1 起是 20，预览版用的是 19。
+    const DWMWA_USE_IMMERSIVE_DARK_MODE: u32 = 20;
+
+    #[link(name = "dwmapi")]
+    unsafe extern "system" {
+        fn DwmSetWindowAttribute(
+            hwnd: isize,
+            attribute: u32,
+            value: *const core::ffi::c_void,
+            size: u32,
+        ) -> i32;
+    }
+
+    // `Window::window_handle()` 是 gpui 自己的 `AnyWindowHandle`，会盖住 trait 上那个；
+    // 这里要的是平台的原始句柄，所以显式走 `HasWindowHandle`。
+    let Ok(handle) = raw_window_handle::HasWindowHandle::window_handle(window) else {
+        return;
+    };
+    let RawWindowHandle::Win32(handle) = handle.as_raw() else {
+        return;
+    };
+    let enabled: i32 = i32::from(dark);
+    let size = std::mem::size_of::<i32>() as u32;
+    // SAFETY: `handle` 属于这扇窗且窗口还活着；`enabled` 是一个 BOOL 的地址，长度对得上。
+    unsafe {
+        DwmSetWindowAttribute(
+            handle.hwnd.get(),
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+            &enabled as *const i32 as *const core::ffi::c_void,
+            size,
+        );
+    }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn paint_native_titlebar(_window: &Window, _dark: bool) {}

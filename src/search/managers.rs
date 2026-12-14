@@ -1,0 +1,179 @@
+//! The five manager tables' search: which columns each one reads, and the
+//! predicate that reads them.
+//!
+//! The field lists are the source's hand-written argument lists, kept as data
+//! so a test can compare them: `(tool_names || []).join(" ")` is not a column,
+//! and `agent_ids` are ids, not names (ADR-043/045/046).
+
+use crate::*;
+
+/// The three manager tables read one fixed field list each, written out in the .jsx:
+///
+/// ```text
+/// ProviderManager.jsx   matchesKeyword(search, provider.name, provider.protocol, provider.base_url)
+/// ModelManager.jsx      matchesKeyword(search, model.name, model.provider_name, model.protocol, model.base_url)
+/// McpServerManager.jsx  matchesKeyword(search, server.name, server.description, server.transport, server.target)
+/// ```
+///
+/// The lists are the filter, not a comment about it: each page reads its values through
+/// its own list, the way `MemoryScope::field_names` works, so a fixture that compares
+/// the list to the .jsx is comparing the thing that actually runs. Dropping a column
+/// from a hand-written array would not crash — it would only stop finding rows by that
+/// column, which is the kind of silence a test has to break on purpose.
+pub(crate) const PROVIDER_SEARCH_FIELDS: [&str; 3] = ["name", "protocol", "base_url"];
+pub(crate) const MODEL_SEARCH_FIELDS: [&str; 4] = ["name", "provider_name", "protocol", "base_url"];
+pub(crate) const MCP_SEARCH_FIELDS: [&str; 4] = ["name", "description", "transport", "target"];
+
+pub(crate) fn provider_fields<'a>(provider: &'a Provider) -> Vec<&'a str> {
+    PROVIDER_SEARCH_FIELDS
+        .iter()
+        .map(|field| match *field {
+            "name" => provider.name.as_str(),
+            "protocol" => provider.protocol.as_str(),
+            _ => provider.base_url.as_str(),
+        })
+        .collect()
+}
+
+pub(crate) fn model_fields<'a>(model: &'a Model) -> Vec<&'a str> {
+    MODEL_SEARCH_FIELDS
+        .iter()
+        .map(|field| match *field {
+            "name" => model.name.as_str(),
+            "provider_name" => model.provider_name.as_str(),
+            "protocol" => model.protocol.as_str(),
+            _ => model.base_url.as_str(),
+        })
+        .collect()
+}
+
+pub(crate) fn mcp_fields<'a>(server: &'a McpServer) -> Vec<&'a str> {
+    MCP_SEARCH_FIELDS
+        .iter()
+        .map(|field| match *field {
+            "name" => server.name.as_str(),
+            "description" => server.description.as_str(),
+            "transport" => server.transport.as_str(),
+            _ => server.target.as_str(),
+        })
+        .collect()
+}
+
+pub(crate) fn provider_matches(keyword: &str, provider: &Provider) -> bool {
+    keyword_matches(keyword, &provider_fields(provider))
+}
+
+pub(crate) fn model_matches(keyword: &str, model: &Model) -> bool {
+    keyword_matches(keyword, &model_fields(model))
+}
+
+pub(crate) fn mcp_matches(keyword: &str, server: &McpServer) -> bool {
+    keyword_matches(keyword, &mcp_fields(server))
+}
+
+/// 智能体页与工作区页的字段表，与上面三张同一个形状：参数列表就是过滤器。
+///
+/// 唯一的例外是智能体页的第一条。源写的不是 `agent.name`，而是
+/// `agentDisplayName(agent, translate)`：内置的三行（`build` / `ask` / `plan`）在源里
+/// 显示并搜索的是译名（构建 / 问答 / 规划），英文 `name` 反而搜不到——搜 `build`
+/// 在源里一行都不中。本端 ADR-017 已定名称列显示 `agent.name`，搜索跟着显示走：
+/// 搜得到的必是看得见的。夹具里 `display_name` 这个标签就是这一处，ADR-045 记下
+/// 这笔交易，两边的偏差各有用例钉住。
+///
+/// 后两条也照抄源的写法：`(agent.tool_names || []).join(" ")` 与
+/// `(agent.skill_names || []).join(" ")` 是拼成一个字符串再匹配，不是逐个匹配；
+/// `NULL`（全部工具）join 出空串，与源的 `?? []` 一致。
+pub(crate) const AGENT_SEARCH_FIELDS: [&str; 4] =
+    ["name", "description", "tool_names", "skill_names"];
+pub(crate) const WORKSPACE_SEARCH_FIELDS: [&str; 2] = ["name", "root_path"];
+
+pub(crate) fn agent_fields(agent: &Agent) -> Vec<(&'static str, String)> {
+    AGENT_SEARCH_FIELDS
+        .iter()
+        .map(|field| match *field {
+            "name" => (*field, agent.name.clone()),
+            "description" => (*field, agent.description.clone()),
+            "tool_names" => (
+                *field,
+                agent
+                    .tool_names
+                    .as_ref()
+                    .map(|names| names.join(" "))
+                    .unwrap_or_default(),
+            ),
+            _ => (*field, agent.skill_names.join(" ")),
+        })
+        .collect()
+}
+
+pub(crate) fn workspace_fields(workspace: &Workspace) -> Vec<(&'static str, String)> {
+    WORKSPACE_SEARCH_FIELDS
+        .iter()
+        .map(|field| match *field {
+            "name" => (*field, workspace.name.clone()),
+            _ => (*field, workspace.root_path.clone()),
+        })
+        .collect()
+}
+
+/// 一张表的字段值，按表的顺序。测试也用它：去掉一列重算，就能证明那一列真的在
+/// 起作用，而不是被别的列顺带命中。
+pub(crate) fn field_values<'a>(fields: &'a [(&'static str, String)]) -> Vec<&'a str> {
+    fields.iter().map(|(_, value)| value.as_str()).collect()
+}
+
+pub(crate) fn agent_matches(keyword: &str, agent: &Agent) -> bool {
+    keyword_matches(keyword, &field_values(&agent_fields(agent)))
+}
+
+pub(crate) fn workspace_matches(keyword: &str, workspace: &Workspace) -> bool {
+    keyword_matches(keyword, &field_values(&workspace_fields(workspace)))
+}
+
+/// 工具页的字段表。源写的是四条参数，其中第二、三条是同一种东西的两种语言：
+///
+/// ```text
+/// matchesKeyword(search,
+///                tool.name,
+///                tool.description,                          // 英文源
+///                localizedText(tool, locale)?.description,  // zh-CN 译名
+///                (tool.agent_ids || []).join(" "))          // 智能体的 **id**
+/// ```
+///
+/// 后两条容易看漏：一是两本描述**都**参与匹配，源在 useMemo 上方写死了「切换只改
+/// 显示，不改关键词能搜到什么」；二是最后一条是 id 不是名字，`_agent_ids_by_tool`
+/// 取的是 `agent.agent_id`。本端 `ToolSpec::agent_ids` 就是这个 join 的结果。
+pub(crate) const TOOL_SEARCH_FIELDS: [&str; 4] =
+    ["name", "description", "description_zh", "agent_ids"];
+
+/// 四个值按表的顺序排好。参数是值而不是 `&ToolSpec`，因为 `ToolSpec` 借用的是
+/// `'static` 字符串，夹具没法造一个；测试要能传一棵假的 id 列表进来，才能说清楚
+/// 「匹配的是 id，不是名字」。
+pub(crate) fn tool_fields(
+    name: &str,
+    description: &str,
+    description_zh: &str,
+    agent_ids: &[&str],
+) -> Vec<(&'static str, String)> {
+    TOOL_SEARCH_FIELDS
+        .iter()
+        .map(|field| match *field {
+            "name" => (*field, name.to_string()),
+            "description" => (*field, description.to_string()),
+            "description_zh" => (*field, description_zh.to_string()),
+            _ => (*field, agent_ids.join(" ")),
+        })
+        .collect()
+}
+
+pub(crate) fn tool_matches(keyword: &str, tool: &ToolSpec) -> bool {
+    keyword_matches(
+        keyword,
+        &field_values(&tool_fields(
+            tool.name,
+            tool.description,
+            tool.description_zh,
+            tool.agent_ids,
+        )),
+    )
+}

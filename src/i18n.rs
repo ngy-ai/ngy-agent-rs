@@ -233,8 +233,7 @@ mod tests {
         ];
         for key in GUI_KEYS {
             for lang in LOCALES {
-                let text = lookup(lang, key)
-                    .unwrap_or_else(|| panic!("{} 缺 {key}", lang.code()));
+                let text = lookup(lang, key).unwrap_or_else(|| panic!("{} 缺 {key}", lang.code()));
                 assert!(!text.trim().is_empty(), "{} 的 {key} 是空的", lang.code());
             }
             // 六档不能全同：全同说明有语言只是把英文抄了过来。
@@ -251,14 +250,27 @@ mod tests {
     #[test]
     fn an_unknown_key_shows_up_as_itself() {
         assert_eq!(tr(Lang::Ru, "noSuchKeyAnywhere"), "noSuchKeyAnywhere");
-        assert_eq!(tr(Lang::Ru, "menuOverview"), lookup(Lang::Ru, "menuOverview").unwrap());
+        assert_eq!(
+            tr(Lang::Ru, "menuOverview"),
+            lookup(Lang::Ru, "menuOverview").unwrap()
+        );
     }
 
     /// 六种语言在菜单里各自报自己的名字（源项目就是这个做法，`languageName` 一语言一值）。
     #[test]
     fn every_language_names_itself_in_its_own_words() {
         let names: Vec<&str> = LOCALES.iter().map(|lang| lang.native()).collect();
-        assert_eq!(names, ["简体中文", "繁體中文", "English", "Français", "Deutsch", "Русский"]);
+        assert_eq!(
+            names,
+            [
+                "简体中文",
+                "繁體中文",
+                "English",
+                "Français",
+                "Deutsch",
+                "Русский"
+            ]
+        );
     }
 
     /// BCP 47 的映射规则：`zh` 的四种写法、`fr-CA` 这种基础语言够用的、以及没包的。

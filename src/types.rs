@@ -1,0 +1,456 @@
+//! The window's own value types: what a page is, and the shape of the data
+//! each page renders.
+//!
+//! These were interleaved with the pages they serve. They are here because
+//! a page's data outlives any one page: the shell loads it once, and several
+//! modules read the same `OverviewData` or form draft.
+
+use crate::*;
+
+/// The source app's sidebar, verbatim: four groups, fourteen entries
+/// (`web-admin/src/components/shell/navigation.js`). Coding mode is absent on
+/// purpose — the web admin opens it from a workspace's menu, not from a menu
+/// entry, so it gets an entry once the workspaces page exists to open it from.
+/// 侧栏四组。第一项是**语言包键**（`navGroupWorkspace` 等）而不是组名：分组标题也要
+/// 跟着语言换，而 `SidebarGroup` 只在建的时候收一次字符串（ADR-061）。
+pub(crate) const NAV_GROUPS: [(&str, &[Page]); 4] = [
+    (
+        "navGroupWorkspace",
+        &[
+            Page::Overview,
+            Page::Tasks,
+            Page::Schedules,
+            Page::Workspaces,
+        ],
+    ),
+    (
+        "navGroupBuild",
+        &[
+            Page::Agents,
+            Page::Tools,
+            Page::Skills,
+            Page::Memories,
+            Page::Mcp,
+        ],
+    ),
+    ("navGroupModels", &[Page::Models, Page::Providers]),
+    (
+        "navGroupSystem",
+        &[Page::Config, Page::Permissions, Page::Denylist],
+    ),
+];
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Page {
+    Overview,
+    Tasks,
+    Schedules,
+    Workspaces,
+    Agents,
+    Tools,
+    Skills,
+    Memories,
+    Mcp,
+    Models,
+    Providers,
+    Config,
+    Permissions,
+    Denylist,
+}
+
+impl Page {
+    /// The strings are the `zh-CN.json` values the source app shows, so the same
+    /// entry reads the same in both.
+    /// 菜单与页面标题用的是同一个键：侧栏点「概览」进去，标题就是「概览」，两处必须
+    /// 一起换（`menuOverview` 在六份语言包里都有）。
+    pub(crate) fn label(self, lang: Lang) -> &'static str {
+        tr(lang, self.label_key())
+    }
+
+    pub(crate) fn label_key(self) -> &'static str {
+        match self {
+            Page::Overview => "menuOverview",
+            Page::Tasks => "menuTasks",
+            Page::Schedules => "menuSchedules",
+            Page::Workspaces => "menuWorkspaces",
+            Page::Agents => "menuAgents",
+            Page::Tools => "menuTools",
+            Page::Skills => "menuSkills",
+            Page::Memories => "menuMemories",
+            Page::Mcp => "menuMcp",
+            Page::Models => "menuModels",
+            Page::Providers => "menuProviders",
+            Page::Config => "menuConfig",
+            Page::Permissions => "menuPermissionRules",
+            Page::Denylist => "menuDenyList",
+        }
+    }
+
+    pub(crate) fn id(self) -> &'static str {
+        match self {
+            Page::Overview => "page-overview",
+            Page::Tasks => "page-tasks",
+            Page::Schedules => "page-schedules",
+            Page::Workspaces => "page-workspaces",
+            Page::Agents => "page-agents",
+            Page::Tools => "page-tools",
+            Page::Skills => "page-skills",
+            Page::Memories => "page-memories",
+            Page::Mcp => "page-mcp",
+            Page::Models => "page-models",
+            Page::Providers => "page-providers",
+            Page::Config => "page-config",
+            Page::Permissions => "page-permissions",
+            Page::Denylist => "page-denylist",
+        }
+    }
+
+    /// 标题下面那一行。原 Web 端这些句子散在各页的 `*ManagerHint` 里，措辞比这里长；
+    /// 窗口这几句是重写时收短过的，所以它们进的是语言包的 `guiSummary*` 那批键
+    /// （ADR-061），不是去复用 `*ManagerHint`——复用会让中文界面也换一遍句子。
+    pub(crate) fn summary(self, lang: Lang) -> &'static str {
+        tr(lang, self.summary_key())
+    }
+
+    pub(crate) fn summary_key(self) -> &'static str {
+        match self {
+            Page::Overview => "guiSummaryOverview",
+            Page::Tasks => "guiSummaryTasks",
+            Page::Schedules => "guiSummarySchedules",
+            Page::Workspaces => "guiSummaryWorkspaces",
+            Page::Agents => "guiSummaryAgents",
+            Page::Tools => "guiSummaryTools",
+            Page::Skills => "guiSummarySkills",
+            Page::Memories => "guiSummaryMemories",
+            Page::Mcp => "guiSummaryMcp",
+            Page::Models => "guiSummaryModels",
+            Page::Providers => "guiSummaryProviders",
+            Page::Config => "guiSummaryConfig",
+            Page::Permissions => "guiSummaryPermissions",
+            Page::Denylist => "guiSummaryDenylist",
+        }
+    }
+}
+
+/// The tools page's three tabs, from `ToolsPage.jsx`: the inventory, and the two
+/// network backends. They are tabs rather than two more sidebar entries because the
+/// source advertises one "tools" entry — and because "where does `web_search` go"
+/// only makes sense beside the tool that asks it.
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum ToolsTab {
+    #[default]
+    Catalog,
+    WebSearch,
+    WebFetch,
+}
+
+impl ToolsTab {
+    pub(crate) const ALL: [ToolsTab; 3] =
+        [ToolsTab::Catalog, ToolsTab::WebSearch, ToolsTab::WebFetch];
+
+    /// The `zh-CN.json` values: `toolManagerTitle` / `menuWebSearch` / `menuWebFetch`.
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            ToolsTab::Catalog => "工具管理",
+            ToolsTab::WebSearch => "联网搜索",
+            ToolsTab::WebFetch => "网页抓取",
+        }
+    }
+
+    pub(crate) fn id(self) -> &'static str {
+        match self {
+            ToolsTab::Catalog => "tools-tab-catalog",
+            ToolsTab::WebSearch => "tools-tab-websearch",
+            ToolsTab::WebFetch => "tools-tab-webfetch",
+        }
+    }
+}
+
+/// What the overview page needs. `previews` reproduces the two strings
+/// `routes/workspace_api.py` builds for `GET /api/sessions`: every task's query and
+/// every non-empty result, joined with one space. They are kept as vectors and
+/// joined on read because Python's `" ".join` does not skip empty entries.
+///
+/// `tools` is a count because that is all the page shows: the catalog is a list
+/// of `build_spec` functions in the source, not rows, and `dao_rs::TOOL_NAMES`
+/// carries its names (see ADR-015).
+#[derive(Default)]
+pub(crate) struct OverviewData {
+    pub(crate) workspaces: Vec<Workspace>,
+    pub(crate) sessions: Vec<Session>,
+    pub(crate) tasks: Vec<Task>,
+    pub(crate) agents: Vec<Agent>,
+    pub(crate) tools: usize,
+    pub(crate) models: Vec<Model>,
+    pub(crate) providers: Vec<Provider>,
+    pub(crate) mcp_servers: Vec<McpServer>,
+    /// The memory library and the four switches the page shows beside it. They are
+    /// loaded with everything else: 19 notes is a few kilobytes, not the 2 MB a log
+    /// costs, so there is no reason to defer them.
+    pub(crate) memories: Vec<Memory>,
+    pub(crate) memory_config: MemoryConfig,
+    /// The global-config page's five switches. They are loaded with everything else:
+    /// five settings rows and one model-name lookup, not a per-page request.
+    pub(crate) config: ConfigView,
+    /// The tools page's two network backends. Same shape as the five switches: a
+    /// value plus the source that decided it, because "the backend I chose" and
+    /// "whatever `.env` happens to say" look identical in a dropdown.
+    pub(crate) network: NetworkBackends,
+    /// The scheduled-task console's three read models: the definitions, the runs
+    /// in flight, and each definition's latest run. They are loaded with the page
+    /// because they are a handful of rows; only the per-schedule history is read on
+    /// demand, the way the source's `fetchScheduleRuns` reads it when a schedule is
+    /// selected.
+    pub(crate) schedules: Vec<Schedule>,
+    pub(crate) running_runs: Vec<ScheduleRun>,
+    pub(crate) latest_runs: HashMap<String, ScheduleRun>,
+    /// What the manual trigger would refuse, per schedule: the sentence its run
+    /// history would carry if it fired. This window has no executor, so it answers
+    /// that question instead of firing (ADR-041) — and a broken schedule is exactly
+    /// what an unattended 09:00 fire would hide until someone read the history.
+    pub(crate) schedule_blockers: HashMap<String, String>,
+    /// The skills library: roots after normalization, each root's folders, and which
+    /// root is the default. The roots are kept apart from the skills because an empty
+    /// root is a fact worth showing — "E:\...\data\skills, 0 个技能" says the folder is
+    /// configured and waiting, which one merged list cannot say. Two roots may also
+    /// hold a folder of the same name (`eli5` does on this machine), and that is
+    /// visible only while each root keeps its own list.
+    pub(crate) skill_roots: Vec<skill_rs::SkillRoot>,
+    pub(crate) skills: Vec<Skill>,
+    pub(crate) skill_default_root: String,
+    /// `database` / `env` / `default`: which of the three decided the roots. The page
+    /// shows it because "the folders are the ones I set" and "these are the built-in
+    /// ones" look identical otherwise.
+    pub(crate) skill_root_source: &'static str,
+    /// The whitelist: approvals the permission gate remembers, one tool plus one
+    /// exact target each. It is a JSON file beside the database, not a table, so it
+    /// is read next to the store rather than through it. `present` separates "no
+    /// approvals yet" from "no file at all" — the source's `_read()` treats both as
+    /// "no rules", but only one of them means the gate has never been answered.
+    pub(crate) permission_rules: Vec<PermissionRule>,
+    pub(crate) permission_rules_path: String,
+    pub(crate) permission_rules_present: bool,
+    /// The blacklist, plus the entries the file's own parser dropped. The problems
+    /// are shown on the page: a rule the user believes is enforced, but which the
+    /// running tasks silently ignore, is worse than no rule.
+    pub(crate) deny_rules: Vec<DenyRule>,
+    pub(crate) deny_problems: Vec<String>,
+    pub(crate) deny_path: String,
+    pub(crate) deny_present: bool,
+    pub(crate) previews: HashMap<String, Previews>,
+    pub(crate) health: Health,
+}
+
+/// The five global switches the config page shows, each with the source the panel
+/// prints beside it.
+///
+/// `Default` is the code's own defaults, not zeroes: a shell that failed to open the
+/// database still has to say something true about these features, and "0 steps" or
+/// "AGENTS.md off" would claim a setting nobody chose. The source says `default`, so
+/// the page also says nobody has chosen.
+pub(crate) struct ConfigView {
+    pub(crate) max_steps: MaxStepsConfig,
+    pub(crate) agents_md: AgentsMdConfig,
+    pub(crate) permission_mode: PermissionModeConfig,
+    pub(crate) translation: TranslationConfig,
+    pub(crate) retention: RetentionConfig,
+}
+
+impl Default for ConfigView {
+    fn default() -> Self {
+        Self {
+            max_steps: MaxStepsConfig {
+                max_steps: dao_rs::DEFAULT_MAX_STEPS,
+                source: "default".to_string(),
+            },
+            agents_md: AgentsMdConfig {
+                enabled: true,
+                max_bytes: dao_rs::DEFAULT_AGENTS_MD_MAX_BYTES,
+                source: "default".to_string(),
+            },
+            permission_mode: PermissionModeConfig {
+                mode: dao_rs::DEFAULT_PERMISSION_MODE.to_string(),
+                source: "default".to_string(),
+            },
+            translation: TranslationConfig {
+                model_id: String::new(),
+                model_name: String::new(),
+                source: "default".to_string(),
+            },
+            retention: RetentionConfig {
+                retention_days: dao_rs::DEFAULT_RETENTION_DAYS,
+                source: "default".to_string(),
+            },
+        }
+    }
+}
+
+/// The tools page's two network backends. They are not tabs of the config page even
+/// though they are `settings` rows: in the source they are tabs of *this* page
+/// (`ToolsPage.jsx`), because the question "where does `web_search` go" belongs beside
+/// the tool that asks it.
+///
+/// `Default` names the keyless backend rather than an empty id, so a shell that could
+/// not open the database still prints something that could run, and the `default`
+/// source says nobody chose it.
+pub(crate) struct NetworkBackends {
+    pub(crate) search: WebBackendConfig,
+    pub(crate) fetch: WebBackendConfig,
+}
+
+impl Default for NetworkBackends {
+    fn default() -> Self {
+        Self {
+            search: WebBackendConfig {
+                provider: dao_rs::DEFAULT_SEARCH_PROVIDER.to_string(),
+                api_key: String::new(),
+                base_url: String::new(),
+                source: "default".to_string(),
+            },
+            fetch: WebBackendConfig {
+                provider: dao_rs::DEFAULT_FETCH_PROVIDER.to_string(),
+                api_key: String::new(),
+                base_url: String::new(),
+                source: "default".to_string(),
+            },
+        }
+    }
+}
+
+/// The web admin's `/api/healthz` answers `ok` whenever the process is serving.
+/// A GUI has no socket to fail on, so the equivalent is "the store opened and
+/// answered" — which is exactly what loading this page proves.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum Health {
+    #[default]
+    Unavailable,
+    Ok,
+}
+
+impl Health {
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Health::Ok => "正常",
+            Health::Unavailable => "不可用",
+        }
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Previews {
+    pub(crate) queries: Vec<String>,
+    pub(crate) results: Vec<String>,
+}
+
+impl Previews {
+    pub(crate) fn query(&self) -> String {
+        self.queries.join(" ")
+    }
+}
+
+/// One argument condition being edited: the field name, the matcher kind, and the
+/// value — the same three boxes the source's form shows per row.
+///
+/// Two `InputState`s rather than strings because a row is an input while it is being
+/// typed; a `String` copy would be one notify behind the caret. The kind is a chip
+/// pair, so it stays a `String`.
+pub(crate) struct DenyArgRow {
+    pub(crate) field: Entity<InputState>,
+    pub(crate) match_kind: String,
+    pub(crate) value: Entity<InputState>,
+}
+
+impl DenyArgRow {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Shell>) -> Self {
+        Self {
+            field: cx.new(|cx| InputState::new(window, cx).placeholder("参数名，如 command")),
+            match_kind: policy_rs::deny::MATCH_FIXED.to_string(),
+            value: cx
+                .new(|cx| InputState::new(window, cx).placeholder("要拒绝的完整值，或正则表达式")),
+        }
+    }
+}
+
+/// Which chip row a matcher kind click belongs to: the tool's, or one argument's.
+///
+/// A single handler with a slot, instead of two closures per chip row, because the
+/// two rows differ only in where the answer lands.
+#[derive(Clone, Copy)]
+pub(crate) enum DenyMatchSlot {
+    Tool,
+    Argument(usize),
+}
+
+/// Which picker a name click belongs to: the tool box, or one argument row's field.
+#[derive(Clone, Copy)]
+pub(crate) enum DenyPickSlot {
+    Tool,
+    Argument(usize),
+}
+
+/// The ten text fields of the provider, model and MCP forms, in one place because
+/// they are built together and rebuilt never: the pages are re-rendered on each
+/// notify, and an `InputState` local to a render would lose its text.
+pub(crate) struct LlmFormInputs {
+    pub(crate) provider_name: Entity<InputState>,
+    pub(crate) provider_base_url: Entity<InputState>,
+    pub(crate) provider_key: Entity<InputState>,
+    pub(crate) provider_rpm: Entity<InputState>,
+    pub(crate) model_name: Entity<InputState>,
+    pub(crate) model_input_tokens: Entity<InputState>,
+    pub(crate) model_output_tokens: Entity<InputState>,
+    pub(crate) mcp_name: Entity<InputState>,
+    pub(crate) mcp_description: Entity<InputState>,
+    pub(crate) mcp_target: Entity<InputState>,
+}
+
+/// Which panel a save belongs to.
+///
+/// A save writes one `settings` row, and the five rows are independent — so the
+/// result has to name the panel it came from. A single "save failed" line at the top
+/// of the page would leave the operator guessing which of five buttons did nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ConfigSection {
+    MaxSteps,
+    Translation,
+    AgentsMd,
+    Permission,
+    Retention,
+}
+
+/// Which chip row a click belongs to.
+///
+/// The rows differ only in which field they write, which is exactly what an enum can say
+/// and a closure cannot without three copies of the same twenty lines. The two memory
+/// switches share the helper for the same reason: one control, one place to fix it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ConfigChoice {
+    Translation,
+    Permission,
+    AgentsMdToggle,
+    MemoryEnabled,
+    MemoryAutoExtract,
+}
+
+/// Which shell field a chip row writes. Four rows, one shape.
+#[derive(Clone, Copy)]
+pub(crate) enum ScheduleChoice {
+    Model,
+    Workspace,
+    Permission,
+    Recurring,
+}
+
+/// The skills page's data: stored roots, then the file scan over them.
+///
+/// One function because two callers need the same answer — the initial load and the
+/// reload after a roots write — and because the three fallbacks are an **order**
+/// rather than three independent defaults. A reload that rebuilt only part of it
+/// would leave the page showing roots from the database and skills from a folder
+/// that no longer belongs to them.
+pub(crate) struct SkillsLoad {
+    pub(crate) roots: Vec<skill_rs::SkillRoot>,
+    pub(crate) skills: Vec<skill_rs::Skill>,
+    pub(crate) default_root: String,
+    pub(crate) source: &'static str,
+}
