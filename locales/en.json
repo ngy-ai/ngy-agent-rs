@@ -975,7 +975,7 @@
   "guiReadOnlyNoWrite": "Read-only mode — writing is not available.",
   "denyArgFieldPlaceholder": "Argument name, e.g. command",
   "denyArgValuePlaceholder": "The exact value to deny, or a regular expression",
-  "guiConfirmDelete": "Confirm delete",
+  "guiConfirmDelete": "Confirm",
   "modelListContext": "Context",
   "skillListNote": "Note",
   "skillListFolder": "Folder name",

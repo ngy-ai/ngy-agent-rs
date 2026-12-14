@@ -47,12 +47,13 @@ pub(crate) const TASK_PANE_WIDTH: f32 = 320.;
 
 /// Column widths for the memory table, shared by header and rows: the note name is
 /// the longest stable field, `description` absorbs the rest because it is prose.
-pub(crate) const MEMORY_NAME_WIDTH: f32 = 320.;
+pub(crate) const MEMORY_NAME_WIDTH: f32 = 280.;
 pub(crate) const MEMORY_TYPE_WIDTH: f32 = 96.;
 pub(crate) const MEMORY_UPDATED_WIDTH: f32 = 170.;
 /// The action column exists only in write mode; the budget test includes it anyway,
 /// because a table has to fit in the mode where it is widest.
-pub(crate) const MEMORY_ACTIONS_WIDTH: f32 = 120.;
+/// 两列：`Изменить` + `Убрать` 并排（俄语实测 147 逻辑像素），再加 8 的间隙与余量。
+pub(crate) const MEMORY_ACTIONS_WIDTH: f32 = 160.;
 /// The tick column, also write mode only: one 16 px box and the gap before the name.
 pub(crate) const MEMORY_SELECT_WIDTH: f32 = 36.;
 
@@ -60,7 +61,7 @@ pub(crate) const MEMORY_SELECT_WIDTH: f32 = 36.;
 /// long code snippet does not push it around, and the remove button is the same width
 /// as the memories page's single-action column (the label becomes 确认移除 when armed).
 pub(crate) const PERMISSION_TIME_WIDTH: f32 = 190.;
-pub(crate) const PERMISSION_ACTION_WIDTH: f32 = 96.;
+pub(crate) const PERMISSION_ACTION_WIDTH: f32 = 120.;
 /// The whitelist's tool column. It exists because the page stopped grouping by tool:
 /// a flat table has to say on every row what the section header used to say once.
 pub(crate) const PERMISSION_TOOL_WIDTH: f32 = 160.;
@@ -70,15 +71,16 @@ pub(crate) const PERMISSION_TOOL_WIDTH: f32 = 160.;
 /// the description takes whatever is left.
 pub(crate) const SKILL_NAME_WIDTH: f32 = 260.;
 pub(crate) const SKILL_DIR_WIDTH: f32 = 240.;
-/// The remove column, only in write mode. One button, so the whitelist's width —
-/// the memories page's column carries two and is wider.
-pub(crate) const SKILL_ACTION_WIDTH: f32 = 96.;
+/// The remove column, only in write mode. One button. 120 rather than 96, because the
+/// armed label is a word in the language, not two letters: 俄语的 `Подтвердить` 实测
+/// 88 加两侧内边距 16 = 104，96 装不下，按钮会溢出到左边一列上面去。
+pub(crate) const SKILL_ACTION_WIDTH: f32 = 120.;
 
 /// The agents table: the name column carries the built-in badge, the two allow lists
 /// share what is left, the MCP count is a number, and 操作 only exists in write mode.
 pub(crate) const AGENT_NAME_WIDTH: f32 = 200.;
 pub(crate) const AGENT_MCP_WIDTH: f32 = 60.;
-pub(crate) const AGENT_ACTIONS_WIDTH: f32 = 120.;
+pub(crate) const AGENT_ACTIONS_WIDTH: f32 = 160.;
 
 /// 提供商表的列宽：名称是稳定字段，Base URL 是弹性列（长得像 URL，允许被压缩），
 /// RPM 与模型数是两位数，操作列只在写模式出现。
@@ -86,7 +88,7 @@ pub(crate) const PROVIDER_NAME_WIDTH: f32 = 200.;
 pub(crate) const PROVIDER_PROTOCOL_WIDTH: f32 = 120.;
 pub(crate) const PROVIDER_RPM_WIDTH: f32 = 80.;
 pub(crate) const PROVIDER_MODELS_WIDTH: f32 = 70.;
-pub(crate) const PROVIDER_ACTIONS_WIDTH: f32 = 120.;
+pub(crate) const PROVIDER_ACTIONS_WIDTH: f32 = 160.;
 
 /// 模型表：名称 + 弹性提供商列 + 三个是/否徽标 + `in/out` 上下文列。
 ///
@@ -95,13 +97,15 @@ pub(crate) const PROVIDER_ACTIONS_WIDTH: f32 = 120.;
 /// 断行，截图里看起来像「Инструмент」下面掉了一个「ы」(2026-12-14 实测)。
 /// 96 是按 1:1 截图量出来的：西里尔字母在 text_xs 下约 8 逻辑像素一个，
 /// 11 个字母约 80，留 16 的余量。
-pub(crate) const MODEL_NAME_WIDTH: f32 = 200.;
+///
+/// 操作列 160 与记忆页同一个道理：两枚按钮并排在俄语下要 147。
+pub(crate) const MODEL_NAME_WIDTH: f32 = 170.;
 pub(crate) const MODEL_FLAG_WIDTH: f32 = 96.;
 pub(crate) const MODEL_THINKING_WIDTH: f32 = 96.;
-pub(crate) const MODEL_CONTEXT_WIDTH: f32 = 130.;
-pub(crate) const MODEL_ACTIONS_WIDTH: f32 = 120.;
+pub(crate) const MODEL_CONTEXT_WIDTH: f32 = 126.;
+pub(crate) const MODEL_ACTIONS_WIDTH: f32 = 160.;
 
 /// MCP 表：名称与 transport 是固定列，target 与描述共享剩下的宽度。
 pub(crate) const MCP_NAME_WIDTH: f32 = 200.;
 pub(crate) const MCP_TRANSPORT_WIDTH: f32 = 90.;
-pub(crate) const MCP_ACTIONS_WIDTH: f32 = 120.;
+pub(crate) const MCP_ACTIONS_WIDTH: f32 = 160.;

@@ -130,15 +130,29 @@ pub(crate) fn tool_row(
                 // row is highlighted highlights nothing. The mark is the same pill the
                 // detail panel uses, so the amber reads as a fill instead of as 1.92:1
                 // words — and 无需确认 stays plain grey text.
-                .child(if tool.permission == "none" {
+                //
+                // 这两句是句子，不是词：俄语 `Подтверждает запросы с ключом из хранилища`
+                // 42 个字母，200 装不下；不给宽度，gpui 按 max-content 排它，文字直接画到
+                // 右边的「参数」列上（2026-12-14 实拍：胶囊比字短，后半截露在外面）。
+                // 外面这层定宽让句子在胶囊里折行——两行高，但每一行都读得到。
+                .child(
                     div()
-                        .text_color(theme.muted_foreground)
-                        .child(permission_label(tool.permission, lang))
-                        .into_any_element()
-                } else {
-                    status_badge(theme, permission_label(tool.permission, lang), theme.warning)
-                        .into_any_element()
-                }),
+                        .w(px(TOOL_PERMISSION_WIDTH))
+                        .min_w_0()
+                        .child(if tool.permission == "none" {
+                            div()
+                                .text_color(theme.muted_foreground)
+                                .child(permission_label(tool.permission, lang))
+                                .into_any_element()
+                        } else {
+                            status_badge(
+                                theme,
+                                permission_label(tool.permission, lang),
+                                theme.warning,
+                            )
+                            .into_any_element()
+                        }),
+                ),
         )
         .child(
             div()

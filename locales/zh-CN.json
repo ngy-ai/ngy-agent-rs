@@ -975,7 +975,7 @@
   "guiReadOnlyNoWrite": "只读模式，无法写入。",
   "denyArgFieldPlaceholder": "参数名，如 command",
   "denyArgValuePlaceholder": "要拒绝的完整值，或正则表达式",
-  "guiConfirmDelete": "确认删除",
+  "guiConfirmDelete": "确认",
   "modelListContext": "上下文",
   "skillListNote": "说明",
   "skillListFolder": "文件夹名",

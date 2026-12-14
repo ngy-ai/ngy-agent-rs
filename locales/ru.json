@@ -975,7 +975,7 @@
   "guiReadOnlyNoWrite": "Режим только чтения — запись недоступна.",
   "denyArgFieldPlaceholder": "Имя аргумента, напр. command",
   "denyArgValuePlaceholder": "Точное значение для отказа или регулярное выражение",
-  "guiConfirmDelete": "Подтвердить удаление",
+  "guiConfirmDelete": "Подтвердить",
   "modelListContext": "Контекст",
   "skillListNote": "Описание",
   "skillListFolder": "Имя папки",

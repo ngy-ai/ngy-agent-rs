@@ -975,7 +975,7 @@
   "guiReadOnlyNoWrite": "Nur-Lese-Modus – Schreiben nicht möglich.",
   "denyArgFieldPlaceholder": "Argumentname, z. B. command",
   "denyArgValuePlaceholder": "Der exakte Wert, der verweigert wird, oder ein regulärer Ausdruck",
-  "guiConfirmDelete": "Löschen bestätigen",
+  "guiConfirmDelete": "Bestätigen",
   "modelListContext": "Kontext",
   "skillListNote": "Hinweis",
   "skillListFolder": "Ordnername",
