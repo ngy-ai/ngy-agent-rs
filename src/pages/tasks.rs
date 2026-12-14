@@ -203,11 +203,12 @@ impl Shell {
     /// 源的行是两行（标题一行、「{} 轮 · {}」一行，ADR-086）。窄栏里两行只放得下
     /// 六七个会话，而扫视时先要回答的是「有哪些会话」，轮数在中间栏任务列表的
     /// 标题上就有；日期贴右端后与参考的会话历史列表同形（ADR-088）。
+    /// 行本身不带框、比表格密度更紧（`bare_row`，ADR-089）：一条会话就是一列文字。
     fn session_row(&self, theme: &Theme, weak: WeakEntity<Self>, session: &Session) -> Stateful<Div> {
         let id = session.session_id.clone();
         let selected = self.selected_session.as_deref() == Some(id.as_str());
         let target = weak;
-        row(theme, selected)
+        bare_row(theme, selected)
             .id(SharedString::from(format!("session-{id}")))
             .child(
                 h_flex()

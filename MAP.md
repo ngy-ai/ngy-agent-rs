@@ -67,6 +67,14 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 语义（回第 1 页、清任务与日志）未动；实拍 1280×800 浅色真实库：首屏会话从 8 条到 10 条、长标题
 照样省略、日期右对齐成一列；测试 71 通过、`build` 零警告
 
+**会话行去掉边框、行高再压一档 2026-12-14（ADR-089）**：按用户截图把红框里每行的四边框去掉——
+共用 `row()` 不改（中间栏任务行仍是卡片），新增 `ui::bare_row`（`px_2().py_1()`、`border_1` 但
+未选中描边取 `theme.background` 所以隐形、选中才 `theme.primary`，保留 1 px 是为了选中时文字不抖），
+`session_row` 换用它；行高从 `p_2` 到 `py_1`（约 36 → 28 逻辑像素），悬停 / 按下 / 手型仍来自
+`ClickTo::click`；实拍 1280×800 浅色真实库：首屏 10 → 12 条会话、未选中只剩文字与日期，点
+「Rust Cargo 项目」出现 1 px 描边且中间栏任务 1 → 3 条，`--probe` 悬停 `changed=6745`/`mean_delta=14.70`；
+测试 71 通过、`build` 零警告
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |

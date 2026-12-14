@@ -4498,3 +4498,42 @@ Consequences:
 - `cargo test` 71 通过、`cargo build` 零警告；`cargo clippy --all-targets` 未新增警告。
 - 偏离记录：源 `TaskConsole` 的会话行是两行，这是用户点名的呈现变化（ADR-001 允许的偏离，
   信息没有丢在库里，轮数在中间栏）。
+
+## ADR-089 — 会话行去掉边框、行高再压一档：一条会话就是一列文字
+
+Status: Accepted (2026-12-14)
+
+Context:
+
+- ADR-088 把会话行压成一行之后，用户接着指出红框里的行**四边还各有一圈框**，同时要求
+  「行高再紧凑一点」。那一圈框来自 `ui::row()`：它是 ADR-086 起给会话行与中间栏任务行共用的
+  卡片式行（`p_2` + `border_1`），在 240 px 的窄栏里一行文字套一圈框看起来像一堆空表格。
+- 共用函数不能直接改：中间栏的任务行是卡片（状态徽标、时间、模型、事件数、编辑按钮挤在一张卡
+  里），去掉框会把整列变成一坨看不出边界的文字。
+- 会话行本身没有副行、没有按钮、只有一条标题加一个日期，`p_2`（上下各 8 px）是表格式留白。
+
+Decision:
+
+1. `ui/mod.rs` 新增 `bare_row(theme, selected)`：`px_2().py_1()`、无 `gap`，`border_1()` 但
+   **未选中时描边取 `theme.background`**（与页面底色同色，等于隐形），选中时才换成
+   `theme.primary`。保留 1 px 边框是为了选中态不把整行文字推走 1 px。
+2. `session_row` 从 `row()` 换成 `bare_row()`。`row()` 原样留给中间栏的任务行，两列的行样式
+   从此分开（会话列是列表，任务列是卡片）。
+3. 行高：`p_2` → `py_1`，一行会话从约 36 逻辑像素降到约 28（`text_sm` 的 20 px 行高 + 上下
+   4 px），行间距仍是会话列的 `gap_1`。
+4. 悬停 / 按下 / 手型仍由 `ClickTo::click(theme, ..)` 提供，这两行的点击语义（选中、回第 1 页、
+   清任务与日志）未动。
+
+Consequences:
+
+- 实拍（1280×800 浅色、真实库只读渲染）：会话列首屏从 10 条到 12 条（`ngy-lab-python` 8 +
+  `ngy-lab-rust` 1 + `ngy-audio-player` 1 + `elo install` 2，四个分组标题都在同一屏），未选中
+  行只剩文字与日期；
+  点「Rust Cargo 项目」后该行出现 1 px `primary` 描边、中间栏任务列表从 1 条变 3 条，证明选中
+  视觉与点击语义都还在。
+- 悬停仍有效：`shot.py --probe` 停在「继续」行，`changed=6745`、`mean_delta=14.70`（accent
+  底色照旧由 ADR-050 的装配点画）。
+- `cargo test` 71 通过、`cargo build` 零警告、`cargo clippy --all-targets` 对 `ui/mod.rs` 与
+  `pages/tasks.rs` 无警告。
+- 已知代价：`bare_row` 的「隐形边框」用的是页面底色，会话列将来若有自己的底色（比如整列浅灰），
+  未选中行的 1 px 边会露出来——那时应该换成真正的 `transparent` token，而不是再改回 `row()`。
