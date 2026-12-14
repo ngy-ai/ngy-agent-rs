@@ -454,4 +454,39 @@ mod tool_detail {
             "没有行就没有名字，不拿 id 充数"
         );
     }
+
+    /// 分类标题带命中数（ADR-070）：`桌面操作（2）`。数由标题自己带，页面上不再
+    /// 有右端那一列；括号只跟语言走，中文全角、其余 ASCII。
+    #[test]
+    fn the_category_title_carries_the_hit_count() {
+        assert_eq!(
+            category_title("toolCategoryComputer", Lang::ZhCn, 2),
+            "桌面操作（2）"
+        );
+        assert_eq!(
+            category_title("toolCategoryComputer", Lang::ZhTw, 2),
+            "桌面控制（2）"
+        );
+        assert_eq!(
+            category_title("toolCategoryComputer", Lang::En, 2),
+            "Desktop control (2)"
+        );
+        assert_eq!(
+            category_title("toolCategoryComputer", Lang::De, 1),
+            "Desktop-Steuerung (1)"
+        );
+        // 目录里长出来的分类没有键：标题退回分类名，数量照样挂上。
+        assert_eq!(category_title("brand_new", Lang::ZhCn, 3), "brand_new（3）");
+
+        // 数字与页面同源：该类别在目录里的行数。
+        let computer = dao_rs::TOOLS
+            .iter()
+            .filter(|tool| tool.category == "computer")
+            .count();
+        assert_eq!(computer, 2, "桌面操作两条（computer_observe / computer_control）");
+        assert_eq!(
+            category_title("toolCategoryComputer", Lang::En, computer),
+            "Desktop control (2)"
+        );
+    }
 }

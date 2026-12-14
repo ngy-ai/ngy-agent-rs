@@ -161,16 +161,10 @@ impl Shell {
                 v_flex()
                     .gap_2()
                     .child(
-                        h_flex()
-                            .items_center()
-                            .justify_between()
-                            .child(div().text_sm().child(category_label(label, self.lang)))
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(theme.muted_foreground)
-                                    .child(tools.len().to_string()),
-                            ),
+                        // 数量跟着标题，不占右端一列（ADR-070）。
+                        div()
+                            .text_sm()
+                            .child(category_title(label, self.lang, tools.len())),
                     )
                     .child(
                         table_frame(theme)

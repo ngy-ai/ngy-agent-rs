@@ -37,6 +37,19 @@ pub(crate) fn category_label(label: &'static str, lang: Lang) -> &'static str {
     tr(lang, label)
 }
 
+/// 分类标题带命中数：`桌面操作（2）`。数量是标题的一部分，不再单挂在右端一列
+/// （ADR-070）——右端那一个 `text_xs` 在窄窗里离标题太远，读起来像另一列的数据。
+///
+/// 括号只跟着语言走：中文用全角，其余用 ASCII 括号，免得英文标题里出现一对
+/// 中文字宽的空括号。
+pub(crate) fn category_title(label: &'static str, lang: Lang, count: usize) -> String {
+    let name = category_label(label, lang);
+    match lang {
+        Lang::ZhCn | Lang::ZhTw => format!("{name}（{count}）"),
+        _ => format!("{name} ({count})"),
+    }
+}
+
 /// Column widths shared by the tool header and its rows, so the two cannot drift
 /// apart: the name column carries a second line of description, hence its width.
 pub(crate) const TOOL_NAME_WIDTH: f32 = 420.;
