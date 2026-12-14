@@ -6,17 +6,45 @@
 //!
 //! 2026-12-14 按用户要求把搜索范围的五枚 chip 收成一枚下拉（ADR-081），位置从
 //! 输入框**后边**挪到前边：收起时写着当前范围，「在搜哪一列」不点开也知道。
+//!
+//! 同日「新建记忆」也挪到标题行右端（ADR-082）：它与模型页/提供商页的「新建」
+//! 是同一件事，留在页面内容里会掉到标题下方、从左边排起。
 
 use std::rc::Rc;
 
 use crate::*;
 
 impl Shell {
+    /// 标题行右端的「新建记忆」。
+    ///
+    /// 形状照模型页与提供商页（ADR-066）：标题与说明由壳层画，按钮挂在
+    /// `chrome.rs::header_actions` 给的同一行右端。批量删除仍留在页面里——它随选中
+    /// 数出现与消失，标题行不该跟着一块跳。
+    pub(crate) fn memories_header_actions(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let create_target = weak;
+        h_flex()
+            .items_center()
+            .gap_3()
+            .child(
+                action_button(theme, tr(self.lang, "memoryNew"), false)
+                    .id("new-memory")
+                    .click(theme, move |_, window, app| {
+                        let _ = create_target.update(app, |this, cx| {
+                            this.open_memory_create(window, cx);
+                            cx.notify();
+                        });
+                    }),
+            )
+            .into_any_element()
+    }
+
     /// The memory library: notes the agent kept, and the three switches that decide
     /// whether it keeps more.
     ///
     /// The source page edits a note in a dialog. This port reaches a note's body by
-    /// opening its row instead, and in write mode the switches, the toolbar's
+    /// opening its row instead, and in write mode the switches, the title row's
     /// "新建记忆" and the row editor are the same edits the source makes.
     pub(crate) fn memories_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
@@ -465,21 +493,12 @@ impl Shell {
             ))
             .child(rows);
 
-        // The toolbar exists for two reasons: it is where a new note starts, and it is
-        // where a refusal lands. A message inside the form would vanish with the form
-        // (a successful save closes it), and a delete refusal has no form at all.
-        let mut toolbar = h_flex().items_center().gap_3();
-        let target = weak.clone();
-        toolbar = toolbar.child(
-            action_button(theme, tr(self.lang, "memoryNew"), false)
-                .id("new-memory")
-                .click(theme, move |_, window, app| {
-                    let _ = target.update(app, |this, cx| {
-                        this.open_memory_create(window, cx);
-                        cx.notify();
-                    });
-                }),
-        );
+        // The strip above the table is now only about two things: the bulk delete
+        // and where a refusal/notice lands. A message inside the form would vanish
+        // with the form (a successful save closes it), and a delete refusal has no
+        // form at all. 「新建记忆」不再在这里——它挂在标题行右端（ADR-082），所以
+        // 没有选中也没有消息时整条不画，免得留一条空白把表格推下去。
+        let mut strip: Vec<AnyElement> = Vec::new();
         // Bulk delete. It appears only once something is ticked, because a button
         // that does nothing is a button that teaches the wrong thing; the count is
         // in the label so the number being confirmed is visible at both clicks.
@@ -492,7 +511,7 @@ impl Shell {
                 trf(self.lang, "guiDeleteSelected", &[&ticked.to_string()])
             };
             let bulk_target = weak.clone();
-            toolbar = toolbar.child(
+            strip.push(
                 action_button(theme, &label, true)
                     .id("delete-selected-memories")
                     .click(theme, move |_, _, app| {
@@ -500,10 +519,11 @@ impl Shell {
                             this.click_delete_memories();
                             cx.notify();
                         });
-                    }),
+                    })
+                    .into_any_element(),
             );
             let clear_target = weak.clone();
-            toolbar = toolbar.child(
+            strip.push(
                 action_button(theme, tr(self.lang, "guiClearSelection"), false)
                     .id("clear-memory-selection")
                     .click(theme, move |_, _, app| {
@@ -511,13 +531,14 @@ impl Shell {
                             this.clear_memory_selection();
                             cx.notify();
                         });
-                    }),
+                    })
+                    .into_any_element(),
             );
             // The ticks are not intersected with the filter (see the field's own
             // note), so a narrowed search can hide some of what is about to go.
             // Saying the number out loud is what makes that safe.
             if hidden_ticks > 0 {
-                toolbar = toolbar.child(
+                strip.push(
                     div()
                         .text_xs()
                         .text_color(theme.muted_foreground)
@@ -525,19 +546,27 @@ impl Shell {
                             self.lang,
                             "guiHiddenByFilter",
                             &[&hidden_ticks.to_string()],
-                        )),
+                        ))
+                        .into_any_element(),
                 );
             }
         }
         if let Some(error) = &self.memory_write_error {
-            toolbar = toolbar.child(div().text_xs().text_color(theme.red).child(error.clone()));
+            strip.push(
+                div()
+                    .text_xs()
+                    .text_color(theme.red)
+                    .child(error.clone())
+                    .into_any_element(),
+            );
         }
         if let Some(notice) = &self.memory_notice {
-            toolbar = toolbar.child(
+            strip.push(
                 div()
                     .text_xs()
                     .text_color(theme.muted_foreground)
-                    .child(notice.clone()),
+                    .child(notice.clone())
+                    .into_any_element(),
             );
         }
 
@@ -547,8 +576,10 @@ impl Shell {
             .gap_4()
             .overflow_y_scroll()
             .track_scroll(&self.memories_scroll)
-            .child(config_panel)
-            .child(toolbar);
+            .child(config_panel);
+        if !strip.is_empty() {
+            page = page.child(h_flex().items_center().gap_3().children(strip));
+        }
         if self.memory_form_open {
             page = page.child(self.memory_form(theme, weak));
         }

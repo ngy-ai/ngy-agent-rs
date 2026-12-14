@@ -193,8 +193,11 @@ impl Shell {
         match self.page {
             Page::Providers => Some(self.providers_header_actions(cx)),
             Page::Models => Some(self.models_header_actions(cx)),
+            Page::Mcp => Some(self.mcp_header_actions(cx)),
             Page::Permissions => Some(self.permissions_header_actions(cx)),
             Page::Denylist => Some(self.denylist_header_actions(cx)),
+            Page::Memories => Some(self.memories_header_actions(cx)),
+            Page::Workspaces => Some(self.workspaces_header_actions(cx)),
             _ => None,
         }
     }
@@ -257,7 +260,7 @@ impl Shell {
             Page::Models => self.models_page(cx),
             Page::Providers => self.providers_page(cx),
             Page::Mcp => self.mcp_page(cx),
-            Page::Workspaces => self.settings_table(cx),
+            Page::Workspaces => self.workspaces_page(cx),
         };
         // 横向滚动在这里没有可见的滚动条：gpui 只为它预留布局宽度，不画它；会画的是
         // gpui-component 的 `overflow_x_scrollbar`，但它把内容改成 `w_auto`，1280 下
