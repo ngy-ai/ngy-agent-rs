@@ -1002,5 +1002,9 @@
   "webBackendKeyUnset": "未設定",
   "webBackendKeyLength": "已設定（{} 字元）",
   "sessionCardNoPreview": "（暫無內容）",
-  "sessionRounds": "{} 輪 · {}"
+  "sessionRounds": "{} 輪 · {}",
+  "toolNoAgents": "沒有智慧體啟用該工具",
+  "toolNoParams": "該工具沒有參數。",
+  "toolTestNotAvailable": "測試輸入不在桌面端：它要真的執行工具，而這裡沒有工具執行環境。",
+  "toolDescriptionLanguage": "描述語言：在介面語言與英文之間切換"
 }

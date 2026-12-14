@@ -1002,5 +1002,9 @@
   "webBackendKeyUnset": "nicht gesetzt",
   "webBackendKeyLength": "gesetzt ({} Zeichen)",
   "sessionCardNoPreview": "(noch kein Inhalt)",
-  "sessionRounds": "{} Runden · {}"
+  "sessionRounds": "{} Runden · {}",
+  "toolNoAgents": "Kein Agent aktiviert dieses Tool",
+  "toolNoParams": "Dieses Tool hat keine Parameter.",
+  "toolTestNotAvailable": "Testeingaben gibt es im Desktop-Fenster nicht: sie würden das Tool wirklich ausführen, und hier läuft keine Tool-Runtime.",
+  "toolDescriptionLanguage": "Sprache der Beschreibungen: zwischen Oberflächensprache und Englisch wechseln"
 }

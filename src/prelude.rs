@@ -14,6 +14,7 @@ pub(crate) use dao_rs::{
 };
 pub(crate) use gpui_kit::component::button::{Button, ButtonVariants};
 pub(crate) use gpui_kit::component::checkbox::Checkbox;
+pub(crate) use gpui_kit::component::Icon;
 pub(crate) use gpui_kit::component::input::{
     Input, InputEvent, InputState, Textarea, TextareaState,
 };

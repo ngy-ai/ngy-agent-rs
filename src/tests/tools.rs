@@ -257,17 +257,17 @@ mod tool_detail {
             let name = case["name"].as_str().expect("name");
             let spec = tool(name);
             assert_eq!(
-                permission_label(spec.permission),
+                permission_label(spec.permission, Lang::ZhCn),
                 case["permission"].as_str().expect("permission"),
                 "{name} 权限门禁"
             );
             assert_eq!(
-                scope_summary(spec),
+                scope_summary(spec, Lang::ZhCn),
                 case["scopes"].as_str().expect("scopes"),
                 "{name} 答复"
             );
             assert_eq!(
-                preview_label(spec.has_preview),
+                preview_label(spec.has_preview, Lang::ZhCn),
                 case["preview"].as_str().expect("preview"),
                 "{name} 预演"
             );
@@ -277,12 +277,12 @@ mod tool_detail {
                 "{name} 实现文件"
             );
             assert_eq!(
-                shown_tool_description(spec, true),
+                shown_tool_description(spec, true, Lang::ZhCn),
                 case["description_en"].as_str().expect("description_en"),
                 "{name} 英文态"
             );
             assert_eq!(
-                shown_tool_description(spec, false),
+                shown_tool_description(spec, false, Lang::ZhCn),
                 case["description_zh"].as_str().expect("description_zh"),
                 "{name} 中文态"
             );
@@ -316,7 +316,7 @@ mod tool_detail {
                     param.name
                 );
                 assert_eq!(
-                    param_description(param),
+                    param_description(param, Lang::ZhCn),
                     expected["shown_zh"].as_str().expect("shown_zh"),
                     "{name}.{} 说明",
                     param.name
@@ -390,8 +390,8 @@ mod tool_detail {
         for case in cases(&fixture) {
             let name = case["name"].as_str().expect("name");
             let spec = tool(name);
-            let english = shown_tool_description(spec, true);
-            let chinese = shown_tool_description(spec, false);
+            let english = shown_tool_description(spec, true, Lang::ZhCn);
+            let chinese = shown_tool_description(spec, false, Lang::ZhCn);
             if case["has_translation"].as_bool().expect("has_translation") {
                 assert_ne!(english, chinese, "{name} 有译名，两态必须不同");
                 translated += 1;
@@ -416,16 +416,26 @@ mod tool_detail {
             empty_schema_json: None,
             agent_ids: &[],
         };
-        assert_eq!(shown_tool_description(&english_only, true), "English only");
-        assert_eq!(shown_tool_description(&english_only, false), "English only");
+        assert_eq!(shown_tool_description(&english_only, true, Lang::ZhCn), "English only");
+        assert_eq!(shown_tool_description(&english_only, false, Lang::ZhCn), "English only");
 
         let silent = ToolSpec {
             description: "",
             name: "silent",
             ..english_only
         };
-        assert_eq!(shown_tool_description(&silent, true), "暂无描述");
-        assert_eq!(shown_tool_description(&silent, false), "暂无描述");
+        assert_eq!(shown_tool_description(&silent, true, Lang::ZhCn), "暂无描述");
+        assert_eq!(shown_tool_description(&silent, false, Lang::ZhCn), "暂无描述");
+        // 六档里只有简繁两档有中文描述，法德俄三档的「跟着界面语言」也是英文——
+        // 所以工具页那颗图标开关在这三档下不画（`descriptions_follow_chinese`）。
+        assert!(descriptions_follow_chinese(Lang::ZhCn));
+        assert!(descriptions_follow_chinese(Lang::ZhTw));
+        assert!(!descriptions_follow_chinese(Lang::Fr));
+        assert!(description_in_english(Lang::De, false));
+        assert!(!description_in_english(Lang::ZhCn, false));
+        assert!(description_in_english(Lang::ZhCn, true));
+        // 门禁那句话六档不同（不是六份都写同一句中文）。
+        assert_eq!(permission_label("read", Lang::En), "Confirms sensitive reads");
     }
 
     /// 第四列与详情里的标签是同一份名单：`tool_names == None` 是全选，显式列表只算

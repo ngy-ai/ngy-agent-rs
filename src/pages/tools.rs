@@ -56,35 +56,13 @@ impl Shell {
         // （`canToggleLanguage = tab.key === "tools" && locale !== "en"`）。它只
         // 改**显示**哪种语言，不改搜索——行下方的注释与 ADR-046 说的是同一件事。
         if self.tools_tab == ToolsTab::Catalog {
-            let target = weak.clone();
-            let english = self.show_english;
-            strip = strip.child(div().flex_1()).child(
-                div()
-                    .id("tools-language-toggle")
-                    .px_3()
-                    .py_1()
-                    .rounded_md()
-                    .border_1()
-                    .border_color(if english { theme.primary } else { theme.border })
-                    .text_color(if english {
-                        theme.primary
-                    } else {
-                        theme.muted_foreground
-                    })
-                    .text_sm()
-                    .cursor_pointer()
-                    .child(if english {
-                        "描述：English"
-                    } else {
-                        "描述：中文"
-                    })
-                    .click(theme, move |_, _, app| {
-                        let _ = target.update(app, |this, cx| {
-                            this.show_english = !this.show_english;
-                            cx.notify();
-                        });
-                    }),
-            );
+            strip = strip.child(div().flex_1()).children(description_toggle(
+                theme,
+                self.lang,
+                self.show_english,
+                SharedString::from("tools-language-toggle"),
+                weak.clone(),
+            ));
         }
 
         let body = match self.tools_tab {
@@ -138,6 +116,9 @@ impl Shell {
         keyword: &str,
         weak: WeakEntity<Self>,
     ) -> AnyElement {
+        // 描述实际显示哪一套：开关只在简繁里有效，其余三档恒为英文（注册表只有
+        // 中文与英文两套描述）。这一页每一处用到描述的地方都问同一个答案。
+        let english = description_in_english(self.lang, self.show_english);
         let matched = dao_rs::TOOLS
             .iter()
             .filter(|tool| tool_matches(keyword, tool))
@@ -162,17 +143,19 @@ impl Shell {
                     theme,
                     tool,
                     &agents,
-                    self.show_english,
+                    english,
                     open,
                     weak.clone(),
+                    self.lang,
                 ));
                 if open {
                     rows = rows.child(tool_detail_block(
                         theme,
                         tool,
                         &self.data.agents,
-                        self.show_english,
+                        english,
                         weak.clone(),
+                        self.lang,
                     ));
                 }
             }
@@ -183,7 +166,7 @@ impl Shell {
                         h_flex()
                             .items_center()
                             .justify_between()
-                            .child(div().text_sm().child(label))
+                            .child(div().text_sm().child(category_label(label, self.lang)))
                             .child(
                                 div()
                                     .text_xs()
@@ -191,7 +174,11 @@ impl Shell {
                                     .child(tools.len().to_string()),
                             ),
                     )
-                    .child(table_frame(theme).child(tool_header(theme)).child(rows)),
+                    .child(
+                        table_frame(theme)
+                            .child(tool_header(theme, self.lang))
+                            .child(rows),
+                    ),
             );
         }
 

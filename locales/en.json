@@ -1002,5 +1002,9 @@
   "webBackendKeyUnset": "not set",
   "webBackendKeyLength": "set ({} characters)",
   "sessionCardNoPreview": "(no content yet)",
-  "sessionRounds": "{} rounds · {}"
+  "sessionRounds": "{} rounds · {}",
+  "toolNoAgents": "No agent enables this tool",
+  "toolNoParams": "This tool takes no parameters.",
+  "toolTestNotAvailable": "Test input is not available in the desktop app: it would really run the tool, and there is no tool runtime here.",
+  "toolDescriptionLanguage": "Description language: switch between the interface language and English"
 }

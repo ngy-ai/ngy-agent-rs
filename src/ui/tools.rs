@@ -12,14 +12,14 @@ use crate::*;
 /// telling this list — shown by its raw name, which is what the admin does too.
 pub(crate) fn tool_categories() -> Vec<(&'static str, &'static str)> {
     const KNOWN: [(&str, &str); 8] = [
-        ("file", "文件读写"),
-        ("network", "网络访问"),
-        ("shell", "命令与进程"),
-        ("computer", "桌面操作"),
-        ("compute", "计算与代码"),
-        ("interaction", "用户交互"),
-        ("task", "任务管理"),
-        ("other", "其他"),
+        ("file", "toolCategoryFile"),
+        ("network", "toolCategoryNetwork"),
+        ("shell", "toolCategoryShell"),
+        ("computer", "toolCategoryComputer"),
+        ("compute", "toolCategoryCompute"),
+        ("interaction", "toolCategoryInteraction"),
+        ("task", "toolCategoryTask"),
+        ("other", "toolCategoryOther"),
     ];
     let mut out = KNOWN.to_vec();
     for tool in &dao_rs::TOOLS {
@@ -31,13 +31,19 @@ pub(crate) fn tool_categories() -> Vec<(&'static str, &'static str)> {
     out
 }
 
+/// 分类标题。表里的第二项是**键**（`toolCategoryFile` 这类），目录里长出来的新
+/// 分类没有键、第二项就是分类名本身。`tr` 查不到就退回键名，两种情况一句搞定。
+pub(crate) fn category_label(label: &'static str, lang: Lang) -> &'static str {
+    tr(lang, label)
+}
+
 /// Column widths shared by the tool header and its rows, so the two cannot drift
 /// apart: the name column carries a second line of description, hence its width.
 pub(crate) const TOOL_NAME_WIDTH: f32 = 420.;
 pub(crate) const TOOL_PERMISSION_WIDTH: f32 = 200.;
 pub(crate) const TOOL_PARAMS_WIDTH: f32 = 80.;
 
-pub(crate) fn tool_header(theme: &Theme) -> AnyElement {
+pub(crate) fn tool_header(theme: &Theme, lang: Lang) -> AnyElement {
     let mut head = h_flex()
         .flex_shrink_0()
         .px_4()
@@ -45,9 +51,9 @@ pub(crate) fn tool_header(theme: &Theme) -> AnyElement {
         .border_b_1()
         .border_color(theme.border);
     for (label, width) in [
-        ("工具", TOOL_NAME_WIDTH),
-        ("权限门禁", TOOL_PERMISSION_WIDTH),
-        ("参数数", TOOL_PARAMS_WIDTH),
+        (tr(lang, "toolListName"), TOOL_NAME_WIDTH),
+        (tr(lang, "toolListPermission"), TOOL_PERMISSION_WIDTH),
+        (tr(lang, "toolListParams"), TOOL_PARAMS_WIDTH),
     ] {
         head = head.child(
             div()
@@ -62,7 +68,7 @@ pub(crate) fn tool_header(theme: &Theme) -> AnyElement {
             .flex_1()
             .text_xs()
             .text_color(theme.muted_foreground)
-            .child("使用智能体"),
+            .child(tr(lang, "toolListAgents")),
     )
     .into_any_element()
 }
@@ -79,6 +85,7 @@ pub(crate) fn tool_row(
     show_english: bool,
     open: bool,
     weak: WeakEntity<Shell>,
+    lang: Lang,
 ) -> AnyElement {
     let name = tool.name;
     // 展开态不再靠整行底色：那一档灰和悬停底色是同一个 `secondary_hover`，两个都
@@ -111,7 +118,7 @@ pub(crate) fn tool_row(
                         // 没有译名的工具两种状态都显示英文——`shown_description`
                         // 就是这条规则，行里不再各写一遍。空串再退到「暂无描述」，
                         // 与源表达式末尾那半截 `|| translate("agentToolNoDescription")` 一致。
-                        .child(shorten(shown_tool_description(tool, show_english), 140)),
+                        .child(shorten(shown_tool_description(tool, show_english, lang), 140)),
                 ),
         )
         .child(
@@ -126,10 +133,10 @@ pub(crate) fn tool_row(
                 .child(if tool.permission == "none" {
                     div()
                         .text_color(theme.muted_foreground)
-                        .child(permission_label(tool.permission))
+                        .child(permission_label(tool.permission, lang))
                         .into_any_element()
                 } else {
-                    status_badge(theme, permission_label(tool.permission), theme.warning)
+                    status_badge(theme, permission_label(tool.permission, lang), theme.warning)
                         .into_any_element()
                 }),
         )
@@ -170,65 +177,129 @@ pub(crate) fn tool_row(
 
 /// `PERMISSION_LABEL_KEYS` from `toolMeta.js`; `none` is the fallback, matching
 /// the store's `PERMISSION_NONE` default.
-pub(crate) fn permission_label(permission: &str) -> &'static str {
+pub(crate) fn permission_label(permission: &str, lang: Lang) -> &'static str {
     match permission {
-        "read" => "敏感读取需确认",
-        "write" => "写入需确认",
-        "exec" => "命令执行需确认",
-        "computer" => "桌面操作需确认",
-        "vault" => "携带保险柜密钥的请求需确认",
-        _ => "无需确认",
+        "read" => tr(lang, "toolPermissionRead"),
+        "write" => tr(lang, "toolPermissionWrite"),
+        "exec" => tr(lang, "toolPermissionExec"),
+        "computer" => tr(lang, "toolPermissionComputer"),
+        "vault" => tr(lang, "toolPermissionVault"),
+        _ => tr(lang, "toolPermissionNone"),
     }
 }
 
 /// `SCOPE_LABEL_KEYS` from `toolMeta.js`, `zh-CN` values. An unknown scope prints
 /// itself, the way `translate(SCOPE_LABEL_KEYS[scope] || scope)` does there.
-pub(crate) fn scope_label(scope: &str) -> &str {
+pub(crate) fn scope_label(scope: &str, lang: Lang) -> &str {
     match scope {
-        "once" => "仅本次",
-        "session" => "本任务",
-        "always" => "永久",
+        "once" => tr(lang, "toolScopeOnce"),
+        "session" => tr(lang, "toolScopeSession"),
+        "always" => tr(lang, "toolScopeAlways"),
         other => other,
     }
 }
 
 /// `scopeSummary`: the answers a confirmation dialog may offer, or `-` when the tool
 /// never asks — an empty cell would read as "unknown", which is a different claim.
-pub(crate) fn scope_summary(tool: &ToolSpec) -> String {
+pub(crate) fn scope_summary(tool: &ToolSpec, lang: Lang) -> String {
     if tool.scopes.is_empty() {
         return "-".to_string();
     }
     tool.scopes
         .iter()
-        .map(|scope| scope_label(scope))
+        .map(|scope| scope_label(scope, lang))
         .collect::<Vec<&str>>()
         .join(" / ")
 }
 
 /// `tool.has_preview ? translate("yes") : translate("no")`.
-pub(crate) fn preview_label(has_preview: bool) -> &'static str {
-    if has_preview { "是" } else { "否" }
+pub(crate) fn preview_label(has_preview: bool, lang: Lang) -> &'static str {
+    tr(lang, if has_preview { "yes" } else { "no" })
 }
 
 /// A tool's description as both readers show it: `ToolSpec::shown_description`
 /// picks the language, and the page's own fallback handles a tool with neither —
 /// `ToolRow` and `ToolDescription` both end their expression with
 /// `|| translate("agentToolNoDescription")`, so an empty string is never printed.
-pub(crate) fn shown_tool_description(tool: &ToolSpec, show_english: bool) -> &'static str {
+pub(crate) fn shown_tool_description(
+    tool: &ToolSpec,
+    show_english: bool,
+    lang: Lang,
+) -> &'static str {
     let text = tool.shown_description(show_english);
     if text.is_empty() {
-        "暂无描述"
+        tr(lang, "agentToolNoDescription")
     } else {
         text
     }
 }
 
+/// 注册表只给了两套描述：英文的 `description` 与中文的 `description_zh`。所以
+/// 「跟着界面语言」只在简繁两档真的换了一种语言；法德俄三档的界面语言与 English
+/// 对描述来说是同一个答案——那两档下那颗开关没有第二个状态可切，藏起来。
+pub(crate) fn descriptions_follow_chinese(lang: Lang) -> bool {
+    matches!(lang, Lang::ZhCn | Lang::ZhTw)
+}
+
+/// 实际该显示哪一套描述。开关只在这两档里有意义，其余档恒为英文。
+pub(crate) fn description_in_english(lang: Lang, toggle_english: bool) -> bool {
+    !descriptions_follow_chinese(lang) || toggle_english
+}
+
+/// 描述语言的开关：一枚图标按钮（`Languages`），按下去显示英文，松开显示界面语言那
+/// 一套。图标而不是「语言：中文」四个字——这一栏右边只有这么大，而句子本身在
+/// 悬停标签里（`toolDescriptionLanguage`）。
+///
+/// 没有第二个状态可切时不画：注册表只有中文与英文两套描述，法德俄三档的「界面语言」
+/// 对描述来说就是英文，按下去什么都不会变。`None` 让调用点 `.children(..)` 直接跳过。
+pub(crate) fn description_toggle(
+    theme: &Theme,
+    lang: Lang,
+    english: bool,
+    id: SharedString,
+    weak: WeakEntity<Shell>,
+) -> Option<AnyElement> {
+    if !descriptions_follow_chinese(lang) {
+        return None;
+    }
+    let target = weak;
+    Some(
+        div()
+            .id(id)
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(px(28.))
+            .rounded_md()
+            .border_1()
+            .border_color(if english { theme.primary } else { theme.border })
+            .text_color(if english {
+                theme.primary
+            } else {
+                theme.muted_foreground
+            })
+            .aria_label(tr(lang, "toolDescriptionLanguage"))
+            // `Globe` 而不是 `Languages`：后者不在 gpui_kit_assets 的默认 106 个
+            // 图标里（`default-icons.txt`），而 main.rs 注册的是 `Assets` 不是
+            // `AllAssets` —— 路径加载不回来，gpui 就画一块空白（只在 debug 里
+            // warn，界面上什么提示都没有）。2026-12-14 实拍踩到：按钮有框、里面空的。
+            .child(Icon::new(gpui_kit::assets::IconName::Globe).size(px(16.)))
+            .click(theme, move |_, _, app| {
+                let _ = target.update(app, |this, cx| {
+                    this.show_english = !this.show_english;
+                    cx.notify();
+                });
+            })
+            .into_any_element(),
+    )
+}
+
 /// `ParamSchema`'s sentence for one argument. Every argument in the registry has
 /// one (115/115), so this fallback is the rule rather than a row — kept because the
 /// source's rule has it, and a hand-added tool may not.
-pub(crate) fn param_description(param: &ToolParam) -> &str {
+pub(crate) fn param_description(param: &ToolParam, lang: Lang) -> &str {
     if param.description.is_empty() {
-        "暂无描述"
+        tr(lang, "agentToolNoDescription")
     } else {
         param.description
     }
@@ -278,6 +349,7 @@ pub(crate) fn tool_detail_block(
     agents: &[Agent],
     show_english: bool,
     weak: WeakEntity<Shell>,
+    lang: Lang,
 ) -> AnyElement {
     let gate_color = if tool.permission == "none" {
         theme.muted_foreground
@@ -294,7 +366,7 @@ pub(crate) fn tool_detail_block(
             div()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child("没有智能体启用该工具"),
+                .child(tr(lang, "toolNoAgents")),
         );
     } else {
         for name in names {
@@ -314,20 +386,21 @@ pub(crate) fn tool_detail_block(
         .gap_1()
         .child(detail_row(
             theme,
-            "权限门禁",
-            status_badge(theme, permission_label(tool.permission), gate_color).into_any_element(),
-        ))
-        .child(detail_row(
-            theme,
-            "确认框可提供的答复",
-            div()
-                .text_sm()
-                .child(scope_summary(tool))
+            tr(lang, "toolListPermission"),
+            status_badge(theme, permission_label(tool.permission, lang), gate_color)
                 .into_any_element(),
         ))
         .child(detail_row(
             theme,
-            "实现文件",
+            tr(lang, "toolDetailScopes"),
+            div()
+                .text_sm()
+                .child(scope_summary(tool, lang))
+                .into_any_element(),
+        ))
+        .child(detail_row(
+            theme,
+            tr(lang, "toolDetailSource"),
             div()
                 .text_xs()
                 .child(tool.source.to_string())
@@ -335,54 +408,28 @@ pub(crate) fn tool_detail_block(
         ))
         .child(detail_row(
             theme,
-            "确认前预演",
+            tr(lang, "toolDetailPreview"),
             div()
                 .text_sm()
-                .child(preview_label(tool.has_preview))
+                .child(preview_label(tool.has_preview, lang))
                 .into_any_element(),
         ))
         .child(detail_row(
             theme,
-            "使用该工具的智能体",
+            tr(lang, "toolDetailAgents"),
             who.into_any_element(),
         ));
 
     // 语言开关照源重复一次：窗口顶部那个在滚动后看不见，而详情里换语言时读的就是
     // 这一段。两个开关是同一个状态，源里的两个按钮也是这样（它那边还有一颗在参数
     // 标题旁，那颗只改描述语言、自己那一栏什么都不动，所以本端只画一颗）。
-    let target = weak;
-    let toggle = div()
-        .id(SharedString::from(format!(
-            "tool-detail-language-{}",
-            tool.name
-        )))
-        .px_3()
-        .py_1()
-        .rounded_md()
-        .border_1()
-        .border_color(if show_english {
-            theme.primary
-        } else {
-            theme.border
-        })
-        .text_color(if show_english {
-            theme.primary
-        } else {
-            theme.muted_foreground
-        })
-        .text_sm()
-        .cursor_pointer()
-        .child(if show_english {
-            "语言：English"
-        } else {
-            "语言：中文"
-        })
-        .click(theme, move |_, _, app| {
-            let _ = target.update(app, |this, cx| {
-                this.show_english = !this.show_english;
-                cx.notify();
-            });
-        });
+    let toggle = description_toggle(
+        theme,
+        lang,
+        show_english,
+        SharedString::from(format!("tool-detail-language-{}", tool.name)),
+        weak,
+    );
 
     let description = v_flex()
         .gap_1()
@@ -390,20 +437,20 @@ pub(crate) fn tool_detail_block(
             h_flex()
                 .items_center()
                 .justify_between()
-                .child(div().text_sm().child("工具描述"))
-                .child(toggle),
+                .child(div().text_sm().child(tr(lang, "toolDetailDescription")))
+                .children(toggle),
         )
         .child(
             div()
                 .text_sm()
-                .child(shown_tool_description(tool, show_english)),
+                .child(shown_tool_description(tool, show_english, lang)),
         );
 
     let mut params = v_flex().gap_2().child(
         h_flex()
             .items_center()
             .gap_2()
-            .child(div().text_sm().child("参数")),
+            .child(div().text_sm().child(tr(lang, "agentToolParams"))),
     );
     if tool.params.is_empty() {
         // `ToolDetailBody` 的两支：声明了 schema 但没有可填的属性时把原文贴出来，
@@ -420,7 +467,7 @@ pub(crate) fn tool_detail_block(
                 div()
                     .text_xs()
                     .text_color(theme.muted_foreground)
-                    .child("该工具没有参数。"),
+                    .child(tr(lang, "toolNoParams")),
             ),
         };
     } else {
@@ -436,14 +483,14 @@ pub(crate) fn tool_detail_block(
                         .child(param.ty.to_string()),
                 );
             if param.required {
-                head = head.child(status_badge(theme, "必填", theme.primary));
+                head = head.child(status_badge(theme, tr(lang, "agentToolRequired"), theme.primary));
             }
             params = params.child(
                 v_flex().gap_1().child(head).child(
                     div()
                         .text_xs()
                         .text_color(theme.muted_foreground)
-                        .child(param_description(param).to_string()),
+                        .child(param_description(param, lang).to_string()),
                 ),
             );
         }
@@ -463,7 +510,7 @@ pub(crate) fn tool_detail_block(
             div()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child("测试输入不在桌面端：它要真的执行工具，而这里没有工具运行时。"),
+                .child(tr(lang, "toolTestNotAvailable")),
         )
         .into_any_element()
 }

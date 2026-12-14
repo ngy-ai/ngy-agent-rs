@@ -1002,5 +1002,9 @@
   "webBackendKeyUnset": "non configurée",
   "webBackendKeyLength": "configurée ({} caractères)",
   "sessionCardNoPreview": "(aucun contenu)",
-  "sessionRounds": "{} tours · {}"
+  "sessionRounds": "{} tours · {}",
+  "toolNoAgents": "Aucun agent n'active cet outil",
+  "toolNoParams": "Cet outil ne prend aucun paramètre.",
+  "toolTestNotAvailable": "Le test n'existe pas dans l'application bureau : il exécuterait vraiment l'outil, et il n'y a pas de runtime ici.",
+  "toolDescriptionLanguage": "Langue des descriptions : basculer entre la langue de l'interface et l'anglais"
 }
