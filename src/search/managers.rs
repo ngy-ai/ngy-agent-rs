@@ -125,7 +125,7 @@ pub(crate) fn mcp_scope_matches(keyword: &str, scope: McpSearchScope, server: &M
 /// MCP 页的传输方式过滤。`None` 是「全部」；值就是行里存的拼写（stdio / sse /
 /// http），大小写差异不存在——写入路由统一小写，这里比对原值即可。
 pub(crate) fn mcp_transport_matches(filter: Option<&str>, server: &McpServer) -> bool {
-    filter.map_or(true, |transport| server.transport == transport)
+    filter.is_none_or(|transport| server.transport == transport)
 }
 
 pub(crate) fn model_fields<'a>(model: &'a Model) -> Vec<&'a str> {
