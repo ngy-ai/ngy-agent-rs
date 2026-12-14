@@ -3,6 +3,8 @@
 //! A model belongs to a provider bucket, so the form's provider list is the
 //! endpoint's canonical protocol and normalised URL — not its display name.
 
+use std::rc::Rc;
+
 use crate::*;
 
 impl Shell {
@@ -198,9 +200,13 @@ impl Shell {
         .into_any_element()
     }
 
-    /// 搜索行：属性过滤 chips 在输入框**前边**（用户指定）。Provider 一档是当前
-    /// 端点之一的 chips，三个布尔列各是一个三态 chip：一次点击在 全部 → 是 → 否
-    /// 之间循环，当前档写在 chip 上，不点开也看得见。
+    /// 搜索行：四档属性下拉在输入框**前边**（用户指定）。Provider 一档列出当前
+    /// 端点，三个布尔列各是三态（全部 / 是 / 否）。
+    ///
+    /// 2026-12-14 按要求把 chips 收成下拉（与提供商页 ADR-068 同一形状）：Provider
+    /// 一档的 chip 数随端点增长，加上三枚三态 chip，这一行在俄/德下必然折行，而
+    /// 四档里通常只用一档。收起时写**当前档**（`工具调用 · 是`），不点开也知道在
+    /// 筛什么；展开方向朝下（`Anchor::TopLeft`，这一行在窗口顶部）。
     fn model_filter_bar(
         &self,
         theme: &Theme,
@@ -208,82 +214,104 @@ impl Shell {
         total: usize,
         weak: WeakEntity<Self>,
     ) -> AnyElement {
-        let chip = |theme: &Theme, active: bool| {
-            div()
-                .px_2()
-                .py_1()
-                .rounded_md()
-                .border_1()
-                .border_color(if active { theme.primary } else { theme.border })
-                .text_color(if active {
-                    theme.primary
-                } else {
-                    theme.muted_foreground
-                })
-                .text_xs()
-                .cursor_pointer()
-        };
+        let selected = self.model_filter_provider.as_deref();
+        // 端点已删时那一档还留着 id：写 id 的头八位，而不是退回「全部」——
+        // 说「全部」会让 0/total 看起来像库是空的。
+        let provider_value = selected
+            .map(|id| {
+                self.data
+                    .providers
+                    .iter()
+                    .find(|provider| provider.provider_id == id)
+                    .map(|provider| provider.name.clone())
+                    .unwrap_or_else(|| short_id(id))
+            })
+            .unwrap_or_else(|| tr(self.lang, "modelFilterAll").to_string());
+        // 与三枚布尔下拉同一写法（`列名 · 当前档`）：四枚并排时，单写「全部」会被
+        // 读成「什么都不筛」，而它只说的是端点这一列。
+        let provider_label = format!(
+            "{} · {provider_value}",
+            tr(self.lang, "overviewStatProviders")
+        );
 
-        let mut provider_chips = h_flex().flex_wrap().gap_1();
-        let all_target = weak.clone();
-        provider_chips = provider_chips.child(
-            chip(theme, self.model_filter_provider.is_none())
-                .id("model-filter-provider-all")
-                .child(tr(self.lang, "modelFilterAll"))
-                .click(theme, move |_, _, app| {
-                    let _ = all_target.update(app, |this, cx| {
+        let mut provider_options = Vec::with_capacity(self.data.providers.len() + 1);
+        {
+            let all_target = weak.clone();
+            provider_options.push(SelectOption {
+                label: tr(self.lang, "modelFilterAll").to_string(),
+                active: selected.is_none(),
+                pick: Rc::new(move |_, _, cx| {
+                    let _ = all_target.update(cx, |this, cx| {
                         this.model_filter_provider = None;
                         cx.notify();
                     });
                 }),
-        );
-        for provider in &self.data.providers {
-            let selected =
-                self.model_filter_provider.as_deref() == Some(provider.provider_id.as_str());
-            let target = weak.clone();
-            let provider_id = provider.provider_id.clone();
-            provider_chips = provider_chips.child(
-                chip(theme, selected)
-                    .id(SharedString::from(format!("model-filter-provider-{provider_id}")))
-                    .child(provider.name.clone())
-                    .click(theme, move |_, _, app| {
+            });
+            for provider in &self.data.providers {
+                let target = weak.clone();
+                let provider_id = provider.provider_id.clone();
+                provider_options.push(SelectOption {
+                    label: provider.name.clone(),
+                    active: selected == Some(provider.provider_id.as_str()),
+                    pick: Rc::new(move |_, _, cx| {
                         let provider_id = provider_id.clone();
-                        let _ = target.update(app, |this, cx| {
+                        let _ = target.update(cx, |this, cx| {
                             this.model_filter_provider = Some(provider_id);
                             cx.notify();
                         });
                     }),
-            );
+                });
+            }
         }
 
-        let mut flag_chips = h_flex().flex_wrap().gap_1();
-        for (label, filter, key) in [
-            (tr(self.lang, "modelListToolCalls"), self.model_filter_tools, 0usize),
-            (tr(self.lang, "modelListImageInput"), self.model_filter_image, 1),
-            (tr(self.lang, "modelListThinking"), self.model_filter_thinking, 2),
+        let mut flag_dropdowns = h_flex().flex_wrap().gap_1();
+        for (label, filter, id, key) in [
+            (
+                tr(self.lang, "modelListToolCalls"),
+                self.model_filter_tools,
+                "model-filter-tools",
+                0usize,
+            ),
+            (
+                tr(self.lang, "modelListImageInput"),
+                self.model_filter_image,
+                "model-filter-image",
+                1,
+            ),
+            (
+                tr(self.lang, "modelListThinking"),
+                self.model_filter_thinking,
+                "model-filter-thinking",
+                2,
+            ),
         ] {
-            let target = weak.clone();
-            let value = filter.label(self.lang);
-            flag_chips = flag_chips.child(
-                chip(theme, filter != ModelFlagFilter::Any)
-                    .id(SharedString::from(format!("model-filter-{key}-{}", filter.id())))
-                    .child(format!("{label} · {value}"))
-                    .click(theme, move |_, _, app| {
-                        let _ = target.update(app, |this, cx| {
-                            let next = match key {
-                                0 => &mut this.model_filter_tools,
-                                1 => &mut this.model_filter_image,
-                                _ => &mut this.model_filter_thinking,
-                            };
-                            *next = match *next {
-                                ModelFlagFilter::Any => ModelFlagFilter::Yes,
-                                ModelFlagFilter::Yes => ModelFlagFilter::No,
-                                ModelFlagFilter::No => ModelFlagFilter::Any,
-                            };
-                            cx.notify();
-                        });
-                    }),
-            );
+            let options = ModelFlagFilter::OPTIONS
+                .into_iter()
+                .map(|choice| {
+                    let target = weak.clone();
+                    SelectOption {
+                        label: choice.label(self.lang).to_string(),
+                        active: choice == filter,
+                        pick: Rc::new(move |_, _, cx| {
+                            let _ = target.update(cx, |this, cx| {
+                                let slot = match key {
+                                    0 => &mut this.model_filter_tools,
+                                    1 => &mut this.model_filter_image,
+                                    _ => &mut this.model_filter_thinking,
+                                };
+                                *slot = choice;
+                                cx.notify();
+                            });
+                        }),
+                    }
+                })
+                .collect();
+            flag_dropdowns = flag_dropdowns.child(dropdown_button(
+                id,
+                format!("{label} · {}", filter.label(self.lang)),
+                options,
+                Anchor::TopLeft,
+            ));
         }
 
         // 长语言下这一行会超过窗口宽度：折行而不是把输入框推出窗口
@@ -292,8 +320,13 @@ impl Shell {
             .items_center()
             .flex_wrap()
             .gap_3()
-            .child(provider_chips)
-            .child(flag_chips)
+            .child(dropdown_button(
+                "model-filter-provider",
+                provider_label,
+                provider_options,
+                Anchor::TopLeft,
+            ))
+            .child(flag_dropdowns)
             .child(div().w(px(320.)).child(Input::new(&self.model_search).cleanable(true)))
             .child(
                 div()

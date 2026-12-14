@@ -100,9 +100,8 @@ pub(crate) enum ModelFlagFilter {
 }
 
 impl ModelFlagFilter {
-    /// chip 不是下拉，用不上选项表；留三态的完整形状给读代码的人
-    /// （与 `ProviderScope::OPTIONS` 同一习惯），测试引用它钉住档数。
-    #[cfg(test)]
+    /// 三态的顺序就是下拉里的顺序：`全部 → 是 → 否`，第三档是回到「不筛」的地方
+    /// （与 `ProviderScope::OPTIONS` 同一习惯）。页面按它装菜单，测试引用它钉住档数。
     pub(crate) const OPTIONS: [ModelFlagFilter; 3] = [
         ModelFlagFilter::Any,
         ModelFlagFilter::Yes,
@@ -118,14 +117,6 @@ impl ModelFlagFilter {
                 ModelFlagFilter::No => "no",
             },
         )
-    }
-
-    pub(crate) fn id(self) -> &'static str {
-        match self {
-            ModelFlagFilter::Any => "any",
-            ModelFlagFilter::Yes => "yes",
-            ModelFlagFilter::No => "no",
-        }
     }
 
     pub(crate) fn matches(self, flag: bool) -> bool {

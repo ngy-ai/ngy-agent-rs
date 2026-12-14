@@ -28,6 +28,7 @@
 | sensitive key | 名字里含凭据语义的段（token/secret…），其值必须打码 | **dropped**（ADR-012，随 `attributes.py` 撤销） |
 | dropdown row | 侧栏脚部一行「标签 · 当前值 ▾」，点开是选项列表、当前项带 ✓、向上展开 | `ui::select::dropdown_row`（ADR-063） |
 | dropdown button | 页面里的一枚下拉，收起写当前值、向下展开；与 dropdown row 共用菜单装配 | `ui::select::dropdown_button`（ADR-068） |
+| attribute filter | 管理页搜索框前属性下拉的一档，收起写「列名 · 当前档」；三态档顺序为 全部 → 是 → 否 | `ModelFlagFilter` / `ProviderScope`（ADR-067/072） |
 | pager | 表格底下的「上一页 / 页码 p / n / 下一页」，两端禁用而不隐藏 | `ui::pager::pager`（ADR-044/068） |
 | modal layer | 挂在窗口根上的绝对定位遮罩 + 居中卡片；页面内的 `absolute` 会被滚动容器裁掉 | `Shell::provider_modal`（ADR-068） |
 | delete confirmation layer | 删除前的确认层：遮罩挡整页、问句带行名（`providerDeleteConfirm (名字)`），按钮「取消 / 确认」；点行上的「移除」只开层不落库 | `Shell::provider_delete_modal`（ADR-071） |
