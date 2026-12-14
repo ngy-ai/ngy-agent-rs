@@ -972,7 +972,7 @@
   "guiWriteMode": "Режим записи",
   "guiWriteModeBackup": "Режим записи · копия в {}",
   "guiReadOnlyBar": "Только чтение · запустите с --write (или NGY_ALLOW_WRITE=1), чтобы менять",
-  "guiReadOnlyNoWrite": "Режим только чтения — запись недоступна.",
+  "guiReadOnlyNoWrite": "Режим только чтения — запись недоступна. Запустите с --write (или NGY_ALLOW_WRITE=1), чтобы менять.",
   "denyArgFieldPlaceholder": "Имя аргумента, напр. command",
   "denyArgValuePlaceholder": "Точное значение для отказа или регулярное выражение",
   "guiConfirmDelete": "Подтвердить",

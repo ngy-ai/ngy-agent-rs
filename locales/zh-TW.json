@@ -972,7 +972,7 @@
   "guiWriteMode": "可寫模式",
   "guiWriteModeBackup": "可寫模式 · 本次已備份到 {}",
   "guiReadOnlyBar": "唯讀模式 · 以 --write 啟動（或設定 NGY_ALLOW_WRITE=1）才能修改",
-  "guiReadOnlyNoWrite": "唯讀模式，無法寫入。",
+  "guiReadOnlyNoWrite": "唯讀模式，無法寫入。以 --write 啟動（或設定 NGY_ALLOW_WRITE=1）後可以修改。",
   "denyArgFieldPlaceholder": "參數名，如 command",
   "denyArgValuePlaceholder": "要拒絕的完整值，或正規表示式",
   "guiConfirmDelete": "確認",

@@ -167,8 +167,33 @@ impl Shell {
                     }),
             );
         }
-        row.child(div().text_2xl().child(self.page.label(self.lang)))
-            .into_any_element()
+        // 标题让出宽度：右侧可能有动作按钮（源面板的 `panel-titlebar` 就是
+        // 「标题 + 说明」在左、按钮在右）。`min_w_0` 是为长语言留的——标题再长也
+        // 不该把按钮挤出窗口（ADR-064 的教训）。
+        row = row.child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_2xl()
+                .child(self.page.label(self.lang)),
+        );
+        if let Some(actions) = self.header_actions(cx) {
+            row = row.child(div().flex_shrink_0().child(actions));
+        }
+        row.into_any_element()
+    }
+
+    /// 标题行右端的动作位。
+    ///
+    /// 源 web 端每个管理面板都是同一个 `panel-titlebar`：左边「标题 + 说明」，
+    /// 右边「刷新 / 新建」（`ProviderManager.jsx` 的 `.manager-toolbar-actions`）。
+    /// 桌面窗口的标题与说明由这里画，所以按钮也得挂在这一行——挂在页面内容里
+    /// 会掉到标题下面、跑到左边去（ADR-066）。
+    fn header_actions(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        match self.page {
+            Page::Providers => Some(self.providers_header_actions(cx)),
+            _ => None,
+        }
     }
 
     pub(crate) fn body(&self, cx: &mut Context<Self>) -> AnyElement {

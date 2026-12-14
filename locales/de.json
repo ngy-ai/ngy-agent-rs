@@ -972,7 +972,7 @@
   "guiWriteMode": "Schreibmodus",
   "guiWriteModeBackup": "Schreibmodus · gesichert nach {}",
   "guiReadOnlyBar": "Nur Lesen · mit --write (oder NGY_ALLOW_WRITE=1) starten, um zu ändern",
-  "guiReadOnlyNoWrite": "Nur-Lese-Modus – Schreiben nicht möglich.",
+  "guiReadOnlyNoWrite": "Nur-Lese-Modus – Schreiben nicht möglich. Mit --write (oder NGY_ALLOW_WRITE=1) neu starten, um zu ändern.",
   "denyArgFieldPlaceholder": "Argumentname, z. B. command",
   "denyArgValuePlaceholder": "Der exakte Wert, der verweigert wird, oder ein regulärer Ausdruck",
   "guiConfirmDelete": "Bestätigen",
