@@ -1,0 +1,284 @@
+//! The console's actions: folding, adding a session, copying a prompt, forking
+//! a turn, deleting one, and the reading the composer's meter shows.
+//!
+//! Three of the source menu's six entries answer with a notice here instead of
+//! doing what the web server did: re-running a turn and reverting its file
+//! changes need the executor and the checkpoint store, and this window carries
+//! neither (ADR-041). The notice is the menu entry saying so, in place of a
+//! silent click.
+
+use crate::*;
+
+impl Shell {
+    /// Fold one group's rows behind its header, or unfold it.
+    pub(crate) fn toggle_group(&mut self, workspace_id: Option<&str>) {
+        match workspace_id {
+            None => self.collapsed_orphans = !self.collapsed_orphans,
+            Some(id) => {
+                if let Some(at) = self
+                    .collapsed_workspaces
+                    .iter()
+                    .position(|folded| folded == id)
+                {
+                    self.collapsed_workspaces.remove(at);
+                } else {
+                    self.collapsed_workspaces.push(id.to_string());
+                }
+            }
+        }
+    }
+
+    /// The pane's collapse button: fold everything, or unfold everything. What
+    /// "everything" is follows what the pane currently shows — folding when any
+    /// group is still open, unfolding otherwise, so the button always does
+    /// something visible.
+    pub(crate) fn all_groups_collapsed(&self) -> bool {
+        if self.workspace_scope.is_some() {
+            return true;
+        }
+        let groups: Vec<Option<&str>> = self
+            .data
+            .workspaces
+            .iter()
+            .map(|workspace| Some(workspace.workspace_id.as_str()))
+            .chain(std::iter::once(None))
+            .collect();
+        groups
+            .iter()
+            .all(|group| self.group_collapsed(*group))
+    }
+
+    pub(crate) fn toggle_all_groups(&mut self) {
+        if self.all_groups_collapsed() {
+            self.collapsed_workspaces.clear();
+            self.collapsed_orphans = false;
+        } else {
+            self.collapsed_workspaces = self
+                .data
+                .workspaces
+                .iter()
+                .map(|workspace| workspace.workspace_id.clone())
+                .collect();
+            self.collapsed_orphans = true;
+        }
+    }
+
+    /// The group's 「添加会话」 button (`createNewSession` in `App.jsx`): reuse
+    /// the group's newest still-empty conversation instead of stacking another
+    /// empty one, and create one when there is nothing to reuse.
+    pub(crate) fn add_session_to_group(&mut self, workspace_id: Option<&str>) {
+        let empty = self
+            .data
+            .sessions
+            .iter()
+            .filter(|session| session.workspace_id.as_deref() == workspace_id)
+            .max_by(|left, right| left.created_at.cmp(&right.created_at))
+            .filter(|session| session.task_count == 0);
+        if let Some(session) = empty {
+            self.select_console_session(session.session_id.clone());
+            return;
+        }
+        let Some(store) = &self.store else {
+            return;
+        };
+        let created = store.create_session(None, workspace_id);
+        match created {
+            Ok(session) => {
+                let session_id = session.session_id.clone();
+                if self.reload_console().is_ok() {
+                    self.select_console_session(session_id);
+                }
+            }
+            Err(error) => self.task_notice = Some(error.to_string()),
+        }
+    }
+
+    fn select_console_session(&mut self, session_id: String) {
+        self.selected_session = Some(session_id);
+        self.task_page = 1;
+        clear_task_selection(self);
+        self.refresh_context_usage();
+    }
+
+    /// Re-read what a console write changed: the sessions (task counts, the
+    /// fork's new row) and the tasks (a deletion). Scoped like the other
+    /// `reload_*` readers: a failed reread must not turn a successful write
+    /// into an error somewhere else.
+    pub(crate) fn reload_console(&mut self) -> Result<(), String> {
+        let lang = self.lang;
+        let Some(store) = &self.store else {
+            return Ok(());
+        };
+        self.data.sessions = store
+            .list_sessions()
+            .map_err(|error| error.to_string())
+            .map_err(|error| trf(lang, "guiLoadSessionsFailed", &[&error]))?;
+        self.data.tasks = store
+            .list_tasks(None)
+            .map_err(|error| error.to_string())
+            .map_err(|error| trf(lang, "guiLoadTasksFailed", &[&error]))?;
+        // The selected turn may be the one just deleted.
+        if let Some(task_id) = self.selected_task.clone()
+            && !self
+                .data
+                .tasks
+                .iter()
+                .any(|task| task.task_id == task_id)
+        {
+            clear_task_selection(self);
+        }
+        self.refresh_context_usage();
+        Ok(())
+    }
+
+    /// 复制提示词: the list says the copy happened — the source's in-place
+    /// 「已复制」, one line lower. The clipboard write itself happens in the
+    /// menu's click closure, where the app context is at hand.
+    pub(crate) fn copy_task_prompt(&mut self) {
+        self.task_notice = Some(tr(self.lang, "taskCopyPromptDone").to_string());
+    }
+
+    /// 重新执行: the web server truncated the session and re-created the turn
+    /// (`taskEditFlow.js`); this window has no executor to fire the new turn
+    /// with, so the composer is filled from the row's prompt and the rule is
+    /// stated.
+    pub(crate) fn rerun_task(
+        &mut self,
+        task_id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.edit_composer_task(task_id, window, cx);
+        self.composer_error = Some(tr(self.lang, "guiNoExecutor").to_string());
+    }
+
+    /// The frozen turn's refusal: edit, rerun, fork and revert all answer the
+    /// same sentence instead of acting on a log that is still being written
+    /// (the source disables exactly these four entries).
+    pub(crate) fn frozen_task_refused(&mut self) {
+        self.task_notice = Some(tr(self.lang, "guiTaskFrozen").to_string());
+    }
+
+    /// 撤销这个任务的改动: needs the checkpoint store the Python service owns
+    /// (`checkpoint_store_for_task`); the window says what is missing instead
+    /// of pretending.
+    pub(crate) fn revert_task_changes(&mut self) {
+        self.task_notice = Some(tr(self.lang, "guiTaskRevertUnavailable").to_string());
+    }
+
+    /// 从此处创建新的分支会话: the pure-database copy (`dao/forks.py`), the one
+    /// menu entry the web needed a server for and the window can do itself.
+    pub(crate) fn fork_task(&mut self, task_id: String) {
+        let Some(store) = &self.store else {
+            return;
+        };
+        let forked = store.fork_session_through_task(&task_id);
+        match forked {
+            Ok(Some(fork)) => {
+                let notice = trf(
+                    self.lang,
+                    "guiTaskForkDone",
+                    &[&fork.copied_task_count.to_string()],
+                );
+                let new_session = fork.session_id.clone();
+                let new_task = fork.task_id.clone();
+                if self.reload_console().is_ok() {
+                    self.selected_session = Some(new_session);
+                    self.task_page = 1;
+                    self.select_task(new_task);
+                }
+                self.task_notice = Some(notice);
+            }
+            Ok(None) => {
+                self.task_notice = Some(tr(self.lang, "guiTaskFrozen").to_string());
+            }
+            Err(error) => self.task_notice = Some(error.to_string()),
+        }
+    }
+
+    /// The delete confirmation's second click: remove the turn and its events
+    /// (`DELETE /api/tasks/{id}`), then re-read the list.
+    pub(crate) fn confirm_task_delete(&mut self) {
+        let Some((task_id, _)) = self.task_delete_pending.take() else {
+            return;
+        };
+        let Some(store) = &self.store else {
+            return;
+        };
+        match store.delete_task(&task_id) {
+            Ok(true) => {
+                let _ = self.reload_console();
+            }
+            Ok(false) => {
+                self.task_notice =
+                    Some(trf(self.lang, "guiLoadEventsFailed", &["task not found"]).to_string());
+            }
+            Err(error) => self.task_notice = Some(error.to_string()),
+        }
+    }
+
+    pub(crate) fn cancel_task_delete(&mut self) {
+        self.task_delete_pending = None;
+    }
+
+    /// The reading behind the meter (`session_context_usage`), cached on the
+    /// shell. Called at the points that can change the answer: another session,
+    /// another model, a write to the session's turns.
+    pub(crate) fn refresh_context_usage(&mut self) {
+        self.context_usage = None;
+        let Some(session_id) = self.selected_session.clone() else {
+            return;
+        };
+        let Some(store) = &self.store else {
+            return;
+        };
+        if let Ok(Some(usage)) = store.session_context_usage(&session_id, self.composer_model.as_deref()) {
+            self.context_usage = Some(usage);
+        }
+    }
+
+    /// 全屏查看: the same detail, as a window-level overlay. Opening reads the
+    /// payload too, so a card can be blown up without expanding it first.
+    pub(crate) fn open_event_fullscreen(&mut self, event_id: String) {
+        if self.open_event.as_deref() != Some(event_id.as_str()) {
+            self.toggle_event_detail(event_id);
+        }
+        self.event_fullscreen = true;
+    }
+
+    pub(crate) fn close_event_fullscreen(&mut self) {
+        self.event_fullscreen = false;
+    }
+
+    /// 在新窗口打开: a second, chrome-less window rendering the same detail
+    /// (`EventStandalonePage` in the source). Built from what the shell holds
+    /// now — the standalone copy does not follow the console afterwards, which
+    /// is exactly what the source's URL-shaped page does either.
+    pub(crate) fn open_event_window(&mut self, event_id: &str, cx: &mut Context<Self>) {
+        let Some(event) = self.events.iter().find(|event| event.event_id == event_id).cloned() else {
+            return;
+        };
+        let Some(data) = self.event_json.clone() else {
+            return;
+        };
+        let lang = self.lang;
+        let payload = crate::event_window::EventWindowPayload {
+            event,
+            data,
+            lang,
+        };
+        let bounds = Bounds::centered(None, size(px(720.), px(560.)), cx);
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            titlebar: Some(TitlebarOptions {
+                title: Some(tr(lang, "eventStandaloneTitle").into()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        gpui_kit::open_window(options, cx, move |_, cx| {
+            cx.new(|_| crate::event_window::EventWindow::new(payload))
+        })
+        .detach_and_log_err(cx);
+    }
+}

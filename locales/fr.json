@@ -1199,5 +1199,8 @@
   "guiPermissionTargetPlaceholder": "Cible exacte : un chemin, une ligne de commande ou un extrait (obligatoire, espaces conservés)",
   "guiPermissionTargetRequired": "La cible ne peut pas être vide.",
   "guiPermissionHint": "Une autorisation retient un outil et une cible exacte ; la cible est écrite telle quelle, espaces compris.",
-  "guiNoExecutor": "Cette fenêtre n'a pas d'exécuteur de tâches, l'envoi ne lance donc rien. La fenêtre de tâche sert à brouillonner et à modifier le prompt, le modèle et l'agent d'une étape."
+  "guiNoExecutor": "Cette fenêtre n'a pas d'exécuteur de tâches, l'envoi ne lance donc rien. La fenêtre de tâche sert à brouillonner et à modifier le prompt, le modèle et l'agent d'une étape.",
+  "guiTaskFrozen": "Cette tâche est toujours en cours ; attendez la fin avant de refaire cette action.",
+  "guiTaskForkDone": "Nouvelle session branchée avec {} tours copiés",
+  "guiTaskRevertUnavailable": "Cette fenêtre n'a pas accès aux points de contrôle ; impossible d'annuler les modifications ici."
 }

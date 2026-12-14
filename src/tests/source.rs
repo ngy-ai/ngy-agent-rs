@@ -12,13 +12,16 @@
 //! assertions, and scanning them would find the needle in the haystack that looks
 //! for it.
 
-pub(crate) const FILES: [(&str, &str); 36] = [
+pub(crate) const FILES: [(&str, &str); 45] = [
     ("main.rs", include_str!("../main.rs")),
+    ("event_window.rs", include_str!("../event_window.rs")),
     ("prelude.rs", include_str!("../prelude.rs")),
     ("types.rs", include_str!("../types.rs")),
     ("prefs.rs", include_str!("../prefs.rs")),
     ("layout.rs", include_str!("../layout.rs")),
     ("i18n.rs", include_str!("../i18n.rs")),
+    ("events/mod.rs", include_str!("../events/mod.rs")),
+    ("events/dict.rs", include_str!("../events/dict.rs")),
     ("ui/mod.rs", include_str!("../ui/mod.rs")),
     ("ui/cards.rs", include_str!("../ui/cards.rs")),
     ("ui/tables.rs", include_str!("../ui/tables.rs")),
@@ -38,7 +41,34 @@ pub(crate) const FILES: [(&str, &str); 36] = [
     ("forms/agent.rs", include_str!("../forms/agent.rs")),
     ("pages/mod.rs", include_str!("../pages/mod.rs")),
     ("pages/overview.rs", include_str!("../pages/overview.rs")),
-    ("pages/tasks.rs", include_str!("../pages/tasks.rs")),
+    (
+        "pages/tasks/mod.rs",
+        include_str!("../pages/tasks/mod.rs"),
+    ),
+    (
+        "pages/tasks/sessions.rs",
+        include_str!("../pages/tasks/sessions.rs"),
+    ),
+    (
+        "pages/tasks/task_list.rs",
+        include_str!("../pages/tasks/task_list.rs"),
+    ),
+    (
+        "pages/tasks/composer.rs",
+        include_str!("../pages/tasks/composer.rs"),
+    ),
+    (
+        "pages/tasks/events.rs",
+        include_str!("../pages/tasks/events.rs"),
+    ),
+    (
+        "pages/tasks/event_detail.rs",
+        include_str!("../pages/tasks/event_detail.rs"),
+    ),
+    (
+        "pages/tasks/actions.rs",
+        include_str!("../pages/tasks/actions.rs"),
+    ),
     ("pages/tools.rs", include_str!("../pages/tools.rs")),
     ("pages/skills.rs", include_str!("../pages/skills.rs")),
     ("pages/policies.rs", include_str!("../pages/policies.rs")),

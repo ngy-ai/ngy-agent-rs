@@ -1,0 +1,206 @@
+//! The session pane's title row and group headers: the sort menu, the
+//! collapse toggle, and the per-group 「添加会话」 buttons.
+//!
+//! The source's `SessionTabs.jsx` puts three controls on this column: a sort
+//! menu (created/updated, always newest first), a collapse button that hides
+//! the whole column, and a `+` button per group that creates a conversation in
+//! that workspace. The window keeps the sort and the per-group `+`; collapsing
+//! folds each group's rows behind its header instead of hiding the column,
+//! which a three-column layout cannot afford to lose.
+//!
+//! gpui 的按钮回调拿到的是 `&mut App`（或 `&mut Window, &mut App`），不是实体上
+//! 的 `&mut Context<Shell>`，所以每个闭包都得带一枚 `WeakEntity<Shell>` 自己
+//! `update`——这正是 `IconName` 之外本文件最常出现的那行样板。
+
+use std::rc::Rc;
+
+use crate::*;
+
+impl Shell {
+    /// The pane title with its two controls on the right: the sort menu and the
+    /// collapse-all toggle (`sessionSort` / `sessionCollapse` in the source).
+    pub(crate) fn session_pane_title(&self, cx: &Context<Self>, theme: &Theme) -> AnyElement {
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let collapse_target = weak.clone();
+        let collapse_all = self.all_groups_collapsed();
+        h_flex()
+            .items_center()
+            .justify_between()
+            .pb_1()
+            .child(
+                div()
+                    .text_sm()
+                    .text_color(theme.muted_foreground)
+                    .child(tr(self.lang, "sessionTitle").to_string()),
+            )
+            .child(
+                h_flex()
+                    .gap_1()
+                    .child(
+                        Button::new("session-sort")
+                            .ghost()
+                            .compact()
+                            .icon(gpui_kit::assets::IconName::SortDescending)
+                            .tooltip(tr(self.lang, "sessionSort"))
+                            .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, cx| {
+                                fill_session_menu(menu, &sort_menu_options(&weak, cx))
+                            }),
+                    )
+                    .child(
+                        Button::new("session-collapse")
+                            .ghost()
+                            .compact()
+                            .icon(if collapse_all {
+                                gpui_kit::assets::IconName::ChevronDown
+                            } else {
+                                gpui_kit::assets::IconName::ChevronUp
+                            })
+                            .tooltip(if collapse_all {
+                                tr(self.lang, "sessionExpand")
+                            } else {
+                                tr(self.lang, "sessionCollapse")
+                            })
+                            .on_click(move |_, _, cx| {
+                                let target = collapse_target.clone();
+                                let _ = target.update(cx, |this, cx| {
+                                    this.toggle_all_groups();
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// One group's header: name and count on the left, the 「添加会话」 button on
+    /// the right. Clicking the header folds the group's rows (`collapsedWorkspaces`
+    /// in the source — component memory there, shell memory here).
+    pub(crate) fn session_group_header(
+        &self,
+        cx: &Context<Self>,
+        theme: &Theme,
+        workspace_id: Option<&str>,
+        label: &str,
+        count: usize,
+    ) -> Stateful<Div> {
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let collapsed = self.group_collapsed(workspace_id);
+        let owned = workspace_id.map(str::to_string);
+        let toggle_target = weak.clone();
+        let add_target = weak;
+        let toggle_owned = owned.clone();
+        let chevron = if collapsed {
+            gpui_kit::assets::IconName::ChevronRight
+        } else {
+            gpui_kit::assets::IconName::ChevronDown
+        };
+        let group_key = owned.as_deref().unwrap_or("-").to_string();
+        bare_row()
+            .id(SharedString::from(format!("session-group-{group_key}")))
+            .child(
+                h_flex()
+                    .items_center()
+                    .gap_1()
+                    .w_full()
+                    .min_w(px(0.))
+                    .child(
+                        Icon::new(chevron)
+                            .size(px(12.))
+                            .text_color(theme.muted_foreground),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .child(label.to_string()),
+                    )
+                    .child(
+                        div()
+                            .flex_shrink_0()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(count.to_string()),
+                    )
+                    .child(
+                        Button::new(SharedString::from(format!("session-add-{group_key}")))
+                            .ghost()
+                            .compact()
+                            .icon(gpui_kit::assets::IconName::Plus)
+                            .tooltip(tr(self.lang, "sessionAdd"))
+                            .on_click(move |_, _, cx| {
+                                cx.stop_propagation();
+                                let target = add_target.clone();
+                                let owned = owned.clone();
+                                let _ = target.update(cx, |this, cx| {
+                                    this.add_session_to_group(owned.as_deref());
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            )
+            .click(theme, move |_, _, cx| {
+                cx.stop_propagation();
+                let target = toggle_target.clone();
+                let owned = toggle_owned.clone();
+                let _ = target.update(cx, |this, cx| {
+                    this.toggle_group(owned.as_deref());
+                    cx.notify();
+                });
+            })
+    }
+}
+
+/// The sort menu's options, read from the shell so the check mark matches the
+/// value in force. Built per expand: the menu builder runs again on every open
+/// (`ui::select` 文件头的同一条理由)。
+fn sort_menu_options(weak: &WeakEntity<Shell>, cx: &App) -> Rc<Vec<SelectOption>> {
+    let (lang, current) = match weak.upgrade() {
+        Some(shell) => {
+            let this = shell.read(cx);
+            (this.lang, this.session_sort)
+        }
+        None => (Lang::En, SessionSort::Updated),
+    };
+    Rc::new(
+        [SessionSort::Updated, SessionSort::Created]
+            .into_iter()
+            .map(|sort| {
+                let label = match sort {
+                    SessionSort::Updated => tr(lang, "sessionSortUpdated").to_string(),
+                    SessionSort::Created => tr(lang, "sessionSortCreated").to_string(),
+                };
+                let target = weak.clone();
+                SelectOption {
+                    label,
+                    active: current == sort,
+                    pick: Rc::new(move |_, _, cx| {
+                        let target = target.clone();
+                        let _ = target.update(cx, |this, cx| {
+                            this.session_sort = sort;
+                            cx.notify();
+                        });
+                    }),
+                }
+            })
+            .collect::<Vec<_>>(),
+    )
+}
+
+/// 菜单填充与 `ui::select::fill_menu` 同形（那一版是私有函数）：展开时重建全部项。
+fn fill_session_menu(menu: PopupMenu, options: &Rc<Vec<SelectOption>>) -> PopupMenu {
+    let menu = menu.min_w(px(176.)).max_w(px(240.));
+    let mut menu = menu;
+    for option in options.iter() {
+        let pick = option.pick.clone();
+        menu = menu.item(
+            PopupMenuItem::new(option.label.clone())
+                .checked(option.active)
+                .on_click(move |event, window, cx| pick(event, window, cx)),
+        );
+    }
+    menu
+}

@@ -1199,5 +1199,8 @@
   "guiPermissionTargetPlaceholder": "目標原文：路徑、命令列或一段程式碼（必填，不裁剪空白）",
   "guiPermissionTargetRequired": "目標不能為空。",
   "guiPermissionHint": "一筆核准只記住一個工具加一個精確目標；目標按原文寫入，首尾空白也算。",
-  "guiNoExecutor": "本視窗沒有任務執行器，傳送不會真正執行。任務視窗用於起草，以及編輯某一輪的提示詞、模型和智慧體。"
+  "guiNoExecutor": "本視窗沒有任務執行器，傳送不會真正執行。任務視窗用於起草，以及編輯某一輪的提示詞、模型和智慧體。",
+  "guiTaskFrozen": "任務仍在執行，等它結束後再執行這個操作。",
+  "guiTaskForkDone": "已建立分支會話，複製了 {} 輪",
+  "guiTaskRevertUnavailable": "這個視窗讀不到檢查點紀錄，無法在這裡復原改動。"
 }

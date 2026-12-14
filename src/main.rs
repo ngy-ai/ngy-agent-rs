@@ -15,6 +15,7 @@ mod i18n;
 #[cfg(test)]
 mod tests;
 
+mod event_window;
 mod forms;
 mod layout;
 mod pages;
@@ -24,6 +25,9 @@ mod search;
 mod shell;
 mod types;
 mod ui;
+
+/// The friendly task-log view, `friendlyEvent.js` ported.
+pub(crate) mod events;
 
 use forms::*;
 use layout::*;

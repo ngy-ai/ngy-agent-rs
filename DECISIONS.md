@@ -4613,3 +4613,64 @@ Consequences:
   `pages/providers.rs` / `forms/providers.rs` / `shell/mod.rs` 零警告。
 - 遮罩点击用 `on_any_mouse_down`（与 ADR-079 一致）：按下即收，不等抬起；用户在卡片外
   「拖一下」也会当点遮罩处理。
+
+## ADR-092: 任务台同步 Web 版工作台交互（排序/折叠/添加会话/行菜单/上下文用量/事件三视图）
+
+Status: Accepted (2026-12-14)
+
+Context:
+
+- 用户给出原项目（ngy-py-agent Web 管理端）任务台截图，要求把五组交互同步到 GUI：
+  会话排序与折叠、工作区/会话分组旁的添加会话按钮、任务项右下角的六项下拉菜单、
+  任务窗口的创建图标按钮与上下文用量指示、右侧日志明细的友好展示/原始文本/全屏/新窗口/深度思考。
+- 本窗口没有执行器（ADR-041），创建任务 不能真正运行；六项菜单里的「重新执行」「撤销改动」
+  也依赖执行器与检查点存储（都在 Python 服务里）。同步必须如实处理「做不到的那部分」。
+
+Decision:
+
+1. **会话栏**：标题行右侧两枚图标按钮——排序菜单（sessionSortUpdated/Created，都取最新在前，
+   同源 sessionSortKey）与折叠全部；每个分组头自带折叠 chevron + 「添加会话」按钮。
+   折叠状态是组件记忆（源 collapsedWorkspaces 同形），存 Shell 不落库。
+   添加会话照抄 createNewSession：组内最新会话若 	ask_count==0 直接选中，否则
+   Store::create_session（时间戳默认名，本地时间，同 default_session_name）。
+2. **任务行菜单**：行 meta 行下沿右侧一枚「⋯」按钮（Anchor::TopRight），六项按源顺序：
+   复制提示词（剪贴板 + 列表下方一行「已复制」）、编辑任务（沿用 edit_composer_task）、
+   重新执行（填 composer + 显示 guiNoExecutor，替代源的「截断+重建」）、
+   从此处创建新的分支会话（Store::fork_session_through_task，纯 SQLite 移植 dao/forks.py）、
+   撤销改动（显示 guiTaskRevertUnavailable——检查点存储不在本窗口）、删除（点两次，
+   窗口级确认层）。运行中/等待中的任务：编辑/重跑/分支/撤销四项一律回答
+   guiTaskFrozen（源是禁用这四项；菜单项没有禁用态，用「说明为什么不」替代）。
+   fork 侧的存储层同样拒绝 in-flight 行，双层 fail-closed。
+3. **任务窗口**：「创建任务」改为图标按钮（源 composer 形态），语义不变（ADR-041，
+   显示说明不伪造任务行）；其左侧是上下文用量指示——着色圆点 + 百分比 · 已用/上限，
+   数据来自 Store::session_context_usage（移植 gent/usage.py：最多回扫 5 个任务、
+   取最近 5 条 llm_response 的 usage 块；上限取 composer 所选模型的 max_input_tokens，
+   没有声明窗口时退回循环预算 200000/4，同 _resolve_limit 的 loop 分支）。
+   读数缓存在 Shell、在「换会话/换模型/写后重读」时刷新，不逐帧查库。
+   没有记录用量（空会话、压缩摘要）时指示隐藏而非显示 0%。
+4. **事件明细**：展开的事件卡标题行加三枚视图页签与两枚放大按钮——
+   深度思考（uildReasoningView 找得到才给，否则页签隐藏，同源）、友好展示、原始文本；
+   全屏查看（窗口级覆盖层，ADR-084 形状）与新窗口打开（第二窗口快照，不跟随控制台，
+   同源 URL 页的语义）。
+5. **友好展示移植**：riendlyEvent.js 整机移植为 src/events/：uild_friendly_event
+   （headline/tone/fields/sections，describeData 的行/块/条目三态与 FIELD_ORDER）
+   与 uild_reasoning_view；六份词典原样转 JSON 嵌入（events/dict/*.json），
+   改词条仍是改一个文件；查询失败回退英文（同 dictionaryFor）。
+   渲染保持纯文本：源对散文渲染 Markdown，本窗口渲染器没有，字段与分节一致。
+6. **dao-rs 写路径**：console.rs 新增 create_session / delete_task /
+   ork_session_through_task / session_context_usage，语义逐条对齐 Python 路由
+   （事件显式删除、fork 单事务、in-flight 拒复制并降级为 stopped、usage 双家字段名）。
+   菜单语义在两层（store + GUI）各有一份拒绝判断。
+
+Consequences:
+
+- cargo build 零警告，cargo test 72 通过（新增 8 条 dao-rs 用例 + 词典完整性测试），
+  cargo clippy 对 src/events/、src/pages/tasks/、src/event_window.rs、
+  dao-rs/src/console.rs 无新警告。源码属性测试的白名单加入 Button::new /
+  PopupMenuItem::new：二者悬停自绘，与 SidebarMenuItem/Checkbox 同类。
+- pages/tasks.rs（731 行）按列拆成 pages/tasks/ 包：mod（布局+会话列）、sessions、
+  task_list、composer、events、event_detail、actions，镜像源文件职责。
+- 菜单构建回调是 Fn：每项载荷走 Rc，每次展开/点击各克隆一次（ui::select 同形）。
+- 三个新语言键进六份语言包：guiTaskFrozen、guiTaskForkDone、guiTaskRevertUnavailable。
+- 未做：撤销改动的真实回滚（要移植检查点存储，属运行时）；重新执行的真实运行（ADR-041）。
+  菜单项如实说明，不伪装成功。

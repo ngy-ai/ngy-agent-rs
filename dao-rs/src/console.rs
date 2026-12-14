@@ -65,6 +65,21 @@ const CHARS_PER_TOKEN: i64 = 4;
 /// fail closed.
 const IN_FLIGHT: [&str; 2] = ["running", "waiting"];
 
+/// One source turn as the fork reads it back: the columns `insert_history`
+/// copies, in query order.
+type ForkRow = (
+    String,
+    String,
+    Option<String>,
+    String,
+    String,
+    String,
+    String,
+    Option<String>,
+    String,
+    Option<String>,
+);
+
 /// The time-based session name the source's `default_session_name` gives when
 /// the caller does not provide one — in **local** time, like Python's
 /// `datetime.now()`.
@@ -342,7 +357,7 @@ impl Store {
 /// task needs its own select).
 fn insert_history(
     tx: &rusqlite::Transaction<'_>,
-    history: &[(String, String, Option<String>, String, String, String, String, Option<String>, String, Option<String>)],
+    history: &[ForkRow],
     session_id: &str,
     copied: &mut usize,
     events_total: &mut usize,

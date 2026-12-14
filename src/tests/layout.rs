@@ -279,10 +279,14 @@ mod click_affordance {
     /// 组件自带悬停态、因此不该走 `ClickTo` 的调用点，靠这条标记认出来。
     /// `SidebarToggleButton` 是 `Button` 的包装，悬停与按下由 `Button` 画（ADR-055 的
     /// 窄窗入口就是这个按钮）——它和侧栏菜单项同属一类，不是漏装。
-    const COMPONENT_OWNED: [&str; 3] = [
+    /// `Button::new`（gpui-component 的按钮）与 `PopupMenuItem::new`（弹出菜单项）
+    /// 同理：悬停、按下、禁用都由组件自己画，任务台的图标按钮和「⋯」菜单依赖它们。
+    const COMPONENT_OWNED: [&str; 5] = [
         "SidebarMenuItem::new",
         "Checkbox::new",
         "SidebarToggleButton::new",
+        "Button::new",
+        "PopupMenuItem::new",
     ];
 
     fn line_of(source: &str, offset: usize) -> usize {

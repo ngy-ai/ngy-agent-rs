@@ -80,6 +80,9 @@ pub(crate) fn clear_task_selection(shell: &mut Shell) {
     shell.events_scroll = ScrollHandle::default();
     shell.open_event = None;
     shell.event_data = None;
+    shell.event_json = None;
+    shell.event_tab = EventTab::default();
+    shell.event_fullscreen = false;
 }
 
 pub(crate) fn session_title(session: &Session, lang: Lang) -> String {

@@ -10,6 +10,31 @@ pub(crate) mod construct;
 
 use crate::*;
 
+/// The session pane's two sort keys, newest first either way (`sessionSort`
+/// / `sessionSortCreated` / `sessionSortUpdated`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum SessionSort {
+    #[default]
+    Updated,
+    Created,
+}
+
+/// Which of the detail panel's three views is showing. 深度思考 is only
+/// offered when the event carries one — opening onto an empty panel is what
+/// the source avoids (`buildReasoningView` returning `None` hides the tab).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum EventTab {
+    Reasoning,
+    Friendly,
+    Raw,
+}
+
+impl Default for EventTab {
+    fn default() -> Self {
+        Self::Friendly
+    }
+}
+
 pub(crate) struct Shell {
     pub(crate) page: Page,
     pub(crate) data: OverviewData,
@@ -240,9 +265,39 @@ pub(crate) struct Shell {
     pub(crate) task_page: usize,
     /// Which event's detail is expanded, and the payload read for it. Read on
     /// click, not on load: a whole task log can be megabytes of `data`, and the
-    /// console shows one event at a time.
+    /// console shows one event at a time. `event_json` is the same payload
+    /// parsed, for the friendly view; a payload that is not JSON stays `None`
+    /// there and shows verbatim in the raw tab.
     pub(crate) open_event: Option<String>,
     pub(crate) event_data: Option<String>,
+    pub(crate) event_json: Option<serde_json::Value>,
+    /// The detail tab in force (`EventDetail.jsx`'s three views): 深度思考 only
+    /// exists when the turn carries one, 友好展示 and 原始文本 always do.
+    pub(crate) event_tab: EventTab,
+    /// 全屏查看 is the overlay form of the same detail (ADR-084's shape):
+    /// `render` hangs the overlay when this is set.
+    pub(crate) event_fullscreen: bool,
+    /// The session pane's sort (`sessionSortKey` in `SessionTabs.jsx`): newest
+    /// first either way, only the field differs. Component memory in the source;
+    /// shell memory here, for the same reason every other view state is.
+    pub(crate) session_sort: SessionSort,
+    /// The workspace groups whose rows are folded behind their header, plus the
+    /// 任务 group's own switch (`collapsedWorkspaces` in the source — memory
+    /// there, memory here).
+    pub(crate) collapsed_workspaces: Vec<String>,
+    pub(crate) collapsed_orphans: bool,
+    /// The one-line outcome under the turn list: a copy, a fork, a refusal —
+    /// the console's answers that are neither an edit nor an error.
+    pub(crate) task_notice: Option<String>,
+    /// The turn whose 删除 was clicked once. Deleting is not undoable and the
+    /// events go with it, so the second click is the confirmation — the same
+    /// window-level modal every other page deletes through.
+    pub(crate) task_delete_pending: Option<(String, String)>,
+    /// The context reading the composer's meter shows, cached rather than
+    /// queried per frame: the read walks five tasks' events, and render runs
+    /// on every notify. `refresh_context_usage` re-reads it at the points
+    /// that can change the answer.
+    pub(crate) context_usage: Option<dao_rs::ContextUsage>,
     /// The composer under the task list: the query being typed, the model, agent
     /// and confirmation mode it would run with, and the turn an edit filled it
     /// from (`Some(task_id)` puts it in "编辑任务" mode). `composer_error` is the
@@ -509,6 +564,14 @@ impl Render for Shell {
         if self.memory_config_open {
             frame = frame.child(self.memories_config_modal(cx));
         }
+        // 任务台的两层：删除确认、事件明细的全屏查看。遮罩都可以点，卡片自己
+        // `occlude`；删除确认在上（全屏开着时先处理确认层）。
+        if self.task_delete_pending.is_some() {
+            frame = frame.child(self.task_delete_modal(cx));
+        }
+        if self.event_fullscreen {
+            frame = frame.child(self.event_fullscreen_modal(cx));
+        }
         frame
     }
 }
@@ -548,10 +611,13 @@ impl Shell {
 
     /// Toggle one event's detail. Opening reads its payload through the store;
     /// closing just forgets both, so the row collapses without a second read.
+    /// The parsed copy feeds the friendly view, and the tab that opens first is
+    /// 深度思考 when the event carries one, else 友好展示 (`EventDetail.jsx`).
     pub(crate) fn toggle_event_detail(&mut self, event_id: String) {
         if self.open_event.as_deref() == Some(event_id.as_str()) {
             self.open_event = None;
             self.event_data = None;
+            self.event_json = None;
             return;
         }
         self.event_data = match &self.store {
@@ -565,7 +631,28 @@ impl Shell {
             },
             None => None,
         };
+        self.event_json = self
+            .event_data
+            .as_deref()
+            .and_then(|data| serde_json::from_str(data).ok());
+        self.event_tab = if self.has_reasoning(&event_id) {
+            EventTab::Reasoning
+        } else {
+            EventTab::Friendly
+        };
         self.open_event = Some(event_id);
+    }
+
+    /// Does this event carry a reasoning trace? The tab is only offered when it
+    /// does — the source hides it rather than opening onto an empty panel.
+    pub(crate) fn has_reasoning(&self, event_id: &str) -> bool {
+        let Some(data) = self.event_json.as_ref() else {
+            return false;
+        };
+        let Some(event) = self.events.iter().find(|event| event.event_id == event_id) else {
+            return false;
+        };
+        crate::events::build_reasoning_view(&event.category, &event.title, data, self.lang).is_some()
     }
 
     /// Fill the composer from a task row (`buildTaskEditDraft` in `taskEditFlow.js`):
