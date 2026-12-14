@@ -6,11 +6,14 @@
 //!
 //! 这一块只画内容：边框、底色与遮罩由 `Shell::model_modal` 的卡片给。
 
+use std::rc::Rc;
+
 use crate::*;
 
 impl Shell {
-    /// 模型的表单。提供商是 chip 行而不是下拉：一行模型必须挂在某个端点上，chip 把
-    /// 「现在挂在哪」与「还能挂哪」画在同一处；三个能力开关同理，它们是布尔而不是枚举。
+    /// 模型的表单。提供商是下拉：提供商一多，chip 行会折成好几行把表单撑高，而
+    /// 「现在挂在哪」收起时本来就该只有一行；三个能力开关仍是 chip，它们是布尔而不是
+    /// 枚举（ADR-063 的同一套判断）。
     ///
     /// 这里只画内容，边框与底色由模态层的卡片给（ADR-079）；名称、提供商、能力、
     /// 两个上限各占一行。
@@ -40,49 +43,51 @@ impl Shell {
         };
 
         // A model has to hang off an endpoint; when there is none the form says so
-        // instead of offering an empty chip row (`modelProviderRequired` in the source).
-        let mut provider_chips = h_flex().flex_wrap().gap_1();
-        if self.data.providers.is_empty() {
-            provider_chips = provider_chips.child(
-                div()
-                    .text_xs()
-                    .text_color(theme.red)
-                    .child(tr(self.lang, "guiModelNoProviders")),
-            );
-        }
-        for provider in &self.data.providers {
-            let selected =
-                self.model_provider_choice.as_deref() == Some(provider.provider_id.as_str());
-            let target = weak.clone();
-            let provider_id = provider.provider_id.clone();
-            provider_chips = provider_chips.child(
-                div()
-                    .id(SharedString::from(format!("model-provider-{provider_id}")))
-                    .px_2()
-                    .py_1()
-                    .rounded_md()
-                    .border_1()
-                    .border_color(if selected {
-                        theme.primary
-                    } else {
-                        theme.border
-                    })
-                    .text_color(if selected {
-                        theme.primary
-                    } else {
-                        theme.muted_foreground
-                    })
-                    .text_xs()
-                    .cursor_pointer()
-                    .child(format!("{} · {}", provider.name, provider.protocol))
-                    .click(theme, move |_, _, app| {
-                        let provider_id = provider_id.clone();
-                        let _ = target.update(app, |this, cx| {
-                            this.model_provider_choice = Some(provider_id);
-                            cx.notify();
-                        });
-                    }),
-            );
+        // instead of offering an empty dropdown (`modelProviderRequired` in the source).
+        let mut provider_field: AnyElement = div()
+            .text_xs()
+            .text_color(theme.red)
+            .child(tr(self.lang, "guiModelNoProviders"))
+            .into_any_element();
+        if !self.data.providers.is_empty() {
+            let options: Vec<SelectOption> = self
+                .data
+                .providers
+                .iter()
+                .map(|provider| {
+                    let selected =
+                        self.model_provider_choice.as_deref() == Some(provider.provider_id.as_str());
+                    let target = weak.clone();
+                    let provider_id = provider.provider_id.clone();
+                    SelectOption {
+                        label: format!("{} · {}", provider.name, provider.protocol),
+                        active: selected,
+                        pick: Rc::new(move |_, _, cx| {
+                            let provider_id = provider_id.clone();
+                            let _ = target.update(cx, |this, cx| {
+                                this.model_provider_choice = Some(provider_id);
+                                cx.notify();
+                            });
+                        }),
+                    }
+                })
+                .collect();
+            // 收起时写当前值；没选过（或选中的端点已被删）就把库里的 id 原样摆出来，
+            // 保存时会撞上和路由同一个 400，好过悄悄改成列表里的第一个。
+            let value = self
+                .model_provider_choice
+                .as_deref()
+                .and_then(|id| {
+                    self.data
+                        .providers
+                        .iter()
+                        .find(|provider| provider.provider_id == id)
+                })
+                .map(|provider| format!("{} · {}", provider.name, provider.protocol))
+                .or_else(|| self.model_provider_choice.clone())
+                .unwrap_or_else(|| tr(self.lang, "guiProviderRequired").to_string());
+            // 向下展开：这一行在模态层中部，菜单从按钮下沿铺开。
+            provider_field = dropdown_button("model-provider", value, options, Anchor::TopLeft);
         }
 
         let mut flag_chips = h_flex().flex_wrap().gap_1();
@@ -134,7 +139,7 @@ impl Shell {
                 v_flex()
                     .gap_1()
                     .child(caption(tr(self.lang, "overviewStatProviders")))
-                    .child(provider_chips),
+                    .child(provider_field),
             )
             .child(
                 v_flex()
