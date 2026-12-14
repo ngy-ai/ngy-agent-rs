@@ -29,6 +29,10 @@ use gpui_kit::{
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+mod i18n;
+
+use i18n::{Lang, tr};
+
 /// 可点元素的三种状态，只在一个地方装配（ADR-050）。
 ///
 /// 2026-12-13 的窗口走查里，卡片、表格行、操作按钮、chip 全都没有悬停反馈：鼠标
@@ -103,11 +107,11 @@ impl ThemeChoice {
     }
 
     /// 侧栏脚下那行字的后半句。
-    fn label(self) -> &'static str {
+    fn label(self, lang: Lang) -> &'static str {
         match self {
-            Self::System => "跟随系统",
-            Self::Light => "浅色",
-            Self::Dark => "深色",
+            Self::System => tr(lang, "guiFollowSystem"),
+            Self::Light => tr(lang, "themeLight"),
+            Self::Dark => tr(lang, "themeDark"),
         }
     }
 
@@ -144,42 +148,87 @@ impl ThemeChoice {
     }
 }
 
-/// 偏好文件长这样：`{"theme":"dark"}`。
+/// 窗口自己的两档偏好：外观与语言（ADR-054 / ADR-061）。
 ///
-/// 一个键也写成对象，因为下一件要记的偏好（窗口尺寸、上次停在那一页）迟早会来，换格式
-/// 就要迁移；而多一层花括号是免费的。
-fn theme_choice_state(choice: ThemeChoice) -> String {
-    format!("{{\"theme\":\"{}\"}}\n", choice.saved())
+/// 合成一个结构而不是两个文件：两件事的读取时机完全相同（首帧之前），写的时候也必须
+/// 一起写——分成两份文件就会出现「换了语言、外观丢了」这种只在磁盘满的时候发作的错。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct UiPrefs {
+    theme: ThemeChoice,
+    lang: Lang,
 }
 
-/// 读回偏好。文件不是 JSON、没有 `theme`、值不认识、读不了，全都落到「跟随系统」：
-/// 这是启动路径上第一件要做完的事，也是最不重要的一件，不该拦住窗口。
-fn theme_choice_from_state(text: &str) -> ThemeChoice {
+impl UiPrefs {
+    /// 第一次启动（没有文件）时的默认：跟随系统外观、系统语言。
+    fn fallback() -> Self {
+        Self {
+            theme: ThemeChoice::System,
+            lang: i18n::from_os(),
+        }
+    }
+
+    fn load() -> Self {
+        let mut prefs = match ui_state_path() {
+            Some(path) => read_ui_prefs(&path),
+            None => Self::fallback(),
+        };
+        // `NGY_LANG` 盖过盘上的选择（与 `NGY_DB` / `NGY_UI` 同一个规矩）：它说的是
+        // 「这一次跑成哪种语言」，文件说的是「以后默认哪种」。截图和走查靠这条钉住一档。
+        if let Some(lang) = i18n::forced() {
+            prefs.lang = lang;
+        }
+        prefs
+    }
+}
+
+/// 偏好文件长这样：`{"theme":"dark","lang":"zh-TW"}`。
+///
+/// 一个键也写成对象，因为下一件要记的偏好（窗口尺寸、上次停在那一页）迟早会来，换格式
+/// 就要迁移；而多一层花括号是免费的。旧的只有 `theme` 的那份照样读得动：缺 `lang` 就
+/// 落到系统语言。
+fn ui_prefs_state(prefs: UiPrefs) -> String {
+    format!(
+        "{{\"theme\":\"{}\",\"lang\":\"{}\"}}\n",
+        prefs.theme.saved(),
+        prefs.lang.code()
+    )
+}
+
+/// 读回偏好。字段坏掉只影响它自己：`theme` 认不出就跟随系统，`lang` 认不出就系统语言，
+/// 整份不是 JSON 就都回默认——这是启动路径上最不重要的一件事，不该拦住窗口。
+fn ui_prefs_from_state(text: &str) -> UiPrefs {
     let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
-        return ThemeChoice::System;
+        return UiPrefs::fallback();
     };
-    value
-        .get("theme")
-        .and_then(serde_json::Value::as_str)
-        .map(ThemeChoice::from_saved)
-        .unwrap_or(ThemeChoice::System)
+    let field = |name: &str| value.get(name).and_then(serde_json::Value::as_str);
+    UiPrefs {
+        theme: field("theme")
+            .map(ThemeChoice::from_saved)
+            .unwrap_or(ThemeChoice::System),
+        lang: field("lang").map(Lang::from_saved).unwrap_or_else(i18n::from_os),
+    }
 }
 
 /// The source app's sidebar, verbatim: four groups, fourteen entries
 /// (`web-admin/src/components/shell/navigation.js`). Coding mode is absent on
 /// purpose — the web admin opens it from a workspace's menu, not from a menu
 /// entry, so it gets an entry once the workspaces page exists to open it from.
+/// 侧栏四组。第一项是**语言包键**（`navGroupWorkspace` 等）而不是组名：分组标题也要
+/// 跟着语言换，而 `SidebarGroup` 只在建的时候收一次字符串（ADR-061）。
 const NAV_GROUPS: [(&str, &[Page]); 4] = [
     (
-        "工作台",
+        "navGroupWorkspace",
         &[Page::Overview, Page::Tasks, Page::Schedules, Page::Workspaces],
     ),
     (
-        "构建",
+        "navGroupBuild",
         &[Page::Agents, Page::Tools, Page::Skills, Page::Memories, Page::Mcp],
     ),
-    ("模型服务", &[Page::Models, Page::Providers]),
-    ("系统", &[Page::Config, Page::Permissions, Page::Denylist]),
+    ("navGroupModels", &[Page::Models, Page::Providers]),
+    (
+        "navGroupSystem",
+        &[Page::Config, Page::Permissions, Page::Denylist],
+    ),
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -203,22 +252,28 @@ enum Page {
 impl Page {
     /// The strings are the `zh-CN.json` values the source app shows, so the same
     /// entry reads the same in both.
-    fn label(self) -> &'static str {
+    /// 菜单与页面标题用的是同一个键：侧栏点「概览」进去，标题就是「概览」，两处必须
+    /// 一起换（`menuOverview` 在六份语言包里都有）。
+    fn label(self, lang: Lang) -> &'static str {
+        tr(lang, self.label_key())
+    }
+
+    fn label_key(self) -> &'static str {
         match self {
-            Page::Overview => "概览",
-            Page::Tasks => "任务台",
-            Page::Schedules => "定时任务",
-            Page::Workspaces => "工作区",
-            Page::Agents => "智能体",
-            Page::Tools => "工具",
-            Page::Skills => "技能",
-            Page::Memories => "记忆",
-            Page::Mcp => "MCP 服务",
-            Page::Models => "模型",
-            Page::Providers => "提供商",
-            Page::Config => "全局配置",
-            Page::Permissions => "白名单",
-            Page::Denylist => "黑名单",
+            Page::Overview => "menuOverview",
+            Page::Tasks => "menuTasks",
+            Page::Schedules => "menuSchedules",
+            Page::Workspaces => "menuWorkspaces",
+            Page::Agents => "menuAgents",
+            Page::Tools => "menuTools",
+            Page::Skills => "menuSkills",
+            Page::Memories => "menuMemories",
+            Page::Mcp => "menuMcp",
+            Page::Models => "menuModels",
+            Page::Providers => "menuProviders",
+            Page::Config => "menuConfig",
+            Page::Permissions => "menuPermissionRules",
+            Page::Denylist => "menuDenyList",
         }
     }
 
@@ -241,22 +296,29 @@ impl Page {
         }
     }
 
-    fn summary(self) -> &'static str {
+    /// 标题下面那一行。原 Web 端这些句子散在各页的 `*ManagerHint` 里，措辞比这里长；
+    /// 窗口这几句是重写时收短过的，所以它们进的是语言包的 `guiSummary*` 那批键
+    /// （ADR-061），不是去复用 `*ManagerHint`——复用会让中文界面也换一遍句子。
+    fn summary(self, lang: Lang) -> &'static str {
+        tr(lang, self.summary_key())
+    }
+
+    fn summary_key(self) -> &'static str {
         match self {
-            Page::Overview => "会话、用量与最近的运行状态",
-            Page::Tasks => "会话里的每一轮对话与它的执行日志",
-            Page::Schedules => "定时任务的排期与执行历史",
-            Page::Workspaces => "每个工作区及其会话、代码模式入口",
-            Page::Agents => "可用的智能体及其技能、MCP 绑定",
-            Page::Tools => "内置工具目录，以及联网搜索 / 网页抓取的后端设置",
-            Page::Skills => "已安装技能及其说明",
-            Page::Memories => "智能体从既往对话里保留下来的记忆",
-            Page::Mcp => "外部 MCP 服务与连接状态",
-            Page::Models => "可用模型及其提供商、上下文长度",
-            Page::Providers => "模型服务提供商与协议",
-            Page::Config => "全局配置项",
-            Page::Permissions => "需要确认的操作规则",
-            Page::Denylist => "一律拒绝的操作规则",
+            Page::Overview => "guiSummaryOverview",
+            Page::Tasks => "guiSummaryTasks",
+            Page::Schedules => "guiSummarySchedules",
+            Page::Workspaces => "guiSummaryWorkspaces",
+            Page::Agents => "guiSummaryAgents",
+            Page::Tools => "guiSummaryTools",
+            Page::Skills => "guiSummarySkills",
+            Page::Memories => "guiSummaryMemories",
+            Page::Mcp => "guiSummaryMcp",
+            Page::Models => "guiSummaryModels",
+            Page::Providers => "guiSummaryProviders",
+            Page::Config => "guiSummaryConfig",
+            Page::Permissions => "guiSummaryPermissions",
+            Page::Denylist => "guiSummaryDenylist",
         }
     }
 }
@@ -734,28 +796,21 @@ fn ui_state_path() -> Option<PathBuf> {
     Some(base.join("ngy-rust-agent").join(UI_STATE_FILE))
 }
 
-fn load_theme_choice() -> ThemeChoice {
-    match ui_state_path() {
-        Some(path) => read_theme_choice(&path),
-        None => ThemeChoice::System,
-    }
-}
-
-fn read_theme_choice(path: &Path) -> ThemeChoice {
+fn read_ui_prefs(path: &Path) -> UiPrefs {
     match std::fs::read_to_string(path) {
-        Ok(text) => theme_choice_from_state(&text),
-        Err(_) => ThemeChoice::System,
+        Ok(text) => ui_prefs_from_state(&text),
+        Err(_) => UiPrefs::fallback(),
     }
 }
 
 /// 存偏好，尽力而为：写不进去（只读的 `%APPDATA%`、路径被占）时窗口照常工作，只是下次
-/// 启动回到「跟随系统」。不弹错误——失败的是「记住」，不是用户刚要求的那件事。
-fn save_theme_choice(choice: ThemeChoice) {
+/// 启动回到默认。不弹错误——失败的是「记住」，不是用户刚要求的那件事。
+fn save_ui_prefs(prefs: UiPrefs) {
     let Some(path) = ui_state_path() else { return };
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    let _ = std::fs::write(&path, theme_choice_state(choice));
+    let _ = std::fs::write(&path, ui_prefs_state(prefs));
 }
 
 /// The four fields the new-schedule form collects.
@@ -1797,6 +1852,9 @@ struct Shell {
     /// 不再跟随。默认 `System`，因为浅色只是 `gpui_component::init` 的默认，不是这个
     /// 应用对一套深色桌面的回答。
     theme_choice: ThemeChoice,
+    /// 界面语言（ADR-061）。六档之一，侧栏脚下点一下就换；首帧就按它建，不留一帧
+    /// 中文再翻成英文的闪动。
+    lang: Lang,
     /// 系统外观的订阅。只有「跟随系统」用得上，但不能不收：丢掉它，窗口这一辈子停在
     /// 启动时那一套，而那条路径没有编译错误也没有测试会红。
     _appearance_subscription: Subscription,
@@ -2002,7 +2060,8 @@ impl Shell {
             agent_workspace_search_inputs(window, cx);
         let (tool_search, tool_search_sub) = tool_search_input(window, cx);
         let policy_root = path.parent().map(Path::to_path_buf).unwrap_or_default();
-        let theme_choice = load_theme_choice();
+        let prefs = UiPrefs::load();
+        let theme_choice = prefs.theme;
         let appearance_subscription = follow_appearance(theme_choice, window, cx);
         let narrow = is_narrow(f32::from(window.viewport_size().width));
         let bounds_subscription = follow_window_width(window, cx);
@@ -2147,6 +2206,7 @@ impl Shell {
             config_agents_md_enabled,
             config_write_error: None,
             theme_choice,
+            lang: prefs.lang,
             _appearance_subscription: appearance_subscription,
             narrow,
             sidebar_open: false,
@@ -2233,7 +2293,8 @@ impl Shell {
         let (tool_search, tool_search_sub) = tool_search_input(window, cx);
         let memory_enabled = true;
         let memory_auto_extract = true;
-        let theme_choice = load_theme_choice();
+        let prefs = UiPrefs::load();
+        let theme_choice = prefs.theme;
         let appearance_subscription = follow_appearance(theme_choice, window, cx);
         let narrow = is_narrow(f32::from(window.viewport_size().width));
         let bounds_subscription = follow_window_width(window, cx);
@@ -2380,6 +2441,7 @@ impl Shell {
             config_agents_md_enabled: ConfigView::default().agents_md.enabled,
             config_write_error: None,
             theme_choice,
+            lang: prefs.lang,
             _appearance_subscription: appearance_subscription,
             narrow,
             sidebar_open: false,
@@ -2485,12 +2547,13 @@ impl Shell {
         // owns the items, which is why the groups are the sidebar's children
         // rather than a flat menu with heading rows wedged in.
         let mut groups = Vec::new();
+        let lang = self.lang;
         for (group, pages) in NAV_GROUPS {
-            let mut items = SidebarGroup::new(group);
+            let mut items = SidebarGroup::new(tr(lang, group));
             for &page in pages {
                 let target = weak.clone();
                 items = items.child(
-                    SidebarMenuItem::new(page.label())
+                    SidebarMenuItem::new(page.label(lang))
                         .id(page.id())
                         .active(page == current)
                         // 侧栏菜单项自带悬停态（`sidebar/menu.rs` 用
@@ -2526,7 +2589,7 @@ impl Shell {
                 div()
                     .text_xs()
                     .text_color(theme.muted_foreground)
-                    .child("本地运行"),
+                    .child(tr(lang, "guiLocalRun")),
             );
 
         // 外观是这扇窗里唯一一个「设置」级的选择，所以放在导航脚下，而不是另开一页：
@@ -2534,6 +2597,7 @@ impl Shell {
         // （跟随系统 → 浅色 → 深色），标签写**当前值**——「跟随系统」不是藏起来的
         // 默认，是循环里的一档，所以不用再解释「怎么回到自动」。
         let choice = self.theme_choice;
+        let theme_weak = weak.clone();
         let theme_toggle = div()
             .id("theme-toggle")
             .w_full()
@@ -2542,16 +2606,76 @@ impl Shell {
             .rounded(theme.radius)
             .text_xs()
             .text_color(theme.muted_foreground)
-            .child(format!("外观 · {}", choice.label()))
+            .child(format!(
+                "{} · {}",
+                tr(lang, "guiAppearance"),
+                choice.label(lang)
+            ))
             .click(theme, move |_, window, cx| {
-                let target = weak.clone();
+                let target = theme_weak.clone();
                 let _ = target.update(cx, |this, cx| {
                     this.theme_choice = this.theme_choice.next();
                     apply_appearance(this.theme_choice, window, cx);
-                    save_theme_choice(this.theme_choice);
+                    save_ui_prefs(UiPrefs {
+                        theme: this.theme_choice,
+                        lang: this.lang,
+                    });
                     cx.notify();
                 });
             });
+
+        // 语言：六档摊成两行 chip，不做下拉。这扇窗里已经有一个同样的先例（工具页的
+        // 「描述：中文 / English」），而下拉要弹出层、要焦点、要「点外面关掉」——为一个
+        // 六选一的东西把这些引进来不值。每枚写的是**那门语言自己的名字**，一个只读得懂
+        // 俄语的人不用先认得「Russian」才知道点哪个（ADR-061）。
+        let mut languages = h_flex().flex_wrap().gap_1().px_2().child(
+            div()
+                .w_full()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(tr(lang, "languageLabel")),
+        );
+        for option in i18n::LOCALES {
+            let active = option == lang;
+            let target = weak.clone();
+            languages = languages.child(
+                div()
+                    .id(SharedString::from(format!("lang-chip-{}", option.code())))
+                    .px_2()
+                    .py(px(2.))
+                    .rounded(theme.radius)
+                    .border_1()
+                    .border_color(if active { theme.primary } else { theme.border })
+                    .text_xs()
+                    .text_color(if active {
+                        theme.primary
+                    } else {
+                        theme.muted_foreground
+                    })
+                    .cursor_pointer()
+                    .child(option.native())
+                    .click(theme, move |_, _, cx| {
+                        let _ = target.update(cx, |this, cx| {
+                            if this.lang == option {
+                                return;
+                            }
+                            this.lang = option;
+                            save_ui_prefs(UiPrefs {
+                                theme: this.theme_choice,
+                                lang: this.lang,
+                            });
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+
+        let footer = v_flex()
+            .w_full()
+            .gap_1()
+            .pb_2()
+            .child(theme_toggle)
+            .child(languages);
 
         let mut sidebar = Sidebar::new("shell-nav")
             .collapsible(if self.narrow {
@@ -2564,7 +2688,7 @@ impl Shell {
         for group in groups {
             sidebar = sidebar.child(group);
         }
-        sidebar.footer(theme_toggle)
+        sidebar.footer(footer)
     }
 
     /// 页面标题那一行。窄窗里侧栏是收起的，必须留一个看得见的入口把它拉回来，
@@ -2577,7 +2701,7 @@ impl Shell {
             row = row.child(
                 SidebarToggleButton::new()
                     .collapsed(!self.sidebar_open)
-                    .accessibility_label("侧栏")
+                    .accessibility_label(tr(self.lang, "guiSidebar"))
                     .on_click(move |_, _, app| {
                         let _ = weak.update(app, |this, cx| {
                             this.sidebar_open = !this.sidebar_open;
@@ -2586,7 +2710,7 @@ impl Shell {
                     }),
             );
         }
-        row.child(div().text_2xl().child(self.page.label()))
+        row.child(div().text_2xl().child(self.page.label(self.lang)))
             .into_any_element()
     }
 
@@ -2620,7 +2744,7 @@ impl Shell {
                 div()
                     .text_sm()
                     .text_color(theme.muted_foreground)
-                    .child(self.page.summary()),
+                    .child(self.page.summary(self.lang)),
             );
         if let Some(error) = &self.error {
             page = page.child(
@@ -2653,6 +2777,9 @@ impl Shell {
         // 横向滚动在这里没有可见的滚动条：gpui 只为它预留布局宽度，不画它；会画的是
         // gpui-component 的 `overflow_x_scrollbar`，但它把内容改成 `w_auto`，1280 下
         // 卡片就拉成一排不再换行（ADR-059 有实拍）。所以下限仍钉在 1009。
+        //
+        // 纵向同理：`overflow_y_scroll` 只裁不画，内容比窗口高时界面上没有「下面还有」
+        // 的线索。
         v_flex()
             .id("page-scroll")
             .flex_1()
@@ -13671,21 +13798,24 @@ fn main() {
 mod ui_state {
     use super::*;
 
-    /// 三个选择都要原样回来。少一个就是「这次选了深色，明早启动是浅色」——这种错不编译
-    /// 红、不测试红，只有第二天早上看得见。
+    /// 三档外观 × 六种语言，都要原样回来。少一个就是「这次选了深色和俄语，明早启动是
+    /// 浅色和中文」——这种错不编译红、不测试红，只有第二天早上看得见。
     #[test]
-    fn every_choice_survives_the_file() {
-        for choice in [ThemeChoice::System, ThemeChoice::Light, ThemeChoice::Dark] {
-            let text = theme_choice_state(choice);
-            assert_eq!(
-                theme_choice_from_state(&text),
-                choice,
-                "写出去的是 {text:?}，读回来变了"
-            );
+    fn every_preference_survives_the_file() {
+        for theme in [ThemeChoice::System, ThemeChoice::Light, ThemeChoice::Dark] {
+            for lang in i18n::LOCALES {
+                let prefs = UiPrefs { theme, lang };
+                let text = ui_prefs_state(prefs);
+                assert_eq!(
+                    ui_prefs_from_state(&text),
+                    prefs,
+                    "写出去的是 {text:?}，读回来变了"
+                );
+            }
         }
     }
 
-    /// 别的版本写的、手改的、根本不是 JSON 的，都落到「跟随系统」而不是随便挑一档：
+    /// 别的版本写的、手改的、根本不是 JSON 的：外观落到「跟随系统」，语言落到系统语言。
     /// 猜一个比说不出来更糟——用户会以为程序记住了别的什么。
     #[test]
     fn a_value_this_build_does_not_know_falls_back() {
@@ -13700,11 +13830,27 @@ mod ui_state {
             "not json",
         ] {
             assert_eq!(
-                theme_choice_from_state(text),
+                ui_prefs_from_state(text).theme,
                 ThemeChoice::System,
                 "{text:?} 不该被认成某一档"
             );
         }
+        // 语言那一半：认不出的值跟着系统走，而不是被认成英文或中文。
+        for text in [r#"{"lang":"ja"}"#, r#"{"lang":"ko-KR"}"#, r#"{"lang":null}"#] {
+            assert_eq!(
+                ui_prefs_from_state(text).lang,
+                i18n::from_os(),
+                "{text:?} 不该被认成某一档"
+            );
+        }
+        // 旧文件只有 theme：语言取系统，theme 照读。
+        assert_eq!(
+            ui_prefs_from_state(r#"{"theme":"dark"}"#),
+            UiPrefs {
+                theme: ThemeChoice::Dark,
+                lang: i18n::from_os(),
+            }
+        );
     }
 
     /// 真的过一遍磁盘，包括「目录还不存在」这个第一次启动才有的情形。这条测的是
@@ -13714,15 +13860,109 @@ mod ui_state {
         let dir = std::env::temp_dir().join(format!("ngy-ui-state-{}", std::process::id()));
         let path = dir.join("nested").join(UI_STATE_FILE);
         let _ = std::fs::remove_dir_all(&dir);
-        assert_eq!(
-            read_theme_choice(&path),
-            ThemeChoice::System,
-            "第一次启动没有文件，就该是跟随系统"
-        );
+        let first = read_ui_prefs(&path);
+        assert_eq!(first.theme, ThemeChoice::System, "第一次启动没有文件，就该是跟随系统");
+        assert_eq!(first.lang, i18n::from_os(), "第一次启动的语言就是系统语言");
+
+        let prefs = UiPrefs {
+            theme: ThemeChoice::Dark,
+            lang: Lang::Ru,
+        };
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(&path, theme_choice_state(ThemeChoice::Dark)).unwrap();
-        assert_eq!(read_theme_choice(&path), ThemeChoice::Dark);
+        std::fs::write(&path, ui_prefs_state(prefs)).unwrap();
+        assert_eq!(read_ui_prefs(&path), prefs);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod localized_shell {
+    use super::*;
+
+    /// 十四页的标题与副标题，在六种语言里都得有、都得不一样。
+    ///
+    /// 这条钉的是「加了新页面、只写了一处中文」那种半成品：`label`/`summary` 拿的是
+    /// 语言包的键，键缺席时 `tr` 会把键名原样画到标题上——编译过、测试过、屏幕上却是
+    /// `guiSummaryFoo`。
+    #[test]
+    fn every_page_speaks_every_language() {
+        const PAGES: [Page; 14] = [
+            Page::Overview,
+            Page::Tasks,
+            Page::Schedules,
+            Page::Workspaces,
+            Page::Agents,
+            Page::Tools,
+            Page::Skills,
+            Page::Memories,
+            Page::Mcp,
+            Page::Models,
+            Page::Providers,
+            Page::Config,
+            Page::Permissions,
+            Page::Denylist,
+        ];
+        for page in PAGES {
+            for key in [page.label_key(), page.summary_key()] {
+                for lang in i18n::LOCALES {
+                    assert!(
+                        i18n::has_key(lang, key),
+                        "{} 的 {key} 没有译文",
+                        lang.code()
+                    );
+                }
+            }
+            // 副标题是整句话，六档不能有一半是同一句：那说明有语言直接抄了英文。
+            // 标题不这么查——`menuMcp` 在五份包里都是「MCP」，那是源项目的写法。
+            let summaries: std::collections::HashSet<&str> = i18n::LOCALES
+                .iter()
+                .map(|lang| page.summary(*lang))
+                .collect();
+            assert!(
+                summaries.len() >= 4,
+                "{} 的副标题只有 {} 种写法",
+                page.summary_key(),
+                summaries.len()
+            );
+        }
+    }
+
+    /// 壳层里每一个写死的键都得在英文包里存在。
+    ///
+    /// `tr` 查不到时退回键名（那是给人看的缺翻译信号），而壳层的键是字面量——拼错一个，
+    /// 那一行就变成 `guiSummaryOverveiw`。这类错编译得过、界面照画，只有人肉扫页面才
+    /// 发现得了，所以在这里扫源码。
+    #[test]
+    fn every_key_the_shell_asks_for_exists() {
+        let source = include_str!("main.rs");
+        let patterns = [
+            "tr(lang, \"",
+            "tr(self.lang, \"",
+            "tr(Lang::ZhCn, \"",
+        ];
+        let mut keys = Vec::new();
+        for pattern in patterns {
+            let mut rest = source;
+            while let Some(at) = rest.find(pattern) {
+                let after = &rest[at + pattern.len()..];
+                let end = after
+                    .find('"')
+                    .expect("tr 的第二个实参应该是字符串字面量");
+                keys.push(&after[..end]);
+                rest = &after[end..];
+            }
+        }
+        assert!(keys.len() >= 6, "只扫到 {} 个键，模式写错了", keys.len());
+        for key in keys {
+            assert!(
+                i18n::has_key(Lang::En, key),
+                "{key} 不在英文包里——壳层那一行会显示成键名"
+            );
+        }
+        // 侧栏分组标题走的是 `NAV_GROUPS` 里的键（不是字面量，上面那条扫不到）。
+        for (group, _) in NAV_GROUPS {
+            assert!(i18n::has_key(Lang::En, group), "{group} 不在英文包里");
+        }
     }
 }
 
@@ -13779,7 +14019,15 @@ mod theme_choice {
         );
         assert_eq!(choice.next(), ThemeChoice::System, "循环必须回得来");
 
-        let labels: Vec<&str> = seen.iter().map(|choice| choice.label()).collect();
+        let labels: Vec<&str> = seen.iter().map(|choice| choice.label(Lang::ZhCn)).collect();
+        assert_eq!(
+            labels,
+            [
+                tr(Lang::ZhCn, "guiFollowSystem"),
+                tr(Lang::ZhCn, "themeLight"),
+                tr(Lang::ZhCn, "themeDark")
+            ]
+        );
         assert_eq!(labels, ["跟随系统", "浅色", "深色"]);
     }
 }
