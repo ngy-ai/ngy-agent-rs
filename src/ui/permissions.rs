@@ -307,59 +307,12 @@ pub(crate) fn permission_tool_chip(
         .into_any_element()
 }
 
-/// One button of the pager: disabled at the ends rather than hidden, so the row does
-/// not change width between the first page and the second.
-pub(crate) fn permission_pager_button(
-    theme: &Theme,
-    weak: WeakEntity<Shell>,
-    id: &'static str,
-    label: &'static str,
-    enabled: bool,
-    delta: isize,
-    total_pages: usize,
-) -> AnyElement {
-    let color = if enabled {
-        theme.foreground
-    } else {
-        theme.muted_foreground
-    };
-    let mut button = div()
-        .id(id)
-        .px_3()
-        .py_1()
-        .rounded_md()
-        .border_1()
-        .border_color(theme.border)
-        .text_xs()
-        .text_color(color);
-    // Only an enabled page is a target: the disabled one keeps the shape and drops
-    // the hand, the way the source's `disabled` attribute does.
-    if enabled {
-        button = button.cursor_pointer();
-    }
-    button
-        .child(label)
-        .click(theme, move |_, _, app| {
-            if !enabled {
-                return;
-            }
-            let _ = weak.update(app, |this, cx| {
-                this.permission_page = this
-                    .permission_page
-                    .saturating_add_signed(delta)
-                    .clamp(1, total_pages);
-                cx.notify();
-            });
-        })
-        .into_any_element()
-}
-
 /// `permissionRulesPrev` / `permissionRulesPage` / `permissionRulesNext`, and the row
 /// only exists when there is somewhere to go.
 ///
 /// "页码 1 / 2" is the source's own wording — `permissionRulesPage` is the word `页码`,
 /// printed before the numbers — and the label is copied rather than improved, the same
-/// way `匹配 m/n` is.
+/// way `匹配 m/n` is. 按钮本身在 `ui/pager.rs`：提供商页也翻页，两页共用同一段。
 pub(crate) fn permission_pager(
     theme: &Theme,
     weak: WeakEntity<Shell>,
@@ -367,36 +320,13 @@ pub(crate) fn permission_pager(
     total_pages: usize,
     lang: Lang,
 ) -> AnyElement {
-    h_flex()
-        .items_center()
-        .gap_3()
-        .child(permission_pager_button(
-            theme,
-            weak.clone(),
-            "permission-prev",
-            tr(lang, "permissionRulesPrev"),
-            page > 1,
-            -1,
-            total_pages,
-        ))
-        .child(
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(trf(
-                    lang,
-                    "guiPageOf",
-                    &[&page.to_string(), &total_pages.to_string()],
-                )),
-        )
-        .child(permission_pager_button(
-            theme,
-            weak,
-            "permission-next",
-            tr(lang, "permissionRulesNext"),
-            page < total_pages,
-            1,
-            total_pages,
-        ))
-        .into_any_element()
+    pager(
+        theme,
+        weak,
+        "permission",
+        page,
+        total_pages,
+        lang,
+        |shell, page| shell.permission_page = page,
+    )
 }

@@ -90,6 +90,11 @@ pub(crate) const PROVIDER_RPM_WIDTH: f32 = 80.;
 pub(crate) const PROVIDER_MODELS_WIDTH: f32 = 70.;
 pub(crate) const PROVIDER_ACTIONS_WIDTH: f32 = 160.;
 
+/// 提供商表单模态层的宽度（ADR-068）。640 是「Base URL 与 API Key 能一眼读完
+/// 一行」与「最小窗口 1009 两侧还留得下边距」之间的数，与表格的 977 预算无关：
+/// 模态层不占列。
+pub(crate) const PROVIDER_MODAL_WIDTH: f32 = 640.;
+
 /// 模型表：名称 + 弹性提供商列 + 三个是/否徽标 + `in/out` 上下文列。
 ///
 /// 是/否两列的宽度按**表头**定，不是按「да / нет」定：俄语的 Инструменты /

@@ -18,7 +18,7 @@ pub(crate) use gpui_kit::component::Icon;
 pub(crate) use gpui_kit::component::input::{
     Input, InputEvent, InputState, Textarea, TextareaState,
 };
-pub(crate) use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+pub(crate) use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 pub(crate) use gpui_kit::component::scroll::{Scrollbar, ScrollbarMode};
 pub(crate) use gpui_kit::component::sidebar::{
     Sidebar, SidebarCollapsible, SidebarGroup, SidebarMenuItem, SidebarToggleButton,

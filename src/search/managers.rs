@@ -62,16 +62,6 @@ impl ProviderScope {
         )
     }
 
-    pub(crate) fn id(self) -> &'static str {
-        match self {
-            ProviderScope::All => "all",
-            ProviderScope::Name => "name",
-            ProviderScope::Protocol => "protocol",
-            ProviderScope::Url => "url",
-            ProviderScope::Rpm => "rpm",
-        }
-    }
-
     pub(crate) fn field_names(self) -> &'static [&'static str] {
         match self {
             ProviderScope::All => &["name", "protocol", "base_url", "rpm"],

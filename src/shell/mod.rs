@@ -78,6 +78,9 @@ pub(crate) struct Shell {
     /// 提供商页：一张表单两种模式（新建 / 编辑同一行），`provider_editing` 决定走哪个
     /// 方法。`provider_protocol` 是 chip 行的当前值，`provider_key_length` 只在编辑时
     /// 有值——密钥本身不读出来，表单只报「已配置（N 字符）」。
+    ///
+    /// 表单是**窗口级模态层**（ADR-068）：`render` 按这个标志决定要不要挂
+    /// `provider_modal`，所以它同时是「表单开着」与「遮罩画着」两件事。
     pub(crate) provider_form_open: bool,
     pub(crate) provider_editing: Option<String>,
     pub(crate) provider_protocol: String,

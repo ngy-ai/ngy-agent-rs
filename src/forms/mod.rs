@@ -8,6 +8,7 @@
 pub(crate) mod agent;
 pub(crate) mod deny;
 pub(crate) mod memory;
+pub(crate) mod providers;
 pub(crate) mod schedule;
 
 // The blacklist's pickers are read by its own form and by the tests that compare
@@ -183,7 +184,12 @@ pub(crate) fn manager_search_inputs(
         InputState::new(window, cx).placeholder(tr(lang, "mcpSearchPlaceholder"))
     });
     let subscriptions = [
-        cx.subscribe(&provider, |_, _, _: &InputEvent, cx| cx.notify()),
+        // 打字是另一个问题，所以回到第一页（ADR-068）：第 3 页在只有两行的新列表里
+        // 没有意义，`provider_view` 也会把它夹回去，但状态本身该跟着问题一起重置。
+        cx.subscribe(&provider, |this, _, _: &InputEvent, cx| {
+            this.provider_page = 1;
+            cx.notify();
+        }),
         cx.subscribe(&model, |_, _, _: &InputEvent, cx| cx.notify()),
         cx.subscribe(&mcp, |_, _, _: &InputEvent, cx| cx.notify()),
     ];

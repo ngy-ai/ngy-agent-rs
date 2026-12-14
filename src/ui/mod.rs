@@ -6,12 +6,14 @@
 //! visible rather than to file the code by theme.
 
 pub(crate) mod cards;
+pub(crate) mod pager;
 pub(crate) mod permissions;
 pub(crate) mod select;
 pub(crate) mod tables;
 pub(crate) mod tools;
 
 pub(crate) use cards::*;
+pub(crate) use pager::*;
 pub(crate) use permissions::*;
 pub(crate) use select::*;
 pub(crate) use tables::*;

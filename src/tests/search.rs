@@ -480,6 +480,60 @@ mod manager_search {
         ));
     }
 
+    /// 提供商表的分页也是 GUI 补的一层（ADR-068）：源面板一次全画，窗口十行一页。
+    ///
+    /// 四件事各有理由：一页十行；页码夹在两端（删掉最后一行时停在空中那页会比
+    /// 空表更难解释）；空列表仍是**一页**（否则页码写成「1 / 0」）；命中数与页数
+    /// 和切出来的行来自同一趟过滤。
+    #[test]
+    fn the_provider_list_pages_ten_rows_at_a_time() {
+        assert_eq!(PROVIDER_PAGE_SIZE, 10);
+        let providers: Vec<Provider> = (0..23)
+            .map(|index| Provider {
+                provider_id: format!("p{index}"),
+                name: format!("provider-{index:02}"),
+                protocol: "openai".into(),
+                base_url: "https://example.com/v1".into(),
+                rpm_limit: 0,
+                model_count: 1,
+                created_at: String::new(),
+                updated_at: String::new(),
+            })
+            .collect();
+        let ids = |rows: Vec<&Provider>| -> Vec<String> {
+            rows.iter().map(|row| row.provider_id.clone()).collect()
+        };
+
+        let first = provider_view(&providers, "", ProviderScope::All, Lang::En, 1);
+        assert_eq!(first.matched, 23);
+        assert_eq!(first.total, 23);
+        assert_eq!(first.total_pages, 3);
+        assert_eq!(ids(first.rows), (0..10).map(|i| format!("p{i}")).collect::<Vec<_>>());
+
+        let third = provider_view(&providers, "", ProviderScope::All, Lang::En, 3);
+        assert_eq!(third.page, 3);
+        assert_eq!(ids(third.rows), vec!["p20", "p21", "p22"]);
+
+        // 越界（删掉最后几行、或者刷新后列表变短）夹回最后一页，与白名单同一条规矩。
+        let beyond = provider_view(&providers, "", ProviderScope::All, Lang::En, 9);
+        assert_eq!(beyond.page, 3);
+        assert_eq!(beyond.rows.len(), 3);
+
+        // 空列表仍是一页：`0 / 0` 不是页码。
+        let empty = provider_view(&[], "", ProviderScope::All, Lang::En, 4);
+        assert_eq!(empty.matched, 0);
+        assert_eq!(empty.total_pages, 1);
+        assert_eq!(empty.page, 1);
+        assert!(empty.rows.is_empty());
+
+        // 范围与关键词在同一趟里收窄：`provider-2*` 只剩 3 行（20 / 21 / 22，
+        // `provider-02` 里没有 `provider-2` 这一段），页码从 3 夹回 1。
+        let narrowed = provider_view(&providers, "provider-2", ProviderScope::Name, Lang::En, 3);
+        assert_eq!(narrowed.matched, 3);
+        assert_eq!(narrowed.total_pages, 1);
+        assert_eq!(narrowed.page, 1);
+    }
+
     /// An empty or blank needle matches every row, on all three pages — which is what
     /// makes clearing the box the same thing as not searching.
     #[test]

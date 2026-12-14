@@ -4,6 +4,12 @@
 //! The same `null` in a patch means five different things here (name, key,
 //! protocol, base URL, rpm), so the form sends `Unset` for anything untouched
 //! and an empty string for "clear the key" (ADR-037).
+//!
+//! 2026-12-14 按用户要求改了三处（ADR-068）：搜索范围从五枚 chip 收成一枚下拉，
+//! 表格分页（十行一页），表单从页内一块改成窗口级模态层——表单与表格抢的是同一
+//! 条水平空间，而填表时看表格没有用。
+
+use std::rc::Rc;
 
 use crate::*;
 
@@ -68,19 +74,22 @@ impl Shell {
         let mut rows = v_flex();
         // The box filters the list already in hand, so the count and the rows come from
         // the same pass — no second query, and no chance of the two disagreeing.
+        // The page is taken out of that same pass too (ADR-068): 命中数、页数与这一页的
+        // 行必须由一次过滤算出来，否则删掉最后一行时页码与行会各说各的。
         let query = self.provider_search.read(cx).value().to_string();
-        let scope = self.provider_scope;
-        let visible: Vec<&Provider> = data
-            .providers
-            .iter()
-            .filter(|provider| provider_matches(&query, scope, self.lang, provider))
-            .collect();
+        let view = provider_view(
+            &data.providers,
+            &query,
+            self.provider_scope,
+            self.lang,
+            self.provider_page,
+        );
         if data.providers.is_empty() {
             rows = rows.child(empty_note(theme, tr(self.lang, "providerListEmpty")));
-        } else if visible.is_empty() {
+        } else if view.matched == 0 {
             rows = rows.child(empty_note(theme, tr(self.lang, "managerSearchNoMatch")));
         }
-        for provider in &visible {
+        for provider in &view.rows {
             let mut row = h_flex()
                 .items_center()
                 .px_4()
@@ -192,26 +201,66 @@ impl Shell {
         if let Some(error) = &self.provider_write_error {
             page = page.child(div().text_xs().text_color(theme.red).child(error.clone()));
         }
-        page = page.child(self.provider_search_bar(
-            theme,
-            visible.len(),
-            data.providers.len(),
-            weak.clone(),
-        ));
-        if self.provider_form_open {
-            page = page.child(self.provider_form(theme, weak.clone()));
-        }
-        page.child(
+        page = page.child(self.provider_search_bar(theme, view.matched, view.total, weak.clone()));
+        page = page.child(
             table_frame(theme)
                 .child(provider_header(theme, self.lang))
                 .child(rows),
-        )
-        .into_any_element()
+        );
+        // 只有真有第二页时才画分页行：一行表格下面挂一条「页码 1 / 1」是噪音。
+        if view.total_pages > 1 {
+            page = page.child(pager(
+                theme,
+                weak,
+                "provider",
+                view.page,
+                view.total_pages,
+                self.lang,
+                |shell, page| shell.provider_page = page,
+            ));
+        }
+        page.into_any_element()
     }
 
-    /// 搜索行：范围 chips 在输入框**前边**。源的 `ManagerSearch` 只有一个框，
-    /// 这一层是按要求补的（`ProviderScope`）。范围画成五个 chip 而不是下拉，
-    /// 与记忆页、技能页一致——当前范围不点开也看得见。
+    /// 新建 / 编辑提供商的模态层（ADR-068）。
+    ///
+    /// 挂在窗口根上而不是页内：页面自己的滚动容器会把 `absolute` 的子元素裁在
+    /// 自己那一块里，模得住的只是表格那一格。半透明遮罩用的是主题的 `overlay`
+    /// （对话框组件用的同一个 token），`occlude` 让点击落不到下面那一页。
+    pub(crate) fn provider_modal(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        div()
+            .id("provider-modal")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(theme.overlay)
+            .child(
+                div()
+                    .id("provider-modal-card")
+                    .w(px(PROVIDER_MODAL_WIDTH))
+                    .max_h_full()
+                    .overflow_y_scroll()
+                    .p_4()
+                    .rounded_lg()
+                    .border_1()
+                    .border_color(theme.border)
+                    .bg(theme.background)
+                    .child(self.provider_form(theme, weak)),
+            )
+            .into_any_element()
+    }
+
+    /// 搜索行：范围下拉在输入框**前边**。源的 `ManagerSearch` 只有一个框，这一层是
+    /// 按要求补的（`ProviderScope`）。
+    ///
+    /// 2026-12-14 按要求把五枚 chip 收成一枚下拉：五个小方块与输入框、计数挤在同一
+    /// 行，长语言（俄/德）下这行必然折行，收起来之后三样东西一行放得下。收起时写的
+    /// 是**当前范围**，所以「我现在在搜哪一列」不用点开就知道。
     fn provider_search_bar(
         &self,
         theme: &Theme,
@@ -219,44 +268,38 @@ impl Shell {
         total: usize,
         weak: WeakEntity<Self>,
     ) -> AnyElement {
-        let mut scope_chips = h_flex().gap_1();
-        for scope in ProviderScope::OPTIONS {
-            let target = weak.clone();
-            let active = self.provider_scope == scope;
-            scope_chips = scope_chips.child(
-                div()
-                    .id(SharedString::from(format!(
-                        "provider-scope-{}",
-                        scope.id()
-                    )))
-                    .px_2()
-                    .py_1()
-                    .rounded_md()
-                    .border_1()
-                    .border_color(if active { theme.primary } else { theme.border })
-                    .text_color(if active {
-                        theme.primary
-                    } else {
-                        theme.muted_foreground
-                    })
-                    .text_xs()
-                    .cursor_pointer()
-                    .child(scope.label(self.lang))
-                    .click(theme, move |_, _, app| {
-                        let _ = target.update(app, |this, cx| {
+        let current = self.provider_scope;
+        let options: Vec<SelectOption> = ProviderScope::OPTIONS
+            .into_iter()
+            .map(|scope| {
+                let target = weak.clone();
+                SelectOption {
+                    label: scope.label(self.lang).to_string(),
+                    active: scope == current,
+                    pick: Rc::new(move |_, _, cx| {
+                        let _ = target.update(cx, |this, cx| {
                             this.provider_scope = scope;
+                            // 换一个范围就是换一张列表，所以回第一页（ADR-068）。
+                            this.provider_page = 1;
                             cx.notify();
                         });
                     }),
-            );
-        }
-        // 长语言下这一行会超过窗口宽度：折行而不是把输入框推出窗口
+                }
+            })
+            .collect();
+        // 长语言下这一行仍可能超过窗口宽度：折行而不是把输入框推出窗口
         // （ADR-064 的 `min-width: auto` 教训）。
         h_flex()
             .items_center()
             .flex_wrap()
             .gap_3()
-            .child(scope_chips)
+            .child(dropdown_button(
+                "provider-scope",
+                current.label(self.lang).to_string(),
+                options,
+                // 向下展开：这一行在窗口顶部，向上会把菜单弹到窗口外。
+                Anchor::TopLeft,
+            ))
             .child(div().w(px(320.)).child(Input::new(&self.provider_search).cleanable(true)))
             .child(
                 div()
@@ -266,209 +309,6 @@ impl Shell {
                         "{} {matched}/{total}",
                         tr(self.lang, "managerSearchResult")
                     )),
-            )
-            .into_any_element()
-    }
-
-    /// 提供商的表单。协议是四个 chip（源面板的 `PROVIDER_PROTOCOL_OPTIONS`），
-    /// 加上一个「库里已有的、不在选项里的值」的 chip——`bedrock` 能建出来但源面板
-    /// 没列它，把它藏起来会让一次保存静默换掉协议。
-    pub(crate) fn provider_form(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
-        let submit_target = weak.clone();
-        let cancel_target = weak.clone();
-        let title = match &self.provider_editing {
-            None => tr(self.lang, "providerFormCreate").to_string(),
-            Some(provider_id) => self
-                .data
-                .providers
-                .iter()
-                .find(|provider| &provider.provider_id == provider_id)
-                .map(|provider| trf(self.lang, "guiEditingName", &[&provider.name]))
-                .unwrap_or_else(|| tr(self.lang, "providerFormEdit").to_string()),
-        };
-        let submit_label = if self.provider_editing.is_some() {
-            tr(self.lang, "providerFormSave")
-        } else {
-            tr(self.lang, "guiCreate")
-        };
-        let caption = |text: &'static str| {
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(text)
-        };
-
-        let mut protocols: Vec<String> = dao_rs::PROVIDER_PROTOCOL_OPTIONS
-            .iter()
-            .map(|name| (*name).to_string())
-            .collect();
-        if !protocols.iter().any(|name| name == &self.provider_protocol) {
-            protocols.push(self.provider_protocol.clone());
-        }
-        let mut protocol_chips = h_flex().flex_wrap().gap_1();
-        for protocol in protocols {
-            let selected = protocol == self.provider_protocol;
-            let target = weak.clone();
-            let clicked = protocol.clone();
-            protocol_chips = protocol_chips.child(
-                div()
-                    .id(SharedString::from(format!("provider-protocol-{protocol}")))
-                    .px_2()
-                    .py_1()
-                    .rounded_md()
-                    .border_1()
-                    .border_color(if selected {
-                        theme.primary
-                    } else {
-                        theme.border
-                    })
-                    .text_color(if selected {
-                        theme.primary
-                    } else {
-                        theme.muted_foreground
-                    })
-                    .text_xs()
-                    .cursor_pointer()
-                    .child(protocol)
-                    .click(theme, move |_, _, app| {
-                        let clicked = clicked.clone();
-                        let _ = target.update(app, |this, cx| {
-                            this.provider_protocol = clicked;
-                            cx.notify();
-                        });
-                    }),
-            );
-        }
-
-        // The stored key is never read back. On an edit the field starts empty and
-        // means "leave it"; the chip is the only way to say "empty it" (ADR-037).
-        let key_state = match (self.provider_editing.is_some(), self.provider_key_length) {
-            (true, Some(length)) if length > 0 => {
-                trf(self.lang, "guiKeyConfigured", &[&length.to_string()])
-            }
-            (true, _) => tr(self.lang, "guiKeyMissing").to_string(),
-            _ => tr(self.lang, "guiKeyNotEchoed").to_string(),
-        };
-        let mut key_line = h_flex().items_center().gap_2().child(
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(if self.provider_clear_key {
-                    tr(self.lang, "guiKeyClearOnSave").to_string()
-                } else {
-                    key_state
-                }),
-        );
-        if self.provider_editing.is_some() && self.provider_key_length.unwrap_or(0) > 0 {
-            let target = weak.clone();
-            key_line = key_line.child(
-                div()
-                    .id("provider-clear-key")
-                    .px_2()
-                    .py_1()
-                    .rounded_md()
-                    .border_1()
-                    .border_color(if self.provider_clear_key {
-                        theme.danger
-                    } else {
-                        theme.border
-                    })
-                    .text_color(if self.provider_clear_key {
-                        theme.red
-                    } else {
-                        theme.muted_foreground
-                    })
-                    .text_xs()
-                    .cursor_pointer()
-                    .child(if self.provider_clear_key {
-                        tr(self.lang, "guiKeyClearCancel")
-                    } else {
-                        tr(self.lang, "guiKeyClear")
-                    })
-                    .click(theme, move |_, _, app| {
-                        let _ = target.update(app, |this, cx| {
-                            this.provider_clear_key = !this.provider_clear_key;
-                            cx.notify();
-                        });
-                    }),
-            );
-        }
-
-        v_flex()
-            .gap_3()
-            .p_4()
-            .rounded_lg()
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.muted)
-            .child(div().text_sm().child(title))
-            .child(
-                h_flex()
-                    .gap_3()
-                    .items_end()
-                    .child(
-                        v_flex()
-                            .gap_1()
-                            .flex_1()
-                            .child(caption(tr(self.lang, "guiAgentNamePlaceholder")))
-                            .child(Input::new(&self.llm_form_inputs.provider_name).cleanable(true)),
-                    )
-                    .child(
-                        v_flex()
-                            .gap_1()
-                            .w(px(220.))
-                            .child(caption(tr(self.lang, "guiRpmPlaceholderShort")))
-                            .child(Input::new(&self.llm_form_inputs.provider_rpm).cleanable(true)),
-                    ),
-            )
-            .child(
-                v_flex()
-                    .gap_1()
-                    .child(caption(tr(self.lang, "providerFormProtocol")))
-                    .child(protocol_chips),
-            )
-            .child(
-                v_flex()
-                    .gap_1()
-                    .child(caption(tr(
-                        self.lang,
-                        "guiProviderBaseUrlRequiredPlaceholder",
-                    )))
-                    .child(Input::new(&self.llm_form_inputs.provider_base_url).cleanable(true)),
-            )
-            .child(
-                v_flex()
-                    .gap_1()
-                    .child(caption(tr(self.lang, "providerFormApiKey")))
-                    .child(Input::new(&self.llm_form_inputs.provider_key).cleanable(true)),
-            )
-            .child(key_line)
-            .child(
-                h_flex()
-                    .gap_2()
-                    .child(
-                        action_button(theme, submit_label, false)
-                            .id("submit-provider")
-                            .click(theme, move |_, _, app| {
-                                let _ = submit_target.update(app, |this, cx| {
-                                    this.submit_provider(cx);
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .child(
-                        action_button(theme, tr(self.lang, "modelFormCancel"), false)
-                            .id("cancel-provider")
-                            .click(theme, move |_, _, app| {
-                                let _ = cancel_target.update(app, |this, cx| {
-                                    this.provider_form_open = false;
-                                    this.provider_editing = None;
-                                    this.provider_write_error = None;
-                                    this.provider_clear_key = false;
-                                    cx.notify();
-                                });
-                            }),
-                    ),
             )
             .into_any_element()
     }
