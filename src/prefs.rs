@@ -27,19 +27,8 @@ pub(crate) enum ThemeChoice {
 }
 
 impl ThemeChoice {
-    /// 点一下往下走：跟随系统 → 浅色 → 深色 → 跟随系统。
-    ///
-    /// 循环而不是两态，是因为「回到跟随系统」得有个入口；脚注写的是**当前值**，
-    /// 所以走到哪一步是看得见的，不是三个猜谜按钮。
-    pub(crate) fn next(self) -> Self {
-        match self {
-            Self::System => Self::Light,
-            Self::Light => Self::Dark,
-            Self::Dark => Self::System,
-        }
-    }
-
-    /// 侧栏脚下那行字的后半句。
+    /// 侧栏脚下那行字的后半句。三档各一句话，是下拉里唯一说明「我现在是哪一档」
+    /// 的东西——两档共用一句话就等于没有标签。
     pub(crate) fn label(self, lang: Lang) -> &'static str {
         match self {
             Self::System => tr(lang, "guiFollowSystem"),

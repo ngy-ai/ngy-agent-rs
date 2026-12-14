@@ -260,32 +260,43 @@ mod theme_choice {
         }
     }
 
-    /// 三步回到原点，且每一步的标签都不一样：标签是唯一说明「现在在哪一档、下一档是
-    /// 什么」的东西，两个档共用一句话就等于没有标签。
+    /// 三档在下拉里各说各的，而且六种语言里都翻得出来（ADR-063）。
+    ///
+    /// 这条替代了原来的「三档循环」（`ThemeChoice::next`）：换成下拉之后没有「下一档」
+    /// 了，但「每一档都有一句自己的话」仍然是那个真正的要求——两档共用一句话、或者
+    /// 某档在某门语言里落回键名 `themeDark`，下拉里就分不出点的是哪一项。
     #[test]
-    fn the_cycle_visits_three_distinct_stops() {
-        let mut choice = ThemeChoice::System;
-        let mut seen = vec![choice];
-        for _ in 0..2 {
-            choice = choice.next();
-            seen.push(choice);
-        }
+    fn the_three_stops_are_each_named() {
+        const STOPS: [ThemeChoice; 3] =
+            [ThemeChoice::System, ThemeChoice::Light, ThemeChoice::Dark];
         assert_eq!(
-            seen,
-            [ThemeChoice::System, ThemeChoice::Light, ThemeChoice::Dark]
-        );
-        assert_eq!(choice.next(), ThemeChoice::System, "循环必须回得来");
-
-        let labels: Vec<&str> = seen.iter().map(|choice| choice.label(Lang::ZhCn)).collect();
-        assert_eq!(
-            labels,
+            STOPS.map(|choice| choice.label(Lang::ZhCn)),
             [
                 tr(Lang::ZhCn, "guiFollowSystem"),
                 tr(Lang::ZhCn, "themeLight"),
                 tr(Lang::ZhCn, "themeDark")
             ]
         );
-        assert_eq!(labels, ["跟随系统", "浅色", "深色"]);
+        assert_eq!(
+            STOPS.map(|choice| choice.label(Lang::ZhCn)),
+            ["跟随系统", "浅色", "深色"]
+        );
+
+        for lang in i18n::LOCALES {
+            let labels = STOPS.map(|choice| choice.label(lang));
+            assert!(
+                labels.iter().all(|label| !label.trim().is_empty()),
+                "{} 有空标签",
+                lang.code()
+            );
+            let distinct: std::collections::HashSet<&&str> = labels.iter().collect();
+            assert_eq!(
+                distinct.len(),
+                3,
+                "{} 下三档有重名：{labels:?}",
+                lang.code()
+            );
+        }
     }
 }
 

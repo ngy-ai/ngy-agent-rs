@@ -26,6 +26,8 @@
 | retention sweep | 定期清理旧任务的后台线程 | `retention::Sweeper` |
 | span attribute | 遥测属性，需脱敏与截断 | **dropped**（ADR-012，整个 telemetry 不移植） |
 | sensitive key | 名字里含凭据语义的段（token/secret…），其值必须打码 | **dropped**（ADR-012，随 `attributes.py` 撤销） |
+| dropdown row | 侧栏脚部一行「标签 · 当前值 ▾」，点开是选项列表、当前项带 ✓、向上展开 | `ui::select::dropdown_row`（ADR-063） |
+| chip | 直接摊开的可点选项（ADR-044/061 用它替代过 `<select>`；脚部两项已改下拉） | 无类型，`div().click(..)` |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

@@ -12,17 +12,19 @@ pub(crate) use dao_rs::{
     PermissionModeConfig, Provider, RetentionConfig, Schedule, ScheduleRun, Session, Task,
     ToolParam, ToolSpec, TranslationConfig, WebBackendConfig, WebEnv, Workspace,
 };
+pub(crate) use gpui_kit::component::button::{Button, ButtonVariants};
 pub(crate) use gpui_kit::component::checkbox::Checkbox;
 pub(crate) use gpui_kit::component::input::{
     Input, InputEvent, InputState, Textarea, TextareaState,
 };
+pub(crate) use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 pub(crate) use gpui_kit::component::scroll::{Scrollbar, ScrollbarMode};
 pub(crate) use gpui_kit::component::sidebar::{
     Sidebar, SidebarCollapsible, SidebarGroup, SidebarMenuItem, SidebarToggleButton,
 };
 pub(crate) use gpui_kit::component::{ActiveTheme as _, Theme, ThemeMode, h_flex, v_flex};
 pub(crate) use gpui_kit::{
-    AnyElement, App, AppContext as _, Bounds, ClickEvent, Context, Div, Entity, FontWeight,
+    Anchor, AnyElement, App, AppContext as _, Bounds, ClickEvent, Context, Div, Entity, FontWeight,
     InteractiveElement, IntoElement, ParentElement as _, Render, ScrollHandle, SharedString,
     Stateful, StatefulInteractiveElement, Styled, Subscription, TaskExt as _, TitlebarOptions,
     WeakEntity, Window, WindowAppearance, WindowBounds, WindowOptions, div, px, size,

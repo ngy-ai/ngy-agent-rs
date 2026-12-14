@@ -7,11 +7,13 @@
 
 pub(crate) mod cards;
 pub(crate) mod permissions;
+pub(crate) mod select;
 pub(crate) mod tables;
 pub(crate) mod tools;
 
 pub(crate) use cards::*;
 pub(crate) use permissions::*;
+pub(crate) use select::*;
 pub(crate) use tables::*;
 pub(crate) use tools::*;
 

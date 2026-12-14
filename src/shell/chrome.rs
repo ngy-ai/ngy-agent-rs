@@ -4,6 +4,8 @@
 //! The sidebar is the source's `navigation.js` copied literally — four groups,
 //! fourteen items (ADR-017) — and it owns the only place a page is chosen.
 
+use std::rc::Rc;
+
 use crate::*;
 
 impl Shell {
@@ -60,89 +62,77 @@ impl Shell {
             );
 
         // 外观是这扇窗里唯一一个「设置」级的选择，所以放在导航脚下，而不是另开一页：
-        // 它得在任何页面都点得到，而它改的正是整扇窗的底（ADR-051）。点一下走一档
-        // （跟随系统 → 浅色 → 深色），标签写**当前值**——「跟随系统」不是藏起来的
-        // 默认，是循环里的一档，所以不用再解释「怎么回到自动」。
+        // 它得在任何页面都点得到，而它改的正是整扇窗的底（ADR-051）。收起时那一行写
+        // **当前值**——「跟随系统」不是藏起来的默认，是下拉里的一档，所以不用再解释
+        // 「怎么回到自动」。上一版是点一下走一档，三档循环点两次才能回来；改成下拉
+        // 之后一眼看得见三个选项（ADR-063）。
         let choice = self.theme_choice;
-        let theme_weak = weak.clone();
-        let theme_toggle = div()
-            .id("theme-toggle")
-            .w_full()
-            .px_2()
-            .py_1()
-            .rounded(theme.radius)
-            .text_xs()
-            .text_color(theme.muted_foreground)
-            .child(format!(
-                "{} · {}",
-                tr(lang, "guiAppearance"),
-                choice.label(lang)
-            ))
-            .click(theme, move |_, window, cx| {
-                let target = theme_weak.clone();
-                let _ = target.update(cx, |this, cx| {
-                    this.theme_choice = this.theme_choice.next();
-                    apply_appearance(this.theme_choice, window, cx);
-                    save_ui_prefs(UiPrefs {
-                        theme: this.theme_choice,
-                        lang: this.lang,
-                    });
-                    cx.notify();
-                });
-            });
-
-        // 语言：六档摊成两行 chip，不做下拉。这扇窗里已经有一个同样的先例（工具页的
-        // 「描述：中文 / English」），而下拉要弹出层、要焦点、要「点外面关掉」——为一个
-        // 六选一的东西把这些引进来不值。每枚写的是**那门语言自己的名字**，一个只读得懂
-        // 俄语的人不用先认得「Russian」才知道点哪个（ADR-061）。
-        let mut languages = h_flex().flex_wrap().gap_1().px_2().child(
-            div()
-                .w_full()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(tr(lang, "languageLabel")),
-        );
-        for option in i18n::LOCALES {
-            let active = option == lang;
-            let target = weak.clone();
-            languages = languages.child(
-                div()
-                    .id(SharedString::from(format!("lang-chip-{}", option.code())))
-                    .px_2()
-                    .py(px(2.))
-                    .rounded(theme.radius)
-                    .border_1()
-                    .border_color(if active { theme.primary } else { theme.border })
-                    .text_xs()
-                    .text_color(if active {
-                        theme.primary
-                    } else {
-                        theme.muted_foreground
-                    })
-                    .cursor_pointer()
-                    .child(option.native())
-                    .click(theme, move |_, _, cx| {
-                        let _ = target.update(cx, |this, cx| {
-                            if this.lang == option {
-                                return;
-                            }
-                            this.lang = option;
-                            save_ui_prefs(UiPrefs {
-                                theme: this.theme_choice,
-                                lang: this.lang,
+        let appearance = dropdown_row(
+            theme,
+            "theme-select",
+            tr(lang, "guiAppearance"),
+            choice.label(lang).to_string(),
+            [ThemeChoice::System, ThemeChoice::Light, ThemeChoice::Dark]
+                .into_iter()
+                .map(|option| {
+                    let target = weak.clone();
+                    SelectOption {
+                        label: option.label(lang).to_string(),
+                        active: option == choice,
+                        pick: Rc::new(move |_, window, cx| {
+                            let _ = target.update(cx, |this, cx| {
+                                this.theme_choice = option;
+                                apply_appearance(option, window, cx);
+                                save_ui_prefs(UiPrefs {
+                                    theme: this.theme_choice,
+                                    lang: this.lang,
+                                });
+                                cx.notify();
                             });
-                            cx.notify();
-                        });
-                    }),
-            );
-        }
+                        }),
+                    }
+                })
+                .collect(),
+        );
+
+        // 语言也是一行下拉，写**当前这门语言自己的名字**：一个只读得懂俄语的人
+        // 不用先认得「Russian」才知道选哪个（ADR-061 的规矩，ADR-063 只换了形状）。
+        let language = dropdown_row(
+            theme,
+            "lang-select",
+            tr(lang, "languageLabel"),
+            lang.native().to_string(),
+            i18n::LOCALES
+                .into_iter()
+                .map(|option| {
+                    let target = weak.clone();
+                    SelectOption {
+                        label: option.native().to_string(),
+                        active: option == lang,
+                        pick: Rc::new(move |_, _, cx| {
+                            let _ = target.update(cx, |this, cx| {
+                                if this.lang == option {
+                                    return;
+                                }
+                                this.lang = option;
+                                save_ui_prefs(UiPrefs {
+                                    theme: this.theme_choice,
+                                    lang: this.lang,
+                                });
+                                cx.notify();
+                            });
+                        }),
+                    }
+                })
+                .collect(),
+        );
 
         let footer = v_flex()
             .w_full()
             .gap_1()
             .pb_2()
-            .child(theme_toggle)
-            .child(languages);
+            .child(appearance)
+            .child(language);
 
         let mut sidebar = Sidebar::new("shell-nav")
             .collapsible(if self.narrow {
