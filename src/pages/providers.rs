@@ -16,19 +16,41 @@ impl Shell {
         let data = &self.data;
 
         let mut toolbar = h_flex().items_center().gap_3();
-        if self.writable {
-            let target = weak.clone();
-            toolbar = toolbar.child(
-                action_button(theme, tr(self.lang, "providerFormCreate"), false)
-                    .id("new-provider")
-                    .click(theme, move |_, window, app| {
-                        let _ = target.update(app, |this, cx| {
+        // 刷新不是写操作：只读窗口里数据也会被别的进程改（web 端在写这个库），
+        // 所以它一直在，且不受 `writable` 影响。
+        let refresh_target = weak.clone();
+        toolbar = toolbar.child(
+            action_button(theme, tr(self.lang, "providerListRefresh"), false)
+                .id("refresh-providers")
+                .click(theme, move |_, _, app| {
+                    let _ = refresh_target.update(app, |this, cx| {
+                        this.provider_write_error = this.reload_llm().err();
+                        // 重读之后，待确认的那个 id 可能已经不在了；留着它会让下一次
+                        // 点击删掉一个用户没在看的目标。
+                        this.confirm_provider_delete = None;
+                        cx.notify();
+                    });
+                }),
+        );
+        // 「新建」在只读窗口里也画出来：藏起来的话，看到的是「这个页面没有添加
+        // 功能」，而不是「这个窗口只读」。点了给一句原因，而不是没反应。
+        let create_target = weak.clone();
+        let writable = self.writable;
+        toolbar = toolbar.child(
+            action_button(theme, tr(self.lang, "providerFormCreate"), false)
+                .id("new-provider")
+                .click(theme, move |_, window, app| {
+                    let _ = create_target.update(app, |this, cx| {
+                        if writable {
                             this.open_provider_create(window, cx);
-                            cx.notify();
-                        });
-                    }),
-            );
-        }
+                        } else {
+                            this.provider_write_error =
+                                Some(tr(this.lang, "guiReadOnlyNoWrite").to_string());
+                        }
+                        cx.notify();
+                    });
+                }),
+        );
         if let Some(error) = &self.provider_write_error {
             toolbar = toolbar.child(div().text_xs().text_color(theme.red).child(error.clone()));
         }
@@ -37,10 +59,11 @@ impl Shell {
         // The box filters the list already in hand, so the count and the rows come from
         // the same pass — no second query, and no chance of the two disagreeing.
         let query = self.provider_search.read(cx).value().to_string();
+        let scope = self.provider_scope;
         let visible: Vec<&Provider> = data
             .providers
             .iter()
-            .filter(|provider| provider_matches(&query, provider))
+            .filter(|provider| provider_matches(&query, scope, self.lang, provider))
             .collect();
         if data.providers.is_empty() {
             rows = rows.child(empty_note(theme, tr(self.lang, "providerListEmpty")));
@@ -103,35 +126,48 @@ impl Shell {
                         .child(provider.model_count.to_string()),
                 );
 
-            if self.writable {
-                let provider_id = provider.provider_id.clone();
-                let edit_id = provider.provider_id.clone();
-                let delete_id = provider.provider_id.clone();
-                let edit_target = weak.clone();
-                let delete_target = weak.clone();
-                let armed = self.confirm_provider_delete.as_deref() == Some(provider_id.as_str());
-                row = row.child(row_actions(
-                    theme,
-                    self.lang,
-                    "provider",
-                    &provider_id,
-                    armed,
-                    PROVIDER_ACTIONS_WIDTH,
-                    move |window, app| {
-                        let _ = edit_target.update(app, |this, cx| {
+            // 操作列在只读窗口里也在——两枚按钮是灰的，点了说原因。理由同上面的
+            // 「新建」：整列消失时，看不出是「没有这个功能」还是「这个窗口只读」。
+            let provider_id = provider.provider_id.clone();
+            let edit_id = provider.provider_id.clone();
+            let delete_id = provider.provider_id.clone();
+            let edit_target = weak.clone();
+            let delete_target = weak.clone();
+            let armed = self.writable
+                && self.confirm_provider_delete.as_deref() == Some(provider_id.as_str());
+            let writable = self.writable;
+            row = row.child(row_actions(
+                theme,
+                self.lang,
+                "provider",
+                &provider_id,
+                armed,
+                writable,
+                PROVIDER_ACTIONS_WIDTH,
+                move |window, app| {
+                    let _ = edit_target.update(app, |this, cx| {
+                        if writable {
                             this.open_provider_editor(edit_id.clone(), window, cx);
-                            cx.notify();
-                        });
-                    },
-                    move |_, app| {
-                        let provider_id = delete_id.clone();
-                        let _ = delete_target.update(app, |this, cx| {
+                        } else {
+                            this.provider_write_error =
+                                Some(tr(this.lang, "guiReadOnlyNoWrite").to_string());
+                        }
+                        cx.notify();
+                    });
+                },
+                move |_, app| {
+                    let provider_id = delete_id.clone();
+                    let _ = delete_target.update(app, |this, cx| {
+                        if writable {
                             this.click_delete_provider(provider_id);
-                            cx.notify();
-                        });
-                    },
-                ));
-            }
+                        } else {
+                            this.provider_write_error =
+                                Some(tr(this.lang, "guiReadOnlyNoWrite").to_string());
+                        }
+                        cx.notify();
+                    });
+                },
+            ));
             rows = rows.child(row);
         }
 
@@ -142,22 +178,77 @@ impl Shell {
             .overflow_y_scroll()
             .track_scroll(&self.providers_scroll)
             .child(toolbar)
-            .child(manager_search_bar(
-                theme,
-                &self.provider_search,
-                visible.len(),
-                data.providers.len(),
-                self.lang,
-            ));
+            .child(self.provider_search_bar(theme, visible.len(), data.providers.len(), weak.clone()));
         if self.provider_form_open {
             page = page.child(self.provider_form(theme, weak.clone()));
         }
         page.child(
             table_frame(theme)
-                .child(provider_header(theme, self.writable, self.lang))
+                .child(provider_header(theme, self.lang))
                 .child(rows),
         )
         .into_any_element()
+    }
+
+    /// 搜索行：范围 chips 在输入框**前边**。源的 `ManagerSearch` 只有一个框，
+    /// 这一层是按要求补的（`ProviderScope`）。范围画成五个 chip 而不是下拉，
+    /// 与记忆页、技能页一致——当前范围不点开也看得见。
+    fn provider_search_bar(
+        &self,
+        theme: &Theme,
+        matched: usize,
+        total: usize,
+        weak: WeakEntity<Self>,
+    ) -> AnyElement {
+        let mut scope_chips = h_flex().gap_1();
+        for scope in ProviderScope::OPTIONS {
+            let target = weak.clone();
+            let active = self.provider_scope == scope;
+            scope_chips = scope_chips.child(
+                div()
+                    .id(SharedString::from(format!(
+                        "provider-scope-{}",
+                        scope.id()
+                    )))
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(if active { theme.primary } else { theme.border })
+                    .text_color(if active {
+                        theme.primary
+                    } else {
+                        theme.muted_foreground
+                    })
+                    .text_xs()
+                    .cursor_pointer()
+                    .child(scope.label(self.lang))
+                    .click(theme, move |_, _, app| {
+                        let _ = target.update(app, |this, cx| {
+                            this.provider_scope = scope;
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+        // 长语言下这一行会超过窗口宽度：折行而不是把输入框推出窗口
+        // （ADR-064 的 `min-width: auto` 教训）。
+        h_flex()
+            .items_center()
+            .flex_wrap()
+            .gap_3()
+            .child(scope_chips)
+            .child(div().w(px(320.)).child(Input::new(&self.provider_search).cleanable(true)))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(format!(
+                        "{} {matched}/{total}",
+                        tr(self.lang, "managerSearchResult")
+                    )),
+            )
+            .into_any_element()
     }
 
     /// 提供商的表单。协议是四个 chip（源面板的 `PROVIDER_PROTOCOL_OPTIONS`），

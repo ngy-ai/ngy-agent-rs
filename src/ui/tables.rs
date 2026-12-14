@@ -12,16 +12,26 @@ use crate::*;
 /// The ids carry the page's `prefix` so three pages can use the same helper without
 /// colliding, and the two handlers are the page's own — they need its `WeakEntity`
 /// and the row's id.
+/// 行尾的「编辑 / 删除」。`writable` 为假时两枚按钮仍在，只是灰着、指针不变——
+/// 调用方在点击回调里说明为什么不能写（提供商页 ADR-065）；其余页面只在写模式
+/// 画这一列，把 `true` 传进来即可。
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn row_actions(
     theme: &Theme,
     lang: Lang,
     prefix: &'static str,
     row_id: &str,
     armed: bool,
+    writable: bool,
     width: f32,
     on_edit: impl Fn(&mut Window, &mut App) + 'static,
     on_delete: impl Fn(&mut Window, &mut App) + 'static,
 ) -> AnyElement {
+    let edit_color = if writable {
+        theme.foreground
+    } else {
+        theme.muted_foreground
+    };
     h_flex()
         .w(px(width))
         .flex_shrink_0()
@@ -37,6 +47,7 @@ pub(crate) fn row_actions(
                 .border_1()
                 .border_color(theme.border)
                 .text_xs()
+                .text_color(edit_color)
                 .cursor_pointer()
                 .child(tr(lang, "modelEdit"))
                 .click(theme, move |_, window, app| on_edit(window, app)),
@@ -81,14 +92,17 @@ pub(crate) fn flag_cell(theme: &Theme, width: f32, value: bool, lang: Lang) -> A
         .into_any_element()
 }
 
-pub(crate) fn provider_header(theme: &Theme, writable: bool, lang: Lang) -> Div {
+/// 提供商表头。操作列**始终**在：只读模式下那两枚按钮是灰的，点了会说明为什么
+/// 不能写——把整列藏起来时，用户看到的是「这个页面没有编辑功能」，而不是
+/// 「这个窗口只读」（ADR-065）。
+pub(crate) fn provider_header(theme: &Theme, lang: Lang) -> Div {
     let caption = |text: &'static str| {
         div()
             .text_xs()
             .text_color(theme.muted_foreground)
             .child(text)
     };
-    let mut head = h_flex()
+    let head = h_flex()
         .flex_shrink_0()
         .px_4()
         .py_2()
@@ -106,14 +120,12 @@ pub(crate) fn provider_header(theme: &Theme, writable: bool, lang: Lang) -> Div 
                 .w(px(PROVIDER_RPM_WIDTH))
                 .child(caption(tr(lang, "providerListRpm"))),
         )
-        .child(div().w(px(PROVIDER_MODELS_WIDTH)).child(caption(tr(lang, "providerListModels"))));
-    if writable {
-        head = head.child(
+        .child(div().w(px(PROVIDER_MODELS_WIDTH)).child(caption(tr(lang, "providerListModels"))))
+        .child(
             div()
                 .w(px(PROVIDER_ACTIONS_WIDTH))
                 .child(caption(tr(lang, "modelListActions"))),
         );
-    }
     head
 }
 

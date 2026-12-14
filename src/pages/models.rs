@@ -123,6 +123,7 @@ impl Shell {
                     "model",
                     &model_id,
                     armed,
+                    true,
                     MODEL_ACTIONS_WIDTH,
                     move |window, app| {
                         let _ = edit_target.update(app, |this, cx| {

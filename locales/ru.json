@@ -1192,5 +1192,10 @@
   "guiDenyToolPlaceholder": "Имя инструмента; шаблон, если совпадение — регулярное выражение",
   "guiLoadEventsFailed": "Не удалось прочитать события: {}",
   "guiPermissionRulesHintLong": "Правило помнит один инструмент и одну точную цель, поэтому не может незаметно покрыть другую команду или файл. Если правило убрать, агент спросит снова. Цель показывается ровно как записана, вместе с пробелами.",
-  "guiPermissionRulesReadOnly": "Только чтение: правила записывает веб-админка (или «Всегда разрешать» в окне подтверждения) в data/permission_rules.json."
+  "guiPermissionRulesReadOnly": "Только чтение: правила записывает веб-админка (или «Всегда разрешать» в окне подтверждения) в data/permission_rules.json.",
+  "providerSearchScopeAll": "Всё",
+  "providerSearchScopeName": "Имя",
+  "providerSearchScopeProtocol": "Протокол",
+  "providerSearchScopeUrl": "URL",
+  "providerSearchScopeRpm": "RPM"
 }

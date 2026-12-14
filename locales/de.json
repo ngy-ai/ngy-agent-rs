@@ -1192,5 +1192,10 @@
   "guiDenyToolPlaceholder": "Werkzeugname; ein Muster, wenn der Treffer ein Regex ist",
   "guiLoadEventsFailed": "Ereignisse konnten nicht gelesen werden: {}",
   "guiPermissionRulesHintLong": "Eine Regel merkt sich ein Werkzeug plus ein exaktes Ziel und kann daher nie stillschweigend einen anderen Befehl oder eine andere Datei abdecken. Wird sie entfernt, fragt der Agent erneut. Das Ziel wird genau wie aufgezeichnet angezeigt, samt Leerraum.",
-  "guiPermissionRulesReadOnly": "Schreibgeschützte Ansicht: Regeln schreibt die Web-Verwaltung (oder „Immer erlauben“ in einem Freigabedialog) in data/permission_rules.json."
+  "guiPermissionRulesReadOnly": "Schreibgeschützte Ansicht: Regeln schreibt die Web-Verwaltung (oder „Immer erlauben“ in einem Freigabedialog) in data/permission_rules.json.",
+  "providerSearchScopeAll": "Alle",
+  "providerSearchScopeName": "Name",
+  "providerSearchScopeProtocol": "Protokoll",
+  "providerSearchScopeUrl": "URL",
+  "providerSearchScopeRpm": "RPM"
 }

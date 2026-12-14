@@ -395,7 +395,14 @@ mod manager_search {
                 let hits: Vec<String> = match name {
                     "providers" => providers
                         .iter()
-                        .filter(|provider| provider_matches(keyword, provider))
+                        .filter(|provider| {
+                            // The fixture records the source's keyword search, which has
+                            // no scope; `All` is the scope that contains it. The extra
+                            // `rpm` column cannot pull a row in on these cases — every
+                            // fixture row has no budget, and none of the needles is
+                            // "unlimited".
+                            provider_matches(keyword, ProviderScope::All, Lang::En, provider)
+                        })
                         .map(|provider| provider.provider_id.clone())
                         .collect(),
                     "models" => models
@@ -418,6 +425,59 @@ mod manager_search {
             seen,
             keywords.len() * fixture["pages"].as_array().expect("pages").len()
         );
+    }
+
+    /// 提供商页的范围是 GUI 补的一层（源的 `matchesKeyword` 只认名字、协议、地址）。
+    /// 这里钉住三件事：每一档只看自己那一列、`All` 是四列之和、RPM 一列按**显示**
+    /// 匹配——0 在页面上写的是「不限」，搜 `0` 不该把它找出来。
+    #[test]
+    fn the_provider_scope_picks_the_column() {
+        let provider = Provider {
+            provider_id: "p".into(),
+            name: "agnes-ai.com".into(),
+            protocol: "openai".into(),
+            base_url: "https://apihub.agnes-ai.com/v1".into(),
+            rpm_limit: 10,
+            model_count: 1,
+            created_at: String::new(),
+            updated_at: String::new(),
+        };
+
+        // 同一个词，四档给出四个答案——这就是范围存在的理由。
+        assert!(!provider_matches("openai", ProviderScope::Name, Lang::En, &provider));
+        assert!(provider_matches("openai", ProviderScope::Protocol, Lang::En, &provider));
+        assert!(!provider_matches("openai", ProviderScope::Url, Lang::En, &provider));
+        assert!(!provider_matches("openai", ProviderScope::Rpm, Lang::En, &provider));
+
+        assert!(provider_matches("agnes", ProviderScope::Name, Lang::En, &provider));
+        assert!(!provider_matches("agnes", ProviderScope::Rpm, Lang::En, &provider));
+        assert!(provider_matches("agnes", ProviderScope::Url, Lang::En, &provider));
+        assert!(provider_matches("10", ProviderScope::Rpm, Lang::En, &provider));
+
+        for needle in ["agnes", "openai", "apihub", "10"] {
+            assert!(
+                provider_matches(needle, ProviderScope::All, Lang::En, &provider),
+                "All should read every column: {needle}"
+            );
+        }
+        assert!(!provider_matches("anthropic", ProviderScope::All, Lang::En, &provider));
+
+        let unlimited = Provider {
+            rpm_limit: 0,
+            ..provider
+        };
+        assert!(provider_matches("unlimited", ProviderScope::Rpm, Lang::En, &unlimited));
+        assert!(
+            !provider_matches("0", ProviderScope::Rpm, Lang::En, &unlimited),
+            "the page never prints 0, so 0 must not find the row"
+        );
+        // 俄语页面上它是「без лимита」：搜看得见的那句，而不是「0」。
+        assert!(provider_matches(
+            "без лимита",
+            ProviderScope::Rpm,
+            Lang::Ru,
+            &unlimited
+        ));
     }
 
     /// An empty or blank needle matches every row, on all three pages — which is what

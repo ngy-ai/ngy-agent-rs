@@ -1192,5 +1192,10 @@
   "guiDenyToolPlaceholder": "Tool name; a pattern when the match is a regex",
   "guiLoadEventsFailed": "Could not read the events: {}",
   "guiPermissionRulesHintLong": "A rule remembers one tool plus one exact target, so it can never silently cover a different command or file. Removing a rule makes the agent ask again. The target is shown exactly as it was recorded, whitespace and all.",
-  "guiPermissionRulesReadOnly": "Read-only view: rules are written by the web admin (or by the “Always allow” in an approval dialog) into data/permission_rules.json."
+  "guiPermissionRulesReadOnly": "Read-only view: rules are written by the web admin (or by the “Always allow” in an approval dialog) into data/permission_rules.json.",
+  "providerSearchScopeAll": "All",
+  "providerSearchScopeName": "Name",
+  "providerSearchScopeProtocol": "Protocol",
+  "providerSearchScopeUrl": "URL",
+  "providerSearchScopeRpm": "RPM"
 }

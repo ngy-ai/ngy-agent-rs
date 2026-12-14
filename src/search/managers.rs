@@ -20,20 +20,70 @@ use crate::*;
 /// the list to the .jsx is comparing the thing that actually runs. Dropping a column
 /// from a hand-written array would not crash — it would only stop finding rows by that
 /// column, which is the kind of silence a test has to break on purpose.
+/// 源面板递给 `matchesKeyword` 的三列，只给 fixture 对照用：页面现在走
+/// `ProviderScope::field_names`，而 `All` 多了一列 `rpm`。
+#[cfg(test)]
 pub(crate) const PROVIDER_SEARCH_FIELDS: [&str; 3] = ["name", "protocol", "base_url"];
+
+/// 提供商页的搜索范围。源面板没有这一层——它把 `name`、`protocol`、`base_url`
+/// 直接递给 `matchesKeyword`——这五个范围是 GUI 端 2026-12-14 按要求补的。
+///
+/// `All` 是源的三列**加上 `rpm`**：一个页面上看得见的列，在「全部」里搜不到
+/// 就会让人以为这列不存在；而 `Rpm` 单独一档是为了在 RPM 撞车时收窄。
+/// `PROVIDER_SEARCH_FIELDS` 仍是源的三项，fixture 对照的是它，不受这里影响。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum ProviderScope {
+    All,
+    Name,
+    Protocol,
+    Url,
+    Rpm,
+}
+
+impl ProviderScope {
+    pub(crate) const OPTIONS: [ProviderScope; 5] = [
+        ProviderScope::All,
+        ProviderScope::Name,
+        ProviderScope::Protocol,
+        ProviderScope::Url,
+        ProviderScope::Rpm,
+    ];
+
+    pub(crate) fn label(self, lang: Lang) -> &'static str {
+        tr(
+            lang,
+            match self {
+                ProviderScope::All => "providerSearchScopeAll",
+                ProviderScope::Name => "providerSearchScopeName",
+                ProviderScope::Protocol => "providerSearchScopeProtocol",
+                ProviderScope::Url => "providerSearchScopeUrl",
+                ProviderScope::Rpm => "providerSearchScopeRpm",
+            },
+        )
+    }
+
+    pub(crate) fn id(self) -> &'static str {
+        match self {
+            ProviderScope::All => "all",
+            ProviderScope::Name => "name",
+            ProviderScope::Protocol => "protocol",
+            ProviderScope::Url => "url",
+            ProviderScope::Rpm => "rpm",
+        }
+    }
+
+    pub(crate) fn field_names(self) -> &'static [&'static str] {
+        match self {
+            ProviderScope::All => &["name", "protocol", "base_url", "rpm"],
+            ProviderScope::Name => &["name"],
+            ProviderScope::Protocol => &["protocol"],
+            ProviderScope::Url => &["base_url"],
+            ProviderScope::Rpm => &["rpm"],
+        }
+    }
+}
 pub(crate) const MODEL_SEARCH_FIELDS: [&str; 4] = ["name", "provider_name", "protocol", "base_url"];
 pub(crate) const MCP_SEARCH_FIELDS: [&str; 4] = ["name", "description", "transport", "target"];
-
-pub(crate) fn provider_fields<'a>(provider: &'a Provider) -> Vec<&'a str> {
-    PROVIDER_SEARCH_FIELDS
-        .iter()
-        .map(|field| match *field {
-            "name" => provider.name.as_str(),
-            "protocol" => provider.protocol.as_str(),
-            _ => provider.base_url.as_str(),
-        })
-        .collect()
-}
 
 pub(crate) fn model_fields<'a>(model: &'a Model) -> Vec<&'a str> {
     MODEL_SEARCH_FIELDS
@@ -59,8 +109,27 @@ pub(crate) fn mcp_fields<'a>(server: &'a McpServer) -> Vec<&'a str> {
         .collect()
 }
 
-pub(crate) fn provider_matches(keyword: &str, provider: &Provider) -> bool {
-    keyword_matches(keyword, &provider_fields(provider))
+/// 提供商页在某个范围内匹配。`lang` 只影响 RPM 一列：0 在页面上写的是
+/// 「不限」的当前语言说法，搜索照显示走——搜得到的必是看得见的。
+pub(crate) fn provider_matches(
+    keyword: &str,
+    scope: ProviderScope,
+    lang: Lang,
+    provider: &Provider,
+) -> bool {
+    let fields: Vec<String> = scope
+        .field_names()
+        .iter()
+        .map(|field| match *field {
+            "name" => provider.name.clone(),
+            "protocol" => provider.protocol.clone(),
+            "rpm" if provider.rpm_limit > 0 => provider.rpm_limit.to_string(),
+            "rpm" => tr(lang, "providerRpmUnlimited").to_string(),
+            _ => provider.base_url.clone(),
+        })
+        .collect();
+    let refs: Vec<&str> = fields.iter().map(String::as_str).collect();
+    keyword_matches(keyword, &refs)
 }
 
 pub(crate) fn model_matches(keyword: &str, model: &Model) -> bool {

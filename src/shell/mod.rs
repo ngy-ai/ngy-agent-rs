@@ -108,7 +108,10 @@ pub(crate) struct Shell {
     pub(crate) mcp_scroll: ScrollHandle,
     /// 三张表各自的搜索框。源面板每页一个 `ManagerSearch`，都是「一个输入框 + 清除 +
     /// 匹配数」，没有范围下拉——所以这里也没有 chip，只有输入框。
+    /// 唯一的例外是提供商页的 `provider_scope`：范围选择是 GUI 端补的（见
+    /// `ProviderScope`），输入框本身仍是同一个 `ManagerSearch`。
     pub(crate) provider_search: Entity<InputState>,
+    pub(crate) provider_scope: ProviderScope,
     pub(crate) model_search: Entity<InputState>,
     pub(crate) mcp_search: Entity<InputState>,
     pub(crate) _provider_search_subscription: Subscription,

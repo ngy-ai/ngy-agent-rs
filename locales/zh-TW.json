@@ -1192,5 +1192,10 @@
   "guiDenyToolPlaceholder": "工具名；填正則時是一段模式",
   "guiLoadEventsFailed": "讀取事件失敗：{}",
   "guiPermissionRulesHintLong": "一條規則只記住「一個工具 + 一個精確目標」，因此不會悄悄覆蓋到別的命令或檔案。移除後 Agent 會重新詢問。目標按記錄時的原文顯示，不裁剪空白。",
-  "guiPermissionRulesReadOnly": "唯讀檢視：規則由 web 管理端（或授權彈窗的「總是允許」）寫入 data/permission_rules.json。"
+  "guiPermissionRulesReadOnly": "唯讀檢視：規則由 web 管理端（或授權彈窗的「總是允許」）寫入 data/permission_rules.json。",
+  "providerSearchScopeAll": "全部",
+  "providerSearchScopeName": "名稱",
+  "providerSearchScopeProtocol": "通訊協定",
+  "providerSearchScopeUrl": "URL",
+  "providerSearchScopeRpm": "RPM"
 }

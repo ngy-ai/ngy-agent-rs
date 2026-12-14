@@ -105,6 +105,7 @@ impl Shell {
                     "mcp",
                     &mcp_id,
                     armed,
+                    true,
                     MCP_ACTIONS_WIDTH,
                     move |window, app| {
                         let _ = edit_target.update(app, |this, cx| {

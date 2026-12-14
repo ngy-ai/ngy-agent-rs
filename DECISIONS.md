@@ -3334,3 +3334,61 @@ Consequences:
   定宽 div，句子在胶囊里折两行——行高一点，字都在框里。英文的 `Confirms requests
   carrying a vault key` 一直是同样的毛病，只是没人拿 1:1 截图看过。
 
+
+## ADR-065 — 提供商页：刷新、只读也画写按钮、搜索范围五档
+
+Status: Accepted (2026-12-14)
+
+Context:
+
+- 用户拿源 web 端的「供应商管理」截图对照桌面窗口，指出两处：这一页要有**刷新**和
+  **添加 / 编辑 / 删除**；搜索框**前边**要有范围（全部、名称、协议、URL、RPM）。
+- 前三样在 ADR-037 就移植了，但按 ADR-017/028 的规矩只在写模式出现。用户看到的是默认
+  启动的只读窗口：整列操作与「新建」都不在，于是「有这个功能」和「这个窗口不让写」
+  在界面上长得一模一样。
+- 范围这一层源面板**没有**：`ProviderManager.jsx` 把 `name`、`protocol`、`base_url`
+  直接递给 `matchesKeyword`。所以它不是移植，是新加的界面能力。
+
+Decision:
+
+1. **刷新一直在，且不是写操作**：`reload_llm` 重读提供商与模型两张表（一次编辑会改
+   每一行模型的 `provider_name`/`protocol`，两张表是读时 join 的）。只读窗口里库也可能被
+   web 端改，所以它不受 `writable` 约束。重读成功后清掉 `confirm_provider_delete`——
+   待确认的那个 id 可能已经不在了，留着会让下一次点击删掉一个用户没在看的目标。
+2. **只读窗口里「新建 / 编辑 / 删除」照画，点击说明原因**。这是对 ADR-017/028「写控件只在
+   写模式出现」的一处**例外，只限提供商页**：用户明确要求这一页有这三个功能，而藏起来的
+   代价是看不出差在哪。回调里 `writable` 为假时写 `guiReadOnlyNoWrite` 到页内错误行，
+   不打开表单、不进入确认态。
+   - `row_actions` 因此多一个 `writable` 参数：为假时「编辑」用 muted 色（「删除」本就是
+     muted），指针与点击行为交给调用方解释。模型页与 MCP 页仍在写模式下渲染，传 `true`。
+   - 已知不一致：其它管理页仍是「写模式才出现写控件」。要不要统一，是下一页的问题。
+3. **搜索范围 `ProviderScope` 五档**（全部 / 名称 / 协议 / URL / RPM），chips 放在输入框
+   **前边**（用户指定），与记忆页、技能页的 chip 行同一形状。
+   - `All` 是**四列之和**，比源的三列多一个 `rpm`：页面上看得见的列，在「全部」里搜不到
+     会让人以为这列不存在。`PROVIDER_SEARCH_FIELDS` 仍是源的三项，fixture 对照的是它。
+   - `Rpm` 按**显示**匹配：`rpm_limit > 0` 就是那个数字，`0` 是当前语言的「不限」
+     （俄语 `без лимита`）。搜 `0` 不命中——页面上从来没有 `0` 这个字符。
+   - 测试 `the_provider_scope_picks_the_column` 钉住「同一个词四档四个答案」「All 是四列
+     之和」「0 不等于 0」三件事。原有 `filters_match_the_javascript` 改用
+     `ProviderScope::All` 跑源 fixture，结果不变（源行没有预算，针里也没有 `unlimited`）。
+4. **布局**：范围 chips + 320 px 输入框 + 计数在一行，`flex_wrap`——长语言（俄/德）下折行，
+   而不是把输入框或计数推到窗口外（ADR-064 的 `min-width: auto` 教训）。
+
+Consequences:
+
+- 表头操作列恒定（`provider_header(theme, lang)` 去掉 `writable`），布局预算的提供商一行
+  本来就含 `PROVIDER_ACTIONS_WIDTH`，不变。
+- 五枚 chip 的文案进六份包（`providerSearchScopeAll/Name/Protocol/Url/Rpm`，1,199 键）。
+- 实拍（英文只读 / 英文写模式 / 俄语只读 / 俄语写模式）：
+  - 只读：`Refresh providers` + `New provider` + 五枚 chip + `Actions`（`Edit` / `Remove`
+    灰）；点三个写按钮各得一行红字 `Read-only mode — writing is not available.`，
+    不打开表单、`Remove` 不变 `Confirm`；俄语红字 `Режим только чтения — запись недоступна.`
+    完整落在窗口内。
+  - 范围：`Name` 下搜 `openai` → 1/3（只有第一行名字含它）；`Protocol` → 3/3；`RPM` 搜
+    `10` → 2/3；`Всё` 搜 `25` → 1/3（haimacloud 的 RPM 列）。空针仍是全部。
+  - 刷新：外部 `sqlite3` 把 haimacloud 的 `rpm_limit` 从 0 改成 25 → 点 `Refresh providers`
+    → 该行从 `unlimited` 变 `25`。这是「按钮真的读了库」的证据，不是「点了没报错」。
+  - 写模式：`New provider` 表单填 `test-provider` + `https://example.com/v1` → 列表 4/4；
+    两击 `Remove` → 3/3。
+- 未做：范围不持久化（重启回「全部」，切页保留）；刷新只重读 LLM 两张表，不重读设置类文件；
+  其它页的只读写按钮仍隐藏。
