@@ -11,7 +11,14 @@ junction，两边看到的是同一批文件（ADR-002）。
 
 | 位置 | 是什么 |
 |---|---|
-| `src/main.rs` | 窗口壳：侧栏、14 个页面、写模式表单。只做展示映射，逻辑在 crate 里 |
+| `src/main.rs` | 只剩 `mod` 声明、`use` 和 `fn main`——开窗口，别的都在下面 |
+| `src/shell/` | 窗口的框架：`mod.rs` 是 `Shell` 的状态与导航，`construct.rs` 是四种开法，`chrome.rs` 是侧栏与页头 |
+| `src/pages/` | 14 个页面，一页一文件；页面只画，读模型在 `dao-rs`、纯函数在 `search/` |
+| `src/forms/` | 写模式的表单：草稿、输入框、提交前的检查，一个表单一个文件 |
+| `src/ui/` | 两个以上页面共用的东西：表格框、卡片、徽章、分页、点击手感 |
+| `src/search/` | 关键词的语义，以及各页的字段清单 |
+| `src/prefs.rs` · `src/layout.rs` · `src/types.rs` | 窗口自己的偏好 · 所有布局数字 · 页面之间传的值类型 |
+| `src/tests.rs` + `src/tests/` | 窗口的测试，一页或一件事一个文件 |
 | `src/i18n.rs` + `locales/` | 六份语言包（从 `web-admin/src/locales/` 原样搬来，末尾补 18 个 `gui*` 键） |
 | `dao-rs/` | SQLite 读写：原 `dao/` 的查询，加 `routes/` 落在服务层的校验、文案与写事务 |
 | `crates/pycompat/` | Python 运行时语义：`str()`/`repr()`、float repr、`json.dumps`、key 归一 |
@@ -37,7 +44,8 @@ junction，两边看到的是同一批文件（ADR-002）。
 - Python 侧用真 `TestClient` / 真 `_SqliteTaskStore` / 真 `_load_*` 装载器；JS 侧用 node 求值
   真 `.jsx`（按文本切出 `useMemo` 语句、注入 `matchesKeyword` 等原函数），不重写一遍再比。
 - 生成物提交进库：`fixtures/*.json`、以及由 `fixtures/gen_catalog.py` 生成的
-  `dao-rs/src/catalog.rs`。**不要手改生成文件**——它有测试比回 fixture。
+  `dao-rs/src/catalog/`（一个分类一个文件，`TOOLS` 按注册顺序排在 `mod.rs`）。
+  **不要手改生成文件**——它有测试比回 fixture；要改就改生成器再重跑。
 - 边界必须有用例：坏 JSON、越界数值、坏正则、空串/纯空白、`null` 的三种语义、库满、不存在
   的 id。源里「不可达」的分支也要记一条（ADR-031 的 clamp）。
 - 新测试要能红：故意改坏实现再跑一次（ADR-043/044/045 都这么验过）。
@@ -67,8 +75,8 @@ junction，两边看到的是同一批文件（ADR-002）。
 
 ### 界面
 
-- 一页一个 `*_page` 函数放在 `src/main.rs`，**纯函数与读模型放 crate**（`layout_budget`、
-  过滤、写入校验都在那里测）。
+- 一页一个 `*_page` 函数，放在 `src/pages/` 里那一页的文件；**纯函数与读模型放 crate**
+  （`layout_budget`、过滤、写入校验都在那里测）。`src/main.rs` 自己只留 `mod`/`use`/`fn main`。
 - 可点元素只走 `ClickTo::click`（手型 + 悬停 + 按下，ADR-050），不要手写 `on_click`。
 - 颜色：填色 token 不当字色（ADR-052）；字用正文色或 `red`；琥珀色档位不互换（ADR-057）。
 - 固定列宽有预算：内容宽 977 = 1280 − 侧栏 255 − 留白 24×2。加列/加操作列要更新
@@ -84,15 +92,18 @@ junction，两边看到的是同一批文件（ADR-002）。
   先拆再改。
 - **拆完先 commit**：拆分与功能改动不放进同一个提交（「拆完」和「实现」两件事各自可回滚）。
 - 拆分沿用现有形状：`lib.rs` 只留类型定义与 `mod` 声明，一个职责一个模块
-  （`dao-rs` 的 `agents.rs` / `catalog.rs` / `llm.rs` … 就是照这个拆的）；`main.rs` 里的页面
-  同理，一页一个模块。
-- 现状：`src/main.rs`（约 13.5k 行）与 `dao-rs/src/lib.rs`（约 3.7k 行）已经远超这条线，
-  往里加东西前先拆，别再往上堆。
+  （`dao-rs` 的 `write.rs` / `store.rs` / `read.rs`，生成物 `catalog/<分类>.rs`）；窗口侧
+  一页一个文件，`src/tests/` 与 `dao-rs/src/tests/` 里一件事一个文件。
+- 一个模块被拆成文件后，父模块用 `pub(crate) use 子模块::*;` 把它放回 `crate::*` 能够到的
+  位置；只装 `impl` 块的子模块没有名字可导出，就只 `mod` 不 `use`。
+- 现状（2026-12）：最大的几个文件都在 700 行以内；`dao-rs/src/settings.rs`（709）与
+  `crates/policy-rs/src/deny.rs`（733）是「约」的边界，下次动它们时顺手拆。
 
 ### 文档与提交
 
 - 文档（本文件、`MAP.md`、`DECISIONS.md`、`GLOSSARY.md`）用中文。crate 的 `//!` / `///` 与
-  Python 源同语（英文），`src/main.rs` 用中文讲「为什么」——两种都是现状，跟着文件走。
+  Python 源同语（英文），窗口侧（`src/pages/`、`src/forms/`、`src/ui/` …）用中文讲「为什么」
+  ——两种都是现状，跟着文件走。
 - 一轮工作收尾要同时更新三处：`DECISIONS.md` 追一条 ADR、`MAP.md` 对应行追加
   「日期 + ADR 号 + 一句话证据」、新术语补 `GLOSSARY.md` 一行。
 - 完成即提交，不用等提醒。提交信息是**中文一行**，说清「做了什么 + 为什么」，必要时带 ADR 号：
@@ -103,7 +114,8 @@ junction，两边看到的是同一批文件（ADR-002）。
   不 `push`、不 `--amend`；只提交本次涉及的文件（必要时 `git commit -- <paths>`）。
 - 不提交：`target/`、`audit.jsonl`、`.workbuddy/`（走查截图的草稿）、临时探针。
 - 新 crate 要登记到根 `Cargo.toml` 的 `[workspace] members`，否则 `cargo test -p <crate>` 会拒跑
-  「有 dev-dependency 却不是成员」的包；`usage-rs` 与 `crates/pycompat` 故意留在外面。
+  「有 dev-dependency 却不是成员」的包。`usage-rs` 自带 `[workspace]` 表，故意不在这棵树里
+  （pyo3 不该进二进制的依赖）；`crates/pycompat` 被 `dao-rs` 用路径依赖引用，所以自动是成员。
   新依赖先看是否已在依赖树里（同版本不会多编译一次）。
 
 ## 快速校验
@@ -111,9 +123,9 @@ junction，两边看到的是同一批文件（ADR-002）。
 ```powershell
 cargo build                      # 根 package（GUI 二进制）
 cargo test                       # 只跑根 package：界面逻辑 + 各页 fixture 比对
-cargo test --workspace           # 加上 dao-rs / cron-rs / skill-rs / policy-rs
+cargo test --workspace           # 加上 dao-rs / cron-rs / skill-rs / policy-rs / pycompat
 cargo test -p dao-rs             # 只跑某一层；dao-rs 有若干用例要读真实库，库不在会跳过
-cargo test --manifest-path usage-rs/Cargo.toml
+cargo test --manifest-path usage-rs/Cargo.toml   # pyo3 那一份证据，自带 workspace
 python tools/shot.py "ngy agent" shots/x.png --scale 0.62
 python tools/shot.py "ngy agent" shots/x.png --probe X,Y --pixel X,Y
 ```
