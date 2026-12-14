@@ -6,13 +6,16 @@
 
 use crate::*;
 
-pub(crate) fn load_skills(store: &dao_rs::Store) -> Result<SkillsLoad, String> {
+pub(crate) fn load_skills(
+    store: &dao_rs::Store,
+    lang: Lang,
+) -> Result<SkillsLoad, String> {
     // `stored_skill_roots` returns `None` for "never configured" and `Some([])` for
     // "configured empty", and `resolve_roots` needs both cases to stay distinct —
     // the empty list still falls through to `SKILLS_ROOT`, as the source does.
     let stored = store
         .stored_skill_roots()
-        .map_err(|error| format!("读取技能根文件夹失败：{error}"))?;
+        .map_err(|error| trf(lang, "guiLoadSkillRootsFailed", &[&error.to_string()]))?;
     let stored: Option<Vec<skill_rs::SkillRoot>> = stored.map(|roots| {
         roots
             .into_iter()
@@ -118,11 +121,11 @@ impl Shell {
                 h_flex()
                     .flex_wrap()
                     .gap_6()
-                    .child(fact(theme, "根文件夹", shown.len().to_string()))
-                    .child(fact(theme, "技能", data.skills.len().to_string()))
+                    .child(fact(theme, tr(self.lang, "guiRootFolders"), shown.len().to_string()))
+                    .child(fact(theme, tr(self.lang, "menuSkills"), data.skills.len().to_string()))
                     .child(fact(
                         theme,
-                        "默认根",
+                        tr(self.lang, "guiDefaultRoot"),
                         if shown_default.is_empty() {
                             "-".to_string()
                         } else {
@@ -131,7 +134,7 @@ impl Shell {
                     ))
                     .child(fact(
                         theme,
-                        "来源",
+                        tr(self.lang, "memoryConfigSource"),
                         skill_root_source_label(data.skill_root_source, self.lang).to_string(),
                     )),
             );
@@ -147,20 +150,24 @@ impl Shell {
                 .items_center()
                 .child(div().flex_1().text_sm().child(path.clone()));
             if *is_default {
-                line = line.child(status_badge(theme, "默认", theme.primary).into_any_element());
+                line = line.child(status_badge(theme, tr(self.lang, "skillRootDefault"), theme.primary).into_any_element());
             }
             line = line.child(
                 div()
                     .text_xs()
                     .text_color(theme.muted_foreground)
-                    .child(format!("{count} 个技能")),
+                    .child(trf(
+                        self.lang,
+                        "guiSkillCount",
+                        &[&count.to_string()],
+                    )),
             );
             if self.writable {
                 if !*is_default {
                     let target = weak.clone();
                     let chosen = index;
                     line = line.child(
-                        action_button(theme, "设为默认", false)
+                        action_button(theme, tr(self.lang, "skillRootSetDefault"), false)
                             .id(SharedString::from(format!("skill-default-{index}")))
                             .click(theme, move |_, _, app| {
                                 let _ = target.update(app, |this, cx| {
@@ -173,7 +180,7 @@ impl Shell {
                 let target = weak.clone();
                 let removed = index;
                 line = line.child(
-                    action_button(theme, "移除", true)
+                    action_button(theme, tr(self.lang, "skillRootRemove"), true)
                         .id(SharedString::from(format!("skill-remove-{index}")))
                         .click(theme, move |_, _, app| {
                             let _ = target.update(app, |this, cx| {
@@ -199,7 +206,7 @@ impl Shell {
                             .flex_1()
                             .child(Input::new(&self.skill_root_input).cleanable(true)),
                     )
-                    .child(action_button(theme, "添加", false).id("skill-add").click(
+                    .child(action_button(theme, tr(self.lang, "skillRootAdd"), false).id("skill-add").click(
                         theme,
                         move |_, window, app| {
                             let _ = add_target.update(app, |this, cx| {
@@ -215,7 +222,7 @@ impl Shell {
                     .gap_3()
                     .items_center()
                     .child(
-                        action_button(theme, "保存技能根", false)
+                        action_button(theme, tr(self.lang, "guiSaveSkillRoots"), false)
                             .id("skill-save")
                             .click(theme, move |_, _, app| {
                                 let _ = save_target.update(app, |this, cx| {
@@ -228,7 +235,7 @@ impl Shell {
                         div()
                             .text_xs()
                             .text_color(theme.muted_foreground)
-                            .child("保存会整体替换列表，并按新列表重新扫描技能。"),
+                            .child(tr(self.lang, "guiSkillRootsReplaceHint")),
                     ),
             );
             if let Some(error) = &self.skill_roots_error {
@@ -252,7 +259,7 @@ impl Shell {
                                     .child(Input::new(&self.skill_import_input).cleanable(true)),
                             )
                             .child(
-                                action_button(theme, "导入", false)
+                                action_button(theme, tr(self.lang, "skillAddGithubImport"), false)
                                     .id("skill-import")
                                     .click(theme, move |_, window, app| {
                                         let _ = import_target.update(app, |this, cx| {
@@ -266,13 +273,14 @@ impl Shell {
                         div()
                             .text_xs()
                             .text_color(theme.muted_foreground)
-                            .child(format!(
-                                "复制到这个文件夹：{}；源文件夹名就是技能名，同名不覆盖。",
-                                if data.skill_default_root.is_empty() {
+                            .child(trf(
+                                self.lang,
+                                "guiSkillImportCopyHint",
+                                &[if data.skill_default_root.is_empty() {
                                     "-"
                                 } else {
                                     data.skill_default_root.as_str()
-                                }
+                                }],
                             )),
                     ),
             );
@@ -287,13 +295,13 @@ impl Shell {
         } else {
             roots_panel = roots_panel
                 .child(div().text_xs().text_color(theme.muted_foreground).child(
-                "只读视图：根文件夹存在 settings 的 skills_roots 行，技能是根文件夹下的子文件夹。",
+                tr(self.lang, "guiSkillRootsReadOnly"),
             ));
         }
 
         let mut content = v_flex().gap_4().child(roots_panel);
         if shown.is_empty() {
-            content = content.child(empty_note(theme, "没有配置技能根文件夹。"));
+            content = content.child(empty_note(theme, tr(self.lang, "guiSkillRootsEmpty")));
         }
 
         // Scope chips instead of a `<select>`, for the reason the memories page gives:
@@ -301,7 +309,8 @@ impl Shell {
         // which one is active. Both numbers because "3" alone cannot say whether 3 is
         // all of them — the source prints `matched/total` for the same reason.
         let mut scope_chips = h_flex().gap_1();
-        for (scope, label) in SkillScope::OPTIONS {
+        for (scope, _) in SkillScope::OPTIONS {
+            let label = scope.label(self.lang);
             let target = weak.clone();
             let active = self.skill_scope == scope;
             scope_chips = scope_chips.child(
@@ -346,7 +355,7 @@ impl Shell {
                 ),
         );
         if filtering && visible.is_empty() {
-            content = content.child(empty_note(theme, format!("没有匹配「{needle}」的技能。")));
+            content = content.child(empty_note(theme, trf(self.lang, "guiSkillNoMatchFor", &[&needle])));
         }
         for root in &data.skill_roots {
             let skills: Vec<&Skill> = visible
@@ -362,7 +371,7 @@ impl Shell {
             }
             let mut rows = v_flex();
             if skills.is_empty() {
-                rows = rows.child(empty_note(theme, "这个根文件夹里没有技能。"));
+                rows = rows.child(empty_note(theme, tr(self.lang, "guiSkillRootEmpty")));
             }
             for skill in &skills {
                 let action = if self.writable {
@@ -374,7 +383,15 @@ impl Shell {
                     let named_root = root.path.clone();
                     let name = skill.name.clone();
                     Some(
-                        action_button(theme, if armed { "确认移除" } else { "移除" }, true)
+                        action_button(
+                                theme,
+                                if armed {
+                                    tr(self.lang, "guiConfirmRemove")
+                                } else {
+                                    tr(self.lang, "skillRootRemove")
+                                },
+                                true,
+                            )
                             .id(SharedString::from(format!(
                                 "skill-delete-{}-{}",
                                 root.path, skill.name
@@ -440,7 +457,11 @@ impl Shell {
         }
         if text.chars().count() > dao_rs::MAX_SKILL_ROOT_CHARS {
             self.skill_roots_error =
-                Some(format!("路径最长 {} 字。", dao_rs::MAX_SKILL_ROOT_CHARS));
+                Some(trf(
+                    self.lang,
+                    "guiSkillRootMaxChars",
+                    &[&dao_rs::MAX_SKILL_ROOT_CHARS.to_string()],
+                ));
             return;
         }
         // The route's own duplicate rule, asked before the save: the form should never
@@ -452,7 +473,7 @@ impl Shell {
             is_default: false,
         });
         if dao_rs::normalize_skill_roots(&probe).len() == self.skill_roots_draft.len() {
-            self.skill_roots_error = Some("这个文件夹已经在列表里。".to_string());
+            self.skill_roots_error = Some(tr(self.lang, "guiSkillRootDuplicate").to_string());
             return;
         }
         // The first root is the default, because a list with none is what the route
@@ -493,7 +514,7 @@ impl Shell {
     pub(crate) fn save_skill_roots(&mut self) {
         self.skill_roots_error = None;
         if !self.writable {
-            self.skill_roots_error = Some("只读模式，无法写入。".to_string());
+            self.skill_roots_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
             return;
         }
         let draft = self.skill_roots_draft.clone();
@@ -522,12 +543,12 @@ impl Shell {
         self.skill_import_error = None;
         self.skill_delete_error = None;
         if !self.writable {
-            self.skill_import_error = Some("只读模式，无法写入。".to_string());
+            self.skill_import_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
             return;
         }
         let source = self.skill_import_input.read(cx).value().trim().to_string();
         if source.is_empty() {
-            self.skill_import_error = Some("请填写要导入的本地文件夹。".to_string());
+            self.skill_import_error = Some(tr(self.lang, "guiSkillImportRequired").to_string());
             return;
         }
         match skill_rs::import_into_roots(&self.data.skill_roots, "", &source) {
@@ -550,7 +571,7 @@ impl Shell {
     pub(crate) fn click_delete_skill(&mut self, root: &str, name: &str) {
         self.skill_delete_error = None;
         if !self.writable {
-            self.skill_delete_error = Some("只读模式，无法写入。".to_string());
+            self.skill_delete_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
             return;
         }
         let pair = (root.to_string(), name.to_string());
@@ -576,7 +597,7 @@ impl Shell {
     pub(crate) fn reload_skills(&mut self) -> Result<(), String> {
         let loaded = match self.store.as_ref() {
             None => return Ok(()),
-            Some(store) => load_skills(store)?,
+            Some(store) => load_skills(store, self.lang)?,
         };
         self.data.skill_roots = loaded.roots;
         self.data.skills = loaded.skills;

@@ -60,24 +60,32 @@ impl Shell {
                 h_flex()
                     .flex_wrap()
                     .gap_6()
-                    .child(fact(theme, "跨会话使用记忆", yes_no(config.enabled, self.lang)))
                     .child(fact(
                         theme,
-                        "任务结束时自动提取",
+                        tr(self.lang, "memoryEnabled"),
+                        yes_no(config.enabled, self.lang),
+                    ))
+                    .child(fact(
+                        theme,
+                        tr(self.lang, "guiMemoryAutoExtract"),
                         yes_no(config.auto_extract, self.lang),
                     ))
                     .child(fact(
                         theme,
-                        "索引上限",
-                        format!("{} 字符", config.max_prompt_chars),
+                        tr(self.lang, "guiMemoryIndexLimit"),
+                        trf(
+                            self.lang,
+                            "guiCharCount",
+                            &[&config.max_prompt_chars.to_string()],
+                        ),
                     ))
-                    .child(fact(theme, "来源", config.source.clone())),
+                    .child(fact(theme, tr(self.lang, "memoryConfigSource"), config.source.clone())),
             );
 
         if self.writable {
             let on_off: Vec<(Option<String>, String)> = vec![
-                (Some("on".to_string()), "开启".to_string()),
-                (Some("off".to_string()), "关闭".to_string()),
+                (Some("on".to_string()), tr(self.lang, "agentsMdEnabledOn").to_string()),
+                (Some("off".to_string()), tr(self.lang, "agentsMdEnabledOff").to_string()),
             ];
             let enabled_current = if self.memory_enabled {
                 Some("on")
@@ -96,7 +104,7 @@ impl Shell {
                 .gap_4()
                 .child(config_choice_row(
                     theme,
-                    "使用记忆",
+                    tr(self.lang, "guiMemoryUse"),
                     ConfigChoice::MemoryEnabled,
                     enabled_current,
                     &on_off,
@@ -104,7 +112,7 @@ impl Shell {
                 ))
                 .child(config_choice_row(
                     theme,
-                    "结束时自动提取",
+                    tr(self.lang, "guiMemoryAutoExtract"),
                     ConfigChoice::MemoryAutoExtract,
                     extract_current,
                     &on_off,
@@ -117,7 +125,7 @@ impl Shell {
                             div()
                                 .text_xs()
                                 .text_color(theme.muted_foreground)
-                                .child("索引上限（0–12000 字符）"),
+                                .child(tr(self.lang, "guiMemoryIndexLimitPlaceholder")),
                         )
                         .child(
                             div()
@@ -126,7 +134,7 @@ impl Shell {
                         ),
                 )
                 .child(
-                    action_button(theme, "保存", false)
+                    action_button(theme, tr(self.lang, "webSearchSave"), false)
                         .id("save-memory-config")
                         .click(theme, move |_, _, app| {
                             let _ = target.update(app, |this, cx| {
@@ -144,9 +152,9 @@ impl Shell {
         config_panel = config_panel
             .child(div().text_xs().text_color(theme.muted_foreground).child(
             if self.writable {
-                "开关存在 settings 表的 memory_config 行，保存后立即对新任务生效。"
+                tr(self.lang, "guiMemoryConfigHint")
             } else {
-                "只读视图：开关存在 settings 表的 memory_config 行，由 web 端的「记忆设置」写入。"
+                tr(self.lang, "guiMemoryConfigReadOnly")
             },
         ));
 
@@ -155,7 +163,8 @@ impl Shell {
         // desktop window has room to show the options, and the current scope is
         // otherwise invisible until opened.
         let mut scope_chips = h_flex().gap_1();
-        for (scope, label) in MemoryScope::OPTIONS {
+        for (scope, _) in MemoryScope::OPTIONS {
+            let label = scope.label(self.lang);
             let target = weak.clone();
             let active = self.memory_scope == scope;
             scope_chips = scope_chips.child(
@@ -203,12 +212,12 @@ impl Shell {
 
         let mut rows = v_flex();
         if self.data.memories.is_empty() {
-            rows = rows.child(empty_note(theme, "暂无记忆"));
+            rows = rows.child(empty_note(theme, tr(self.lang, "memoryListEmpty")));
         } else if visible.is_empty() {
             // Two different empties: no notes at all, versus notes that do not match.
             rows = rows.child(empty_note(
                 theme,
-                format!("没有匹配「{}」的记忆。", query.trim()),
+                trf(self.lang, "guiMemoryNoMatchFor", &[query.trim()]),
             ));
         }
         for memory in &visible {
@@ -283,7 +292,7 @@ impl Shell {
                         .w(px(MEMORY_TYPE_WIDTH))
                         .text_xs()
                         .text_color(theme.muted_foreground)
-                        .child(memory_type_label(&memory.kind)),
+                        .child(memory_type_label(&memory.kind, self.lang)),
                 )
                 .child(
                     div()
@@ -328,7 +337,7 @@ impl Shell {
                                 .border_color(theme.border)
                                 .text_xs()
                                 .cursor_pointer()
-                                .child("编辑")
+                                .child(tr(self.lang, "scheduleEdit"))
                                 .click(theme, move |_, window, app| {
                                     app.stop_propagation();
                                     let edit_id = edit_id.clone();
@@ -352,7 +361,11 @@ impl Shell {
                                 // The armed label is the confirmation: deleting a note
                                 // is not undoable, and a dialog for one row would be
                                 // heavier than the row itself.
-                                .child(if armed { "确认删除" } else { "删除" })
+                                .child(if armed {
+                                    tr(self.lang, "guiConfirmDelete")
+                                } else {
+                                    tr(self.lang, "taskDelete")
+                                })
                                 .click(theme, move |_, _, app| {
                                     app.stop_propagation();
                                     let delete_id = delete_id.clone();
@@ -386,10 +399,13 @@ impl Shell {
                     div()
                         .text_xs()
                         .text_color(theme.muted_foreground)
-                        .child(format!(
-                            "{} · 保存于 {}",
-                            memory_type_label(&memory.kind),
-                            stamp_of(&memory.created_at)
+                        .child(trf(
+                            self.lang,
+                            "guiSavedAt",
+                            &[
+                                memory_type_label(&memory.kind, self.lang),
+                                &stamp_of(&memory.created_at),
+                            ],
                         )),
                 );
                 match session_id {
@@ -407,7 +423,11 @@ impl Shell {
                                 .text_xs()
                                 .text_color(theme.primary)
                                 .cursor_pointer()
-                                .child(format!("打开来源任务 {}", short_id(&task_id)))
+                                .child(trf(
+                                    self.lang,
+                                    "guiOpenSourceTask",
+                                    &[&short_id(&task_id)],
+                                ))
                                 .click(theme, move |_, _, app| {
                                     let session_id = session_id.clone();
                                     let task_id = task_id.clone();
@@ -423,7 +443,11 @@ impl Shell {
                             div()
                                 .text_xs()
                                 .text_color(theme.muted_foreground)
-                                .child(format!("任务 {}", dash_if_empty(&memory.source_task_id))),
+                                .child(trf(
+                                    self.lang,
+                                    "guiTaskLabel",
+                                    &[&dash_if_empty(&memory.source_task_id)],
+                                )),
                         );
                     }
                 }
@@ -460,7 +484,7 @@ impl Shell {
         if self.writable {
             let target = weak.clone();
             toolbar = toolbar.child(
-                action_button(theme, "新增记忆", false)
+                action_button(theme, tr(self.lang, "memoryNew"), false)
                     .id("new-memory")
                     .click(theme, move |_, window, app| {
                         let _ = target.update(app, |this, cx| {
@@ -476,9 +500,9 @@ impl Shell {
             if ticked > 0 {
                 let armed = self.confirm_memory_batch;
                 let label = if armed {
-                    format!("确认删除 {ticked} 条")
+                    trf(self.lang, "guiConfirmDeleteCount", &[&ticked.to_string()])
                 } else {
-                    format!("删除选中 {ticked}")
+                    trf(self.lang, "guiDeleteSelected", &[&ticked.to_string()])
                 };
                 let bulk_target = weak.clone();
                 toolbar = toolbar.child(
@@ -493,7 +517,7 @@ impl Shell {
                 );
                 let clear_target = weak.clone();
                 toolbar = toolbar.child(
-                    action_button(theme, "清除选择", false)
+                    action_button(theme, tr(self.lang, "guiClearSelection"), false)
                         .id("clear-memory-selection")
                         .click(theme, move |_, _, app| {
                             let _ = clear_target.update(app, |this, cx| {
@@ -510,7 +534,11 @@ impl Shell {
                         div()
                             .text_xs()
                             .text_color(theme.muted_foreground)
-                            .child(format!("其中 {hidden_ticks} 条不在当前筛选内")),
+                            .child(trf(
+                                self.lang,
+                                "guiHiddenByFilter",
+                                &[&hidden_ticks.to_string()],
+                            )),
                     );
                 }
             }

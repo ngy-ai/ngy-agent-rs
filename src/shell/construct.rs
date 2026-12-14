@@ -16,7 +16,7 @@ impl Shell {
             Ok(opened) => opened,
             Err(error) => return Self::failed(window, cx, error),
         };
-        let data = match load_overview(&store, &path) {
+        let data = match load_overview(&store, &path, prefs.lang) {
             Ok(data) => data,
             Err(error) => return Self::failed_with_store(window, cx, store, error),
         };

@@ -45,9 +45,21 @@ impl Shell {
                 h_flex()
                     .flex_wrap()
                     .gap_6()
-                    .child(fact(theme, "记住的许可", format!("{} 条", view.total)))
-                    .child(fact(theme, "工具", format!("{} 个", view.options.len())))
-                    .child(fact(theme, "规则文件", data.permission_rules_path.clone())),
+                    .child(fact(
+                        theme,
+                        tr(self.lang, "guiRememberedPermissions"),
+                        trf(self.lang, "guiItemCount", &[&view.total.to_string()]),
+                    ))
+                    .child(fact(
+                        theme,
+                        tr(self.lang, "overviewStatTools"),
+                        trf(self.lang, "guiToolCount", &[&view.options.len().to_string()]),
+                    ))
+                    .child(fact(
+                        theme,
+                        tr(self.lang, "permissionRulesPath"),
+                        data.permission_rules_path.clone(),
+                    )),
             );
         if !data.permission_rules_present {
             panel = panel.child(div().text_xs().text_color(theme.muted_foreground).child(
@@ -78,7 +90,7 @@ impl Shell {
             theme,
             weak.clone(),
             None,
-            format!("全部命令 ({})", view.total),
+            trf(self.lang, "guiAllCommands", &[&view.total.to_string()]),
             self.permission_tool.is_none(),
         ));
         for (tool, count) in &view.options {
@@ -93,12 +105,12 @@ impl Shell {
         content = content.child(chips);
 
         if view.total == 0 {
-            content = content.child(empty_note(theme, "暂无记住的许可。"));
+            content = content.child(empty_note(theme, tr(self.lang, "permissionRulesEmpty")));
         } else if view.rows.is_empty() {
             // The source's second branch: a list with rows that none of them matched is
             // not an empty list, and saying "暂无" there would send the operator looking
             // for a file problem that does not exist.
-            content = content.child(empty_note(theme, "没有匹配结果"));
+            content = content.child(empty_note(theme, tr(self.lang, "managerSearchNoMatch")));
         } else {
             let mut rows = v_flex();
             for rule in &view.rows {
@@ -129,7 +141,11 @@ impl Shell {
                             .text_xs()
                             .text_color(theme.red)
                             .cursor_pointer()
-                            .child(if armed { "确认移除" } else { "移除" })
+                            .child(if armed {
+                                tr(self.lang, "guiConfirmRemove")
+                            } else {
+                                tr(self.lang, "permissionRulesRemove")
+                            })
                             .click(theme, move |_, _, app| {
                                 app.stop_propagation();
                                 let tool = remove_tool.clone();
@@ -155,6 +171,7 @@ impl Shell {
                 weak.clone(),
                 view.page,
                 view.total_pages,
+                self.lang,
             ));
         }
         content = content.child(div().text_xs().text_color(theme.muted_foreground).child(
@@ -186,7 +203,7 @@ impl Shell {
     pub(crate) fn click_remove_permission_rule(&mut self, tool: String, target: String) {
         self.permission_write_error = None;
         if !self.writable {
-            self.permission_write_error = Some("只读模式，无法写入。".to_string());
+            self.permission_write_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
             return;
         }
         let key = (tool.clone(), target.clone());
@@ -257,24 +274,26 @@ impl Shell {
                     h_flex()
                         .flex_wrap()
                         .gap_6()
-                        .child(fact(theme, "规则", format!("{} 条", data.deny_rules.len())))
                         .child(fact(
                             theme,
-                            "无法解析",
-                            format!("{} 条", data.deny_problems.len()),
+                            tr(self.lang, "guiRules"),
+                            trf(self.lang, "guiItemCount", &[&data.deny_rules.len().to_string()]),
                         ))
-                        .child(fact(theme, "规则文件", data.deny_path.clone())),
+                        .child(fact(
+                            theme,
+                            tr(self.lang, "guiUnparsable"),
+                            trf(self.lang, "guiItemCount", &[&data.deny_problems.len().to_string()]),
+                        ))
+                        .child(fact(theme, tr(self.lang, "permissionRulesPath"), data.deny_path.clone())),
                 )
                 .child(div().text_xs().text_color(theme.muted_foreground).child(
-                    "命中的「工具 + 参数组合」不会执行，也不会弹出确认。精确匹配比较整个值，\
-                             正则使用搜索；多个参数条件必须同时满足。改动在下一次工具调用时生效。",
+                    tr(self.lang, "denyListHint"),
                 )),
         );
 
         if !data.deny_present {
             content = content.child(div().text_xs().text_color(theme.muted_foreground).child(
-                "文件不存在。缺失按「没有规则」处理，这是源实现的选择：黑名单只能收回权限、\
-                         不能放宽，所以退化到空是安全的；确认流程仍然生效。",
+                tr(self.lang, "guiDenyListNoFile"),
             ));
         }
 
@@ -294,7 +313,7 @@ impl Shell {
                         div()
                             .text_sm()
                             .text_color(theme.red)
-                            .child("以下条目无法解析，已被忽略："),
+                            .child(tr(self.lang, "denyListProblems")),
                     )
                     .child(list),
             );
@@ -306,7 +325,7 @@ impl Shell {
         if self.writable && !self.deny_form_open {
             let target = weak.clone();
             toolbar = toolbar.child(
-                action_button(theme, "新增规则", false)
+                action_button(theme, tr(self.lang, "denyListAddTitle"), false)
                     .id("new-deny-rule")
                     .click(theme, move |_, window, app| {
                         let _ = target.update(app, |this, cx| {
@@ -326,7 +345,7 @@ impl Shell {
         }
 
         if data.deny_rules.is_empty() {
-            content = content.child(empty_note(theme, "暂无黑名单规则。"));
+            content = content.child(empty_note(theme, tr(self.lang, "denyListEmpty")));
         }
         for rule in &data.deny_rules {
             let action = if self.writable {
@@ -345,7 +364,11 @@ impl Shell {
                         .text_xs()
                         .text_color(theme.red)
                         .cursor_pointer()
-                        .child(if armed { "确认移除" } else { "移除" })
+                        .child(if armed {
+                                tr(self.lang, "guiConfirmRemove")
+                            } else {
+                                tr(self.lang, "permissionRulesRemove")
+                            })
                         .click(theme, move |_, _, app| {
                             let remove_id = remove_id.clone();
                             let _ = target.update(app, |this, cx| {
@@ -358,7 +381,7 @@ impl Shell {
             } else {
                 None
             };
-            content = content.child(deny_rule_card(theme, rule, action));
+            content = content.child(deny_rule_card(theme, rule, action, self.lang));
         }
 
         content = content.child(div().text_xs().text_color(theme.muted_foreground).child(
@@ -366,7 +389,7 @@ impl Shell {
                 "规则写在 data/tool_denylist.json，保存后下一次工具调用即生效。\
                      无法解析的条目在保存时会被丢弃——它本来就拦不住任何调用。"
             } else {
-                "只读视图：规则由 web 管理端写入 data/tool_denylist.json。"
+                tr(self.lang, "guiDenyListReadOnly")
             },
         ));
 

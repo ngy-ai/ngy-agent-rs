@@ -65,7 +65,7 @@ impl Shell {
                             .child(Input::new(&self.memory_description_input).cleanable(true)),
                     ),
             )
-            .child(memory_kind_row(theme, &self.memory_kind, weak.clone()))
+            .child(memory_kind_row(theme, &self.memory_kind, weak.clone(), self.lang))
             .child(
                 v_flex()
                     .gap_1()

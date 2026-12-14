@@ -381,6 +381,7 @@ impl Shell {
                             format!("deny-arg-kind-{index}"),
                             DenyMatchSlot::Argument(index),
                             weak.clone(),
+                            self.lang,
                         ))
                         .child(div().flex_1().child(Input::new(&row.value).cleanable(true))),
                 );
@@ -448,13 +449,14 @@ impl Shell {
                     .child(
                         v_flex()
                             .gap_1()
-                            .child(caption("工具匹配"))
+                            .child(caption(tr(self.lang, "denyListToolMatch")))
                             .child(deny_matcher_row(
                                 theme,
                                 &self.deny_tool_match,
                                 "deny-tool-kind",
                                 DenyMatchSlot::Tool,
                                 weak.clone(),
+                                self.lang,
                             )),
                     )
                     .child(

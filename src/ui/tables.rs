@@ -355,7 +355,12 @@ pub(crate) fn skill_root_source_label(source: &str, lang: Lang) -> &'static str 
 /// A `String` and not an enum: the set is the tool's vocabulary and a fifth kind would
 /// be a prompt change, not a migration — so the row draws whatever `MEMORY_TYPES` says
 /// and the route validates it again.
-pub(crate) fn memory_kind_row(theme: &Theme, current: &str, weak: WeakEntity<Shell>) -> AnyElement {
+pub(crate) fn memory_kind_row(
+    theme: &Theme,
+    current: &str,
+    weak: WeakEntity<Shell>,
+    lang: Lang,
+) -> AnyElement {
     let mut chips = h_flex().flex_wrap().gap_1();
     for kind in dao_rs::MEMORY_TYPES {
         let target = weak.clone();
@@ -375,7 +380,7 @@ pub(crate) fn memory_kind_row(theme: &Theme, current: &str, weak: WeakEntity<She
                 })
                 .text_xs()
                 .cursor_pointer()
-                .child(memory_type_label(kind))
+                .child(memory_type_label(kind, lang))
                 .click(theme, move |_, _, app| {
                     let _ = target.update(app, |this, cx| {
                         this.memory_kind = kind.to_string();
@@ -390,7 +395,7 @@ pub(crate) fn memory_kind_row(theme: &Theme, current: &str, weak: WeakEntity<She
             div()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child("类型"),
+                .child(tr(lang, "memorySearchScopeType")),
         )
         .child(chips)
         .into_any_element()

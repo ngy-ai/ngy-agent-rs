@@ -73,13 +73,18 @@ pub(crate) fn permission_rule_row(
 /// and the reason the model is told. `specLabel` in `DenyListManager.jsx` draws a
 /// regex between slashes, which is also the only way to tell `/…/` from a fixed
 /// value that happens to look like one.
-pub(crate) fn deny_rule_card(theme: &Theme, rule: &DenyRule, action: Option<AnyElement>) -> Div {
+pub(crate) fn deny_rule_card(
+    theme: &Theme,
+    rule: &DenyRule,
+    action: Option<AnyElement>,
+    lang: Lang,
+) -> Div {
     let title = h_flex()
         .flex_wrap()
         .gap_2()
         .items_center()
         .child(status_badge(theme, &rule.id, theme.muted_foreground).into_any_element())
-        .child(spec_chip(theme, &rule.tool))
+        .child(spec_chip(theme, &rule.tool, lang))
         .child(
             div()
                 .text_sm()
@@ -109,7 +114,7 @@ pub(crate) fn deny_rule_card(theme: &Theme, rule: &DenyRule, action: Option<AnyE
             div()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child("该工具的所有调用都会被拒绝"),
+                .child(tr(lang, "guiDenyAllCalls")),
         );
     } else {
         let mut args = v_flex().gap_1();
@@ -119,7 +124,7 @@ pub(crate) fn deny_rule_card(theme: &Theme, rule: &DenyRule, action: Option<AnyE
                     .gap_2()
                     .items_center()
                     .child(div().text_sm().child(format!("{} =", arg.field)))
-                    .child(spec_chip(theme, &arg.spec))
+                    .child(spec_chip(theme, &arg.spec, lang))
                     .child(
                         div()
                             .text_sm()
@@ -142,10 +147,18 @@ pub(crate) fn deny_rule_card(theme: &Theme, rule: &DenyRule, action: Option<AnyE
     card
 }
 
-pub(crate) fn spec_chip(theme: &Theme, spec: &policy_rs::deny::MatchSpec) -> AnyElement {
+pub(crate) fn spec_chip(
+    theme: &Theme,
+    spec: &policy_rs::deny::MatchSpec,
+    lang: Lang,
+) -> AnyElement {
     status_badge(
         theme,
-        if spec.is_regex() { "正则" } else { "精确" },
+        if spec.is_regex() {
+            tr(lang, "denyListMatchRegex")
+        } else {
+            tr(lang, "denyListMatchFixed")
+        },
         theme.muted_foreground,
     )
     .into_any_element()
@@ -157,11 +170,15 @@ pub(crate) fn deny_matcher_row(
     prefix: impl Into<SharedString>,
     slot: DenyMatchSlot,
     weak: WeakEntity<Shell>,
+    lang: Lang,
 ) -> AnyElement {
-    const KINDS: [(&str, &str); 2] = [("fixed", "精确"), ("regex", "正则")];
+    let kinds: [(&str, &str); 2] = [
+        ("fixed", tr(lang, "denyListMatchFixed")),
+        ("regex", tr(lang, "denyListMatchRegex")),
+    ];
     let prefix: SharedString = prefix.into();
     let mut chips = h_flex().gap_1();
-    for (kind, label) in KINDS {
+    for (kind, label) in kinds {
         let target = weak.clone();
         let slot = match slot {
             DenyMatchSlot::Tool => DenyMatchSlot::Tool,
@@ -348,6 +365,7 @@ pub(crate) fn permission_pager(
     weak: WeakEntity<Shell>,
     page: usize,
     total_pages: usize,
+    lang: Lang,
 ) -> AnyElement {
     h_flex()
         .items_center()
@@ -356,7 +374,7 @@ pub(crate) fn permission_pager(
             theme,
             weak.clone(),
             "permission-prev",
-            "上一页",
+            tr(lang, "permissionRulesPrev"),
             page > 1,
             -1,
             total_pages,
@@ -365,13 +383,17 @@ pub(crate) fn permission_pager(
             div()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child(format!("页码 {page} / {total_pages}")),
+                .child(trf(
+                    lang,
+                    "guiPageOf",
+                    &[&page.to_string(), &total_pages.to_string()],
+                )),
         )
         .child(permission_pager_button(
             theme,
             weak,
             "permission-next",
-            "下一页",
+            tr(lang, "permissionRulesNext"),
             page < total_pages,
             1,
             total_pages,

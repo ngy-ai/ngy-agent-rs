@@ -39,6 +39,21 @@ impl MemoryScope {
         (MemoryScope::Body, "正文"),
     ];
 
+    /// 下拉里的那一行。`OPTIONS` 里的标签是源里的中文，测试按它对照 fixture；
+    /// 画面要的是当前语言的，所以另开一个按 id 查表的入口。
+    pub(crate) fn label(self, lang: Lang) -> &'static str {
+        tr(
+            lang,
+            match self {
+                MemoryScope::All => "memorySearchScopeAll",
+                MemoryScope::Name => "memorySearchScopeName",
+                MemoryScope::Kind => "memorySearchScopeType",
+                MemoryScope::Description => "memorySearchScopeDescription",
+                MemoryScope::Body => "memorySearchScopeBody",
+            },
+        )
+    }
+
     pub(crate) fn id(self) -> &'static str {
         match self {
             MemoryScope::All => "all",
@@ -133,6 +148,19 @@ impl SkillScope {
         (SkillScope::Path, "路径"),
     ];
 
+    /// 同 `MemoryScope::label`：`OPTIONS` 留给 fixture 对照，画面走这里。
+    pub(crate) fn label(self, lang: Lang) -> &'static str {
+        tr(
+            lang,
+            match self {
+                SkillScope::All => "skillSearchScopeAll",
+                SkillScope::Name => "skillSearchScopeName",
+                SkillScope::Description => "skillSearchScopeDescription",
+                SkillScope::Path => "skillSearchScopePath",
+            },
+        )
+    }
+
     pub(crate) fn id(self) -> &'static str {
         match self {
             SkillScope::All => "all",
@@ -181,11 +209,14 @@ pub(crate) fn skill_matches(keyword: &str, scope: SkillScope, skill: &Skill) -> 
     keyword_matches(keyword, &scope.fields(skill))
 }
 
-pub(crate) fn memory_type_label(kind: &str) -> &'static str {
-    match kind {
-        "feedback" => "工作反馈",
-        "project" => "项目事实",
-        "reference" => "外部资料",
-        _ => "用户偏好",
-    }
+pub(crate) fn memory_type_label(kind: &str, lang: Lang) -> &'static str {
+    tr(
+        lang,
+        match kind {
+            "feedback" => "memoryTypeFeedback",
+            "project" => "memoryTypeProject",
+            "reference" => "memoryTypeReference",
+            _ => "memoryTypeUser",
+        },
+    )
 }

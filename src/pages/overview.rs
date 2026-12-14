@@ -9,6 +9,7 @@ use crate::*;
 pub(crate) fn load_overview(
     store: &dao_rs::Store,
     database: &Path,
+    lang: Lang,
 ) -> Result<OverviewData, String> {
     let workspaces = store
         .list_workspaces()
@@ -111,7 +112,7 @@ pub(crate) fn load_overview(
     let tools = dao_rs::tool_count();
 
     // The skills library: rows decide the roots, the file system answers the rest.
-    let skills_view = load_skills(store)?;
+    let skills_view = load_skills(store, lang)?;
 
     // The two policy files sit in `data/` beside the database: the source reads
     // them from `ROOT_DIR`, which is where `monitor_tasks.db` lives. Each has its

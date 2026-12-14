@@ -17,7 +17,7 @@ impl Shell {
         if self.writable {
             let target = weak.clone();
             toolbar = toolbar.child(
-                action_button(theme, "新建模型", false)
+                action_button(theme, tr(self.lang, "modelFormCreate"), false)
                     .id("new-model")
                     .click(theme, move |_, window, app| {
                         let _ = target.update(app, |this, cx| {
@@ -39,9 +39,9 @@ impl Shell {
             .filter(|model| model_matches(&query, model))
             .collect();
         if data.models.is_empty() {
-            rows = rows.child(empty_note(theme, "暂无模型配置"));
+            rows = rows.child(empty_note(theme, tr(self.lang, "modelListEmpty")));
         } else if visible.is_empty() {
-            rows = rows.child(empty_note(theme, "没有匹配结果"));
+            rows = rows.child(empty_note(theme, tr(self.lang, "managerSearchNoMatch")));
         }
         for model in &visible {
             let provider = if model.provider_name.is_empty() {
@@ -171,19 +171,19 @@ impl Shell {
         let submit_target = weak.clone();
         let cancel_target = weak.clone();
         let title = match &self.model_editing {
-            None => "新建模型".to_string(),
+            None => tr(self.lang, "modelFormCreate").to_string(),
             Some(model_id) => self
                 .data
                 .models
                 .iter()
                 .find(|model| &model.model_id == model_id)
-                .map(|model| format!("编辑：{}", model.name))
-                .unwrap_or_else(|| "编辑模型".to_string()),
+                .map(|model| trf(self.lang, "guiEditingName", &[&model.name]))
+                .unwrap_or_else(|| tr(self.lang, "modelFormEdit").to_string()),
         };
         let submit_label = if self.model_editing.is_some() {
-            "保存"
+            tr(self.lang, "modelFormSave")
         } else {
-            "创建"
+            tr(self.lang, "guiCreate")
         };
         let caption = |text: &'static str| {
             div()
@@ -200,7 +200,7 @@ impl Shell {
                 div()
                     .text_xs()
                     .text_color(theme.red)
-                    .child("还没有提供商，先去「提供商」页建一个。"),
+                    .child(tr(self.lang, "guiModelNoProviders")),
             );
         }
         for provider in &self.data.providers {
@@ -240,9 +240,9 @@ impl Shell {
 
         let mut flag_chips = h_flex().flex_wrap().gap_1();
         for (label, on, key) in [
-            ("工具调用", self.model_tools, 0usize),
-            ("图片输入", self.model_image, 1),
-            ("思考", self.model_thinking, 2),
+            (tr(self.lang, "modelFormToolCalls"), self.model_tools, 0usize),
+            (tr(self.lang, "modelFormImageInput"), self.model_image, 1),
+            (tr(self.lang, "modelFormThinking"), self.model_thinking, 2),
         ] {
             let target = weak.clone();
             flag_chips = flag_chips.child(
@@ -285,16 +285,16 @@ impl Shell {
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption("模型名（必填，200 字内；这是发给提供商的字符串）"))
+                    .child(caption(tr(self.lang, "guiModelNameLongPlaceholder")))
                     .child(Input::new(&self.llm_form_inputs.model_name).cleanable(true)),
             )
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption("提供商"))
+                    .child(caption(tr(self.lang, "overviewStatProviders")))
                     .child(provider_chips),
             )
-            .child(v_flex().gap_1().child(caption("能力")).child(flag_chips))
+            .child(v_flex().gap_1().child(caption(tr(self.lang, "guiCapabilities"))).child(flag_chips))
             .child(
                 h_flex()
                     .gap_3()
@@ -303,7 +303,7 @@ impl Shell {
                         v_flex()
                             .gap_1()
                             .flex_1()
-                            .child(caption("输入上限（0 = 未知）"))
+                            .child(caption(tr(self.lang, "guiModelInputTokensPlaceholder")))
                             .child(
                                 Input::new(&self.llm_form_inputs.model_input_tokens)
                                     .cleanable(true),
@@ -313,7 +313,7 @@ impl Shell {
                         v_flex()
                             .gap_1()
                             .flex_1()
-                            .child(caption("输出上限（0 = 未知）"))
+                            .child(caption(tr(self.lang, "guiModelOutputTokensPlaceholder")))
                             .child(
                                 Input::new(&self.llm_form_inputs.model_output_tokens)
                                     .cleanable(true),
@@ -334,7 +334,7 @@ impl Shell {
                             }),
                     )
                     .child(
-                        action_button(theme, "取消", false)
+                        action_button(theme, tr(self.lang, "modelFormCancel"), false)
                             .id("cancel-model")
                             .click(theme, move |_, _, app| {
                                 let _ = cancel_target.update(app, |this, cx| {
@@ -432,7 +432,7 @@ impl Shell {
     pub(crate) fn submit_model(&mut self, cx: &mut Context<Self>) {
         self.model_write_error = None;
         if !self.writable {
-            self.model_write_error = Some("只读模式，无法写入。".to_string());
+            self.model_write_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
             return;
         }
         let name = self
@@ -443,11 +443,11 @@ impl Shell {
             .trim()
             .to_string();
         if name.is_empty() {
-            self.model_write_error = Some("名称不能为空。".to_string());
+            self.model_write_error = Some(tr(self.lang, "memoryNameRequired").to_string());
             return;
         }
         let Some(provider_id) = self.model_provider_choice.clone() else {
-            self.model_write_error = Some("先选择一个提供商。".to_string());
+            self.model_write_error = Some(tr(self.lang, "guiProviderRequired").to_string());
             return;
         };
         let input_tokens = self
