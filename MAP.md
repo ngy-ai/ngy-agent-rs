@@ -51,6 +51,13 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 **工作区补上增删改：表单与移除确认都进模态层 2026-12-14（ADR-083）**：按用户要求——①新建 / 编辑进窗口级模态表单 `Shell::workspace_modal`（640 宽、卡片 `occlude`、遮罩是兄弟节点，点遮罩 `cancel_workspace_form`），②移除不再行内两击，改确认层 `确认删除该工作区？ (名字)`（`workspace_delete_pending` 存 `(id, 名字)`，480 宽），③`dao-rs/src/workspaces.rs` 承接 `Workspace` 与增删改：schema 先校验原始长度再 strip（`"  "` 存 `""`）、`PUT` 的 `None` 不改、`DELETE` 一个事务里解绑 sessions + 删 `workspace:<id>` 板且 commit 先于 404；页面从 `config.rs::settings_table` 搬到 `pages/workspaces.rs`（行四列手写、操作按钮 `stop_propagation`、行仍进任务台），「新建工作区」挂标题行右端，写后同时重读 workspaces 与 sessions；列宽 200/90/160 进 `layout_budget`（682 ≤ 977）；无新 i18n 键；夹具 `gen_workspace_write.py` 跑真路由 23 例（响应 / 库行 / 时间戳 / 级联 / 二次删除），`cargo test -p dao-rs` 50 通过；根包本轮被并行 MCP 页半成品挡住，未实拍：按用户截图把页内工具栏那枚按钮挂到标题行右端（`chrome.rs::header_actions` 派发到 `memories_header_actions`，形状照模型页 / 提供商页 / 白名单的 ADR-066），页面里那条横向工具条只剩批量删除、清除选择与回执 / 拒绝，而且没有选中也没有消息时整条不画；点开仍是页内那张表单（`open_memory_create` 未动）；无新 i18n 键，`cargo build` 通过，实拍（1280×800 与 1009×600，库指向 `%TEMP%` 副本、真实库未写）：标题行右端一枚「新增记忆」→ 点它页内表单展开、按钮不消失，最小窗口下标题与按钮仍同一行
 **记忆页的「新增记忆」挪到标题行右端 2026-12-14（ADR-082）**：按用户截图把页内工具栏那枚按钮挂到标题行右端（`chrome.rs::header_actions` 派发到 `memories_header_actions`，形状照模型页 / 提供商页 / 白名单的 ADR-066），页面里那条横向工具条只剩批量删除、清除选择与回执 / 拒绝，而且没有选中也没有消息时整条不画；点开仍是页内那张表单（`open_memory_create` 未动）；无新 i18n 键，`cargo build` 通过，实拍（1280×800 与 1009×600，库指向 `%TEMP%` 副本、真实库未写）：标题行右端一枚「新增记忆」→ 点它页内表单展开、按钮不消失，最小窗口下标题与按钮仍同一行
 | **任务台补齐：工作区分组与下拉、任务列表搜索/分页、事件详情、底部任务窗口（编辑模式） 2026-12-14（ADR-086）**：按源 `TaskConsole` 截图补四块——①会话列顶部加工作区下拉（`workspace_dropdown`），未 scoped 时按工作区分组、无工作区的会话归「任务」组（`taskGroupTitle`）；②任务列加 `task_matches`（源五列 join 后子串）+ 每页 12 条（`pager`，`div_ceil`），行加状态徽标 / 创建时间 / 模型名 / 事件数 / 「编辑」按钮；③事件行可点开（`toggle_event_detail`），`Store::get_event_data` 按需读 `data` 列、`event_payload` 移植 `getRawEventPayload`+`safeStringify` 逐行 pretty JSON（只做「原始 JSON」一档，友好展示 / 深度思考留后）；④中列底部常驻 composer（提示词 + 智能体 / 模型 / 权限模式三下拉），「编辑」预填进编辑态、点「发送」只写红字 `guiNoExecutor`（无执行器，ADR-041 延续）；无执行器所以 `cargo test` 71 / `--workspace` 180 全绿，未实拍 | |
+**任务台的任务列表补上常显滚动条 2026-12-14（ADR-087）**：先照工具页（ADR-060）加
+`Scrollbar::vertical(&tasks_scroll).mode(Always)` 结果什么都没画——逐点取色确认同一帧里工具页那条竖条正常，
+于是找到真因：三列根 `h_flex().flex_1()` 的 `min-height: auto` 让行按最高的会话列撑高，三列的 `h_full()`
+拿到内容高度、`overflow_y_scroll` 从不触发（`Scrollbar` 的 `max_offset == 0` 就直接 `continue`，滚轮也纹丝不动）；
+修法 = 三列根补 `min_h(px(0.))` + 任务列外包 `v_flex().relative().flex_1().min_h(0)` 并把竖条挂成兄弟节点；
+实拍：改前 23 条被窗口下沿裁断、滚轮无效，改后列表在 composer 上方收口、1:1 读到右缘常显滑块（约 48 px，`MIN_THUMB_SIZE`），
+滚三格后首行移出视口、滑块随之下移；测试 71 通过、`build` 零警告；会话列与日志栏「能滚但看不见」的缺口留给下一轮
 
 ## 依赖替换对照
 

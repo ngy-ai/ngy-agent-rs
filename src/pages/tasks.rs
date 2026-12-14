@@ -160,19 +160,35 @@ impl Shell {
         // The middle column: the task list on top, the composer underneath.
         let task_needle = self.task_search.read(cx).value().to_string();
         let task_column = self.task_column(theme, weak.clone(), &task_needle);
+        // 常显的竖直滚动条叠在任务列表自己的视口上（同工具页那条）：`Scrollbar` 读的是
+        // handle 的 bounds，所以只要它是这个盒子的兄弟节点，位置就自动对。gpui 的
+        // `overflow_y_scroll` 只裁不画，一页十二行在 800 高的窗口里本来就放不下，没有
+        // 这条，下面几行看上去就是「没有了」。外面必须是 `v_flex`（`div()` 默认 block，
+        // 里面的 `flex_1` 不起作用，列表会按内容撑高）。
+        let task_pane = v_flex()
+            .relative()
+            .flex_1()
+            .min_h(px(0.))
+            .child(task_column)
+            .child(Scrollbar::vertical(&self.tasks_scroll).mode(ScrollbarMode::Always));
         let middle_column = v_flex()
             .id("console-middle")
             .w(px(TASK_PANE_WIDTH))
             .h_full()
             .border_r_1()
             .border_color(theme.border)
-            .child(task_column)
+            .child(task_pane)
             .child(self.composer(theme, weak.clone()));
 
         let event_column = self.event_column(theme, weak.clone());
 
+        // `min_h(px(0.))` 是这三列的滚动能不能成立的前提：flex 的默认 `min-height: auto`
+        // 让这一行按最高的那一列撑开，于是三列的 `h_full()` 拿到的是「内容高度」而不是
+        // 「窗口剩下的高度」，各自的 `overflow_y_scroll` 永远不触发——列表被页面下沿硬裁，
+        // 滚不动也看不见滚动条（2026-12-14 实拍）。
         h_flex()
             .flex_1()
+            .min_h(px(0.))
             .gap_0()
             .child(session_column)
             .child(middle_column)
