@@ -98,7 +98,8 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 「名字 — cron」）；刷新与新建经 `chrome.rs::header_actions` 挂标题行右端且只在定时任务档出现
 （源 `activeTab === "schedules"` 才渲染动作区），新建恒为空表单（源 `setFormMode(FORM_NEW)`，
 `schedule_button_label` 三态文案与 `the_header_button_names_the_mode` 测试随之删除）；任务卡补
-「运行记录」按钮（源 `showRuns`：选中并直接切档）；测试 72 通过、`cargo build` 零警告，未实拍；
+「运行记录」按钮（源 `showRuns`：选中并直接切档）；测试 72 通过、`cargo build` 零警告；
+实拍三档 Tab + 右上按钮的档位显隐 + 新建表单展开（1280 客户端、空库），库未写；
 `cargo test --workspace` 中 `dao-rs` sessions fixture 失败是既有的数据漂移（真实库新增会话），
 与本次 8 个文件无关，待重跑 `dump_overview.py`
 

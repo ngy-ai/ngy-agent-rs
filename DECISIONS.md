@@ -4714,6 +4714,11 @@ Consequences:
   `dao-rs::overview_fixture::sessions_match_the_python_store` 失败是**既有**的数据漂移
   （真实库自上次 dump 后新增了会话，与本次 8 个改动文件无关），待重跑
   `dump_overview.py` 刷新快照。
+- 实拍（1280×800 客户端、浅色、真实库，库中 0 条任务）：三档 Tab 逐一点击——定时任务
+  （默认档，提示 `schedulesHint`）、运行中的任务（提示带计数 `(0)`、空态
+  `scheduleRunningEmpty`）、运行记录（未选中任务时无提示、表头与空态
+  `scheduleRunsSelectHint`）；右上两枚按钮只在定时任务档出现；「新建定时任务」点击后
+  表单在卡片区展开、字段齐全。库未写。
 - `guiScheduleCollapseNew` / `guiScheduleCollapseEdit` / `guiSchedulesListHint` /
   `guiScheduleRunningHint` / `guiLatest50Runs` 五个键失去读者但保留在语言包里；
   键集一致性测试不受影响。
