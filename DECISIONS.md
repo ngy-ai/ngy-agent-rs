@@ -4286,8 +4286,8 @@ Consequences:
 - 三个文件各自变短、职责单一：`pages/memories.rs`（页面）、`pages/memories_modal.rs`（三层）、
   `forms/memory_config.rs`（设置卡片）。`forms/memory.rs` 里删掉的 `save_memory_config`
   原样出现在新文件，没有第二份实现。
-- `cargo check` 零诊断；`cargo test` 70 通过（语言包键、布局预算、记忆搜索与批量删除的纯函数
-  都没动）。`cargo build` 在临时走查钩子那一步撞上「exe 被运行中的窗口占用」，所以本轮
+- `cargo check` 零诊断；`cargo test` 71 通过（语言包键、布局预算、记忆搜索与批量删除的纯函数
+  都没动），`cargo test --workspace` 全绿。`cargo build` 在临时走查钩子那一步撞上「exe 被运行中的窗口占用」，所以本轮
   **未实拍**：窗口（17:16 起）正被用户开着，没有为了截图关掉它。实拍清单留给下一轮：
   1280×800 下标题行两枚按钮、点「记忆设置」出遮罩层、点遮罩收起、点「新建记忆」出表单层、
   行上「删除」出确认层（问句带名字）、勾两行点「删除选中」出批量问句。
