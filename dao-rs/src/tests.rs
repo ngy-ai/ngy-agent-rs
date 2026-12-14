@@ -20,3 +20,4 @@ mod settings_write_fixture;
 mod skill_fixture;
 mod skills_roots_write_fixture;
 mod web_backend_fixture;
+mod workspace_write_fixture;

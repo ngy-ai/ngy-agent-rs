@@ -1,9 +1,13 @@
-//! The memory form and the write actions behind it: create, replace, delete,
-//! the config switches, and the batch tick boxes.
+//! The memory form and the write actions behind it: create, replace, delete and
+//! the batch tick boxes. 三个开关的卡片搬去了 `forms/memory_config.rs`（ADR-084）：
+//! 它是一组全局设置，跟着模态层走，不再和列表挤在同一列。
 //!
 //! Two decisions live here rather than on the page: a tick survives a search
 //! that narrows under it, and the header's select-all only touches what is
 //! visible (ADR-040).
+//!
+//! 这一块只画内容：边框、底色与遮罩由 `Shell::memories_modal` 的卡片给（ADR-084，
+//! 与 `forms/workspace.rs` 同一形状）。
 
 use crate::*;
 
@@ -40,11 +44,6 @@ impl Shell {
 
         v_flex()
             .gap_3()
-            .p_4()
-            .rounded_lg()
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.muted)
             .child(div().text_sm().child(title))
             .child(
                 h_flex()
@@ -90,9 +89,7 @@ impl Shell {
                             .id("cancel-memory")
                             .click(theme, move |_, _, app| {
                                 let _ = cancel_target.update(app, |this, cx| {
-                                    this.memory_form_open = false;
-                                    this.memory_editing = None;
-                                    this.memory_write_error = None;
+                                    this.cancel_memory_form();
                                     cx.notify();
                                 });
                             }),
@@ -129,45 +126,16 @@ impl Shell {
         Ok(())
     }
 
-    /// `PUT /api/admin/memory-config`, from the three controls beside the list.
-    pub(crate) fn save_memory_config(&mut self, cx: &mut Context<Self>) {
-        self.memory_config_error = None;
-        let chars_text = self.memory_chars_input.read(cx).value().to_string();
-        let enabled = self.memory_enabled;
-        let auto_extract = self.memory_auto_extract;
-        // The same decoding the config page uses, and for the same reason: the field is
-        // text, the route wants a number, and `"3.5"` must be refused rather than
-        // rounded by a second, private parser.
-        let chars = match dao_rs::parse_int_input(&chars_text) {
-            Ok(chars) => chars,
-            Err(error) => {
-                self.memory_config_error = Some(error.detail().to_string());
-                return;
-            }
-        };
-        let result = self
-            .store
-            .as_ref()
-            .map(|store| store.set_memory_config(enabled, auto_extract, chars));
-        match result {
-            None => {}
-            Some(Err(error)) => self.memory_config_error = Some(error.detail()),
-            Some(Ok(_)) => {
-                if let Err(error) = self.reload_memories() {
-                    self.memory_config_error = Some(error);
-                }
-            }
-        }
-    }
-
     /// Open the note form on an empty draft.
     pub(crate) fn open_memory_create(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.memory_form_open = true;
         self.memory_editing = None;
         self.memory_write_error = None;
         self.memory_notice = None;
-        self.confirm_memory_delete = None;
+        // 三层互斥：开表单就收起另外两层（ADR-084），否则遮罩会叠在一起。
+        self.memory_delete_pending = None;
         self.confirm_memory_batch = false;
+        self.memory_config_open = false;
         self.memory_kind = "user".to_string();
         self.memory_name_input
             .update(cx, |state, cx| state.set_value("", window, cx));
@@ -199,8 +167,9 @@ impl Shell {
         self.memory_editing = Some(memory.memory_id.clone());
         self.memory_write_error = None;
         self.memory_notice = None;
-        self.confirm_memory_delete = None;
+        self.memory_delete_pending = None;
         self.confirm_memory_batch = false;
+        self.memory_config_open = false;
         self.memory_kind = memory.kind.clone();
         self.memory_name_input.update(cx, |state, cx| {
             state.set_value(memory.name.clone(), window, cx)
@@ -270,24 +239,50 @@ impl Shell {
         }
     }
 
-    /// Delete, on the second click. Arming another row re-arms that row instead of
-    /// deleting the first one by accident — the schedule console's rule, same reason.
-    pub(crate) fn click_delete_memory(&mut self, memory_id: String) {
-        let lang = self.lang;
+    /// 取消 / 点遮罩：只收层，什么都不写。字段留着，下次打开会重新填。
+    pub(crate) fn cancel_memory_form(&mut self) {
+        self.memory_form_open = false;
+        self.memory_editing = None;
+        self.memory_write_error = None;
+    }
+
+    /// 点行上的「删除」：不写库，只把这一行挂到确认层上（ADR-084）。
+    ///
+    /// 名字一起存下来，问句就指着用户点的那一行；批量删除那条确认同时收起——两者
+    /// 是同一层里两个不同的问句，不能同时开着。
+    pub(crate) fn open_memory_delete(&mut self, memory_id: String) {
         self.memory_write_error = None;
         self.memory_notice = None;
-        // A single delete and a bulk delete are two different confirmations; arming
-        // one disarms the other, so a second click can never act on the wrong list.
         self.confirm_memory_batch = false;
-        if self.confirm_memory_delete.as_deref() != Some(memory_id.as_str()) {
-            self.confirm_memory_delete = Some(memory_id);
+        let name = self
+            .data
+            .memories
+            .iter()
+            .find(|memory| memory.memory_id == memory_id)
+            .map(|memory| memory.name.clone())
+            .unwrap_or_default();
+        self.memory_delete_pending = Some((memory_id, name));
+    }
+
+    /// 取消 / 点遮罩：确认层收起，什么都不做。单条与批量共用一个收层动作。
+    pub(crate) fn cancel_memory_delete(&mut self) {
+        self.memory_delete_pending = None;
+        self.confirm_memory_batch = false;
+    }
+
+    /// 确认删除单条：按 `memory_delete_pending` 里那个 id 落库。
+    ///
+    /// 失败时先收层、红字留在页内——遮罩还盖着的话那句话没人看得见（ADR-070）。
+    pub(crate) fn confirm_memory_delete(&mut self) {
+        let Some((memory_id, _)) = self.memory_delete_pending.take() else {
             return;
-        }
+        };
+        let lang = self.lang;
+        self.memory_write_error = None;
         let result = self
             .store
             .as_ref()
             .map(|store| store.delete_memory(&memory_id));
-        self.confirm_memory_delete = None;
         match result {
             None => {}
             Some(Err(error)) => self.memory_write_error = Some(trf(lang, "guiDeleteFailed", &[&error.to_string()])),
@@ -305,16 +300,16 @@ impl Shell {
         }
     }
 
-    /// Tick or untick one note. Ticking clears any armed bulk delete for the reason
-    /// the label carries a count: the number being confirmed has changed.
+    /// Tick or untick one note. Ticking closes a batch confirm that is already open
+    /// for the same reason the question carries a count: the number just changed.
     pub(crate) fn toggle_memory_selected(&mut self, memory_id: String) {
         self.memory_notice = None;
         self.confirm_memory_batch = false;
         toggle_selection_id(&mut self.memory_selected, memory_id);
     }
 
-    /// The header's box: `select_every_visible`, with the two confirmations dropped
-    /// first — the number behind the armed button changes either way.
+    /// The header's box: `select_every_visible`, with any open confirm dropped first
+    /// — the number in the question changes either way.
     pub(crate) fn toggle_memory_selected_all(&mut self, visible_ids: &[String]) {
         self.memory_notice = None;
         self.confirm_memory_batch = false;
@@ -327,25 +322,36 @@ impl Shell {
         self.memory_notice = None;
     }
 
-    /// `POST /api/memories/batch-delete`, on the second click.
+    /// 点「删除选中」：不写库，只把确认层挂起来（ADR-084）。
+    ///
+    /// 页面上那枚按钮不再改写自己的文字（原来第一击变成「确认删除 N 条」）：问句搬进
+    /// 层里，按钮只负责开层，数字由层里的问句念。
+    pub(crate) fn open_memory_batch_delete(&mut self) {
+        self.memory_write_error = None;
+        self.memory_notice = None;
+        if self.memory_selected.is_empty() {
+            return;
+        }
+        // 单条那条确认同时收起：同一层里只有一个问句。
+        self.memory_delete_pending = None;
+        self.confirm_memory_batch = true;
+    }
+
+    /// `POST /api/memories/batch-delete`，确认层里按下「确认」。
     ///
     /// One statement for the whole list, which is why the route exists: a loop of
     /// single deletes would commit per row and report the first failure instead of how
     /// many actually went. Ids the library no longer holds are ignored by the store, so
     /// a stale tick is not an error — but the count the page reports is the count that
     /// was really removed, not the count it asked for.
-    pub(crate) fn click_delete_memories(&mut self) {
+    pub(crate) fn confirm_memory_batch_delete(&mut self) {
         let lang = self.lang;
         self.memory_write_error = None;
         self.memory_notice = None;
+        self.confirm_memory_batch = false;
         if self.memory_selected.is_empty() {
             return;
         }
-        if !self.confirm_memory_batch {
-            self.confirm_memory_batch = true;
-            return;
-        }
-        self.confirm_memory_batch = false;
         let requested = self.memory_selected.len();
         let result = self
             .store

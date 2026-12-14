@@ -9,7 +9,9 @@
 pub(crate) mod agents;
 pub(crate) mod config;
 pub(crate) mod mcp;
+pub(crate) mod mcp_modal;
 pub(crate) mod memories;
+pub(crate) mod memories_modal;
 pub(crate) mod models;
 pub(crate) mod overview;
 pub(crate) mod policies;
@@ -18,6 +20,7 @@ pub(crate) mod schedules;
 pub(crate) mod skills;
 pub(crate) mod tasks;
 pub(crate) mod tools;
+pub(crate) mod workspaces;
 
 pub(crate) use overview::*;
 pub(crate) use skills::*;

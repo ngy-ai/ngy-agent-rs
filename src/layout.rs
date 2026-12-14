@@ -57,6 +57,14 @@ pub(crate) const MEMORY_ACTIONS_WIDTH: f32 = 160.;
 /// The tick column, also write mode only: one 16 px box and the gap before the name.
 pub(crate) const MEMORY_SELECT_WIDTH: f32 = 36.;
 
+/// 记忆表单模态层的宽度（ADR-084）。与工作区的 640 同宽：名称与描述并排各占半行、
+/// 正文框占满一行；模态层不占列，与表格的 977 预算无关。
+pub(crate) const MEMORY_MODAL_WIDTH: f32 = 640.;
+/// 记忆移除确认层：与另外六处确认层同一个 480（一句话 + 两枚按钮）。
+pub(crate) const MEMORY_CONFIRM_WIDTH: f32 = 480.;
+/// 记忆设置模态层的宽度：两枚开关 chip、一个数字框、一句说明，640 与表单同宽。
+pub(crate) const MEMORY_CONFIG_WIDTH: f32 = 640.;
+
 /// The whitelist row: the target is elastic, the timestamp is a fixed column so a
 /// long code snippet does not push it around, and the action column holds the
 /// 「编辑 / 移除」pair (ADR-077), so it is as wide as every other row's.
@@ -138,6 +146,30 @@ pub(crate) const MODEL_CONTEXT_WIDTH: f32 = 126.;
 pub(crate) const MODEL_ACTIONS_WIDTH: f32 = 160.;
 
 /// MCP 表：名称与 transport 是固定列，target 与描述共享剩下的宽度。
+///
+/// 操作列是**三枚**按钮（测试连接 / 编辑 / 移除，与源 Web 端的行一致）：
+/// 两枚并排是 147，三枚在俄语下约 230 留 10 的余量；预算测试按
+/// `name + transport + actions + 300 ≤ 977` 守着，240 仍放得下。
 pub(crate) const MCP_NAME_WIDTH: f32 = 200.;
 pub(crate) const MCP_TRANSPORT_WIDTH: f32 = 90.;
-pub(crate) const MCP_ACTIONS_WIDTH: f32 = 160.;
+pub(crate) const MCP_ACTIONS_WIDTH: f32 = 240.;
+
+/// MCP 表单模态层的宽度（用户指定模态交互）：与提供商、模型的 640 同宽。
+pub(crate) const MCP_MODAL_WIDTH: f32 = 640.;
+/// MCP 移除确认层：与另外五处确认层同一个 480。
+pub(crate) const MCP_CONFIRM_WIDTH: f32 = 480.;
+/// 连接测试结果层的宽度：与表单同宽，工具清单里一行「名字 + 说明」读得完整。
+pub(crate) const MCP_PROBE_WIDTH: f32 = 640.;
+
+/// 工作区表：名称与根路径（弹性，路径可以很长）、会话数，以及写模式才有的
+/// 「编辑 / 移除」列（ADR-082）。操作列与另外三张管理表同宽：两枚按钮并排在
+/// 俄语下要 147。
+pub(crate) const WORKSPACE_NAME_WIDTH: f32 = 200.;
+pub(crate) const WORKSPACE_SESSIONS_WIDTH: f32 = 90.;
+pub(crate) const WORKSPACE_ACTIONS_WIDTH: f32 = 160.;
+
+/// 工作区表单模态层的宽度（ADR-082）。与模型的 640 同宽：两个字段各占一行，
+/// 根路径能一眼读完一行；模态层不占列，与表格的 977 预算无关。
+pub(crate) const WORKSPACE_MODAL_WIDTH: f32 = 640.;
+/// 工作区移除确认层：与另外五处确认层同一个 480。
+pub(crate) const WORKSPACE_CONFIRM_WIDTH: f32 = 480.;

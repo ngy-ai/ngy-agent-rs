@@ -72,51 +72,6 @@ pub(crate) fn table_frame(theme: &Theme) -> Div {
         .border_color(theme.border)
 }
 
-pub(crate) fn table_header(theme: &Theme, headers: &[&'static str]) -> AnyElement {
-    let mut head = h_flex()
-        .flex_shrink_0()
-        .px_4()
-        .py_2()
-        .border_b_1()
-        .border_color(theme.border);
-    for (index, header) in headers.iter().enumerate() {
-        let cell = div()
-            .text_xs()
-            .text_color(theme.muted_foreground)
-            .child(*header);
-        let cell = if index == 0 {
-            cell.w(px(200.))
-        } else {
-            cell.flex_1()
-        };
-        head = head.child(cell);
-    }
-    head.into_any_element()
-}
-
-pub(crate) fn table_row(theme: &Theme, cells: Vec<String>) -> Div {
-    let mut line = h_flex()
-        .px_4()
-        .py_2()
-        .border_b_1()
-        .border_color(theme.border);
-    for (index, cell) in cells.into_iter().enumerate() {
-        let element = div()
-            .text_sm()
-            .whitespace_nowrap()
-            .text_ellipsis()
-            .pr_4()
-            .child(cell);
-        let element = if index == 0 {
-            element.w(px(200.))
-        } else {
-            element.flex_1()
-        };
-        line = line.child(element);
-    }
-    line
-}
-
 /// Clearing the turn selection also drops the log it loaded: a stale transcript
 /// under a different conversation reads as if it belonged to that one.
 pub(crate) fn clear_task_selection(shell: &mut Shell) {

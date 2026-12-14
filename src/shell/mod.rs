@@ -94,6 +94,24 @@ pub(crate) struct Shell {
     pub(crate) agent_write_error: Option<String>,
     /// The agent whose 删除 button was clicked once.
     pub(crate) confirm_agent_delete: Option<String>,
+    /// 工作区页。一个工作区是两个字段：名称与根路径。表单与移除确认都是**窗口级
+    /// 模态层**（ADR-082，形状同 ADR-079）：`render` 按这两个标志决定挂不挂
+    /// `workspace_modal` / `workspace_delete_modal`，遮罩点一下就收。
+    ///
+    /// `workspace_editing` 存的是被编辑的 `workspace_id`，`None` 是新建；表单开着时
+    /// 它决定标题、按钮文案与调用哪条写路径。
+    pub(crate) workspace_form_open: bool,
+    pub(crate) workspace_editing: Option<String>,
+    pub(crate) workspace_name_input: Entity<InputState>,
+    pub(crate) workspace_root_input: Entity<InputState>,
+    pub(crate) workspace_write_error: Option<String>,
+    /// 待确认删除的工作区：`(workspace_id, name)`。
+    ///
+    /// 移除走**模态层**而不是行内两击（ADR-070/075/077/079 的同一个理由）：源面板用
+    /// `window.confirm(`${workspaceDeleteConfirm} (${name})`)` 问一句带名字的话；名字
+    /// 存下来是为了让问句指着用户点的那一行，列表刷新后 id 可能已经不在了，
+    /// `None` 就是「没有确认层」。
+    pub(crate) workspace_delete_pending: Option<(String, String)>,
     /// 提供商页：一张表单两种模式（新建 / 编辑同一行），`provider_editing` 决定走哪个
     /// 方法。`provider_protocol` 是 chip 行的当前值，`provider_key_length` 只在编辑时
     /// 有值——密钥本身不读出来，表单只报「已配置（N 字符）」。
@@ -135,11 +153,15 @@ pub(crate) struct Shell {
     /// id 可能已经不在了，`None` 就是「没有确认层」。
     pub(crate) model_delete_pending: Option<(String, String)>,
     /// MCP 页。transport 是三个 chip，其余是输入框。
+    ///
+    /// 表单与移除确认都是**窗口级模态层**，遮罩可以点（与模型页 ADR-079 同一形状，
+    /// 用户指定）：`render` 按这两个标志决定挂不挂 `mcp_modal` / `mcp_delete_modal`。
     pub(crate) mcp_form_open: bool,
     pub(crate) mcp_editing: Option<String>,
     pub(crate) mcp_transport: String,
     pub(crate) mcp_write_error: Option<String>,
-    pub(crate) confirm_mcp_delete: Option<String>,
+    /// 待确认删除的 MCP：`(mcp_id, name)`，与 `model_delete_pending` 同形。
+    pub(crate) mcp_delete_pending: Option<(String, String)>,
     /// 三张表各自的滚动条：几十行就会超过窗口。
     pub(crate) providers_scroll: ScrollHandle,
     pub(crate) models_scroll: ScrollHandle,
@@ -162,6 +184,17 @@ pub(crate) struct Shell {
     pub(crate) model_filter_image: ModelFlagFilter,
     pub(crate) model_filter_thinking: ModelFlagFilter,
     pub(crate) mcp_search: Entity<InputState>,
+    /// MCP 页搜索框**前边**的两枚下拉（用户指定）：传输方式三档加「全部」，搜索范围
+    /// 四档（全部 / 名称 / 命令或 URL / 描述）。与提供商页、模型页的过滤同一性质：
+    /// 都在手头的数据上筛，不落库。
+    pub(crate) mcp_filter_transport: Option<String>,
+    pub(crate) mcp_search_scope: McpSearchScope,
+    /// 连接测试的进行时状态，形状见 `types.rs::McpProbeState`。`render` 按它挂着
+    /// `mcp_probe_modal`，与表单、确认层互斥（开始一次测试会收起另外两层）。
+    pub(crate) mcp_probe: Option<McpProbeState>,
+    /// 开始新一轮测试时递增的计数。后台线程按它回填：层关了再开、同一行连测两轮，
+    /// 迟到的旧答案都不会写进新问题。
+    pub(crate) mcp_probe_epoch: u64,
     pub(crate) _provider_search_subscription: Subscription,
     pub(crate) _model_search_subscription: Subscription,
     pub(crate) _mcp_search_subscription: Subscription,
@@ -221,6 +254,9 @@ pub(crate) struct Shell {
     pub(crate) memory_config_error: Option<String>,
     /// The note form. One form for both modes, like the schedule editor: `None` in
     /// `memory_editing` creates, `Some(id)` patches that row.
+    ///
+    /// 表单是**窗口级模态层**（ADR-084）：`render` 按这个标志决定挂不挂
+    /// `memories_modal`，所以它同时是「表单开着」与「遮罩画着」两件事。
     pub(crate) memory_form_open: bool,
     pub(crate) memory_editing: Option<String>,
     pub(crate) memory_name_input: Entity<InputState>,
@@ -230,9 +266,12 @@ pub(crate) struct Shell {
     /// plain text and the four values are the tool's vocabulary, not this page's.
     pub(crate) memory_kind: String,
     pub(crate) memory_write_error: Option<String>,
-    /// The note whose delete button was clicked once. Deleting a note a conversation
-    /// learned is not undoable, so the second click is the confirmation.
-    pub(crate) confirm_memory_delete: Option<String>,
+    /// 待确认删除的记忆：`(memory_id, name)`（ADR-084）。
+    ///
+    /// 移除走**模态层**而不是行内两击，与提供商 ADR-071 / 工作区 ADR-083 同一形状：
+    /// 名字存下来是为了让问句指着用户点的那一行，列表刷新后这个 id 可能已经不在了，
+    /// `None` 就是「没有确认层」。
+    pub(crate) memory_delete_pending: Option<(String, String)>,
     /// The ids ticked for a bulk delete, in the order they were ticked.
     ///
     /// Deliberately *not* intersected with the search: ticking three notes and then
@@ -240,9 +279,12 @@ pub(crate) struct Shell {
     /// widening it again must not resurrect anything. The toolbar says how many of
     /// the ticks the current filter hides, which is the cost of that choice.
     pub(crate) memory_selected: Vec<String>,
-    /// The bulk button's first click. Kept apart from `confirm_memory_delete`
-    /// because the two confirmations must not be armed at the same time.
+    /// 批量删除的确认层开着（ADR-084）。与 `memory_delete_pending` 互斥——两者是
+    /// 同一层里两个不同的问句，同时开着就没有哪个「确认」知道自己在确认哪一份列表。
     pub(crate) confirm_memory_batch: bool,
+    /// 「记忆设置」的模态层（ADR-084）。三个开关原本画在页面顶端，现在挂在标题行
+    /// 右端那枚按钮后面：`render` 按这个标志决定挂不挂 `memories_config_modal`。
+    pub(crate) memory_config_open: bool,
     /// The last bulk outcome. A sentence rather than an error: deleting three of the
     /// five ids asked for is a success, and the page should still say which happened.
     pub(crate) memory_notice: Option<String>,
@@ -413,6 +455,36 @@ impl Render for Shell {
         }
         if self.model_delete_pending.is_some() {
             frame = frame.child(self.model_delete_modal(cx));
+        }
+        // MCP 页的同一对层（用户指定模态交互）：表单在下、确认在上，两者互斥；
+        // 遮罩可以点，卡片自己 `occlude`。连接测试的结果层画在最上面。
+        if self.mcp_form_open {
+            frame = frame.child(self.mcp_modal(cx));
+        }
+        if self.mcp_delete_pending.is_some() {
+            frame = frame.child(self.mcp_delete_modal(cx));
+        }
+        if self.mcp_probe.is_some() {
+            frame = frame.child(self.mcp_probe_modal(cx));
+        }
+        // 工作区页的同一对层（ADR-082）：表单在下、确认在上，两者互斥；遮罩可以点，
+        // 卡片自己 `occlude`（与模型页 ADR-079 同一形状）。
+        if self.workspace_form_open {
+            frame = frame.child(self.workspace_modal(cx));
+        }
+        if self.workspace_delete_pending.is_some() {
+            frame = frame.child(self.workspace_delete_modal(cx));
+        }
+        // 记忆页的三层（ADR-084）：表单、移除确认、记忆设置。遮罩都可以点，卡片自己
+        // `occlude`；三者互斥（开一个会收起另外两个），顺序只是与上面保持一致。
+        if self.memory_form_open {
+            frame = frame.child(self.memories_modal(cx));
+        }
+        if self.memory_delete_pending.is_some() || self.confirm_memory_batch {
+            frame = frame.child(self.memories_delete_modal(cx));
+        }
+        if self.memory_config_open {
+            frame = frame.child(self.memories_config_modal(cx));
         }
         frame
     }

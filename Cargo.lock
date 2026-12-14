@@ -2895,6 +2895,7 @@ dependencies = [
  "base64 0.22.1",
  "bytes",
  "encoding_rs",
+ "futures-channel",
  "futures-core",
  "futures-util",
  "h2",
@@ -4167,6 +4168,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcp-probe"
+version = "0.1.0"
+dependencies = [
+ "gpui-pre-reqwest",
+ "serde_json",
+]
+
+[[package]]
 name = "md-5"
 version = "0.10.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4347,6 +4356,7 @@ dependencies = [
  "cron-rs",
  "dao-rs",
  "gpui-kit",
+ "mcp-probe",
  "policy-rs",
  "raw-window-handle",
  "serde_json",

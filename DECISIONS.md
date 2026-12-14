@@ -4164,3 +4164,134 @@ Consequences:
 - `cargo build` 通过；`cargo test` 本轮被并行进行中的 MCP 页改动挡住（`shell` 少了
   `confirm_mcp_delete` 等字段，测试目标编译失败），与本次改动无关，未计入本轮证据。
 
+## ADR-083 — 工作区补上增删改：表单与移除确认都进模态层
+
+Status: Accepted (2026-12-14)
+
+Context:
+
+- 用户要求：「工作区要添加增删改功能：新建使用模态窗口，移除要使用模态窗口进行确认。模态窗口要有
+  遮罩层，点击遮罩层，关闭模态窗口。」
+- 工作区页此前是**只读**：`config.rs::settings_table` 里的一个 `match` 分支，三列
+  `table_row`（名称 / 根路径 / 会话数），行可点进任务台。源 `WorkspaceManager.jsx` 一直有
+  `openCreate` / `openEdit` / `handleDelete` 与那条 `window.confirm`。
+- 同一形状已经做过五次（提供商 ADR-068/071、黑名单 ADR-075、白名单 ADR-077、模型 ADR-079），
+  本页只是最后一页没轮到；MEMORY 里「工作区仍是只读」也就此收口。
+
+Decision:
+
+1. **写路径落在 `dao-rs/src/workspaces.rs`**：`Workspace` 结构、`list_workspaces` 与
+   `workspace_from_row` 从 `lib.rs` 搬进来（`dao_rs::Workspace` 路径不变），新增
+   `get_workspace` / `create_workspace` / `update_workspace` / `delete_workspace` 与
+   `WorkspaceInput` / `WorkspacePatch` / `WorkspaceWriteError`（422 / 404 / 500）。三条语义照源
+   逐字搬：
+   - schema 校验的是**原始文本**的长度（name 1–120、root_path 1–1024），路由才 `strip`。
+     所以 `"  "` 通过校验、存成 `""`——窗口自己先 trim 并拦空值，这条路只有夹具与别的
+     HTTP 客户端会走到。
+   - `PUT` 的 `None` 是「不改」（不是 `""`）；空 body 什么都不动。
+   - `DELETE` 是三条语句一个事务：解绑 sessions、删 `workspace:<id>` 任务板、删工作区行；
+     **commit 先于 404**，所以删一个不存在的 id 仍会解绑与它相关的会话并删掉那块板。
+2. **页面搬出 `config.rs`**：`settings_table` 的 `match self.page` 只剩工作区一个分支，随迁移
+   删除；新文件 `src/pages/workspaces.rs` 的 `workspaces_page` 由 `chrome.rs` 按
+   `Page::Workspaces` 派发。行改为四列手写（不再用 `table_row`/`table_header`：表头那个
+   helper 会把尾列也设成 `flex_1`，与行里的固定操作列对不上）。
+3. **新建 / 编辑共用一张模态表单**（`src/forms/workspace.rs` + `Shell::workspace_modal`）：
+   形状照 ADR-079——挂在窗口根、640 宽卡片（`WORKSPACE_MODAL_WIDTH`）、卡片 `occlude`、
+   遮罩是卡片的**兄弟节点**画在下面，点遮罩走 `cancel_workspace_form`。两个字段都是单行
+   输入框（源是两个 `<input>`），提交前 trim，空值给 `workspaceNameRequired` /
+   `workspaceRootRequired`（源在浏览器里先拦的那两句）。
+4. **移除改确认层**（`Shell::workspace_delete_modal`）：`workspace_delete_pending` 存
+   `(id, 名字)`，问句是源那句 `workspaceDeleteConfirm (名字)`，480 宽
+   （`WORKSPACE_CONFIRM_WIDTH`），按钮「取消 / 确认」；`open_workspace_delete` /
+   `cancel_workspace_delete` / `confirm_workspace_delete` 三个动作，失败先收层、红字留页内。
+5. **「新建工作区」挂标题行右端**（ADR-066/082 的位置，`workspaces_header_actions`）：页面里
+   那条工具栏只剩写失败的红字，且只在有话说时画。源面板还有一枚「刷新工作区」，本轮不做
+   ——每次写之后列表自己重读，用户要的是增删改。
+6. **行仍是任务台的入口**：操作列两枚按钮在回调里先 `app.stop_propagation()`，点编辑 / 移除
+   不会顺手把页面跳到任务台。
+7. **写后 `reload_workspaces` 同时重读 sessions**：删除会解绑会话，只刷新工作区列表会让
+   `workspace_scope` 指着一个已经没有会话绑定的目录。
+8. **布局**：`WORKSPACE_NAME_WIDTH 200` / `WORKSPACE_SESSIONS_WIDTH 90` /
+   `WORKSPACE_ACTIONS_WIDTH 160`（与另外三张管理表同宽，俄语两枚按钮并排 147），进
+   `layout_budget`（200 + 90 + 160 + 32 + 弹性 200 = 682 ≤ 977）。
+9. **没有新 i18n 键**：`workspaceFormCreate/Edit/Save/Update`、`workspaceFormName/Root`、
+   两个占位符、`workspaceNameRequired` / `workspaceRootRequired`、`workspaceListName/Root/
+   Sessions/Empty`、`workspaceDeleteConfirm`、`modelListActions` / `modelEdit` /
+   `permissionRulesRemove` / `modelFormCancel` / `guiConfirmDelete` 六份语言包里早就有。
+
+Consequences:
+
+- 工作区页与另外五个写页同一形状：列表 → 标题行「新建」→ 模态表单 → 确认层 → 列表重读；
+  没有行内两击，没有页内表单。
+- 夹具新增 `dao-rs/fixtures/gen_workspace_write.py`（从 Python 仓根跑，真 `TestClient`、
+  `raise_server_exceptions=False`）→ `workspace_write.json` 23 例：响应体 / 库行 / `created_at`
+  未动与 `updated_at` 动了 / 422 的字段名 / 404 的句子 / 删除的级联（会话解绑、只删
+  `workspace:<id>` 那块板、`session:elsewhere` 原样）/ 二次删除 404。测试
+  `workspace_write_fixture.rs` 逐例重放，另有一条钉住「空白名仍是名字」。
+- `cargo test -p dao-rs` 50 通过（原 48 + 2）。根 package 本轮**没能编译**：并行的 MCP 页改动
+  正停在半成品（`src/pages/mcp.rs:220` 类型不符、`src/pages/mcp_modal.rs:218` 方法不存在），
+  与本次改动无关。`cargo check` 对工作区相关文件零诊断；`layout_budget` 与语言包键的断言已
+  加进去，等根包能编译时随 `cargo test` 一起跑。
+- 未实拍：窗口二进制依赖上面那条 MCP 改动，本轮起不来。实拍证据待补（记在下一轮）。
+- 偏离：窗口的 trim 用 Rust 的 `str::trim`（空白集合比 JS 的 `trim` 略宽——多了 U+0085 等），
+  输入框里打不出这些字符，所以两边的可见行为一致。
+
+## ADR-084 — 记忆页：新建与移除都进模态层，「记忆设置」单独成层
+
+Status: Accepted (2026-12-14)
+
+Context:
+
+- 用户要求：「新建使用模态窗口，移除要使用模态窗口进行确认。模态窗口要有遮罩层，点击遮罩层，
+  关闭模态窗口。右侧添加配置按钮，点击打开配置信息（单独提取出来）。」
+- 记忆页此前是三件「页内」的事：表单展开在配置卡下方（ADR-029 的形状）、删除是行内两击
+  （`confirm_memory_delete` 存 id，第一击把按钮文字改成「确认」）、三个开关画在页面顶端
+  （ADR-032）。同一形状已经在另外六页换成模态层（提供商 ADR-068/071、黑名单 ADR-075、
+  白名单 ADR-077、模型 ADR-079、MCP、工作区 ADR-083），记忆页是最后一个。
+- 行内两击这形状有一个实拍过的坏处：同一行里「编辑 / 确认」只差一圈红边框，用户以为自己在点
+  编辑（ADR-070/075 都记过）。而「配置」是一组**全局**设置，跟列表挤在一列里，页面一滚就跟
+  着跑。
+
+Decision:
+
+1. **新建 / 编辑共用一张模态表单**（`Shell::memories_modal` + `pages/memories_modal.rs`）：
+   形状照 ADR-079/083——挂在窗口根、640 宽卡片（`MEMORY_MODAL_WIDTH`）、卡片 `occlude`、
+   遮罩是卡片的**兄弟节点**画在下面，点遮罩走 `cancel_memory_form`。表单内容本身仍在
+   `forms/memory.rs`，只有边框 / 底色 / 内边距交给卡片，所以「一页一个文件」那条没有被破。
+2. **移除改确认层**（`Shell::memories_delete_modal`）：`memory_delete_pending` 存
+   `(memory_id, name)`，问句是 `memoryDeleteConfirm (名字)`，480 宽
+   （`MEMORY_CONFIRM_WIDTH`），按钮「取消 / 确认」。`open_memory_delete` /
+   `cancel_memory_delete` / `confirm_memory_delete` 三个动作，失败先收层、红字留页内
+   （ADR-070 的同一句）。
+3. **批量删除也收进同一层**：原来按钮第一击把自己改写成「确认删除 N 条」（ADR-040）。现在
+   点「删除选中 N」只开层（`open_memory_batch_delete`），问句是 `guiConfirmDeleteCount`，
+   确认走 `confirm_memory_batch_delete`。两个问句共用一层：`memory_delete_pending` 与
+   `confirm_memory_batch` 互斥，打开一个就关掉另一个，否则「确认」不知道自己在确认哪一份。
+4. **三个开关单独成层**（`Shell::memories_config_modal` + `forms/memory_config.rs`）：卡片
+   640 宽（`MEMORY_CONFIG_WIDTH`），`memory_config_open` 由标题行右端的「记忆设置」按钮
+   （id `memory-config`）打开，`cancel_memory_config` 收起。写库语义一个字节没动
+   （`save_memory_config` 原样搬过去，仍是 `parse_int_input` + `set_memory_config` + 写后重读）；
+   写成功**不关层**——事实行当场变成新值就是回执，写失败的红字也在卡片里，遮罩一收那句话
+   就没人看见了。
+5. **标题行右端两枚按钮**：`记忆设置` 在左、`新建记忆` 在右（后者留 ADR-082 定的那个点）。
+   没有新 i18n 键：`memoryConfigTitle` / `memoryNew` / `memoryDeleteConfirm` /
+   `guiConfirmDeleteCount` / `modelFormCancel` / `guiConfirmDelete` 六份语言包里早就有。
+6. **页内从此只剩三行**：搜索行、表格、以及「有选中或有回执」时才出现的那条 strip。配置卡与
+   页内表单都不在了，`memories_scroll` 只滚表格。
+
+Consequences:
+
+- 记忆页与另外六页同一形状：列表 → 标题行「设置 / 新建」→ 模态表单 → 确认层 → 列表重读；
+  没有行内两击，没有页内表单，也没有一列会跟着滚走的全局开关。
+- 三个文件各自变短、职责单一：`pages/memories.rs`（页面）、`pages/memories_modal.rs`（三层）、
+  `forms/memory_config.rs`（设置卡片）。`forms/memory.rs` 里删掉的 `save_memory_config`
+  原样出现在新文件，没有第二份实现。
+- `cargo check` 零诊断；`cargo test` 70 通过（语言包键、布局预算、记忆搜索与批量删除的纯函数
+  都没动）。`cargo build` 在临时走查钩子那一步撞上「exe 被运行中的窗口占用」，所以本轮
+  **未实拍**：窗口（17:16 起）正被用户开着，没有为了截图关掉它。实拍清单留给下一轮：
+  1280×800 下标题行两枚按钮、点「记忆设置」出遮罩层、点遮罩收起、点「新建记忆」出表单层、
+  行上「删除」出确认层（问句带名字）、勾两行点「删除选中」出批量问句。
+- 本提交同时带上工作区（ADR-083）与 MCP 页三层模态 / `crates/mcp-probe` 这两轮尚未提交的
+  改动：它们与本轮改了同一批文件（`shell/mod.rs`、`pages/mod.rs`、`construct.rs`），
+  分开提交会让中间那次编译不过。
+

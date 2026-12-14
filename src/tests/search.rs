@@ -480,6 +480,42 @@ mod manager_search {
         ));
     }
 
+    /// MCP 页的范围与传输过滤也是 GUI 补的一层（用户指定，2026-12-14）。这里钉住
+    /// 三件事：每一档只看自己那一列、`All` 是源的四列之和、transport 过滤比对
+    /// **原值**——行里写的是什么就比什么，下拉的「全部」不筛。
+    #[test]
+    fn the_mcp_scope_and_transport_pick_the_column() {
+        let server = McpServer {
+            mcp_id: "m".into(),
+            name: "rain-check".into(),
+            description: "tells drizzle apart".into(),
+            transport: "stdio".into(),
+            target: "npx -y @modelcontextprotocol/server-bucket".into(),
+            created_at: String::new(),
+            updated_at: String::new(),
+        };
+
+        // 同一个词，四档给出四个答案——这就是范围存在的理由。
+        assert!(mcp_scope_matches("rain", McpSearchScope::Name, &server));
+        assert!(!mcp_scope_matches("rain", McpSearchScope::Target, &server));
+        assert!(!mcp_scope_matches("rain", McpSearchScope::Description, &server));
+        assert!(mcp_scope_matches("bucket", McpSearchScope::Target, &server));
+        assert!(!mcp_scope_matches("bucket", McpSearchScope::Name, &server));
+        assert!(mcp_scope_matches("drizzle", McpSearchScope::Description, &server));
+        assert!(!mcp_scope_matches("drizzle", McpSearchScope::Target, &server));
+
+        for needle in ["rain", "bucket", "drizzle", "stdio"] {
+            assert!(
+                mcp_scope_matches(needle, McpSearchScope::All, &server),
+                "All is the source's four columns: {needle}"
+            );
+        }
+
+        assert!(mcp_transport_matches(Some("stdio"), &server));
+        assert!(!mcp_transport_matches(Some("sse"), &server));
+        assert!(mcp_transport_matches(None, &server), "全部不筛");
+    }
+
     /// 提供商表的分页也是 GUI 补的一层（ADR-068）：源面板一次全画，窗口十行一页。
     ///
     /// 四件事各有理由：一页十行；页码夹在两端（删掉最后一行时停在空中那页会比

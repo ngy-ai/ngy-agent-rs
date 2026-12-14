@@ -8,10 +8,12 @@
 pub(crate) mod agent;
 pub(crate) mod deny;
 pub(crate) mod memory;
+pub(crate) mod memory_config;
 pub(crate) mod models;
 pub(crate) mod permission;
 pub(crate) mod providers;
 pub(crate) mod schedule;
+pub(crate) mod workspace;
 
 // The blacklist's pickers are read by its own form and by the tests that compare
 // them to the source's three expressions; outside those, nothing needs them.
@@ -107,6 +109,24 @@ pub(crate) fn agent_inputs(
         TextareaState::new(window, cx).placeholder(tr(lang, "agentFormPrompt"))
     });
     (name, icon, description, prompt)
+}
+
+/// 工作区表单的两个字段：名称与根路径。
+///
+/// 两个都是单行输入框，与源 `WorkspaceManager.jsx` 的两个 `<input>` 一一对应；
+/// 根路径虽然长，但它是一行路径而不是一段文字，多行框会让人以为这里可以贴说明。
+pub(crate) fn workspace_inputs(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+    lang: Lang,
+) -> (Entity<InputState>, Entity<InputState>) {
+    let name = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(tr(lang, "workspaceFormNamePlaceholder"))
+    });
+    let root = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(tr(lang, "workspaceFormRootPlaceholder"))
+    });
+    (name, root)
 }
 
 /// The three skills `agent/modes.py::SKILLS` registers, in its order.

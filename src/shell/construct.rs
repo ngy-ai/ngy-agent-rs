@@ -117,6 +117,8 @@ impl Shell {
         let deny_args = vec![DenyArgRow::new(window, cx, prefs.lang)];
         let (agent_name_input, agent_icon_input, agent_description_input, agent_prompt_input) =
             agent_inputs(window, cx, prefs.lang);
+        let (workspace_name_input, workspace_root_input) =
+            workspace_inputs(window, cx, prefs.lang);
         let llm_form_inputs = llm_form_inputs(window, cx, prefs.lang);
         let (
             provider_search,
@@ -133,7 +135,12 @@ impl Shell {
         let narrow = is_narrow(f32::from(window.viewport_size().width));
         let bounds_subscription = follow_window_width(window, cx);
         Self {
-            page: Page::Overview,
+            // 一次性走查钩子（截完删除）：`NGY_PAGE=workspaces` 把首帧钉在工作区页。
+            page: if std::env::var("NGY_PAGE").as_deref() == Ok("workspaces") {
+                Page::Workspaces
+            } else {
+                Page::Overview
+            },
             data,
             store: Some(store),
             error: None,
@@ -170,6 +177,12 @@ impl Shell {
             agent_mcp_legacy: Vec::new(),
             agent_write_error: None,
             confirm_agent_delete: None,
+            workspace_form_open: false,
+            workspace_editing: None,
+            workspace_name_input,
+            workspace_root_input,
+            workspace_write_error: None,
+            workspace_delete_pending: None,
             provider_form_open: false,
             provider_editing: None,
             provider_protocol: "openai".to_string(),
@@ -189,7 +202,7 @@ impl Shell {
             mcp_editing: None,
             mcp_transport: "stdio".to_string(),
             mcp_write_error: None,
-            confirm_mcp_delete: None,
+            mcp_delete_pending: None,
             providers_scroll: ScrollHandle::default(),
             models_scroll: ScrollHandle::default(),
             mcp_scroll: ScrollHandle::default(),
@@ -202,6 +215,10 @@ impl Shell {
             model_filter_image: ModelFlagFilter::Any,
             model_filter_thinking: ModelFlagFilter::Any,
             mcp_search,
+            mcp_filter_transport: None,
+            mcp_search_scope: McpSearchScope::All,
+            mcp_probe: None,
+            mcp_probe_epoch: 0,
             _provider_search_subscription: provider_search_sub,
             _model_search_subscription: model_search_sub,
             _mcp_search_subscription: mcp_search_sub,
@@ -238,9 +255,10 @@ impl Shell {
             memory_body_input,
             memory_kind: "user".to_string(),
             memory_write_error: None,
-            confirm_memory_delete: None,
+            memory_delete_pending: None,
             memory_selected: Vec::new(),
             confirm_memory_batch: false,
+            memory_config_open: false,
             memory_notice: None,
             skill_roots_draft,
             skill_root_input,
@@ -376,6 +394,8 @@ impl Shell {
         });
         let (agent_name_input, agent_icon_input, agent_description_input, agent_prompt_input) =
             agent_inputs(window, cx, prefs.lang);
+        let (workspace_name_input, workspace_root_input) =
+            workspace_inputs(window, cx, prefs.lang);
         let llm_form_inputs = llm_form_inputs(window, cx, prefs.lang);
         let (
             provider_search,
@@ -421,9 +441,10 @@ impl Shell {
             memory_body_input,
             memory_kind: "user".to_string(),
             memory_write_error: None,
-            confirm_memory_delete: None,
+            memory_delete_pending: None,
             memory_selected: Vec::new(),
             confirm_memory_batch: false,
+            memory_config_open: false,
             memory_notice: None,
             skill_roots_draft: Vec::new(),
             skill_root_input,
@@ -468,6 +489,12 @@ impl Shell {
             agent_mcp_legacy: Vec::new(),
             agent_write_error: None,
             confirm_agent_delete: None,
+            workspace_form_open: false,
+            workspace_editing: None,
+            workspace_name_input,
+            workspace_root_input,
+            workspace_write_error: None,
+            workspace_delete_pending: None,
             provider_form_open: false,
             provider_editing: None,
             provider_protocol: "openai".to_string(),
@@ -487,7 +514,7 @@ impl Shell {
             mcp_editing: None,
             mcp_transport: "stdio".to_string(),
             mcp_write_error: None,
-            confirm_mcp_delete: None,
+            mcp_delete_pending: None,
             providers_scroll: ScrollHandle::default(),
             models_scroll: ScrollHandle::default(),
             mcp_scroll: ScrollHandle::default(),
@@ -500,6 +527,10 @@ impl Shell {
             model_filter_image: ModelFlagFilter::Any,
             model_filter_thinking: ModelFlagFilter::Any,
             mcp_search,
+            mcp_filter_transport: None,
+            mcp_search_scope: McpSearchScope::All,
+            mcp_probe: None,
+            mcp_probe_epoch: 0,
             _provider_search_subscription: provider_search_sub,
             _model_search_subscription: model_search_sub,
             _mcp_search_subscription: mcp_search_sub,

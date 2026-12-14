@@ -28,6 +28,7 @@ mod memories;
 mod schedules;
 mod settings;
 mod skills;
+mod workspaces;
 
 pub use agents::{
     Agent, AgentInput, AgentPatch, AgentWriteError, DEFAULT_MCP_TRANSPORT, LEGACY_MCP_PREFIX,
@@ -67,6 +68,10 @@ pub use settings::{
 pub use skills::{
     MAX_SKILL_ROOT_CHARS, SkillRoot, SkillRootsError, normalize_roots as normalize_skill_roots,
 };
+pub use workspaces::{
+    MAX_WORKSPACE_NAME_CHARS, MAX_WORKSPACE_ROOT_CHARS, Workspace, WorkspaceInput, WorkspacePatch,
+    WorkspaceWriteError,
+};
 
 pub struct Store {
     conn: Connection,
@@ -81,17 +86,6 @@ pub struct Session {
     pub created_at: String,
     pub updated_at: String,
     pub task_count: i64,
-}
-
-/// One project folder, from `WorkspaceEntity` (`dao/sessions.py`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Workspace {
-    pub workspace_id: String,
-    pub name: String,
-    pub root_path: String,
-    pub created_at: String,
-    pub updated_at: String,
-    pub session_count: i64,
 }
 
 /// One turn, from the list query of `TaskEntity` (`dao/tasks.py`). Fields the list
@@ -155,19 +149,6 @@ impl Store {
         rows.collect()
     }
 
-    pub fn list_workspaces(&self) -> rusqlite::Result<Vec<Workspace>> {
-        let mut stmt = self.conn.prepare(
-            "SELECT w.workspace_id, w.name, w.root_path, w.created_at, w.updated_at,
-                    COUNT(s.session_id) AS session_count
-             FROM workspaces w
-             LEFT JOIN sessions s ON s.workspace_id = w.workspace_id
-             GROUP BY w.workspace_id, w.name, w.root_path, w.created_at, w.updated_at
-             ORDER BY w.created_at ASC",
-        )?;
-        let rows = stmt.query_map([], workspace_from_row)?;
-        rows.collect()
-    }
-
     /// `session_id = None` returns every task; the source takes the same `None`
     /// (`dao/tasks.py`, `list_tasks`).
     pub fn list_tasks(&self, session_id: Option<&str>) -> rusqlite::Result<Vec<Task>> {
@@ -208,17 +189,6 @@ fn session_from_row(row: &Row<'_>) -> rusqlite::Result<Session> {
         created_at: row.get(3)?,
         updated_at: row.get(4)?,
         task_count: row.get(5)?,
-    })
-}
-
-fn workspace_from_row(row: &Row<'_>) -> rusqlite::Result<Workspace> {
-    Ok(Workspace {
-        workspace_id: row.get(0)?,
-        name: row.get(1)?,
-        root_path: row.get(2)?,
-        created_at: row.get(3)?,
-        updated_at: row.get(4)?,
-        session_count: row.get(5)?,
     })
 }
 

@@ -75,6 +75,59 @@ impl ProviderScope {
 pub(crate) const MODEL_SEARCH_FIELDS: [&str; 4] = ["name", "provider_name", "protocol", "base_url"];
 pub(crate) const MCP_SEARCH_FIELDS: [&str; 4] = ["name", "description", "transport", "target"];
 
+/// MCP 页的搜索范围。源面板没有这一层——它把四列一起递给 `matchesKeyword`——
+/// 用户指定了三个范围（名称、命令或 URL、描述），`All` 保留源的四列行为。
+/// 标签全部复用已有的键：`mcpListTarget` 就是表头的「命令或 URL」，搜索照显示走。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum McpSearchScope {
+    All,
+    Name,
+    Target,
+    Description,
+}
+
+impl McpSearchScope {
+    /// 下拉里的顺序就是枚举顺序：`全部 → 名称 → 命令或 URL → 描述`。
+    pub(crate) const OPTIONS: [McpSearchScope; 4] = [
+        McpSearchScope::All,
+        McpSearchScope::Name,
+        McpSearchScope::Target,
+        McpSearchScope::Description,
+    ];
+
+    pub(crate) fn label(self, lang: Lang) -> &'static str {
+        tr(
+            lang,
+            match self {
+                McpSearchScope::All => "modelFilterAll",
+                McpSearchScope::Name => "mcpListName",
+                McpSearchScope::Target => "mcpListTarget",
+                McpSearchScope::Description => "mcpListDescription",
+            },
+        )
+    }
+
+    pub(crate) fn fields(self, server: &McpServer) -> Vec<&str> {
+        match self {
+            McpSearchScope::All => mcp_fields(server),
+            McpSearchScope::Name => vec![server.name.as_str()],
+            McpSearchScope::Target => vec![server.target.as_str()],
+            McpSearchScope::Description => vec![server.description.as_str()],
+        }
+    }
+}
+
+/// MCP 页在某个范围内匹配。`All` 与源的四列一字不差。
+pub(crate) fn mcp_scope_matches(keyword: &str, scope: McpSearchScope, server: &McpServer) -> bool {
+    keyword_matches(keyword, &scope.fields(server))
+}
+
+/// MCP 页的传输方式过滤。`None` 是「全部」；值就是行里存的拼写（stdio / sse /
+/// http），大小写差异不存在——写入路由统一小写，这里比对原值即可。
+pub(crate) fn mcp_transport_matches(filter: Option<&str>, server: &McpServer) -> bool {
+    filter.map_or(true, |transport| server.transport == transport)
+}
+
 pub(crate) fn model_fields<'a>(model: &'a Model) -> Vec<&'a str> {
     MODEL_SEARCH_FIELDS
         .iter()
@@ -228,6 +281,9 @@ pub(crate) fn model_matches(keyword: &str, model: &Model) -> bool {
     keyword_matches(keyword, &model_fields(model))
 }
 
+/// The source's four-column MCP match. The page reads a scope now, so this
+/// survives only for the fixture test that pins the source behavior.
+#[cfg(test)]
 pub(crate) fn mcp_matches(keyword: &str, server: &McpServer) -> bool {
     keyword_matches(keyword, &mcp_fields(server))
 }

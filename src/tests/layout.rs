@@ -110,6 +110,16 @@ mod layout_budget {
             &[MCP_NAME_WIDTH, MCP_TRANSPORT_WIDTH, MCP_ACTIONS_WIDTH],
             300.,
         );
+        // 工作区：根路径是唯一的弹性列，操作列只在写模式出现，预算用宽的那一档。
+        fits(
+            "工作区",
+            &[
+                WORKSPACE_NAME_WIDTH,
+                WORKSPACE_SESSIONS_WIDTH,
+                WORKSPACE_ACTIONS_WIDTH,
+            ],
+            200.,
+        );
     }
 
     /// The arithmetic above is only as good as this number. If the window, the

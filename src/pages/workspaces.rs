@@ -1,0 +1,335 @@
+//! 工作区页：每个工作区是任务的运行目录。
+//!
+//! 源里这一页是 `WorkspaceManager.jsx`：标题行一个「新建」，行上一个「编辑」和一个
+//! 「移除」，表单是对话框，移除用 `window.confirm`。窗口照同一套做：表单与确认都进
+//! 模态层（ADR-082），遮罩点一下就收。
+//!
+//! 一行仍然是任务台的入口（源 `onOpenTasks`），所以行整条可点；操作列的两枚按钮
+//! 自己 `stop_propagation`，点编辑不该顺手跳到任务台去。
+
+use crate::*;
+
+impl Shell {
+    /// 标题行右端的「新建工作区」。位置照模型页 / 记忆页（ADR-066/082）：按钮挂在
+    /// 标题行上，而不是页面内容的第一行——后者会把它从左边排起、还随滚动跑掉。
+    ///
+    /// 源面板标题行还有一枚「刷新工作区」；本页的列表在每次写之后自己重读，用户要的
+    /// 是增删改，所以先不凑这一枚（ADR-083）。
+    pub(crate) fn workspaces_header_actions(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        action_button(theme, tr(self.lang, "workspaceFormCreate"), false)
+            .id("new-workspace")
+            .click(theme, move |_, window, app| {
+                let _ = weak.update(app, |this, cx| {
+                    this.open_workspace_create(window, cx);
+                    cx.notify();
+                });
+            })
+            .into_any_element()
+    }
+
+    pub(crate) fn workspaces_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let data = &self.data;
+        // 与智能体页同一条线：搜索只决定画哪些行，计数栏报的是同一个列表。
+        let keyword = self.workspace_search.read(cx).value();
+        let matched: Vec<&Workspace> = data
+            .workspaces
+            .iter()
+            .filter(|workspace| workspace_matches(&keyword, workspace))
+            .collect();
+        let total = data.workspaces.len();
+
+        // 写失败的红字留在页内第一行。新建按钮已经挪到标题行（ADR-083），所以这条
+        // 只在有话说时出现——空着一条工具栏只会把表格往下推。
+        let mut page = v_flex().id("workspaces-scroll").flex_1().gap_4().overflow_y_scroll();
+        if let Some(error) = &self.workspace_write_error {
+            page = page.child(div().text_xs().text_color(theme.red).child(error.clone()));
+        }
+
+        let mut rows = v_flex();
+        if total == 0 {
+            rows = rows.child(empty_note(theme, tr(self.lang, "workspaceListEmpty")));
+        } else if matched.is_empty() {
+            rows = rows.child(empty_note(theme, tr(self.lang, "managerSearchNoMatch")));
+        }
+        for workspace in &matched {
+            let workspace_id = workspace.workspace_id.clone();
+            let edit_id = workspace.workspace_id.clone();
+            let delete_id = workspace.workspace_id.clone();
+            let open_target = weak.clone();
+            let edit_target = weak.clone();
+            let delete_target = weak.clone();
+            let row = h_flex()
+                .items_center()
+                .px_4()
+                .py_2()
+                .border_b_1()
+                .border_color(theme.border)
+                .child(
+                    div()
+                        .w(px(WORKSPACE_NAME_WIDTH))
+                        .flex_shrink_0()
+                        .text_sm()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .pr_4()
+                        .child(workspace.name.clone()),
+                )
+                .child(
+                    // 根路径是弹性列：一行路径可以很长，截断点交给它自己；`min_w(0)`
+                    // 让省略号真的出现（ADR-049/056）。
+                    div()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .pr_4()
+                        .child(workspace.root_path.clone()),
+                )
+                .child(
+                    div()
+                        .w(px(WORKSPACE_SESSIONS_WIDTH))
+                        .flex_shrink_0()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(workspace.session_count.to_string()),
+                )
+                .child(row_actions(
+                    theme,
+                    self.lang,
+                    "workspace",
+                    &workspace_id,
+                    false,
+                    WORKSPACE_ACTIONS_WIDTH,
+                    move |window, app| {
+                        // 行整条是任务台的入口；点编辑不该顺手跳过去。
+                        app.stop_propagation();
+                        let _ = edit_target.update(app, |this, cx| {
+                            this.open_workspace_editor(edit_id.clone(), window, cx);
+                            cx.notify();
+                        });
+                    },
+                    move |_, app| {
+                        app.stop_propagation();
+                        let workspace_id = delete_id.clone();
+                        let _ = delete_target.update(app, |this, cx| {
+                            this.open_workspace_delete(workspace_id);
+                            cx.notify();
+                        });
+                    },
+                ))
+                .id(SharedString::from(format!("workspace-{workspace_id}")))
+                .cursor_pointer()
+                .click(theme, move |_, _, app| {
+                    let workspace_id = workspace_id.clone();
+                    let _ = open_target.update(app, |this, cx| {
+                        this.open_workspace(workspace_id);
+                        cx.notify();
+                    });
+                });
+            rows = rows.child(row);
+        }
+
+        page.child(manager_search_bar(
+            theme,
+            &self.workspace_search,
+            matched.len(),
+            total,
+            self.lang,
+        ))
+        .child(
+            table_frame(theme)
+                .child(workspace_header(theme, self.lang))
+                .child(rows),
+        )
+        .into_any_element()
+    }
+
+    /// 新建 / 编辑工作区的模态层（ADR-083）。
+    ///
+    /// 形状照模型页（ADR-079）：挂在窗口根上，页面自己的滚动容器会把 `absolute` 的
+    /// 子元素裁在表格那一格里；卡片自己 `occlude`，遮罩是它的兄弟节点、画在下面，
+    /// 点遮罩即收起，点卡片则断在卡片那一层。
+    pub(crate) fn workspace_modal(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let dismiss_target = weak.clone();
+        div()
+            .id("workspace-modal")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .child(
+                div()
+                    .id("workspace-modal-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .bg(theme.overlay)
+                    .on_any_mouse_down(move |_, _, app| {
+                        let _ = dismiss_target.update(app, |this, cx| {
+                            this.cancel_workspace_form();
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        div()
+                            .id("workspace-modal-card")
+                            .occlude()
+                            .w(px(WORKSPACE_MODAL_WIDTH))
+                            .max_h_full()
+                            .overflow_y_scroll()
+                            .p_4()
+                            .rounded_lg()
+                            .border_1()
+                            .border_color(theme.border)
+                            .bg(theme.background)
+                            .child(self.workspace_form(theme, weak)),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// 移除确认的模态层（ADR-083）。
+    ///
+    /// 源用 `window.confirm(`${workspaceDeleteConfirm} (${name})`)` 问一句带名字的话。
+    /// 删除会解绑这个目录下的会话，所以问句和两个按钮都得说清：取消什么都不做，
+    /// 确认才落库。
+    pub(crate) fn workspace_delete_modal(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let Some((_, name)) = &self.workspace_delete_pending else {
+            // `render` 只在 `Some` 时挂这一层；这里留一个空元素而不是 panic。
+            return div().into_any_element();
+        };
+        let dismiss_target = weak.clone();
+        let cancel_target = weak.clone();
+        let confirm_target = weak;
+        div()
+            .id("workspace-delete-modal")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .child(
+                div()
+                    .id("workspace-delete-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .bg(theme.overlay)
+                    .on_any_mouse_down(move |_, _, app| {
+                        let _ = dismiss_target.update(app, |this, cx| {
+                            this.cancel_workspace_delete();
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        v_flex()
+                            .id("workspace-delete-card")
+                            .occlude()
+                            .w(px(WORKSPACE_CONFIRM_WIDTH))
+                            .gap_3()
+                            .p_4()
+                            .rounded_lg()
+                            .border_1()
+                            .border_color(theme.border)
+                            .bg(theme.background)
+                            .child(div().text_sm().child(format!(
+                                "{} ({name})",
+                                tr(self.lang, "workspaceDeleteConfirm")
+                            )))
+                            .child(
+                                h_flex()
+                                    .gap_2()
+                                    .justify_end()
+                                    .child(
+                                        action_button(
+                                            theme,
+                                            tr(self.lang, "modelFormCancel"),
+                                            false,
+                                        )
+                                        .id("cancel-workspace-delete")
+                                        .click(theme, move |_, _, app| {
+                                            let _ = cancel_target.update(app, |this, cx| {
+                                                this.cancel_workspace_delete();
+                                                cx.notify();
+                                            });
+                                        }),
+                                    )
+                                    .child(
+                                        action_button(
+                                            theme,
+                                            tr(self.lang, "guiConfirmDelete"),
+                                            true,
+                                        )
+                                        .id("confirm-workspace-delete")
+                                        .click(theme, move |_, _, app| {
+                                            let _ = confirm_target.update(app, |this, cx| {
+                                                this.confirm_workspace_delete();
+                                                cx.notify();
+                                            });
+                                        }),
+                                    ),
+                            ),
+                    ),
+            )
+            .into_any_element()
+    }
+}
+
+/// 工作区表的表头：四列与行里的四个格子一一对位。
+///
+/// 手写而不是抽成 helper：只有这一页的列宽是 200 / 弹性 / 90 / 160，另外三张表各有
+/// 各的固定列；一个「第一列 200、其余 flex」的通用表头在带操作列的页面上会把操作列
+/// 也拉成弹性列。
+fn workspace_header(theme: &Theme, lang: Lang) -> AnyElement {
+    let cell = |width: Option<f32>, label: &str| {
+        let cell = div()
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            .child(label.to_string());
+        match width {
+            Some(width) => cell.w(px(width)).flex_shrink_0(),
+            None => cell.flex_1().min_w(px(0.)),
+        }
+    };
+    h_flex()
+        .flex_shrink_0()
+        .px_4()
+        .py_2()
+        .border_b_1()
+        .border_color(theme.border)
+        .child(cell(
+            Some(WORKSPACE_NAME_WIDTH),
+            tr(lang, "workspaceListName"),
+        ))
+        .child(cell(None, tr(lang, "workspaceListRoot")))
+        .child(cell(
+            Some(WORKSPACE_SESSIONS_WIDTH),
+            tr(lang, "workspaceListSessions"),
+        ))
+        .child(cell(
+            Some(WORKSPACE_ACTIONS_WIDTH),
+            tr(lang, "modelListActions"),
+        ))
+        .into_any_element()
+}

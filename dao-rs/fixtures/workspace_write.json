@@ -1,0 +1,511 @@
+{
+  "fields": [
+    "workspace_id",
+    "name",
+    "root_path",
+    "created_at",
+    "updated_at",
+    "session_count"
+  ],
+  "cases": [
+    {
+      "op": "create",
+      "label": "name and root",
+      "payload": {
+        "name": "Seed",
+        "root_path": "E:/seed"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "workspace_id_generated": true,
+        "value": {
+          "workspace_id": "<generated>",
+          "name": "Seed",
+          "root_path": "E:/seed",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>",
+          "session_count": 0
+        },
+        "stored": {
+          "workspace_id": "<generated>",
+          "name": "Seed",
+          "root_path": "E:/seed"
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "both fields are stripped",
+      "payload": {
+        "name": "  A  ",
+        "root_path": "  E:/a  "
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "workspace_id_generated": true,
+        "value": {
+          "workspace_id": "<generated>",
+          "name": "A",
+          "root_path": "E:/a",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>",
+          "session_count": 0
+        },
+        "stored": {
+          "workspace_id": "<generated>",
+          "name": "A",
+          "root_path": "E:/a"
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "whitespace name stores empty",
+      "payload": {
+        "name": "  ",
+        "root_path": "E:/a"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "workspace_id_generated": true,
+        "value": {
+          "workspace_id": "<generated>",
+          "name": "",
+          "root_path": "E:/a",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>",
+          "session_count": 0
+        },
+        "stored": {
+          "workspace_id": "<generated>",
+          "name": "",
+          "root_path": "E:/a"
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "whitespace root stores empty",
+      "payload": {
+        "name": "A",
+        "root_path": "  "
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "workspace_id_generated": true,
+        "value": {
+          "workspace_id": "<generated>",
+          "name": "A",
+          "root_path": "",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>",
+          "session_count": 0
+        },
+        "stored": {
+          "workspace_id": "<generated>",
+          "name": "A",
+          "root_path": ""
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "empty name",
+      "payload": {
+        "name": "",
+        "root_path": "E:/a"
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "missing root",
+      "payload": {
+        "name": "A"
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "root_path"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "null name",
+      "payload": {
+        "name": null,
+        "root_path": "E:/a"
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "name at the 120 ceiling",
+      "payload": {
+        "name": "名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名",
+        "root_path": "E:/a"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "workspace_id_generated": true,
+        "value": {
+          "workspace_id": "<generated>",
+          "name": "名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名",
+          "root_path": "E:/a",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>",
+          "session_count": 0
+        },
+        "stored": {
+          "workspace_id": "<generated>",
+          "name": "名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名",
+          "root_path": "E:/a"
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "name one past the ceiling",
+      "payload": {
+        "name": "名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名",
+        "root_path": "E:/a"
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "create",
+      "label": "root at the 1024 ceiling",
+      "payload": {
+        "name": "A",
+        "root_path": "E:/ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+      },
+      "target": "create",
+      "expected": {
+        "status": 200,
+        "workspace_id_generated": true,
+        "value": {
+          "workspace_id": "<generated>",
+          "name": "A",
+          "root_path": "E:/ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>",
+          "session_count": 0
+        },
+        "stored": {
+          "workspace_id": "<generated>",
+          "name": "A",
+          "root_path": "E:/ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+        }
+      }
+    },
+    {
+      "op": "create",
+      "label": "root one past the ceiling",
+      "payload": {
+        "name": "A",
+        "root_path": "E:/pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+      },
+      "target": "create",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "root_path"
+        ],
+        "stored": null
+      }
+    },
+    {
+      "op": "update",
+      "label": "empty body changes nothing",
+      "payload": {},
+      "target": "seed",
+      "expected": {
+        "status": 200,
+        "value": {
+          "workspace_id": "<target>",
+          "name": "Seed",
+          "root_path": "E:/seed",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>",
+          "session_count": 1
+        },
+        "stored": {
+          "workspace_id": "<target>",
+          "name": "Seed",
+          "root_path": "E:/seed"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "name only",
+      "payload": {
+        "name": "改过的名字"
+      },
+      "target": "seed",
+      "expected": {
+        "status": 200,
+        "value": {
+          "workspace_id": "<target>",
+          "name": "改过的名字",
+          "root_path": "E:/seed",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>",
+          "session_count": 1
+        },
+        "stored": {
+          "workspace_id": "<target>",
+          "name": "改过的名字",
+          "root_path": "E:/seed"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "root only",
+      "payload": {
+        "root_path": "D:/moved"
+      },
+      "target": "seed",
+      "expected": {
+        "status": 200,
+        "value": {
+          "workspace_id": "<target>",
+          "name": "Seed",
+          "root_path": "D:/moved",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>",
+          "session_count": 1
+        },
+        "stored": {
+          "workspace_id": "<target>",
+          "name": "Seed",
+          "root_path": "D:/moved"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "both trimmed",
+      "payload": {
+        "name": "  B  ",
+        "root_path": "  E:/b  "
+      },
+      "target": "seed",
+      "expected": {
+        "status": 200,
+        "value": {
+          "workspace_id": "<target>",
+          "name": "B",
+          "root_path": "E:/b",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>",
+          "session_count": 1
+        },
+        "stored": {
+          "workspace_id": "<target>",
+          "name": "B",
+          "root_path": "E:/b"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "null keeps both",
+      "payload": {
+        "name": null,
+        "root_path": null
+      },
+      "target": "seed",
+      "expected": {
+        "status": 200,
+        "value": {
+          "workspace_id": "<target>",
+          "name": "Seed",
+          "root_path": "E:/seed",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>",
+          "session_count": 1
+        },
+        "stored": {
+          "workspace_id": "<target>",
+          "name": "Seed",
+          "root_path": "E:/seed"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "name emptied",
+      "payload": {
+        "name": ""
+      },
+      "target": "seed",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": {
+          "workspace_id": "<target>",
+          "name": "Seed",
+          "root_path": "E:/seed"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": false
+      }
+    },
+    {
+      "op": "update",
+      "label": "whitespace name stores empty",
+      "payload": {
+        "name": "  "
+      },
+      "target": "seed",
+      "expected": {
+        "status": 200,
+        "value": {
+          "workspace_id": "<target>",
+          "name": "",
+          "root_path": "E:/seed",
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>",
+          "session_count": 1
+        },
+        "stored": {
+          "workspace_id": "<target>",
+          "name": "",
+          "root_path": "E:/seed"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true
+      }
+    },
+    {
+      "op": "update",
+      "label": "unknown id",
+      "payload": {
+        "name": "x"
+      },
+      "target": "missing",
+      "expected": {
+        "status": 404,
+        "detail": "Workspace not found.",
+        "stored": null
+      }
+    },
+    {
+      "op": "update",
+      "label": "name one past the ceiling",
+      "payload": {
+        "name": "名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名名"
+      },
+      "target": "seed",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": {
+          "workspace_id": "<target>",
+          "name": "Seed",
+          "root_path": "E:/seed"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": false
+      }
+    },
+    {
+      "op": "update",
+      "label": "root one past the ceiling",
+      "payload": {
+        "root_path": "E:/pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+      },
+      "target": "seed",
+      "expected": {
+        "status": 422,
+        "fields": [
+          "root_path"
+        ],
+        "stored": {
+          "workspace_id": "<target>",
+          "name": "Seed",
+          "root_path": "E:/seed"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": false
+      }
+    },
+    {
+      "op": "delete",
+      "label": "the seeded workspace",
+      "payload": {},
+      "target": "seed",
+      "expected": {
+        "status": 200,
+        "value": {
+          "workspace_id": "<target>",
+          "deleted": true
+        },
+        "stored": null,
+        "session_workspace_id": null,
+        "board_rows": 1,
+        "other_board_rows": 1,
+        "second_status": 404
+      }
+    },
+    {
+      "op": "delete",
+      "label": "an unknown id",
+      "payload": {},
+      "target": "missing",
+      "expected": {
+        "status": 404,
+        "detail": "Workspace not found.",
+        "stored": null,
+        "session_workspace_id": "<target>",
+        "board_rows": 3,
+        "other_board_rows": 1
+      }
+    }
+  ]
+}

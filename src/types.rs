@@ -461,3 +461,15 @@ pub(crate) struct SkillsLoad {
     pub(crate) default_root: String,
     pub(crate) source: &'static str,
 }
+
+/// MCP 页连接测试的进行时状态。`None` 是没有层开着。
+///
+/// 探测在后台线程跑（一次冷 `npx` 可以要一分钟），层先画「连接中…」；线程跑完
+/// 按 shell 上的 `mcp_probe_epoch` 回填——那是开始新一轮测试时递增的计数，层已经
+/// 被关掉或同一行又测了一轮的迟到结果据此丢弃，不会把旧答案写进新问题。
+pub(crate) struct McpProbeState {
+    pub(crate) mcp_id: String,
+    pub(crate) name: String,
+    pub(crate) running: bool,
+    pub(crate) result: Option<mcp_probe::McpProbeResult>,
+}
