@@ -129,6 +129,8 @@ impl Shell {
         let (agent_search, workspace_search, [agent_search_sub, workspace_search_sub]) =
             agent_workspace_search_inputs(window, cx, prefs.lang);
         let (tool_search, tool_search_sub) = tool_search_input(window, cx, prefs.lang);
+        let (task_search, task_search_sub) = task_search_input(window, cx, prefs.lang);
+        let composer_query = composer_inputs(window, cx, prefs.lang);
         let policy_root = path.parent().map(Path::to_path_buf).unwrap_or_default();
         let theme_choice = prefs.theme;
         let appearance_subscription = follow_appearance(theme_choice, window, cx);
@@ -234,6 +236,17 @@ impl Shell {
             tasks_scroll: ScrollHandle::default(),
             events_scroll: ScrollHandle::default(),
             workspace_scope: None,
+            task_search,
+            _task_search_subscription: task_search_sub,
+            task_page: 1,
+            open_event: None,
+            event_data: None,
+            composer_query,
+            composer_model: None,
+            composer_agent: None,
+            composer_permission: None,
+            composer_editing: None,
+            composer_error: None,
             open_memory: None,
             memories_scroll: ScrollHandle::default(),
             memory_search,
@@ -401,6 +414,8 @@ impl Shell {
         let (agent_search, workspace_search, [agent_search_sub, workspace_search_sub]) =
             agent_workspace_search_inputs(window, cx, prefs.lang);
         let (tool_search, tool_search_sub) = tool_search_input(window, cx, prefs.lang);
+        let (task_search, task_search_sub) = task_search_input(window, cx, prefs.lang);
+        let composer_query = composer_inputs(window, cx, prefs.lang);
         let memory_enabled = true;
         let memory_auto_extract = true;
         let theme_choice = prefs.theme;
@@ -420,6 +435,17 @@ impl Shell {
             tasks_scroll: ScrollHandle::default(),
             events_scroll: ScrollHandle::default(),
             workspace_scope: None,
+            task_search,
+            _task_search_subscription: task_search_sub,
+            task_page: 1,
+            open_event: None,
+            event_data: None,
+            composer_query,
+            composer_model: None,
+            composer_agent: None,
+            composer_permission: None,
+            composer_editing: None,
+            composer_error: None,
             open_memory: None,
             memories_scroll: ScrollHandle::default(),
             memory_search,

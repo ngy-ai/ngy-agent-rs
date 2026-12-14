@@ -1198,5 +1198,6 @@
   "guiPermissionToolPlaceholder": "Nom de l'outil, ex. exec_command (obligatoire)",
   "guiPermissionTargetPlaceholder": "Cible exacte : un chemin, une ligne de commande ou un extrait (obligatoire, espaces conservés)",
   "guiPermissionTargetRequired": "La cible ne peut pas être vide.",
-  "guiPermissionHint": "Une autorisation retient un outil et une cible exacte ; la cible est écrite telle quelle, espaces compris."
+  "guiPermissionHint": "Une autorisation retient un outil et une cible exacte ; la cible est écrite telle quelle, espaces compris.",
+  "guiNoExecutor": "Cette fenêtre n'a pas d'exécuteur de tâches, l'envoi ne lance donc rien. La fenêtre de tâche sert à brouillonner et à modifier le prompt, le modèle et l'agent d'une étape."
 }

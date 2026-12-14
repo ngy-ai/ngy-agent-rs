@@ -259,6 +259,37 @@ pub(crate) fn tool_search_input(
     (search, subscription)
 }
 
+/// The task list's search box. The placeholder is the source's own sentence
+/// (`taskSearchPlaceholder`), so the box says which five columns it reads without
+/// opening a help pane. A keystroke resets the page to one, like the source.
+pub(crate) fn task_search_input(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+    lang: Lang,
+) -> (Entity<InputState>, Subscription) {
+    let search = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(tr(lang, "taskSearchPlaceholder"))
+    });
+    let subscription = cx.subscribe(&search, |this, _, _: &InputEvent, cx| {
+        this.task_page = 1;
+        cx.notify();
+    });
+    (search, subscription)
+}
+
+/// The composer's query box. A `TextareaState` rather than an input: a task prompt
+/// is a paragraph, and a single-line field would hide everything past the first
+/// screenful (the schedule editor's prompt is a textarea for the same reason).
+pub(crate) fn composer_inputs(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+    lang: Lang,
+) -> Entity<TextareaState> {
+    cx.new(|cx| {
+        TextareaState::new(window, cx).placeholder(tr(lang, "taskFormPlaceholder"))
+    })
+}
+
 /// The config page's three numbers, seeded with the values the loaders answered.
 ///
 /// `default_value` rather than `placeholder`: a placeholder is grey text that looks

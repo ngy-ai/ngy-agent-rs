@@ -231,6 +231,28 @@ pub(crate) struct Shell {
     /// shows only that folder's conversations (`openWorkspaceConsole` in
     /// `App.jsx` does the same with `workspaceScopeId`).
     pub(crate) workspace_scope: Option<String>,
+    /// The task list's search box, and the page it reads. The two belong together:
+    /// a keystroke is a new question, so it starts at page one — the same reset the
+    /// source does in its `changeSearch` effect.
+    pub(crate) task_search: Entity<InputState>,
+    pub(crate) _task_search_subscription: Subscription,
+    pub(crate) task_page: usize,
+    /// Which event's detail is expanded, and the payload read for it. Read on
+    /// click, not on load: a whole task log can be megabytes of `data`, and the
+    /// console shows one event at a time.
+    pub(crate) open_event: Option<String>,
+    pub(crate) event_data: Option<String>,
+    /// The composer under the task list: the query being typed, the model, agent
+    /// and confirmation mode it would run with, and the turn an edit filled it
+    /// from (`Some(task_id)` puts it in "编辑任务" mode). `composer_error` is the
+    /// only outcome the send button can produce — this window has no executor
+    /// (ADR-041), so it explains instead of firing.
+    pub(crate) composer_query: Entity<TextareaState>,
+    pub(crate) composer_model: Option<String>,
+    pub(crate) composer_agent: Option<String>,
+    pub(crate) composer_permission: Option<String>,
+    pub(crate) composer_editing: Option<String>,
+    pub(crate) composer_error: Option<String>,
     /// The memory page's open note. The list shows the one-line index; the body is
     /// the note, so expanding is how the page shows what the source's edit dialog
     /// showed.
@@ -517,6 +539,70 @@ impl Shell {
         };
         self.selected_task = Some(task_id);
         self.events_scroll = ScrollHandle::default();
+        // The expanded detail belongs to the turn it was opened from: a stale
+        // payload under a different task would read as if it belonged to it.
+        self.open_event = None;
+        self.event_data = None;
+    }
+
+    /// Toggle one event's detail. Opening reads its payload through the store;
+    /// closing just forgets both, so the row collapses without a second read.
+    pub(crate) fn toggle_event_detail(&mut self, event_id: String) {
+        if self.open_event.as_deref() == Some(event_id.as_str()) {
+            self.open_event = None;
+            self.event_data = None;
+            return;
+        }
+        self.event_data = match &self.store {
+            Some(store) => match store.get_event_data(&event_id) {
+                Ok(Some(data)) => Some(data),
+                Ok(None) => None,
+                Err(error) => {
+                    self.error = Some(trf(self.lang, "guiLoadEventsFailed", &[&error.to_string()]));
+                    None
+                }
+            },
+            None => None,
+        };
+        self.open_event = Some(event_id);
+    }
+
+    /// Fill the composer from a task row (`buildTaskEditDraft` in `taskEditFlow.js`):
+    /// the prompt comes back, and so do the agent and model, but only when they still
+    /// exist — a removed one is left empty so the picker keeps its own default.
+    pub(crate) fn edit_composer_task(&mut self, task_id: String, window: &mut Window, cx: &mut Context<Self>) {
+        let task = self.data.tasks.iter().find(|task| task.task_id == task_id).cloned();
+        let Some(task) = task else {
+            self.composer_error = Some("Task not found.".to_string());
+            return;
+        };
+        let agent_known = self.data.agents.iter().any(|agent| agent.agent_id == task.agent_id);
+        let model_known = task
+            .model_id
+            .as_deref()
+            .is_some_and(|id| self.data.models.iter().any(|model| model.model_id == id));
+        self.composer_query.update(cx, |state, cx| {
+            state.set_value(task.query, window, cx)
+        });
+        self.composer_agent = if agent_known { Some(task.agent_id) } else { None };
+        self.composer_model = if model_known { task.model_id } else { None };
+        self.composer_permission = None;
+        self.composer_editing = Some(task_id);
+        self.composer_error = None;
+    }
+
+    /// Leave edit mode and empty the query, so the next draft does not start from a
+    /// turn it is not editing.
+    pub(crate) fn cancel_composer_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.composer_editing = None;
+        self.composer_error = None;
+        self.composer_query.update(cx, |state, cx| state.set_value("", window, cx));
+    }
+
+    /// The send button cannot run: there is no executor, so it says so instead of
+    /// inventing a task row that never fires (ADR-041's rule for tasks).
+    pub(crate) fn send_composer(&mut self) {
+        self.composer_error = Some(tr(self.lang, "guiNoExecutor").to_string());
     }
 
     /// Selecting a schedule reads its history. `None` closes it: the source keeps

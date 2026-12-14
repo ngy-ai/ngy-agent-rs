@@ -1198,5 +1198,6 @@
   "guiPermissionToolPlaceholder": "工具名，如 exec_command（必填）",
   "guiPermissionTargetPlaceholder": "目标原文：路径、命令行或一段代码（必填，不裁剪空白）",
   "guiPermissionTargetRequired": "目标不能为空。",
-  "guiPermissionHint": "一条批准只记住一个工具加一个精确目标；目标按原文写入，首尾空白也算。"
+  "guiPermissionHint": "一条批准只记住一个工具加一个精确目标；目标按原文写入，首尾空白也算。",
+  "guiNoExecutor": "本窗口没有任务执行器，发送不会真正运行。任务窗口用于起草，以及编辑某一轮的提示词、模型和智能体。"
 }

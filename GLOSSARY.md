@@ -37,6 +37,8 @@
 | backup bar | 调度页顶部那一行，只说备份到哪（绿）或为什么没备成（红） | `ui::write_bar`（ADR-069） |
 | chip | 直接摊开的可点选项（ADR-044/061 用它替代过 `<select>`；脚部两项、配置页三行与黑名单工具 picker 已改下拉） | 无类型，`div().click(..)` |
 | tool dropdown | 黑名单表单里选工具的那一枚：收起写当前工具名，空选项在第一行（回到「没选」） | `ui::select::dropdown_button` 的 `deny-tool-dropdown`（ADR-078） |
+| task window (composer) | 任务台任务列表底下的输入区：提示词 + 智能体 / 模型 / 权限模式三枚下拉；「编辑」预填进编辑态，发送只写红字（无执行器） | `Shell::composer_*`（ADR-086） |
+| event payload | 一条事件的 `data` 列载荷，按需读、按类别挑子对象后 pretty JSON 展示；键「存在」即胜（`null` 也算） | `dao_rs::event_payload`（ADR-086） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

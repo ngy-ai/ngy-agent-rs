@@ -7,8 +7,9 @@
 //! magnitude more than everything else this crate reads, for a string the list
 //! does not render. A detail panel that opens one event can read it on demand.
 
-use rusqlite::Row;
+use rusqlite::{OptionalExtension, Row};
 use serde::Serialize;
+use serde_json::Value;
 
 use crate::Store;
 
@@ -38,6 +39,45 @@ impl Store {
         let rows = stmt.query_map([task_id], event_meta_from_row)?;
         rows.collect()
     }
+
+    /// One event's payload, read on demand for the detail panel. `None` when the
+    /// event id does not exist. The timeline carries only metadata; the `data`
+    /// column is a whole tool result or model response, and the detail panel
+    /// reads it for the one event the operator opened.
+    pub fn get_event_data(&self, event_id: &str) -> rusqlite::Result<Option<String>> {
+        let mut stmt = self.conn.prepare("SELECT data FROM events WHERE event_id = ?1")?;
+        stmt.query_row([event_id], |row| row.get::<_, String>(0))
+            .optional()
+    }
+}
+
+/// The payload a detail panel shows, from `getRawEventPayload` + `safeStringify`
+/// in `components/EventDetail.jsx`: for an LLM request the provider's raw request
+/// wins over the structured one, for an LLM response the answer wins over the raw
+/// response, and every other event shows its whole `data` object. All of it is
+/// pretty-printed JSON; a `data` value that is not JSON is shown as it is.
+///
+/// The precedence matches JavaScript's `!== undefined`, which is key *presence*:
+/// a key whose value is `null` still wins over a later key.
+pub fn event_payload(category: &str, data: &str) -> String {
+    let Ok(mut value) = serde_json::from_str::<Value>(data) else {
+        return data.to_string();
+    };
+    if let Value::Object(_) = value {
+        let key = match category.to_ascii_lowercase().as_str() {
+            "llm_request" => ["raw_request", "request_payload"]
+                .into_iter()
+                .find(|key| value.get(*key).is_some()),
+            "llm_response" => ["response", "raw_response", "response_payload"]
+                .into_iter()
+                .find(|key| value.get(*key).is_some()),
+            _ => None,
+        };
+        if let Some(inner) = key.and_then(|key| value.get(key).cloned()) {
+            value = inner;
+        }
+    }
+    serde_json::to_string_pretty(&value).unwrap_or_else(|_| data.to_string())
 }
 
 fn event_meta_from_row(row: &Row<'_>) -> rusqlite::Result<EventMeta> {

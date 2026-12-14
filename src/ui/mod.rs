@@ -78,6 +78,8 @@ pub(crate) fn clear_task_selection(shell: &mut Shell) {
     shell.selected_task = None;
     shell.events.clear();
     shell.events_scroll = ScrollHandle::default();
+    shell.open_event = None;
+    shell.event_data = None;
 }
 
 pub(crate) fn session_title(session: &Session, lang: Lang) -> String {
@@ -119,60 +121,6 @@ pub(crate) fn pane_title(theme: &Theme, title: &'static str, count: usize) -> im
                 .text_xs()
                 .text_color(theme.muted_foreground)
                 .child(count.to_string()),
-        )
-}
-
-/// One log line: when, what kind, who, and the one sentence the event carries.
-pub(crate) fn event_row(theme: &Theme, event: &EventMeta) -> Div {
-    v_flex()
-        .gap_1()
-        // 同 ADR-049：`min-width: auto` 让这一行按 URL 的宽度撑开，外层再怎么
-        // `overflow` 也只能硬切。链上每一层都要允许缩到 0，最后一层的省略号才有宽度可用。
-        .min_w(px(0.))
-        .px_2()
-        .py_1()
-        .rounded_md()
-        .border_1()
-        .border_color(theme.border)
-        .child(
-            h_flex()
-                .gap_2()
-                .items_center()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(clock_of(&event.timestamp)),
-                )
-                .child(
-                    div()
-                        .px_1()
-                        .rounded_sm()
-                        .border_1()
-                        .border_color(theme.border)
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(event.category.clone()),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(event.source.clone()),
-                ),
-        )
-        .child(
-            // 事件标题里有整条 URL，而 URL 没有可断词的位置：不给它截断，它会把日志栏
-            // 撑宽，再被栏位硬切在右缘（2026-12-13 深色走查 1:1 裁切看到的是半截字母，
-            // 没有省略号，读的人不知道少了东西）。中间截断而不是结尾：这类文本的头
-            // （协议与主机）和尾（文件名）都有信息，断在中间两边都留着。
-            div()
-                .text_sm()
-                .min_w(px(0.))
-                .whitespace_nowrap()
-                .text_ellipsis_middle()
-                .pr_2()
-                .child(event.title.clone()),
         )
 }
 

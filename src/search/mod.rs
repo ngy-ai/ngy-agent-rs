@@ -211,6 +211,22 @@ pub(crate) fn skill_matches(keyword: &str, scope: SkillScope, skill: &Skill) -> 
     keyword_matches(keyword, &scope.fields(skill))
 }
 
+/// `filteredTasks` from `App.jsx`: the five columns the task list searches are
+/// joined with one space, lower-cased, and matched as a substring. `null` model
+/// names contribute nothing, so a task without a model is still found by its id,
+/// provider, status or query.
+pub(crate) fn task_matches(keyword: &str, task: &Task) -> bool {
+    let fields: Vec<String> = vec![
+        task.task_id.clone(),
+        task.provider.clone(),
+        task.status.clone(),
+        task.query.clone(),
+        task.model_name.clone().unwrap_or_default(),
+    ];
+    let joined = fields.join(" ");
+    keyword_matches(keyword, &[joined.as_str()])
+}
+
 pub(crate) fn memory_type_label(kind: &str, lang: Lang) -> &'static str {
     tr(
         lang,
