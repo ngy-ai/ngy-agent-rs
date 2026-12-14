@@ -236,8 +236,8 @@ impl Shell {
     /// 标题行右端的「新增规则」。
     ///
     /// 形状照提供商页与模型页（ADR-066）：标题与说明由壳层画，动作按钮挂标题行右端；
-    /// 留在页面内容里会掉到标题下方、并且从左边排起。表单已经摊在页面上时不再给按钮
-    /// ——再点一次只会把正在填的草稿清空（ADR-074）。
+    /// 留在页面内容里会掉到标题下方、并且从左边排起。表单开着时按钮被遮罩挡着本来
+    /// 也点不到，这里再收起来一次，免得叠出第二张表单。
     pub(crate) fn denylist_header_actions(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
@@ -330,49 +330,42 @@ impl Shell {
             );
         }
 
-        // 开表单的按钮在标题行；这里只剩拒绝的那句话——它可能来自删除，删除没有
-        // 表单可挂消息。
+        // 表单与删除确认都是窗口级模态层（ADR-075），页内只剩拒绝的那句话——删除
+        // 失败时对话框已经收起，消息要留在页面上。
         if let Some(error) = &self.deny_write_error {
             content = content.child(div().text_xs().text_color(theme.red).child(error.clone()));
-        }
-
-        if self.deny_form_open {
-            content = content.child(self.deny_form(theme, weak.clone(), cx));
         }
 
         if data.deny_rules.is_empty() {
             content = content.child(empty_note(theme, tr(self.lang, "denyListEmpty")));
         }
         for rule in &data.deny_rules {
-            let remove_id = rule.id.clone();
-            let armed = self.confirm_deny_delete.as_deref() == Some(remove_id.as_str());
-            let target = weak.clone();
-            let action = Some(
-                div()
-                    .id(SharedString::from(format!("remove-deny-{remove_id}")))
-                    .flex_shrink_0()
-                    .px_2()
-                    .py_1()
-                    .rounded_md()
-                    .border_1()
-                    .border_color(theme.danger)
-                    .text_xs()
-                    .text_color(theme.red)
-                    .cursor_pointer()
-                    .child(if armed {
-                        tr(self.lang, "guiConfirmRemove")
-                    } else {
-                        tr(self.lang, "permissionRulesRemove")
-                    })
-                    .click(theme, move |_, _, app| {
-                        let remove_id = remove_id.clone();
-                        let _ = target.update(app, |this, cx| {
-                            this.click_remove_deny_rule(remove_id);
-                            cx.notify();
-                        });
-                    })
-                    .into_any_element(),
-            );
+            let edit_id = rule.id.clone();
+            let delete_id = rule.id.clone();
+            let edit_target = weak.clone();
+            let delete_target = weak.clone();
+            // 编辑与移除并排，形状照三张管理表（`row_actions`）。删除不再行内两击：
+            // 确认是另一层，带工具匹配器一句话（ADR-075）。
+            let action = Some(row_actions(
+                theme,
+                self.lang,
+                "deny",
+                &rule.id,
+                false,
+                DENY_ACTIONS_WIDTH,
+                move |window, app| {
+                    let _ = edit_target.update(app, |this, cx| {
+                        this.open_deny_editor(edit_id.clone(), window, cx);
+                        cx.notify();
+                    });
+                },
+                move |_, app| {
+                    let _ = delete_target.update(app, |this, cx| {
+                        this.open_deny_delete(delete_id.clone());
+                        cx.notify();
+                    });
+                },
+            ));
             content = content.child(deny_rule_card(theme, rule, action, self.lang));
         }
 
@@ -387,6 +380,106 @@ impl Shell {
             .overflow_y_scroll()
             .track_scroll(&self.denylist_scroll)
             .child(content)
+            .into_any_element()
+    }
+
+    /// 新建 / 编辑黑名单规则的模态层（ADR-075）。
+    ///
+    /// 与提供商表单同一个形状（ADR-068）：挂在窗口根上、整窗遮罩、`occlude` 让点击
+    /// 落不到下面那一页。表单里 32 枚工具 chip 会折好几行，所以卡片比提供商的 640
+    /// 宽一些，并且自己可滚——最小窗口 1009 下也要能滚到「保存」。
+    pub(crate) fn deny_modal(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        div()
+            .id("deny-modal")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(theme.overlay)
+            .child(
+                div()
+                    .id("deny-modal-card")
+                    .w(px(DENY_MODAL_WIDTH))
+                    .max_h_full()
+                    .overflow_y_scroll()
+                    .p_4()
+                    .rounded_lg()
+                    .border_1()
+                    .border_color(theme.border)
+                    .bg(theme.background)
+                    .child(self.deny_form(theme, weak, cx)),
+            )
+            .into_any_element()
+    }
+
+    /// 删除确认的模态层（ADR-075）。
+    ///
+    /// 问句带工具匹配器：`确认删除这条规则？ (exec_command)`。行内「移除 → 确认」只
+    /// 差一圈红边框，而这一行现在还有「编辑」并排——两个动作长得像一次点击就会点错，
+    /// 所以确认单独成层，遮罩挡住整页（与 ADR-070 同一个理由）。
+    pub(crate) fn deny_delete_modal(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let Some((_, label)) = &self.deny_delete_pending else {
+            // `render` 只在 `Some` 时挂这一层；留一个空元素而不是 panic。
+            return div().into_any_element();
+        };
+        let cancel_target = weak.clone();
+        let confirm_target = weak;
+        div()
+            .id("deny-delete-modal")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(theme.overlay)
+            .child(
+                v_flex()
+                    .id("deny-delete-card")
+                    .w(px(DENY_CONFIRM_WIDTH))
+                    .gap_3()
+                    .p_4()
+                    .rounded_lg()
+                    .border_1()
+                    .border_color(theme.border)
+                    .bg(theme.background)
+                    .child(
+                        div()
+                            .text_sm()
+                            .child(format!("{} ({label})", tr(self.lang, "guiDenyDeleteConfirm"))),
+                    )
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .justify_end()
+                            .child(
+                                action_button(theme, tr(self.lang, "modelFormCancel"), false)
+                                    .id("cancel-deny-delete")
+                                    .click(theme, move |_, _, app| {
+                                        let _ = cancel_target.update(app, |this, cx| {
+                                            this.cancel_deny_delete();
+                                            cx.notify();
+                                        });
+                                    }),
+                            )
+                            .child(
+                                action_button(theme, tr(self.lang, "guiConfirmDelete"), true)
+                                    .id("confirm-deny-delete")
+                                    .click(theme, move |_, _, app| {
+                                        let _ = confirm_target.update(app, |this, cx| {
+                                            this.confirm_deny_delete();
+                                            cx.notify();
+                                        });
+                                    }),
+                            ),
+                    ),
+            )
             .into_any_element()
     }
 }

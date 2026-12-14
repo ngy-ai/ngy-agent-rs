@@ -1059,6 +1059,7 @@
   "guiToolCount": "{} 個",
   "guiAllCommands": "全部指令 ({})",
   "guiConfirmRemove": "確認移除",
+  "guiDenyDeleteConfirm": "確認刪除這條規則？",
   "guiRules": "規則",
   "guiUnparsable": "無法解析",
   "guiPermissionRulesNoFile": "檔案不存在。缺失或無法解析都按「沒有規則」處理：Agent 會重新詢問，而不是自動放行。",

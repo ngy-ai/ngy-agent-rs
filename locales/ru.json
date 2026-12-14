@@ -1059,6 +1059,7 @@
   "guiToolCount": "Инструментов: {}",
   "guiAllCommands": "Все команды ({})",
   "guiConfirmRemove": "Подтвердить удаление",
+  "guiDenyDeleteConfirm": "Удалить это правило?",
   "guiRules": "Правила",
   "guiUnparsable": "Нечитаемые",
   "guiPermissionRulesNoFile": "Файла нет. И отсутствие, и нечитаемость означают «правил нет»: агент спросит заново, а не пропустит вызов.",

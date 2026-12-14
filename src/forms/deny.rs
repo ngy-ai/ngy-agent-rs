@@ -104,14 +104,76 @@ impl Shell {
     /// Open the blacklist form on an empty draft.
     pub(crate) fn open_deny_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.deny_form_open = true;
+        self.deny_editing = None;
         self.deny_write_error = None;
-        self.confirm_deny_delete = None;
+        self.deny_delete_pending = None;
         self.deny_tool_match = policy_rs::deny::MATCH_FIXED.to_string();
         self.deny_tool_input
             .update(cx, |state, cx| state.set_value("", window, cx));
         self.deny_reason_input
             .update(cx, |state, cx| state.set_value("", window, cx));
         self.deny_args = vec![DenyArgRow::new(window, cx, self.lang)];
+    }
+
+    /// 打开表单并填入一条已有规则（ADR-075）。
+    ///
+    /// 编辑不需要第二条写路径：`policy_rs::deny::add` 的语义本来就是「同 id 替换」，
+    /// 所以这里只把 id 记进 `deny_editing`，提交时带回草稿里。源面板没有编辑入口
+    /// （`onCreate` / `onDelete` 两条路由），能这么做是因为**路由的语义**允许。
+    ///
+    /// 参数条件逐行重建：每行两个 `InputState` 是实体，拼不出字符串。一条没有参数
+    /// 条件的规则仍然给一行空行——否则表单连第一个条件都加不上。
+    pub(crate) fn open_deny_editor(
+        &mut self,
+        id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(rule) = self
+            .data
+            .deny_rules
+            .iter()
+            .find(|rule| rule.id == id)
+            .cloned()
+        else {
+            // 行在点击与重读之间消失了（别的进程改了文件）：不打开一张空表单假装
+            // 正在编辑，页面上那条也没了，留一个红字指向刷新也没有意义。
+            return;
+        };
+        self.deny_form_open = true;
+        self.deny_editing = Some(rule.id.clone());
+        self.deny_write_error = None;
+        self.deny_delete_pending = None;
+        self.deny_tool_match = if rule.tool.is_regex() {
+            policy_rs::deny::MATCH_REGEX.to_string()
+        } else {
+            policy_rs::deny::MATCH_FIXED.to_string()
+        };
+        self.deny_tool_input
+            .update(cx, |state, cx| state.set_value(rule.tool.text(), window, cx));
+        self.deny_reason_input
+            .update(cx, |state, cx| state.set_value(rule.reason.clone(), window, cx));
+        let lang = self.lang;
+        let mut rows: Vec<DenyArgRow> = rule
+            .args
+            .iter()
+            .map(|_| DenyArgRow::new(window, cx, lang))
+            .collect();
+        if rows.is_empty() {
+            rows.push(DenyArgRow::new(window, cx, lang));
+        }
+        for (row, arg) in rows.iter_mut().zip(rule.args.iter()) {
+            row.field
+                .update(cx, |state, cx| state.set_value(arg.field.clone(), window, cx));
+            row.value
+                .update(cx, |state, cx| state.set_value(arg.spec.text(), window, cx));
+            row.match_kind = if arg.spec.is_regex() {
+                policy_rs::deny::MATCH_REGEX.to_string()
+            } else {
+                policy_rs::deny::MATCH_FIXED.to_string()
+            };
+        }
+        self.deny_args = rows;
     }
 
     /// Add one argument condition box. A row cannot be added without a window: its
@@ -208,8 +270,9 @@ impl Shell {
         }
 
         let draft = DenyRuleDraft {
-            // Empty, so the route invents the `ui-` id; the desktop form has no id box.
-            id: String::new(),
+            // 新建时留空，由 `build_rule` 发明 `ui-` id（表单没有 id 框）；编辑时带
+            // 回原 id，`add()` 于是替换那一行而不是再挂一条（ADR-075）。
+            id: self.deny_editing.clone().unwrap_or_default(),
             tool,
             tool_match: self.deny_tool_match.clone(),
             args,
@@ -226,6 +289,7 @@ impl Shell {
         match policy_rs::deny::add(&path, &rule) {
             Ok(()) => {
                 self.deny_form_open = false;
+                self.deny_editing = None;
                 if let Err(error) = self.reload_policies() {
                     self.deny_write_error = Some(error);
                 }
@@ -234,15 +298,36 @@ impl Shell {
         }
     }
 
-    /// `DELETE /api/admin/denylist?id=…`, two clicks. The id is what the file keys on,
-    /// so it is the armed state.
-    pub(crate) fn click_remove_deny_rule(&mut self, id: String) {
+    /// 行上的「移除」：不落盘，只把确认层打开（ADR-075）。
+    ///
+    /// 工具匹配器的文字在这里一起取：确认层要写「确认删除这条规则？ (`exec_command`)」，
+    /// 而文件可能在对话框开着的时候被别的进程改掉——存下文字，问句至少指着用户点的那一行。
+    pub(crate) fn open_deny_delete(&mut self, id: String) {
         self.deny_write_error = None;
-        if self.confirm_deny_delete.as_deref() != Some(id.as_str()) {
-            self.confirm_deny_delete = Some(id);
+        let label = self
+            .data
+            .deny_rules
+            .iter()
+            .find(|rule| rule.id == id)
+            .map(|rule| rule.tool.label())
+            .unwrap_or_default();
+        self.deny_delete_pending = Some((id, label));
+    }
+
+    /// 取消：什么都不写，遮罩收起。
+    pub(crate) fn cancel_deny_delete(&mut self) {
+        self.deny_delete_pending = None;
+    }
+
+    /// 确认：按 `deny_delete_pending` 里那个 id 落盘。
+    ///
+    /// 失败时对话框先收起、红字留在页内——遮罩还盖着的话那句话没人看得见
+    /// （与 ADR-070 同一处理）。
+    pub(crate) fn confirm_deny_delete(&mut self) {
+        let Some((id, _)) = self.deny_delete_pending.take() else {
             return;
-        }
-        self.confirm_deny_delete = None;
+        };
+        self.deny_write_error = None;
         let path = policy_rs::deny::resolve_path(&self.policy_root);
         match policy_rs::deny::remove(&path, &id) {
             Ok(()) => {
@@ -415,82 +500,98 @@ impl Shell {
 
         let submit_target = weak.clone();
         let cancel_target = weak.clone();
-        v_flex()
-            .gap_3()
-            .p_4()
-            .rounded_lg()
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.muted)
-            .child(div().text_sm().child(tr(self.lang, "denyListAddTitle")))
-            .child(
-                v_flex()
-                    .gap_1()
-                    .child(caption(if pick_tool {
-                        tr(self.lang, "guiDenyToolHint")
-                    } else {
-                        tr(self.lang, "guiDenyToolRegexHint")
-                    }))
-                    .child(tool_field),
-            )
-            .child(
-                h_flex()
-                    .flex_wrap()
-                    .items_end()
-                    .gap_4()
-                    .child(
-                        v_flex()
-                            .gap_1()
-                            .child(caption(tr(self.lang, "denyListToolMatch")))
-                            .child(deny_matcher_row(
-                                theme,
-                                &self.deny_tool_match,
-                                "deny-tool-kind",
-                                DenyMatchSlot::Tool,
-                                weak.clone(),
-                                self.lang,
-                            )),
-                    )
-                    .child(
-                        v_flex()
-                            .gap_1()
-                            .flex_1()
-                            .child(caption(tr(self.lang, "guiDenyReasonPlaceholder")))
-                            .child(Input::new(&self.deny_reason_input).cleanable(true)),
-                    ),
-            )
-            .child(
-                v_flex()
-                    .gap_2()
-                    .child(caption(tr(self.lang, "guiDenyArgsHint")))
-                    .child(rows)
-                    .child(add_arg),
-            )
-            .child(
-                h_flex()
-                    .gap_2()
-                    .child(
-                        action_button(theme, tr(self.lang, "webSearchSave"), false)
-                            .id("submit-deny-rule")
-                            .click(theme, move |_, _, app| {
-                                let _ = submit_target.update(app, |this, cx| {
-                                    this.submit_deny_rule(cx);
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .child(
-                        action_button(theme, tr(self.lang, "modelFormCancel"), false)
-                            .id("cancel-deny-rule")
-                            .click(theme, move |_, _, app| {
-                                let _ = cancel_target.update(app, |this, cx| {
-                                    this.deny_form_open = false;
-                                    this.deny_write_error = None;
-                                    cx.notify();
-                                });
-                            }),
-                    ),
-            )
-            .into_any_element()
+        // 标题与提交按钮随模式换字：编辑时标题写「编辑：`exec_command`」，用户才看得
+        // 出这一次保存会替换哪一条（ADR-075）。
+        let title = match &self.deny_editing {
+            None => tr(self.lang, "denyListAddTitle").to_string(),
+            Some(id) => self
+                .data
+                .deny_rules
+                .iter()
+                .find(|rule| &rule.id == id)
+                .map(|rule| trf(self.lang, "guiEditingName", &[&rule.tool.label()]))
+                .unwrap_or_else(|| tr(self.lang, "denyListAddTitle").to_string()),
+        };
+        let submit_label = if self.deny_editing.is_some() {
+            tr(self.lang, "webSearchSave")
+        } else {
+            tr(self.lang, "denyListSubmit")
+        };
+        let mut form = v_flex().gap_3().child(div().text_sm().child(title));
+        form = form.child(
+            v_flex()
+                .gap_1()
+                .child(caption(if pick_tool {
+                    tr(self.lang, "guiDenyToolHint")
+                } else {
+                    tr(self.lang, "guiDenyToolRegexHint")
+                }))
+                .child(tool_field),
+        );
+        form = form.child(
+            h_flex()
+                .flex_wrap()
+                .items_end()
+                .gap_4()
+                .child(
+                    v_flex()
+                        .gap_1()
+                        .child(caption(tr(self.lang, "denyListToolMatch")))
+                        .child(deny_matcher_row(
+                            theme,
+                            &self.deny_tool_match,
+                            "deny-tool-kind",
+                            DenyMatchSlot::Tool,
+                            weak.clone(),
+                            self.lang,
+                        )),
+                )
+                .child(
+                    v_flex()
+                        .gap_1()
+                        .flex_1()
+                        .child(caption(tr(self.lang, "guiDenyReasonPlaceholder")))
+                        .child(Input::new(&self.deny_reason_input).cleanable(true)),
+                ),
+        );
+        form = form.child(
+            v_flex()
+                .gap_2()
+                .child(caption(tr(self.lang, "guiDenyArgsHint")))
+                .child(rows)
+                .child(add_arg),
+        );
+        // 提交被拒时遮罩还盖着整页，红字必须画在卡片里，否则那句话没人看得见
+        // （与 ADR-070 的理由相同）。
+        if let Some(error) = &self.deny_write_error {
+            form = form.child(div().text_xs().text_color(theme.red).child(error.clone()));
+        }
+        form.child(
+            h_flex()
+                .gap_2()
+                .child(
+                    action_button(theme, submit_label, false)
+                        .id("submit-deny-rule")
+                        .click(theme, move |_, _, app| {
+                            let _ = submit_target.update(app, |this, cx| {
+                                this.submit_deny_rule(cx);
+                                cx.notify();
+                            });
+                        }),
+                )
+                .child(
+                    action_button(theme, tr(self.lang, "modelFormCancel"), false)
+                        .id("cancel-deny-rule")
+                        .click(theme, move |_, _, app| {
+                            let _ = cancel_target.update(app, |this, cx| {
+                                this.deny_form_open = false;
+                                this.deny_editing = None;
+                                this.deny_write_error = None;
+                                cx.notify();
+                            });
+                        }),
+                ),
+        )
+        .into_any_element()
     }
 }

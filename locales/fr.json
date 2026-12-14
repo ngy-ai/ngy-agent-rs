@@ -1059,6 +1059,7 @@
   "guiToolCount": "{} outils",
   "guiAllCommands": "Toutes les commandes ({})",
   "guiConfirmRemove": "Confirmer le retrait",
+  "guiDenyDeleteConfirm": "Supprimer cette règle ?",
   "guiRules": "Règles",
   "guiUnparsable": "Illisibles",
   "guiPermissionRulesNoFile": "Le fichier n'existe pas. Absent ou illisible, c'est « aucune règle » : l'agent redemande au lieu d'être laissé passer.",

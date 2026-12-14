@@ -43,7 +43,13 @@ pub(crate) struct Shell {
     pub(crate) permission_page: usize,
     /// The blacklist form: the tool matcher, the argument rows, and the reason. Every
     /// row is an input entity, which is why adding one needs a window.
+    ///
+    /// 表单与删除确认都是**窗口级模态层**（ADR-075）：`render` 按这两个标志决定
+    /// 要不要挂 `deny_modal` / `deny_delete_modal`。
     pub(crate) deny_form_open: bool,
+    /// 正在编辑的规则 id，`None` 是新建。`policy_rs::deny::add` 本来就是「同 id
+    /// 替换」，所以编辑不需要第二条写路径，只需要把 id 带上（ADR-075）。
+    pub(crate) deny_editing: Option<String>,
     pub(crate) deny_tool_input: Entity<InputState>,
     /// The tool box's keystrokes repaint the page: the argument pickers and the tool
     /// picker both read its value, and a name typed in regex mode still selects a
@@ -53,8 +59,12 @@ pub(crate) struct Shell {
     pub(crate) deny_reason_input: Entity<InputState>,
     pub(crate) deny_args: Vec<DenyArgRow>,
     pub(crate) deny_write_error: Option<String>,
-    /// The deny rule id whose remove button was clicked once.
-    pub(crate) confirm_deny_delete: Option<String>,
+    /// 待确认删除的规则：`(id, 工具匹配器的显示文字)`。
+    ///
+    /// 删除走模态层而不是行内两击（ADR-075），与 `provider_delete_pending` 同形：
+    /// 同一行里「编辑 / 确认」只差一圈红边框，用户点错的那次在截图中发生过；
+    /// 存下文字是为了让问句指着用户点的那一行，即使文件被别的进程改过。
+    pub(crate) deny_delete_pending: Option<(String, String)>,
     /// The agent editor: one form for both modes, `agent_editing` deciding which
     /// route it calls. `agent_all_tools` is a third state on purpose — `tool_names:
     /// null` means "every registered tool", and an empty allow list means the
@@ -362,6 +372,14 @@ impl Render for Shell {
         // 删除确认也是模态层，且挂在表单之后：两个都开时它在上层。
         if self.provider_delete_pending.is_some() {
             frame = frame.child(self.provider_delete_modal(cx));
+        }
+        // 黑名单的同一对层（ADR-075）：表单开着就不该有删除确认，所以两者互斥，
+        // 顺序只是与上面保持一致。
+        if self.deny_form_open {
+            frame = frame.child(self.deny_modal(cx));
+        }
+        if self.deny_delete_pending.is_some() {
+            frame = frame.child(self.deny_delete_modal(cx));
         }
         frame
     }

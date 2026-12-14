@@ -1059,6 +1059,7 @@
   "guiToolCount": "{} Werkzeuge",
   "guiAllCommands": "Alle Befehle ({})",
   "guiConfirmRemove": "Entfernen bestätigen",
+  "guiDenyDeleteConfirm": "Diese Regel löschen?",
   "guiRules": "Regeln",
   "guiUnparsable": "Unlesbar",
   "guiPermissionRulesNoFile": "Die Datei fehlt. Fehlend oder unlesbar gilt als „keine Regeln“: der Agent fragt erneut, statt durchgelassen zu werden.",

@@ -3832,3 +3832,56 @@ Consequences:
 - 实拍（1280×800 浅色、真实库、未写任何规则）：按钮在标题行右端与参考图同位；点开后
   表单照旧展开且标题行按钮消失；1009×700 最小宽度下标题与按钮仍一行、不溢出。
 - 测试仍 69 通过、`cargo build` 零警告。截图草稿（`.workbuddy/`）已删、不提交。
+
+## ADR-075 — 黑名单：表单进模态层、删掉行内两击、补上编辑
+
+Status: Accepted (2026-12-14)
+
+Context:
+
+- 用户要求三件事：新增规则用模态窗口、支持编辑、移除用模态层确认。
+- 此前状态：表单摊在页内（在提示语下面把页面往下推），移除是行内两击
+  （`移除 → 确认移除`）。ADR-074 刚把「新增规则」挪到标题行，点开的仍是一张挤在页里的表。
+- 提供商页与模型页已经把同一对交互做完了：窗口级模态表单（ADR-068）与模态层确认
+  （ADR-070/071）。黑名单是第三页，形状照抄，没有新组件。
+- 源 web 端 `DenyListManager.jsx` **没有编辑**：只有 `onCreate` / `onDelete` 两条路由。
+  编得通是因为路由的语义——`POST /api/admin/denylist` 落到 `add()`，而 `add()` 本来就是
+  「同 id 替换，没有就追加」。所以编辑不需要新端点、也不需要第二条写路径。
+
+Decision:
+
+1. **表单是窗口级模态层**：`Shell::deny_modal` + `render` 按 `deny_form_open` 挂在窗口根上
+   （页面内的 `absolute` 会被滚动容器裁掉）。卡片宽 720（`DENY_MODAL_WIDTH`）：这张表里
+   有 32 枚工具 chip，640 下折成五行、卡片比窗口还高；卡片自己可滚，最小窗口 1009 下也
+   滚得到「保存」。
+2. **一张表单两种模式**：新增 `deny_editing: Option<String>`——`None` 是新建，`Some(id)`
+   是编辑。提交时把 id 塞进 `DenyRuleDraft.id`，`build_rule` 不再发明 `ui-` id，`add()`
+   于是替换那一条。标题随模式换字（新建 `denyListAddTitle`，编辑 `guiEditingName` 填工具
+   匹配器），提交按钮从「添加规则」换成「保存」（`webSearchSave`）。编辑打开时把工具 /
+   匹配方式 / 理由 / 每条参数条件逐行填回（`open_deny_editor`）；一条没有参数条件的规则
+   给一行空行，否则表单连第一个条件都加不上。
+3. **删除是模态层确认**：行内「移除」只开层（`open_deny_delete` 记 `(id, 匹配器文字)`），
+   问句是 `guiDenyDeleteConfirm (匹配器)`，按钮「取消 / 确认」；确认才落盘
+   （`confirm_deny_delete`），失败先收对话框、红字留页内——遮罩还盖着的话没人看得见。
+   理由与 ADR-070 相同：这一行现在「编辑 / 移除」并排，两击确认只差一圈红边框。
+4. **规则卡右上角换成 `row_actions` 的「编辑 / 移除」**（`DENY_ACTIONS_WIDTH = 160`），
+   与三张管理表同一个组件、同一套 id 规则（`edit-deny-<id>` / `delete-deny-<id>`）。
+5. **新 i18n 键只有一个** `guiDenyDeleteConfirm`，六份语言包各补一行；标题与按钮复用
+   `guiEditingName` / `webSearchSave` / `modelFormCancel` / `guiConfirmDelete` / `modelEdit`。
+
+Consequences:
+
+- 编辑一条规则后它会**挪到文件末尾**：`add()` 是 `retain + push`，源实现同样如此。
+  这是文件顺序而不是语义变化——照抄，并写在这里。
+- ADR-074 的「表单开着时标题行不画按钮」保留：遮罩本来就点不到，再收一次是防叠出第二张。
+- 这类状态（哪一行在编辑、确认层指着谁）没有纯函数可测，证据是实拍。测试仍 69 通过、
+  `cargo build` 零警告、`cargo clippy --all-targets` 对根 package 仍是既有的 21 条。
+- 实拍（`NGY_DB` 与 `TOOL_DENYLIST_CONFIG` 都指向 `%TEMP%` 的副本，真实策略文件
+  MD5 `A4EA504D…` 全程未变）：1280 浅色——编辑第 1 条得到「编辑：exec_command」、
+  工具 / 匹配方式 / 理由 / 参数条件全部填回，改理由后保存 → 文件里同 id 的一条换了理由、
+  另一条未动；移除 → 确认层「确认删除这条规则？ (delete_file)」→ 取消后文件仍是 2 条 →
+  再移除并确认 → 1 条；新增规则 → 空表单 → 选 `delete_file` → 保存 → 新 `ui-` id 追加。
+  1009×700：标题行按钮、卡片上的编辑 / 移除、720 宽模态都放得下；俄语 1280：
+  `Изменить` / `Убрать` 不折行，模态标题 `Редактирование: exec_command`，确认层
+  `Удалить это правило? (exec_command)`。
+- 截图草稿（`.workbuddy/`）与 `%TEMP%\denycheck` 已删、不提交。

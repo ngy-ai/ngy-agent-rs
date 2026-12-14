@@ -1059,6 +1059,7 @@
   "guiToolCount": "{} tools",
   "guiAllCommands": "All commands ({})",
   "guiConfirmRemove": "Confirm remove",
+  "guiDenyDeleteConfirm": "Delete this rule?",
   "guiRules": "Rules",
   "guiUnparsable": "Unparsable",
   "guiPermissionRulesNoFile": "The file does not exist. Both a missing and an unparsable file mean “no rules”: the agent asks again rather than being let through.",
