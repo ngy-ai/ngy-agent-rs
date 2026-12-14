@@ -3212,7 +3212,8 @@ Consequences:
   因为当时只有一个文件。失败信息里的文件名与行号都还在。
 - 顺手只格式化本次动过的文件；`rustfmt` 顺带改到的 `dao-rs/src/{memories,settings,skills}.rs`
   已 revert，不让纯格式 diff 混进这次提交。
-- **仍未到线**：`dao-rs/src/settings.rs` 709、`crates/policy-rs/src/deny.rs` 733——都压在
-  「约 700」的边缘上。下次改到它们时顺手拆（`deny.rs` 的内联测试模块可以直接搬出去）。
+- **在线的都拆完了**：`crates/policy-rs/src/deny.rs` 732 也按同一办法处理（内联测试搬到
+  `deny/tests.rs`，732 → 600）。收尾实测：全仓最大 `dao-rs/src/settings.rs` 693、
+  `dao-rs/src/agents.rs` 672，其余均在 700 行以内。
 - 二进制仍能起：`cargo build` 后启动 5 秒无 panic、无 stderr；`cargo fmt --check` 对本次动过
   的文件干净（`crates/*` 原本就没全 rustfmt，未动）。

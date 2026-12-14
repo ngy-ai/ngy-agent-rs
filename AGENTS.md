@@ -96,8 +96,8 @@ junction，两边看到的是同一批文件（ADR-002）。
   一页一个文件，`src/tests/` 与 `dao-rs/src/tests/` 里一件事一个文件。
 - 一个模块被拆成文件后，父模块用 `pub(crate) use 子模块::*;` 把它放回 `crate::*` 能够到的
   位置；只装 `impl` 块的子模块没有名字可导出，就只 `mod` 不 `use`。
-- 现状（2026-12）：最大的几个文件都在 700 行以内；`dao-rs/src/settings.rs`（709）与
-  `crates/policy-rs/src/deny.rs`（733）是「约」的边界，下次动它们时顺手拆。
+- 现状（2026-12）：全部在 700 行以内，最大的两个是 `dao-rs/src/settings.rs`（693）与
+  `dao-rs/src/agents.rs`（672）——已经在边界上，再往里加东西之前先拆。
 
 ### 文档与提交
 
