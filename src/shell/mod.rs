@@ -393,6 +393,9 @@ pub(crate) struct Shell {
     /// click rather than up front: the page shows one schedule's history at a time.
     pub(crate) selected_schedule: Option<String>,
     pub(crate) schedule_runs: Vec<ScheduleRun>,
+    /// Which of the three views the scheduled-task page shows. On the shell for the
+    /// same reason `tools_tab` is: the page is rebuilt on each notify.
+    pub(crate) schedule_tab: ScheduleTab,
     pub(crate) schedules_scroll: ScrollHandle,
     /// The skills page is a list of roots, each with its own table; it scrolls for
     /// the same reason the others do — four roots and 28 folders outrun the window.

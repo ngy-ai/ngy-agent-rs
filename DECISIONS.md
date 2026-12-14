@@ -4674,3 +4674,47 @@ Consequences:
 - 三个新语言键进六份语言包：guiTaskFrozen、guiTaskForkDone、guiTaskRevertUnavailable。
 - 未做：撤销改动的真实回滚（要移植检查点存储，属运行时）；重新执行的真实运行（ADR-041）。
   菜单项如实说明，不伪装成功。
+
+## ADR-093: 定时任务页改成源页面的三 Tab（运行中的任务 / 定时任务 / 运行记录）
+
+Status: Accepted (2026-12-14)
+
+Context:
+
+- 用户给出原项目「定时任务」页截图并要求同步：页面上是一条 Tab 切换
+  （运行中的任务 / 定时任务 / 运行记录），右上角有刷新与新建两枚按钮。
+- 本页原先是三段堆叠（ADR-021 的形状）：桌面窗口有纵向空间，但三段加起来远超窗口，
+  运行记录被压到最底；新建按钮在页内中部，与源面板的 `panel-titlebar` 位置不一致。
+
+Decision:
+
+1. **三 Tab**：新枚举 `ScheduleTab`（Running / Definitions / Runs，默认 Definitions，
+   与源 `DEFAULT_TAB = "schedules"` 一致），页首一条 Tab 带（形状照工具页 ADR-046），
+   每次切换重置滚动。Tab 的三个文案键就是源 `TABS` 数组的那三个
+   （scheduleRunningTitle / schedulesTitle / scheduleRunsTitle），六语现成。
+2. **Tab 提示**（源 `tabHintFor`）：运行中 = `scheduleRunningHint (N)`；
+   定时任务 = `schedulesHint`；运行记录 = 选中任务的「名字 — cron」，没选中就不画
+   （空态已经解释了，标题再重复一遍源也避免）。
+3. **标题行动作位**：刷新 + 新建两枚按钮经 `chrome.rs::header_actions` 挂到标题行右端
+   （ADR-066 的形状），且**只在定时任务这一档出现**——源页面
+   `activeTab === "schedules"` 才渲染动作区，另两档是只读报表。刷新 =
+   `reload_schedules()`（定义、在飞、选中任务的历史三个查询一起重读）；
+   新建总是 `reset_schedule_form`（源 `setFormMode(FORM_NEW)`：表单开着再点等于放弃
+   当前编辑、从空表单开始，不提供「收起」）。
+4. **卡片补「运行记录」按钮**（源 `showRuns`）：点击选中该任务并直接切到运行记录档，
+   「选任务再看记录」不必是两次猜测。卡片按钮顺序即它在前，再 编辑 / 暂停 / 删除。
+5. 三段堆叠的三个 `section_title` 随之删除（Tab 带即标题）；备份行与写错误行仍画在
+   Tab 带之上（源把错误横幅放在 Tab 内容之前，理由同源注释：坏掉的不是触发它的那一档）。
+6. `schedule_button_label`（打开/收起三态文案）失去读者，连同 `the_header_button_names_the_mode`
+   测试删除；新测试钉住「三档、默认 Definitions、六语两档抽查」。
+
+Consequences:
+
+- cargo build 零警告，cargo test 72 通过；`cargo test --workspace` 里
+  `dao-rs::overview_fixture::sessions_match_the_python_store` 失败是**既有**的数据漂移
+  （真实库自上次 dump 后新增了会话，与本次 8 个改动文件无关），待重跑
+  `dump_overview.py` 刷新快照。
+- `guiScheduleCollapseNew` / `guiScheduleCollapseEdit` / `guiSchedulesListHint` /
+  `guiScheduleRunningHint` / `guiLatest50Runs` 五个键失去读者但保留在语言包里；
+  键集一致性测试不受影响。
+- 刷新按钮的文案用源自己的键 `sidebarQuickRefresh`（「刷新任务列表」）。

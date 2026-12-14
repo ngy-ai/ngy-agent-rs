@@ -134,18 +134,18 @@ mod schedule_form {
         assert_eq!(patch.recurring, dao_rs::Patch::Value(true));
     }
 
-    /// Two of the three labels would be wrong in the same place: a form opened on a
-    /// stored row that still offers "新建定时任务" invites a duplicate, and one that
-    /// says "收起新建" hides what it is actually holding.
+    /// The three tabs of the scheduled-task page, translated with the same keys the
+    /// source's `TABS` array uses (`scheduleRunningTitle` / `schedulesTitle` /
+    /// `scheduleRunsTitle`), and the same default: the definitions tab is where a
+    /// schedule is created, so landing on a report first would be a dead end.
     #[test]
-    fn the_header_button_names_the_mode() {
-        assert_eq!(schedule_button_label(false, false, Lang::ZhCn), "新建定时任务");
-        assert_eq!(schedule_button_label(false, true, Lang::ZhCn), "新建定时任务");
-        assert_eq!(schedule_button_label(true, false, Lang::ZhCn), "收起新建");
-        assert_eq!(schedule_button_label(true, true, Lang::ZhCn), "收起编辑");
-        // 同一组状态在英文里也要分开说：三种状态三种句子，不是同一句加后缀。
-        assert_eq!(schedule_button_label(false, false, Lang::En), "New schedule");
-        assert_eq!(schedule_button_label(true, false, Lang::En), "Close new");
-        assert_eq!(schedule_button_label(true, true, Lang::En), "Close editor");
+    fn the_page_has_three_tabs_and_definitions_is_the_default() {
+        assert_eq!(ScheduleTab::default(), ScheduleTab::Definitions);
+        assert_eq!(ScheduleTab::Running.label(Lang::ZhCn), "运行中的任务");
+        assert_eq!(ScheduleTab::Definitions.label(Lang::ZhCn), "定时任务");
+        assert_eq!(ScheduleTab::Runs.label(Lang::ZhCn), "运行记录");
+        assert_eq!(ScheduleTab::Running.label(Lang::En), "Running now");
+        assert_eq!(ScheduleTab::Definitions.label(Lang::En), "Scheduled tasks");
+        assert_eq!(ScheduleTab::Runs.label(Lang::En), "Run history");
     }
 }

@@ -1,5 +1,4 @@
-//! The scheduled-task page: running runs on top, the schedule cards, and the
-//! chosen task's run history.
+//! The scheduled-task page: three tabs over one panel, as the source has it.
 //!
 //! `next_run_at` is not a column — it is computed from the expression and the
 //! host clock (`cron-rs`), so it cannot be in any fixture (ADR-021).
@@ -10,84 +9,198 @@ impl Shell {
     /// The scheduled-task console: what is running now, the definitions, and the
     /// history of the selected one.
     ///
-    /// The source puts these three behind a tab strip inside one panel; here they
-    /// are stacked, because a desktop window has the vertical room and hiding two
-    /// thirds of a five-row console behind tabs costs a click to answer "what is
-    /// running". The order is the source's: running, definitions, history.
+    /// The source stacks these three behind a tab strip (`TABS` in
+    /// `ScheduledTasksPage.jsx`) and mounts only the active one; this page does the
+    /// same. `Definitions` is the default — it is the tab that can create or edit,
+    /// and the other two are read-only reports about those.
     pub(crate) fn schedules_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
-        let data = &self.data;
 
-        let mut running_rows = v_flex();
-        if data.running_runs.is_empty() {
-            running_rows = running_rows.child(empty_note(theme, tr(self.lang, "scheduleRunningEmpty")));
-        }
-        for run in &data.running_runs {
-            let session_id = run.session_id.clone();
-            let task_id = run.task_id.clone();
+        // ---- Tab strip (`tab-strip`), the per-tab hint carried beside it. ----
+        let mut strip = h_flex().items_center().gap_2();
+        for tab in ScheduleTab::ALL {
             let target = weak.clone();
-            let mut line = v_flex()
-                .id(SharedString::from(format!("running-{}", run.run_id)))
-                .gap_1()
-                .px_4()
-                .py_2()
-                .border_b_1()
-                .border_color(theme.border)
-                .child(
-                    h_flex()
-                        .gap_2()
-                        .items_center()
-                        .child(div().text_sm().child(schedule_name_of(run, self.lang)))
-                        .child(status_badge(
-                            theme,
-                            task_status_label(run.task_status.as_deref().unwrap_or(""), self.lang),
-                            task_status_color(theme, run.task_status.as_deref().unwrap_or("")),
-                        )),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .whitespace_nowrap()
-                        .text_ellipsis()
-                        .pr_4()
-                        .child(run.task_query.clone().unwrap_or_default()),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        // The stored value is UTC and shown unshifted; the web page
-                        // runs it through `toLocaleString`. Naming the unit is what
-                        // keeps the two from looking eight hours apart.
-                        .child(format!("{} (UTC)", stamp_of(&run.created_at))),
-                );
-            if !session_id.is_empty() && !task_id.is_empty() {
-                line = line.cursor_pointer().click(theme, move |_, _, app| {
-                    let session_id = session_id.clone();
-                    let task_id = task_id.clone();
-                    let _ = target.update(app, |this, cx| {
-                        this.open_task(session_id, task_id);
-                        cx.notify();
-                    });
-                });
-            }
-            running_rows = running_rows.child(line);
+            let active = self.schedule_tab == tab;
+            strip = strip.child(
+                div()
+                    .id(tab.id())
+                    .px_3()
+                    .py_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(if active { theme.primary } else { theme.border })
+                    .text_color(if active {
+                        theme.primary
+                    } else {
+                        theme.muted_foreground
+                    })
+                    .text_sm()
+                    .cursor_pointer()
+                    .child(tab.label(self.lang))
+                    .click(theme, move |_, _, app| {
+                        let _ = target.update(app, |this, cx| {
+                            // A tab switch starts at the top: keeping the previous
+                            // tab's offset would drop the reader halfway into a list.
+                            this.schedule_tab = tab;
+                            this.schedules_scroll = ScrollHandle::default();
+                            cx.notify();
+                        });
+                    }),
+            );
         }
-        let running_panel = table_frame(theme).child(running_rows);
+        // The tab strip carries the hint the old stacked panels each had in their
+        // titlebar (`tabHintFor`); an empty hint (runs, nothing selected) renders
+        // nothing — the empty state below already explains it.
+        let hint = self.schedule_tab_hint();
+        if !hint.is_empty() {
+            strip = strip.child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .pr_4()
+                    .child(hint),
+            );
+        }
 
+        // ---- The active tab's body. ----
+        let body = match self.schedule_tab {
+            ScheduleTab::Running => self.schedule_running_panel(theme, weak.clone()),
+            ScheduleTab::Definitions => self.schedule_definitions_panel(theme, weak.clone()),
+            ScheduleTab::Runs => self.schedule_runs_panel(theme, weak.clone()),
+        };
+
+        let mut page = v_flex()
+            .id("schedules-scroll")
+            .flex_1()
+            .gap_4()
+            .overflow_y_scroll()
+            .track_scroll(&self.schedules_scroll);
+        // 有备份或者备份失败时才画这行：写模式是唯一模式之后，「我能写」不再值得
+        // 单独说一句，值得说的是「写之前留了副本」（ADR-069）。
+        if self.backup_path.is_some() || self.write_error.is_some() {
+            page = page.child(write_bar(
+                theme,
+                self.backup_path.as_deref(),
+                self.write_error.as_deref(),
+                self.lang,
+            ));
+        }
+        // The error line sits above the tabs' content: a failed write is not a
+        // property of the one tab that happened to trigger it.
+        if let Some(error) = &self.schedule_write_error {
+            page = page.child(div().text_xs().text_color(theme.red).child(error.clone()));
+        }
+        page.child(strip).child(body).into_any_element()
+    }
+
+    /// 标题行右端的动作位：刷新与新建，只在「定时任务」这一档出现——源页面
+    /// `activeTab === "schedules"` 才渲染 `schedule-titlebar-actions`，运行中与
+    /// 运行记录是只读报表，没有可刷新或新建的东西（ADR-066 的形状）。
+    pub(crate) fn schedules_header_actions(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if self.schedule_tab != ScheduleTab::Definitions {
+            return None;
+        }
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let refresh_target = weak.clone();
+        let create_target = weak;
+        Some(
+            h_flex()
+                .items_center()
+                .gap_3()
+                .child(
+                    // 刷新重读三个查询（定义、在飞、选中任务的历史）：别的进程
+                    // （web 端与调度时钟）也在写这个库，所以它一直在。
+                    action_button(theme, tr(self.lang, "sidebarQuickRefresh"), false)
+                        .id("refresh-schedules")
+                        .click(theme, move |_, _, app| {
+                            let _ = refresh_target.update(app, |this, cx| {
+                                this.schedule_write_error = this.reload_schedules().err();
+                                cx.notify();
+                            });
+                        }),
+                )
+                .child(
+                    // 源的新建总是指向 FORM_NEW：表单开着时点它等于放弃当前编辑、
+                    // 从空表单开始，而不是收起。
+                    action_button(theme, tr(self.lang, "scheduleNew"), false)
+                        .id("new-schedule")
+                        .click(theme, move |_, window, app| {
+                            let _ = create_target.update(app, |this, cx| {
+                                this.reset_schedule_form(window, cx);
+                                cx.notify();
+                            });
+                        }),
+                )
+                .into_any_element(),
+        )
+    }
+
+    /// `tabHintFor`: the hint each tab carries in the strip.
+    fn schedule_tab_hint(&self) -> String {
+        match self.schedule_tab {
+            // `${translate("scheduleRunningHint")} (${runningCount})` — the count is
+            // the running tab's whole extra information.
+            ScheduleTab::Running => format!(
+                "{} ({})",
+                tr(self.lang, "scheduleRunningHint"),
+                self.data.running_runs.len()
+            ),
+            ScheduleTab::Runs => self
+                .selected_schedule
+                .as_deref()
+                .and_then(|schedule_id| {
+                    self.data
+                        .schedules
+                        .iter()
+                        .find(|schedule| schedule.schedule_id == schedule_id)
+                })
+                .map(|schedule| {
+                    format!(
+                        "{} — {}",
+                        schedule_name(schedule, self.lang),
+                        schedule.cron
+                    )
+                })
+                .unwrap_or_default(),
+            ScheduleTab::Definitions => tr(self.lang, "schedulesHint").to_string(),
+        }
+    }
+
+    /// 运行中的任务：由定时任务启动、仍在执行的任务（等待确认也算）。
+    fn schedule_running_panel(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
+        let mut running_rows = v_flex();
+        if self.data.running_runs.is_empty() {
+            running_rows = running_rows.child(empty_note(
+                theme,
+                tr(self.lang, "scheduleRunningEmpty"),
+            ));
+        }
+        for run in &self.data.running_runs {
+            running_rows = running_rows.child(self.running_run_row(theme, run, weak.clone()));
+        }
+        table_frame(theme).child(running_rows).into_any_element()
+    }
+
+    /// 定时任务：新建表单（开着才画）与任务卡片。
+    fn schedule_definitions_panel(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
         let mut cards = v_flex().gap_2();
-        if data.schedules.is_empty() {
+        if self.data.schedules.is_empty() {
             cards = cards.child(empty_note(theme, tr(self.lang, "schedulesEmpty")));
         }
-        for schedule in &data.schedules {
+        for schedule in &self.data.schedules {
             let schedule_id = schedule.schedule_id.clone();
             let target = weak.clone();
             // `has_active_schedule_run` is the same question as "is this schedule
             // in the running list", and the list is already loaded, so it is read
             // from there instead of per-row.
-            let running = data
+            let running = self
+                .data
                 .running_runs
                 .iter()
                 .any(|run| run.schedule_id == schedule.schedule_id);
@@ -96,8 +209,9 @@ impl Shell {
                 theme,
                 schedule,
                 running,
-                data.latest_runs.get(&schedule.schedule_id),
-                data.schedule_blockers
+                self.data.latest_runs.get(&schedule.schedule_id),
+                self.data
+                    .schedule_blockers
                     .get(&schedule.schedule_id)
                     .map(String::as_str),
                 selected,
@@ -112,6 +226,11 @@ impl Shell {
                     cx.notify();
                 });
             });
+            // A card and its history are one click apart: this button switches the
+            // tab itself (`showRuns`), so "select a schedule, then find the runs
+            // tab" is not a two-step guess.
+            let runs_id = schedule.schedule_id.clone();
+            let runs_target = weak.clone();
             let toggle_id = schedule.schedule_id.clone();
             let toggle_target = weak.clone();
             let enabled = schedule.enabled;
@@ -125,6 +244,18 @@ impl Shell {
                     .gap_2()
                     .px_4()
                     .pb_3()
+                    .child(
+                        action_button(theme, tr(self.lang, "scheduleRunsTitle"), false)
+                            .id(SharedString::from(format!("runs-{runs_id}")))
+                            .click(theme, move |_, _, app| {
+                                let runs_id = runs_id.clone();
+                                let _ = runs_target.update(app, |this, cx| {
+                                    this.select_schedule(runs_id);
+                                    this.schedule_tab = ScheduleTab::Runs;
+                                    cx.notify();
+                                });
+                            }),
+                    )
                     .child(
                         action_button(theme, tr(self.lang, "scheduleEdit"), false)
                             .id(SharedString::from(format!("edit-{edit_id}")))
@@ -168,11 +299,25 @@ impl Shell {
             );
             cards = cards.child(card);
         }
+        if self.schedule_form_open {
+            return v_flex()
+                .gap_4()
+                .child(self.schedule_form(theme, weak))
+                .child(cards)
+                .into_any_element();
+        }
+        cards.into_any_element()
+    }
 
+    /// 运行记录：选中任务的历史；没选中就只有一句空态。
+    fn schedule_runs_panel(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
         let mut runs_body = v_flex();
         match self.selected_schedule.as_deref() {
             None => {
-                runs_body = runs_body.child(empty_note(theme, tr(self.lang, "scheduleRunsSelectHint")))
+                runs_body = runs_body.child(empty_note(
+                    theme,
+                    tr(self.lang, "scheduleRunsSelectHint"),
+                ))
             }
             Some(_) if self.schedule_runs.is_empty() => {
                 runs_body = runs_body.child(empty_note(theme, tr(self.lang, "scheduleRunsEmpty")))
@@ -183,93 +328,67 @@ impl Shell {
                 }
             }
         }
-        let runs_hint = self
-            .selected_schedule
-            .as_deref()
-            .and_then(|schedule_id| {
-                data.schedules
-                    .iter()
-                    .find(|schedule| schedule.schedule_id == schedule_id)
-            })
-            // The tab strip carried the selected schedule in its hint
-            // (`tabHintFor`); the section title does the same here.
-            .map(|schedule| {
-                format!(
-                    "{} — {}",
-                    if schedule.name.is_empty() {
-                        tr(self.lang, "scheduleUnnamed").to_string()
-                    } else {
-                        schedule.name.clone()
-                    },
-                    schedule.cron
-                )
+        runs_table(theme, runs_body, self.lang).into_any_element()
+    }
+
+    /// One row of the running tab: name, live task status, query, created at.
+    fn running_run_row(
+        &self,
+        theme: &Theme,
+        run: &ScheduleRun,
+        weak: WeakEntity<Self>,
+    ) -> gpui_kit::Stateful<Div> {
+        let session_id = run.session_id.clone();
+        let task_id = run.task_id.clone();
+        let mut line = v_flex()
+            .id(SharedString::from(format!("running-{}", run.run_id)))
+            .gap_1()
+            .px_4()
+            .py_2()
+            .border_b_1()
+            .border_color(theme.border)
+            .child(
+                h_flex()
+                    .gap_2()
+                    .items_center()
+                    .child(div().text_sm().child(schedule_name_of(run, self.lang)))
+                    .child(status_badge(
+                        theme,
+                        task_status_label(run.task_status.as_deref().unwrap_or(""), self.lang),
+                        task_status_color(theme, run.task_status.as_deref().unwrap_or("")),
+                    )),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .pr_4()
+                    .min_w(px(0.))
+                    .child(run.task_query.clone().unwrap_or_default()),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    // The stored value is UTC and shown unshifted; the web page
+                    // runs it through `toLocaleString`. Naming the unit is what
+                    // keeps the two from looking eight hours apart.
+                    .child(format!("{} (UTC)", stamp_of(&run.created_at))),
+            );
+        if !session_id.is_empty() && !task_id.is_empty() {
+            let target = weak;
+            line = line.cursor_pointer().click(theme, move |_, _, app| {
+                let session_id = session_id.clone();
+                let task_id = task_id.clone();
+                let _ = target.update(app, |this, cx| {
+                    this.open_task(session_id, task_id);
+                    cx.notify();
+                });
             });
-
-        let mut header = h_flex()
-            .items_center()
-            .justify_between()
-            .gap_4()
-            .child(section_title(
-                theme,
-                tr(self.lang, "schedulesTitle"),
-                tr(self.lang, "guiSchedulesListHint"),
-            ));
-        let target = weak.clone();
-        header = header.child(
-            action_button(theme, self.schedule_button_label(), false)
-                .id("new-schedule")
-                .click(theme, move |_, window, app| {
-                    let _ = target.update(app, |this, cx| {
-                        if this.schedule_form_open {
-                            this.schedule_form_open = false;
-                            this.schedule_editing = None;
-                            this.schedule_write_error = None;
-                        } else {
-                            this.reset_schedule_form(window, cx);
-                        }
-                        cx.notify();
-                    });
-                }),
-        );
-
-        let mut page = v_flex()
-            .id("schedules-scroll")
-            .flex_1()
-            .gap_4()
-            .overflow_y_scroll()
-            .track_scroll(&self.schedules_scroll);
-        // 有备份或者备份失败时才画这行：写模式是唯一模式之后，「我能写」不再值得
-        // 单独说一句，值得说的是「写之前留了副本」（ADR-069）。
-        if self.backup_path.is_some() || self.write_error.is_some() {
-            page = page.child(write_bar(
-                theme,
-                self.backup_path.as_deref(),
-                self.write_error.as_deref(),
-                self.lang,
-            ));
         }
-        if let Some(error) = &self.schedule_write_error {
-            page = page.child(div().text_xs().text_color(theme.red).child(error.clone()));
-        }
-        page = page
-            .child(section_title(
-                theme,
-                tr(self.lang, "scheduleRunningTitle"),
-                tr(self.lang, "guiScheduleRunningHint"),
-            ))
-            .child(running_panel)
-            .child(header);
-        if self.schedule_form_open {
-            page = page.child(self.schedule_form(theme, weak.clone()));
-        }
-        page.child(cards)
-            .child(section_title(
-                theme,
-                tr(self.lang, "scheduleRunsTitle"),
-                runs_hint.as_deref().unwrap_or_else(|| tr(self.lang, "guiLatest50Runs")),
-            ))
-            .child(runs_table(theme, runs_body, self.lang))
-            .into_any_element()
+        line
     }
 
     /// One run of the selected schedule: when, how it was triggered, how it ended,

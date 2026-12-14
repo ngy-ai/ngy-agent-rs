@@ -320,18 +320,6 @@ pub(crate) fn config_inputs(
     (steps, bytes, days)
 }
 
-/// The three labels of the header button, as a function so a test can check that the
-/// wording never claims "新建" while the form is editing a row.
-pub(crate) fn schedule_button_label(open: bool, editing: bool, lang: Lang) -> &'static str {
-    if !open {
-        tr(lang, "scheduleNew")
-    } else if editing {
-        tr(lang, "guiScheduleCollapseEdit")
-    } else {
-        tr(lang, "guiScheduleCollapseNew")
-    }
-}
-
 /// One chip row for an optional binding.
 ///
 /// All four are "pick one of these" over an `Option<String>`, so they are painted by the

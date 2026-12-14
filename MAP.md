@@ -92,6 +92,16 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 `%TEMP%` 副本：新建层点卡片右侧空白收起、删除确认层点遮罩收起、卡片内输入 `probe` 表单不关；
 测试 71 通过、`build` 与 `clippy --all-targets` 对三个改动文件零警告
 
+**定时任务页改成源页面的三 Tab 2026-12-14（ADR-093）**：按用户截图把三段堆叠（运行中 / 任务卡 /
+运行记录）收成源 `ScheduledTasksPage` 的 Tab 切换——新枚举 `ScheduleTab`（默认定时任务档，与源
+`DEFAULT_TAB` 一致）、页首 Tab 带带 `tabHintFor` 的三句话提示（运行中带计数、运行记录写选中的
+「名字 — cron」）；刷新与新建经 `chrome.rs::header_actions` 挂标题行右端且只在定时任务档出现
+（源 `activeTab === "schedules"` 才渲染动作区），新建恒为空表单（源 `setFormMode(FORM_NEW)`，
+`schedule_button_label` 三态文案与 `the_header_button_names_the_mode` 测试随之删除）；任务卡补
+「运行记录」按钮（源 `showRuns`：选中并直接切档）；测试 72 通过、`cargo build` 零警告，未实拍；
+`cargo test --workspace` 中 `dao-rs` sessions fixture 失败是既有的数据漂移（真实库新增会话），
+与本次 8 个文件无关，待重跑 `dump_overview.py`
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |

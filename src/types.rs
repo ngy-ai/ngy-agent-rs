@@ -170,6 +170,43 @@ impl ToolsTab {
     }
 }
 
+/// The scheduled-task page's three tabs, from `TABS` in `ScheduledTasksPage.jsx`.
+/// `Definitions` is the source's default: it is the only tab that can create or
+/// edit, and the other two are read-only reports about those.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub(crate) enum ScheduleTab {
+    Running,
+    #[default]
+    Definitions,
+    Runs,
+}
+
+impl ScheduleTab {
+    pub(crate) const ALL: [ScheduleTab; 3] =
+        [ScheduleTab::Running, ScheduleTab::Definitions, ScheduleTab::Runs];
+
+    /// The same three keys the source's `TABS` array translates.
+    pub(crate) fn label(self, lang: Lang) -> &'static str {
+        tr(lang, self.label_key())
+    }
+
+    pub(crate) fn label_key(self) -> &'static str {
+        match self {
+            ScheduleTab::Running => "scheduleRunningTitle",
+            ScheduleTab::Definitions => "schedulesTitle",
+            ScheduleTab::Runs => "scheduleRunsTitle",
+        }
+    }
+
+    pub(crate) fn id(self) -> &'static str {
+        match self {
+            ScheduleTab::Running => "schedules-tab-running",
+            ScheduleTab::Definitions => "schedules-tab-definitions",
+            ScheduleTab::Runs => "schedules-tab-runs",
+        }
+    }
+}
+
 /// What the overview page needs. `previews` reproduces the two strings
 /// `routes/workspace_api.py` builds for `GET /api/sessions`: every task's query and
 /// every non-empty result, joined with one space. They are kept as vectors and
