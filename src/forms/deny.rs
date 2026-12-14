@@ -518,6 +518,22 @@ impl Shell {
             tr(self.lang, "denyListSubmit")
         };
         let mut form = v_flex().gap_3().child(div().text_sm().child(title));
+        // 工具匹配独占第一行（用户要求）：它决定下面那个格子是「选工具」还是「填模式」，
+        // 所以得先读它再读选择器。与理由并排时它被挤在左侧一小块，两枚 chip 像给
+        // 右边那个输入框加的前缀（ADR-076）。
+        form = form.child(
+            v_flex()
+                .gap_1()
+                .child(caption(tr(self.lang, "denyListToolMatch")))
+                .child(deny_matcher_row(
+                    theme,
+                    &self.deny_tool_match,
+                    "deny-tool-kind",
+                    DenyMatchSlot::Tool,
+                    weak.clone(),
+                    self.lang,
+                )),
+        );
         form = form.child(
             v_flex()
                 .gap_1()
@@ -528,31 +544,12 @@ impl Shell {
                 }))
                 .child(tool_field),
         );
+        // 理由自己一行：与匹配方式拆开后它有了整行宽度，长句子不再被 360 px 切掉。
         form = form.child(
-            h_flex()
-                .flex_wrap()
-                .items_end()
-                .gap_4()
-                .child(
-                    v_flex()
-                        .gap_1()
-                        .child(caption(tr(self.lang, "denyListToolMatch")))
-                        .child(deny_matcher_row(
-                            theme,
-                            &self.deny_tool_match,
-                            "deny-tool-kind",
-                            DenyMatchSlot::Tool,
-                            weak.clone(),
-                            self.lang,
-                        )),
-                )
-                .child(
-                    v_flex()
-                        .gap_1()
-                        .flex_1()
-                        .child(caption(tr(self.lang, "guiDenyReasonPlaceholder")))
-                        .child(Input::new(&self.deny_reason_input).cleanable(true)),
-                ),
+            v_flex()
+                .gap_1()
+                .child(caption(tr(self.lang, "guiDenyReasonPlaceholder")))
+                .child(Input::new(&self.deny_reason_input).cleanable(true)),
         );
         form = form.child(
             v_flex()
