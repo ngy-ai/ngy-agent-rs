@@ -135,12 +135,7 @@ impl Shell {
         let narrow = is_narrow(f32::from(window.viewport_size().width));
         let bounds_subscription = follow_window_width(window, cx);
         Self {
-            // 一次性走查钩子（截完删除）：`NGY_PAGE=workspaces` 把首帧钉在工作区页。
-            page: if std::env::var("NGY_PAGE").as_deref() == Ok("workspaces") {
-                Page::Workspaces
-            } else {
-                Page::Overview
-            },
+            page: Page::Overview,
             data,
             store: Some(store),
             error: None,
