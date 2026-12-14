@@ -1,4 +1,4 @@
-"""Turn `fixtures/tools.json` into `src/catalog.rs`.
+"""Turn `fixtures/tools.json` into the `src/catalog/` module.
 
 The catalog has no table to query, so it is carried as a constant. Generating it
 from the dumped fixture keeps the constant mechanical: every string in it arrived
@@ -16,7 +16,7 @@ import subprocess
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE.parent / "src" / "catalog.rs"
+OUT = HERE.parent / "src" / "catalog"
 
 HEADER = '''//! The tool catalog, mirroring `agent/tools/catalog.py`.
 //!
@@ -25,6 +25,11 @@ HEADER = '''//! The tool catalog, mirroring `agent/tools/catalog.py`.
 //! **generated**: `fixtures/dump_tools.py` records what the real registry answers
 //! and `fixtures/gen_catalog.py` writes it out. Editing it by hand would only
 //! break the test that compares it back to that fixture.
+//!
+//! It is a directory rather than one file for the reason the size rule gives: 32
+//! tools are 1200 lines, and nobody reads a table that long. One file per category,
+//! with `TOOLS` in registry order here — the split follows how the page groups them,
+//! so a tool moves no further than its own category.
 //!
 //! ADR-015 said `TOOL_NAMES` would become a real catalog once the tools page
 //! arrived. This is that catalog.
@@ -194,50 +199,81 @@ def empty_schema_json(tool: dict) -> str:
     return f"Some({rust_str(text)})"
 
 
+def const_name(tool_name: str) -> str:
+    """The const that carries one tool, named after it: `web_search` → `WEB_SEARCH`."""
+    return tool_name.upper()
+
+
 def entry(tool: dict) -> str:
-    return f"""    ToolSpec {{
-        name: {rust_str(tool['name'])},
-        description: {rust_str(tool['description_en'])},
-        description_zh: {rust_str(tool['description_zh'])},
-        permission: {rust_str(tool['permission'])},
-        scopes: {scopes(tool['scopes'])},
-        category: {rust_str(tool['category'])},
-        has_preview: {str(tool['has_preview']).lower()},
-        source: {rust_str(tool['source'])},
-        params: {params(tool)},
-        empty_schema_json: {empty_schema_json(tool)},
-        agent_ids: {agent_ids(tool['agent_ids'])},
-    }},
+    return f"""pub(super) const {const_name(tool['name'])}: ToolSpec = ToolSpec {{
+    name: {rust_str(tool['name'])},
+    description: {rust_str(tool['description_en'])},
+    description_zh: {rust_str(tool['description_zh'])},
+    permission: {rust_str(tool['permission'])},
+    scopes: {scopes(tool['scopes'])},
+    category: {rust_str(tool['category'])},
+    has_preview: {str(tool['has_preview']).lower()},
+    source: {rust_str(tool['source'])},
+    params: {params(tool)},
+    empty_schema_json: {empty_schema_json(tool)},
+    agent_ids: {agent_ids(tool['agent_ids'])},
+}};
 """
 
 
 def main() -> int:
     payload = json.loads((HERE / "tools.json").read_text(encoding="utf-8"))
     tools = payload["tools"]
+
+    # One file per category, because a single table of 32 tools is 1200 lines and the
+    # size rule applies to generated files too. The page groups by category and the
+    # registry lists them in that order anyway, so the split follows the data rather
+    # than cutting the array at a line count.
+    grouped: dict[str, list[dict]] = {}
+    for tool in tools:
+        grouped.setdefault(tool["category"], []).append(tool)
+    categories = list(grouped)
+
+    OUT.mkdir(exist_ok=True)
+    for category, members in grouped.items():
+        text = (
+            f"//! The `{category}` tools, in registry order: `{', '.join('`' + t['name'] + '`' for t in members)}`.\n"
+            "\n"
+            "use super::{ToolParam, ToolSpec};\n\n"
+            + "\n".join(entry(tool) for tool in members)
+        )
+        (OUT / f"{category}.rs").write_text(text, encoding="utf-8")
+
     parts = [
         HEADER,
+        "\n" + "\n".join(f"mod {category};" for category in categories) + "\n",
         f"\n/// Every registered tool, in registry order.\npub static TOOLS: [ToolSpec; {len(tools)}] = [\n",
     ]
-    parts.extend(entry(tool) for tool in tools)
+    # Registry order, not category order: the array is what the page lists, and the
+    # files only decide where each entry is written down.
+    for tool in tools:
+        parts.append(f"    {tool['category']}::{const_name(tool['name'])},\n")
     parts.append("];\n\n")
-    parts.append(
-        "pub fn tool_count() -> usize {\n    TOOLS.len()\n}\n"
-    )
-    OUT.write_text("".join(parts), encoding="utf-8")
+    parts.append("pub fn tool_count() -> usize {\n    TOOLS.len()\n}\n")
+    (OUT / "mod.rs").write_text("".join(parts), encoding="utf-8")
+
     # Then hand the layout to rustfmt. A generated file has to survive
     # `cargo fmt --check` like any other, and guessing its array-width heuristic from
     # Python got the boundary wrong twice (`write_stdin` stays on one line, `edit_file`
     # does not) — so the tool that owns the rule runs it.
     layout = subprocess.run(
-        ["rustfmt", "--edition", "2024", str(OUT)], capture_output=True, text=True
+        ["rustfmt", "--edition", "2024", *[str(p) for p in OUT.glob("*.rs")]],
+        capture_output=True,
+        text=True,
     )
     if layout.returncode != 0:
         raise SystemExit(f"rustfmt failed on {OUT}: {layout.stderr}")
-    # rustfmt writes LF, and this file has been CRLF since Python's text mode wrote it.
-    # Normalising back keeps a regeneration diff to the content that actually changed,
-    # instead of replacing every line of a 500-line table.
-    OUT.write_bytes(OUT.read_bytes().replace(b"\n", b"\r\n"))
-    print(f"wrote {OUT.relative_to(HERE.parent)}: {len(tools)} tools")
+    # rustfmt writes LF, and these files have been CRLF since Python's text mode wrote
+    # them. Normalising back keeps a regeneration diff to the content that actually
+    # changed, instead of replacing every line of a 1200-line table.
+    for path in OUT.glob("*.rs"):
+        path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+    print(f"wrote {OUT.relative_to(HERE.parent)}/: {len(tools)} tools in {len(categories)} files")
     return 0
 
 

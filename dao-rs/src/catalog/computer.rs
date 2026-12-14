@@ -1,0 +1,207 @@
+//! The `computer` tools, in registry order: ``computer_observe`, `computer_control``.
+
+use super::{ToolParam, ToolSpec};
+
+pub(super) const COMPUTER_OBSERVE: ToolSpec = ToolSpec {
+    name: "computer_observe",
+    description: "Inspect the host desktop through the local cua-driver. This reads the real machine the agent runs on, not a sandbox. Actions: 'list_apps' (running apps with pids), 'list_windows' (windows of one pid; requires pid), 'get_window_state' (accessibility tree and a screenshot of one window; requires pid and window_id), 'get_desktop_state' (whole desktop), 'get_browser_state' (page-level state of a browser window). Call 'get_window_state' before and after every computer_control action: element tokens are only valid for the snapshot that produced them, and an action can report success without the UI having changed. Address a window by pid + window_id, never by title. The text result is the accessibility tree rendered one control per line; the screenshot is written to a PNG file whose path is reported in the result, and is also attached to your next turn when the configured model accepts image input.",
+    description_zh: "通过本机 cua-driver 观察宿主桌面。读取的是 agent 运行的真实机器，不是沙箱。动作：'list_apps'（运行中的应用及 pid）、'list_windows'（某个 pid 的窗口，需要 pid）、'get_window_state'（一个窗口的无障碍树与截图，需要 pid 和 window_id）、'get_desktop_state'（整个桌面）、'get_browser_state'（浏览器窗口的页面级状态）。每次 computer_control 动作前后都要调用 'get_window_state'：元素 token 只对产生它的快照有效，而且动作可能在界面没变的情况下报告成功。窗口用 pid + window_id 定位，绝不要用标题。文本结果是按每行一个控件渲染的无障碍树；截图会写入 PNG 文件并在结果里报告路径，配置的模型接受图片输入时也会附到下一轮。",
+    permission: "none",
+    scopes: &["once", "session", "always"],
+    category: "computer",
+    has_preview: false,
+    source: "agent/tools/computer_observe/tool.py",
+    params: &[
+        ToolParam {
+            name: "action",
+            ty: "string",
+            required: true,
+            description: "Which observation to perform.",
+        },
+        ToolParam {
+            name: "pid",
+            ty: "integer",
+            required: false,
+            description: "Process id of the target app (from list_apps or launch_app).",
+        },
+        ToolParam {
+            name: "window_id",
+            ty: "integer",
+            required: false,
+            description: "Window handle from list_windows, not the window title. Decimal or 0x-prefixed hex are both accepted.",
+        },
+        ToolParam {
+            name: "screenshot",
+            ty: "boolean",
+            required: false,
+            description: "Write a PNG screenshot next to the run's scratch output and report its path. Defaults to true; the accessibility tree is returned either way.",
+        },
+    ],
+    empty_schema_json: None,
+    agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
+};
+
+pub(super) const COMPUTER_CONTROL: ToolSpec = ToolSpec {
+    name: "computer_control",
+    description: "Operate the host desktop through the local cua-driver. This acts on the real machine the agent runs on, not a sandbox. Actions: 'launch_app' (start a Win32 app by path/name, a packaged app by aumid, or URLs with urls), 'click'/'double_click'/'right_click' (pid, window_id, plus either element_token or x/y), 'drag', 'scroll', 'press_key', 'hotkey', 'type_text', 'set_window_frame', 'invoke_menu', 'bring_to_front'. Rules: (1) call computer_observe get_window_state before acting and again after it; element tokens are only valid for the snapshot that produced them. (2) Prefer element_token over x/y: it uses the accessibility invoke path, which does not move the cursor or change focus. (3) delivery_mode defaults to 'background', which never steals the foreground window; if a call returns background_unavailable, retry only that single action with delivery_mode='foreground'. (4) An action may report success without the UI having changed (UWP apps silently ignore synthetic events, effect='unverifiable'): take a new snapshot before retrying, or you may type or click twice. (5) If a call returns stale_element_token, take a new snapshot. Some actions accept driver-native fields not listed here through 'params'. Do NOT launch or drive GUI apps with exec_command (Start-Process, cmd /c start, explorer.exe shell:...) - those paths steal focus and bypass the driver's background-input handling; use this tool instead.",
+    description_zh: "通过本机 cua-driver 操作宿主桌面。作用于 agent 运行的真实机器，不是沙箱。动作：'launch_app'（按路径/名称启动 Win32 应用、按 aumid 启动打包应用，或用 urls 打开网址）、'click'/'double_click'/'right_click'（pid、window_id，再加 element_token 或 x/y）、'drag'、'scroll'、'press_key'、'hotkey'、'type_text'、'set_window_frame'、'invoke_menu'、'bring_to_front'。规则：(1) 动作前后都要调用 computer_observe get_window_state；元素 token 只对产生它的快照有效。(2) 优先用 element_token 而不是 x/y：它走无障碍调用路径，不移动光标、不改变焦点。(3) delivery_mode 默认 'background'，绝不抢占前台窗口；某次调用返回 background_unavailable 时，只把那一单个动作用 delivery_mode='foreground' 重试。(4) 动作可能在没有改变界面时报告成功（UWP 应用会静默忽略合成事件，effect='unverifiable'）：重试前先重新快照，否则可能输入或点击两次。(5) 调用返回 stale_element_token 时，重新快照。部分动作可以通过 'params' 传入这里没列出的 driver 原生字段。不要用 exec_command（Start-Process、cmd /c start、explorer.exe shell:...）启动或操作 GUI 应用 —— 那些方式会抢焦点并绕过 driver 的后台输入处理；请改用本工具。",
+    permission: "computer",
+    scopes: &["once", "session"],
+    category: "computer",
+    has_preview: true,
+    source: "agent/tools/computer_control/tool.py",
+    params: &[
+        ToolParam {
+            name: "action",
+            ty: "string",
+            required: true,
+            description: "Which desktop action to perform.",
+        },
+        ToolParam {
+            name: "pid",
+            ty: "integer",
+            required: false,
+            description: "Target process id (from list_apps or launch_app).",
+        },
+        ToolParam {
+            name: "window_id",
+            ty: "integer",
+            required: false,
+            description: "Target window handle from list_windows (decimal or 0x-prefixed hex).",
+        },
+        ToolParam {
+            name: "element_token",
+            ty: "string",
+            required: false,
+            description: "Token for a control in the last get_window_state snapshot. Preferred over coordinates; it becomes stale after any new snapshot or UI change.",
+        },
+        ToolParam {
+            name: "x",
+            ty: "number",
+            required: false,
+            description: "Client-area x coordinate (pixel path).",
+        },
+        ToolParam {
+            name: "y",
+            ty: "number",
+            required: false,
+            description: "Client-area y coordinate (pixel path).",
+        },
+        ToolParam {
+            name: "from_x",
+            ty: "number",
+            required: false,
+            description: "Drag start x.",
+        },
+        ToolParam {
+            name: "from_y",
+            ty: "number",
+            required: false,
+            description: "Drag start y.",
+        },
+        ToolParam {
+            name: "to_x",
+            ty: "number",
+            required: false,
+            description: "Drag end x.",
+        },
+        ToolParam {
+            name: "to_y",
+            ty: "number",
+            required: false,
+            description: "Drag end y.",
+        },
+        ToolParam {
+            name: "delta_x",
+            ty: "number",
+            required: false,
+            description: "Horizontal scroll delta.",
+        },
+        ToolParam {
+            name: "delta_y",
+            ty: "number",
+            required: false,
+            description: "Vertical scroll delta.",
+        },
+        ToolParam {
+            name: "direction",
+            ty: "string",
+            required: false,
+            description: "Scroll direction when the driver expects a direction rather than a delta.",
+        },
+        ToolParam {
+            name: "amount",
+            ty: "number",
+            required: false,
+            description: "Scroll amount.",
+        },
+        ToolParam {
+            name: "text",
+            ty: "string",
+            required: false,
+            description: "Text to type (type_text).",
+        },
+        ToolParam {
+            name: "key",
+            ty: "string",
+            required: false,
+            description: "Single key to press (press_key).",
+        },
+        ToolParam {
+            name: "keys",
+            ty: "array",
+            required: false,
+            description: "Key combination for hotkey, e.g. ['alt', 'f4'].",
+        },
+        ToolParam {
+            name: "path",
+            ty: "string",
+            required: false,
+            description: "Executable path (launch_app).",
+        },
+        ToolParam {
+            name: "name",
+            ty: "string",
+            required: false,
+            description: "App name (launch_app).",
+        },
+        ToolParam {
+            name: "aumid",
+            ty: "string",
+            required: false,
+            description: "Application user model id for packaged Windows apps (launch_app).",
+        },
+        ToolParam {
+            name: "urls",
+            ty: "array",
+            required: false,
+            description: "URLs to open, one window each (launch_app).",
+        },
+        ToolParam {
+            name: "width",
+            ty: "number",
+            required: false,
+            description: "Window width (set_window_frame).",
+        },
+        ToolParam {
+            name: "height",
+            ty: "number",
+            required: false,
+            description: "Window height (set_window_frame).",
+        },
+        ToolParam {
+            name: "delivery_mode",
+            ty: "string",
+            required: false,
+            description: "Input delivery. Keep 'background' (never steals focus); use 'foreground' only for a single action that returned background_unavailable.",
+        },
+        ToolParam {
+            name: "params",
+            ty: "object",
+            required: false,
+            description: "Driver-native fields for an action not covered by the named parameters.",
+        },
+    ],
+    empty_schema_json: None,
+    agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],
+};

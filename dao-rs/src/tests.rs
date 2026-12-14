@@ -1,0 +1,22 @@
+//! The fixture tests, one file per dumped fixture.
+//!
+//! They were inline in `lib.rs`; the blocks themselves are unchanged.
+//! `use crate::*` is what their own `use super::*` reaches.
+
+use crate::*;
+
+mod agent_write_fixture;
+mod backup;
+mod llm_write_fixture;
+mod mcp_selection_fixture;
+mod mcp_write_fixture;
+mod memory_write_fixture;
+mod overview_fixture;
+mod schedule_fixture;
+mod schedule_run_fixture;
+mod schedule_write_fixture;
+mod settings_fixture;
+mod settings_write_fixture;
+mod skill_fixture;
+mod skills_roots_write_fixture;
+mod web_backend_fixture;
