@@ -16,12 +16,13 @@ use crate::*;
 pub(crate) fn schedule_blockers(
     store: &dao_rs::Store,
     schedules: &[Schedule],
+    lang: Lang,
 ) -> Result<HashMap<String, String>, String> {
     let mut blockers = HashMap::new();
     for schedule in schedules {
         let plan = store
             .plan_manual_run(schedule)
-            .map_err(|error| format!("读取定时任务启动预检失败：{error}"))?;
+            .map_err(|error| trf(lang, "guiLoadScheduleBlockersFailed", &[&error.to_string()]))?;
         if let Some(error) = plan.blocker() {
             blockers.insert(schedule.schedule_id.clone(), error.to_string());
         }
@@ -41,7 +42,7 @@ impl Shell {
 
         let editing = self.schedule_editing.as_deref();
         let title = match editing {
-            None => "新建定时任务".to_string(),
+            None => tr(self.lang, "scheduleFormCreateTitle").to_string(),
             Some(id) => self
                 .data
                 .schedules
@@ -49,23 +50,27 @@ impl Shell {
                 .find(|schedule| schedule.schedule_id == id)
                 .map(|schedule| {
                     if schedule.name.is_empty() {
-                        "编辑：未命名任务".to_string()
+                        trf(
+                            self.lang,
+                            "guiEditingName",
+                            &[tr(self.lang, "scheduleUnnamed")],
+                        )
                     } else {
-                        format!("编辑：{}", schedule.name)
+                        trf(self.lang, "guiEditingName", &[&schedule.name])
                     }
                 })
-                .unwrap_or_else(|| "编辑定时任务".to_string()),
+                .unwrap_or_else(|| tr(self.lang, "scheduleFormEditTitle").to_string()),
         };
         let submit_label = if editing.is_some() {
-            "保存"
+            tr(self.lang, "scheduleFormSave")
         } else {
-            "创建"
+            tr(self.lang, "guiCreate")
         };
 
         // A model or workspace with no name is shown by its id: an unnamed row is a
         // hand-edited one, and a blank chip would be unclickable in practice.
         let model_options: Vec<(Option<String>, String)> =
-            std::iter::once((None, "跟随默认".to_string()))
+            std::iter::once((None, tr(self.lang, "scheduleFormModelDefault").to_string()))
                 .chain(self.data.models.iter().map(|model| {
                     (
                         Some(model.model_id.clone()),
@@ -78,7 +83,7 @@ impl Shell {
                 }))
                 .collect();
         let workspace_options: Vec<(Option<String>, String)> =
-            std::iter::once((None, "不指定".to_string()))
+            std::iter::once((None, tr(self.lang, "scheduleFormWorkspaceNone").to_string()))
                 .chain(self.data.workspaces.iter().map(|workspace| {
                     (
                         Some(workspace.workspace_id.clone()),
@@ -91,16 +96,16 @@ impl Shell {
                 }))
                 .collect();
         let permission_options: Vec<(Option<String>, String)> = vec![
-            (None, "跟随全局".to_string()),
-            (Some("ask".to_string()), "询问".to_string()),
-            (Some("auto_approve".to_string()), "自动批准".to_string()),
-            (Some("deny_all".to_string()), "全部拒绝".to_string()),
+            (None, tr(self.lang, "scheduleFormPermissionGlobal").to_string()),
+            (Some("ask".to_string()), tr(self.lang, "permissionModeAsk").to_string()),
+            (Some("auto_approve".to_string()), tr(self.lang, "permissionModeAuto").to_string()),
+            (Some("deny_all".to_string()), tr(self.lang, "permissionModeDenyAll").to_string()),
         ];
         // `"period"` is not an id, it is this row's word for "the bool is true"; the
         // mapping happens in `schedule_choice_row`.
         let repeat_options: Vec<(Option<String>, String)> = vec![
-            (Some("period".to_string()), "周期".to_string()),
-            (None, "仅一次".to_string()),
+            (Some("period".to_string()), tr(self.lang, "scheduleFormRecurring").to_string()),
+            (None, tr(self.lang, "guiOnce").to_string()),
         ];
         let repeat_current = if self.schedule_recurring {
             Some("period")
@@ -123,7 +128,7 @@ impl Shell {
                         div()
                             .text_xs()
                             .text_color(theme.muted_foreground)
-                            .child("提示词（必填，最多 8000 字）"),
+                            .child(tr(self.lang, "guiSchedulePromptPlaceholderRequired")),
                     )
                     .child(Textarea::new(&self.schedule_prompt_input).h(px(88.))),
             )
@@ -139,7 +144,7 @@ impl Shell {
                                 div()
                                     .text_xs()
                                     .text_color(theme.muted_foreground)
-                                    .child("cron（分 时 日 月 周）"),
+                                    .child(tr(self.lang, "guiCronShort")),
                             )
                             .child(Input::new(&self.schedule_cron_input).cleanable(true)),
                     )
@@ -151,7 +156,7 @@ impl Shell {
                                 div()
                                     .text_xs()
                                     .text_color(theme.muted_foreground)
-                                    .child("智能体 id（留空用 build）"),
+                                    .child(tr(self.lang, "guiScheduleAgentPlaceholder")),
                             )
                             .child(Input::new(&self.schedule_agent_input).cleanable(true)),
                     ),
@@ -163,7 +168,7 @@ impl Shell {
                         div()
                             .text_xs()
                             .text_color(theme.muted_foreground)
-                            .child("名称（可选）"),
+                            .child(tr(self.lang, "guiNameOptional")),
                     )
                     .child(Input::new(&self.schedule_name_input).cleanable(true)),
             )
@@ -172,7 +177,7 @@ impl Shell {
                     .gap_4()
                     .child(div().flex_1().child(schedule_choice_row(
                         theme,
-                        "模型（可选）",
+                        tr(self.lang, "guiModelOptional"),
                         ScheduleChoice::Model,
                         self.schedule_model_choice.as_deref(),
                         &model_options,
@@ -180,7 +185,7 @@ impl Shell {
                     )))
                     .child(div().flex_1().child(schedule_choice_row(
                         theme,
-                        "工作区（可选）",
+                        tr(self.lang, "guiWorkspaceOptional"),
                         ScheduleChoice::Workspace,
                         self.schedule_workspace_choice.as_deref(),
                         &workspace_options,
@@ -192,7 +197,7 @@ impl Shell {
                     .gap_4()
                     .child(div().flex_1().child(schedule_choice_row(
                         theme,
-                        "权限模式",
+                        tr(self.lang, "guiPermissionMode"),
                         ScheduleChoice::Permission,
                         self.schedule_permission_choice.as_deref(),
                         &permission_options,
@@ -200,7 +205,7 @@ impl Shell {
                     )))
                     .child(div().flex_1().child(schedule_choice_row(
                         theme,
-                        "重复",
+                        tr(self.lang, "guiRepeat"),
                         ScheduleChoice::Recurring,
                         repeat_current,
                         &repeat_options,
@@ -221,7 +226,7 @@ impl Shell {
                             }),
                     )
                     .child(
-                        action_button(theme, "取消", false)
+                        action_button(theme, tr(self.lang, "modelFormCancel"), false)
                             .id("cancel-schedule")
                             .click(theme, move |_, _, app| {
                                 let _ = cancel_target.update(app, |this, cx| {
@@ -337,7 +342,7 @@ impl Shell {
     pub(crate) fn submit_schedule(&mut self, cx: &mut Context<Self>) {
         self.schedule_write_error = None;
         if !self.writable {
-            self.schedule_write_error = Some("只读模式，无法写入。".to_string());
+            self.schedule_write_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
             return;
         }
         let text = |input: &Entity<InputState>| input.read(cx).value().to_string();
@@ -418,7 +423,7 @@ impl Shell {
             }
         };
         match written {
-            Err(error) => self.schedule_write_error = Some(format!("写入失败：{error}")),
+            Err(error) => self.schedule_write_error = Some(trf(self.lang, "guiWriteFailed", &[&error.to_string()])),
             Ok(None) => self.schedule_write_error = Some("Scheduled task not found.".to_string()),
             Ok(Some(schedule)) => {
                 self.schedule_form_open = false;
@@ -441,7 +446,7 @@ impl Shell {
             .map(|store| store.set_schedule_enabled(&schedule_id, enabled));
         match result {
             None => {}
-            Some(Err(error)) => self.schedule_write_error = Some(format!("写入失败：{error}")),
+            Some(Err(error)) => self.schedule_write_error = Some(trf(self.lang, "guiWriteFailed", &[&error.to_string()])),
             Some(Ok(false)) => {
                 self.schedule_write_error = Some("Scheduled task not found.".to_string())
             }
@@ -471,7 +476,7 @@ impl Shell {
         self.confirm_delete = None;
         match result {
             None => {}
-            Some(Err(error)) => self.schedule_write_error = Some(format!("删除失败：{error}")),
+            Some(Err(error)) => self.schedule_write_error = Some(trf(self.lang, "guiDeleteFailed", &[&error.to_string()])),
             Some(Ok(false)) => {
                 self.schedule_write_error = Some("Scheduled task not found.".to_string())
             }

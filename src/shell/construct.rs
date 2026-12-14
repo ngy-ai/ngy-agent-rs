@@ -12,7 +12,7 @@ impl Shell {
         // 语言要先读出来：下面一整排输入框的占位符都要它（ADR-064）。
         let prefs = UiPrefs::load();
         let path = database_path();
-        let (store, writable, backup_path, write_error) = match open_store(&path) {
+        let (store, writable, backup_path, write_error) = match open_store(&path, prefs.lang) {
             Ok(opened) => opened,
             Err(error) => return Self::failed(window, cx, error),
         };
@@ -28,7 +28,7 @@ impl Shell {
             .max_by(|left, right| left.updated_at.cmp(&right.updated_at))
             .map(|session| session.session_id.clone());
         let memory_search = cx
-            .new(|cx| InputState::new(window, cx).placeholder("搜索记忆：名称、类型、描述、正文"));
+            .new(|cx| InputState::new(window, cx).placeholder(tr(prefs.lang, "guiMemorySearchPlaceholder")));
         let subscription = cx.subscribe(&memory_search, |_, _, _: &InputEvent, cx| cx.notify());
         let (schedule_name_input, schedule_cron_input, schedule_prompt_input, schedule_agent_input) =
             schedule_inputs(window, cx, prefs.lang);
@@ -65,25 +65,35 @@ impl Shell {
             })
             .collect();
         let skill_root_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("技能根文件夹，如 E:/skills"));
+            cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiSkillRootPlaceholder"))
+        });
         let skill_import_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("本地技能文件夹，如 E:/incoming/my-skill")
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiSkillImportPlaceholder"))
         });
         let skill_search =
-            cx.new(|cx| InputState::new(window, cx).placeholder("搜索技能：名称、描述、路径"));
+            cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiSkillSearchPlaceholder"))
+        });
         let skill_search_subscription =
             cx.subscribe(&skill_search, |_, _, _: &InputEvent, cx| cx.notify());
         // The blacklist form opens on one empty argument row, the way the source's
         // form starts: a rule with no arguments blocks the whole tool, and an empty
         // row is how the page says "no condition".
         let deny_tool_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("工具名；填正则时是一段模式"));
+            cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiDenyToolPlaceholder"))
+        });
         let deny_reason_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("拒绝时告诉模型的理由（可留空）"));
+            cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiDenyReasonPlaceholder"))
+        });
         let deny_tool_input_subscription =
             cx.subscribe(&deny_tool_input, |_, _, _: &InputEvent, cx| cx.notify());
         let permission_search =
-            cx.new(|cx| InputState::new(window, cx).placeholder("搜索工具或目标"));
+            cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "permissionRulesSearchPlaceholder"))
+        });
         // Typing is a new question, so it starts at page one — the same reset the
         // source does in `changeSearch`, which is the only place it is observable.
         let permission_search_subscription =
@@ -284,7 +294,7 @@ impl Shell {
         // 同 `new`：输入框的占位符要按当前语言写（ADR-064）。
         let prefs = UiPrefs::load();
         let memory_search = cx
-            .new(|cx| InputState::new(window, cx).placeholder("搜索记忆：名称、类型、描述、正文"));
+            .new(|cx| InputState::new(window, cx).placeholder(tr(prefs.lang, "guiMemorySearchPlaceholder")));
         let subscription = cx.subscribe(&memory_search, |_, _, _: &InputEvent, cx| cx.notify());
         let (schedule_name_input, schedule_cron_input, schedule_prompt_input, schedule_agent_input) =
             schedule_inputs(window, cx, prefs.lang);
@@ -301,22 +311,32 @@ impl Shell {
                 .placeholder("0–12000")
         });
         let skill_root_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("技能根文件夹，如 E:/skills"));
+            cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiSkillRootPlaceholder"))
+        });
         let skill_import_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("本地技能文件夹，如 E:/incoming/my-skill")
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiSkillImportPlaceholder"))
         });
         let skill_search =
-            cx.new(|cx| InputState::new(window, cx).placeholder("搜索技能：名称、描述、路径"));
+            cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiSkillSearchPlaceholder"))
+        });
         let skill_search_subscription =
             cx.subscribe(&skill_search, |_, _, _: &InputEvent, cx| cx.notify());
         let deny_tool_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("工具名；填正则时是一段模式"));
+            cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiDenyToolPlaceholder"))
+        });
         let deny_reason_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("拒绝时告诉模型的理由（可留空）"));
+            cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiDenyReasonPlaceholder"))
+        });
         let deny_tool_input_subscription =
             cx.subscribe(&deny_tool_input, |_, _, _: &InputEvent, cx| cx.notify());
         let permission_search =
-            cx.new(|cx| InputState::new(window, cx).placeholder("搜索工具或目标"));
+            cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "permissionRulesSearchPlaceholder"))
+        });
         // Typing is a new question, so it starts at page one — the same reset the
         // source does in `changeSearch`, which is the only place it is observable.
         let permission_search_subscription =

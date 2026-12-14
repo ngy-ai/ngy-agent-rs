@@ -183,12 +183,12 @@ impl Shell {
     pub(crate) fn submit_deny_rule(&mut self, cx: &mut Context<Self>) {
         self.deny_write_error = None;
         if !self.writable {
-            self.deny_write_error = Some("只读模式，无法写入。".to_string());
+            self.deny_write_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
             return;
         }
         let tool = self.deny_tool_input.read(cx).value().to_string();
         if tool.trim().is_empty() {
-            self.deny_write_error = Some("工具名不能为空。".to_string());
+            self.deny_write_error = Some(tr(self.lang, "guiToolNameRequired").to_string());
             return;
         }
 
@@ -201,7 +201,7 @@ impl Shell {
             }
             if field.trim().is_empty() || value.trim().is_empty() {
                 self.deny_write_error =
-                    Some("参数条件的字段和值要么都填，要么都不填。".to_string());
+                    Some(tr(self.lang, "denyListArgRequired").to_string());
                 return;
             }
             args.push(DenyArgumentDraft {
@@ -243,7 +243,7 @@ impl Shell {
     pub(crate) fn click_remove_deny_rule(&mut self, id: String) {
         self.deny_write_error = None;
         if !self.writable {
-            self.deny_write_error = Some("只读模式，无法写入。".to_string());
+            self.deny_write_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
             return;
         }
         if self.confirm_deny_delete.as_deref() != Some(id.as_str()) {
@@ -300,7 +300,7 @@ impl Shell {
                 theme,
                 "deny-tool",
                 "",
-                "选择工具",
+                tr(self.lang, "guiPickTool"),
                 tool.is_empty(),
                 DenyPickSlot::Tool,
                 weak.clone(),
@@ -339,7 +339,7 @@ impl Shell {
                     theme,
                     &format!("deny-field-{index}"),
                     "",
-                    "选择参数",
+                    tr(self.lang, "guiPickArgument"),
                     value.is_empty(),
                     DenyPickSlot::Argument(index),
                     weak.clone(),
@@ -368,7 +368,7 @@ impl Shell {
                     h_flex()
                         .items_center()
                         .gap_2()
-                        .child(caption("参数名"))
+                        .child(caption(tr(self.lang, "denyListArgField")))
                         .child(field),
                 )
                 .child(
@@ -398,7 +398,7 @@ impl Shell {
                             .border_color(theme.border)
                             .text_xs()
                             .cursor_pointer()
-                            .child("删除这个条件")
+                            .child(tr(self.lang, "denyListArgRemove"))
                             .click(theme, move |_, _, app| {
                                 let _ = target.update(app, |this, cx| {
                                     this.remove_deny_arg(index);
@@ -412,7 +412,7 @@ impl Shell {
         }
 
         let add_arg_target = weak.clone();
-        let add_arg = action_button(theme, "添加参数条件", false)
+        let add_arg = action_button(theme, tr(self.lang, "denyListArgAdd"), false)
             .id("add-deny-arg")
             .click(theme, move |_, window, app| {
                 let _ = add_arg_target.update(app, |this, cx| {
@@ -430,14 +430,14 @@ impl Shell {
             .border_1()
             .border_color(theme.border)
             .bg(theme.muted)
-            .child(div().text_sm().child("新增黑名单规则"))
+            .child(div().text_sm().child(tr(self.lang, "denyListAddTitle")))
             .child(
                 v_flex()
                     .gap_1()
                     .child(caption(if pick_tool {
-                        "工具（必填；从注册表选，写不进一个不存在的工具名）"
+                        tr(self.lang, "guiDenyToolHint")
                     } else {
-                        "工具名（必填；正则不按名字校验，切回精确后才需要是注册表里的名字）"
+                        tr(self.lang, "guiDenyToolRegexHint")
                     }))
                     .child(tool_field),
             )
@@ -463,16 +463,14 @@ impl Shell {
                         v_flex()
                             .gap_1()
                             .flex_1()
-                            .child(caption("理由（写进拒绝结果，可留空）"))
+                            .child(caption(tr(self.lang, "guiDenyReasonPlaceholder")))
                             .child(Input::new(&self.deny_reason_input).cleanable(true)),
                     ),
             )
             .child(
                 v_flex()
                     .gap_2()
-                    .child(caption(
-                        "参数条件（全部满足才拒绝；留空则拒绝该工具的所有调用）",
-                    ))
+                    .child(caption(tr(self.lang, "guiDenyArgsHint")))
                     .child(rows)
                     .child(add_arg),
             )
@@ -480,7 +478,7 @@ impl Shell {
                 h_flex()
                     .gap_2()
                     .child(
-                        action_button(theme, "保存", false)
+                        action_button(theme, tr(self.lang, "webSearchSave"), false)
                             .id("submit-deny-rule")
                             .click(theme, move |_, _, app| {
                                 let _ = submit_target.update(app, |this, cx| {
@@ -490,7 +488,7 @@ impl Shell {
                             }),
                     )
                     .child(
-                        action_button(theme, "取消", false)
+                        action_button(theme, tr(self.lang, "modelFormCancel"), false)
                             .id("cancel-deny-rule")
                             .click(theme, move |_, _, app| {
                                 let _ = cancel_target.update(app, |this, cx| {

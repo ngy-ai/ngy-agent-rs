@@ -108,7 +108,7 @@ pub(crate) fn load_overview(
             latest_runs.insert(schedule.schedule_id.clone(), run);
         }
     }
-    let schedule_blockers = schedule_blockers(store, &schedules)?;
+    let schedule_blockers = schedule_blockers(store, &schedules, lang)?;
     let tools = dao_rs::tool_count();
 
     // The skills library: rows decide the roots, the file system answers the rest.

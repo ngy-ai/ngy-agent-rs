@@ -30,7 +30,8 @@ usage: python tools/shot.py <exe-name-or-title-substring> <out.png>
                              [--crop x,y,w,h] [--scale 0.62] [--from-shot 0.62]
                              [--wait 8] [--pid N] [--resize 1024x800]
                              [--hover x,y] [--click x,y] [--probe x,y] [--press x,y]
-                             [--wheel notches] [--pixel x,y ...] [--bitmap-pixel x,y ...]
+                             [--wheel notches] [--type TEXT]
+                             [--pixel x,y ...] [--bitmap-pixel x,y ...]
 
 `--resize WxH` sets the **client** area before capturing, in app-logical pixels: the
 only way to look at the narrow-window layout instead of arguing about it from the
@@ -51,6 +52,11 @@ does the same in window-bitmap pixels, which is the only way to read the title b
 `--probe x,y` captures, moves the pointer onto x,y, captures again, and prints
 how much of the window changed — the difference between "hover is wired up" and
 "hover looks wired up in the source".
+
+`--type TEXT` posts the characters to the window after `--click` has put the caret
+in a field, so a form's filled-in state can be photographed the way a user sees it
+(placeholders gone, values in place, submit buttons enabled). Typing is what proves
+an input is wired, not that it renders.
 
 Point actions raise the window first and then **verify the point belongs to it**.
 A capture does not need this (PrintWindow reads an occluded window fine) but a
@@ -82,6 +88,7 @@ DIB_RGB_COLORS = 0
 MOUSEEVENTF_LEFTDOWN = 0x0002
 MOUSEEVENTF_LEFTUP = 0x0004
 MOUSEEVENTF_WHEEL = 0x0800
+WM_CHAR = 0x0102
 # 一个像素的 RGB 三通道差之和小于它就算没变：125% 缩放下同一块颜色在不同帧里
 # 会有一级左右的量化抖动，不设容忍会把整块背景判成「变了」。
 PIXEL_EPSILON = 3
@@ -278,6 +285,26 @@ def click_at(hwnd, x, y):
     # 0.4 s 不够：整页重排的那一帧有时还没合成，PrintWindow 交回的是点击前的画面
     # （2026-12-13 深色走查里，切页后的截图连着两张还是旧页）。宁可多等半秒。
     time.sleep(0.9)
+
+
+def type_text(hwnd, text):
+    """Type into whatever has focus, as `WM_CHAR` (UTF-16 code units).
+
+    `SendKeys` is not reachable from this Python and `keybd_event` types into
+    whatever window the *user* has in front, which is not what a capture wants.
+    Posting the characters to the app's hwnd goes through the same handler the
+    keyboard uses, so an input's value and the form's submit path are the real
+    ones. Focus still has to be set first — click the field, then type.
+    """
+    units = []
+    for char in text:
+        encoded = char.encode("utf-16-le")
+        for index in range(0, len(encoded), 2):
+            units.append(int.from_bytes(encoded[index:index + 2], "little"))
+    for unit in units:
+        user32.PostMessageW(hwnd, WM_CHAR, unit, 1)
+        time.sleep(0.01)
+    time.sleep(0.4)
 
 
 def wheel_at(hwnd, x, y, notches):
@@ -484,6 +511,7 @@ def main():
     shot_scale = None
     resize = None
     wheel = None
+    typing = None
     pixels = []
     bitmap_pixels = []
     deadline = time.time() + 8
@@ -512,6 +540,8 @@ def main():
             resize = (int(width), int(height))
         elif flag == "--wheel":
             wheel = float(rest.pop(0))
+        elif flag == "--type":
+            typing = rest.pop(0)
         elif flag == "--pixel":
             pixels.append(tuple(int(part) for part in rest.pop(0).split(",")))
         elif flag == "--bitmap-pixel":
@@ -578,6 +608,11 @@ def main():
         pointer_to(hwnd, *hover)
         width, height, rows = grab(hwnd)
         print(f"hovered={hover}")
+
+    if typing is not None:
+        type_text(hwnd, typing)
+        width, height, rows = grab(hwnd)
+        print(f"typed={typing!r}")
 
     if wheel is not None:
         spot = hover if hover is not None else (

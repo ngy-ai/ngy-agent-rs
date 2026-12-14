@@ -348,7 +348,7 @@ impl Shell {
             Some(store) => match store.list_events(&task_id) {
                 Ok(events) => events,
                 Err(error) => {
-                    self.error = Some(format!("读取事件失败：{error}"));
+                    self.error = Some(trf(self.lang, "guiLoadEventsFailed", &[&error.to_string()]));
                     Vec::new()
                 }
             },
@@ -368,7 +368,7 @@ impl Shell {
                 Err(error) => {
                     // A history that failed to read is not the same as one that is
                     // empty, so it is reported instead of shown as "never ran".
-                    self.error = Some(format!("读取定时任务运行记录失败：{error}"));
+                    self.error = Some(trf(self.lang, "guiLoadScheduleRunsFailed", &[&error.to_string()]));
                     Vec::new()
                 }
             },

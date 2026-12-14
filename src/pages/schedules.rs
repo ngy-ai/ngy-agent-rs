@@ -131,9 +131,16 @@ impl Shell {
                         .child(
                             action_button(theme, tr(self.lang, "scheduleEdit"), false)
                                 .id(SharedString::from(format!("edit-{edit_id}")))
-                                .click(theme, move |_, _, app| {
+                                // `update_in` looks like the right call here (it hands
+                                // the entity a `Window`), but it resolves the window
+                                // through `App::window_handle()` and comes back `Err`
+                                // inside a click listener — and `let _ =` hides that, so
+                                // the button silently did nothing (2026-12-14, found by
+                                // clicking it in a Russian write-mode walkthrough). The
+                                // listener already carries the window: use it.
+                                .click(theme, move |_, window, app| {
                                     let edit_id = edit_id.clone();
-                                    let _ = edit_target.update_in(app, |this, window, cx| {
+                                    let _ = edit_target.update(app, |this, cx| {
                                         this.open_schedule_editor(edit_id, window, cx);
                                         cx.notify();
                                     });
@@ -205,6 +212,7 @@ impl Shell {
         let mut header = h_flex()
             .items_center()
             .justify_between()
+            .gap_4()
             .child(section_title(
                 theme,
                 tr(self.lang, "schedulesTitle"),
@@ -215,8 +223,8 @@ impl Shell {
             header = header.child(
                 action_button(theme, self.schedule_button_label(), false)
                     .id("new-schedule")
-                    .click(theme, move |_, _, app| {
-                        let _ = target.update_in(app, |this, window, cx| {
+                    .click(theme, move |_, window, app| {
+                        let _ = target.update(app, |this, cx| {
                             if this.schedule_form_open {
                                 this.schedule_form_open = false;
                                 this.schedule_editing = None;
@@ -377,7 +385,7 @@ impl Shell {
         self.data.schedules = schedules;
         self.data.running_runs = running_runs;
         self.data.latest_runs = latest_runs;
-        self.data.schedule_blockers = schedule_blockers(store, &self.data.schedules)?;
+        self.data.schedule_blockers = schedule_blockers(store, &self.data.schedules, lang)?;
         match self.selected_schedule.clone() {
             None => {}
             Some(schedule_id)

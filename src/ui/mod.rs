@@ -302,6 +302,9 @@ pub(crate) fn fact(theme: &Theme, label: &'static str, value: String) -> impl In
 pub(crate) fn action_button(theme: &Theme, label: &str, danger: bool) -> Div {
     let color = if danger { theme.red } else { theme.foreground };
     div()
+        // A button sits in rows next to text that grows with the language; the
+        // default `flex_shrink` would rather squeeze the label than the sentence.
+        .flex_shrink_0()
         .px_3()
         .py_1()
         .rounded_md()
@@ -351,14 +354,22 @@ pub(crate) fn write_bar(
         .child(div().text_xs().text_color(color).child(text))
 }
 
-pub(crate) fn section_title(theme: &Theme, title: &str, hint: &str) -> impl IntoElement {
+pub(crate) fn section_title(theme: &Theme, title: &str, hint: &str) -> Div {
     v_flex()
         .gap_1()
         .pt_2()
+        // The hint is the one string here that grows with the language, and on the
+        // schedules page this block shares its row with the "new schedule" button.
+        // Without `min_w_0` the block's minimum is the hint's whole unwrapped line,
+        // so a long translation pushed that button past the right edge of the window
+        // and it simply vanished (2026-12-14, Russian). A wrapping hint costs one
+        // extra line; a missing button costs the feature.
+        .min_w_0()
         .child(div().text_base().child(title.to_string()))
         .child(
             div()
                 .text_xs()
+                .min_w_0()
                 .text_color(theme.muted_foreground)
                 .child(hint.to_string()),
         )

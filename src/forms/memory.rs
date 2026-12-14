@@ -17,19 +17,19 @@ impl Shell {
         let submit_target = weak.clone();
         let cancel_target = weak.clone();
         let title = match &self.memory_editing {
-            None => "新建记忆".to_string(),
+            None => tr(self.lang, "memoryNew").to_string(),
             Some(memory_id) => self
                 .data
                 .memories
                 .iter()
                 .find(|memory| &memory.memory_id == memory_id)
-                .map(|memory| format!("编辑：{}", memory.name))
-                .unwrap_or_else(|| "编辑记忆".to_string()),
+                .map(|memory| trf(self.lang, "guiEditingName", &[&memory.name]))
+                .unwrap_or_else(|| tr(self.lang, "memoryEdit").to_string()),
         };
         let submit_label = if self.memory_editing.is_some() {
-            "保存"
+            tr(self.lang, "webSearchSave")
         } else {
-            "创建"
+            tr(self.lang, "guiCreate")
         };
         let caption = |text: &'static str| {
             div()
@@ -54,14 +54,14 @@ impl Shell {
                         v_flex()
                             .gap_1()
                             .flex_1()
-                            .child(caption("名称（必填，48 字内；同名保存会替换旧内容）"))
+                            .child(caption(tr(self.lang, "guiMemoryNameLongPlaceholder")))
                             .child(Input::new(&self.memory_name_input).cleanable(true)),
                     )
                     .child(
                         v_flex()
                             .gap_1()
                             .flex_1()
-                            .child(caption("描述（一行，可留空）"))
+                            .child(caption(tr(self.lang, "guiMemoryDescriptionShortPlaceholder")))
                             .child(Input::new(&self.memory_description_input).cleanable(true)),
                     ),
             )
@@ -69,7 +69,7 @@ impl Shell {
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption("正文（必填，4000 字内；原样保存，不 trim）"))
+                    .child(caption(tr(self.lang, "guiMemoryBodyLongPlaceholder")))
                     .child(Textarea::new(&self.memory_body_input).h(px(120.))),
             )
             .child(
@@ -86,7 +86,7 @@ impl Shell {
                             }),
                     )
                     .child(
-                        action_button(theme, "取消", false)
+                        action_button(theme, tr(self.lang, "modelFormCancel"), false)
                             .id("cancel-memory")
                             .click(theme, move |_, _, app| {
                                 let _ = cancel_target.update(app, |this, cx| {
@@ -106,15 +106,16 @@ impl Shell {
     /// Scoped to what changed, for the reason `reload_schedules` gives: a failed skills
     /// read must not turn a saved note into an error message.
     pub(crate) fn reload_memories(&mut self) -> Result<(), String> {
+        let lang = self.lang;
         let Some(store) = &self.store else {
             return Ok(());
         };
         let memories = store
             .list_memories()
-            .map_err(|error| format!("读取记忆失败：{error}"))?;
+            .map_err(|error| trf(lang, "guiLoadMemoriesFailed", &[&error.to_string()]))?;
         let config = store
             .memory_config()
-            .map_err(|error| format!("读取记忆设置失败：{error}"))?;
+            .map_err(|error| trf(lang, "guiLoadMemoryConfigFailed", &[&error.to_string()]))?;
         self.data.memories = memories;
         self.data.memory_config = config;
         // A tick names a row that has to exist: dropping the ones that do not is what
@@ -130,9 +131,10 @@ impl Shell {
 
     /// `PUT /api/admin/memory-config`, from the three controls beside the list.
     pub(crate) fn save_memory_config(&mut self, cx: &mut Context<Self>) {
+        let lang = self.lang;
         self.memory_config_error = None;
         if !self.writable {
-            self.memory_config_error = Some("只读模式，无法写入。".to_string());
+            self.memory_config_error = Some(tr(lang, "guiReadOnlyNoWrite").to_string());
             return;
         }
         let chars_text = self.memory_chars_input.read(cx).value().to_string();
@@ -222,10 +224,11 @@ impl Shell {
     /// a save says "make it this", not "I did not look at these" — the same reasoning as
     /// the schedule editor's `Value(None)` for a detached model.
     pub(crate) fn submit_memory(&mut self, cx: &mut Context<Self>) {
+        let lang = self.lang;
         self.memory_write_error = None;
         self.memory_notice = None;
         if !self.writable {
-            self.memory_write_error = Some("只读模式，无法写入。".to_string());
+            self.memory_write_error = Some(tr(lang, "guiReadOnlyNoWrite").to_string());
             return;
         }
         let name = self.memory_name_input.read(cx).value().to_string();
@@ -280,6 +283,7 @@ impl Shell {
     /// Delete, on the second click. Arming another row re-arms that row instead of
     /// deleting the first one by accident — the schedule console's rule, same reason.
     pub(crate) fn click_delete_memory(&mut self, memory_id: String) {
+        let lang = self.lang;
         self.memory_write_error = None;
         self.memory_notice = None;
         // A single delete and a bulk delete are two different confirmations; arming
@@ -296,7 +300,7 @@ impl Shell {
         self.confirm_memory_delete = None;
         match result {
             None => {}
-            Some(Err(error)) => self.memory_write_error = Some(format!("删除失败：{error}")),
+            Some(Err(error)) => self.memory_write_error = Some(trf(lang, "guiDeleteFailed", &[&error.to_string()])),
             Some(Ok(false)) => self.memory_write_error = Some("Memory not found.".to_string()),
             Some(Ok(true)) => {
                 if self.open_memory.as_deref() == Some(memory_id.as_str()) {
@@ -341,6 +345,7 @@ impl Shell {
     /// a stale tick is not an error — but the count the page reports is the count that
     /// was really removed, not the count it asked for.
     pub(crate) fn click_delete_memories(&mut self) {
+        let lang = self.lang;
         self.memory_write_error = None;
         self.memory_notice = None;
         if self.memory_selected.is_empty() {
@@ -358,7 +363,7 @@ impl Shell {
             .map(|store| store.delete_memories(&self.memory_selected));
         match result {
             None => {}
-            Some(Err(error)) => self.memory_write_error = Some(format!("删除失败：{error}")),
+            Some(Err(error)) => self.memory_write_error = Some(trf(lang, "guiDeleteFailed", &[&error.to_string()])),
             Some(Ok(deleted)) => {
                 self.memory_selected.clear();
                 if let Err(error) = self.reload_memories() {

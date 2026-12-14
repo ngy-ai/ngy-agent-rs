@@ -17,19 +17,19 @@ impl Shell {
         let submit_target = weak.clone();
         let cancel_target = weak.clone();
         let title = match &self.agent_editing {
-            None => "新建智能体".to_string(),
+            None => tr(self.lang, "agentFormCreate").to_string(),
             Some(agent_id) => self
                 .data
                 .agents
                 .iter()
                 .find(|agent| &agent.agent_id == agent_id)
-                .map(|agent| format!("编辑：{}", agent.name))
-                .unwrap_or_else(|| "编辑智能体".to_string()),
+                .map(|agent| trf(self.lang, "guiEditingName", &[&agent.name]))
+                .unwrap_or_else(|| tr(self.lang, "agentFormEdit").to_string()),
         };
         let submit_label = if self.agent_editing.is_some() {
-            "保存"
+            tr(self.lang, "agentFormSave")
         } else {
-            "创建"
+            tr(self.lang, "guiCreate")
         };
         let caption = |text: &'static str| {
             div()
@@ -63,7 +63,7 @@ impl Shell {
                     })
                     .text_xs()
                     .cursor_pointer()
-                    .child("全部工具")
+                    .child(tr(self.lang, "agentAllTools"))
                     .click(theme, move |_, _, app| {
                         let _ = target.update(app, |this, cx| {
                             this.agent_all_tools = true;
@@ -138,7 +138,7 @@ impl Shell {
             .collect();
         for name in &self.agent_skills {
             if !skill_names.iter().any(|(known, _)| known == name) {
-                skill_names.push((name.clone(), "非内置"));
+                skill_names.push((name.clone(), tr(self.lang, "guiNotBuiltin")));
             }
         }
         for (name, label) in skill_names {
@@ -191,7 +191,7 @@ impl Shell {
                 div()
                     .text_xs()
                     .text_color(theme.muted_foreground)
-                    .child("集市里还没有 MCP 服务"),
+                    .child(tr(self.lang, "guiMcpMarketEmpty")),
             );
         }
         for server in &self.data.mcp_servers {
@@ -231,7 +231,7 @@ impl Shell {
         for entry in &self.agent_mcp_legacy {
             let id = dao_rs::legacy_mcp_id(&entry.name);
             let selected = self.agent_mcp_selection.iter().any(|item| *item == id);
-            let label = format!("{}（缺失）", entry.name);
+            let label = trf(self.lang, "guiMissingEntry", &[&entry.name]);
             let target = weak.clone();
             let clicked = id.clone();
             mcp_chips = mcp_chips.child(
@@ -276,46 +276,46 @@ impl Shell {
                         v_flex()
                             .gap_1()
                             .flex_1()
-                            .child(caption("名称（必填，120 字内）"))
+                            .child(caption(tr(self.lang, "guiAgentNamePlaceholder")))
                             .child(Input::new(&self.agent_name_input).cleanable(true)),
                     )
                     .child(
                         v_flex()
                             .gap_1()
                             .w(px(220.))
-                            .child(caption("图标（小写字母/数字/_/-，可留空）"))
+                            .child(caption(tr(self.lang, "guiAgentIconHint")))
                             .child(Input::new(&self.agent_icon_input).cleanable(true)),
                     ),
             )
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption("描述（2000 字内，可留空）"))
+                    .child(caption(tr(self.lang, "guiAgentDescriptionLongPlaceholder")))
                     .child(Input::new(&self.agent_description_input).cleanable(true)),
             )
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption("系统提示词"))
+                    .child(caption(tr(self.lang, "agentFormPrompt")))
                     .child(Textarea::new(&self.agent_prompt_input).h(px(110.))),
             )
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption("允许的工具（关掉「全部工具」后只留勾选的那些）"))
+                    .child(caption(tr(self.lang, "guiAgentToolsHint")))
                     .child(tool_chips),
             )
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption("技能（只有内置的三个会进入提示词）"))
+                    .child(caption(tr(self.lang, "guiAgentSkillsHint")))
                     .child(skill_chips),
             )
             .child(
                 v_flex()
                     .gap_1()
                     .child(caption(
-                        "MCP 服务（选中即写入快照；「缺失」是集市里已删除、这条仍存着的副本）",
+                        tr(self.lang, "guiAgentMcpHint"),
                     ))
                     .child(mcp_chips),
             )
@@ -333,7 +333,7 @@ impl Shell {
                             }),
                     )
                     .child(
-                        action_button(theme, "取消", false)
+                        action_button(theme, tr(self.lang, "modelFormCancel"), false)
                             .id("cancel-agent")
                             .click(theme, move |_, _, app| {
                                 let _ = cancel_target.update(app, |this, cx| {
@@ -420,7 +420,7 @@ impl Shell {
     pub(crate) fn submit_agent(&mut self, cx: &mut Context<Self>) {
         self.agent_write_error = None;
         if !self.writable {
-            self.agent_write_error = Some("只读模式，无法写入。".to_string());
+            self.agent_write_error = Some(tr(self.lang, "guiReadOnlyNoWrite").to_string());
             return;
         }
         // `form.name.trim()` in `AgentManager.jsx`: the dialog sends the name without
@@ -434,7 +434,7 @@ impl Shell {
         // (`agentNameRequired`), and the route would answer 422 anyway — the same
         // check here saves a round trip and says the same thing.
         if name.is_empty() {
-            self.agent_write_error = Some("名称不能为空。".to_string());
+            self.agent_write_error = Some(tr(self.lang, "memoryNameRequired").to_string());
             return;
         }
         let all_tools = self.agent_all_tools;

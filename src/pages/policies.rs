@@ -63,8 +63,7 @@ impl Shell {
             );
         if !data.permission_rules_present {
             panel = panel.child(div().text_xs().text_color(theme.muted_foreground).child(
-                "文件不存在。缺失或无法解析都按「没有规则」处理：Agent 会重新询问，\
-                         而不是自动放行。",
+                tr(self.lang, "guiPermissionRulesNoFile"),
             ));
         }
 
@@ -176,11 +175,9 @@ impl Shell {
         }
         content = content.child(div().text_xs().text_color(theme.muted_foreground).child(
             if self.writable {
-                "一条规则只记住「一个工具 + 一个精确目标」，因此不会悄悄覆盖到别的命令或文件。\
-                     移除后 Agent 会重新询问。目标按记录时的原文显示，不裁剪空白。"
+                tr(self.lang, "guiPermissionRulesHintLong")
             } else {
-                "只读视图：规则由 web 管理端（或授权弹窗的「总是允许」）写入 \
-                     data/permission_rules.json。"
+                tr(self.lang, "guiPermissionRulesReadOnly")
             },
         ));
 
@@ -386,8 +383,7 @@ impl Shell {
 
         content = content.child(div().text_xs().text_color(theme.muted_foreground).child(
             if self.writable {
-                "规则写在 data/tool_denylist.json，保存后下一次工具调用即生效。\
-                     无法解析的条目在保存时会被丢弃——它本来就拦不住任何调用。"
+                tr(self.lang, "guiDenyListWriteHint")
             } else {
                 tr(self.lang, "guiDenyListReadOnly")
             },

@@ -205,23 +205,32 @@ pub(crate) fn write_requested() -> bool {
 /// what the check exists to prevent.
 pub(crate) fn open_store(
     path: &Path,
+    lang: Lang,
 ) -> Result<(dao_rs::Store, bool, Option<String>, Option<String>), String> {
     let open_read_only = || {
         dao_rs::Store::open_read_only(path)
-            .map_err(|error| format!("无法打开 {}：{error}", path.display()))
+            .map_err(|error| trf(
+                lang,
+                "guiDbOpenFailed",
+                &[&path.display().to_string(), &error.to_string()],
+            ))
     };
     if !write_requested() {
         return Ok((open_read_only()?, false, None, None));
     }
     let store = dao_rs::Store::open(path)
-        .map_err(|error| format!("无法以可写方式打开 {}：{error}", path.display()))?;
-    match backup_database(&store, path) {
+        .map_err(|error| trf(
+            lang,
+            "guiDbOpenWritableFailed",
+            &[&path.display().to_string(), &error.to_string()],
+        ))?;
+    match backup_database(&store, path, lang) {
         Ok(target) => Ok((store, true, Some(target.display().to_string()), None)),
         Err(error) => Ok((
             open_read_only()?,
             false,
             None,
-            Some(format!("备份失败，已退回只读模式：{error}")),
+            Some(trf(lang, "guiDbBackupFailed", &[&error.to_string()])),
         )),
     }
 }
@@ -231,13 +240,21 @@ pub(crate) fn open_store(
 /// The directory is `<db dir>/backups` so the copy travels with the file it
 /// protects. Nothing is pruned here: a backup that silently disappears is not a
 /// backup, and the user can see the folder.
-pub(crate) fn backup_database(store: &dao_rs::Store, path: &Path) -> Result<PathBuf, String> {
+pub(crate) fn backup_database(
+    store: &dao_rs::Store,
+    path: &Path,
+    lang: Lang,
+) -> Result<PathBuf, String> {
     let directory = path
         .parent()
         .unwrap_or_else(|| Path::new("."))
         .join("backups");
     std::fs::create_dir_all(&directory)
-        .map_err(|error| format!("创建 {} 失败：{error}", directory.display()))?;
+        .map_err(|error| trf(
+            lang,
+            "guiDirCreateFailed",
+            &[&directory.display().to_string(), &error.to_string()],
+        ))?;
     let stem = path
         .file_stem()
         .and_then(|name| name.to_str())
@@ -246,7 +263,11 @@ pub(crate) fn backup_database(store: &dao_rs::Store, path: &Path) -> Result<Path
     let target = directory.join(format!("{stem}-{stamp}.db"));
     store
         .backup_to(&target)
-        .map_err(|error| format!("写入 {} 失败：{error}", target.display()))?;
+        .map_err(|error| trf(
+            lang,
+            "guiFileWriteFailed",
+            &[&target.display().to_string(), &error.to_string()],
+        ))?;
     Ok(target)
 }
 
