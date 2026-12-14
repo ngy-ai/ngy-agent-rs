@@ -89,9 +89,15 @@ pub(crate) const PROVIDER_MODELS_WIDTH: f32 = 70.;
 pub(crate) const PROVIDER_ACTIONS_WIDTH: f32 = 120.;
 
 /// 模型表：名称 + 弹性提供商列 + 三个是/否徽标 + `in/out` 上下文列。
+///
+/// 是/否两列的宽度按**表头**定，不是按「да / нет」定：俄语的 Инструменты /
+/// Изображения / Размышление 都是 11 个字母，80 / 70 装不下，gpui 会在词中间
+/// 断行，截图里看起来像「Инструмент」下面掉了一个「ы」(2026-12-14 实测)。
+/// 96 是按 1:1 截图量出来的：西里尔字母在 text_xs 下约 8 逻辑像素一个，
+/// 11 个字母约 80，留 16 的余量。
 pub(crate) const MODEL_NAME_WIDTH: f32 = 200.;
-pub(crate) const MODEL_FLAG_WIDTH: f32 = 80.;
-pub(crate) const MODEL_THINKING_WIDTH: f32 = 70.;
+pub(crate) const MODEL_FLAG_WIDTH: f32 = 96.;
+pub(crate) const MODEL_THINKING_WIDTH: f32 = 96.;
 pub(crate) const MODEL_CONTEXT_WIDTH: f32 = 130.;
 pub(crate) const MODEL_ACTIONS_WIDTH: f32 = 120.;
 

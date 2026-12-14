@@ -100,8 +100,12 @@ pub(crate) fn provider_header(theme: &Theme, writable: bool, lang: Lang) -> Div 
                 .w(px(PROVIDER_PROTOCOL_WIDTH))
                 .child(caption(tr(lang, "providerListProtocol"))),
         )
-        .child(div().flex_1().child(caption("Base URL")))
-        .child(div().w(px(PROVIDER_RPM_WIDTH)).child(caption("RPM")))
+        .child(div().flex_1().child(caption(tr(lang, "providerListBaseUrl"))))
+        .child(
+            div()
+                .w(px(PROVIDER_RPM_WIDTH))
+                .child(caption(tr(lang, "providerListRpm"))),
+        )
         .child(div().w(px(PROVIDER_MODELS_WIDTH)).child(caption(tr(lang, "providerListModels"))));
     if writable {
         head = head.child(
@@ -172,8 +176,12 @@ pub(crate) fn mcp_header(theme: &Theme, writable: bool, lang: Lang) -> Div {
         .border_b_1()
         .border_color(theme.border)
         .child(div().w(px(MCP_NAME_WIDTH)).child(caption(tr(lang, "modelListName"))))
-        .child(div().w(px(MCP_TRANSPORT_WIDTH)).child(caption("Transport")))
-        .child(div().flex_1().child(caption("Target")))
+        .child(
+            div()
+                .w(px(MCP_TRANSPORT_WIDTH))
+                .child(caption(tr(lang, "mcpListTransport"))),
+        )
+        .child(div().flex_1().child(caption(tr(lang, "mcpListTarget"))))
         .child(div().flex_1().child(caption(tr(lang, "mcpListDescription"))));
     if writable {
         head = head.child(
@@ -249,7 +257,11 @@ pub(crate) fn agent_header(theme: &Theme, writable: bool, lang: Lang) -> Div {
         .child(div().w(px(AGENT_NAME_WIDTH)).child(caption(tr(lang, "agentListName"))))
         .child(div().flex_1().child(caption(tr(lang, "agentListTools"))))
         .child(div().flex_1().child(caption(tr(lang, "agentListSkills"))))
-        .child(div().w(px(AGENT_MCP_WIDTH)).child(caption("MCP")));
+        .child(
+            div()
+                .w(px(AGENT_MCP_WIDTH))
+                .child(caption(tr(lang, "agentListMcp"))),
+        );
     if writable {
         head = head.child(
             div()

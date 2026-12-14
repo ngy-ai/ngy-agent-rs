@@ -329,7 +329,7 @@ impl Shell {
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption("API Key"))
+                    .child(caption(tr(self.lang, "providerFormApiKey")))
                     .child(Input::new(&self.llm_form_inputs.provider_key).cleanable(true)),
             )
             .child(key_line)

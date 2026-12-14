@@ -226,7 +226,7 @@ impl Shell {
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption("Transport"))
+                    .child(caption(tr(self.lang, "mcpFormTransport")))
                     .child(transport_chips),
             )
             .child(
