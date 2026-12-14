@@ -196,10 +196,8 @@ impl Shell {
                             .id("cancel-provider")
                             .click(theme, move |_, _, app| {
                                 let _ = cancel_target.update(app, |this, cx| {
-                                    this.provider_form_open = false;
-                                    this.provider_editing = None;
-                                    this.provider_write_error = None;
-                                    this.provider_clear_key = false;
+                                    // 与点遮罩同一条路（ADR-091）。
+                                    this.cancel_provider_form();
                                     cx.notify();
                                 });
                             }),

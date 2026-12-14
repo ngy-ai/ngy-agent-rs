@@ -84,6 +84,14 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 顶部只剩「会话 17」、首屏 12 → 15 条、1:1 下当前会话明显加粗且无框；测试 71 通过、`build` 与
 `clippy --all-targets` 对三个改动文件零警告
 
+**提供商页两张模态层的遮罩可以点掉 2026-12-14（ADR-091）**：原实现把 `bg(theme.overlay)` 画在
+最外层容器上而那一层没有点击处理器，点遮罩什么都不发生（删除确认层同形）；照模型页 ADR-079 改成
+`provider-modal-backdrop` / `provider-delete-backdrop` 作为卡片的**兄弟节点**、`on_any_mouse_down`
+调取消，卡片自己 `occlude`；新增 `Shell::cancel_provider_form` 给表单的「取消」按钮与点遮罩共用
+（字段不清空，下次打开重新填），删除确认走已有的 `cancel_provider_delete`；实拍 1280×800 / 库为
+`%TEMP%` 副本：新建层点卡片右侧空白收起、删除确认层点遮罩收起、卡片内输入 `probe` 表单不关；
+测试 71 通过、`build` 与 `clippy --all-targets` 对三个改动文件零警告
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |

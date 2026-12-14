@@ -206,30 +206,54 @@ impl Shell {
     /// 挂在窗口根上而不是页内：页面自己的滚动容器会把 `absolute` 的子元素裁在
     /// 自己那一块里，模得住的只是表格那一格。半透明遮罩用的是主题的 `overlay`
     /// （对话框组件用的同一个 token），`occlude` 让点击落不到下面那一页。
+    ///
+    /// 遮罩可以点（ADR-091，用户指定）：点卡片以外的地方即收起。所以遮罩是卡片的
+    /// 一个**兄弟节点**、画在下面，卡片自己 `occlude` 挡住命中测试——点遮罩只有它
+    /// 被命中；把卡片塞进遮罩里当子节点不行，卡片的点击会冒泡到遮罩的监听器，
+    /// 刚打开的表单会被自己关掉。
     pub(crate) fn provider_modal(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
+        let dismiss_target = weak.clone();
         div()
             .id("provider-modal")
             .absolute()
             .inset_0()
             .occlude()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(theme.overlay)
             .child(
                 div()
-                    .id("provider-modal-card")
-                    .w(px(PROVIDER_MODAL_WIDTH))
-                    .max_h_full()
-                    .overflow_y_scroll()
-                    .p_4()
-                    .rounded_lg()
-                    .border_1()
-                    .border_color(theme.border)
-                    .bg(theme.background)
-                    .child(self.provider_form(theme, weak)),
+                    .id("provider-modal-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .bg(theme.overlay)
+                    .on_any_mouse_down(move |_, _, app| {
+                        let _ = dismiss_target.update(app, |this, cx| {
+                            this.cancel_provider_form();
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        div()
+                            .id("provider-modal-card")
+                            .occlude()
+                            .w(px(PROVIDER_MODAL_WIDTH))
+                            .max_h_full()
+                            .overflow_y_scroll()
+                            .p_4()
+                            .rounded_lg()
+                            .border_1()
+                            .border_color(theme.border)
+                            .bg(theme.background)
+                            .child(self.provider_form(theme, weak)),
+                    ),
             )
             .into_any_element()
     }
@@ -252,55 +276,85 @@ impl Shell {
             // 免得将来有人在别处调用它时把整扇窗带下去。
             return div().into_any_element();
         };
+        let dismiss_target = weak.clone();
         let cancel_target = weak.clone();
         let confirm_target = weak;
+        // 遮罩与卡片是兄弟节点（ADR-091）：遮罩可点、点掉即取消，卡片自己 `occlude`
+        // 让命中停在卡片这一层，取消 / 确认按钮才不会被当成点遮罩。
         div()
             .id("provider-delete-modal")
             .absolute()
             .inset_0()
             .occlude()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(theme.overlay)
             .child(
-                v_flex()
-                    .id("provider-delete-card")
-                    .w(px(PROVIDER_CONFIRM_WIDTH))
-                    .gap_3()
-                    .p_4()
-                    .rounded_lg()
-                    .border_1()
-                    .border_color(theme.border)
-                    .bg(theme.background)
+                div()
+                    .id("provider-delete-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .bg(theme.overlay)
+                    .on_any_mouse_down(move |_, _, app| {
+                        let _ = dismiss_target.update(app, |this, cx| {
+                            this.cancel_provider_delete();
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
                     .child(
-                        div()
-                            .text_sm()
-                            .child(format!("{} ({name})", tr(self.lang, "providerDeleteConfirm"))),
-                    )
-                    .child(
-                        h_flex()
-                            .gap_2()
-                            .justify_end()
+                        v_flex()
+                            .id("provider-delete-card")
+                            .occlude()
+                            .w(px(PROVIDER_CONFIRM_WIDTH))
+                            .gap_3()
+                            .p_4()
+                            .rounded_lg()
+                            .border_1()
+                            .border_color(theme.border)
+                            .bg(theme.background)
                             .child(
-                                action_button(theme, tr(self.lang, "modelFormCancel"), false)
-                                    .id("cancel-provider-delete")
-                                    .click(theme, move |_, _, app| {
-                                        let _ = cancel_target.update(app, |this, cx| {
-                                            this.cancel_provider_delete();
-                                            cx.notify();
-                                        });
-                                    }),
+                                div().text_sm().child(format!(
+                                    "{} ({name})",
+                                    tr(self.lang, "providerDeleteConfirm")
+                                )),
                             )
                             .child(
-                                action_button(theme, tr(self.lang, "guiConfirmDelete"), true)
-                                    .id("confirm-provider-delete")
-                                    .click(theme, move |_, _, app| {
-                                        let _ = confirm_target.update(app, |this, cx| {
-                                            this.confirm_provider_delete();
-                                            cx.notify();
-                                        });
-                                    }),
+                                h_flex()
+                                    .gap_2()
+                                    .justify_end()
+                                    .child(
+                                        action_button(
+                                            theme,
+                                            tr(self.lang, "modelFormCancel"),
+                                            false,
+                                        )
+                                        .id("cancel-provider-delete")
+                                        .click(theme, move |_, _, app| {
+                                            let _ = cancel_target.update(app, |this, cx| {
+                                                this.cancel_provider_delete();
+                                                cx.notify();
+                                            });
+                                        }),
+                                    )
+                                    .child(
+                                        action_button(
+                                            theme,
+                                            tr(self.lang, "guiConfirmDelete"),
+                                            true,
+                                        )
+                                        .id("confirm-provider-delete")
+                                        .click(theme, move |_, _, app| {
+                                            let _ = confirm_target.update(app, |this, cx| {
+                                                this.confirm_provider_delete();
+                                                cx.notify();
+                                            });
+                                        }),
+                                    ),
                             ),
                     ),
             )
@@ -561,6 +615,17 @@ impl Shell {
             .map(|provider| provider.name.clone())
             .unwrap_or_default();
         self.provider_delete_pending = Some((provider_id, name));
+    }
+
+    /// 取消按钮与点遮罩共用（ADR-091）：只收层，什么都不写。
+    ///
+    /// 字段不清空：下次打开 `open_provider_create` / `open_provider_editor` 会重新填，
+    /// 而这里留着用户刚敲的东西，误点遮罩后再点「新建」不至于白填一遍。
+    pub(crate) fn cancel_provider_form(&mut self) {
+        self.provider_form_open = false;
+        self.provider_editing = None;
+        self.provider_write_error = None;
+        self.provider_clear_key = false;
     }
 
     /// 取消：什么都不写，遮罩收起。
