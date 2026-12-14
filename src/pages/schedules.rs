@@ -38,10 +38,10 @@ impl Shell {
                     h_flex()
                         .gap_2()
                         .items_center()
-                        .child(div().text_sm().child(schedule_name_of(run)))
+                        .child(div().text_sm().child(schedule_name_of(run, self.lang)))
                         .child(status_badge(
                             theme,
-                            task_status_label(run.task_status.as_deref().unwrap_or("")),
+                            task_status_label(run.task_status.as_deref().unwrap_or(""), self.lang),
                             task_status_color(theme, run.task_status.as_deref().unwrap_or("")),
                         )),
                 )
@@ -101,6 +101,7 @@ impl Shell {
                     .get(&schedule.schedule_id)
                     .map(String::as_str),
                 selected,
+                self.lang,
             )
             .id(SharedString::from(format!("schedule-{schedule_id}")))
             .cursor_pointer()
@@ -240,6 +241,7 @@ impl Shell {
                 self.writable,
                 self.backup_path.as_deref(),
                 self.write_error.as_deref(),
+                self.lang,
             ));
         if let Some(error) = &self.schedule_write_error {
             page = page.child(div().text_xs().text_color(theme.red).child(error.clone()));
@@ -261,7 +263,7 @@ impl Shell {
                 "运行记录",
                 runs_hint.as_deref().unwrap_or("最近 50 次"),
             ))
-            .child(runs_table(theme, runs_body))
+            .child(runs_table(theme, runs_body, self.lang))
             .into_any_element()
     }
 
@@ -275,7 +277,7 @@ impl Shell {
         run: &ScheduleRun,
         weak: WeakEntity<Self>,
     ) -> gpui_kit::Stateful<Div> {
-        let (status, color) = run_state(theme, run);
+        let (status, color) = run_state(theme, run, self.lang);
         let task_cell = if run.task_id.is_empty() {
             // No task means the launch itself failed; the reason is what the cell
             // has room for, and it is the only place it is written down.
@@ -304,7 +306,7 @@ impl Shell {
                     .w(px(SCHEDULE_TRIGGER_WIDTH))
                     .text_xs()
                     .whitespace_nowrap()
-                    .child(trigger_label(&run.trigger)),
+                    .child(trigger_label(&run.trigger, self.lang)),
             )
             .child(
                 h_flex()

@@ -60,11 +60,11 @@ impl Shell {
                 h_flex()
                     .flex_wrap()
                     .gap_6()
-                    .child(fact(theme, "跨会话使用记忆", yes_no(config.enabled)))
+                    .child(fact(theme, "跨会话使用记忆", yes_no(config.enabled, self.lang)))
                     .child(fact(
                         theme,
                         "任务结束时自动提取",
-                        yes_no(config.auto_extract),
+                        yes_no(config.auto_extract, self.lang),
                     ))
                     .child(fact(
                         theme,
@@ -449,6 +449,7 @@ impl Shell {
                 visible_ids,
                 all_visible_ticked,
                 weak.clone(),
+                self.lang,
             ))
             .child(rows);
 

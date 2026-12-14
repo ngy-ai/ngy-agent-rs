@@ -101,7 +101,7 @@ impl Shell {
                             .whitespace_nowrap()
                             .text_ellipsis()
                             .pr_4()
-                            .child(session_title(session)),
+                            .child(session_title(session, self.lang)),
                     )
                     .child(
                         div()

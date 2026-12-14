@@ -14,6 +14,7 @@ use crate::*;
 /// and the row's id.
 pub(crate) fn row_actions(
     theme: &Theme,
+    lang: Lang,
     prefix: &'static str,
     row_id: &str,
     armed: bool,
@@ -37,7 +38,7 @@ pub(crate) fn row_actions(
                 .border_color(theme.border)
                 .text_xs()
                 .cursor_pointer()
-                .child("编辑")
+                .child(tr(lang, "modelEdit"))
                 .click(theme, move |_, window, app| on_edit(window, app)),
         )
         .child(
@@ -55,14 +56,18 @@ pub(crate) fn row_actions(
                     theme.muted_foreground
                 })
                 .cursor_pointer()
-                .child(if armed { "确认删除" } else { "移除" })
+                .child(if armed {
+                    tr(lang, "guiConfirmDelete")
+                } else {
+                    tr(lang, "permissionRulesRemove")
+                })
                 .click(theme, move |_, window, app| on_delete(window, app)),
         )
         .into_any_element()
 }
 
 /// A 是/否 cell: fixed width, secondary colour, so three flags line up in a column.
-pub(crate) fn flag_cell(theme: &Theme, width: f32, value: bool) -> AnyElement {
+pub(crate) fn flag_cell(theme: &Theme, width: f32, value: bool, lang: Lang) -> AnyElement {
     div()
         .w(px(width))
         .flex_shrink_0()
@@ -72,11 +77,11 @@ pub(crate) fn flag_cell(theme: &Theme, width: f32, value: bool) -> AnyElement {
         } else {
             theme.muted_foreground
         })
-        .child(yes_no(value))
+        .child(yes_no(value, lang))
         .into_any_element()
 }
 
-pub(crate) fn provider_header(theme: &Theme, writable: bool) -> Div {
+pub(crate) fn provider_header(theme: &Theme, writable: bool, lang: Lang) -> Div {
     let caption = |text: &'static str| {
         div()
             .text_xs()
@@ -89,18 +94,26 @@ pub(crate) fn provider_header(theme: &Theme, writable: bool) -> Div {
         .py_2()
         .border_b_1()
         .border_color(theme.border)
-        .child(div().w(px(PROVIDER_NAME_WIDTH)).child(caption("名称")))
-        .child(div().w(px(PROVIDER_PROTOCOL_WIDTH)).child(caption("协议")))
+        .child(div().w(px(PROVIDER_NAME_WIDTH)).child(caption(tr(lang, "modelListName"))))
+        .child(
+            div()
+                .w(px(PROVIDER_PROTOCOL_WIDTH))
+                .child(caption(tr(lang, "providerListProtocol"))),
+        )
         .child(div().flex_1().child(caption("Base URL")))
         .child(div().w(px(PROVIDER_RPM_WIDTH)).child(caption("RPM")))
-        .child(div().w(px(PROVIDER_MODELS_WIDTH)).child(caption("模型数")));
+        .child(div().w(px(PROVIDER_MODELS_WIDTH)).child(caption(tr(lang, "providerListModels"))));
     if writable {
-        head = head.child(div().w(px(PROVIDER_ACTIONS_WIDTH)).child(caption("操作")));
+        head = head.child(
+            div()
+                .w(px(PROVIDER_ACTIONS_WIDTH))
+                .child(caption(tr(lang, "modelListActions"))),
+        );
     }
     head
 }
 
-pub(crate) fn model_header(theme: &Theme, writable: bool) -> Div {
+pub(crate) fn model_header(theme: &Theme, writable: bool, lang: Lang) -> Div {
     let caption = |text: &'static str| {
         div()
             .text_xs()
@@ -113,19 +126,39 @@ pub(crate) fn model_header(theme: &Theme, writable: bool) -> Div {
         .py_2()
         .border_b_1()
         .border_color(theme.border)
-        .child(div().w(px(MODEL_NAME_WIDTH)).child(caption("名称")))
-        .child(div().flex_1().child(caption("提供商")))
-        .child(div().w(px(MODEL_FLAG_WIDTH)).child(caption("工具调用")))
-        .child(div().w(px(MODEL_FLAG_WIDTH)).child(caption("图片输入")))
-        .child(div().w(px(MODEL_THINKING_WIDTH)).child(caption("思考")))
-        .child(div().w(px(MODEL_CONTEXT_WIDTH)).child(caption("上下文")));
+        .child(div().w(px(MODEL_NAME_WIDTH)).child(caption(tr(lang, "modelListName"))))
+        .child(div().flex_1().child(caption(tr(lang, "menuProviders"))))
+        .child(
+            div()
+                .w(px(MODEL_FLAG_WIDTH))
+                .child(caption(tr(lang, "modelListToolCalls"))),
+        )
+        .child(
+            div()
+                .w(px(MODEL_FLAG_WIDTH))
+                .child(caption(tr(lang, "modelListImageInput"))),
+        )
+        .child(
+            div()
+                .w(px(MODEL_THINKING_WIDTH))
+                .child(caption(tr(lang, "modelListThinking"))),
+        )
+        .child(
+            div()
+                .w(px(MODEL_CONTEXT_WIDTH))
+                .child(caption(tr(lang, "modelListContext"))),
+        );
     if writable {
-        head = head.child(div().w(px(MODEL_ACTIONS_WIDTH)).child(caption("操作")));
+        head = head.child(
+            div()
+                .w(px(MODEL_ACTIONS_WIDTH))
+                .child(caption(tr(lang, "modelListActions"))),
+        );
     }
     head
 }
 
-pub(crate) fn mcp_header(theme: &Theme, writable: bool) -> Div {
+pub(crate) fn mcp_header(theme: &Theme, writable: bool, lang: Lang) -> Div {
     let caption = |text: &'static str| {
         div()
             .text_xs()
@@ -138,12 +171,16 @@ pub(crate) fn mcp_header(theme: &Theme, writable: bool) -> Div {
         .py_2()
         .border_b_1()
         .border_color(theme.border)
-        .child(div().w(px(MCP_NAME_WIDTH)).child(caption("名称")))
+        .child(div().w(px(MCP_NAME_WIDTH)).child(caption(tr(lang, "modelListName"))))
         .child(div().w(px(MCP_TRANSPORT_WIDTH)).child(caption("Transport")))
         .child(div().flex_1().child(caption("Target")))
-        .child(div().flex_1().child(caption("描述")));
+        .child(div().flex_1().child(caption(tr(lang, "mcpListDescription"))));
     if writable {
-        head = head.child(div().w(px(MCP_ACTIONS_WIDTH)).child(caption("操作")));
+        head = head.child(
+            div()
+                .w(px(MCP_ACTIONS_WIDTH))
+                .child(caption(tr(lang, "modelListActions"))),
+        );
     }
     head
 }
@@ -187,18 +224,16 @@ pub(crate) fn select_every_visible(selection: &mut Vec<String>, visible_ids: &[S
 /// What the toolbar says after a bulk delete. The store ignores ids that are already
 /// gone, so the two numbers can differ and both are worth printing: "3" alone would
 /// leave the operator unsure whether the other two are still there.
-pub(crate) fn batch_delete_notice(deleted: usize, requested: usize) -> String {
+pub(crate) fn batch_delete_notice(deleted: usize, requested: usize, lang: Lang) -> String {
     if deleted >= requested {
-        format!("已删除 {deleted} 条。")
+        trf(lang, "memoryBatchAll", &[&deleted.to_string()])
     } else {
-        format!(
-            "已删除 {deleted} 条；其余 {} 条已不存在。",
-            requested - deleted
-        )
+        let rest = (requested - deleted).to_string();
+        trf(lang, "memoryBatchPartial", &[&deleted.to_string(), &rest])
     }
 }
 
-pub(crate) fn agent_header(theme: &Theme, writable: bool) -> Div {
+pub(crate) fn agent_header(theme: &Theme, writable: bool, lang: Lang) -> Div {
     let caption = |text: &'static str| {
         div()
             .text_xs()
@@ -211,17 +246,21 @@ pub(crate) fn agent_header(theme: &Theme, writable: bool) -> Div {
         .py_2()
         .border_b_1()
         .border_color(theme.border)
-        .child(div().w(px(AGENT_NAME_WIDTH)).child(caption("名称")))
-        .child(div().flex_1().child(caption("工具")))
-        .child(div().flex_1().child(caption("技能")))
+        .child(div().w(px(AGENT_NAME_WIDTH)).child(caption(tr(lang, "agentListName"))))
+        .child(div().flex_1().child(caption(tr(lang, "agentListTools"))))
+        .child(div().flex_1().child(caption(tr(lang, "agentListSkills"))))
         .child(div().w(px(AGENT_MCP_WIDTH)).child(caption("MCP")));
     if writable {
-        head = head.child(div().w(px(AGENT_ACTIONS_WIDTH)).child(caption("操作")));
+        head = head.child(
+            div()
+                .w(px(AGENT_ACTIONS_WIDTH))
+                .child(caption(tr(lang, "modelListActions"))),
+        );
     }
     head
 }
 
-pub(crate) fn skill_header(theme: &Theme) -> Div {
+pub(crate) fn skill_header(theme: &Theme, lang: Lang) -> Div {
     h_flex()
         .flex_shrink_0()
         .px_4()
@@ -233,21 +272,21 @@ pub(crate) fn skill_header(theme: &Theme) -> Div {
                 .w(px(SKILL_NAME_WIDTH))
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child("名称"),
+                .child(tr(lang, "skillListName")),
         )
         .child(
             div()
                 .flex_1()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child("说明"),
+                .child(tr(lang, "skillListNote")),
         )
         .child(
             div()
                 .w(px(SKILL_DIR_WIDTH))
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child("文件夹名"),
+                .child(tr(lang, "skillListFolder")),
         )
 }
 
@@ -303,11 +342,11 @@ pub(crate) fn skill_row(theme: &Theme, skill: &Skill, action: Option<AnyElement>
 }
 
 /// `_skills_root_source`'s three answers, as the page spells them.
-pub(crate) fn skill_root_source_label(source: &str) -> &'static str {
+pub(crate) fn skill_root_source_label(source: &str, lang: Lang) -> &'static str {
     match source {
-        "database" => "数据库 skills_roots 行",
-        "env" => "SKILLS_ROOT 环境变量",
-        _ => "内置 skills 目录",
+        "database" => tr(lang, "skillRootSourceDb"),
+        "env" => tr(lang, "skillRootSourceEnv"),
+        _ => tr(lang, "skillRootSourceBuiltin"),
     }
 }
 
@@ -363,6 +402,7 @@ pub(crate) fn memory_header(
     visible_ids: Vec<String>,
     all_ticked: bool,
     weak: WeakEntity<Shell>,
+    lang: Lang,
 ) -> AnyElement {
     let mut header = h_flex()
         .flex_shrink_0()
@@ -396,21 +436,21 @@ pub(crate) fn memory_header(
                 .w(px(MEMORY_NAME_WIDTH))
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child("名称"),
+                .child(tr(lang, "memoryListName")),
         )
         .child(
             div()
                 .w(px(MEMORY_TYPE_WIDTH))
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child("类型"),
+                .child(tr(lang, "memoryListType")),
         )
         .child(
             div()
                 .flex_1()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child("描述"),
+                .child(tr(lang, "memoryListDescription")),
         )
         .child(
             div()
@@ -420,7 +460,7 @@ pub(crate) fn memory_header(
                 // The stored value is UTC and is shown unshifted; the web page runs it
                 // through `toLocaleString`. Labelling the unit is what stops the two
                 // from looking like they disagree by eight hours.
-                .child("更新时间 (UTC)"),
+                .child(format!("{} (UTC)", tr(lang, "memoryListUpdated"))),
         );
     // Only in write mode: a column of buttons that all refuse would be worse than no
     // column, and the rows below draw their actions under the same condition.
@@ -430,7 +470,7 @@ pub(crate) fn memory_header(
                 .w(px(MEMORY_ACTIONS_WIDTH))
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child("操作"),
+                .child(tr(lang, "modelListActions")),
         );
     }
     header.into_any_element()

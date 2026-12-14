@@ -132,7 +132,7 @@ impl Shell {
                     .child(fact(
                         theme,
                         "来源",
-                        skill_root_source_label(data.skill_root_source).to_string(),
+                        skill_root_source_label(data.skill_root_source, self.lang).to_string(),
                     )),
             );
         for (index, (path, is_default)) in shown.iter().enumerate() {
@@ -392,7 +392,7 @@ impl Shell {
                 };
                 rows = rows.child(skill_row(theme, skill, action));
             }
-            let mut head = skill_header(theme);
+            let mut head = skill_header(theme, self.lang);
             if self.writable {
                 head = head.child(
                     div()

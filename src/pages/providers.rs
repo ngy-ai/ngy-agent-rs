@@ -112,6 +112,7 @@ impl Shell {
                 let armed = self.confirm_provider_delete.as_deref() == Some(provider_id.as_str());
                 row = row.child(row_actions(
                     theme,
+                    self.lang,
                     "provider",
                     &provider_id,
                     armed,
@@ -146,13 +147,14 @@ impl Shell {
                 &self.provider_search,
                 visible.len(),
                 data.providers.len(),
+                self.lang,
             ));
         if self.provider_form_open {
             page = page.child(self.provider_form(theme, weak.clone()));
         }
         page.child(
             table_frame(theme)
-                .child(provider_header(theme, self.writable))
+                .child(provider_header(theme, self.writable, self.lang))
                 .child(rows),
         )
         .into_any_element()

@@ -192,7 +192,7 @@ impl Shell {
                 let workspace_id = workspace.workspace_id.clone();
                 let target = weak.clone();
                 workspace_grid = workspace_grid.child(
-                    workspace_card(theme, workspace)
+                    workspace_card(theme, workspace, self.lang)
                         .id(SharedString::from(format!("card-{workspace_id}")))
                         .cursor_pointer()
                         .click(theme, move |_, _, app| {
@@ -225,6 +225,7 @@ impl Shell {
                     theme,
                     session,
                     data.previews.get(&session.session_id),
+                    self.lang,
                 ));
             }
         }
@@ -256,7 +257,7 @@ impl Shell {
                 "运行环境",
                 "数据来源与外部服务的连接情况",
             ))
-            .child(system_panel(theme, data))
+            .child(system_panel(theme, data, self.lang))
             .into_any_element()
     }
 }

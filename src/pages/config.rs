@@ -291,6 +291,7 @@ impl Shell {
                 "settings.agent_max_steps",
                 "设置全局 ReAct 最大步数，对所有新创建的任务生效。",
                 editor(ConfigSection::MaxSteps),
+                self.lang,
             ))
             .child(config_card(
                 theme,
@@ -301,13 +302,14 @@ impl Shell {
                 "任务完成后，用这个模型把深度思考内容翻译成当前界面语言；不指定模型就不翻译。\
                  选了模型又被删除的，按未配置处理。",
                 editor(ConfigSection::Translation),
+                self.lang,
             ))
             .child(config_card(
                 theme,
                 "AGENTS.md 项目指令",
                 &config.agents_md.source,
                 &[
-                    ("读取工作区 AGENTS.md", yes_no(config.agents_md.enabled)),
+                    ("读取工作区 AGENTS.md", yes_no(config.agents_md.enabled, self.lang)),
                     (
                         "单文件字节上限",
                         format!(
@@ -321,19 +323,21 @@ impl Shell {
                 "工作区根目录的 AGENTS.md 会全文进入系统提示词，子目录的只列成索引。\
                  单文件 1024–1048576 字节。",
                 editor(ConfigSection::AgentsMd),
+                self.lang,
             ))
             .child(config_card(
                 theme,
                 "工具确认",
                 &config.permission_mode.source,
                 &[
-                    ("模式", permission_mode_label(&config.permission_mode.mode)),
+                    ("模式", permission_mode_label(&config.permission_mode.mode, self.lang)),
                     ("模式值", config.permission_mode.mode.clone()),
                 ],
                 "settings.permission_mode（未设置时读 PERMISSION_MODE）",
                 "自动批准会关闭确认弹窗；全部拒绝会拒绝所有受门禁的工具调用。\
                  除非弹窗确实妨碍你，否则保持每次都确认。",
                 editor(ConfigSection::Permission),
+                self.lang,
             ))
             .child(config_card(
                 theme,
@@ -343,6 +347,7 @@ impl Shell {
                 "settings.task_retention_days",
                 "设置为 0 表示保留全部任务记录；清理由后台每小时扫一次，不在保存时执行。",
                 editor(ConfigSection::Retention),
+                self.lang,
             ));
 
         let note = if self.writable {
@@ -424,6 +429,7 @@ impl Shell {
                         &self.workspace_search,
                         matched.len(),
                         total,
+                        self.lang,
                     ))
                     .child(
                         table_frame(theme)

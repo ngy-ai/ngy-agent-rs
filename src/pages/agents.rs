@@ -195,13 +195,14 @@ impl Shell {
                 &self.agent_search,
                 matched.len(),
                 total,
+                self.lang,
             ));
         if self.agent_form_open {
             page = page.child(self.agent_form(theme, weak));
         }
         page.child(
             table_frame(theme)
-                .child(agent_header(theme, self.writable))
+                .child(agent_header(theme, self.writable, self.lang))
                 .child(rows),
         )
         .into_any_element()

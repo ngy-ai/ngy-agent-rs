@@ -39,7 +39,7 @@ impl Shell {
                     })
                     .text_sm()
                     .cursor_pointer()
-                    .child(tab.label())
+                    .child(tab.label(self.lang))
                     .click(theme, move |_, _, app| {
                         let _ = target.update(app, |this, cx| {
                             // A tab switch starts at the top: keeping the catalog's
@@ -97,6 +97,7 @@ impl Shell {
                 &dao_rs::SEARCH_PROVIDERS,
                 "WEB_SEARCH_*",
                 "页面上的设置优先于 .env 里的 WEB_SEARCH_*。只读视图：写入由 web 端的联网搜索面板完成。",
+                self.lang,
             ),
             ToolsTab::WebFetch => web_backend_panel(
                 theme,
@@ -106,6 +107,7 @@ impl Shell {
                 &dao_rs::FETCH_PROVIDERS,
                 "WEB_FETCH_*",
                 "页面上的设置优先于 .env 里的 WEB_FETCH_*。只读视图：写入由 web 端的网页抓取面板完成。",
+                self.lang,
             ),
         };
 
@@ -233,7 +235,13 @@ impl Shell {
                             .text_color(theme.muted_foreground)
                             .child("列出智能体可调用的全部工具，可查看权限门禁与参数结构。"),
                     )
-                    .child(manager_search_bar(theme, &self.tool_search, matched, total))
+                    .child(manager_search_bar(
+                        theme,
+                        &self.tool_search,
+                        matched,
+                        total,
+                        self.lang,
+                    ))
                     .child(list),
             )
             .child(Scrollbar::vertical(&self.tools_scroll).mode(ScrollbarMode::Always))

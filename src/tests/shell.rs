@@ -12,11 +12,11 @@ mod network_panels {
 
     #[test]
     fn keys_are_described_not_printed() {
-        assert_eq!(masked_key(""), "未配置");
-        assert_eq!(masked_key("sk-1"), "已配置（4 字符）");
+        assert_eq!(masked_key("", Lang::ZhCn), "未配置");
+        assert_eq!(masked_key("sk-1", Lang::ZhCn), "已配置（4 字符）");
         // Code points, not bytes: a key is ASCII, but the count is shown to a person
         // and a byte count would say 6 for two characters.
-        assert_eq!(masked_key("密钥"), "已配置（2 字符）");
+        assert_eq!(masked_key("密钥", Lang::ZhCn), "已配置（2 字符）");
     }
 
     /// The tables are also the loader's allow-list, and the panel prints labels from
@@ -196,7 +196,13 @@ mod localized_shell {
     /// 发现得了，所以在这里扫源码。
     #[test]
     fn every_key_the_shell_asks_for_exists() {
-        let patterns = ["tr(lang, \"", "tr(self.lang, \"", "tr(Lang::ZhCn, \""];
+        let patterns = [
+            "tr(lang, \"",
+            "tr(self.lang, \"",
+            "tr(Lang::ZhCn, \"",
+            "trf(lang, \"",
+            "trf(self.lang, \"",
+        ];
         let mut keys = Vec::new();
         for (_, text) in crate::tests::source::FILES {
             for pattern in patterns {
@@ -350,14 +356,16 @@ mod memory_selection {
     /// sentence has to say both, or "3" reads as if the batch did less than asked.
     #[test]
     fn the_count_says_what_was_actually_removed() {
-        assert_eq!(batch_delete_notice(3, 3), "已删除 3 条。");
+        assert_eq!(batch_delete_notice(3, 3, Lang::ZhCn), "已删除 3 条。");
         assert_eq!(
-            batch_delete_notice(1, 3),
+            batch_delete_notice(1, 3, Lang::ZhCn),
             "已删除 1 条；其余 2 条已不存在。"
         );
         assert_eq!(
-            batch_delete_notice(0, 2),
+            batch_delete_notice(0, 2, Lang::ZhCn),
             "已删除 0 条；其余 2 条已不存在。"
         );
+        // 另一档也过一遍：占位符是按顺序换的，换错顺序这句话就会把两个数字对调。
+        assert_eq!(batch_delete_notice(1, 3, Lang::En), "Deleted 1; the other 2 no longer exist.");
     }
 }

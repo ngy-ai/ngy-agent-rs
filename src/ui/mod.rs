@@ -123,9 +123,9 @@ pub(crate) fn clear_task_selection(shell: &mut Shell) {
     shell.events_scroll = ScrollHandle::default();
 }
 
-pub(crate) fn session_title(session: &Session) -> String {
+pub(crate) fn session_title(session: &Session, lang: Lang) -> String {
     if session.name.is_empty() {
-        "（未命名会话）".to_string()
+        tr(lang, "sessionUntitled").to_string()
     } else {
         session.name.clone()
     }
@@ -245,7 +245,7 @@ pub(crate) fn stat_card(theme: &Theme, label: &'static str, value: usize) -> imp
 
 /// The "运行环境" row: the three facts the web admin puts under the tiles —
 /// health, workspace count, MCP server count.
-pub(crate) fn system_panel(theme: &Theme, data: &OverviewData) -> impl IntoElement {
+pub(crate) fn system_panel(theme: &Theme, data: &OverviewData, lang: Lang) -> impl IntoElement {
     h_flex()
         .gap_6()
         .px_4()
@@ -253,12 +253,20 @@ pub(crate) fn system_panel(theme: &Theme, data: &OverviewData) -> impl IntoEleme
         .rounded_lg()
         .border_1()
         .border_color(theme.border)
-        .child(health_fact(theme, data.health))
-        .child(fact(theme, "工作区", data.workspaces.len().to_string()))
-        .child(fact(theme, "MCP 服务", data.mcp_servers.len().to_string()))
+        .child(health_fact(theme, data.health, lang))
+        .child(fact(
+            theme,
+            tr(lang, "overviewSystemWorkspaces"),
+            data.workspaces.len().to_string(),
+        ))
+        .child(fact(
+            theme,
+            tr(lang, "overviewSystemMcp"),
+            data.mcp_servers.len().to_string(),
+        ))
 }
 
-pub(crate) fn health_fact(theme: &Theme, health: Health) -> impl IntoElement {
+pub(crate) fn health_fact(theme: &Theme, health: Health, lang: Lang) -> impl IntoElement {
     let color = match health {
         Health::Ok => theme.success,
         Health::Unavailable => theme.danger,
@@ -269,9 +277,9 @@ pub(crate) fn health_fact(theme: &Theme, health: Health) -> impl IntoElement {
             div()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child("服务状态"),
+                .child(tr(lang, "overviewSystemHealth")),
         )
-        .child(div().text_sm().text_color(color).child(health.label()))
+        .child(div().text_sm().text_color(color).child(health.label(lang)))
 }
 
 pub(crate) fn fact(theme: &Theme, label: &'static str, value: String) -> impl IntoElement {
@@ -315,18 +323,19 @@ pub(crate) fn write_bar(
     writable: bool,
     backup: Option<&str>,
     error: Option<&str>,
+    lang: Lang,
 ) -> impl IntoElement {
     let (text, color) = match (error, writable) {
         (Some(error), _) => (error.to_string(), theme.red),
         (None, true) => (
             match backup {
-                Some(path) => format!("可写模式 · 本次已备份到 {path}"),
-                None => "可写模式".to_string(),
+                Some(path) => trf(lang, "guiWriteModeBackup", &[path]),
+                None => tr(lang, "guiWriteMode").to_string(),
             },
             theme.success,
         ),
         (None, false) => (
-            "只读模式 · 以 --write 启动（或设置 NGY_ALLOW_WRITE=1）才能修改".to_string(),
+            tr(lang, "guiReadOnlyBar").to_string(),
             theme.muted_foreground,
         ),
     };
@@ -381,6 +390,7 @@ pub(crate) fn manager_search_bar(
     input: &Entity<InputState>,
     matched: usize,
     total: usize,
+    lang: Lang,
 ) -> AnyElement {
     h_flex()
         .items_center()
@@ -390,7 +400,10 @@ pub(crate) fn manager_search_bar(
             div()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child(format!("匹配 {matched}/{total}")),
+                .child(format!(
+                    "{} {matched}/{total}",
+                    tr(lang, "managerSearchResult")
+                )),
         )
         .into_any_element()
 }
@@ -459,8 +472,8 @@ pub(crate) fn dash_if_empty(text: &str) -> String {
     }
 }
 
-pub(crate) fn yes_no(flag: bool) -> String {
-    if flag { "是" } else { "否" }.to_string()
+pub(crate) fn yes_no(flag: bool, lang: Lang) -> String {
+    tr(lang, if flag { "yes" } else { "no" }).to_string()
 }
 
 /// `formatTokenCount` from `components/admin/shared.jsx`: whole thousands or

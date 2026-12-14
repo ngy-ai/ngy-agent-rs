@@ -89,7 +89,8 @@ impl Shell {
                 this.permission_page = 1;
                 cx.notify();
             });
-        let deny_args = vec![DenyArgRow::new(window, cx)];
+        let prefs = UiPrefs::load();
+        let deny_args = vec![DenyArgRow::new(window, cx, prefs.lang)];
         let (agent_name_input, agent_icon_input, agent_description_input, agent_prompt_input) =
             agent_inputs(window, cx);
         let llm_form_inputs = llm_form_inputs(window, cx);
@@ -103,7 +104,6 @@ impl Shell {
             agent_workspace_search_inputs(window, cx);
         let (tool_search, tool_search_sub) = tool_search_input(window, cx);
         let policy_root = path.parent().map(Path::to_path_buf).unwrap_or_default();
-        let prefs = UiPrefs::load();
         let theme_choice = prefs.theme;
         let appearance_subscription = follow_appearance(theme_choice, window, cx);
         let narrow = is_narrow(f32::from(window.viewport_size().width));
@@ -321,7 +321,6 @@ impl Shell {
                 this.permission_page = 1;
                 cx.notify();
             });
-        let deny_args = vec![DenyArgRow::new(window, cx)];
         let (agent_name_input, agent_icon_input, agent_description_input, agent_prompt_input) =
             agent_inputs(window, cx);
         let llm_form_inputs = llm_form_inputs(window, cx);
@@ -338,6 +337,7 @@ impl Shell {
         let memory_auto_extract = true;
         let prefs = UiPrefs::load();
         let theme_choice = prefs.theme;
+        let deny_args = vec![DenyArgRow::new(window, cx, prefs.lang)];
         let appearance_subscription = follow_appearance(theme_choice, window, cx);
         let narrow = is_narrow(f32::from(window.viewport_size().width));
         let bounds_subscription = follow_window_width(window, cx);

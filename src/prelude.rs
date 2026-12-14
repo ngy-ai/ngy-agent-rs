@@ -5,7 +5,7 @@
 //! Keeping the list here is also what stops a page from inventing a second
 //! path to a type the rest of the window spells one way.
 
-pub(crate) use crate::i18n::{Lang, tr};
+pub(crate) use crate::i18n::{Lang, tr, trf};
 pub(crate) use chrono::Local;
 pub(crate) use dao_rs::{
     Agent, AgentsMdConfig, EventMeta, MaxStepsConfig, McpServer, Memory, MemoryConfig, Model,

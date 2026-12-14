@@ -71,6 +71,7 @@ impl Shell {
             &self.permission_search,
             view.matched,
             view.total,
+            self.lang,
         ));
         let mut chips = h_flex().gap_1().flex_wrap();
         chips = chips.child(permission_tool_chip(

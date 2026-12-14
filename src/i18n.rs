@@ -155,6 +155,33 @@ pub fn has_key(lang: Lang, key: &str) -> bool {
     lookup(lang, key).is_some()
 }
 
+/// 带占位符的译文：句子里每个 `{}` 按顺序换成实参。
+///
+/// 为什么不是 `format!`：格式串必须是字面量，而这里的那句是查出来的。为什么不让
+/// 调用点自己拼 `format!("{} · {}", tr(..), path)`：语序不是每种语言都一样
+/// （俄语的「备份到 X」和中文的顺序就不同），能整句换的必须整句换。
+/// 实参比 `{}` 少时多出来的占位符原样留着——宁可让人看见一个 `{}`，也不要把
+/// 半句话悄悄吞掉。
+pub fn trf(lang: Lang, key: &'static str, args: &[&str]) -> String {
+    let text = tr(lang, key);
+    if !text.contains("{}") {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len() + 16);
+    let mut rest = text;
+    let mut args = args.iter();
+    while let Some(at) = rest.find("{}") {
+        out.push_str(&rest[..at]);
+        match args.next() {
+            Some(arg) => out.push_str(arg),
+            None => out.push_str("{}"),
+        }
+        rest = &rest[at + 2..];
+    }
+    out.push_str(rest);
+    out
+}
+
 fn lookup(lang: Lang, key: &str) -> Option<&'static str> {
     bundles()[index_of(lang)].get(key).map(String::as_str)
 }

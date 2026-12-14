@@ -377,7 +377,7 @@ impl Shell {
                         self.open_memory = None;
                     }
                 }
-                self.memory_notice = Some(batch_delete_notice(deleted, requested));
+                self.memory_notice = Some(batch_delete_notice(deleted, requested, self.lang));
             }
         }
     }

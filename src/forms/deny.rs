@@ -111,14 +111,14 @@ impl Shell {
             .update(cx, |state, cx| state.set_value("", window, cx));
         self.deny_reason_input
             .update(cx, |state, cx| state.set_value("", window, cx));
-        self.deny_args = vec![DenyArgRow::new(window, cx)];
+        self.deny_args = vec![DenyArgRow::new(window, cx, self.lang)];
     }
 
     /// Add one argument condition box. A row cannot be added without a window: its
     /// inputs are entities.
     pub(crate) fn add_deny_arg(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.deny_write_error = None;
-        self.deny_args.push(DenyArgRow::new(window, cx));
+        self.deny_args.push(DenyArgRow::new(window, cx, self.lang));
     }
 
     pub(crate) fn remove_deny_arg(&mut self, index: usize) {

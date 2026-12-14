@@ -17,7 +17,7 @@ pub(crate) const SCHEDULE_STATE_WIDTH: f32 = 120.;
 /// on a year of rows.
 pub(crate) const SCHEDULE_RUN_LIMIT: i64 = 50;
 
-pub(crate) fn runs_table(theme: &Theme, body: Div) -> AnyElement {
+pub(crate) fn runs_table(theme: &Theme, body: Div, lang: Lang) -> AnyElement {
     let mut head = h_flex()
         .flex_shrink_0()
         .px_4()
@@ -25,9 +25,9 @@ pub(crate) fn runs_table(theme: &Theme, body: Div) -> AnyElement {
         .border_b_1()
         .border_color(theme.border);
     for (label, width) in [
-        ("开始时间", SCHEDULE_TIME_WIDTH),
-        ("触发方式", SCHEDULE_TRIGGER_WIDTH),
-        ("状态", SCHEDULE_STATE_WIDTH),
+        (tr(lang, "scheduleRunsStartedAt"), SCHEDULE_TIME_WIDTH),
+        (tr(lang, "scheduleRunsTrigger"), SCHEDULE_TRIGGER_WIDTH),
+        (tr(lang, "scheduleRunsStatus"), SCHEDULE_STATE_WIDTH),
     ] {
         head = head.child(
             div()
@@ -42,7 +42,7 @@ pub(crate) fn runs_table(theme: &Theme, body: Div) -> AnyElement {
             .flex_1()
             .text_xs()
             .text_color(theme.muted_foreground)
-            .child("任务"),
+            .child(tr(lang, "taskGroupTitle")),
     );
     table_frame(theme)
         .child(head)
@@ -59,12 +59,13 @@ pub(crate) fn schedule_card(
     latest: Option<&ScheduleRun>,
     blocker: Option<&str>,
     selected: bool,
+    lang: Lang,
 ) -> Div {
     let mut head = h_flex()
         .flex_wrap()
         .gap_2()
         .items_center()
-        .child(div().text_sm().child(schedule_name(schedule)))
+        .child(div().text_sm().child(schedule_name(schedule, lang)))
         .child(
             div()
                 .px_1()
@@ -78,9 +79,9 @@ pub(crate) fn schedule_card(
         .child(status_badge(
             theme,
             if schedule.enabled {
-                "已启用"
+                tr(lang, "scheduleEnabledOn")
             } else {
-                "已暂停"
+                tr(lang, "schedulePaused")
             },
             if schedule.enabled {
                 theme.success
@@ -89,35 +90,43 @@ pub(crate) fn schedule_card(
             },
         ));
     if running {
-        head = head.child(status_badge(theme, "运行中", theme.info));
+        head = head.child(status_badge(theme, tr(lang, "scheduleRunningBadge"), theme.info));
     }
     if !schedule.recurring {
-        head = head.child(status_badge(theme, "仅一次", theme.muted_foreground));
+        head = head.child(status_badge(
+            theme,
+            tr(lang, "scheduleOnceBadge"),
+            theme.muted_foreground,
+        ));
     }
 
     // "Only shown when pinned": following the global mode is the normal case and
     // would be noise on every card.
     let mut meta = h_flex().flex_wrap().gap_4();
     meta = meta
-        .child(fact(theme, "下次运行", next_run_label(schedule)))
         .child(fact(
             theme,
-            "上次运行",
+            tr(lang, "scheduleNextRun"),
+            next_run_label(schedule, lang),
+        ))
+        .child(fact(
+            theme,
+            tr(lang, "scheduleLastRun"),
             match &schedule.last_run_at {
                 Some(stamp) => format!("{} (UTC)", stamp_of(stamp)),
-                None => "从未".to_string(),
+                None => tr(lang, "scheduleNever").to_string(),
             },
         ));
     if !schedule.permission_mode.is_empty() {
         meta = meta.child(fact(
             theme,
-            "确认方式",
-            permission_mode_label(&schedule.permission_mode),
+            tr(lang, "scheduleFormPermission"),
+            permission_mode_label(&schedule.permission_mode, lang),
         ));
     }
     if let Some(run) = latest {
-        let (status, _) = run_state_for(theme, &run.status, run.task_status.as_deref());
-        meta = meta.child(fact(theme, "最近一次", status.to_string()));
+        let (status, _) = run_state_for(theme, &run.status, run.task_status.as_deref(), lang);
+        meta = meta.child(fact(theme, tr(lang, "scheduleLatestRun"), status.to_string()));
     }
 
     v_flex()
@@ -143,23 +152,23 @@ pub(crate) fn schedule_card(
             div()
                 .text_xs()
                 .text_color(theme.red)
-                .child(format!("启动会失败：{error}"))
+                .child(trf(lang, "scheduleWillFail", &[error]))
         }))
         .child(meta)
 }
 
 /// `schedule.name || scheduleUnnamed`.
-pub(crate) fn schedule_name(schedule: &Schedule) -> String {
+pub(crate) fn schedule_name(schedule: &Schedule, lang: Lang) -> String {
     if schedule.name.is_empty() {
-        "未命名任务".to_string()
+        tr(lang, "scheduleUnnamed").to_string()
     } else {
         schedule.name.clone()
     }
 }
 
-pub(crate) fn schedule_name_of(run: &ScheduleRun) -> String {
+pub(crate) fn schedule_name_of(run: &ScheduleRun, lang: Lang) -> String {
     if run.schedule_name.is_empty() {
-        "未命名任务".to_string()
+        tr(lang, "scheduleUnnamed").to_string()
     } else {
         run.schedule_name.clone()
     }
@@ -171,16 +180,16 @@ pub(crate) fn schedule_name_of(run: &ScheduleRun) -> String {
 /// (`0 9 31 2 *`) answers "never" — both are real states the page has to tell
 /// apart, and `_next_run_at` returns `None` for the first while the second comes
 /// back as no match.
-pub(crate) fn next_run_label(schedule: &Schedule) -> String {
+pub(crate) fn next_run_label(schedule: &Schedule, lang: Lang) -> String {
     if !schedule.enabled {
-        return "已暂停".to_string();
+        return tr(lang, "schedulePaused").to_string();
     }
     let now = Local::now().naive_local();
     match cron_rs::next_fire_after(&schedule.cron, &now) {
         Ok(Some(fire)) => fire.format("%Y-%m-%d %H:%M:%S").to_string(),
         // Only a hand-edited row can fail to parse; the card must still render.
-        Ok(None) => "从未".to_string(),
-        Err(_) => "表达式无效".to_string(),
+        Ok(None) => tr(lang, "scheduleNever").to_string(),
+        Err(_) => tr(lang, "scheduleCronInvalid").to_string(),
     }
 }
 
@@ -222,19 +231,19 @@ pub(crate) fn status_badge(theme: &Theme, text: &str, color: gpui_kit::Hsla) -> 
 }
 
 /// `TASK_STATUS_TEXT_KEYS` from `i18n.js`, `zh-CN` values.
-pub(crate) fn task_status_label(status: &str) -> &'static str {
+pub(crate) fn task_status_label(status: &str, lang: Lang) -> &'static str {
     match normalize_status(status).as_str() {
-        "running" => "进行中",
-        "waiting" => "等待你的输入",
-        "pending" => "等待中",
-        "in_progress" | "processing" => "处理中",
-        "started" => "已启动",
-        "success" => "成功",
-        "failed" => "失败",
-        "stopped" => "已停止",
-        "reverted" => "已撤销",
-        "degraded" => "降级",
-        _ => "未知",
+        "running" => tr(lang, "statusRunning"),
+        "waiting" => tr(lang, "statusWaiting"),
+        "pending" => tr(lang, "statusPending"),
+        "in_progress" | "processing" => tr(lang, "statusInProgress"),
+        "started" => tr(lang, "statusStarted"),
+        "success" => tr(lang, "statusSuccess"),
+        "failed" => tr(lang, "statusFailed"),
+        "stopped" => tr(lang, "statusStopped"),
+        "reverted" => tr(lang, "statusReverted"),
+        "degraded" => tr(lang, "statusDegraded"),
+        _ => tr(lang, "statusUnknown"),
     }
 }
 
@@ -253,40 +262,45 @@ pub(crate) fn normalize_status(status: &str) -> String {
     status.trim().to_ascii_lowercase().replace(' ', "_")
 }
 
-pub(crate) fn trigger_label(trigger: &str) -> &'static str {
+pub(crate) fn trigger_label(trigger: &str, lang: Lang) -> &'static str {
     match trigger {
-        "manual" => "手动触发",
+        "manual" => tr(lang, "scheduleTriggerManual"),
         // `TRIGGER_LABEL_KEYS[trigger] || "scheduleTriggerCron"` — an unknown value
         // is shown as a timed fire rather than as a blank.
-        _ => "定时触发",
+        _ => tr(lang, "scheduleTriggerCron"),
     }
 }
 
 /// `runState` from `ScheduleRunsPanel.jsx`: the launch outcome, except when a task
 /// exists — then the task's own status is the answer.
-pub(crate) fn run_state(theme: &Theme, run: &ScheduleRun) -> (&'static str, gpui_kit::Hsla) {
-    run_state_for(theme, &run.status, run.task_status.as_deref())
+pub(crate) fn run_state(
+    theme: &Theme,
+    run: &ScheduleRun,
+    lang: Lang,
+) -> (&'static str, gpui_kit::Hsla) {
+    run_state_for(theme, &run.status, run.task_status.as_deref(), lang)
 }
 
 pub(crate) fn run_state_for(
     theme: &Theme,
     status: &str,
     task_status: Option<&str>,
+    lang: Lang,
 ) -> (&'static str, gpui_kit::Hsla) {
     if status == "failed" {
-        return ("启动失败", theme.danger);
+        return (tr(lang, "scheduleRunFailed"), theme.danger);
     }
     if status == "skipped" {
-        return ("已跳过", theme.muted_foreground);
+        return (tr(lang, "scheduleRunSkipped"), theme.muted_foreground);
     }
     match task_status {
         Some(task_status) => (
-            task_status_label(task_status),
+            task_status_label(task_status, lang),
             task_status_color(theme, task_status),
         ),
         // A `started` run whose task is gone: the task was deleted, and its fate is
         // no longer recorded anywhere. The source prints `statusUnknown`.
-        None => ("未知", theme.primary),
+        None => (tr(lang, "statusUnknown"), theme.primary),
     }
 }
 
@@ -304,6 +318,7 @@ pub(crate) fn config_card(
     key: &'static str,
     hint: &'static str,
     editor: Option<AnyElement>,
+    lang: Lang,
 ) -> AnyElement {
     let mut rows = h_flex().flex_wrap().gap_6();
     for (label, value) in facts {
@@ -321,7 +336,7 @@ pub(crate) fn config_card(
                 .items_center()
                 .justify_between()
                 .child(div().text_base().child(title))
-                .child(source_badge(theme, source)),
+                .child(source_badge(theme, source, lang)),
         )
         .child(rows);
     // Between the facts and the prose: the form is the card's action, and the
@@ -359,6 +374,7 @@ pub(crate) fn web_backend_panel(
     providers: &[dao_rs::ProviderSpec],
     key_line: &'static str,
     hint: &'static str,
+    lang: Lang,
 ) -> AnyElement {
     let spec = dao_rs::provider_spec(providers, &backend.provider);
     let provider_label = spec
@@ -370,36 +386,39 @@ pub(crate) fn web_backend_panel(
         backend.base_url.clone()
     } else {
         match spec.map(|spec| spec.endpoint) {
-            Some("") => "（内置实现，无端点）".to_string(),
-            Some(endpoint) => format!("未覆盖（{endpoint}）"),
-            None => "未覆盖".to_string(),
+            Some("") => tr(lang, "webBackendNoEndpoint").to_string(),
+            Some(endpoint) => trf(lang, "webBackendEndpointInherited", &[endpoint]),
+            None => tr(lang, "webBackendEndpointUnset").to_string(),
         }
     };
     let offered: Vec<&str> = providers.iter().map(|spec| spec.name).collect();
     let needs_key = spec.is_some_and(|spec| spec.needs_key);
     let (note, note_color) = match (needs_key, backend.api_key.is_empty()) {
-        (true, true) => ("该后端需要 API 密钥：未配置前每次调用都会失败。", theme.red),
-        (true, false) => ("该后端需要 API 密钥，已配置。", theme.muted_foreground),
-        (false, _) => ("该后端无需密钥。", theme.muted_foreground),
+        (true, true) => (tr(lang, "webBackendKeyMissing"), theme.red),
+        (true, false) => (tr(lang, "webBackendKeySet"), theme.muted_foreground),
+        (false, _) => (tr(lang, "webBackendKeyNotNeeded"), theme.muted_foreground),
     };
 
     let mut facts = h_flex().flex_wrap().gap_6();
     for (label, value) in [
-        ("后端", provider_label),
-        ("后端 ID", backend.provider.clone()),
-        ("API 密钥", masked_key(&backend.api_key)),
-        ("端点", endpoint),
+        (tr(lang, "webBackendProvider"), provider_label),
+        (tr(lang, "webBackendProviderId"), backend.provider.clone()),
         (
-            "可选后端",
+            tr(lang, "webSearchApiKey"),
+            masked_key(&backend.api_key, lang),
+        ),
+        (tr(lang, "webBackendEndpoint"), endpoint),
+        (
+            tr(lang, "webBackendOffered"),
             offered
                 .iter()
                 .map(|name| {
                     let needs_key =
                         dao_rs::provider_spec(providers, name).is_some_and(|spec| spec.needs_key);
                     if needs_key {
-                        format!("{name}（需密钥）")
+                        trf(lang, "webBackendNeedsKey", &[name])
                     } else {
-                        format!("{name}（无需密钥）")
+                        trf(lang, "webBackendNoKey", &[name])
                     }
                 })
                 .collect::<Vec<_>>()
@@ -421,7 +440,7 @@ pub(crate) fn web_backend_panel(
                 .items_center()
                 .justify_between()
                 .child(div().text_base().child(title))
-                .child(source_badge(theme, &backend.source)),
+                .child(source_badge(theme, &backend.source, lang)),
         )
         .child(facts)
         .child(div().text_xs().text_color(note_color).child(note))
@@ -452,11 +471,11 @@ pub(crate) fn web_backend_panel(
 /// The length is not decoration: a key pasted with a stray newline or with the quotes
 /// copied from a config file is the common failure, and "已配置（38 字符）" is enough
 /// to notice it without putting the secret on screen.
-pub(crate) fn masked_key(key: &str) -> String {
+pub(crate) fn masked_key(key: &str, lang: Lang) -> String {
     if key.is_empty() {
-        "未配置".to_string()
+        tr(lang, "webBackendKeyUnset").to_string()
     } else {
-        format!("已配置（{} 字符）", key.chars().count())
+        trf(lang, "webBackendKeyLength", &[&key.chars().count().to_string()])
     }
 }
 
@@ -465,28 +484,28 @@ pub(crate) fn masked_key(key: &str) -> String {
 /// The three are not decoration: `default` means nobody has chosen, `env` means a
 /// variable did, and `database` means an operator did — and only the last one will
 /// survive the next deployment.
-pub(crate) fn source_badge(theme: &Theme, source: &str) -> impl IntoElement {
+pub(crate) fn source_badge(theme: &Theme, source: &str, lang: Lang) -> impl IntoElement {
     match source {
-        "database" => status_badge(theme, "数据库", theme.success),
-        "env" => status_badge(theme, "环境变量", theme.primary),
-        _ => status_badge(theme, "默认值", theme.muted_foreground),
+        "database" => status_badge(theme, tr(lang, "retentionSourceDb"), theme.success),
+        "env" => status_badge(theme, tr(lang, "webSearchSourceEnv"), theme.primary),
+        _ => status_badge(theme, tr(lang, "retentionSourceDefault"), theme.muted_foreground),
     }
 }
 
 /// `PERMISSION_MODE_LABEL_KEYS` from `permissionOptions.js`; an unknown value (a
 /// hand-edited row) is shown as itself rather than as a blank.
-pub(crate) fn permission_mode_label(mode: &str) -> String {
+pub(crate) fn permission_mode_label(mode: &str, lang: Lang) -> String {
     match mode {
-        "ask" => "每次都确认".to_string(),
-        "auto_approve" => "自动批准".to_string(),
-        "deny_all" => "全部拒绝".to_string(),
+        "ask" => tr(lang, "permissionModeAsk").to_string(),
+        "auto_approve" => tr(lang, "permissionModeAuto").to_string(),
+        "deny_all" => tr(lang, "permissionModeDenyAll").to_string(),
         _ => mode.to_string(),
     }
 }
 
 /// `Div` rather than `impl IntoElement`: the overview attaches a click to it, and
 /// an opaque return type cannot be asked for an id.
-pub(crate) fn workspace_card(theme: &Theme, workspace: &Workspace) -> Div {
+pub(crate) fn workspace_card(theme: &Theme, workspace: &Workspace, lang: Lang) -> Div {
     v_flex()
         .w(px(300.))
         .gap_2()
@@ -515,7 +534,11 @@ pub(crate) fn workspace_card(theme: &Theme, workspace: &Workspace) -> Div {
             div()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child(format!("{} 个会话", workspace.session_count)),
+                .child(format!(
+                    "{} {}",
+                    workspace.session_count,
+                    tr(lang, "overviewWorkspaceSessions")
+                )),
         )
 }
 
@@ -523,10 +546,11 @@ pub(crate) fn session_card(
     theme: &Theme,
     session: &Session,
     previews: Option<&Previews>,
+    lang: Lang,
 ) -> impl IntoElement {
     let preview = previews.map(Previews::query).unwrap_or_default();
     let line = if preview.is_empty() {
-        "（暂无内容）".to_string()
+        tr(lang, "sessionCardNoPreview").to_string()
     } else {
         shorten(&preview, 90)
     };
@@ -558,10 +582,10 @@ pub(crate) fn session_card(
             div()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child(format!(
-                    "{} 轮 · {}",
-                    session.task_count,
-                    date_of(&session.updated_at)
+                .child(trf(
+                    lang,
+                    "sessionRounds",
+                    &[&session.task_count.to_string(), &date_of(&session.updated_at)],
                 )),
         )
 }

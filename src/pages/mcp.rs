@@ -100,6 +100,7 @@ impl Shell {
                 let armed = self.confirm_mcp_delete.as_deref() == Some(mcp_id.as_str());
                 row = row.child(row_actions(
                     theme,
+                    self.lang,
                     "mcp",
                     &mcp_id,
                     armed,
@@ -134,13 +135,14 @@ impl Shell {
                 &self.mcp_search,
                 visible.len(),
                 data.mcp_servers.len(),
+                self.lang,
             ));
         if self.mcp_form_open {
             page = page.child(self.mcp_form(theme, weak.clone()));
         }
         page.child(
             table_frame(theme)
-                .child(mcp_header(theme, self.writable))
+                .child(mcp_header(theme, self.writable, self.lang))
                 .child(rows),
         )
         .into_any_element()

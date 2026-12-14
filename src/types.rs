@@ -149,11 +149,15 @@ impl ToolsTab {
         [ToolsTab::Catalog, ToolsTab::WebSearch, ToolsTab::WebFetch];
 
     /// The `zh-CN.json` values: `toolManagerTitle` / `menuWebSearch` / `menuWebFetch`.
-    pub(crate) fn label(self) -> &'static str {
+    pub(crate) fn label(self, lang: Lang) -> &'static str {
+        tr(lang, self.label_key())
+    }
+
+    pub(crate) fn label_key(self) -> &'static str {
         match self {
-            ToolsTab::Catalog => "工具管理",
-            ToolsTab::WebSearch => "联网搜索",
-            ToolsTab::WebFetch => "网页抓取",
+            ToolsTab::Catalog => "toolManagerTitle",
+            ToolsTab::WebSearch => "menuWebSearch",
+            ToolsTab::WebFetch => "menuWebFetch",
         }
     }
 
@@ -328,10 +332,10 @@ pub(crate) enum Health {
 }
 
 impl Health {
-    pub(crate) fn label(self) -> &'static str {
+    pub(crate) fn label(self, lang: Lang) -> &'static str {
         match self {
-            Health::Ok => "正常",
-            Health::Unavailable => "不可用",
+            Health::Ok => tr(lang, "healthOk"),
+            Health::Unavailable => tr(lang, "healthUnavailable"),
         }
     }
 }
@@ -361,12 +365,15 @@ pub(crate) struct DenyArgRow {
 }
 
 impl DenyArgRow {
-    pub(crate) fn new(window: &mut Window, cx: &mut Context<Shell>) -> Self {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Shell>, lang: Lang) -> Self {
         Self {
-            field: cx.new(|cx| InputState::new(window, cx).placeholder("参数名，如 command")),
+            field: cx.new(|cx| {
+                InputState::new(window, cx).placeholder(tr(lang, "denyArgFieldPlaceholder"))
+            }),
             match_kind: policy_rs::deny::MATCH_FIXED.to_string(),
-            value: cx
-                .new(|cx| InputState::new(window, cx).placeholder("要拒绝的完整值，或正则表达式")),
+            value: cx.new(|cx| {
+                InputState::new(window, cx).placeholder(tr(lang, "denyArgValuePlaceholder"))
+            }),
         }
     }
 }

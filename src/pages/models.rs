@@ -83,13 +83,20 @@ impl Shell {
                     theme,
                     MODEL_FLAG_WIDTH,
                     model.supports_tool_calls,
+                    self.lang,
                 ))
                 .child(flag_cell(
                     theme,
                     MODEL_FLAG_WIDTH,
                     model.supports_image_input,
+                    self.lang,
                 ))
-                .child(flag_cell(theme, MODEL_THINKING_WIDTH, model.thinking_mode))
+                .child(flag_cell(
+                    theme,
+                    MODEL_THINKING_WIDTH,
+                    model.thinking_mode,
+                    self.lang,
+                ))
                 .child(
                     div()
                         .w(px(MODEL_CONTEXT_WIDTH))
@@ -112,6 +119,7 @@ impl Shell {
                 let armed = self.confirm_model_delete.as_deref() == Some(model_id.as_str());
                 row = row.child(row_actions(
                     theme,
+                    self.lang,
                     "model",
                     &model_id,
                     armed,
@@ -146,13 +154,14 @@ impl Shell {
                 &self.model_search,
                 visible.len(),
                 data.models.len(),
+                self.lang,
             ));
         if self.model_form_open {
             page = page.child(self.model_form(theme, weak.clone()));
         }
         page.child(
             table_frame(theme)
-                .child(model_header(theme, self.writable))
+                .child(model_header(theme, self.writable, self.lang))
                 .child(rows),
         )
         .into_any_element()
