@@ -75,6 +75,15 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 「Rust Cargo 项目」出现 1 px 描边且中间栏任务 1 → 3 条，`--probe` 悬停 `changed=6745`/`mean_delta=14.70`；
 测试 71 通过、`build` 零警告
 
+**会话列去掉工作区下拉、当前会话改加粗、行间距归零 2026-12-14（ADR-090）**：按用户同一张截图
+三处改——①`tasks_page` 不再挂 `workspace_dropdown`（函数与只服务它的 `Shell::scope_label` 一起删），
+`workspace_scope` 仍只由「从工作区页点行进来」设定、侧栏进任务台仍清回全部；②`bare_row` 去掉
+`border_1` 与 `theme` 参数，选中不再描边，`session_row` 的标题改 `FontWeight::SEMIBOLD` 表示
+当前会话；③会话列 `gap_1` → `gap_0`，行间只剩行自己的 `py_1`；`workspaceScopeClear` /
+`workspaceGroupTitle` / `guiWorkspaceLabel` 三个键失去读者但保留；实拍 1280×800 浅色真实库：
+顶部只剩「会话 17」、首屏 12 → 15 条、1:1 下当前会话明显加粗且无框；测试 71 通过、`build` 与
+`clippy --all-targets` 对三个改动文件零警告
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |

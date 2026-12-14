@@ -86,11 +86,13 @@ impl Shell {
         sessions.sort_by(|left, right| right.updated_at.cmp(&left.updated_at));
 
         let scoped = self.workspace_scope.is_some();
+        // 行与行之间不留间距（ADR-090）：一行会话就是一列文字，`gap_1` 的四像素
+        // 会让 17 条会话看起来散成一堆；上下留白由行自己的 `py_1` 提供。
         let mut session_column = v_flex()
             .id("console-sessions")
             .w(px(SESSION_PANE_WIDTH))
             .h_full()
-            .gap_1()
+            .gap_0()
             .p_3()
             .border_r_1()
             .border_color(theme.border)
@@ -99,8 +101,7 @@ impl Shell {
                 theme,
                 tr(self.lang, "sessionTitle"),
                 sessions.len(),
-            ))
-            .child(self.workspace_dropdown(weak.clone()));
+            ));
 
         if sessions.is_empty() {
             let hint = if scoped {
@@ -204,11 +205,20 @@ impl Shell {
     /// 六七个会话，而扫视时先要回答的是「有哪些会话」，轮数在中间栏任务列表的
     /// 标题上就有；日期贴右端后与参考的会话历史列表同形（ADR-088）。
     /// 行本身不带框、比表格密度更紧（`bare_row`，ADR-089）：一条会话就是一列文字。
+    /// 当前会话用**加粗**而不是一圈描边（ADR-090）——描边在无框的列表里太跳，
+    /// 而字重变化正好落在扫视时盯的那个位置。
     fn session_row(&self, theme: &Theme, weak: WeakEntity<Self>, session: &Session) -> Stateful<Div> {
         let id = session.session_id.clone();
         let selected = self.selected_session.as_deref() == Some(id.as_str());
         let target = weak;
-        bare_row(theme, selected)
+        let title = div()
+            .flex_1()
+            .min_w(px(0.))
+            .text_sm()
+            .whitespace_nowrap()
+            .text_ellipsis()
+            .child(session_title(session, self.lang));
+        bare_row()
             .id(SharedString::from(format!("session-{id}")))
             .child(
                 h_flex()
@@ -218,15 +228,11 @@ impl Shell {
                     // `min_w(px(0.))` 让省略号真的出现：这一行是 `flex` 子项，默认
                     // `min-width: auto` 会按标题的整行宽度撑开（ADR-049/056）。
                     .min_w(px(0.))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w(px(0.))
-                            .text_sm()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .child(session_title(session, self.lang)),
-                    )
+                    .child(if selected {
+                        title.font_weight(FontWeight::SEMIBOLD)
+                    } else {
+                        title
+                    })
                     .child(
                         div()
                             .flex_shrink_0()
@@ -246,53 +252,9 @@ impl Shell {
             })
     }
 
-    /// The workspace filter: "查看全部" plus one entry per workspace. It lives in
-    /// the console so the folder can be picked here, not only from the overview.
-    fn workspace_dropdown(&self, weak: WeakEntity<Self>) -> AnyElement {
-        let lang = self.lang;
-        let mut options: Vec<SelectOption> = Vec::new();
-        {
-            let target = weak.clone();
-            options.push(SelectOption {
-                label: tr(lang, "workspaceScopeClear").to_string(),
-                active: self.workspace_scope.is_none(),
-                pick: Rc::new(move |_, _, cx| {
-                    let _ = target.update(cx, |this, cx| {
-                        this.workspace_scope = None;
-                        this.task_page = 1;
-                        cx.notify();
-                    });
-                }),
-            });
-        }
-        for workspace in &self.data.workspaces {
-            let target = weak.clone();
-            let id = workspace.workspace_id.clone();
-            let label = if workspace.name.is_empty() {
-                workspace.workspace_id.clone()
-            } else {
-                workspace.name.clone()
-            };
-            let active = self.workspace_scope.as_deref() == Some(id.as_str());
-            options.push(SelectOption {
-                label,
-                active,
-                pick: Rc::new(move |_, _, cx| {
-                    let id = id.clone();
-                    let _ = target.update(cx, |this, cx| {
-                        this.workspace_scope = Some(id);
-                        this.task_page = 1;
-                        cx.notify();
-                    });
-                }),
-            });
-        }
-        let label = match self.scope_label() {
-            Some(name) => trf(lang, "guiWorkspaceLabel", &[&name]),
-            None => tr(lang, "workspaceGroupTitle").to_string(),
-        };
-        dropdown_button("console-workspace-scope", label, options, Anchor::TopLeft)
-    }
+    /// 源面板顶部还有一枚工作区筛选下拉（ADR-086 照搬过）。用户要求移除（ADR-090）：
+    /// 一个工作区的会话本来就由分组标题分好了，`workspace_scope` 仍然只由「从工作区页
+    /// 点进来」设定，列里不再有第二个入口，也不会出现「下拉说 A、列表按 B 筛」。
 
     /// The turn list: a search box over the five columns the source searches, then
     /// twelve turns per page, oldest first.

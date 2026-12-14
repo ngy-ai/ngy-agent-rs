@@ -635,21 +635,6 @@ impl Shell {
         self.select_task(task_id);
     }
 
-    /// The workspace name behind the current scope, for the chip that clears it.
-    pub(crate) fn scope_label(&self) -> Option<String> {
-        let scope = self.workspace_scope.as_deref()?;
-        Some(
-            self.data
-                .workspaces
-                .iter()
-                .find(|workspace| workspace.workspace_id == scope)
-                .map(|workspace| workspace.name.clone())
-                // A workspace row can be gone from a stale read while a session
-                // still points at it; show the id rather than dropping the filter.
-                .unwrap_or_else(|| scope.to_string()),
-        )
-    }
-
     /// Opening a workspace lands on that folder's most recently active
     /// conversation, the same place `openWorkspaceConsole` lands. The source
     /// creates a session when the folder has none; a read-only port cannot, so the

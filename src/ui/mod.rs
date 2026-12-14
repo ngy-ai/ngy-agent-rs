@@ -105,25 +105,15 @@ pub(crate) fn row(theme: &Theme, selected: bool) -> Div {
         .cursor_pointer()
 }
 
-/// One clickable list row with no frame around it (ADR-089): a border on every
-/// row turns a dense list into a grid of empty cells. Only the selected row gets
-/// the frame, and an unselected one keeps a hairline in the page colour so the
-/// text does not shift by a pixel when selection moves.
+/// One clickable list row with no frame at all (ADR-089/090): a border on every
+/// row turns a dense list into a grid of empty cells, and a border on the
+/// selected one only is just as loud. Rows that need to mark the current item
+/// change the text instead (weight), which is what `row()`'s frame would say.
 ///
 /// 高度也压到 `py_1`：一行会话在 240 px 的窄栏里是等高的一列文字，不需要
-/// `p_2` 那种表格式留白。
-pub(crate) fn bare_row(theme: &Theme, selected: bool) -> Div {
-    v_flex()
-        .px_2()
-        .py_1()
-        .rounded_md()
-        .border_1()
-        .border_color(if selected {
-            theme.primary
-        } else {
-            theme.background
-        })
-        .cursor_pointer()
+/// `p_2` 那种表格式留白；`rounded_md` 留给悬停 / 按下时那层底色。
+pub(crate) fn bare_row() -> Div {
+    v_flex().px_2().py_1().rounded_md().cursor_pointer()
 }
 
 pub(crate) fn pane_title(theme: &Theme, title: &'static str, count: usize) -> impl IntoElement {
