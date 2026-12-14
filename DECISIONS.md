@@ -3658,3 +3658,55 @@ Consequences:
   `桌面操作（2）` / `计算与代码（1）`，右端不再有数字列。工具清单来自代码注册表
   （`dao_rs::TOOLS`），这轮没有读写库内容；启动时那次 `VACUUM INTO` 备份是既有行为。
 - 测试 68 → 69（全绿），`cargo build` 通过。
+
+## ADR-071 — 提供商的删除走模态层确认，不再行内两击
+
+Status: Accepted (2026-12-14)
+
+Context:
+
+- 用户提出「提供商页面，删除时，要使用模态窗口进行确认」，附截图：`test` 那一行的「移除」已经
+  点过一次，按钮变成红框「确认」，紧挨着「编辑」。
+- 源面板的删除是 `window.confirm(`${providerDeleteConfirm} (${name})`)`：一句带名字的问句，
+  在浏览器里与页面完全分开。桌面端此前照「其它页」的规矩做成行内两击——点一次把按钮变红，
+  再点一次才删。
+- 这个形状在提供商页尤其容易看错：操作列只有两枚按钮，`armed` 只改了边框色与文案，
+  一行里「编辑 / 确认」并排、字都是两个字。用户截图里正是这个状态（想点编辑，却把删除
+  点亮了）。同一张表还挂着「模型数」一列，模型数 > 0 的提供商删除会被 store 拒成 409，
+  行内两击连「我要删的是哪个」都没有说出来。
+
+Decision:
+
+1. **新增窗口级确认层 `Shell::provider_delete_modal`**（`pages/providers.rs`），与表单模态层
+   同一个挂法：`render` 在 `provider_delete_pending` 为 `Some` 时把它挂到窗口根、`.absolute()
+   .inset_0().occlude()`，遮罩用主题 `overlay`（表单层同一个 token）。宽度
+   `PROVIDER_CONFIRM_WIDTH = 480`：只有一句问话与两枚按钮，比 640 的表单窄一档，
+   一眼就知道这不是要填的表（`layout.rs`）。
+2. **状态换成 `provider_delete_pending: Option<(String, String)>`**（`provider_id` + 名字），
+   取代 `confirm_provider_delete: Option<String>`。名字在点「移除」时从 `data.providers`
+   取下来，因为确认层要复刻源那句 `providerDeleteConfirm (名字)`；刷新、打开新建/编辑表单、
+   取消、确认都把它清成 `None`。
+3. **行内按钮不再有 `armed`**：`row_actions` 的 `armed` 参数传 `false`——「移除」恒是一枚
+   普通按钮，点它只开会话层，不删任何东西（`click_delete_provider` 随之拆成
+   `open_provider_delete` / `cancel_provider_delete` / `confirm_provider_delete`）。
+4. **文案与按钮不新造键**：问句用已有的 `providerDeleteConfirm`，按钮用 `modelFormCancel`
+   （取消，提供商表单的取消也是它）与 `guiConfirmDelete`（确认，行内两击时代的那个词）。
+   六个语言包的键集不变。
+5. **失败时先收对话框**：409（「还有 N 个模型」）落到 `provider_write_error`，由页内第一行
+   红字说；遮罩若留在上面，这句话就被盖住了。
+
+Consequences:
+
+- **与其它页不一致，是故意的**：模型 / 智能体 / 记忆 / 定时任务 / MCP 仍是行内两击。
+  这一处先改成模态层是用户点名要的；若后续统一，把那几页的 `click_delete_*` 照本研究
+  拆成三件即可，`row_actions` 不用动。
+- **与源一致一处**：问句带提供商名字，与 `window.confirm` 的句子逐字相同；浏览器把
+  OK / Cancel 画成系统按钮，这里画成 `action_button`（危险档红字红框）。
+- 实拍（1280×800，浅色，`NGY_DB` 指向库的副本）：点 `test` 行的「移除」只开确认层、
+  列表仍是 `匹配 4/4`；点「取消」层收起、`test` 还在；再点「移除」→「确认」，`test` 消失、
+  `匹配 3/3`；对有 3 个模型的 `openai · http://localhost:11434/v1` 确认后层收起、
+  页内红字 `Provider still has 3 model(s); move or delete them first.`。
+- 测试仍 69（无新单测：这一层的形状由实拍钉住；`provider_view` / 分页 / 搜索的单测未受影响），
+  `cargo build`、`cargo clippy --all-targets` 对本轮改动的文件无新增警告。
+- 截图用的临时预览钩子（`NGY_PREVIEW_PROVIDER_DELETE`，首帧直接置页与待删项）已删除，
+  未进入提交。

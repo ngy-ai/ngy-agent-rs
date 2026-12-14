@@ -88,7 +88,14 @@ pub(crate) struct Shell {
     pub(crate) provider_clear_key: bool,
     pub(crate) provider_key_length: Option<i64>,
     pub(crate) provider_write_error: Option<String>,
-    pub(crate) confirm_provider_delete: Option<String>,
+    /// 待确认删除的提供商：`(provider_id, name)`。
+    ///
+    /// 删除走**模态层**而不是行内两击（ADR-070）：源面板用 `window.confirm` 问一句
+    /// 带名字的话，行内按钮变红只改了自己的边框——同一行里「编辑 / 确认」并排时，
+    /// 用户以为自己在点编辑的情况在截图里就发生过。名字存下来是为了把对话框写成
+    /// 「确认删除该 Provider？ (名字)」，与源那句一字不差；列表刷新后这个 id 可能
+    /// 已经不在了，`None` 就是「没有对话框」。
+    pub(crate) provider_delete_pending: Option<(String, String)>,
     /// 模型页。提供商是 chip 选择（一行必须挂在某个端点上），三个开关是布尔，
     /// 两个上限是文本输入。
     pub(crate) model_form_open: bool,
@@ -351,6 +358,10 @@ impl Render for Shell {
         // `absolute` 的子元素裁在自己那一块里，只有这一层是整扇窗。
         if self.provider_form_open {
             frame = frame.child(self.provider_modal(cx));
+        }
+        // 删除确认也是模态层，且挂在表单之后：两个都开时它在上层。
+        if self.provider_delete_pending.is_some() {
+            frame = frame.child(self.provider_delete_modal(cx));
         }
         frame
     }

@@ -8,6 +8,9 @@
 //! 2026-12-14 按用户要求改了三处（ADR-068）：搜索范围从五枚 chip 收成一枚下拉，
 //! 表格分页（十行一页），表单从页内一块改成窗口级模态层——表单与表格抢的是同一
 //! 条水平空间，而填表时看表格没有用。
+//!
+//! 同日删除也改成模态层确认（ADR-070）：行内「移除 → 确认」只差一圈红边框，而源
+//! 面板问的是 `window.confirm` 一句带名字的话。现在两枚按钮都在遮罩下、各说各的。
 
 use std::rc::Rc;
 
@@ -35,9 +38,9 @@ impl Shell {
                     .click(theme, move |_, _, app| {
                         let _ = refresh_target.update(app, |this, cx| {
                             this.provider_write_error = this.reload_llm().err();
-                            // 重读之后，待确认的那个 id 可能已经不在了；留着它会让下一次
-                            // 点击删掉一个用户没在看的目标。
-                            this.confirm_provider_delete = None;
+                            // 重读之后，待确认的那个 id 可能已经不在了；留着它会让对话框
+                            // 指着一条已经消失的行，确认就删空（ADR-070）。
+                            this.provider_delete_pending = None;
                             cx.notify();
                         });
                     }),
@@ -141,13 +144,13 @@ impl Shell {
             let delete_id = provider.provider_id.clone();
             let edit_target = weak.clone();
             let delete_target = weak.clone();
-            let armed = self.confirm_provider_delete.as_deref() == Some(provider_id.as_str());
+            // 删除不再在行内二次点亮：确认交给模态层（ADR-070），所以这里恒为 false。
             row = row.child(row_actions(
                 theme,
                 self.lang,
                 "provider",
                 &provider_id,
-                armed,
+                false,
                 PROVIDER_ACTIONS_WIDTH,
                 move |window, app| {
                     let _ = edit_target.update(app, |this, cx| {
@@ -158,7 +161,7 @@ impl Shell {
                 move |_, app| {
                     let provider_id = delete_id.clone();
                     let _ = delete_target.update(app, |this, cx| {
-                        this.click_delete_provider(provider_id);
+                        this.open_provider_delete(provider_id);
                         cx.notify();
                     });
                 },
@@ -227,6 +230,79 @@ impl Shell {
                     .border_color(theme.border)
                     .bg(theme.background)
                     .child(self.provider_form(theme, weak)),
+            )
+            .into_any_element()
+    }
+
+    /// 删除确认的模态层（ADR-070）。
+    ///
+    /// 源面板 `handleDelete` 用 `window.confirm(`${providerDeleteConfirm} (${name})`)`
+    /// 问一句带名字的话；窗口此前把这句话做成了行内「移除 → 确认」两击，可那一行
+    /// 里「编辑」与「确认」并排、只差一个红边框，截图里就有人把确认当成了编辑。
+    /// 现在确认独立成层：遮罩挡住整页，问题里带提供商名字，两个按钮各自说清自己
+    /// 会做什么——取消什么都不做，确认才落库。
+    ///
+    /// 文案与按钮复用源里那两句（`providerDeleteConfirm` / `modelFormCancel`），
+    /// 不新造键：六个语言包里它们已经各有译文。
+    pub(crate) fn provider_delete_modal(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let Some((_, name)) = &self.provider_delete_pending else {
+            // `render` 只在 `Some` 时挂这一层；这里留一个空元素而不是 panic，
+            // 免得将来有人在别处调用它时把整扇窗带下去。
+            return div().into_any_element();
+        };
+        let cancel_target = weak.clone();
+        let confirm_target = weak;
+        div()
+            .id("provider-delete-modal")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(theme.overlay)
+            .child(
+                v_flex()
+                    .id("provider-delete-card")
+                    .w(px(PROVIDER_CONFIRM_WIDTH))
+                    .gap_3()
+                    .p_4()
+                    .rounded_lg()
+                    .border_1()
+                    .border_color(theme.border)
+                    .bg(theme.background)
+                    .child(
+                        div()
+                            .text_sm()
+                            .child(format!("{} ({name})", tr(self.lang, "providerDeleteConfirm"))),
+                    )
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .justify_end()
+                            .child(
+                                action_button(theme, tr(self.lang, "modelFormCancel"), false)
+                                    .id("cancel-provider-delete")
+                                    .click(theme, move |_, _, app| {
+                                        let _ = cancel_target.update(app, |this, cx| {
+                                            this.cancel_provider_delete();
+                                            cx.notify();
+                                        });
+                                    }),
+                            )
+                            .child(
+                                action_button(theme, tr(self.lang, "guiConfirmDelete"), true)
+                                    .id("confirm-provider-delete")
+                                    .click(theme, move |_, _, app| {
+                                        let _ = confirm_target.update(app, |this, cx| {
+                                            this.confirm_provider_delete();
+                                            cx.notify();
+                                        });
+                                    }),
+                            ),
+                    ),
             )
             .into_any_element()
     }
@@ -310,7 +386,7 @@ impl Shell {
         self.provider_form_open = true;
         self.provider_editing = None;
         self.provider_write_error = None;
-        self.confirm_provider_delete = None;
+        self.provider_delete_pending = None;
         self.provider_protocol = "openai".to_string();
         self.provider_clear_key = false;
         self.provider_key_length = None;
@@ -346,7 +422,7 @@ impl Shell {
         self.provider_form_open = true;
         self.provider_editing = Some(provider.provider_id.clone());
         self.provider_write_error = None;
-        self.confirm_provider_delete = None;
+        self.provider_delete_pending = None;
         self.provider_protocol = provider.protocol.clone();
         self.provider_clear_key = false;
         self.provider_key_length = self.store.as_ref().and_then(|store| {
@@ -471,19 +547,40 @@ impl Shell {
         }
     }
 
-    /// Two clicks, and arming another row re-arms that row — the rule every other
-    /// page uses. A provider with models is refused by the store with a 409.
-    pub(crate) fn click_delete_provider(&mut self, provider_id: String) {
+    /// 行上的「移除」：不开删、只把确认层打开（ADR-070）。
+    ///
+    /// 名字在这里一起取：确认层要写「确认删除该 Provider？ (名字)」，而库里那行
+    /// 可能在对话框开着的时候被别的进程删掉——存下名字，问题至少指着用户点的那一行。
+    pub(crate) fn open_provider_delete(&mut self, provider_id: String) {
         self.provider_write_error = None;
-        if self.confirm_provider_delete.as_deref() != Some(provider_id.as_str()) {
-            self.confirm_provider_delete = Some(provider_id);
+        let name = self
+            .data
+            .providers
+            .iter()
+            .find(|provider| provider.provider_id == provider_id)
+            .map(|provider| provider.name.clone())
+            .unwrap_or_default();
+        self.provider_delete_pending = Some((provider_id, name));
+    }
+
+    /// 取消：什么都不写，遮罩收起。
+    pub(crate) fn cancel_provider_delete(&mut self) {
+        self.provider_delete_pending = None;
+    }
+
+    /// 确认：按 `provider_delete_pending` 里那个 id 落库。
+    ///
+    /// 挂模型的提供商由 store 拒成 409（`DAO` 的同一句文案），此时对话框先收起、
+    /// 红字留在页内——遮罩还盖着的话那句话没人看得见（ADR-070）。
+    pub(crate) fn confirm_provider_delete(&mut self) {
+        let Some((provider_id, _)) = self.provider_delete_pending.take() else {
             return;
-        }
+        };
+        self.provider_write_error = None;
         let result = self
             .store
             .as_ref()
             .map(|store| store.delete_provider(&provider_id));
-        self.confirm_provider_delete = None;
         match result {
             None => {}
             Some(Err(error)) => self.provider_write_error = Some(error.detail()),
