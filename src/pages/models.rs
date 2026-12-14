@@ -26,9 +26,9 @@ impl Shell {
                     .click(theme, move |_, _, app| {
                         let _ = refresh_target.update(app, |this, cx| {
                             this.model_write_error = this.reload_llm().err();
-                            // 重读之后，待确认的那个 id 可能已经不在了；留着它会让下一次
-                            // 点击删掉一个用户没在看的目标。
-                            this.confirm_model_delete = None;
+                            // 重读之后，待确认的那个 id 可能已经不在了；留着它会让确认层
+                            // 指着一行已经消失的模型（ADR-079）。
+                            this.model_delete_pending = None;
                             cx.notify();
                         });
                     }),
@@ -147,13 +147,13 @@ impl Shell {
             let delete_id = model.model_id.clone();
             let edit_target = weak.clone();
             let delete_target = weak.clone();
-            let armed = self.confirm_model_delete.as_deref() == Some(model_id.as_str());
+            // 移除不再在行内二次点亮：确认交给模态层（ADR-079），所以这里恒为 false。
             row = row.child(row_actions(
                 theme,
                 self.lang,
                 "model",
                 &model_id,
-                armed,
+                false,
                 MODEL_ACTIONS_WIDTH,
                 move |window, app| {
                     let _ = edit_target.update(app, |this, cx| {
@@ -164,7 +164,7 @@ impl Shell {
                 move |_, app| {
                     let model_id = delete_id.clone();
                     let _ = delete_target.update(app, |this, cx| {
-                        this.click_delete_model(model_id);
+                        this.open_model_delete(model_id);
                         cx.notify();
                     });
                 },
@@ -189,9 +189,6 @@ impl Shell {
             data.models.len(),
             weak.clone(),
         ));
-        if self.model_form_open {
-            page = page.child(self.model_form(theme, weak.clone()));
-        }
         page.child(
             table_frame(theme)
                 .child(model_header(theme, self.lang))
@@ -340,183 +337,155 @@ impl Shell {
             .into_any_element()
     }
 
-    pub(crate) fn model_form(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
-        let submit_target = weak.clone();
-        let cancel_target = weak.clone();
-        let title = match &self.model_editing {
-            None => tr(self.lang, "modelFormCreate").to_string(),
-            Some(model_id) => self
-                .data
-                .models
-                .iter()
-                .find(|model| &model.model_id == model_id)
-                .map(|model| trf(self.lang, "guiEditingName", &[&model.name]))
-                .unwrap_or_else(|| tr(self.lang, "modelFormEdit").to_string()),
-        };
-        let submit_label = if self.model_editing.is_some() {
-            tr(self.lang, "modelFormSave")
-        } else {
-            tr(self.lang, "guiCreate")
-        };
-        let caption = |text: &'static str| {
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(text)
-        };
-
-        // A model has to hang off an endpoint; when there is none the form says so
-        // instead of offering an empty chip row (`modelProviderRequired` in the source).
-        let mut provider_chips = h_flex().flex_wrap().gap_1();
-        if self.data.providers.is_empty() {
-            provider_chips = provider_chips.child(
+    /// 新建 / 编辑模型的模态层（ADR-079）。
+    ///
+    /// 形状照提供商页（ADR-068）：挂在窗口根上，页面自己的滚动容器会把 `absolute`
+    /// 的子元素裁在表格那一格里；`occlude` 让点击落不到下面那一页。
+    ///
+    /// 与那几层不同的是**遮罩可以点**：点卡片以外的地方即收起（用户指定）。所以遮罩
+    /// 是卡片的一个**兄弟节点**、画在下面，卡片自己 `occlude` 挡住命中测试——点击
+    /// 卡片时 gpui 的命中列表在卡片处就断了，遮罩那条 `on_any_mouse_down` 收不到
+    /// 事件（`hitbox.is_hovered` 为假）；点遮罩则只有它被命中。把卡片塞进遮罩里当子
+    /// 节点不行：那样卡片的点击会冒泡到遮罩的监听器，刚打开的表单会被自己关掉。
+    pub(crate) fn model_modal(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let dismiss_target = weak.clone();
+        div()
+            .id("model-modal")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .child(
                 div()
-                    .text_xs()
-                    .text_color(theme.red)
-                    .child(tr(self.lang, "guiModelNoProviders")),
-            );
-        }
-        for provider in &self.data.providers {
-            let selected =
-                self.model_provider_choice.as_deref() == Some(provider.provider_id.as_str());
-            let target = weak.clone();
-            let provider_id = provider.provider_id.clone();
-            provider_chips = provider_chips.child(
-                div()
-                    .id(SharedString::from(format!("model-provider-{provider_id}")))
-                    .px_2()
-                    .py_1()
-                    .rounded_md()
-                    .border_1()
-                    .border_color(if selected {
-                        theme.primary
-                    } else {
-                        theme.border
-                    })
-                    .text_color(if selected {
-                        theme.primary
-                    } else {
-                        theme.muted_foreground
-                    })
-                    .text_xs()
-                    .cursor_pointer()
-                    .child(format!("{} · {}", provider.name, provider.protocol))
-                    .click(theme, move |_, _, app| {
-                        let provider_id = provider_id.clone();
-                        let _ = target.update(app, |this, cx| {
-                            this.model_provider_choice = Some(provider_id);
+                    .id("model-modal-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .bg(theme.overlay)
+                    .on_any_mouse_down(move |_, _, app| {
+                        let _ = dismiss_target.update(app, |this, cx| {
+                            this.cancel_model_form();
                             cx.notify();
                         });
                     }),
-            );
-        }
-
-        let mut flag_chips = h_flex().flex_wrap().gap_1();
-        for (label, on, key) in [
-            (tr(self.lang, "modelFormToolCalls"), self.model_tools, 0usize),
-            (tr(self.lang, "modelFormImageInput"), self.model_image, 1),
-            (tr(self.lang, "modelFormThinking"), self.model_thinking, 2),
-        ] {
-            let target = weak.clone();
-            flag_chips = flag_chips.child(
+            )
+            .child(
                 div()
-                    .id(SharedString::from(format!("model-flag-{key}")))
-                    .px_2()
-                    .py_1()
-                    .rounded_md()
-                    .border_1()
-                    .border_color(if on { theme.primary } else { theme.border })
-                    .text_color(if on {
-                        theme.primary
-                    } else {
-                        theme.muted_foreground
-                    })
-                    .text_xs()
-                    .cursor_pointer()
-                    .child(label)
-                    .click(theme, move |_, _, app| {
-                        let _ = target.update(app, |this, cx| {
-                            match key {
-                                0 => this.model_tools = !this.model_tools,
-                                1 => this.model_image = !this.model_image,
-                                _ => this.model_thinking = !this.model_thinking,
-                            }
-                            cx.notify();
-                        });
-                    }),
-            );
-        }
-
-        v_flex()
-            .gap_3()
-            .p_4()
-            .rounded_lg()
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.muted)
-            .child(div().text_sm().child(title))
-            .child(
-                v_flex()
-                    .gap_1()
-                    .child(caption(tr(self.lang, "guiModelNameLongPlaceholder")))
-                    .child(Input::new(&self.llm_form_inputs.model_name).cleanable(true)),
-            )
-            .child(
-                v_flex()
-                    .gap_1()
-                    .child(caption(tr(self.lang, "overviewStatProviders")))
-                    .child(provider_chips),
-            )
-            .child(v_flex().gap_1().child(caption(tr(self.lang, "guiCapabilities"))).child(flag_chips))
-            .child(
-                h_flex()
-                    .gap_3()
-                    .items_end()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
                     .child(
-                        v_flex()
-                            .gap_1()
-                            .flex_1()
-                            .child(caption(tr(self.lang, "guiModelInputTokensPlaceholder")))
-                            .child(
-                                Input::new(&self.llm_form_inputs.model_input_tokens)
-                                    .cleanable(true),
-                            ),
-                    )
-                    .child(
-                        v_flex()
-                            .gap_1()
-                            .flex_1()
-                            .child(caption(tr(self.lang, "guiModelOutputTokensPlaceholder")))
-                            .child(
-                                Input::new(&self.llm_form_inputs.model_output_tokens)
-                                    .cleanable(true),
-                            ),
+                        div()
+                            .id("model-modal-card")
+                            .occlude()
+                            .w(px(MODEL_MODAL_WIDTH))
+                            .max_h_full()
+                            .overflow_y_scroll()
+                            .p_4()
+                            .rounded_lg()
+                            .border_1()
+                            .border_color(theme.border)
+                            .bg(theme.background)
+                            .child(self.model_form(theme, weak)),
                     ),
             )
+            .into_any_element()
+    }
+
+    /// 移除确认的模态层（ADR-079）。
+    ///
+    /// 源面板用 `window.confirm(`${modelDeleteConfirm} (${name})`)` 问一句带名字的话；
+    /// 窗口此前把它做成行内「移除 → 确认」两击，而同一行里「编辑」与「确认」并排、
+    /// 只差一圈红边框（ADR-070 截图里发生过点错）。现在确认独立成层：遮罩挡住整页、
+    /// 可以点掉，两个按钮各自说清自己会做什么——取消什么都不做，确认才落库。
+    pub(crate) fn model_delete_modal(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let Some((_, name)) = &self.model_delete_pending else {
+            // `render` 只在 `Some` 时挂这一层；这里留一个空元素而不是 panic，
+            // 免得将来有人在别处调用它时把整扇窗带下去。
+            return div().into_any_element();
+        };
+        let dismiss_target = weak.clone();
+        let cancel_target = weak.clone();
+        let confirm_target = weak;
+        div()
+            .id("model-delete-modal")
+            .absolute()
+            .inset_0()
+            .occlude()
             .child(
-                h_flex()
-                    .gap_2()
+                div()
+                    .id("model-delete-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .bg(theme.overlay)
+                    .on_any_mouse_down(move |_, _, app| {
+                        let _ = dismiss_target.update(app, |this, cx| {
+                            this.cancel_model_delete();
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
                     .child(
-                        action_button(theme, submit_label, false)
-                            .id("submit-model")
-                            .click(theme, move |_, _, app| {
-                                let _ = submit_target.update(app, |this, cx| {
-                                    this.submit_model(cx);
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .child(
-                        action_button(theme, tr(self.lang, "modelFormCancel"), false)
-                            .id("cancel-model")
-                            .click(theme, move |_, _, app| {
-                                let _ = cancel_target.update(app, |this, cx| {
-                                    this.model_form_open = false;
-                                    this.model_editing = None;
-                                    this.model_write_error = None;
-                                    cx.notify();
-                                });
-                            }),
+                        v_flex()
+                            .id("model-delete-card")
+                            .occlude()
+                            .w(px(MODEL_CONFIRM_WIDTH))
+                            .gap_3()
+                            .p_4()
+                            .rounded_lg()
+                            .border_1()
+                            .border_color(theme.border)
+                            .bg(theme.background)
+                            .child(
+                                div().text_sm().child(format!(
+                                    "{} ({name})",
+                                    tr(self.lang, "modelDeleteConfirm")
+                                )),
+                            )
+                            .child(
+                                h_flex()
+                                    .gap_2()
+                                    .justify_end()
+                                    .child(
+                                        action_button(
+                                            theme,
+                                            tr(self.lang, "modelFormCancel"),
+                                            false,
+                                        )
+                                        .id("cancel-model-delete")
+                                        .click(theme, move |_, _, app| {
+                                            let _ = cancel_target.update(app, |this, cx| {
+                                                this.cancel_model_delete();
+                                                cx.notify();
+                                            });
+                                        }),
+                                    )
+                                    .child(
+                                        action_button(
+                                            theme,
+                                            tr(self.lang, "guiConfirmDelete"),
+                                            true,
+                                        )
+                                        .id("confirm-model-delete")
+                                        .click(theme, move |_, _, app| {
+                                            let _ = confirm_target.update(app, |this, cx| {
+                                                this.confirm_model_delete();
+                                                cx.notify();
+                                            });
+                                        }),
+                                    ),
+                            ),
                     ),
             )
             .into_any_element()
@@ -526,7 +495,7 @@ impl Shell {
         self.model_form_open = true;
         self.model_editing = None;
         self.model_write_error = None;
-        self.confirm_model_delete = None;
+        self.model_delete_pending = None;
         self.model_provider_choice = self
             .data
             .providers
@@ -563,7 +532,7 @@ impl Shell {
         self.model_form_open = true;
         self.model_editing = Some(model.model_id.clone());
         self.model_write_error = None;
-        self.confirm_model_delete = None;
+        self.model_delete_pending = None;
         // A stored model whose provider is gone keeps its id here; the save then
         // reports the same 400 the route does, which is better than silently
         // re-pointing the row at whichever endpoint happens to be first.
@@ -680,17 +649,45 @@ impl Shell {
         }
     }
 
-    pub(crate) fn click_delete_model(&mut self, model_id: String) {
+    /// 取消 / 点遮罩：只收层，什么都不写。表单的三个字段留着，下次打开会重新填。
+    pub(crate) fn cancel_model_form(&mut self) {
+        self.model_form_open = false;
+        self.model_editing = None;
         self.model_write_error = None;
-        if self.confirm_model_delete.as_deref() != Some(model_id.as_str()) {
-            self.confirm_model_delete = Some(model_id);
+    }
+
+    /// 点「移除」：不写库，只把这一行挂到确认层上（ADR-079）。
+    ///
+    /// 名字跟着存，是为了问句能指着用户点的那一行——列表被别的进程改过时也一样。
+    pub(crate) fn open_model_delete(&mut self, model_id: String) {
+        self.model_write_error = None;
+        let name = self
+            .data
+            .models
+            .iter()
+            .find(|model| model.model_id == model_id)
+            .map(|model| model.name.clone())
+            .unwrap_or_default();
+        self.model_delete_pending = Some((model_id, name));
+    }
+
+    /// 取消 / 点遮罩：什么都不做，确认层收起。
+    pub(crate) fn cancel_model_delete(&mut self) {
+        self.model_delete_pending = None;
+    }
+
+    /// 确认：按 `model_delete_pending` 里那个 id 落库。
+    ///
+    /// 失败时先收层、红字留在页内——遮罩还盖着的话那句话没人看得见（ADR-070）。
+    pub(crate) fn confirm_model_delete(&mut self) {
+        let Some((model_id, _)) = self.model_delete_pending.take() else {
             return;
-        }
+        };
+        self.model_write_error = None;
         let result = self
             .store
             .as_ref()
             .map(|store| store.delete_model(&model_id));
-        self.confirm_model_delete = None;
         match result {
             None => {}
             Some(Err(error)) => self.model_write_error = Some(error.detail()),

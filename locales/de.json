@@ -1191,5 +1191,12 @@
   "providerSearchScopeProtocol": "Protokoll",
   "providerSearchScopeUrl": "URL",
   "providerSearchScopeRpm": "RPM",
-  "modelFilterAll": "Alle"
+  "modelFilterAll": "Alle",
+  "guiPermissionAddTitle": "Neue Freigabe",
+  "guiPermissionSubmit": "Freigabe hinzufügen",
+  "guiPermissionDeleteConfirm": "Diese Freigabe entfernen?",
+  "guiPermissionToolPlaceholder": "Werkzeugname, z. B. exec_command (erforderlich)",
+  "guiPermissionTargetPlaceholder": "Genaues Ziel: ein Pfad, eine Befehlszeile oder ein Codeschnipsel (erforderlich, Leerzeichen bleiben)",
+  "guiPermissionTargetRequired": "Das Ziel darf nicht leer sein.",
+  "guiPermissionHint": "Eine Freigabe merkt sich ein Werkzeug und ein genaues Ziel; das Ziel wird unverändert geschrieben, samt Leerzeichen."
 }

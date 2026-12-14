@@ -332,6 +332,27 @@ mod permission_paging {
         );
     }
 
+    /// 确认层里那句点名的文字（ADR-077）：目标可以是一段代码，问句只取第一行；
+    /// 超长截断、多行的目标加省略号，恰好 60 个字符不加。
+    #[test]
+    fn the_confirm_line_names_one_rule() {
+        assert_eq!(
+            permission_rule_label("exec_command", "ls -la"),
+            "exec_command · ls -la"
+        );
+        assert_eq!(permission_rule_label("write_file", ""), "write_file");
+        assert_eq!(
+            permission_rule_label("write_file", "line one\nline two"),
+            "write_file · line one…"
+        );
+        assert_eq!(
+            permission_rule_label("exec_command", &"x".repeat(80)),
+            format!("exec_command · {}…", "x".repeat(60))
+        );
+        let sixty = "y".repeat(60);
+        assert_eq!(permission_rule_label("t", &sixty), format!("t · {sixty}"));
+    }
+
     /// The one place the port answers differently, and the chip toggle that is the
     /// only way out of a filter.
     ///

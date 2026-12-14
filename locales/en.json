@@ -1191,5 +1191,12 @@
   "providerSearchScopeProtocol": "Protocol",
   "providerSearchScopeUrl": "URL",
   "providerSearchScopeRpm": "RPM",
-  "modelFilterAll": "All"
+  "modelFilterAll": "All",
+  "guiPermissionAddTitle": "Add approval",
+  "guiPermissionSubmit": "Add approval",
+  "guiPermissionDeleteConfirm": "Remove this approval?",
+  "guiPermissionToolPlaceholder": "Tool name, e.g. exec_command (required)",
+  "guiPermissionTargetPlaceholder": "Exact target: a path, a command line or a snippet (required, spaces kept)",
+  "guiPermissionTargetRequired": "The target cannot be empty.",
+  "guiPermissionHint": "An approval remembers one tool plus one exact target; the target is written as typed, leading and trailing spaces included."
 }

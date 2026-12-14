@@ -104,6 +104,16 @@ impl Shell {
                 this.permission_page = 1;
                 cx.notify();
             });
+        // 白名单表单的两个字段（ADR-077）。工具是单行输入框而不是注册名 chip：文件里
+        // 可以有一条指向本窗口不认识的工具（手改的、MCP 的），编辑它时把名字改写成
+        // 注册表里的某一条是静默改内容。目标是多行，它可以是一段代码。
+        let permission_tool_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiPermissionToolPlaceholder"))
+        });
+        let permission_target_input = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .placeholder(tr(prefs.lang, "guiPermissionTargetPlaceholder"))
+        });
         let deny_args = vec![DenyArgRow::new(window, cx, prefs.lang)];
         let (agent_name_input, agent_icon_input, agent_description_input, agent_prompt_input) =
             agent_inputs(window, cx, prefs.lang);
@@ -129,7 +139,11 @@ impl Shell {
             error: None,
             policy_root,
             permission_write_error: None,
-            confirm_permission_delete: None,
+            permission_form_open: false,
+            permission_editing: None,
+            permission_tool_input,
+            permission_target_input,
+            permission_delete_pending: None,
             permission_search,
             _permission_search_subscription: permission_search_subscription,
             permission_tool: None,
@@ -170,7 +184,7 @@ impl Shell {
             model_image: false,
             model_thinking: false,
             model_write_error: None,
-            confirm_model_delete: None,
+            model_delete_pending: None,
             mcp_form_open: false,
             mcp_editing: None,
             mcp_transport: "stdio".to_string(),
@@ -353,6 +367,13 @@ impl Shell {
                 this.permission_page = 1;
                 cx.notify();
             });
+        let permission_tool_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiPermissionToolPlaceholder"))
+        });
+        let permission_target_input = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .placeholder(tr(prefs.lang, "guiPermissionTargetPlaceholder"))
+        });
         let (agent_name_input, agent_icon_input, agent_description_input, agent_prompt_input) =
             agent_inputs(window, cx, prefs.lang);
         let llm_form_inputs = llm_form_inputs(window, cx, prefs.lang);
@@ -416,7 +437,11 @@ impl Shell {
             skill_scope: SkillScope::All,
             policy_root: PathBuf::new(),
             permission_write_error: None,
-            confirm_permission_delete: None,
+            permission_form_open: false,
+            permission_editing: None,
+            permission_tool_input,
+            permission_target_input,
+            permission_delete_pending: None,
             permission_search,
             _permission_search_subscription: permission_search_subscription,
             permission_tool: None,
@@ -457,7 +482,7 @@ impl Shell {
             model_image: false,
             model_thinking: false,
             model_write_error: None,
-            confirm_model_delete: None,
+            model_delete_pending: None,
             mcp_form_open: false,
             mcp_editing: None,
             mcp_transport: "stdio".to_string(),
@@ -529,3 +554,4 @@ impl Shell {
         }
     }
 }
+

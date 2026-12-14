@@ -8,6 +8,8 @@
 pub(crate) mod agent;
 pub(crate) mod deny;
 pub(crate) mod memory;
+pub(crate) mod models;
+pub(crate) mod permission;
 pub(crate) mod providers;
 pub(crate) mod schedule;
 

@@ -1191,5 +1191,12 @@
   "providerSearchScopeProtocol": "Протокол",
   "providerSearchScopeUrl": "URL",
   "providerSearchScopeRpm": "RPM",
-  "modelFilterAll": "Все"
+  "modelFilterAll": "Все",
+  "guiPermissionAddTitle": "Новое разрешение",
+  "guiPermissionSubmit": "Добавить разрешение",
+  "guiPermissionDeleteConfirm": "Удалить это разрешение?",
+  "guiPermissionToolPlaceholder": "Имя инструмента, например exec_command (обязательно)",
+  "guiPermissionTargetPlaceholder": "Точная цель: путь, командная строка или фрагмент кода (обязательно, пробелы сохраняются)",
+  "guiPermissionTargetRequired": "Цель не может быть пустой.",
+  "guiPermissionHint": "Разрешение запоминает один инструмент и одну точную цель; цель записывается как есть, вместе с пробелами."
 }

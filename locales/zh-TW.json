@@ -1191,5 +1191,12 @@
   "providerSearchScopeProtocol": "通訊協定",
   "providerSearchScopeUrl": "URL",
   "providerSearchScopeRpm": "RPM",
-  "modelFilterAll": "全部"
+  "modelFilterAll": "全部",
+  "guiPermissionAddTitle": "新增核准",
+  "guiPermissionSubmit": "新增核准",
+  "guiPermissionDeleteConfirm": "確認移除此筆核准？",
+  "guiPermissionToolPlaceholder": "工具名稱，如 exec_command（必填）",
+  "guiPermissionTargetPlaceholder": "目標原文：路徑、命令列或一段程式碼（必填，不裁剪空白）",
+  "guiPermissionTargetRequired": "目標不能為空。",
+  "guiPermissionHint": "一筆核准只記住一個工具加一個精確目標；目標按原文寫入，首尾空白也算。"
 }

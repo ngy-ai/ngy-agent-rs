@@ -193,6 +193,7 @@ impl Shell {
         match self.page {
             Page::Providers => Some(self.providers_header_actions(cx)),
             Page::Models => Some(self.models_header_actions(cx)),
+            Page::Permissions => Some(self.permissions_header_actions(cx)),
             Page::Denylist => Some(self.denylist_header_actions(cx)),
             _ => None,
         }

@@ -1,9 +1,9 @@
-//! The whitelist and blacklist pages, and the remove buttons that rewrite the
-//! two policy files.
+//! The whitelist and blacklist pages, and the buttons that rewrite the two policy
+//! files.
 //!
-//! Both files are rewritten whole, pretty-printed exactly as the source does,
-//! which is why a removal is a two-click action: there is no undo beyond the
-//! backup (ADR-034).
+//! Both files are rewritten whole, pretty-printed exactly as the source does, which
+//! is why a removal asks first: there is no undo beyond the backup (ADR-034), and
+//! since ADR-077 the question is a modal layer rather than a second click on the row.
 
 use crate::*;
 
@@ -18,6 +18,9 @@ impl Shell {
     /// rendered in that order, and the counting chips say what the section headers
     /// said. The timestamp is shown although the source table omits it: a remembered
     /// approval has no other way of looking stale.
+    ///
+    /// 写操作按路由补（ADR-077）：标题行右端「新增批准」开表单模态层，行尾
+    /// 「编辑 / 移除」分别开同一张表单（填回那一对）与确认层。
     pub(crate) fn permissions_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let data = &self.data;
@@ -112,49 +115,43 @@ impl Shell {
             content = content.child(empty_note(theme, tr(self.lang, "managerSearchNoMatch")));
         } else {
             let mut rows = v_flex();
-            for rule in &view.rows {
-                // One handler per row, armed on the pair: the pair is the identity the
-                // file keys on, so a refresh between the two clicks cannot move the
-                // confirmation to another rule.
-                let remove_tool = rule.tool.clone();
-                let remove_target = rule.target.clone();
-                let armed = self
-                    .confirm_permission_delete
-                    .as_ref()
-                    .is_some_and(|(tool, target)| tool == &rule.tool && target == &rule.target);
-                let target_weak = weak.clone();
-                let action = Some(
-                    div()
-                        .id(SharedString::from(format!(
-                            "remove-permission-{}-{}",
-                            rule.tool, rule.target
-                        )))
-                        .w(px(PERMISSION_ACTION_WIDTH))
-                        .flex_shrink_0()
-                        .px_2()
-                        .py_1()
-                        .rounded_md()
-                        .border_1()
-                        .border_color(theme.danger)
-                        .text_xs()
-                        .text_color(theme.red)
-                        .cursor_pointer()
-                        .child(if armed {
-                            tr(self.lang, "guiConfirmRemove")
-                        } else {
-                            tr(self.lang, "permissionRulesRemove")
-                        })
-                        .click(theme, move |_, _, app| {
-                            app.stop_propagation();
-                            let tool = remove_tool.clone();
-                            let target = remove_target.clone();
-                            let _ = target_weak.update(app, |this, cx| {
-                                this.click_remove_permission_rule(tool, target);
-                                cx.notify();
-                            });
-                        })
-                        .into_any_element(),
-                );
+            for (index, rule) in view.rows.iter().enumerate() {
+                // 行尾的「编辑 / 移除」与三张管理表同一个组件（ADR-077）。移除只开确认层，
+                // 编辑填回一对 `(tool, target)`——文件里没有 id，这一对就是身份。
+                let edit_tool = rule.tool.clone();
+                let edit_target = rule.target.clone();
+                let delete_tool = rule.tool.clone();
+                let delete_target = rule.target.clone();
+                let edit_weak = weak.clone();
+                let delete_weak = weak.clone();
+                // 同一页上两行可能同名同目标（手改过的文件里重复的批准），所以 id 里带上
+                // 位置：`row_actions` 只拿它拼 id，不影响任何写。
+                let row_id = format!("{index}-{}", rule.tool);
+                let action = Some(row_actions(
+                    theme,
+                    self.lang,
+                    "permission",
+                    &row_id,
+                    false,
+                    PERMISSION_ACTIONS_WIDTH,
+                    move |window, app| {
+                        let _ = edit_weak.update(app, |this, cx| {
+                            this.open_permission_editor(
+                                edit_tool.clone(),
+                                edit_target.clone(),
+                                window,
+                                cx,
+                            );
+                            cx.notify();
+                        });
+                    },
+                    move |_, app| {
+                        let _ = delete_weak.update(app, |this, cx| {
+                            this.open_permission_delete(delete_tool.clone(), delete_target.clone());
+                            cx.notify();
+                        });
+                    },
+                ));
                 rows = rows.child(permission_rule_row(theme, rule, action));
             }
             content = content.child(table_frame(theme).child(rows));
@@ -183,29 +180,128 @@ impl Shell {
             .into_any_element()
     }
 
-    /// `DELETE /api/admin/permission-rules?tool=…&target=…`, two clicks.
+    /// 标题行右端的「新增批准」。
     ///
-    /// The pair is the identity, so the armed state is the pair and not an index: a
-    /// reload between the two clicks must not make the second click delete a different
-    /// row. Removing an approval only makes the gate ask again, but the click is
-    /// destructive all the same, and the source has no undo either.
-    pub(crate) fn click_remove_permission_rule(&mut self, tool: String, target: String) {
-        self.permission_write_error = None;
-        let key = (tool.clone(), target.clone());
-        if self.confirm_permission_delete.as_ref() != Some(&key) {
-            self.confirm_permission_delete = Some(key);
-            return;
+    /// 与黑名单的「新增规则」同一处、同一个理由（ADR-066/074）：动作按钮挂标题行右端，
+    /// 表单开着时先收起来——遮罩本来就点不到，收起来是为了防叠出第二张。
+    pub(crate) fn permissions_header_actions(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let mut actions = h_flex().items_center().gap_3();
+        if !self.permission_form_open {
+            actions = actions.child(
+                action_button(theme, tr(self.lang, "guiPermissionAddTitle"), false)
+                    .id("new-permission-rule")
+                    .click(theme, move |_, window, app| {
+                        let _ = weak.update(app, |this, cx| {
+                            this.open_permission_form(window, cx);
+                            cx.notify();
+                        });
+                    }),
+            );
         }
-        self.confirm_permission_delete = None;
-        let path = policy_rs::permission::resolve_path(&self.policy_root);
-        match policy_rs::permission::remove(&path, &tool, &target) {
-            Ok(()) => {
-                if let Err(error) = self.reload_policies() {
-                    self.permission_write_error = Some(error);
-                }
-            }
-            Err(error) => self.permission_write_error = Some(error.detail()),
-        }
+        actions.into_any_element()
+    }
+
+    /// 新增 / 编辑一条批准的模态层（ADR-077）。
+    ///
+    /// 与黑名单那张同一个形状：挂在窗口根上、整窗遮罩、`occlude` 让点击落不到下面那
+    /// 一页。卡片 640 宽：两个字段，比提供商表单窄不挤，最小窗口 1009 两侧仍有余量。
+    pub(crate) fn permission_modal(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        div()
+            .id("permission-modal")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(theme.overlay)
+            .child(
+                div()
+                    .id("permission-modal-card")
+                    .w(px(PERMISSION_MODAL_WIDTH))
+                    .max_h_full()
+                    .overflow_y_scroll()
+                    .p_4()
+                    .rounded_lg()
+                    .border_1()
+                    .border_color(theme.border)
+                    .bg(theme.background)
+                    .child(self.permission_form(theme, weak)),
+            )
+            .into_any_element()
+    }
+
+    /// 移除确认的模态层（ADR-077）。
+    ///
+    /// 问句带工具与目标的第一行：`确认移除这条批准？ (exec_command · ls -la)`。理由与
+    /// 黑名单那一条相同——行尾现在并排「编辑 / 移除」，行内两击只差一圈红边框，点错的
+    /// 那次在截图里发生过（ADR-070/071/075）。
+    pub(crate) fn permission_delete_modal(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let Some((tool, target)) = &self.permission_delete_pending else {
+            // `render` 只在 `Some` 时挂这一层；留一个空元素而不是 panic。
+            return div().into_any_element();
+        };
+        let label = permission_rule_label(tool, target);
+        let cancel_target = weak.clone();
+        let confirm_target = weak;
+        div()
+            .id("permission-delete-modal")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(theme.overlay)
+            .child(
+                v_flex()
+                    .id("permission-delete-card")
+                    .w(px(PERMISSION_CONFIRM_WIDTH))
+                    .gap_3()
+                    .p_4()
+                    .rounded_lg()
+                    .border_1()
+                    .border_color(theme.border)
+                    .bg(theme.background)
+                    .child(
+                        div().text_sm().child(format!(
+                            "{} ({label})",
+                            tr(self.lang, "guiPermissionDeleteConfirm")
+                        )),
+                    )
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .justify_end()
+                            .child(
+                                action_button(theme, tr(self.lang, "modelFormCancel"), false)
+                                    .id("cancel-permission-delete")
+                                    .click(theme, move |_, _, app| {
+                                        let _ = cancel_target.update(app, |this, cx| {
+                                            this.cancel_permission_delete();
+                                            cx.notify();
+                                        });
+                                    }),
+                            )
+                            .child(
+                                action_button(theme, tr(self.lang, "guiConfirmDelete"), true)
+                                    .id("confirm-permission-delete")
+                                    .click(theme, move |_, _, app| {
+                                        let _ = confirm_target.update(app, |this, cx| {
+                                            this.confirm_permission_delete();
+                                            cx.notify();
+                                        });
+                                    }),
+                            ),
+                    ),
+            )
+            .into_any_element()
     }
 
     /// Re-read both policy files after a write.

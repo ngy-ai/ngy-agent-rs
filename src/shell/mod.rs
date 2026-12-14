@@ -22,12 +22,21 @@ pub(crate) struct Shell {
     /// source's `ROOT_DIR`. Both stores honour their own environment override, so the
     /// path is resolved again on every write instead of being remembered as a string.
     pub(crate) policy_root: PathBuf,
-    /// The last refusal on the whitelist page, and the pair whose remove button was
-    /// clicked once. Removing a remembered approval is not undoable — the agent will
-    /// ask again — so the second click is the confirmation, the same two-step the
-    /// memories page uses.
+    /// The last refusal on the whitelist page.
     pub(crate) permission_write_error: Option<String>,
-    pub(crate) confirm_permission_delete: Option<(String, String)>,
+    /// 白名单的写表单（ADR-077）：表单开着、正在编辑哪一对、两个字段、以及待确认删除的
+    /// 那一对。`permission_editing` 存的是 `(tool, target)` 而不是 id——这个文件没有
+    /// id，这一对就是身份（`policy_rs::permission::update` 按它找行）。
+    ///
+    /// 表单与删除确认都是窗口级模态层（ADR-075 的形状），`render` 按这两个标志决定
+    /// 挂不挂 `permission_modal` / `permission_delete_modal`。
+    pub(crate) permission_form_open: bool,
+    pub(crate) permission_editing: Option<(String, String)>,
+    pub(crate) permission_tool_input: Entity<InputState>,
+    /// 目标是**原文**：它可以是一段多行代码，所以它是 `TextareaState`，而按钮那段
+    /// 单行输入框会把换行吃掉。
+    pub(crate) permission_target_input: Entity<TextareaState>,
+    pub(crate) permission_delete_pending: Option<(String, String)>,
     /// The whitelist's search box, its tool filter and its page. The three belong to
     /// one another because the source resets the page whenever either of the others
     /// changes: page 2 of the old list means nothing in the new one.
@@ -108,6 +117,9 @@ pub(crate) struct Shell {
     pub(crate) provider_delete_pending: Option<(String, String)>,
     /// 模型页。提供商是 chip 选择（一行必须挂在某个端点上），三个开关是布尔，
     /// 两个上限是文本输入。
+    ///
+    /// 表单是**窗口级模态层**（ADR-079）：`render` 按这个标志决定要不要挂
+    /// `model_modal`，所以它同时是「表单开着」与「遮罩画着」两件事。
     pub(crate) model_form_open: bool,
     pub(crate) model_editing: Option<String>,
     pub(crate) model_provider_choice: Option<String>,
@@ -115,7 +127,13 @@ pub(crate) struct Shell {
     pub(crate) model_image: bool,
     pub(crate) model_thinking: bool,
     pub(crate) model_write_error: Option<String>,
-    pub(crate) confirm_model_delete: Option<String>,
+    /// 待确认删除的模型：`(model_id, name)`。
+    ///
+    /// 移除走**模态层**而不是行内两击（ADR-079），与 `provider_delete_pending` 同形：
+    /// 同一行里「编辑 / 移除」并排，两击确认只差一圈红边框（ADR-070/075/077 的同一个
+    /// 理由）。名字存下来是为了把问句写成「确认删除该模型？ (名字)」；列表刷新后这个
+    /// id 可能已经不在了，`None` 就是「没有确认层」。
+    pub(crate) model_delete_pending: Option<(String, String)>,
     /// MCP 页。transport 是三个 chip，其余是输入框。
     pub(crate) mcp_form_open: bool,
     pub(crate) mcp_editing: Option<String>,
@@ -380,6 +398,21 @@ impl Render for Shell {
         }
         if self.deny_delete_pending.is_some() {
             frame = frame.child(self.deny_delete_modal(cx));
+        }
+        // 白名单的同一对层（ADR-077）。顺序与上面一致：表单在下、确认在上，两者互斥。
+        if self.permission_form_open {
+            frame = frame.child(self.permission_modal(cx));
+        }
+        if self.permission_delete_pending.is_some() {
+            frame = frame.child(self.permission_delete_modal(cx));
+        }
+        // 模型页的同一对层（ADR-079）。顺序与上面一致：表单在下、确认在上，两者互斥。
+        // 这两层的遮罩可以点：点卡片以外的地方即收起（用户指定），卡片自己 `occlude`。
+        if self.model_form_open {
+            frame = frame.child(self.model_modal(cx));
+        }
+        if self.model_delete_pending.is_some() {
+            frame = frame.child(self.model_delete_modal(cx));
         }
         frame
     }

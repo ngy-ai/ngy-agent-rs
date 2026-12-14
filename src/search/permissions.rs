@@ -50,6 +50,27 @@ pub(crate) fn prune_permission_tool(
         .then(|| name.clone())
 }
 
+/// 确认层里点名用户点的那一行：`工具 · 目标的第一行`（ADR-077）。
+///
+/// 目标可以是一段代码，整段塞进问句会把 480 宽的卡片撑成一面墙；而截断会让人认不出
+/// 是哪一条，所以两个方向都收着写：只取第一行，超过 60 个字符加省略号，多行的目标
+/// 也加一个省略号——「这里还有下文」比「这一行就是全部」重要。
+pub(crate) fn permission_rule_label(tool: &str, target: &str) -> String {
+    const HEAD: usize = 60;
+    let first = target.lines().next().unwrap_or("");
+    if first.is_empty() {
+        return tool.to_string();
+    }
+    let mut chars = first.chars();
+    let head: String = chars.by_ref().take(HEAD).collect();
+    let cut = chars.next().is_some() || target.lines().count() > 1;
+    if cut {
+        format!("{tool} · {head}…")
+    } else {
+        format!("{tool} · {head}")
+    }
+}
+
 /// One render of the whitelist: the counts the tool filter offers, the rows that
 /// survived the needle and the tool, and the page inside those rows.
 ///

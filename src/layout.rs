@@ -58,10 +58,10 @@ pub(crate) const MEMORY_ACTIONS_WIDTH: f32 = 160.;
 pub(crate) const MEMORY_SELECT_WIDTH: f32 = 36.;
 
 /// The whitelist row: the target is elastic, the timestamp is a fixed column so a
-/// long code snippet does not push it around, and the remove button is the same width
-/// as the memories page's single-action column (the label becomes 确认移除 when armed).
+/// long code snippet does not push it around, and the action column holds the
+/// 「编辑 / 移除」pair (ADR-077), so it is as wide as every other row's.
 pub(crate) const PERMISSION_TIME_WIDTH: f32 = 190.;
-pub(crate) const PERMISSION_ACTION_WIDTH: f32 = 120.;
+pub(crate) const PERMISSION_ACTIONS_WIDTH: f32 = 160.;
 /// The whitelist's tool column. It exists because the page stopped grouping by tool:
 /// a flat table has to say on every row what the section header used to say once.
 pub(crate) const PERMISSION_TOOL_WIDTH: f32 = 160.;
@@ -109,6 +109,18 @@ pub(crate) const DENY_CONFIRM_WIDTH: f32 = 480.;
 /// 黑名单规则卡右上角的「编辑 / 移除」与三张管理表的操作列同宽（160）：
 /// 俄语 `Изменить` + `Убрать` 并排要 147。
 pub(crate) const DENY_ACTIONS_WIDTH: f32 = 160.;
+
+/// 白名单表单模态层的宽度（ADR-077）。它只有两个字段（工具、目标），640 是提供商
+/// 表单的宽度，也是「目标里的命令行能一眼读完一行」的宽度；再宽只是多留白。
+pub(crate) const PERMISSION_MODAL_WIDTH: f32 = 640.;
+/// 白名单删除确认层：与另外三处确认层同一个 480。
+pub(crate) const PERMISSION_CONFIRM_WIDTH: f32 = 480.;
+
+/// 模型表单模态层的宽度（ADR-079）。与提供商的 640 同宽：两个 token 输入框并排各占
+/// 半行，最小窗口 1009 两侧仍留得下边距；模态层不占列，与表格的 977 预算无关。
+pub(crate) const MODEL_MODAL_WIDTH: f32 = 640.;
+/// 模型移除确认层：与另外四处确认层同一个 480。
+pub(crate) const MODEL_CONFIRM_WIDTH: f32 = 480.;
 
 /// 模型表：名称 + 弹性提供商列 + 三个是/否徽标 + `in/out` 上下文列。
 ///

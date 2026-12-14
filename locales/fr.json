@@ -1191,5 +1191,12 @@
   "providerSearchScopeProtocol": "Protocole",
   "providerSearchScopeUrl": "URL",
   "providerSearchScopeRpm": "RPM",
-  "modelFilterAll": "Tous"
+  "modelFilterAll": "Tous",
+  "guiPermissionAddTitle": "Nouvelle autorisation",
+  "guiPermissionSubmit": "Ajouter l'autorisation",
+  "guiPermissionDeleteConfirm": "Supprimer cette autorisation ?",
+  "guiPermissionToolPlaceholder": "Nom de l'outil, ex. exec_command (obligatoire)",
+  "guiPermissionTargetPlaceholder": "Cible exacte : un chemin, une ligne de commande ou un extrait (obligatoire, espaces conservés)",
+  "guiPermissionTargetRequired": "La cible ne peut pas être vide.",
+  "guiPermissionHint": "Une autorisation retient un outil et une cible exacte ; la cible est écrite telle quelle, espaces compris."
 }
