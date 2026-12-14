@@ -35,7 +35,8 @@
 | same-id replace | 编辑不另开写路径：把原 id 带回同一张表单，`POST` 的语义是「同 id 替换」，代价是改过的规则会挪到文件末尾 | `policy_rs::deny::add` + `deny_editing`（ADR-075） |
 | write mode | 窗口的唯一打开方式：读写连接 + 启动时 `VACUUM INTO` 备份；没有只读态 | `prefs::open_store` → `OpenedStore`（ADR-069） |
 | backup bar | 调度页顶部那一行，只说备份到哪（绿）或为什么没备成（红） | `ui::write_bar`（ADR-069） |
-| chip | 直接摊开的可点选项（ADR-044/061 用它替代过 `<select>`；脚部两项与配置页三行已改下拉） | 无类型，`div().click(..)` |
+| chip | 直接摊开的可点选项（ADR-044/061 用它替代过 `<select>`；脚部两项、配置页三行与黑名单工具 picker 已改下拉） | 无类型，`div().click(..)` |
+| tool dropdown | 黑名单表单里选工具的那一枚：收起写当前工具名，空选项在第一行（回到「没选」） | `ui::select::dropdown_button` 的 `deny-tool-dropdown`（ADR-078） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

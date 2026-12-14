@@ -1,9 +1,13 @@
 //! The blacklist form: its two pickers, the argument rows, and the two-step
 //! checks it runs before a rule reaches the file.
 //!
-//! The pickers are chips here and `<select>` there. The source's second
-//! picker changes with the first, which is why the choices are computed rather
-//! than typed (ADR-047).
+//! The tool picker is a dropdown and the argument picker is a chip row. Both were
+//! chips until 2026-12-14: 32 registered names wrap into five rows and push the
+//! rest of the form out of the card, while a tool's arguments are two or three
+//! names that read better open. The source's second picker changes with the
+//! first, which is why the choices are computed rather than typed (ADR-047).
+
+use std::rc::Rc;
 
 use crate::*;
 
@@ -350,7 +354,8 @@ impl Shell {
     /// registry never heard of makes a rule that can never match (ADR-047): the tool,
     /// in exact-match mode, and each argument's field, from the selected tool's
     /// schema. Both write into the same `InputState` the text box would, so
-    /// `submit_deny_rule` still reads one place per value.
+    /// `submit_deny_rule` still reads one place per value. The tool is a dropdown and
+    /// the argument fields are chips, because 32 names wrap and two do not.
     pub(crate) fn deny_form(
         &self,
         theme: &Theme,
@@ -372,28 +377,42 @@ impl Shell {
 
         // The tool: every registered name, or the text box when a pattern is being
         // typed. `choices` already carries a value the registry does not know.
+        //
+        // 32 chips stacked five rows tall and pushed the rest of the form out of the
+        // card, so this one picker collapses into a dropdown (2026-12-14). The empty
+        // option stays at the head of the list: with chips it was the "选择工具" chip,
+        // and it is still the only way back to "no tool picked".
         let tool_field: AnyElement = if pick_tool {
-            let mut chips = h_flex().flex_wrap().gap_1().child(deny_name_chip(
-                theme,
-                "deny-tool",
-                "",
-                tr(self.lang, "guiPickTool"),
-                tool.is_empty(),
-                DenyPickSlot::Tool,
-                weak.clone(),
-            ));
-            for name in &choices {
-                chips = chips.child(deny_name_chip(
-                    theme,
-                    "deny-tool",
-                    name,
-                    name,
-                    tool == *name,
-                    DenyPickSlot::Tool,
-                    weak.clone(),
-                ));
-            }
-            chips.into_any_element()
+            let value = if tool.is_empty() {
+                tr(self.lang, "guiPickTool").to_string()
+            } else {
+                tool.clone()
+            };
+            let items: Vec<SelectOption> = std::iter::once(String::new())
+                .chain(choices.iter().cloned())
+                .map(|name| {
+                    let target = weak.clone();
+                    let active = tool == name;
+                    SelectOption {
+                        label: if name.is_empty() {
+                            tr(self.lang, "guiPickTool").to_string()
+                        } else {
+                            name.clone()
+                        },
+                        active,
+                        // 选中即写回同一个 `InputState`（`pick_deny_name`），与 chip 时
+                        // 是同一个入口，所以 `submit_deny_rule` 仍然只读一个地方。
+                        pick: Rc::new(move |_, window, cx| {
+                            let picked = name.clone();
+                            let _ = target.update(cx, |this, cx| {
+                                this.pick_deny_name(picked, DenyPickSlot::Tool, window, cx);
+                            });
+                        }),
+                    }
+                })
+                .collect();
+            // 向下展开：这一枚在页面中部，菜单从按钮下沿铺开。
+            dropdown_button("deny-tool-dropdown", value, items, Anchor::TopLeft)
         } else {
             div()
                 .w(px(360.))

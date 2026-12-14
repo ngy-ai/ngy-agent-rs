@@ -218,9 +218,13 @@ pub(crate) fn deny_matcher_row(
     chips.into_any_element()
 }
 
-/// One name the form offers, as a chip — the port's translation of a `<select>`'s
-/// `<option>`, the same way the whitelist page turned its tool `<select>` into
-/// counting chips (ADR-044). A closed dropdown hides 32 names; a chip row shows them.
+/// One name the blacklist form offers, as a chip — the port's translation of a
+/// `<select>`'s `<option>`.
+///
+/// Only the argument-field picker uses these now: a tool declares two or three
+/// arguments, so the row stays one line and nothing has to be opened to see them.
+/// The tool picker went back to a dropdown on 2026-12-14 — 32 names wrap into five
+/// rows, and a control that tall pushes the rest of the form out of the card.
 ///
 /// `name` is what gets written into the field, `label` what it reads as; they differ
 /// only for the empty choice, which the source spells as `<option value="">`.
