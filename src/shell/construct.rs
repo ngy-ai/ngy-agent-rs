@@ -9,6 +9,8 @@ use crate::*;
 
 impl Shell {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 语言要先读出来：下面一整排输入框的占位符都要它（ADR-064）。
+        let prefs = UiPrefs::load();
         let path = database_path();
         let (store, writable, backup_path, write_error) = match open_store(&path) {
             Ok(opened) => opened,
@@ -29,13 +31,13 @@ impl Shell {
             .new(|cx| InputState::new(window, cx).placeholder("搜索记忆：名称、类型、描述、正文"));
         let subscription = cx.subscribe(&memory_search, |_, _, _: &InputEvent, cx| cx.notify());
         let (schedule_name_input, schedule_cron_input, schedule_prompt_input, schedule_agent_input) =
-            schedule_inputs(window, cx);
+            schedule_inputs(window, cx, prefs.lang);
         // The config page starts from what the loaders answered. Copying the loaded
         // values into the fields here, once, is what lets the page show "9 steps"
         // before the operator types anything; a placeholder saying "9" would look the
         // same and save nothing.
         let (config_max_steps_input, config_agents_md_bytes_input, config_retention_days_input) =
-            config_inputs(window, cx, &data.config);
+            config_inputs(window, cx, &data.config, prefs.lang);
         let config_translation_choice = if data.config.translation.model_id.is_empty() {
             None
         } else {
@@ -44,7 +46,7 @@ impl Shell {
         let config_permission_choice = Some(data.config.permission_mode.mode.clone());
         let config_agents_md_enabled = data.config.agents_md.enabled;
         let (memory_name_input, memory_description_input, memory_body_input) =
-            memory_inputs(window, cx);
+            memory_inputs(window, cx, prefs.lang);
         let memory_chars_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .default_value(data.memory_config.max_prompt_chars.to_string())
@@ -89,20 +91,19 @@ impl Shell {
                 this.permission_page = 1;
                 cx.notify();
             });
-        let prefs = UiPrefs::load();
         let deny_args = vec![DenyArgRow::new(window, cx, prefs.lang)];
         let (agent_name_input, agent_icon_input, agent_description_input, agent_prompt_input) =
-            agent_inputs(window, cx);
-        let llm_form_inputs = llm_form_inputs(window, cx);
+            agent_inputs(window, cx, prefs.lang);
+        let llm_form_inputs = llm_form_inputs(window, cx, prefs.lang);
         let (
             provider_search,
             model_search,
             mcp_search,
             [provider_search_sub, model_search_sub, mcp_search_sub],
-        ) = manager_search_inputs(window, cx);
+        ) = manager_search_inputs(window, cx, prefs.lang);
         let (agent_search, workspace_search, [agent_search_sub, workspace_search_sub]) =
-            agent_workspace_search_inputs(window, cx);
-        let (tool_search, tool_search_sub) = tool_search_input(window, cx);
+            agent_workspace_search_inputs(window, cx, prefs.lang);
+        let (tool_search, tool_search_sub) = tool_search_input(window, cx, prefs.lang);
         let policy_root = path.parent().map(Path::to_path_buf).unwrap_or_default();
         let theme_choice = prefs.theme;
         let appearance_subscription = follow_appearance(theme_choice, window, cx);
@@ -280,18 +281,20 @@ impl Shell {
     /// The shell with no data. Still needs a window: the search box is an input
     /// state, and an input state cannot be built without one.
     pub(crate) fn empty(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 同 `new`：输入框的占位符要按当前语言写（ADR-064）。
+        let prefs = UiPrefs::load();
         let memory_search = cx
             .new(|cx| InputState::new(window, cx).placeholder("搜索记忆：名称、类型、描述、正文"));
         let subscription = cx.subscribe(&memory_search, |_, _, _: &InputEvent, cx| cx.notify());
         let (schedule_name_input, schedule_cron_input, schedule_prompt_input, schedule_agent_input) =
-            schedule_inputs(window, cx);
+            schedule_inputs(window, cx, prefs.lang);
         // The code defaults, for the reason `ConfigView::default` explains: a shell
         // without a database still has to show something true, and the empty text
         // would look like "nobody configured this" — which is a different sentence.
         let (config_max_steps_input, config_agents_md_bytes_input, config_retention_days_input) =
-            config_inputs(window, cx, &ConfigView::default());
+            config_inputs(window, cx, &ConfigView::default(), prefs.lang);
         let (memory_name_input, memory_description_input, memory_body_input) =
-            memory_inputs(window, cx);
+            memory_inputs(window, cx, prefs.lang);
         let memory_chars_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .default_value(dao_rs::DEFAULT_MAX_PROMPT_CHARS.to_string())
@@ -322,20 +325,19 @@ impl Shell {
                 cx.notify();
             });
         let (agent_name_input, agent_icon_input, agent_description_input, agent_prompt_input) =
-            agent_inputs(window, cx);
-        let llm_form_inputs = llm_form_inputs(window, cx);
+            agent_inputs(window, cx, prefs.lang);
+        let llm_form_inputs = llm_form_inputs(window, cx, prefs.lang);
         let (
             provider_search,
             model_search,
             mcp_search,
             [provider_search_sub, model_search_sub, mcp_search_sub],
-        ) = manager_search_inputs(window, cx);
+        ) = manager_search_inputs(window, cx, prefs.lang);
         let (agent_search, workspace_search, [agent_search_sub, workspace_search_sub]) =
-            agent_workspace_search_inputs(window, cx);
-        let (tool_search, tool_search_sub) = tool_search_input(window, cx);
+            agent_workspace_search_inputs(window, cx, prefs.lang);
+        let (tool_search, tool_search_sub) = tool_search_input(window, cx, prefs.lang);
         let memory_enabled = true;
         let memory_auto_extract = true;
-        let prefs = UiPrefs::load();
         let theme_choice = prefs.theme;
         let deny_args = vec![DenyArgRow::new(window, cx, prefs.lang)];
         let appearance_subscription = follow_appearance(theme_choice, window, cx);

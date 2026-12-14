@@ -139,9 +139,13 @@ mod schedule_form {
     /// says "收起新建" hides what it is actually holding.
     #[test]
     fn the_header_button_names_the_mode() {
-        assert_eq!(schedule_button_label(false, false), "新建定时任务");
-        assert_eq!(schedule_button_label(false, true), "新建定时任务");
-        assert_eq!(schedule_button_label(true, false), "收起新建");
-        assert_eq!(schedule_button_label(true, true), "收起编辑");
+        assert_eq!(schedule_button_label(false, false, Lang::ZhCn), "新建定时任务");
+        assert_eq!(schedule_button_label(false, true, Lang::ZhCn), "新建定时任务");
+        assert_eq!(schedule_button_label(true, false, Lang::ZhCn), "收起新建");
+        assert_eq!(schedule_button_label(true, true, Lang::ZhCn), "收起编辑");
+        // 同一组状态在英文里也要分开说：三种状态三种句子，不是同一句加后缀。
+        assert_eq!(schedule_button_label(false, false, Lang::En), "New schedule");
+        assert_eq!(schedule_button_label(true, false, Lang::En), "Close new");
+        assert_eq!(schedule_button_label(true, true, Lang::En), "Close editor");
     }
 }

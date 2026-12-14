@@ -317,7 +317,11 @@ impl Shell {
     /// What the header button says. Three states, because the form can be open on a new
     /// task or on a stored one and "收起" should say which.
     pub(crate) fn schedule_button_label(&self) -> &'static str {
-        schedule_button_label(self.schedule_form_open, self.schedule_editing.is_some())
+        schedule_button_label(
+            self.schedule_form_open,
+            self.schedule_editing.is_some(),
+            self.lang,
+        )
     }
 
     /// Read the form, let the ported checker decide, then write.

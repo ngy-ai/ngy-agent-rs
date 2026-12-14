@@ -26,6 +26,7 @@ use crate::*;
 pub(crate) fn schedule_inputs(
     window: &mut Window,
     cx: &mut Context<Shell>,
+    lang: Lang,
 ) -> (
     Entity<InputState>,
     Entity<InputState>,
@@ -33,12 +34,17 @@ pub(crate) fn schedule_inputs(
     Entity<InputState>,
 ) {
     let name = cx.new(|cx| {
-        InputState::new(window, cx).placeholder("名称（留空则取提示词首行，最多 40 字）")
+        InputState::new(window, cx).placeholder(tr(lang, "guiScheduleNamePlaceholder"))
     });
-    let cron = cx
-        .new(|cx| InputState::new(window, cx).placeholder("cron：分 时 日 月 周，例如 0 9 * * *"));
-    let prompt = cx.new(|cx| TextareaState::new(window, cx).placeholder("每次运行要执行的提示词"));
-    let agent = cx.new(|cx| InputState::new(window, cx).placeholder("智能体 id（留空用 build）"));
+    let cron = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(tr(lang, "guiCronPlaceholder"))
+    });
+    let prompt = cx.new(|cx| {
+        TextareaState::new(window, cx).placeholder(tr(lang, "guiSchedulePromptPlaceholder"))
+    });
+    let agent = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(tr(lang, "guiScheduleAgentPlaceholder"))
+    });
     (name, cron, prompt, agent)
 }
 
@@ -49,16 +55,21 @@ pub(crate) fn schedule_inputs(
 pub(crate) fn memory_inputs(
     window: &mut Window,
     cx: &mut Context<Shell>,
+    lang: Lang,
 ) -> (
     Entity<InputState>,
     Entity<InputState>,
     Entity<TextareaState>,
 ) {
-    let name =
-        cx.new(|cx| InputState::new(window, cx).placeholder("名称：保存同一个名称会替换旧内容"));
-    let description =
-        cx.new(|cx| InputState::new(window, cx).placeholder("一行描述（用于提示词索引，可留空）"));
-    let body = cx.new(|cx| TextareaState::new(window, cx).placeholder("正文"));
+    let name = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(tr(lang, "guiMemoryNamePlaceholder"))
+    });
+    let description = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(tr(lang, "guiMemoryDescriptionPlaceholder"))
+    });
+    let body = cx.new(|cx| {
+        TextareaState::new(window, cx).placeholder(tr(lang, "guiMemoryBodyPlaceholder"))
+    });
     (name, description, body)
 }
 
@@ -71,18 +82,25 @@ pub(crate) fn memory_inputs(
 pub(crate) fn agent_inputs(
     window: &mut Window,
     cx: &mut Context<Shell>,
+    lang: Lang,
 ) -> (
     Entity<InputState>,
     Entity<InputState>,
     Entity<InputState>,
     Entity<TextareaState>,
 ) {
-    let name = cx.new(|cx| InputState::new(window, cx).placeholder("名称（必填，120 字内）"));
-    let icon = cx.new(|cx| InputState::new(window, cx).placeholder("图标键，如 wrench（可留空）"));
-    let description = cx.new(|cx| {
-        InputState::new(window, cx).placeholder("一行说明，显示在智能体名字下面（可留空）")
+    let name = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(tr(lang, "guiAgentNamePlaceholder"))
     });
-    let prompt = cx.new(|cx| TextareaState::new(window, cx).placeholder("系统提示词"));
+    let icon = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(tr(lang, "guiAgentIconPlaceholder"))
+    });
+    let description = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(tr(lang, "guiAgentDescriptionPlaceholder"))
+    });
+    let prompt = cx.new(|cx| {
+        TextareaState::new(window, cx).placeholder(tr(lang, "agentFormPrompt"))
+    });
     (name, icon, description, prompt)
 }
 
@@ -98,32 +116,44 @@ pub(crate) const BUILTIN_SKILLS: [(&str, &str); 3] = [
     ("cite_sources", "Cite sources"),
 ];
 
-pub(crate) fn llm_form_inputs(window: &mut Window, cx: &mut Context<Shell>) -> LlmFormInputs {
+pub(crate) fn llm_form_inputs(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+    lang: Lang,
+) -> LlmFormInputs {
     LlmFormInputs {
         provider_name: cx.new(|cx| {
-            InputState::new(window, cx).placeholder("显示名，如 本地 Ollama（必填，120 字内）")
+            InputState::new(window, cx).placeholder(tr(lang, "guiProviderNamePlaceholder"))
         }),
-        provider_base_url: cx
-            .new(|cx| InputState::new(window, cx).placeholder("https://…（留空用协议默认端点）")),
+        provider_base_url: cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(lang, "guiProviderBaseUrlPlaceholder"))
+        }),
         // The key is never read back — an edit that leaves this empty keeps the
         // stored one, and the clear chip is the only way to empty it (ADR-037).
-        provider_key: cx
-            .new(|cx| InputState::new(window, cx).placeholder("API Key（留空表示不改动）")),
+        provider_key: cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(lang, "guiProviderKeyPlaceholder"))
+        }),
         provider_rpm: cx.new(|cx| {
-            InputState::new(window, cx).placeholder("每分钟请求数，0 表示不限（上限 6000）")
+            InputState::new(window, cx).placeholder(tr(lang, "guiProviderRpmPlaceholder"))
         }),
         model_name: cx.new(|cx| {
-            InputState::new(window, cx).placeholder("模型名，如 qwen3:0.6b（必填，200 字内）")
+            InputState::new(window, cx).placeholder(tr(lang, "guiModelNamePlaceholder"))
         }),
-        model_input_tokens: cx
-            .new(|cx| InputState::new(window, cx).placeholder("输入上限，0 表示未知")),
-        model_output_tokens: cx
-            .new(|cx| InputState::new(window, cx).placeholder("输出上限，0 表示未知")),
-        mcp_name: cx.new(|cx| InputState::new(window, cx).placeholder("服务名（必填，200 字内）")),
-        mcp_description: cx
-            .new(|cx| InputState::new(window, cx).placeholder("一句话说明它提供什么（可留空）")),
-        mcp_target: cx
-            .new(|cx| InputState::new(window, cx).placeholder("命令（stdio）或 URL（sse / http）")),
+        model_input_tokens: cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(lang, "guiModelInputTokensPlaceholder"))
+        }),
+        model_output_tokens: cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(lang, "guiModelOutputTokensPlaceholder"))
+        }),
+        mcp_name: cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(lang, "guiMcpNamePlaceholder"))
+        }),
+        mcp_description: cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(lang, "guiMcpDescriptionPlaceholder"))
+        }),
+        mcp_target: cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(lang, "guiMcpTargetPlaceholder"))
+        }),
     }
 }
 
@@ -136,16 +166,22 @@ pub(crate) fn llm_form_inputs(window: &mut Window, cx: &mut Context<Shell>) -> L
 pub(crate) fn manager_search_inputs(
     window: &mut Window,
     cx: &mut Context<Shell>,
+    lang: Lang,
 ) -> (
     Entity<InputState>,
     Entity<InputState>,
     Entity<InputState>,
     [Subscription; 3],
 ) {
-    let provider = cx.new(|cx| InputState::new(window, cx).placeholder("搜索名称、协议或地址"));
-    let model = cx.new(|cx| InputState::new(window, cx).placeholder("搜索名称、Provider 或协议"));
-    let mcp =
-        cx.new(|cx| InputState::new(window, cx).placeholder("搜索名称、描述、传输方式或目标"));
+    let provider = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(tr(lang, "providerSearchPlaceholder"))
+    });
+    let model = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(tr(lang, "modelSearchPlaceholder"))
+    });
+    let mcp = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(tr(lang, "mcpSearchPlaceholder"))
+    });
     let subscriptions = [
         cx.subscribe(&provider, |_, _, _: &InputEvent, cx| cx.notify()),
         cx.subscribe(&model, |_, _, _: &InputEvent, cx| cx.notify()),
@@ -163,9 +199,14 @@ pub(crate) fn manager_search_inputs(
 pub(crate) fn agent_workspace_search_inputs(
     window: &mut Window,
     cx: &mut Context<Shell>,
+    lang: Lang,
 ) -> (Entity<InputState>, Entity<InputState>, [Subscription; 2]) {
-    let agent = cx.new(|cx| InputState::new(window, cx).placeholder("搜索名称、描述、工具或技能"));
-    let workspace = cx.new(|cx| InputState::new(window, cx).placeholder("搜索名称或根路径"));
+    let agent = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(tr(lang, "agentSearchPlaceholder"))
+    });
+    let workspace = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(tr(lang, "workspaceSearchPlaceholder"))
+    });
     let subscriptions = [
         cx.subscribe(&agent, |_, _, _: &InputEvent, cx| cx.notify()),
         cx.subscribe(&workspace, |_, _, _: &InputEvent, cx| cx.notify()),
@@ -179,8 +220,11 @@ pub(crate) fn agent_workspace_search_inputs(
 pub(crate) fn tool_search_input(
     window: &mut Window,
     cx: &mut Context<Shell>,
+    lang: Lang,
 ) -> (Entity<InputState>, Subscription) {
-    let search = cx.new(|cx| InputState::new(window, cx).placeholder("搜索工具名、描述或智能体"));
+    let search = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(tr(lang, "toolSearchPlaceholder"))
+    });
     let subscription = cx.subscribe(&search, |_, _, _: &InputEvent, cx| cx.notify());
     (search, subscription)
 }
@@ -195,6 +239,7 @@ pub(crate) fn config_inputs(
     window: &mut Window,
     cx: &mut Context<Shell>,
     config: &ConfigView,
+    lang: Lang,
 ) -> (Entity<InputState>, Entity<InputState>, Entity<InputState>) {
     let steps = cx.new(|cx| {
         InputState::new(window, cx)
@@ -209,20 +254,20 @@ pub(crate) fn config_inputs(
     let days = cx.new(|cx| {
         InputState::new(window, cx)
             .default_value(config.retention.retention_days.to_string())
-            .placeholder("0 表示保留全部")
+            .placeholder(tr(lang, "guiRetentionKeepAll"))
     });
     (steps, bytes, days)
 }
 
 /// The three labels of the header button, as a function so a test can check that the
 /// wording never claims "新建" while the form is editing a row.
-pub(crate) fn schedule_button_label(open: bool, editing: bool) -> &'static str {
+pub(crate) fn schedule_button_label(open: bool, editing: bool, lang: Lang) -> &'static str {
     if !open {
-        "新建定时任务"
+        tr(lang, "scheduleNew")
     } else if editing {
-        "收起编辑"
+        tr(lang, "guiScheduleCollapseEdit")
     } else {
-        "收起新建"
+        tr(lang, "guiScheduleCollapseNew")
     }
 }
 

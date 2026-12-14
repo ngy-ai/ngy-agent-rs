@@ -373,9 +373,10 @@ pub(crate) fn web_backend_panel(
     backend: &WebBackendConfig,
     providers: &[dao_rs::ProviderSpec],
     key_line: &'static str,
-    hint: &'static str,
     lang: Lang,
 ) -> AnyElement {
+    // 只读提示由 `key_line` 生成：这一句只差前缀变量，整句换才守得住语序。
+    let hint = trf(lang, "guiBackendReadOnly", &[key_line]);
     let spec = dao_rs::provider_spec(providers, &backend.provider);
     let provider_label = spec
         .map(|spec| spec.label.to_string())

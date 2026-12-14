@@ -70,21 +70,19 @@ impl Shell {
             ToolsTab::WebSearch => web_backend_panel(
                 theme,
                 "tools-websearch-scroll",
-                "联网搜索",
+                tr(self.lang, "menuWebSearch"),
                 &self.data.network.search,
                 &dao_rs::SEARCH_PROVIDERS,
                 "WEB_SEARCH_*",
-                "页面上的设置优先于 .env 里的 WEB_SEARCH_*。只读视图：写入由 web 端的联网搜索面板完成。",
                 self.lang,
             ),
             ToolsTab::WebFetch => web_backend_panel(
                 theme,
                 "tools-webfetch-scroll",
-                "网页抓取",
+                tr(self.lang, "menuWebFetch"),
                 &self.data.network.fetch,
                 &dao_rs::FETCH_PROVIDERS,
                 "WEB_FETCH_*",
-                "页面上的设置优先于 .env 里的 WEB_FETCH_*。只读视图：写入由 web 端的网页抓取面板完成。",
                 self.lang,
             ),
         };
@@ -189,9 +187,9 @@ impl Shell {
             empty_note(
                 theme,
                 if total == 0 {
-                    "暂无工具"
+                    tr(self.lang, "toolListEmpty")
                 } else {
-                    "没有匹配结果"
+                    tr(self.lang, "managerSearchNoMatch")
                 },
             )
             .into_any_element()
@@ -220,7 +218,7 @@ impl Shell {
                         div()
                             .text_xs()
                             .text_color(theme.muted_foreground)
-                            .child("列出智能体可调用的全部工具，可查看权限门禁与参数结构。"),
+                            .child(tr(self.lang, "toolManagerHint")),
                     )
                     .child(manager_search_bar(
                         theme,
