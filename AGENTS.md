@@ -1,0 +1,135 @@
+# AGENTS.md
+
+## 范围
+
+`E:\projects\ngy-py-agent`（FastAPI Web Admin + React，46.7k 行 Python）的**纯 Rust 原生 GUI 重写**
+产物，界面基于 `gpui-kit`。原仓库只作行为参照、不参与运行；它下面的 `rust/` 是指到本仓库的
+junction，两边看到的是同一批文件（ADR-002）。
+
+产品形态、等价性标准、范围排除、GUI 验收方式都在 `DECISIONS.md`（ADR-001 起，只追加不重编号）。
+本文件只写**怎么做**。
+
+| 位置 | 是什么 |
+|---|---|
+| `src/main.rs` | 窗口壳：侧栏、14 个页面、写模式表单。只做展示映射，逻辑在 crate 里 |
+| `src/i18n.rs` + `locales/` | 六份语言包（从 `web-admin/src/locales/` 原样搬来，末尾补 18 个 `gui*` 键） |
+| `dao-rs/` | SQLite 读写：原 `dao/` 的查询，加 `routes/` 落在服务层的校验、文案与写事务 |
+| `crates/pycompat/` | Python 运行时语义：`str()`/`repr()`、float repr、`json.dumps`、key 归一 |
+| `crates/cron-rs/` | 五字段 cron 的解析、匹配与下次运行时间 |
+| `crates/skill-rs/` | 技能目录——第一条**读文件系统而不是库**的数据线 |
+| `crates/policy-rs/` | 白名单 / 黑名单两份 JSON 策略文件 |
+| `usage-rs/` | 移植单元 3 的 pyo3 扩展，不参与 GUI 构建，只作等价性证据；**不在 workspace 里** |
+| `tools/shot.py` | Windows 截图 / 点击 / 取色，ctypes 手写，不依赖 Pillow 或 `Add-Type` |
+| `MAP.md` · `DECISIONS.md` · `GLOSSARY.md` | 单元进度 · ADR · 术语与命名硬约束 |
+
+## 规则
+
+### 证据：一律由真实现跑出
+
+- **fixture 是快照，不是手写期望值**。生成器放 `<crate>/fixtures/gen_*.py`（Python 逻辑）或
+  `gen_*.mjs`（只在 JS 里存在的逻辑），从**原 Python 仓根**运行：
+  ```
+  cd E:\projects\ngy-py-agent
+  ./.venv/Scripts/python.exe rust/dao-rs/fixtures/gen_settings.py
+  node rust/dao-rs/fixtures/gen_permission_search.mjs
+  ```
+  每个生成器头部写清「为什么只能这么取证据」——它同时是留给下一个人的论证。
+- Python 侧用真 `TestClient` / 真 `_SqliteTaskStore` / 真 `_load_*` 装载器；JS 侧用 node 求值
+  真 `.jsx`（按文本切出 `useMemo` 语句、注入 `matchesKeyword` 等原函数），不重写一遍再比。
+- 生成物提交进库：`fixtures/*.json`、以及由 `fixtures/gen_catalog.py` 生成的
+  `dao-rs/src/catalog.rs`。**不要手改生成文件**——它有测试比回 fixture。
+- 边界必须有用例：坏 JSON、越界数值、坏正则、空串/纯空白、`null` 的三种语义、库满、不存在
+  的 id。源里「不可达」的分支也要记一条（ADR-031 的 clamp）。
+- 新测试要能红：故意改坏实现再跑一次（ADR-043/044/045 都这么验过）。
+- 涉及外部库/平台措辞的差异（正则编译错误、pydantic 的 422 正文）只比状态码或稳定前缀，并在
+  ADR 里写明。
+
+### 移植：对齐优先于「更合理」
+
+- 行为与源实现不一致就是差异，必须写进 ADR；不得默默修正。允许的偏离样例：桌面端没有 live
+  state 所以写后重读（ADR-031）、`page` 0 夹到 1 而源会显示空页（ADR-044）。
+- **没有执行器的功能不要画按钮**。「立即运行」做成读模型 `ManualRunPlan` 并把失败句话显示在
+  卡片上，而不是落一条永远 `started` 的任务行（ADR-041）；MCP probe、工具试调同理（ADR-037/048）。
+- Python 的输出按**字节**复刻：`json.dumps` 的分隔符与 `ensure_ascii`、`str(x or "")` 对
+  `false`/`0`/`[]` 的结果、`os.path.normcase(normpath(..))`、`dict` 的声明顺序。读不回来的顺序
+  另存一份 fixture 钉住（ADR-047 的 `tool_parameters.json`）。
+- `pycompat` 只放**通用**语义，不放任何单元专有逻辑——`gate` 会把 path dependency 的 `src/`
+  算进单元行数（ADR-006）。
+- 时间戳保持数据库原文的 `String`，不经 chrono 往返（ADR-014）。
+
+### 写操作
+
+- 默认只读。`--write` 或 `NGY_ALLOW_WRITE=1` 才可写，写前 `VACUUM INTO` 备份到 `<db>/backups/`，
+  备份失败退回只读（ADR-028）。
+- 只在**副本**上验证：复制库到临时目录、`NGY_DB` 指过去。生成器/探针前后对真实库做只读行数
+  比对，不等就退出——ADR-045 真的误写过一次真实库。
+- 端到端探针是一次性的：跑完删掉，不提交；结论写进 ADR。
+
+### 界面
+
+- 一页一个 `*_page` 函数放在 `src/main.rs`，**纯函数与读模型放 crate**（`layout_budget`、
+  过滤、写入校验都在那里测）。
+- 可点元素只走 `ClickTo::click`（手型 + 悬停 + 按下，ADR-050），不要手写 `on_click`。
+- 颜色：填色 token 不当字色（ADR-052）；字用正文色或 `red`；琥珀色档位不互换（ADR-057）。
+- 固定列宽有预算：内容宽 977 = 1280 − 侧栏 255 − 留白 24×2。加列/加操作列要更新
+  `layout_budget`，不是放宽预算（ADR-027）。
+- 文本密度高的行补 `min_w(0)`，否则 `text_ellipsis_*` 永不触发、整列被静默裁掉（ADR-049/056）。
+- 语言与文案走 `i18n::tr(lang, "键")`；缺键会退回英文再退回键名，所以键集一致的测试必须绿。
+
+### 文件大小：超过约 700 行就拆
+
+- 大文件既难阅读也难修改，工具读一次就吃掉上下文。
+- **单个源码文件不得超过约 700 行。**
+- **超过就按职责拆成子模块，不要继续往上堆**：新增代码时如果目标文件已经接近这个上限，
+  先拆再改。
+- **拆完先 commit**：拆分与功能改动不放进同一个提交（「拆完」和「实现」两件事各自可回滚）。
+- 拆分沿用现有形状：`lib.rs` 只留类型定义与 `mod` 声明，一个职责一个模块
+  （`dao-rs` 的 `agents.rs` / `catalog.rs` / `llm.rs` … 就是照这个拆的）；`main.rs` 里的页面
+  同理，一页一个模块。
+- 现状：`src/main.rs`（约 13.5k 行）与 `dao-rs/src/lib.rs`（约 3.7k 行）已经远超这条线，
+  往里加东西前先拆，别再往上堆。
+
+### 文档与提交
+
+- 文档（本文件、`MAP.md`、`DECISIONS.md`、`GLOSSARY.md`）用中文。crate 的 `//!` / `///` 与
+  Python 源同语（英文），`src/main.rs` 用中文讲「为什么」——两种都是现状，跟着文件走。
+- 一轮工作收尾要同时更新三处：`DECISIONS.md` 追一条 ADR、`MAP.md` 对应行追加
+  「日期 + ADR 号 + 一句话证据」、新术语补 `GLOSSARY.md` 一行。
+- 完成即提交，不用等提醒。提交信息是**中文一行**，说清「做了什么 + 为什么」，必要时带 ADR 号：
+  ```
+  ADR-054：外观选择存在窗口自己的文件里
+  白名单的搜索、工具筛选与分页：源里唯一会翻页的那张表
+  ```
+  不 `push`、不 `--amend`；只提交本次涉及的文件（必要时 `git commit -- <paths>`）。
+- 不提交：`target/`、`audit.jsonl`、`.workbuddy/`（走查截图的草稿）、临时探针。
+- 新 crate 要登记到根 `Cargo.toml` 的 `[workspace] members`，否则 `cargo test -p <crate>` 会拒跑
+  「有 dev-dependency 却不是成员」的包；`usage-rs` 与 `crates/pycompat` 故意留在外面。
+  新依赖先看是否已在依赖树里（同版本不会多编译一次）。
+
+## 快速校验
+
+```powershell
+cargo build                      # 根 package（GUI 二进制）
+cargo test                       # 只跑根 package：界面逻辑 + 各页 fixture 比对
+cargo test --workspace           # 加上 dao-rs / cron-rs / skill-rs / policy-rs
+cargo test -p dao-rs             # 只跑某一层；dao-rs 有若干用例要读真实库，库不在会跳过
+cargo test --manifest-path usage-rs/Cargo.toml
+python tools/shot.py "ngy agent" shots/x.png --scale 0.62
+python tools/shot.py "ngy agent" shots/x.png --probe X,Y --pixel X,Y
+```
+
+- 跑 `cargo build` / `cargo test` 前先关掉正在运行的窗口，否则目标 exe 被占用、链接失败。
+- 界面验收 = 实拍，不是读源码：`--resize` 看窄窗（最小 1009×600）、`--probe` 验悬停是真的、
+  `--pixel` 取色算对比度、`--from-shot` 啃从缩放截图读来的坐标。
+- 环境变量可把一次走查钉死：`NGY_DB`（库路径）、`NGY_UI`（外观文件）、`NGY_LANG`（语言）、
+  `NGY_ALLOW_WRITE=1`（写模式）。
+
+## 环境说明
+
+- Windows + MSVC，stable **1.100.1**；不设 `rust-toolchain.toml`，仓库里也不放
+  `.cargo/config.toml`（ADR-013）——镜像只在命令行或环境变量里用，别把镜像偏好固化进项目。
+- 原 Python 仓 `E:\projects\ngy-py-agent`，解释器 `./.venv/Scripts/python.exe`；只有生成器需要它。
+- JS 证据链用 node，fnm 管理：`fnm use v26.8.1`（部分生成器还要 esbuild 打包 `.jsx`）。
+- 应用数据：库在 `<原repo>/monitor_tasks.db`（`NGY_DB` 覆盖，**别直接写**）；窗口自己的偏好
+  （外观）在 `%APPDATA%\ngy-rust-agent\ui.json`（`NGY_UI` 覆盖，ADR-054）。
+- 窗口 1280×800，标题 `ngy agent`，最小 1009×600（977 + 两侧窄留白）。
