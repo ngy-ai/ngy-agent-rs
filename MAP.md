@@ -59,6 +59,14 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 实拍：改前 23 条被窗口下沿裁断、滚轮无效，改后列表在 composer 上方收口、1:1 读到右缘常显滑块（约 48 px，`MIN_THUMB_SIZE`），
 滚三格后首行移出视口、滑块随之下移；测试 71 通过、`build` 零警告；会话列与日志栏「能滚但看不见」的缺口留给下一轮
 
+**任务台的会话列表改成一个会话一行 2026-12-14（ADR-088）**：按用户截图 + 会话历史参考图把
+`session_row` 的两行（标题 / `{} 轮 · {}`）压成一行——`row()` 里套
+`h_flex().items_center().gap_2().w_full().min_w(0)`，标题 `flex_1().min_w(0)` + 省略号、日期
+`flex_shrink_0().text_xs().muted` 贴右端；日期仍走 `date_of`（不经 chrono，ADR-014），轮数从此
+只在中间栏任务列表标题上出现（`sessionRounds` 键仍被概览页工作区卡使用，未删）；选中态与点击
+语义（回第 1 页、清任务与日志）未动；实拍 1280×800 浅色真实库：首屏会话从 8 条到 10 条、长标题
+照样省略、日期右对齐成一列；测试 71 通过、`build` 零警告
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |

@@ -196,8 +196,13 @@ impl Shell {
             .into_any_element()
     }
 
-    /// One conversation row. Selecting it also clears the turn and the log, and
-    /// starts the task list on page one — a new session is a new question.
+    /// One conversation row: the title on the left, the day it was last touched
+    /// on the right. Selecting it also clears the turn and the log, and starts
+    /// the task list on page one — a new session is a new question.
+    ///
+    /// 源的行是两行（标题一行、「{} 轮 · {}」一行，ADR-086）。窄栏里两行只放得下
+    /// 六七个会话，而扫视时先要回答的是「有哪些会话」，轮数在中间栏任务列表的
+    /// 标题上就有；日期贴右端后与参考的会话历史列表同形（ADR-088）。
     fn session_row(&self, theme: &Theme, weak: WeakEntity<Self>, session: &Session) -> Stateful<Div> {
         let id = session.session_id.clone();
         let selected = self.selected_session.as_deref() == Some(id.as_str());
@@ -205,22 +210,29 @@ impl Shell {
         row(theme, selected)
             .id(SharedString::from(format!("session-{id}")))
             .child(
-                div()
-                    .text_sm()
-                    .whitespace_nowrap()
-                    .text_ellipsis()
-                    .pr_4()
-                    .child(session_title(session, self.lang)),
-            )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(trf(
-                        self.lang,
-                        "sessionRounds",
-                        &[&session.task_count.to_string(), &date_of(&session.updated_at)],
-                    )),
+                h_flex()
+                    .items_center()
+                    .gap_2()
+                    .w_full()
+                    // `min_w(px(0.))` 让省略号真的出现：这一行是 `flex` 子项，默认
+                    // `min-width: auto` 会按标题的整行宽度撑开（ADR-049/056）。
+                    .min_w(px(0.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .text_sm()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .child(session_title(session, self.lang)),
+                    )
+                    .child(
+                        div()
+                            .flex_shrink_0()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(date_of(&session.updated_at)),
+                    ),
             )
             .click(theme, move |_, _, app| {
                 let id = id.clone();
