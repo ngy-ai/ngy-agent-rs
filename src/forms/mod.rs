@@ -17,6 +17,8 @@ pub(crate) mod schedule;
 pub(crate) use deny::*;
 pub(crate) use schedule::*;
 
+use std::rc::Rc;
+
 use crate::*;
 
 /// The four fields the new-schedule form collects.
@@ -352,6 +354,9 @@ pub(crate) fn schedule_choice_row(
 /// saved only when its card's button is pressed, while a schedule choice is part of the
 /// draft the form submits. Sharing the widget would need a shared draft type, and the
 /// two pages would then save each other's fields.
+///
+/// 2026-12-14 之后全局配置页的三行改走 `config_dropdown`（ADR-073），这里只剩记忆页
+/// 的两枚开关（`MemoryEnabled` / `MemoryAutoExtract`）。
 pub(crate) fn config_choice_row(
     theme: &Theme,
     label: &'static str,
@@ -384,22 +389,7 @@ pub(crate) fn config_choice_row(
                 .click(theme, move |_, _, app| {
                     let picked = picked.clone();
                     let _ = target.update(app, |this, cx| {
-                        match field {
-                            ConfigChoice::Translation => this.config_translation_choice = picked,
-                            ConfigChoice::Permission => this.config_permission_choice = picked,
-                            // The chip says "读取"/"不读取"; the row stores a bool, and
-                            // "on" is this page's word for it — the same trick the
-                            // repeat row plays with "period".
-                            ConfigChoice::AgentsMdToggle => {
-                                this.config_agents_md_enabled = picked.as_deref() == Some("on")
-                            }
-                            ConfigChoice::MemoryEnabled => {
-                                this.memory_enabled = picked.as_deref() == Some("on")
-                            }
-                            ConfigChoice::MemoryAutoExtract => {
-                                this.memory_auto_extract = picked.as_deref() == Some("on")
-                            }
-                        }
+                        apply_config_choice(this, field, picked);
                         cx.notify();
                     });
                 }),
@@ -414,6 +404,80 @@ pub(crate) fn config_choice_row(
                 .child(label),
         )
         .child(chips)
+        .into_any_element()
+}
+
+/// 点一枚配置选项之后写哪个字段。
+///
+/// 下拉与 chip 行共用这一处：两个控件的形状不同，「选了写哪」必须是同一个答案，
+/// 否则换控件时容易漏掉一个分支或写错字段。
+pub(crate) fn apply_config_choice(shell: &mut Shell, field: ConfigChoice, picked: Option<String>) {
+    match field {
+        ConfigChoice::Translation => shell.config_translation_choice = picked,
+        ConfigChoice::Permission => shell.config_permission_choice = picked,
+        // 控件上写「读取 / 不读取」，行里存的是 bool，`"on"` 是这一页对它的拼法
+        // （与重复规则行用 `"period"` 是同一招）。
+        ConfigChoice::AgentsMdToggle => {
+            shell.config_agents_md_enabled = picked.as_deref() == Some("on")
+        }
+        ConfigChoice::MemoryEnabled => shell.memory_enabled = picked.as_deref() == Some("on"),
+        ConfigChoice::MemoryAutoExtract => {
+            shell.memory_auto_extract = picked.as_deref() == Some("on")
+        }
+    }
+}
+
+/// 一枚配置下拉：上面一行说明，下面一枚按钮写着**当前选项**。
+///
+/// 2026-12-14 按要求把全局配置里翻译模型、读取 AGENTS.md、全局模式三行 chip 收成
+/// 下拉：模型一多，chip 会把卡片撑成两三行，而这三处都只在按下「保存」时才写库，
+/// 收起后「现在是哪一档」一眼看得见就够了。选项集与写哪个字段仍由 `ConfigChoice`
+/// 说，与 `config_choice_row` 走同一条写路径（`apply_config_choice`）。
+pub(crate) fn config_dropdown(
+    theme: &Theme,
+    id: &'static str,
+    label: &str,
+    field: ConfigChoice,
+    current: Option<&str>,
+    options: &[(Option<String>, String)],
+    weak: WeakEntity<Shell>,
+) -> AnyElement {
+    // 收起时写当前选项的文字；当前值不在选项里（库里的模型被删了）就写回原值——
+    // 空白按钮会让人以为「没选」，而保存确实会写库里那个 id。
+    let value = options
+        .iter()
+        .find(|(value, _)| value.as_deref() == current)
+        .map(|(_, text)| text.clone())
+        .or_else(|| current.map(str::to_string))
+        .unwrap_or_default();
+    let items: Vec<SelectOption> = options
+        .iter()
+        .map(|(value, text)| {
+            let target = weak.clone();
+            let picked = value.clone();
+            SelectOption {
+                label: text.clone(),
+                active: value.as_deref() == current,
+                pick: Rc::new(move |_, _, cx| {
+                    let picked = picked.clone();
+                    let _ = target.update(cx, |this, cx| {
+                        apply_config_choice(this, field, picked);
+                        cx.notify();
+                    });
+                }),
+            }
+        })
+        .collect();
+    v_flex()
+        .gap_1()
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(label.to_string()),
+        )
+        // 向下展开：这几张卡片在页面中部，菜单跟着按钮从上沿展开。
+        .child(dropdown_button(id, value, items, Anchor::TopLeft))
         .into_any_element()
 }
 

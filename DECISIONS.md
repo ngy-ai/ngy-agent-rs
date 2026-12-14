@@ -3758,3 +3758,44 @@ Consequences:
   过滤不持久化（重启回「全部」）。
 - 页内 chips 装配代码删除（`chip` 闭包、拼上的 `model-filter-*` id），
   表单里的 Provider / 能力 chip 不动——那是填写时的一次性选择，不是常驻过滤条。
+
+## ADR-073 — 全局配置的三行 chip 改成下拉
+
+Status: Accepted (2026-12-14)
+
+Context:
+
+- 用户拿「全局配置」页截图圈出三处存值控件——翻译模型（不翻译 + 每个模型一枚）、
+  读取 AGENTS.md（读取 / 不读取）、全局模式（每次确认 / 自动批准 / 全部拒绝）——
+  要求「改成下拉列表」。
+- 这三行是 `forms::config_choice_row`（与调度表单的 chip 同一个形状）。chip 的理由是
+  「当前档不点开也看得见」，问题在规模：翻译模型的枚数等于模型表行数，每加一个模型
+  就长一枚，1280 下已把「保存」挤到卡片右端；德语 / 俄语的标签更长。
+- 同形的账模型页与提供商页各付过一次（ADR-068 / ADR-072），组件是现成的
+  `ui::select::dropdown_button`，展开方向 `Anchor::TopLeft`（这几张卡片在页面中部）。
+
+Decision:
+
+1. **新增 `forms::config_dropdown`**：上面一行说明（与输入框的 caption 同式），下面一枚
+   `dropdown_button`；收起时写**当前选项的文字**（`agnes-3.0-flash`、`读取`、`自动批准`），
+   不再写「标签 · 值」——标签已经在上方那行。
+2. **当前值不在选项里时写回原 id**（库里的模型行被删了）：空白按钮会被读成「没选」，
+   而按「保存」确实会写那个 id，写出来反而骗人。
+3. **写哪个字段仍只由 `ConfigChoice` 说**：把原来 chip 闭包里的 match 提成
+   `forms::apply_config_choice`，下拉与 chip 共用一条写路径；记忆页的两枚 chip
+   （`MemoryEnabled` / `MemoryAutoExtract`）不动——它们不在这次的截图里。
+4. **没有新 i18n 键**：选项文字沿用 `translationModelOff`、`guiReadOn` / `guiReadOff`、
+   `permissionModeAsk` / `permissionModeAuto` / `permissionModeDenyAll`。
+
+Consequences:
+
+- 卡片变矮：翻译模型那一行从「六枚 chip」变成一枚按钮，`保存` 不再被挤到右端；
+  三处都仍是「选完再按保存」，选一下不写库（`config_choice_row` 的语义没变）。
+- `config_choice_row` 保留（记忆页还在用），只是全局配置页不再调它；两个控件的
+  文档各写清「为什么这一页用它」。
+- 测试 69 通过、`cargo build` 零警告；`cargo clippy --all-targets` 对本次改动的两个文件
+  无新增警告（既有的 21 条不变，最近的一条仍是 `schedule_form_patch` 的 8 个参数）。
+- 实拍（1280×800 浅色，真实库，**未保存任何写入**）：三枚收起时分别写
+  `agnes-3.0-flash` / `读取` / `自动批准`；点开翻译模型列出 6 项、当前项带勾；
+  选「不翻译」→ 按钮随即换字、卡片上方的值不变；再选回原值。德语下三枚仍各一行、
+  无溢出（`Lesen`、`Automatisch genehmigen`）。截图草稿已删、不提交。

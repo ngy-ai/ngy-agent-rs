@@ -155,8 +155,9 @@ impl Shell {
                         },
                     )
                 }));
-                row = row.child(config_choice_row(
+                row = row.child(config_dropdown(
                     theme,
+                    "config-translation",
                     tr(self.lang, "translationModelLabel"),
                     ConfigChoice::Translation,
                     self.config_translation_choice.as_deref(),
@@ -175,8 +176,9 @@ impl Shell {
                     Some("off")
                 };
                 row = row
-                    .child(config_choice_row(
+                    .child(config_dropdown(
                         theme,
+                        "config-agents-md",
                         tr(self.lang, "guiReadAgentsMd"),
                         ConfigChoice::AgentsMdToggle,
                         current,
@@ -198,8 +200,9 @@ impl Shell {
                     (Some("auto_approve".to_string()), tr(self.lang, "permissionModeAuto").to_string()),
                     (Some("deny_all".to_string()), tr(self.lang, "permissionModeDenyAll").to_string()),
                 ];
-                row = row.child(config_choice_row(
+                row = row.child(config_dropdown(
                     theme,
+                    "config-permission",
                     tr(self.lang, "guiGlobalMode"),
                     ConfigChoice::Permission,
                     self.config_permission_choice.as_deref(),
