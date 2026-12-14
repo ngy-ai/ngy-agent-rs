@@ -1,3 +1,7 @@
+# Its own workspace: the GUI crate must not pull pyo3 into its dependency tree,
+# and cargo test -p from the root refuses a package that is not a member.
+[workspace]
+
 [package]
 name = "usage-rs"
 version = "0.1.0"
