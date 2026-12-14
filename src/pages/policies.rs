@@ -233,6 +233,30 @@ impl Shell {
         Ok(())
     }
 
+    /// 标题行右端的「新增规则」。
+    ///
+    /// 形状照提供商页与模型页（ADR-066）：标题与说明由壳层画，动作按钮挂标题行右端；
+    /// 留在页面内容里会掉到标题下方、并且从左边排起。表单已经摊在页面上时不再给按钮
+    /// ——再点一次只会把正在填的草稿清空（ADR-074）。
+    pub(crate) fn denylist_header_actions(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let mut actions = h_flex().items_center().gap_3();
+        if !self.deny_form_open {
+            actions = actions.child(
+                action_button(theme, tr(self.lang, "denyListAddTitle"), false)
+                    .id("new-deny-rule")
+                    .click(theme, move |_, window, app| {
+                        let _ = weak.update(app, |this, cx| {
+                            this.open_deny_form(window, cx);
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+        actions.into_any_element()
+    }
+
     /// The blacklist: tool calls that never run and never ask. The source page
     /// leads with the entries that failed to parse, and so does this one — those
     /// are the rules the user thinks are enforced but which the tasks ignore.
@@ -242,6 +266,8 @@ impl Shell {
     /// from a `select` of registered names, and an argument's field is typed instead
     /// of chosen from that tool's schema. Both are free text on the route anyway, and
     /// a dropdown of one entry ("no tool selected") teaches nothing.
+    ///
+    /// 开表单的按钮不在这一页里，而在标题行（`denylist_header_actions`）。
     pub(crate) fn denylist_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let data = &self.data;
@@ -304,26 +330,11 @@ impl Shell {
             );
         }
 
-        // The toolbar opens the form; the error line sits beside it because a refusal
-        // can come from a delete, which has no form to hold a message.
-        let mut toolbar = h_flex().items_center().gap_3();
-        if !self.deny_form_open {
-            let target = weak.clone();
-            toolbar = toolbar.child(
-                action_button(theme, tr(self.lang, "denyListAddTitle"), false)
-                    .id("new-deny-rule")
-                    .click(theme, move |_, window, app| {
-                        let _ = target.update(app, |this, cx| {
-                            this.open_deny_form(window, cx);
-                            cx.notify();
-                        });
-                    }),
-            );
-        }
+        // 开表单的按钮在标题行；这里只剩拒绝的那句话——它可能来自删除，删除没有
+        // 表单可挂消息。
         if let Some(error) = &self.deny_write_error {
-            toolbar = toolbar.child(div().text_xs().text_color(theme.red).child(error.clone()));
+            content = content.child(div().text_xs().text_color(theme.red).child(error.clone()));
         }
-        content = content.child(toolbar);
 
         if self.deny_form_open {
             content = content.child(self.deny_form(theme, weak.clone(), cx));
