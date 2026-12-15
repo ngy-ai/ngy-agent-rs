@@ -46,6 +46,9 @@
 | tool outcome | 工具结果的两半：喂给模型的 `model_text`，以及需要另发事件的 `event_category` / `event_title` / `details` | `agent_rs::tools::ToolOutcome`（ADR-100） |
 | tool test | 工具页详情里的一次性试调：表单输入 → `build_tool_arguments` → （非 `none` 权限先确认）→ 后台调用 `/api/tools/{name}/test` 的 Rust 等价运行器 → `ok/result/details/error/truncated/duration_ms`；只对已移植的 8 个核心工具有控件 | `agent_rs::tool_test::run_tool_test` + `src/tool_test.rs` + `Shell::tool_test`（ADR-101） |
 | gated tool test confirmation | 工具测试遇到非 `none` 权限时的窗口根确认层：说明测试会跳过确认框，取消不执行、确定才启动后台运行 | `Shell::tool_test_confirm_modal` + `tool_test.confirm`（ADR-101） |
+| skill root | 技能扫描的根文件夹列表：每行等宽路径 + `默认` 徽标或 `设为默认` + `移除`；添加 / 移除 / 设为默认各自即时保存并重扫（首个根自动为默认，最后一个不可移除，空输入静默忽略） | `skill_rs::SkillRoot` / `data.skill_roots` + `added_skill_root` / `removed_skill_root` / `default_skill_root`（ADR-105） |
+| add-skill dialog | 标题行右端「添加技能」打开的模态层：`选择添加方式` 三张卡——使用 Agent 创建（需求写入 composer 并切任务台）、本地上传（原生选择文件夹或 ZIP）、GitHub URL 导入（后台抓取），成功重扫并关层 | `Shell::skill_add_modal` + `SkillAddStep` + `src/pages/skills_add.rs`（ADR-105） |
+| skill install | 把一组 `SkillFile`（相对 POSIX 路径 + 字节）写进默认根文件夹：名字 / 路径 / 大小 / 不覆盖校验，写失败清理半成品；对应 `files.py` 的 `POST /api/skills/install` | `skill_rs::install_skill_files` / `install_into_roots` + `SourceError`（ADR-105） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 
