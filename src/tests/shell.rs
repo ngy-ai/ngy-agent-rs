@@ -135,6 +135,35 @@ mod ui_state {
         assert_eq!(read_ui_prefs(&path), prefs);
         std::fs::remove_dir_all(&dir).unwrap();
     }
+
+    /// 默认库路径不能残留 `..`：从原仓的 `rust/` junction 构建时，`rust\..\ngy-py-agent`
+    /// 会被 Win32 按字面归一化成 `ngy-py-agent\ngy-py-agent`，SQLite 报打不开库。
+    #[test]
+    fn the_default_database_path_is_resolved_not_lexical() {
+        let base = std::env::temp_dir().join(format!("ngy-db-path-{}", std::process::id()));
+        let manifest = base.join("projects").join("ngy-rust-agent");
+        std::fs::create_dir_all(&manifest).unwrap();
+        let expected = base
+            .join("projects")
+            .join("ngy-py-agent")
+            .join("monitor_tasks.db");
+        std::fs::create_dir_all(expected.parent().unwrap()).unwrap();
+        std::fs::write(&expected, "").unwrap();
+        let resolved = default_database_path(&manifest);
+        assert!(
+            !resolved
+                .components()
+                .any(|part| part == std::path::Component::ParentDir),
+            "默认库路径不该带 ..：{}",
+            resolved.display()
+        );
+        assert!(!resolved.to_string_lossy().starts_with(r"\\?\"));
+        assert_eq!(
+            dunce::canonicalize(&resolved).unwrap(),
+            dunce::canonicalize(&expected).unwrap()
+        );
+        std::fs::remove_dir_all(&base).unwrap();
+    }
 }
 
 #[cfg(test)]

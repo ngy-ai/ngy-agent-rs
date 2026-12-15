@@ -42,6 +42,10 @@ raw-window-handle = "0.6"
 # dialog (`IFileOpenDialog`). Same version and features gpui already enables, so it
 # adds no second build of the crate.
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common"] }
+# 从原仓的 `rust/` junction 构建时，`CARGO_MANIFEST_DIR` 会带 junction 前缀，
+# 拼出来的默认库路径带 `..` 会被 Win32 按字面归一化成不存在的目录。用
+# `dunce::canonicalize` 解析 junction 并去掉 `\\?\` 前缀（已在依赖树里）。
+dunce = "1"
 
 [dev-dependencies]
 # `serde_json` moved up to `[dependencies]`: the window writes its own theme choice

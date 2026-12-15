@@ -135,12 +135,24 @@ pub(crate) fn ui_prefs_from_state(text: &str) -> UiPrefs {
 
 /// The database the Python server writes. `NGY_DB` overrides it for a checkout
 /// that keeps its data somewhere else.
+///
+/// 从原仓的 `rust/` junction 构建时，`CARGO_MANIFEST_DIR` 保留 junction 路径
+/// （`...\ngy-py-agent\rust`）；直接拼 `..` 得到 `...\rust\..\ngy-py-agent`，
+/// Win32 按字面归一化成 `...\ngy-py-agent\ngy-py-agent` 而打不开库。先解析
+/// junction 再取父目录，默认路径里也就不再残留 `..`。
 pub(crate) fn database_path() -> PathBuf {
     if let Ok(path) = std::env::var("NGY_DB") {
         return PathBuf::from(path);
     }
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
+    default_database_path(Path::new(env!("CARGO_MANIFEST_DIR")))
+}
+
+/// `manifest` 所在仓库的上一级里，原 Python 仓的数据库文件。
+pub(crate) fn default_database_path(manifest: &Path) -> PathBuf {
+    let manifest = dunce::canonicalize(manifest).unwrap_or_else(|_| manifest.to_path_buf());
+    manifest
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
         .join("ngy-py-agent")
         .join("monitor_tasks.db")
 }
