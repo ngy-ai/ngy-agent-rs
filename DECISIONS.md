@@ -5475,3 +5475,75 @@ Consequences:
 - 验证：`cargo test -p code-rs` 7 通过（3 fixture 回放 + 4 路径 / 命令），`cargo test -p terminal-rs`
   10 通过，根包 `cargo test` 101 通过（含 `tests/code.rs` 的语法映射、懒树行、搜索分组、git 分组 /
   状态色、脏页签、绝对路径、祖先目录）；`cargo clippy --workspace --all-targets` 对新增与改动文件零警告。
+
+## ADR-112 — 任务台会话列工作区的右键菜单（ContextMenu / 重命名 / 查看根路径 / 复制根路径 / 删除）
+
+Status: Accepted (2026-12-15)
+
+Context:
+
+- 源 `components/SessionTabs.jsx` 在会话列的工作区分组头 `onContextMenu` 打开 `wsMenu`：五项按序为
+  `workspaceOpenCodeMode` / `sessionRename` / `workspaceViewRoot` / `wsCopyLabel`（`COPY_FEEDBACK_MS`
+  = 1600：复制成功换 `workspaceCopyRootDone`、失败换 `workspaceCopyRootFailed`，菜单不收起，超时回
+  `workspaceCopyRoot`）/ `workspaceDelete`（danger）。无工作区的「任务」组头没有这层菜单。
+- 各项行为：`beginWorkspaceRename` 用 `window.prompt(translate("workspaceRenamePrompt"), current?.name
+  || "")`，trim 后为空直接 return，不发请求；成功后只改 `{ name }` 并重读工作区。`viewWorkspaceRoot`
+  找不到工作区就不开层，找到就快照 `name` / `root_path`；展示层标题 `workspaceListRoot`、副句是
+  工作区名、只读输入框聚焦全选、按钮 `dialogClose`。`copyWorkspaceRoot` 复制 `workspace?.root_path ||
+  ""`。删除：`WorkspaceManager.jsx::handleDelete` 的 `window.confirm` 问 `workspaceDeleteConfirm (name)`，
+  而任务台经 `App.jsx::deleteWorkspaceHandler` 只问 `workspaceDeleteConfirm`；确认成功后若
+  `workspaceScopeId` 指向被删工作区就清掉。
+- 本端已有分组头（点击折叠、+ 添加会话、代码图标进入编程模式）与 `ContextMenuExt`，缺的是把五项
+  菜单及后半段两处窗口级层接上。
+
+Decision:
+
+1. **`src/pages/tasks/workspace_menu.rs`**：纯规则与菜单装配——
+   - `WorkspaceMenuEntry::ALL` 固定五项顺序、`locale_key()` 与 `is_danger()`；`fill_workspace_menu`
+     把五项装进 gpui-component `PopupMenu`（`WORKSPACE_MENU_WIDTH = 220`，删除项 `.danger()`），点击经
+     `WeakEntity<Shell>` 分发。
+   - `workspace_rename_value` 按 JS `trim()` 规则（含 U+FEFF，Rust `str::trim` 不算）去空白，空返回
+     `None`；`workspace_rename_initial` 对应 `current?.name || ""`；`workspace_root_snapshot` 与
+     `workspace_root_path` 对应 `findWorkspace` 的快照与复制文本；`workspace_copy_notice` 给回执句；
+     `workspace_delete_question(lang, Option<&str>)` 区分带名字与不带名字的两句问话。
+   - `WORKSPACE_COPY_FEEDBACK_MS = 1600`。
+2. **状态与挂载**：`types.rs::WorkspaceMenuState`（重命名层 `rename_workspace` / `rename_input` /
+   `rename_subscription` / `rename_error`，根路径层 `root_view` / `root_input`，回执 `notice` 与
+   `notice_generation`）挂在 `Shell::workspace_menu`；`sessions.rs::session_group_header` 返回
+   `AnyElement`，工作区分组头加 `.context_menu(...)`，无工作区组不加，原有左键折叠不动。
+3. **五项动作**：
+   - 编程模式：复用 `open_code_mode`。
+   - 重命名：打开窗口根模态层（`WORKSPACE_RENAME_WIDTH = 420`），输入框预填当前名、聚焦、回车或
+     「保存」提交；trim 后为空收层不写；成功只发 `WorkspacePatch { name: Some(name), root_path: None }`
+     后 `reload_workspaces`，写失败保留层并在层内红字（沿用本端表单约定，源 `window.prompt` 无内嵌
+     错误位、改落全局错误）；成功后的重读失败仍走页面红条。
+   - 查看根路径：窗口根模态层（`WORKSPACE_ROOT_VIEW_WIDTH = 560`），标题 `workspaceListRoot`、副句
+     工作区名、`Input::readonly(true)` + 聚焦后 `select_all` 的等宽只读框，`dialogClose` 或遮罩收起。
+   - 复制根路径：`cx.write_to_clipboard(root_path or "")`；gpui 的剪贴板写无失败返回，源 `failed`
+     档在桌面端不可达（键保留）。回执改在会话列标题下显示 `workspaceCopyRootDone` 1600ms，按
+     `notice_generation` 丢弃过期超时；再次复制会续期。
+   - 删除：沿用 `workspace_delete_modal`，把 `workspace_delete_pending` 的名字改成
+     `Option<String>`——菜单传 `None` 问不带名字的那句，工作区页仍传 `Some(name)`；确认成功后新增清
+     `workspace_scope`（与源清 `workspaceScopeId` 一致）。
+4. **夹具与测试**：`dao-rs/fixtures/gen_workspace_menu.mjs` 从 `SessionTabs.jsx` / `App.jsx` /
+   `WorkspaceManager.jsx` 切出真函数、JSX 与 `confirm` 参数并注入 mock 求值，写出 `workspace_menu.json`
+   （菜单顺序 / 键 / danger、`wsCopyLabel` 三档、重命名 trim 用例、根路径快照、复制 done/failed 与
+   1600ms 重置、两处删除问句）；`src/tests/workspace_menu.rs` 对照夹具 7 项测试，并覆盖六语键齐全。
+5. **顺手拆文件**：先把 `TaskPaneState` / `SessionSort` / `EventTab` / `TaskTab` / `TaskResultView`
+   从 `shell/mod.rs` 搬到 `shell/task_pane.rs`（独立提交），`shell/mod.rs` 回到 682 行、`construct.rs`
+   684 行以内。
+
+Consequences:
+
+- 与源差异：右键菜单用 gpui-component `ContextMenu`，点击后自动收起，因此复制结果不在菜单项上换
+  「已复制」（源菜单保持打开），改在会话列标题下亮 1600ms；`failed` 档在桌面端不可达；重命名写失败
+  保留模态层、层内红字；桌面端菜单最小宽 220、两层宽度按桌面改 420 / 560。
+- 删除确认现在区分来源：工作区页仍有 `(name)`，任务台右键菜单问原句；确认删除时同步清掉
+  `workspace_scope`，不再留下指向已删工作区的 scope。
+- 验证：`node rust/dao-rs/fixtures/gen_workspace_menu.mjs` 生成夹具；根包 `cargo test` 108 通过（含
+  `tests/workspace_menu.rs` 7 项，改坏 `WORKSPACE_COPY_FEEDBACK_MS` 会红 2 项）；`cargo clippy
+  --workspace --all-targets` 对新增 / 改动文件零警告（`construct.rs` 两处为既有警告）。
+- 实拍（临时副本库 `NGY_DB`、`NGY_UI`，`NGY_PAGE=tasks`，原库未写）：五项菜单顺序与红色删除项、
+  重命名输入并保存（库内 `name` 已更新、标题截断反映新名）、根路径只读层显示并全选、复制根路径后
+  会话列下「已复制」1600ms 后消失、删除确认无工作区名且取消无副作用、无工作区「任务」组不弹菜单、
+  「编程模式」进入代码页；临时探针与截图均已删除。

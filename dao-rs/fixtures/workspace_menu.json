@@ -1,0 +1,361 @@
+{
+ "_source": "SessionTabs.jsx (wsMenu JSX + beginWorkspaceRename/viewWorkspaceRoot/copyWorkspaceRoot/wsCopyLabel/COPY_FEEDBACK_MS), App.jsx::deleteWorkspaceHandler and WorkspaceManager.jsx::handleDelete evaluated over edge cases",
+ "menu": [
+  {
+   "key": "workspaceOpenCodeMode",
+   "danger": false
+  },
+  {
+   "key": "sessionRename",
+   "danger": false
+  },
+  {
+   "key": "workspaceViewRoot",
+   "danger": false
+  },
+  {
+   "key": null,
+   "dynamic": "wsCopyLabel",
+   "danger": false
+  },
+  {
+   "key": "workspaceDelete",
+   "danger": true
+  }
+ ],
+ "copy_labels": {
+  "idle": "workspaceCopyRoot",
+  "done": "workspaceCopyRootDone",
+  "failed": "workspaceCopyRootFailed"
+ },
+ "copy_feedback_ms": 1600,
+ "rename_cases": [
+  {
+   "workspace_id": "w1",
+   "workspaces": [
+    {
+     "workspace_id": "w1",
+     "name": "Demo",
+     "root_path": "E:/demo"
+    }
+   ],
+   "prompt_return": "  Renamed  ",
+   "prompt": {
+    "message": "[workspaceRenamePrompt]",
+    "initial": "Demo"
+   },
+   "renamed": [
+    [
+     "w1",
+     "Renamed"
+    ]
+   ]
+  },
+  {
+   "workspace_id": "w1",
+   "workspaces": [
+    {
+     "workspace_id": "w1",
+     "name": "Demo",
+     "root_path": "E:/demo"
+    }
+   ],
+   "prompt_return": "   ",
+   "prompt": {
+    "message": "[workspaceRenamePrompt]",
+    "initial": "Demo"
+   },
+   "renamed": []
+  },
+  {
+   "workspace_id": "w1",
+   "workspaces": [
+    {
+     "workspace_id": "w1",
+     "name": "Demo",
+     "root_path": "E:/demo"
+    }
+   ],
+   "prompt_return": "",
+   "prompt": {
+    "message": "[workspaceRenamePrompt]",
+    "initial": "Demo"
+   },
+   "renamed": []
+  },
+  {
+   "workspace_id": "w1",
+   "workspaces": [
+    {
+     "workspace_id": "w1",
+     "name": "Demo",
+     "root_path": "E:/demo"
+    }
+   ],
+   "prompt_return": null,
+   "prompt": {
+    "message": "[workspaceRenamePrompt]",
+    "initial": "Demo"
+   },
+   "renamed": []
+  },
+  {
+   "workspace_id": "w1",
+   "workspaces": [
+    {
+     "workspace_id": "w1",
+     "name": "Demo",
+     "root_path": "E:/demo"
+    }
+   ],
+   "prompt_return": "\t\n﻿ Name  ",
+   "prompt": {
+    "message": "[workspaceRenamePrompt]",
+    "initial": "Demo"
+   },
+   "renamed": [
+    [
+     "w1",
+     "Name"
+    ]
+   ]
+  },
+  {
+   "workspace_id": "w1",
+   "workspaces": [
+    {
+     "workspace_id": "w1",
+     "name": "Demo",
+     "root_path": "E:/demo"
+    }
+   ],
+   "prompt_return": " A  B ",
+   "prompt": {
+    "message": "[workspaceRenamePrompt]",
+    "initial": "Demo"
+   },
+   "renamed": [
+    [
+     "w1",
+     "A  B"
+    ]
+   ]
+  },
+  {
+   "workspace_id": "missing",
+   "workspaces": [
+    {
+     "workspace_id": "w1",
+     "name": "Demo",
+     "root_path": "E:/demo"
+    }
+   ],
+   "prompt_return": "Fresh",
+   "prompt": {
+    "message": "[workspaceRenamePrompt]",
+    "initial": ""
+   },
+   "renamed": [
+    [
+     "missing",
+     "Fresh"
+    ]
+   ]
+  },
+  {
+   "workspace_id": "w1",
+   "workspaces": [],
+   "prompt_return": "NoWorkspace",
+   "prompt": {
+    "message": "[workspaceRenamePrompt]",
+    "initial": ""
+   },
+   "renamed": [
+    [
+     "w1",
+     "NoWorkspace"
+    ]
+   ]
+  }
+ ],
+ "root_view_cases": [
+  {
+   "workspace_id": "w1",
+   "workspaces": [
+    {
+     "workspace_id": "w1",
+     "name": "Demo",
+     "root_path": "E:/demo"
+    }
+   ],
+   "dialog": {
+    "name": "Demo",
+    "rootPath": "E:/demo"
+   },
+   "dialog_count": 1
+  },
+  {
+   "workspace_id": "w2",
+   "workspaces": [
+    {
+     "workspace_id": "w2",
+     "name": "",
+     "root_path": ""
+    }
+   ],
+   "dialog": {
+    "name": "",
+    "rootPath": ""
+   },
+   "dialog_count": 1
+  },
+  {
+   "workspace_id": "w3",
+   "workspaces": [
+    {
+     "workspace_id": "w3",
+     "name": "NoRoot",
+     "root_path": null
+    }
+   ],
+   "dialog": {
+    "name": "NoRoot",
+    "rootPath": ""
+   },
+   "dialog_count": 1
+  },
+  {
+   "workspace_id": "missing",
+   "workspaces": [
+    {
+     "workspace_id": "w1",
+     "name": "Demo",
+     "root_path": "E:/demo"
+    }
+   ],
+   "dialog": null,
+   "dialog_count": 0
+  }
+ ],
+ "copy_cases": [
+  {
+   "workspace_id": "w1",
+   "workspaces": [
+    {
+     "workspace_id": "w1",
+     "name": "Demo",
+     "root_path": "E:/demo"
+    }
+   ],
+   "copied": true,
+   "copies": [
+    "E:/demo"
+   ],
+   "states_after_copy": [
+    "done"
+   ],
+   "states_after_timeout": [
+    "done",
+    "idle"
+   ],
+   "timeout_ms": 1600,
+   "timer_scheduled": 1
+  },
+  {
+   "workspace_id": "w1",
+   "workspaces": [
+    {
+     "workspace_id": "w1",
+     "name": "Demo",
+     "root_path": "E:/demo"
+    }
+   ],
+   "copied": false,
+   "copies": [
+    "E:/demo"
+   ],
+   "states_after_copy": [
+    "failed"
+   ],
+   "states_after_timeout": [
+    "failed",
+    "idle"
+   ],
+   "timeout_ms": 1600,
+   "timer_scheduled": 1
+  },
+  {
+   "workspace_id": "missing",
+   "workspaces": [
+    {
+     "workspace_id": "w1",
+     "name": "Demo",
+     "root_path": "E:/demo"
+    }
+   ],
+   "copied": true,
+   "copies": [
+    ""
+   ],
+   "states_after_copy": [
+    "done"
+   ],
+   "states_after_timeout": [
+    "done",
+    "idle"
+   ],
+   "timeout_ms": 1600,
+   "timer_scheduled": 1
+  },
+  {
+   "workspace_id": "w1",
+   "workspaces": [
+    {
+     "workspace_id": "w1",
+     "name": "Blank",
+     "root_path": ""
+    }
+   ],
+   "copied": true,
+   "copies": [
+    ""
+   ],
+   "states_after_copy": [
+    "done"
+   ],
+   "states_after_timeout": [
+    "done",
+    "idle"
+   ],
+   "timeout_ms": 1600,
+   "timer_scheduled": 1
+  },
+  {
+   "workspace_id": "w1",
+   "workspaces": [
+    {
+     "workspace_id": "w1",
+     "name": "NoRoot",
+     "root_path": null
+    }
+   ],
+   "copied": true,
+   "copies": [
+    ""
+   ],
+   "states_after_copy": [
+    "done"
+   ],
+   "states_after_timeout": [
+    "done",
+    "idle"
+   ],
+   "timeout_ms": 1600,
+   "timer_scheduled": 1
+  }
+ ],
+ "delete_confirm": {
+  "session_tabs": "CONFIRM",
+  "workspace_manager": "CONFIRM (Demo)"
+ }
+}

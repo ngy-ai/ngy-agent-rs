@@ -15,17 +15,12 @@ pub(crate) enum SessionSort {
 /// Which of the detail panel's three views is showing. 深度思考 is only
 /// offered when the event carries one — opening onto an empty panel is what
 /// the source avoids (`buildReasoningView` returning `None` hides the tab).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum EventTab {
     Reasoning,
+    #[default]
     Friendly,
     Raw,
-}
-
-impl Default for EventTab {
-    fn default() -> Self {
-        Self::Friendly
-    }
 }
 
 /// 任务台右侧面板的两个页签（`TaskDetailPage`）：任务详情与任务日志。

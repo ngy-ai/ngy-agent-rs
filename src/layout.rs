@@ -199,6 +199,13 @@ pub(crate) const WORKSPACE_ACTIONS_WIDTH: f32 = 160.;
 pub(crate) const WORKSPACE_MODAL_WIDTH: f32 = 640.;
 /// 工作区移除确认层：与另外五处确认层同一个 480。
 pub(crate) const WORKSPACE_CONFIRM_WIDTH: f32 = 480.;
+/// 会话列工作区的右键菜单最小宽度（ADR-112）：与任务行菜单同 220，俄语那几项
+/// 最长的词也放得下。
+pub(crate) const WORKSPACE_MENU_WIDTH: f32 = 220.;
+/// 工作区重命名输入层（ADR-112）：与编程模式的单输入层同 420。
+pub(crate) const WORKSPACE_RENAME_WIDTH: f32 = 420.;
+/// 查看根路径层（ADR-112）：路径要整行读，560 让长路径少折一行。
+pub(crate) const WORKSPACE_ROOT_VIEW_WIDTH: f32 = 560.;
 
 /// 定时任务表单模态层的宽度：与另外几处表单模态层同一个 640。
 pub(crate) const SCHEDULE_MODAL_WIDTH: f32 = 640.;

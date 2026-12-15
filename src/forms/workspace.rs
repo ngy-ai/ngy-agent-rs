@@ -179,7 +179,7 @@ impl Shell {
             .find(|workspace| workspace.workspace_id == workspace_id)
             .map(|workspace| workspace.name.clone())
             .unwrap_or_default();
-        self.workspace_delete_pending = Some((workspace_id, name));
+        self.workspace_delete_pending = Some((workspace_id, Some(name)));
     }
 
     /// 取消 / 点遮罩：确认层收起，什么都不做。
@@ -206,6 +206,11 @@ impl Shell {
                 if self.workspace_editing.as_deref() == Some(workspace_id.as_str()) {
                     self.workspace_form_open = false;
                     self.workspace_editing = None;
+                }
+                // The scope cannot survive the workspace it names (`deleteWorkspaceHandler`
+                // clears `workspaceScopeId` the same way, ADR-112).
+                if self.workspace_scope.as_deref() == Some(workspace_id.as_str()) {
+                    self.workspace_scope = None;
                 }
                 if let Err(error) = self.reload_workspaces() {
                     self.workspace_write_error = Some(error);

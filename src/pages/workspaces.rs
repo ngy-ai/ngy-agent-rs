@@ -202,11 +202,12 @@ impl Shell {
             .into_any_element()
     }
 
-    /// 移除确认的模态层（ADR-083）。
+    /// 移除确认的模态层（ADR-083 / ADR-112）。
     ///
-    /// 源用 `window.confirm(`${workspaceDeleteConfirm} (${name})`)` 问一句带名字的话。
-    /// 删除会解绑这个目录下的会话，所以问句和两个按钮都得说清：取消什么都不做，
-    /// 确认才落库。
+    /// 工作区页的问句照 `WorkspaceManager.jsx` 带名字：`workspaceDeleteConfirm (name)`；
+    /// 任务台右键菜单传进来的是 `None`，问句照 `App.jsx::deleteWorkspaceHandler`
+    /// 不带名字。删除会解绑这个目录下的会话，所以问句和两个按钮都得说清：取消什么
+    /// 都不做，确认才落库。
     pub(crate) fn workspace_delete_modal(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
@@ -214,6 +215,7 @@ impl Shell {
             // `render` 只在 `Some` 时挂这一层；这里留一个空元素而不是 panic。
             return div().into_any_element();
         };
+        let question = workspace_delete_question(self.lang, name.as_deref());
         let dismiss_target = weak.clone();
         let cancel_target = weak.clone();
         let confirm_target = weak;
@@ -253,10 +255,7 @@ impl Shell {
                             .border_1()
                             .border_color(theme.border)
                             .bg(theme.background)
-                            .child(div().text_sm().child(format!(
-                                "{} ({name})",
-                                tr(self.lang, "workspaceDeleteConfirm")
-                            )))
+                            .child(div().text_sm().child(question))
                             .child(
                                 h_flex()
                                     .gap_2()

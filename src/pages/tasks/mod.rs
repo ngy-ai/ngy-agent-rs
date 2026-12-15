@@ -26,6 +26,7 @@ mod result;
 pub(crate) mod runtime;
 mod sessions;
 mod task_list;
+pub(crate) mod workspace_menu;
 
 use crate::*;
 
@@ -106,6 +107,18 @@ impl Shell {
             .border_color(theme.border)
             .overflow_y_scroll()
             .child(self.session_pane_title(cx, theme));
+
+        // 复制根路径的回执（ADR-112）：源把菜单项文案换成「已复制」1600ms，
+        // 桌面菜单点击即收，改在会话列标题下写同一句，时长照旧。
+        if let Some(notice) = &self.workspace_menu.notice {
+            session_column = session_column.child(
+                div()
+                    .pb_1()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(notice.clone()),
+            );
+        }
 
         if sessions.is_empty() {
             let hint = if scoped {

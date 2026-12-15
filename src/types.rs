@@ -578,3 +578,27 @@ pub(crate) struct ActiveTaskRun {
     pub(crate) task_id: String,
     pub(crate) cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
+
+/// 任务台会话列里工作区右键菜单的窗口级状态（ADR-112）。
+///
+/// 源 `SessionTabs.jsx` 的 `wsMenu` 既是弹层也是「点哪一项」的载荷；桌面端弹层
+/// 由 gpui-component 的 `ContextMenu` 挂在分组头的元素状态上，开合与位置不经过
+/// 这里。这里只放菜单项点下去以后还要跨帧存在的东西：重命名的输入层、查看根路径
+/// 的展示层，以及复制根路径后在会话列顶上亮 1600ms 的回执。
+#[derive(Default)]
+pub(crate) struct WorkspaceMenuState {
+    /// 正在重命名的工作区 id；`Some` 时 `workspace_rename_modal` 挂到窗口根上。
+    pub(crate) rename_workspace: Option<String>,
+    pub(crate) rename_input: Option<Entity<InputState>>,
+    pub(crate) rename_subscription: Option<Subscription>,
+    pub(crate) rename_error: Option<String>,
+    /// 「查看根路径」层：点开时快照 `(工作区名, 根路径)`（源 `rootPathDialog` 同形）；
+    /// `None` 就是没有这一层。
+    pub(crate) root_view: Option<(String, String)>,
+    pub(crate) root_input: Option<Entity<InputState>>,
+    /// 复制根路径的回执（源把菜单项文案换成「已复制」1600ms，桌面菜单点完即收，
+    /// 改在会话列标题下写同一句）。
+    pub(crate) notice: Option<String>,
+    /// 回执代号：1600ms 后只有仍是这一轮的回执才被清掉（源 `clearTimeout` 同义）。
+    pub(crate) notice_generation: u64,
+}

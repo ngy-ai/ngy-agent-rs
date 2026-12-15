@@ -32,5 +32,6 @@ pub(crate) use code::model::{
     git_change_tone,
 };
 pub(crate) use code::{CodeMode, CodePrompt, CodeTab, CodeTerminalSession};
+pub(crate) use tasks::workspace_menu::{fill_workspace_menu, workspace_delete_question};
 pub(crate) use overview::*;
 pub(crate) use skills::*;

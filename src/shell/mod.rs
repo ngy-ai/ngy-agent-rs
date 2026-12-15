@@ -113,11 +113,12 @@ pub(crate) struct Shell {
     pub(crate) workspace_write_error: Option<String>,
     /// 待确认删除的工作区：`(workspace_id, name)`。
     ///
-    /// 移除走**模态层**而不是行内两击（ADR-070/075/077/079 的同一个理由）：源面板用
-    /// `window.confirm(`${workspaceDeleteConfirm} (${name})`)` 问一句带名字的话；名字
-    /// 存下来是为了让问句指着用户点的那一行，列表刷新后 id 可能已经不在了，
-    /// `None` 就是「没有确认层」。
-    pub(crate) workspace_delete_pending: Option<(String, String)>,
+    /// 移除走**模态层**而不是行内两击（ADR-070/075/077/079 的同一个理由）。源有两
+    /// 处问句：工作区页 `WorkspaceManager.jsx` 问带名字的
+    /// `workspaceDeleteConfirm (name)`，任务台右键菜单经 `App.jsx::deleteWorkspaceHandler`
+    /// 问不带名字的那一句（ADR-112）。`Some(name)` 是前者，`None` 是后者；外层 `None`
+    /// 仍是「没有确认层」。
+    pub(crate) workspace_delete_pending: Option<(String, Option<String>)>,
     /// 提供商页：一张表单两种模式（新建 / 编辑同一行），`provider_editing` 决定走哪个
     /// 方法。`provider_protocol` 是 chip 行的当前值，`provider_key_length` 只在编辑时
     /// 有值——密钥本身不读出来，表单只报「已配置（N 字符）」。
@@ -244,6 +245,9 @@ pub(crate) struct Shell {
     /// shows only that folder's conversations (`openWorkspaceConsole` in
     /// `App.jsx` does the same with `workspaceScopeId`).
     pub(crate) workspace_scope: Option<String>,
+    /// 会话列工作区组的右键菜单留下的状态（ADR-112）：重命名 / 查看根路径两层
+    /// 模态层与复制回执；菜单本身是 `ContextMenu` 的元素状态。
+    pub(crate) workspace_menu: WorkspaceMenuState,
     /// The task list's search box, and the page it reads. The two belong together:
     /// a keystroke is a new question, so it starts at page one — the same reset the
     /// source does in its `changeSearch` effect.

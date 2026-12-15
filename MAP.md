@@ -139,6 +139,8 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **编程模式 2026-12-15（ADR-111）**：任务台工作区分组头加代码图标按钮，打开整窗 `CodeModePage` 复刻页——资源管理器（懒加载树 + 新建 / 重命名 / 删除模态层 / 复制路径 / 定位）、编辑器（gpui-component `EditorState` 语法、脏页签、Ctrl+S/W）、工作区搜索（后台分组）、版本控制（`git status` 树 / 列表）、真实 ConPTY 终端（VT 屏幕 + 键盘映射）；新增 `crates/code-rs`（真路由夹具 `code_api.json`）与 `crates/terminal-rs`（10 项行为测试含真 shell）；未移植媒体预览 / AI 面板 / 工作区切换等；`prefs.rs` 默认库路径改 `dunce::canonicalize` 适配 `rust/` junction；`cargo test -p code-rs` 7、`-p terminal-rs` 10、根包 101 通过，新增/改动文件 clippy 零警告。
 
+**工作区右键菜单 2026-12-15（ADR-112）**：任务台会话列的工作区分组头挂 `ContextMenuExt` 五项菜单（编程模式 / 重命名 / 查看根路径 / 复制根路径 / 删除工作空间，删红字），与源 `SessionTabs.jsx::wsMenu` 同序同键；重命名与查看根路径走窗口根模态层（`WorkspaceMenuState`，重命名输入回车提交、只发 `{name}`，根路径只读等宽框聚焦全选），复制根路径写剪贴板后在会话列标题下亮「已复制」1600ms（`WORKSPACE_COPY_FEEDBACK_MS`；源菜单点击后不自动收，故换项上文案），删除确认按 `App.jsx::deleteWorkspaceHandler` 问不带名字的 `workspaceDeleteConfirm` 并清 `workspace_scope`（工作区页仍带 `(name)`）；`shell/mod.rs` 的窗口状态类型先拆到 `shell/task_pane.rs`；夹具 `workspace_menu.json`（`gen_workspace_menu.mjs` 真 JSX / JS 求值），根包 `cargo test` 108 通过（含 `tests/workspace_menu.rs` 7 项），新增 / 改动文件 clippy 零警告，临时副本库实拍全流程通过。
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |
