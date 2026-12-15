@@ -28,6 +28,7 @@ mod llm;
 mod mcp;
 mod memories;
 mod schedules;
+mod session_write;
 mod settings;
 mod skills;
 mod task_detail;
@@ -46,6 +47,7 @@ pub use agents::{
 pub use board::BoardTaskView;
 pub use catalog::{TOOLS, ToolParam, ToolSpec, tool_count};
 pub use console::{ContextUsage, ForkResult};
+pub use session_write::{MAX_SESSION_NAME_CHARS, SessionWriteError};
 pub use events::{EventMeta, event_payload};
 pub use task_detail::{TaskUsage, elapsed_ms, elapsed_since_now};
 pub use llm::{

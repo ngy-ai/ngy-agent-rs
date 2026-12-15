@@ -1,0 +1,508 @@
+{
+  "fields": [
+    "session_id",
+    "name",
+    "workspace_id",
+    "created_at",
+    "updated_at",
+    "task_count",
+    "query_preview",
+    "result_preview"
+  ],
+  "cases": [
+    {
+      "op": "rename",
+      "label": "plain name",
+      "payload": {
+        "name": "Renamed"
+      },
+      "target": "seed",
+      "single": false,
+      "expected": {
+        "status": 200,
+        "value": {
+          "session_id": "s-seed",
+          "name": "Renamed",
+          "workspace_id": null,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>",
+          "task_count": 1,
+          "query_preview": "",
+          "result_preview": ""
+        },
+        "stored": {
+          "session_id": "s-seed",
+          "name": "Renamed",
+          "workspace_id": null,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true,
+        "before_counts": {
+          "sessions": 3,
+          "tasks_of_session": 1,
+          "other_tasks": 1,
+          "events_of_session": 1,
+          "todos_of_session": 1
+        },
+        "after_counts": {
+          "sessions": 3,
+          "tasks_of_session": 1,
+          "other_tasks": 1,
+          "events_of_session": 1,
+          "todos_of_session": 1
+        }
+      }
+    },
+    {
+      "op": "rename",
+      "label": "name is stripped",
+      "payload": {
+        "name": "  Renamed  "
+      },
+      "target": "seed",
+      "single": false,
+      "expected": {
+        "status": 200,
+        "value": {
+          "session_id": "s-seed",
+          "name": "Renamed",
+          "workspace_id": null,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>",
+          "task_count": 1,
+          "query_preview": "",
+          "result_preview": ""
+        },
+        "stored": {
+          "session_id": "s-seed",
+          "name": "Renamed",
+          "workspace_id": null,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true,
+        "before_counts": {
+          "sessions": 3,
+          "tasks_of_session": 1,
+          "other_tasks": 1,
+          "events_of_session": 1,
+          "todos_of_session": 1
+        },
+        "after_counts": {
+          "sessions": 3,
+          "tasks_of_session": 1,
+          "other_tasks": 1,
+          "events_of_session": 1,
+          "todos_of_session": 1
+        }
+      }
+    },
+    {
+      "op": "rename",
+      "label": "whitespace name stores empty",
+      "payload": {
+        "name": "  "
+      },
+      "target": "seed",
+      "single": false,
+      "expected": {
+        "status": 200,
+        "value": {
+          "session_id": "s-seed",
+          "name": "",
+          "workspace_id": null,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>",
+          "task_count": 1,
+          "query_preview": "",
+          "result_preview": ""
+        },
+        "stored": {
+          "session_id": "s-seed",
+          "name": "",
+          "workspace_id": null,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true,
+        "before_counts": {
+          "sessions": 3,
+          "tasks_of_session": 1,
+          "other_tasks": 1,
+          "events_of_session": 1,
+          "todos_of_session": 1
+        },
+        "after_counts": {
+          "sessions": 3,
+          "tasks_of_session": 1,
+          "other_tasks": 1,
+          "events_of_session": 1,
+          "todos_of_session": 1
+        }
+      }
+    },
+    {
+      "op": "rename",
+      "label": "empty name",
+      "payload": {
+        "name": ""
+      },
+      "target": "seed",
+      "single": false,
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": {
+          "session_id": "s-seed",
+          "name": "Seed session",
+          "workspace_id": null,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": false,
+        "before_counts": {
+          "sessions": 3,
+          "tasks_of_session": 1,
+          "other_tasks": 1,
+          "events_of_session": 1,
+          "todos_of_session": 1
+        },
+        "after_counts": {
+          "sessions": 3,
+          "tasks_of_session": 1,
+          "other_tasks": 1,
+          "events_of_session": 1,
+          "todos_of_session": 1
+        }
+      }
+    },
+    {
+      "op": "rename",
+      "label": "missing name",
+      "payload": {},
+      "target": "seed",
+      "single": false,
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": {
+          "session_id": "s-seed",
+          "name": "Seed session",
+          "workspace_id": null,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": false,
+        "before_counts": {
+          "sessions": 3,
+          "tasks_of_session": 1,
+          "other_tasks": 1,
+          "events_of_session": 1,
+          "todos_of_session": 1
+        },
+        "after_counts": {
+          "sessions": 3,
+          "tasks_of_session": 1,
+          "other_tasks": 1,
+          "events_of_session": 1,
+          "todos_of_session": 1
+        }
+      }
+    },
+    {
+      "op": "rename",
+      "label": "name at the 120 ceiling",
+      "payload": {
+        "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "target": "seed",
+      "single": false,
+      "expected": {
+        "status": 200,
+        "value": {
+          "session_id": "s-seed",
+          "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "workspace_id": null,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>",
+          "task_count": 1,
+          "query_preview": "",
+          "result_preview": ""
+        },
+        "stored": {
+          "session_id": "s-seed",
+          "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "workspace_id": null,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": true,
+        "before_counts": {
+          "sessions": 3,
+          "tasks_of_session": 1,
+          "other_tasks": 1,
+          "events_of_session": 1,
+          "todos_of_session": 1
+        },
+        "after_counts": {
+          "sessions": 3,
+          "tasks_of_session": 1,
+          "other_tasks": 1,
+          "events_of_session": 1,
+          "todos_of_session": 1
+        }
+      }
+    },
+    {
+      "op": "rename",
+      "label": "name one past the ceiling",
+      "payload": {
+        "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "target": "seed",
+      "single": false,
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": {
+          "session_id": "s-seed",
+          "name": "Seed session",
+          "workspace_id": null,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": false,
+        "before_counts": {
+          "sessions": 3,
+          "tasks_of_session": 1,
+          "other_tasks": 1,
+          "events_of_session": 1,
+          "todos_of_session": 1
+        },
+        "after_counts": {
+          "sessions": 3,
+          "tasks_of_session": 1,
+          "other_tasks": 1,
+          "events_of_session": 1,
+          "todos_of_session": 1
+        }
+      }
+    },
+    {
+      "op": "rename",
+      "label": "unknown id",
+      "payload": {
+        "name": "x"
+      },
+      "target": "missing",
+      "single": false,
+      "expected": {
+        "status": 404,
+        "detail": "Session not found.",
+        "stored": null,
+        "before_counts": {
+          "sessions": 3,
+          "tasks_of_session": 0,
+          "other_tasks": 2,
+          "events_of_session": 0,
+          "todos_of_session": 0
+        },
+        "after_counts": {
+          "sessions": 3,
+          "tasks_of_session": 0,
+          "other_tasks": 2,
+          "events_of_session": 0,
+          "todos_of_session": 0
+        }
+      }
+    },
+    {
+      "op": "rename",
+      "label": "unknown id with over-long name",
+      "payload": {
+        "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "target": "missing",
+      "single": false,
+      "expected": {
+        "status": 422,
+        "fields": [
+          "name"
+        ],
+        "stored": null,
+        "before_counts": {
+          "sessions": 3,
+          "tasks_of_session": 0,
+          "other_tasks": 2,
+          "events_of_session": 0,
+          "todos_of_session": 0
+        },
+        "after_counts": {
+          "sessions": 3,
+          "tasks_of_session": 0,
+          "other_tasks": 2,
+          "events_of_session": 0,
+          "todos_of_session": 0
+        }
+      }
+    },
+    {
+      "op": "delete",
+      "label": "the seeded session with rows",
+      "payload": {},
+      "target": "seed",
+      "single": false,
+      "expected": {
+        "status": 200,
+        "value": {
+          "session_id": "s-seed",
+          "deleted": true
+        },
+        "stored": null,
+        "before_counts": {
+          "sessions": 3,
+          "tasks_of_session": 1,
+          "other_tasks": 1,
+          "events_of_session": 1,
+          "todos_of_session": 1
+        },
+        "after_counts": {
+          "sessions": 2,
+          "tasks_of_session": 0,
+          "other_tasks": 1,
+          "events_of_session": 0,
+          "todos_of_session": 0
+        }
+      }
+    },
+    {
+      "op": "delete",
+      "label": "another session with rows",
+      "payload": {},
+      "target": "other",
+      "single": false,
+      "expected": {
+        "status": 200,
+        "value": {
+          "session_id": "s-other",
+          "deleted": true
+        },
+        "stored": null,
+        "before_counts": {
+          "sessions": 3,
+          "tasks_of_session": 1,
+          "other_tasks": 1,
+          "events_of_session": 1,
+          "todos_of_session": 1
+        },
+        "after_counts": {
+          "sessions": 2,
+          "tasks_of_session": 0,
+          "other_tasks": 1,
+          "events_of_session": 0,
+          "todos_of_session": 0
+        }
+      }
+    },
+    {
+      "op": "delete",
+      "label": "an unknown id",
+      "payload": {},
+      "target": "missing",
+      "single": false,
+      "expected": {
+        "status": 404,
+        "detail": "Session not found.",
+        "stored": null,
+        "before_counts": {
+          "sessions": 3,
+          "tasks_of_session": 0,
+          "other_tasks": 2,
+          "events_of_session": 0,
+          "todos_of_session": 0
+        },
+        "after_counts": {
+          "sessions": 3,
+          "tasks_of_session": 0,
+          "other_tasks": 2,
+          "events_of_session": 0,
+          "todos_of_session": 0
+        }
+      }
+    },
+    {
+      "op": "delete",
+      "label": "the last remaining session",
+      "payload": {},
+      "target": "seed",
+      "single": true,
+      "expected": {
+        "status": 400,
+        "detail": "At least one session must be kept.",
+        "stored": {
+          "session_id": "s-seed",
+          "name": "Seed session",
+          "workspace_id": null,
+          "created_at": "<stamp>",
+          "updated_at": "<stamp>"
+        },
+        "created_at_kept": true,
+        "updated_at_changed": false,
+        "before_counts": {
+          "sessions": 1,
+          "tasks_of_session": 1,
+          "other_tasks": 0,
+          "events_of_session": 1,
+          "todos_of_session": 1
+        },
+        "after_counts": {
+          "sessions": 1,
+          "tasks_of_session": 1,
+          "other_tasks": 0,
+          "events_of_session": 1,
+          "todos_of_session": 1
+        }
+      }
+    },
+    {
+      "op": "delete",
+      "label": "unknown id when only one session exists",
+      "payload": {},
+      "target": "missing",
+      "single": true,
+      "expected": {
+        "status": 400,
+        "detail": "At least one session must be kept.",
+        "stored": null,
+        "before_counts": {
+          "sessions": 1,
+          "tasks_of_session": 0,
+          "other_tasks": 1,
+          "events_of_session": 0,
+          "todos_of_session": 0
+        },
+        "after_counts": {
+          "sessions": 1,
+          "tasks_of_session": 0,
+          "other_tasks": 1,
+          "events_of_session": 0,
+          "todos_of_session": 0
+        }
+      }
+    }
+  ]
+}
