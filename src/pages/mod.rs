@@ -7,6 +7,7 @@
 //! is what puts them in reach of `use crate::*`.
 
 pub(crate) mod agents;
+pub(crate) mod code;
 pub(crate) mod config;
 pub(crate) mod mcp;
 pub(crate) mod mcp_modal;
@@ -25,5 +26,11 @@ pub(crate) mod tool_test;
 pub(crate) mod tools;
 pub(crate) mod workspaces;
 
+pub(crate) use code::model::{
+    GitChangeTone, absolute_code_path, code_ancestor_folders, code_git_branch_label,
+    code_git_groups, code_language_for_path, code_search_groups, code_tab_dirty, code_tree_rows,
+    git_change_tone,
+};
+pub(crate) use code::{CodeMode, CodePrompt, CodeTab, CodeTerminalSession};
 pub(crate) use overview::*;
 pub(crate) use skills::*;

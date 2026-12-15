@@ -18,6 +18,17 @@ impl Render for Shell {
         // 像素尺寸，给这层一个确定的高度；窗口尺寸一变 `render` 会重跑（见
         // `follow_window_width`），像素尺寸跟着视口一起更新。
         let viewport = window.viewport_size();
+        // 编程模式（ADR-111）：整页盖住侧栏与任务台，模态层由 `code_page` 自带，
+        // 不挂下面的窗口级模态层。
+        if self.code.open {
+            return div()
+                .relative()
+                .w(viewport.width)
+                .h(viewport.height)
+                .bg(background)
+                .text_color(foreground)
+                .child(self.code_page(cx));
+        }
         let mut frame = div()
             .relative()
             .w(viewport.width)

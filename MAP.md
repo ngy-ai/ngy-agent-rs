@@ -137,6 +137,7 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **任务台右侧双页签与任务详情 2026-12-15（ADR-109）**：右侧栏改成「任务详情 / 任务日志」两页签（`TaskTab`，默认详情；提交任务后切日志），上方常显待办与任务板；`dao-rs` 新增 `task_detail.rs`（`TaskUsage` / `task_usage` / `task_result` / `elapsed_*`，用量读 `raw_response.usage`）、`board.rs`（`BoardTaskView` + `session_board` 派生 ready / blocked 与 owner 名）、`clear_session_todos`；详情页有基础与运行时事实卡、折叠提示词与结果阅读器（用量胶囊、渲染 / 源码页签、复制、全屏遮罩层、查看变更），`src/markdown.rs` + `src/ui/markdown.rs` 复刻 `marked` 所需子集；`pages/tasks/result.rs` 从 `detail.rs` 拆出守住行数上限；`cargo test -p dao-rs` 68、根包 `cargo test` 101 通过。
 
+**编程模式 2026-12-15（ADR-111）**：任务台工作区分组头加代码图标按钮，打开整窗 `CodeModePage` 复刻页——资源管理器（懒加载树 + 新建 / 重命名 / 删除模态层 / 复制路径 / 定位）、编辑器（gpui-component `EditorState` 语法、脏页签、Ctrl+S/W）、工作区搜索（后台分组）、版本控制（`git status` 树 / 列表）、真实 ConPTY 终端（VT 屏幕 + 键盘映射）；新增 `crates/code-rs`（真路由夹具 `code_api.json`）与 `crates/terminal-rs`（10 项行为测试含真 shell）；未移植媒体预览 / AI 面板 / 工作区切换等；`prefs.rs` 默认库路径改 `dunce::canonicalize` 适配 `rust/` junction；`cargo test -p code-rs` 7、`-p terminal-rs` 10、根包 101 通过，新增/改动文件 clippy 零警告。
 
 ## 依赖替换对照
 

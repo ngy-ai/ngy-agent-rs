@@ -7,6 +7,7 @@
 mod source;
 
 mod agents_workspaces;
+mod code;
 mod deny_and_paging;
 mod icons;
 mod layout;

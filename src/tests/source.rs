@@ -12,7 +12,7 @@
 //! assertions, and scanning them would find the needle in the haystack that looks
 //! for it.
 
-pub(crate) const FILES: [(&str, &str); 58] = [
+pub(crate) const FILES: [(&str, &str); 66] = [
     ("main.rs", include_str!("../main.rs")),
     ("assets.rs", include_str!("../assets.rs")),
     ("dialogs.rs", include_str!("../dialogs.rs")),
@@ -46,6 +46,35 @@ pub(crate) const FILES: [(&str, &str); 58] = [
     ("forms/agent.rs", include_str!("../forms/agent.rs")),
     ("pages/mod.rs", include_str!("../pages/mod.rs")),
     ("pages/overview.rs", include_str!("../pages/overview.rs")),
+    ("pages/code/mod.rs", include_str!("../pages/code/mod.rs")),
+    (
+        "pages/code/modals.rs",
+        include_str!("../pages/code/modals.rs"),
+    ),
+    (
+        "pages/code/model.rs",
+        include_str!("../pages/code/model.rs"),
+    ),
+    (
+        "pages/code/explorer.rs",
+        include_str!("../pages/code/explorer.rs"),
+    ),
+    (
+        "pages/code/search.rs",
+        include_str!("../pages/code/search.rs"),
+    ),
+    (
+        "pages/code/source.rs",
+        include_str!("../pages/code/source.rs"),
+    ),
+    (
+        "pages/code/editor.rs",
+        include_str!("../pages/code/editor.rs"),
+    ),
+    (
+        "pages/code/terminal.rs",
+        include_str!("../pages/code/terminal.rs"),
+    ),
     (
         "pages/tasks/mod.rs",
         include_str!("../pages/tasks/mod.rs"),

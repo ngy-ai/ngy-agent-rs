@@ -7,7 +7,7 @@ edition = "2024"
 # an explicit workspace they still build, but `cargo test -p dao-rs` refuses to run a
 # package that has dev-dependencies and is "not a member" — so they are named here.
 [workspace]
-members = ["dao-rs", "crates/agent-rs", "crates/cron-rs", "crates/skill-rs", "crates/mcp-probe", "crates/policy-rs"]
+members = ["dao-rs", "crates/agent-rs", "crates/code-rs", "crates/cron-rs", "crates/skill-rs", "crates/mcp-probe", "crates/policy-rs", "crates/terminal-rs"]
 resolver = "3"
 
 [dependencies]
@@ -30,6 +30,10 @@ mcp-probe = { path = "crates/mcp-probe" }
 # 任务台的发送按钮（ADR-100）：在后台线程跑一轮 ReAct 循环并把事件写回任务库。
 # 和上面几个 crate 一样不依赖 gpui，窗口只调 `prepare_launch` 与 `run_prepared_task`。
 agent-rs = { path = "crates/agent-rs" }
+# 编程模式的后端（ADR-111）：工作区文件树 / 读写 / 搜索 / git 状态，以及 ConPTY 终端。
+# 和上面几个 crate 一样不依赖 gpui，窗口只调函数、拿结构体。
+code-rs = { path = "crates/code-rs" }
+terminal-rs = { path = "crates/terminal-rs" }
 chrono = "0.4"
 # 窗口自己的偏好写一行 JSON（ADR-054）。它已经在依赖树里（dao-rs 用它读写 settings
 # 表的 JSON 列），同版本不会多编译一次。

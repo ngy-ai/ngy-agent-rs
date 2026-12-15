@@ -86,8 +86,10 @@ impl Shell {
         let weak: WeakEntity<Self> = cx.weak_entity();
         let collapsed = self.group_collapsed(workspace_id);
         let owned = workspace_id.map(str::to_string);
+        let add_owned = owned.clone();
         let toggle_target = weak.clone();
-        let add_target = weak;
+        let add_target = weak.clone();
+        let code_target = weak;
         let toggle_owned = owned.clone();
         let chevron = if collapsed {
             gpui_kit::assets::IconName::ChevronRight
@@ -134,13 +136,33 @@ impl Shell {
                             .on_click(move |_, _, cx| {
                                 cx.stop_propagation();
                                 let target = add_target.clone();
-                                let owned = owned.clone();
+                                let owned = add_owned.clone();
                                 let _ = target.update(cx, |this, cx| {
                                     this.add_session_to_group(owned.as_deref());
                                     cx.notify();
                                 });
                             }),
-                    ),
+                    )
+                    .when_some(owned.clone(), |el, workspace_id| {
+                        let target = code_target.clone();
+                        el.child(
+                            Button::new(SharedString::from(format!(
+                                "session-code-{workspace_id}"
+                            )))
+                            .ghost()
+                            .compact()
+                            .icon(gpui_kit::assets::IconName::Code)
+                            .tooltip(tr(self.lang, "workspaceOpenCodeMode"))
+                            .on_click(move |_, window, cx| {
+                                cx.stop_propagation();
+                                let target = target.clone();
+                                let workspace_id = workspace_id.clone();
+                                let _ = target.update(cx, |this, cx| {
+                                    this.open_code_mode(&workspace_id, window, cx);
+                                });
+                            }),
+                        )
+                    }),
             )
             .click(theme, move |_, _, cx| {
                 cx.stop_propagation();

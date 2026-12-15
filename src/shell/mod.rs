@@ -123,6 +123,8 @@ pub(crate) struct Shell {
     /// resolution and the SQLite handshake for every row.
     pub(crate) store: Option<dao_rs::Store>,
     pub(crate) error: Option<String>,
+    /// 编程模式（ADR-111）：整页盖住侧栏与任务台的状态。关闭时 `open = false`。
+    pub(crate) code: CodeMode,
     /// Where the two policy files are resolved from: the database's folder, i.e. the
     /// source's `ROOT_DIR`. Both stores honour their own environment override, so the
     /// path is resolved again on every write instead of being remembered as a string.

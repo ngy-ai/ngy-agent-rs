@@ -1,0 +1,485 @@
+//! 资源管理面板：懒加载文件树、刷新、条目右键菜单（新建文件 / 文件夹、
+//! 重命名、删除、复制路径、在系统文件管理器中打开）。
+
+use gpui_kit::assets::IconName;
+
+use crate::*;
+
+/// 把一个相对目录与名字拼成新的相对路径（空目录 = 根）。
+pub(crate) fn join_code_path(parent: &str, name: &str) -> String {
+    if parent.is_empty() {
+        name.to_string()
+    } else {
+        format!("{parent}/{name}")
+    }
+}
+
+impl Shell {
+    pub(crate) fn code_tree_rows_now(&self) -> Vec<(usize, code_rs::CodeEntry)> {
+        let root = self
+            .code
+            .explorer
+            .children
+            .get("")
+            .cloned()
+            .unwrap_or_default();
+        code_tree_rows(
+            &root,
+            &self.code.explorer.children,
+            &self.code.explorer.expanded,
+        )
+    }
+
+    pub(crate) fn code_explorer_panel(
+        &self,
+        cx: &mut Context<Self>,
+        theme: &Theme,
+    ) -> AnyElement {
+        let lang = self.lang;
+        let weak = cx.weak_entity();
+        let refresh_target = weak;
+        let header = h_flex()
+            .items_center()
+            .justify_between()
+            .px_2()
+            .py_1()
+            .flex_shrink_0()
+            .child(
+                div()
+                    .text_xs()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(tr(lang, "codeViewExplorer")),
+            )
+            .child(
+                Button::new("code-explorer-refresh")
+                    .ghost()
+                    .compact()
+                    .icon(IconName::RefreshCw)
+                    .tooltip(tr(lang, "codeRefresh"))
+                    .on_click(move |_, _, cx| {
+                        let target = refresh_target.clone();
+                        let _ = target.update(cx, |this, cx| {
+                            this.refresh_code_tree(cx);
+                        });
+                    }),
+            );
+        let rows = self.code_tree_rows_now();
+        let body = if rows.is_empty() {
+            v_flex().p_2().child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(tr(lang, "codeExplorerEmpty")),
+            )
+        } else {
+            let mut list = v_flex().p_1().gap(px(1.)).w_full();
+            for (depth, entry) in rows {
+                list = list.child(self.code_explorer_row(cx, theme, depth, entry));
+            }
+            list
+        };
+        let mut panel = v_flex()
+            .size_full()
+            .min_h(px(0.))
+            .child(header);
+        if let Some(error) = &self.code.explorer.error {
+            panel = panel.child(
+                div()
+                    .px_2()
+                    .pb_1()
+                    .text_xs()
+                    .text_color(theme.red)
+                    .child(error.clone()),
+            );
+        }
+        panel
+            .child(
+                div()
+                    .id("code-explorer-scroll")
+                    .flex_1()
+                    .min_h(px(0.))
+                    .overflow_y_scroll()
+                    .child(body),
+            )
+            .into_any_element()
+    }
+
+    fn code_explorer_row(
+        &self,
+        cx: &mut Context<Self>,
+        theme: &Theme,
+        depth: usize,
+        entry: code_rs::CodeEntry,
+    ) -> Stateful<Div> {
+        let weak = cx.weak_entity();
+        let expanded = entry.is_dir && self.code.explorer.expanded.contains(&entry.path);
+        let active = self.code.explorer.active.as_deref() == Some(entry.path.as_str());
+        let icon = if entry.is_dir {
+            if expanded {
+                IconName::FolderOpen
+            } else {
+                IconName::FolderClosed
+            }
+        } else {
+            IconName::FileText
+        };
+        let click_target = weak.clone();
+        let click_path = entry.path.clone();
+        let is_dir = entry.is_dir;
+        let menu = self.code_explorer_menu(cx, theme, &entry, weak);
+        h_flex()
+            .id(SharedString::from(format!("code-explorer-{}", entry.path)))
+            .items_center()
+            .gap_1()
+            .w_full()
+            .pl(px(8. + depth as f32 * 12.))
+            .pr_1()
+            .py(px(3.))
+            .rounded_md()
+            .when(active, |el| el.bg(theme.accent))
+            .child(
+                Icon::new(icon)
+                    .size(px(14.))
+                    .text_color(theme.muted_foreground),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.))
+                    .text_xs()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(entry.name.clone()),
+            )
+            .child(menu)
+            .click(theme, move |_, window, app| {
+                let target = click_target.clone();
+                let path = click_path.clone();
+                let _ = target.update(app, |this, cx| {
+                    if is_dir {
+                        this.toggle_code_folder(&path, cx);
+                    } else {
+                        this.open_code_file(&path, window, cx);
+                        cx.notify();
+                    }
+                });
+            })
+    }
+
+    fn code_explorer_menu(
+        &self,
+        _cx: &mut Context<Self>,
+        _theme: &Theme,
+        entry: &code_rs::CodeEntry,
+        weak: WeakEntity<Self>,
+    ) -> AnyElement {
+        let lang = self.lang;
+        let is_dir = entry.is_dir;
+        let path = entry.path.clone();
+        let menu_id = SharedString::from(format!("code-explorer-menu-{}", entry.path));
+        let root_text = self.code.root_path.clone();
+        Button::new(menu_id)
+            .ghost()
+            .compact()
+            .icon(IconName::Ellipsis)
+            .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {
+                let mut menu = menu.min_w(px(180.));
+                if is_dir {
+                    let w = weak.clone();
+                    let dir = path.clone();
+                    menu = menu.item(
+                        PopupMenuItem::new(tr(lang, "codeMenuNewFile").to_string()).on_click(
+                            move |_, window, cx| {
+                                let target = w.clone();
+                                let dir = dir.clone();
+                                let _ = target.update(cx, |this, cx| {
+                                    this.open_code_prompt(
+                                        CodePrompt::NewFile { parent: dir },
+                                        window,
+                                        cx,
+                                    );
+                                    cx.notify();
+                                });
+                            },
+                        ),
+                    );
+                    let w = weak.clone();
+                    let dir = path.clone();
+                    menu = menu.item(
+                        PopupMenuItem::new(tr(lang, "codeMenuNewFolder").to_string()).on_click(
+                            move |_, window, cx| {
+                                let target = w.clone();
+                                let dir = dir.clone();
+                                let _ = target.update(cx, |this, cx| {
+                                    this.open_code_prompt(
+                                        CodePrompt::NewFolder { parent: dir },
+                                        window,
+                                        cx,
+                                    );
+                                    cx.notify();
+                                });
+                            },
+                        ),
+                    );
+                } else {
+                    let w = weak.clone();
+                    let target_path = path.clone();
+                    menu = menu.item(
+                        PopupMenuItem::new(tr(lang, "codeMenuOpen").to_string()).on_click(
+                            move |_, window, cx| {
+                                let target = w.clone();
+                                let target_path = target_path.clone();
+                                let _ = target.update(cx, |this, cx| {
+                                    this.open_code_file(&target_path, window, cx);
+                                    cx.notify();
+                                });
+                            },
+                        ),
+                    );
+                }
+                let w = weak.clone();
+                let target_path = path.clone();
+                menu = menu.item(
+                    PopupMenuItem::new(tr(lang, "codeMenuRevealSystem").to_string()).on_click(
+                        move |_, _, cx| {
+                            let target = w.clone();
+                            let target_path = target_path.clone();
+                            let _ = target.update(cx, |this, cx| {
+                                this.reveal_code_path(&target_path);
+                                cx.notify();
+                            });
+                        },
+                    ),
+                );
+                let w = weak.clone();
+                let target_path = path.clone();
+                menu = menu.item(
+                    PopupMenuItem::new(tr(lang, "codeMenuCopyPath").to_string()).on_click(
+                        move |_, _, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(target_path.clone()));
+                            let target = w.clone();
+                            let _ = target.update(cx, |_, cx| cx.notify());
+                        },
+                    ),
+                );
+                let full = absolute_code_path(&root_text, &path);
+                menu = menu.item(
+                    PopupMenuItem::new(tr(lang, "codeMenuCopyFullPath").to_string()).on_click(
+                        move |_, _, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(full.clone()));
+                        },
+                    ),
+                );
+                let w = weak.clone();
+                let target_path = path.clone();
+                menu = menu.item(
+                    PopupMenuItem::new(tr(lang, "codeMenuRename").to_string()).on_click(
+                        move |_, window, cx| {
+                            let target = w.clone();
+                            let target_path = target_path.clone();
+                            let _ = target.update(cx, |this, cx| {
+                                this.open_code_prompt(
+                                    CodePrompt::Rename { path: target_path },
+                                    window,
+                                    cx,
+                                );
+                                cx.notify();
+                            });
+                        },
+                    ),
+                );
+                if !is_dir {
+                    let w = weak.clone();
+                    let target_path = path.clone();
+                    menu = menu.item(
+                        PopupMenuItem::new(tr(lang, "modelDelete").to_string()).on_click(
+                            move |_, _, cx| {
+                                let target = w.clone();
+                                let target_path = target_path.clone();
+                                let _ = target.update(cx, |this, cx| {
+                                    this.code.delete_pending = Some(target_path);
+                                    cx.notify();
+                                });
+                            },
+                        ),
+                    );
+                }
+                menu
+            })
+            .into_any_element()
+    }
+
+    pub(crate) fn refresh_code_tree(&mut self, cx: &mut Context<Self>) {
+        eprintln!("[code] refresh tree root={}", self.code.root_path);
+        let Some(root) = self.code.root.clone() else {
+            return;
+        };
+        match code_rs::read_tree(&root, "") {
+            Ok(listing) => {
+                self.code.explorer.children.insert(String::new(), listing.entries);
+                self.code.explorer.error = None;
+            }
+            Err(error) => {
+                self.code.explorer.error = Some(error.detail);
+            }
+        }
+        let dirs: Vec<String> = self.code.explorer.expanded.iter().cloned().collect();
+        let mut stale = Vec::new();
+        for dir in dirs {
+            match code_rs::read_tree(&root, &dir) {
+                Ok(listing) => {
+                    self.code.explorer.children.insert(dir, listing.entries);
+                }
+                Err(_) => stale.push(dir),
+            }
+        }
+        for dir in stale {
+            self.code.explorer.expanded.remove(&dir);
+            self.code.explorer.children.remove(&dir);
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn toggle_code_folder(&mut self, path: &str, cx: &mut Context<Self>) {
+        if self.code.explorer.expanded.contains(path) {
+            self.code.explorer.expanded.remove(path);
+        } else {
+            self.code.explorer.expanded.insert(path.to_string());
+            self.reload_code_folder(path, cx);
+            self.code.explorer.active = Some(path.to_string());
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn reload_code_folder(&mut self, dir: &str, cx: &mut Context<Self>) {
+        let Some(root) = self.code.root.clone() else {
+            return;
+        };
+        match code_rs::read_tree(&root, dir) {
+            Ok(listing) => {
+                self.code.explorer.children.insert(dir.to_string(), listing.entries);
+                self.code.explorer.error = None;
+            }
+            Err(error) => {
+                self.code.explorer.error = Some(error.detail);
+            }
+        }
+        cx.notify();
+    }
+
+    fn reload_code_parent(&mut self, path: &str, cx: &mut Context<Self>) {
+        let parent = path.rsplit_once('/').map(|(head, _)| head).unwrap_or("");
+        self.reload_code_folder(parent, cx);
+        self.code.explorer.active = Some(path.to_string());
+    }
+
+    /// 打开搜索 / 版本控制里的文件时把它的祖先目录都展开并补齐列表，让资源
+    /// 管理器能看到当前文件（源里 `CodeModePage` 的定位逻辑同一件事）。
+    pub(crate) fn reveal_code_in_explorer(&mut self, path: &str, cx: &mut Context<Self>) {
+        for folder in code_ancestor_folders(path) {
+            self.code.explorer.expanded.insert(folder.clone());
+            if !self.code.explorer.children.contains_key(&folder) {
+                self.reload_code_folder(&folder, cx);
+            }
+        }
+    }
+
+    pub(crate) fn reveal_code_path(&mut self, path: &str) {        let Some(root) = self.code.root.clone() else {
+            return;
+        };
+        if let Err(error) = code_rs::reveal_in_file_manager(&root, path) {
+            eprintln!("[code] reveal {path} failed: {}", error.detail);
+            self.code.notice = Some(tr(self.lang, "codeRevealFailed").to_string());
+        }
+    }
+
+    /// 资源管理器输入层的提交：按 `CodePrompt` 发出创建 / 重命名请求。
+    pub(crate) fn submit_code_prompt(&mut self, cx: &mut Context<Self>) {
+        let Some(prompt) = self.code.prompt.clone() else {
+            return;
+        };
+        let Some(input) = self.code.prompt_input.clone() else {
+            return;
+        };
+        let name = input.read(cx).value().trim().to_string();
+        if name.is_empty() || name.contains('/') || name.contains('\\') {
+            self.code.prompt_error = Some(tr(self.lang, "codeCreateFailed").to_string());
+            cx.notify();
+            return;
+        }
+        let Some(root) = self.code.root.clone() else {
+            return;
+        };
+        match prompt {
+            CodePrompt::NewFile { parent } => {
+                let path = join_code_path(&parent, &name);
+                match code_rs::create_entry(&root, &path, false) {
+                    Ok(created) => {
+                        self.finish_code_prompt();
+                        self.reload_code_parent(&created.path, cx);
+                    }
+                    Err(error) => {
+                        self.code.prompt_error = Some(error.detail);
+                    }
+                }
+            }
+            CodePrompt::NewFolder { parent } => {
+                let path = join_code_path(&parent, &name);
+                match code_rs::create_entry(&root, &path, true) {
+                    Ok(created) => {
+                        self.finish_code_prompt();
+                        self.reload_code_folder(&parent, cx);
+                        self.code.explorer.expanded.insert(created.path.clone());
+                        self.reload_code_folder(&created.path, cx);
+                    }
+                    Err(error) => {
+                        self.code.prompt_error = Some(error.detail);
+                    }
+                }
+            }
+            CodePrompt::Rename { path } => match code_rs::rename_entry(&root, &path, &name) {
+                Ok(renamed) => {
+                    self.finish_code_prompt();
+                    self.rename_code_tab(&path, &renamed.path);
+                    let parent = renamed
+                        .path
+                        .rsplit_once('/')
+                        .map(|(head, _)| head)
+                        .unwrap_or("")
+                        .to_string();
+                    self.reload_code_folder(&parent, cx);
+                    self.code.explorer.active = Some(renamed.path);
+                }
+                Err(error) => {
+                    self.code.prompt_error = Some(error.detail);
+                }
+            },
+        }
+        cx.notify();
+    }
+
+    fn finish_code_prompt(&mut self) {
+        self.code.prompt = None;
+        self.code.prompt_error = None;
+    }
+
+    pub(crate) fn confirm_code_delete(&mut self, cx: &mut Context<Self>) {
+        let Some(path) = self.code.delete_pending.take() else {
+            return;
+        };
+        let Some(root) = self.code.root.clone() else {
+            return;
+        };
+        match code_rs::delete_file(&root, &path) {
+            Ok(()) => {
+                self.close_code_tab_path(&path);
+                self.reload_code_parent(&path, cx);
+                self.code.notice = None;
+            }
+            Err(error) => {
+                self.code.notice = Some(error.detail);
+            }
+        }
+        cx.notify();
+    }
+}

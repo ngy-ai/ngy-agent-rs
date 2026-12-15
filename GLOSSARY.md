@@ -58,6 +58,9 @@
 | task board | 会话所见任务板：有工作区读 `workspace:<id>`、否则 `session:<id>`；`ready` / `blocked_by_subjects` / `incomplete_blockers` / `owner_name` 由 Rust 一次算出 | `dao_rs::BoardTaskView` + `Store::session_board` + `task_board_panel`（ADR-109） |
 | todo panel | 回合计划面板：完成数/总数、进度条、逐项状态；全部完成时可「清空待办」（删 `session_todos`） | `Shell::todo_panel` + `Store::clear_session_todos`（ADR-109） |
 | markdown renderer | 任务结果用的块级 / 行内 Markdown 子集解析与绘制（标题、段落、围栏代码、公式、引用、列表、表格、分隔线；加粗 / 斜体 / 行内代码 / 链接 / 删除线 / 转义） | `src/markdown.rs` + `src/ui/markdown.rs::markdown_view`（ADR-109） |
+| coding mode | 从任务台工作区分组头打开的整窗代码工作台：资源管理器、搜索、版本控制、编辑器页签、ConPTY 终端、状态栏与三个模态层 | `Shell::code_page` + `CodeMode` + `src/pages/code/*`（ADR-111） |
+| code workspace sandbox | 编程模式所有文件路径的边界：展开 `~` / 环境变量求根目录，相对路径归一化并拒绝 `..` / 绝对路径 / 越界链接 | `code_rs::workspace_root` / `resolve_in_workspace`（ADR-111） |
+| workspace terminal | 编程模式终端：Windows ConPTY 起真实交互 shell，输出喂给小型 VT 屏幕，键盘经映射写回 | `crates/terminal-rs`：`Terminal` / `TerminalScreen` / `input_for_key`（ADR-111） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

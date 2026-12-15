@@ -1,0 +1,1254 @@
+{
+  "workspace_spec": {
+    "dirs": [
+      "src",
+      "src/nested",
+      "node_modules",
+      "node_modules/pkg",
+      "dist",
+      "target",
+      "empty",
+      "__pycache__",
+      "newdir"
+    ],
+    "files": {
+      "README.md": {
+        "text": "# Readme\nhello Needle here\nsecond line\n"
+      },
+      "src/main.py": {
+        "text": "def main():\n    print('needle')\n"
+      },
+      "src/nested/deep.txt": {
+        "text": "NEEDLE upper\r\nthird line\r\n"
+      },
+      "src/other.rs": {
+        "text": "fn main() {}\n"
+      },
+      "root.pyc": {
+        "text": "needle in pyc\n"
+      },
+      "node_modules/pkg/index.js": {
+        "text": "needle in dependencies\n"
+      },
+      "bad_utf8.txt": {
+        "hex": "6f6b20ff206e6565646c650d0a"
+      },
+      "binary.dat": {
+        "hex": "00112261736b0a"
+      },
+      "empty.txt": {
+        "text": ""
+      },
+      "big.txt": {
+        "repeat": {
+          "byte": 97,
+          "count": 2000001
+        }
+      },
+      "large_search.txt": {
+        "repeat": {
+          "byte": 110,
+          "count": 600000
+        }
+      }
+    }
+  },
+  "requests": {
+    "commands": [
+      {
+        "name": "tree root",
+        "op": "tree",
+        "args": {
+          "workspace_id": "ws1",
+          "path": ""
+        },
+        "expected": {
+          "workspace_id": "ws1",
+          "root_path": "{ROOT}",
+          "path": "",
+          "entries": [
+            {
+              "name": "empty",
+              "path": "empty",
+              "is_dir": true,
+              "size": 0
+            },
+            {
+              "name": "newdir",
+              "path": "newdir",
+              "is_dir": true,
+              "size": 0
+            },
+            {
+              "name": "src",
+              "path": "src",
+              "is_dir": true,
+              "size": 0
+            },
+            {
+              "name": "bad_utf8.txt",
+              "path": "bad_utf8.txt",
+              "is_dir": false,
+              "size": 13
+            },
+            {
+              "name": "big.txt",
+              "path": "big.txt",
+              "is_dir": false,
+              "size": 2000001
+            },
+            {
+              "name": "binary.dat",
+              "path": "binary.dat",
+              "is_dir": false,
+              "size": 7
+            },
+            {
+              "name": "empty.txt",
+              "path": "empty.txt",
+              "is_dir": false,
+              "size": 0
+            },
+            {
+              "name": "large_search.txt",
+              "path": "large_search.txt",
+              "is_dir": false,
+              "size": 600000
+            },
+            {
+              "name": "README.md",
+              "path": "README.md",
+              "is_dir": false,
+              "size": 39
+            }
+          ]
+        }
+      },
+      {
+        "name": "tree src",
+        "op": "tree",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "src"
+        },
+        "expected": {
+          "workspace_id": "ws1",
+          "root_path": "{ROOT}",
+          "path": "src",
+          "entries": [
+            {
+              "name": "nested",
+              "path": "src/nested",
+              "is_dir": true,
+              "size": 0
+            },
+            {
+              "name": "main.py",
+              "path": "src/main.py",
+              "is_dir": false,
+              "size": 32
+            },
+            {
+              "name": "other.rs",
+              "path": "src/other.rs",
+              "is_dir": false,
+              "size": 13
+            }
+          ]
+        }
+      },
+      {
+        "name": "tree backslash path",
+        "op": "tree",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "src\\nested"
+        },
+        "expected": {
+          "workspace_id": "ws1",
+          "root_path": "{ROOT}",
+          "path": "src/nested",
+          "entries": [
+            {
+              "name": "deep.txt",
+              "path": "src/nested/deep.txt",
+              "is_dir": false,
+              "size": 26
+            }
+          ]
+        }
+      },
+      {
+        "name": "tree explicit skipped dir",
+        "op": "tree",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "node_modules"
+        },
+        "expected": {
+          "workspace_id": "ws1",
+          "root_path": "{ROOT}",
+          "path": "node_modules",
+          "entries": [
+            {
+              "name": "pkg",
+              "path": "node_modules/pkg",
+              "is_dir": true,
+              "size": 0
+            }
+          ]
+        }
+      },
+      {
+        "name": "tree missing",
+        "op": "tree",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "nope"
+        },
+        "expected": {
+          "error": {
+            "status": 404,
+            "detail": "Folder not found."
+          }
+        }
+      },
+      {
+        "name": "tree file is not folder",
+        "op": "tree",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "README.md"
+        },
+        "expected": {
+          "error": {
+            "status": 404,
+            "detail": "Folder not found."
+          }
+        }
+      },
+      {
+        "name": "tree traversal",
+        "op": "tree",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "../"
+        },
+        "expected": {
+          "error": {
+            "status": 403,
+            "detail": "Path is outside the workspace."
+          }
+        }
+      },
+      {
+        "name": "tree nested traversal",
+        "op": "tree",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "src/../../outside"
+        },
+        "expected": {
+          "error": {
+            "status": 403,
+            "detail": "Path is outside the workspace."
+          }
+        }
+      },
+      {
+        "name": "tree relative workspace root",
+        "op": "tree",
+        "args": {
+          "workspace_id": "wsrel",
+          "path": ""
+        },
+        "expected": {
+          "workspace_id": "wsrel",
+          "root_path": "{ROOT}",
+          "path": "",
+          "entries": [
+            {
+              "name": "empty",
+              "path": "empty",
+              "is_dir": true,
+              "size": 0
+            },
+            {
+              "name": "newdir",
+              "path": "newdir",
+              "is_dir": true,
+              "size": 0
+            },
+            {
+              "name": "src",
+              "path": "src",
+              "is_dir": true,
+              "size": 0
+            },
+            {
+              "name": "bad_utf8.txt",
+              "path": "bad_utf8.txt",
+              "is_dir": false,
+              "size": 13
+            },
+            {
+              "name": "big.txt",
+              "path": "big.txt",
+              "is_dir": false,
+              "size": 2000001
+            },
+            {
+              "name": "binary.dat",
+              "path": "binary.dat",
+              "is_dir": false,
+              "size": 7
+            },
+            {
+              "name": "empty.txt",
+              "path": "empty.txt",
+              "is_dir": false,
+              "size": 0
+            },
+            {
+              "name": "large_search.txt",
+              "path": "large_search.txt",
+              "is_dir": false,
+              "size": 600000
+            },
+            {
+              "name": "README.md",
+              "path": "README.md",
+              "is_dir": false,
+              "size": 39
+            }
+          ]
+        }
+      },
+      {
+        "name": "tree missing workspace",
+        "op": "tree",
+        "args": {
+          "workspace_id": "nope",
+          "path": ""
+        },
+        "expected": {
+          "error": {
+            "status": 404,
+            "detail": "Workspace not found."
+          }
+        }
+      },
+      {
+        "name": "tree workspace no root",
+        "op": "tree",
+        "args": {
+          "workspace_id": "wsempty",
+          "path": ""
+        },
+        "expected": {
+          "error": {
+            "status": 404,
+            "detail": "Workspace has no root folder."
+          }
+        }
+      },
+      {
+        "name": "tree workspace root absent",
+        "op": "tree",
+        "args": {
+          "workspace_id": "wsmissing",
+          "path": ""
+        },
+        "expected": {
+          "error": {
+            "status": 404,
+            "detail": "Workspace root folder does not exist."
+          }
+        }
+      },
+      {
+        "name": "read readme",
+        "op": "read_file",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "README.md"
+        },
+        "expected": {
+          "path": "README.md",
+          "content": "# Readme\nhello Needle here\nsecond line\n",
+          "size": 39,
+          "truncated": false
+        }
+      },
+      {
+        "name": "read main",
+        "op": "read_file",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "src/main.py"
+        },
+        "expected": {
+          "path": "src/main.py",
+          "content": "def main():\n    print('needle')\n",
+          "size": 32,
+          "truncated": false
+        }
+      },
+      {
+        "name": "read bad utf8",
+        "op": "read_file",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "bad_utf8.txt"
+        },
+        "expected": {
+          "path": "bad_utf8.txt",
+          "content": "ok � needle\r\n",
+          "size": 13,
+          "truncated": false
+        }
+      },
+      {
+        "name": "read empty",
+        "op": "read_file",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "empty.txt"
+        },
+        "expected": {
+          "path": "empty.txt",
+          "content": "",
+          "size": 0,
+          "truncated": false
+        }
+      },
+      {
+        "name": "read binary",
+        "op": "read_file",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "binary.dat"
+        },
+        "expected": {
+          "error": {
+            "status": 415,
+            "detail": "File is binary and cannot be edited here."
+          }
+        }
+      },
+      {
+        "name": "read too large",
+        "op": "read_file",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "big.txt"
+        },
+        "expected": {
+          "error": {
+            "status": 413,
+            "detail": "File is larger than 2000000 bytes; open it in another tool."
+          }
+        }
+      },
+      {
+        "name": "read missing",
+        "op": "read_file",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "missing.txt"
+        },
+        "expected": {
+          "error": {
+            "status": 404,
+            "detail": "File not found."
+          }
+        }
+      },
+      {
+        "name": "read folder",
+        "op": "read_file",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "src"
+        },
+        "expected": {
+          "error": {
+            "status": 404,
+            "detail": "File not found."
+          }
+        }
+      },
+      {
+        "name": "read traversal",
+        "op": "read_file",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "../x"
+        },
+        "expected": {
+          "error": {
+            "status": 403,
+            "detail": "Path is outside the workspace."
+          }
+        }
+      },
+      {
+        "name": "write nested unicode",
+        "op": "write_file",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "notes/new/hello.txt",
+          "content": "héllo\n世界\n"
+        },
+        "expected": {
+          "path": "notes/new/hello.txt",
+          "size": 14
+        }
+      },
+      {
+        "name": "read written file",
+        "op": "read_file",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "notes/new/hello.txt"
+        },
+        "expected": {
+          "path": "notes/new/hello.txt",
+          "content": "héllo\n世界\n",
+          "size": 14,
+          "truncated": false
+        }
+      },
+      {
+        "name": "overwrite file",
+        "op": "write_file",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "src/main.py",
+          "content": "print('saved')\n"
+        },
+        "expected": {
+          "path": "src/main.py",
+          "size": 15
+        }
+      },
+      {
+        "name": "read overwritten",
+        "op": "read_file",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "src/main.py"
+        },
+        "expected": {
+          "path": "src/main.py",
+          "content": "print('saved')\n",
+          "size": 15,
+          "truncated": false
+        }
+      },
+      {
+        "name": "write folder",
+        "op": "write_file",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "src",
+          "content": "x"
+        },
+        "expected": {
+          "error": {
+            "status": 400,
+            "detail": "Path is a folder."
+          }
+        }
+      },
+      {
+        "name": "write traversal",
+        "op": "write_file",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "../evil.txt",
+          "content": "x"
+        },
+        "expected": {
+          "error": {
+            "status": 403,
+            "detail": "Path is outside the workspace."
+          }
+        }
+      },
+      {
+        "name": "delete missing",
+        "op": "delete_file",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "missing.txt"
+        },
+        "expected": {
+          "error": {
+            "status": 404,
+            "detail": "File not found."
+          }
+        }
+      },
+      {
+        "name": "delete folder",
+        "op": "delete_file",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "src"
+        },
+        "expected": {
+          "error": {
+            "status": 400,
+            "detail": "Path is a folder."
+          }
+        }
+      },
+      {
+        "name": "delete pyc",
+        "op": "delete_file",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "root.pyc"
+        },
+        "expected": {
+          "deleted": true
+        }
+      },
+      {
+        "name": "delete pyc again",
+        "op": "delete_file",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "root.pyc"
+        },
+        "expected": {
+          "error": {
+            "status": 404,
+            "detail": "File not found."
+          }
+        }
+      },
+      {
+        "name": "create file",
+        "op": "create_entry",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "fresh.txt",
+          "is_dir": false
+        },
+        "expected": {
+          "path": "fresh.txt",
+          "is_dir": false
+        }
+      },
+      {
+        "name": "create file conflict",
+        "op": "create_entry",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "fresh.txt",
+          "is_dir": false
+        },
+        "expected": {
+          "error": {
+            "status": 409,
+            "detail": "That path already exists."
+          }
+        }
+      },
+      {
+        "name": "create folder nested",
+        "op": "create_entry",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "newdir/sub",
+          "is_dir": true
+        },
+        "expected": {
+          "path": "newdir/sub",
+          "is_dir": true
+        }
+      },
+      {
+        "name": "create existing folder",
+        "op": "create_entry",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "src",
+          "is_dir": true
+        },
+        "expected": {
+          "error": {
+            "status": 409,
+            "detail": "That path already exists."
+          }
+        }
+      },
+      {
+        "name": "create root conflict",
+        "op": "create_entry",
+        "args": {
+          "workspace_id": "ws1",
+          "path": ".",
+          "is_dir": true
+        },
+        "expected": {
+          "error": {
+            "status": 409,
+            "detail": "That path already exists."
+          }
+        }
+      },
+      {
+        "name": "create traversal",
+        "op": "create_entry",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "../evil.txt",
+          "is_dir": false
+        },
+        "expected": {
+          "error": {
+            "status": 403,
+            "detail": "Path is outside the workspace."
+          }
+        }
+      },
+      {
+        "name": "rename file",
+        "op": "rename_entry",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "fresh.txt",
+          "name": " fresh2.txt "
+        },
+        "expected": {
+          "path": "fresh2.txt"
+        }
+      },
+      {
+        "name": "rename same name",
+        "op": "rename_entry",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "fresh2.txt",
+          "name": "fresh2.txt"
+        },
+        "expected": {
+          "path": "fresh2.txt"
+        }
+      },
+      {
+        "name": "rename missing",
+        "op": "rename_entry",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "nope.txt",
+          "name": "x"
+        },
+        "expected": {
+          "error": {
+            "status": 404,
+            "detail": "File or folder not found."
+          }
+        }
+      },
+      {
+        "name": "rename invalid slash",
+        "op": "rename_entry",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "fresh2.txt",
+          "name": "a/b"
+        },
+        "expected": {
+          "error": {
+            "status": 400,
+            "detail": "That is not a usable name."
+          }
+        }
+      },
+      {
+        "name": "rename invalid dots",
+        "op": "rename_entry",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "fresh2.txt",
+          "name": ".."
+        },
+        "expected": {
+          "error": {
+            "status": 400,
+            "detail": "That is not a usable name."
+          }
+        }
+      },
+      {
+        "name": "rename root",
+        "op": "rename_entry",
+        "args": {
+          "workspace_id": "ws1",
+          "path": ".",
+          "name": "x"
+        },
+        "expected": {
+          "error": {
+            "status": 400,
+            "detail": "The workspace root cannot be renamed."
+          }
+        }
+      },
+      {
+        "name": "rename conflict",
+        "op": "rename_entry",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "fresh2.txt",
+          "name": "README.md"
+        },
+        "expected": {
+          "error": {
+            "status": 409,
+            "detail": "Something already has that name."
+          }
+        }
+      },
+      {
+        "name": "rename folder",
+        "op": "rename_entry",
+        "args": {
+          "workspace_id": "ws1",
+          "path": "newdir/sub",
+          "name": "renamed_sub"
+        },
+        "expected": {
+          "path": "newdir/renamed_sub"
+        }
+      },
+      {
+        "name": "search needle",
+        "op": "search",
+        "args": {
+          "workspace_id": "ws1",
+          "q": "needle",
+          "limit": 100
+        },
+        "expected": {
+          "query": "needle",
+          "matches": [
+            {
+              "path": "README.md",
+              "line": 2,
+              "text": "hello Needle here"
+            },
+            {
+              "path": "bad_utf8.txt",
+              "line": 1,
+              "text": "ok � needle"
+            },
+            {
+              "path": "src/nested/deep.txt",
+              "line": 1,
+              "text": "NEEDLE upper"
+            }
+          ],
+          "truncated": false
+        }
+      },
+      {
+        "name": "search NEedle",
+        "op": "search",
+        "args": {
+          "workspace_id": "ws1",
+          "q": "NEedle",
+          "limit": 100
+        },
+        "expected": {
+          "query": "NEedle",
+          "matches": [
+            {
+              "path": "README.md",
+              "line": 2,
+              "text": "hello Needle here"
+            },
+            {
+              "path": "bad_utf8.txt",
+              "line": 1,
+              "text": "ok � needle"
+            },
+            {
+              "path": "src/nested/deep.txt",
+              "line": 1,
+              "text": "NEEDLE upper"
+            }
+          ],
+          "truncated": false
+        }
+      },
+      {
+        "name": "search filename",
+        "op": "search",
+        "args": {
+          "workspace_id": "ws1",
+          "q": "deep",
+          "limit": 100
+        },
+        "expected": {
+          "query": "deep",
+          "matches": [
+            {
+              "path": "src/nested/deep.txt",
+              "line": 0,
+              "text": "deep.txt"
+            }
+          ],
+          "truncated": false
+        }
+      },
+      {
+        "name": "search none",
+        "op": "search",
+        "args": {
+          "workspace_id": "ws1",
+          "q": "zzz-not-found",
+          "limit": 100
+        },
+        "expected": {
+          "query": "zzz-not-found",
+          "matches": [],
+          "truncated": false
+        }
+      },
+      {
+        "name": "search limit one",
+        "op": "search",
+        "args": {
+          "workspace_id": "ws1",
+          "q": "needle",
+          "limit": 1
+        },
+        "expected": {
+          "query": "needle",
+          "matches": [
+            {
+              "path": "README.md",
+              "line": 2,
+              "text": "hello Needle here"
+            }
+          ],
+          "truncated": true
+        }
+      },
+      {
+        "name": "search skipped dirs",
+        "op": "search",
+        "args": {
+          "workspace_id": "ws1",
+          "q": "dependencies",
+          "limit": 100
+        },
+        "expected": {
+          "query": "dependencies",
+          "matches": [],
+          "truncated": false
+        }
+      },
+      {
+        "name": "search bad utf8",
+        "op": "search",
+        "args": {
+          "workspace_id": "ws1",
+          "q": "ok",
+          "limit": 100
+        },
+        "expected": {
+          "query": "ok",
+          "matches": [
+            {
+              "path": "bad_utf8.txt",
+              "line": 1,
+              "text": "ok � needle"
+            }
+          ],
+          "truncated": false
+        }
+      },
+      {
+        "name": "search empty query response",
+        "op": "search",
+        "args": {
+          "workspace_id": "ws1",
+          "q": "",
+          "limit": 100
+        },
+        "expected": {
+          "query": "",
+          "matches": [
+            {
+              "path": "README.md",
+              "line": 0,
+              "text": "README.md"
+            },
+            {
+              "path": "README.md",
+              "line": 1,
+              "text": "# Readme"
+            },
+            {
+              "path": "README.md",
+              "line": 2,
+              "text": "hello Needle here"
+            },
+            {
+              "path": "README.md",
+              "line": 3,
+              "text": "second line"
+            },
+            {
+              "path": "bad_utf8.txt",
+              "line": 0,
+              "text": "bad_utf8.txt"
+            },
+            {
+              "path": "bad_utf8.txt",
+              "line": 1,
+              "text": "ok � needle"
+            },
+            {
+              "path": "big.txt",
+              "line": 0,
+              "text": "big.txt"
+            },
+            {
+              "path": "binary.dat",
+              "line": 0,
+              "text": "binary.dat"
+            },
+            {
+              "path": "binary.dat",
+              "line": 1,
+              "text": "\u0000\u0011\"ask"
+            },
+            {
+              "path": "empty.txt",
+              "line": 0,
+              "text": "empty.txt"
+            },
+            {
+              "path": "fresh2.txt",
+              "line": 0,
+              "text": "fresh2.txt"
+            },
+            {
+              "path": "large_search.txt",
+              "line": 0,
+              "text": "large_search.txt"
+            },
+            {
+              "path": "notes/new/hello.txt",
+              "line": 0,
+              "text": "hello.txt"
+            },
+            {
+              "path": "notes/new/hello.txt",
+              "line": 1,
+              "text": "héllo"
+            },
+            {
+              "path": "notes/new/hello.txt",
+              "line": 2,
+              "text": "世界"
+            },
+            {
+              "path": "src/main.py",
+              "line": 0,
+              "text": "main.py"
+            },
+            {
+              "path": "src/main.py",
+              "line": 1,
+              "text": "print('saved')"
+            },
+            {
+              "path": "src/other.rs",
+              "line": 0,
+              "text": "other.rs"
+            },
+            {
+              "path": "src/other.rs",
+              "line": 1,
+              "text": "fn main() {}"
+            },
+            {
+              "path": "src/nested/deep.txt",
+              "line": 0,
+              "text": "deep.txt"
+            },
+            {
+              "path": "src/nested/deep.txt",
+              "line": 1,
+              "text": "NEEDLE upper"
+            },
+            {
+              "path": "src/nested/deep.txt",
+              "line": 2,
+              "text": "third line"
+            }
+          ],
+          "truncated": false
+        }
+      },
+      {
+        "name": "git not repo",
+        "op": "git",
+        "args": {
+          "workspace_id": "ws1"
+        },
+        "expected": {
+          "is_repo": false,
+          "branch": "",
+          "changes": [],
+          "message": "Workspace is not a git repository."
+        }
+      }
+    ]
+  },
+  "git": {
+    "status_outputs": [
+      {
+        "raw": "## No commits yet on main\n?? untracked.txt\n",
+        "parsed": {
+          "is_repo": true,
+          "branch": "main",
+          "changes": [
+            {
+              "status": "??",
+              "path": "untracked.txt"
+            }
+          ],
+          "message": ""
+        }
+      },
+      {
+        "raw": "## main\nA  staged.txt\n M untracked.txt\n?? \"new file.txt\"\n",
+        "parsed": {
+          "is_repo": true,
+          "branch": "main",
+          "changes": [
+            {
+              "status": "A",
+              "path": "staged.txt"
+            },
+            {
+              "status": "M",
+              "path": "untracked.txt"
+            },
+            {
+              "status": "??",
+              "path": "new file.txt"
+            }
+          ],
+          "message": ""
+        }
+      },
+      {
+        "raw": "## main\nA  renamed.txt\n M untracked.txt\n?? \"new file.txt\"\n",
+        "parsed": {
+          "is_repo": true,
+          "branch": "main",
+          "changes": [
+            {
+              "status": "A",
+              "path": "renamed.txt"
+            },
+            {
+              "status": "M",
+              "path": "untracked.txt"
+            },
+            {
+              "status": "??",
+              "path": "new file.txt"
+            }
+          ],
+          "message": ""
+        }
+      }
+    ],
+    "parse_cases": [
+      {
+        "raw": "## No commits yet on main\n?? a.txt\n",
+        "parsed": {
+          "is_repo": true,
+          "branch": "main",
+          "changes": [
+            {
+              "status": "??",
+              "path": "a.txt"
+            }
+          ],
+          "message": ""
+        }
+      },
+      {
+        "raw": "## main...origin/main [ahead 2]\n M a.txt\nR  old.txt -> new.txt\n",
+        "parsed": {
+          "is_repo": true,
+          "branch": "main",
+          "changes": [
+            {
+              "status": "M",
+              "path": "a.txt"
+            },
+            {
+              "status": "R",
+              "path": "new.txt"
+            }
+          ],
+          "message": ""
+        }
+      },
+      {
+        "raw": "## HEAD (no branch)\n?? \"quoted file.txt\"\n",
+        "parsed": {
+          "is_repo": true,
+          "branch": "HEAD",
+          "changes": [
+            {
+              "status": "??",
+              "path": "quoted file.txt"
+            }
+          ],
+          "message": ""
+        }
+      },
+      {
+        "raw": "## feat/x...origin/feat/x [gone]\nA  added.txt\n D deleted.txt\n",
+        "parsed": {
+          "is_repo": true,
+          "branch": "feat/x",
+          "changes": [
+            {
+              "status": "A",
+              "path": "added.txt"
+            },
+            {
+              "status": "D",
+              "path": "deleted.txt"
+            }
+          ],
+          "message": ""
+        }
+      },
+      {
+        "raw": "\n",
+        "parsed": {
+          "is_repo": true,
+          "branch": "",
+          "changes": [],
+          "message": ""
+        }
+      }
+    ]
+  }
+}
