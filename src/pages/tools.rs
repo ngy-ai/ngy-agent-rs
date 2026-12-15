@@ -128,7 +128,7 @@ impl Shell {
         for (category, label) in tool_categories() {
             let tools: Vec<&dao_rs::ToolSpec> = dao_rs::TOOLS
                 .iter()
-                .filter(|tool| tool.category == category && tool_matches(&keyword, tool))
+                .filter(|tool| tool.category == category && tool_matches(keyword, tool))
                 .collect();
             if tools.is_empty() {
                 continue;

@@ -176,13 +176,12 @@ pub(crate) fn build_tool_arguments(
                 };
                 js_number_value(parsed)
             }
-            "object" | "array" => {
-                let parsed = serde_json::from_str::<Value>(raw).map_err(|_| ToolArgumentError {
+            "object" | "array" => serde_json::from_str::<Value>(raw).map_err(|_| {
+                ToolArgumentError {
                     kind: ToolArgumentErrorKind::Json,
                     name: param.name.to_string(),
-                })?;
-                parsed
-            }
+                }
+            })?,
             _ => Value::String(raw.to_string()),
         };
         arguments.insert(param.name.to_string(), value);

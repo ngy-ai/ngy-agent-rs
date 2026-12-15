@@ -157,6 +157,7 @@ mod layout_budget {
     /// 这条测试守的是断点与最小窗口宽两条数，它们不在窗口里显形，只在这个算式里：
     /// 断点定高了，1024 还会裁列；最小宽度定小了，窗口能拖到表格装不下的地方。
     #[test]
+    #[allow(clippy::assertions_on_constants)]
     fn a_narrow_window_hands_the_sidebar_to_the_page() {
         assert!(!is_narrow(WINDOW_SIZE.0), "设计宽度本身还算宽窗");
         assert!(is_narrow(WINDOW_SIZE.0 - 1.), "少一像素就该换结构");
@@ -174,6 +175,7 @@ mod layout_budget {
     /// 工具详情模态层（ADR-110）要装进最小窗 1009×600：遮罩 `p_4` 两侧各留 16，
     /// 卡片 960×560 正好还有余量，不能要求窗口比最小尺寸更大才看得到边框。
     #[test]
+    #[allow(clippy::assertions_on_constants)]
     fn tool_detail_modal_fits_the_narrowest_window() {
         let overlay_padding = 16.;
         assert!(TOOL_DETAIL_WIDTH + overlay_padding * 2. <= NARROW_MIN_WIDTH);
