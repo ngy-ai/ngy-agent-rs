@@ -1204,5 +1204,7 @@
   "guiComposerEditUnavailable": "编辑或重新执行会替换原来的那一轮，需要先截断会话并撤销它的文件改动。这个窗口读不到检查点记录，请取消编辑后作为新任务发送。",
   "guiTaskFrozen": "任务仍在运行，等它结束后再执行这个操作。",
   "guiTaskForkDone": "已创建分支会话，复制了 {} 轮",
-  "guiTaskRevertUnavailable": "这个窗口读不到检查点记录，无法在这里撤销改动。"
+  "guiTaskRevertUnavailable": "这个窗口读不到检查点记录，无法在这里撤销改动。",
+  "guiDenyColId": "ID",
+  "guiDenyColReason": "理由"
 }

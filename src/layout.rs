@@ -120,8 +120,12 @@ pub(crate) const PROVIDER_CONFIRM_WIDTH: f32 = 480.;
 pub(crate) const DENY_MODAL_WIDTH: f32 = 720.;
 /// 黑名单删除确认层：与提供商同一个 480，问句只多一段匹配器文字。
 pub(crate) const DENY_CONFIRM_WIDTH: f32 = 480.;
-/// 黑名单规则卡右上角的「编辑 / 移除」与三张管理表的操作列同宽（160）：
-/// 俄语 `Изменить` + `Убрать` 并排要 147。
+/// 黑名单表（ADR-102）：ID、名称（匹配器徽标 + 工具名）、参数条件（弹性列）、
+/// 理由、操作。操作列与另外几张管理表同宽（160）：俄语 `Изменить` + `Убрать`
+/// 并排要 147。
+pub(crate) const DENY_ID_WIDTH: f32 = 140.;
+pub(crate) const DENY_TOOL_WIDTH: f32 = 200.;
+pub(crate) const DENY_REASON_WIDTH: f32 = 180.;
 pub(crate) const DENY_ACTIONS_WIDTH: f32 = 160.;
 
 /// 白名单表单模态层的宽度（ADR-077）。它只有两个字段（工具、目标），640 是提供商

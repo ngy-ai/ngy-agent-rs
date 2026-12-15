@@ -1204,5 +1204,7 @@
   "guiComposerEditUnavailable": "Bearbeiten oder erneut Ausführen würde die Runde ersetzen: Dazu müsste die Sitzung gekürzt und ihre Dateiänderungen rückgängig gemacht werden. Dieses Fenster kann die Checkpoint-Datensätze nicht lesen; brich die Bearbeitung ab und sende es als neue Aufgabe.",
   "guiTaskFrozen": "Dieser Durchlauf läuft noch; warten Sie, bis er abgeschlossen ist.",
   "guiTaskForkDone": "Neue Sitzung mit {} kopierten Durchläufen erstellt",
-  "guiTaskRevertUnavailable": "Dieses Fenster kann die Checkpoint-Daten nicht lesen; Änderungen lassen sich hier nicht zurücknehmen."
+  "guiTaskRevertUnavailable": "Dieses Fenster kann die Checkpoint-Daten nicht lesen; Änderungen lassen sich hier nicht zurücknehmen.",
+  "guiDenyColId": "ID",
+  "guiDenyColReason": "Grund"
 }

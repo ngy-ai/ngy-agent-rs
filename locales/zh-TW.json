@@ -1204,5 +1204,7 @@
   "guiComposerEditUnavailable": "編輯或重新執行會取代原來的那一輪，需要先截斷工作階段並復原它的檔案改動。這個視窗讀不到檢查點記錄，請取消編輯後作為新任務傳送。",
   "guiTaskFrozen": "任務仍在執行，等它結束後再執行這個操作。",
   "guiTaskForkDone": "已建立分支會話，複製了 {} 輪",
-  "guiTaskRevertUnavailable": "這個視窗讀不到檢查點紀錄，無法在這裡復原改動。"
+  "guiTaskRevertUnavailable": "這個視窗讀不到檢查點紀錄，無法在這裡復原改動。",
+  "guiDenyColId": "ID",
+  "guiDenyColReason": "理由"
 }

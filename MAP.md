@@ -119,6 +119,8 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **工具页测试功能完成 2026-12-15（ADR-101）**：`ToolParam` 新增 `default_value`/`options`（`gen_catalog.py` 从 `tools.json` 生成），新增 `gen_tool_test_form.mjs` → `tool_test_form.json` 对照源 `normalizeParameters`/`initialValues`/`buildArguments`/`ParameterInput` 的 32 工具 115 参数与 24 个边界例；纯函数 `src/tool_test.rs` 移植参数输入分类与 JS 风格参数构建；`agent-rs/src/tool_test.rs` 移植 `/api/tools/{name}/test` 的 `clip`（20000 字符）/details/异常包装并新增 `run_implemented` 绕过 allow-list 与权限闸门，`gen_tool_test.py` → `tool_test.json` 钉住路由 helper；界面在工具详情参数卡下生成输入（枚举/布尔下拉、JSON 多行、单行），点测试先校验，再对非 `none` 权限弹窗口根确认层，确认后后台执行并显示状态徽标/耗时/结果/details/截断，未移植的 24 个工具显示说明；`shell/render.rs` 从 `shell/mod.rs` 拆出以守住 700 行；根包 `tool_test`、`cargo test -p agent-rs`、副本库实拍（展开 `glob` → 必填校验 → 输入 `*.md` → 确认层 → 成功结果）通过。
 
+**黑名单页规则卡片改表格 2026-12-15（ADR-102）**：`deny_rule_card` 换成 `deny_header` + `deny_rule_row` 五列（ID / 名称 / 参数 / 理由 / 操作），新增 `DENY_ID_WIDTH` / `DENY_TOOL_WIDTH` / `DENY_REASON_WIDTH` 与 `layout_budget` 黑名单条目、六语键 `guiDenyColId` / `guiDenyColReason`；`cargo test` 78 通过，实拍副本库两行规则五列对齐。
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |

@@ -475,35 +475,42 @@ impl Shell {
 
         if data.deny_rules.is_empty() {
             content = content.child(empty_note(theme, tr(self.lang, "denyListEmpty")));
-        }
-        for rule in &data.deny_rules {
-            let edit_id = rule.id.clone();
-            let delete_id = rule.id.clone();
-            let edit_target = weak.clone();
-            let delete_target = weak.clone();
-            // 编辑与移除并排，形状照三张管理表（`row_actions`）。删除不再行内两击：
-            // 确认是另一层，带工具匹配器一句话（ADR-075）。
-            let action = Some(row_actions(
-                theme,
-                self.lang,
-                "deny",
-                &rule.id,
-                false,
-                DENY_ACTIONS_WIDTH,
-                move |window, app| {
-                    let _ = edit_target.update(app, |this, cx| {
-                        this.open_deny_editor(edit_id.clone(), window, cx);
-                        cx.notify();
-                    });
-                },
-                move |_, app| {
-                    let _ = delete_target.update(app, |this, cx| {
-                        this.open_deny_delete(delete_id.clone());
-                        cx.notify();
-                    });
-                },
-            ));
-            content = content.child(deny_rule_card(theme, rule, action, self.lang));
+        } else {
+            let mut rows = v_flex();
+            for rule in &data.deny_rules {
+                let edit_id = rule.id.clone();
+                let delete_id = rule.id.clone();
+                let edit_target = weak.clone();
+                let delete_target = weak.clone();
+                // 编辑与移除并排，形状照三张管理表（`row_actions`）。删除不再行内两击：
+                // 确认是另一层，带工具匹配器一句话（ADR-075）。
+                let action = Some(row_actions(
+                    theme,
+                    self.lang,
+                    "deny",
+                    &rule.id,
+                    false,
+                    DENY_ACTIONS_WIDTH,
+                    move |window, app| {
+                        let _ = edit_target.update(app, |this, cx| {
+                            this.open_deny_editor(edit_id.clone(), window, cx);
+                            cx.notify();
+                        });
+                    },
+                    move |_, app| {
+                        let _ = delete_target.update(app, |this, cx| {
+                            this.open_deny_delete(delete_id.clone());
+                            cx.notify();
+                        });
+                    },
+                ));
+                rows = rows.child(deny_rule_row(theme, rule, action, self.lang));
+            }
+            content = content.child(
+                table_frame(theme)
+                    .child(deny_header(theme, self.lang))
+                    .child(rows),
+            );
         }
 
         content = content.child(div().text_xs().text_color(theme.muted_foreground).child(

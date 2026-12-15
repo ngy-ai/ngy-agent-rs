@@ -1,5 +1,5 @@
-//! The whitelist and blacklist drawing: their rows, the deny rule card, the
-//! tool chips and the pager.
+//! The whitelist and blacklist drawing: their rows, the deny table header and
+//! row, the tool chips and the pager.
 //!
 //! The whitelist is the only panel in the source that pages (ADR-044), so its
 //! pager is here with the rows it pages; a `>1` page footer hides nothing but
@@ -70,82 +70,130 @@ pub(crate) fn permission_rule_row(
     line
 }
 
-/// One deny rule: the tool matcher, the argument conditions that must all hold,
-/// and the reason the model is told. `specLabel` in `DenyListManager.jsx` draws a
-/// regex between slashes, which is also the only way to tell `/…/` from a fixed
-/// value that happens to look like one.
-pub(crate) fn deny_rule_card(
+/// 黑名单表头（ADR-102）：列宽与 `deny_rule_row` 共用 `layout.rs` 的常数，
+/// 表头与行对不上正是这种布局看不出来的错——那一列只会看着短一截。
+pub(crate) fn deny_header(theme: &Theme, lang: Lang) -> Div {
+    let caption = |key: &'static str| {
+        div()
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            .child(tr(lang, key))
+    };
+    h_flex()
+        .flex_shrink_0()
+        .px_4()
+        .py_2()
+        .border_b_1()
+        .border_color(theme.border)
+        .child(div().w(px(DENY_ID_WIDTH)).child(caption("guiDenyColId")))
+        .child(div().w(px(DENY_TOOL_WIDTH)).child(caption("modelListName")))
+        .child(div().flex_1().child(caption("agentToolParams")))
+        .child(div().w(px(DENY_REASON_WIDTH)).child(caption("guiDenyColReason")))
+        .child(div().w(px(DENY_ACTIONS_WIDTH)).child(caption("modelListActions")))
+}
+
+/// One deny rule as a table row: the id, the tool matcher (badge + text), the
+/// argument conditions that must all hold, the reason the model is told, and
+/// the row actions. `specLabel` in `DenyListManager.jsx` draws a regex between
+/// slashes, which is also the only way to tell `/…/` from a fixed value that
+/// happens to look like one.
+pub(crate) fn deny_rule_row(
     theme: &Theme,
     rule: &DenyRule,
     action: Option<AnyElement>,
     lang: Lang,
 ) -> Div {
-    let title = h_flex()
-        .flex_wrap()
-        .gap_2()
+    let id = div().w(px(DENY_ID_WIDTH)).flex_shrink_0().pr_4().child(
+        status_badge(theme, &rule.id, theme.muted_foreground).into_any_element(),
+    );
+
+    let name = h_flex()
+        .w(px(DENY_TOOL_WIDTH))
+        .flex_shrink_0()
+        .min_w(px(0.))
         .items_center()
-        .child(status_badge(theme, &rule.id, theme.muted_foreground).into_any_element())
-        .child(spec_chip(theme, &rule.tool, lang))
+        .gap_2()
+        .pr_4()
         .child(
             div()
+                .flex_shrink_0()
+                .child(spec_chip(theme, &rule.tool, lang)),
+        )
+        .child(
+            div()
+                .min_w(px(0.))
                 .text_sm()
                 .text_color(theme.primary)
+                .whitespace_nowrap()
+                .text_ellipsis()
                 .child(rule.tool.label()),
         );
 
-    let mut head = h_flex()
-        .items_start()
-        .justify_between()
-        .gap_2()
-        .child(title);
-    if let Some(action) = action {
-        head = head.child(action);
-    }
-
-    let mut card = v_flex()
-        .gap_2()
-        .p_4()
-        .rounded_lg()
-        .border_1()
-        .border_color(theme.border)
-        .child(head);
-
+    let mut args = v_flex().flex_1().min_w(px(0.)).gap_1().pr_4();
     if rule.args.is_empty() {
-        card = card.child(
+        args = args.child(
             div()
                 .text_xs()
                 .text_color(theme.muted_foreground)
                 .child(tr(lang, "guiDenyAllCalls")),
         );
     } else {
-        let mut args = v_flex().gap_1();
         for arg in &rule.args {
             args = args.child(
                 h_flex()
+                    .min_w(px(0.))
                     .gap_2()
                     .items_center()
-                    .child(div().text_sm().child(format!("{} =", arg.field)))
-                    .child(spec_chip(theme, &arg.spec, lang))
                     .child(
                         div()
+                            .flex_shrink_0()
+                            .text_sm()
+                            .child(format!("{} =", arg.field)),
+                    )
+                    .child(
+                        div()
+                            .flex_shrink_0()
+                            .child(spec_chip(theme, &arg.spec, lang)),
+                    )
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .flex_1()
                             .text_sm()
                             .text_color(theme.primary)
+                            .whitespace_nowrap()
+                            .text_ellipsis()
                             .child(arg.spec.label()),
                     ),
             );
         }
-        card = card.child(args);
     }
 
-    if !rule.reason.is_empty() {
-        card = card.child(
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(rule.reason.clone()),
-        );
+    let reason = div()
+        .w(px(DENY_REASON_WIDTH))
+        .flex_shrink_0()
+        .min_w(px(0.))
+        .pr_4()
+        .text_xs()
+        .text_color(theme.muted_foreground)
+        .whitespace_nowrap()
+        .text_ellipsis()
+        .child(dash_if_empty(&rule.reason));
+
+    let mut row = h_flex()
+        .items_start()
+        .px_4()
+        .py_2()
+        .border_b_1()
+        .border_color(theme.border)
+        .child(id)
+        .child(name)
+        .child(args)
+        .child(reason);
+    if let Some(action) = action {
+        row = row.child(action);
     }
-    card
+    row
 }
 
 pub(crate) fn spec_chip(

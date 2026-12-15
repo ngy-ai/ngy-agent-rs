@@ -1204,5 +1204,7 @@
   "guiComposerEditUnavailable": "Modifier ou relancer un tour le remplacerait : il faudrait tronquer la session et annuler ses modifications de fichiers. Cette fenêtre ne peut pas lire les points de contrôle ; annulez la modification et envoyez-la comme nouvelle tâche.",
   "guiTaskFrozen": "Cette tâche est toujours en cours ; attendez la fin avant de refaire cette action.",
   "guiTaskForkDone": "Nouvelle session branchée avec {} tours copiés",
-  "guiTaskRevertUnavailable": "Cette fenêtre n'a pas accès aux points de contrôle ; impossible d'annuler les modifications ici."
+  "guiTaskRevertUnavailable": "Cette fenêtre n'a pas accès aux points de contrôle ; impossible d'annuler les modifications ici.",
+  "guiDenyColId": "ID",
+  "guiDenyColReason": "Raison"
 }

@@ -68,6 +68,17 @@ mod layout_budget {
             ],
             200.,
         );
+        // 黑名单：参数条件是唯一的弹性列，理由与操作是固定列（ADR-102）。
+        fits(
+            "黑名单",
+            &[
+                DENY_ID_WIDTH,
+                DENY_TOOL_WIDTH,
+                DENY_REASON_WIDTH,
+                DENY_ACTIONS_WIDTH,
+            ],
+            200.,
+        );
         fits(
             "定时运行",
             &[

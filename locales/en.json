@@ -1204,5 +1204,7 @@
   "guiComposerEditUnavailable": "Editing or re-running a turn would replace it, which needs to truncate the session and undo its file changes. This window cannot read the checkpoint records, so cancel the edit and send it as a new task instead.",
   "guiTaskFrozen": "This turn is still running; wait for it to settle before doing that.",
   "guiTaskForkDone": "Branched a new session with {} turns copied",
-  "guiTaskRevertUnavailable": "This window cannot read the checkpoint records, so the changes cannot be undone here."
+  "guiTaskRevertUnavailable": "This window cannot read the checkpoint records, so the changes cannot be undone here.",
+  "guiDenyColId": "ID",
+  "guiDenyColReason": "Reason"
 }
