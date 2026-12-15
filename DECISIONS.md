@@ -5184,3 +5184,31 @@ Consequences:
 - 取代 ADR-033 的「草稿 + 保存技能根」交互与 ADR-035 的「桌面端只留路径导入框、不做文件夹选择器 / ZIP / GitHub」偏离：根操作即时落库，三种安装路径齐备；页面状态回到「显示数据库里的根」。
 - 与源的差异：浏览器文件输入换成 Windows 原生文件夹 / ZIP 选择框；文件夹读取错误文案用源对话框的本地化键，ZIP / 安装 / GitHub 的拒绝句子保留路由英文原文（与 `skill-rs` 既有 import/delete 的中文句子不同，夹具按 `reason` 对齐）；网络层异常在源里未捕获（500），本端显示为 `Store` 错误；`install_skill_files` 写盘失败与根被文件占用均按源路由的 `FileExistsError` 分支归为 409 冲突。
 - 验证：`cargo test -p skill-rs` 12 通过（lib 5 + folder fixture 1 + install fixture 3 + write fixture 3）；`cargo test --bin ngy-rust-agent` 91 通过；`cargo build` 零警告；`cargo clippy` 对本轮新增文件零诊断。`cargo test --workspace` 中 `dao-rs` 的 `overview_fixture` 2 条（sessions / every_task）仍是既有真实库数据漂移失败，与本轮无关。实拍（`tools/shot.py`，临时 `NGY_UI`，`NGY_PAGE=skills` / 临时 `NGY_SKILL_ADD_DIALOG` 钩子，截完已移除）：技能页根面板四行 + 添加输入框 + 刷新技能 / 添加技能 + 合并表；模态层选择方式、使用 Agent 创建、本地上传、GitHub URL 导入四张步骤；在副本库上点标题行「添加技能」实拍到模态层打开（副本库未写入）。
+
+## ADR-106 — GitHub 技能后台安装成功即使对话框已换代也要重扫列表
+
+Status: Accepted (2026-12-15)
+
+Context:
+
+- 用户在「添加技能」GitHub 导入时网络较慢，关闭/重开对话框后又导入同一 URL，第二次报
+  `Skill 'gpui-kit' already exists.`，而背后列表仍是「暂无技能」，看起来像删了根文件夹后旧技能
+  仍被当作存在。
+- 根因在 ADR-105 的异步回调：`submit_skill_add_github` 的 `this.skill_add_epoch != epoch` 分支
+  只看对话框是否换代，直接丢掉整个结果。但后台任务的文件写入已经完成，成功结果被丢掉的代价
+  是 `reload_skills()` 没执行：磁盘上已有 `gpui-kit`，界面列表却还是空；再次导入便撞上
+  `install_skill_files` 的 `target.exists()` 冲突。
+- 源 `App.jsx` 的 `importSkillGithubHandler` 在请求完成后总是 `await refreshSkills()`，不依赖
+  对话框是否还开着。
+
+Decision:
+
+`submit_skill_add_github` 的迟到结果分支在 `result.is_ok()` 时仍调用 `this.reload_skills()` 并
+`notify`；重扫失败把错误记到 `skill_roots_error`。对话框的 busy / error / 关闭状态仍只由当前
+一代的结果改写；失败结果若对话框已关掉则依旧静默丢弃（与「关掉就不要再弹」一致）。
+
+Consequences:
+
+- 对话框关闭或重开后完成的 GitHub 安装会出现在列表里；再导入同一技能得到的冲突提示与可见列表
+  一致，不再出现「列表没有、磁盘已有」。
+- 范围只改 `src/pages/skills_add.rs` 的迟到成功分支；`cargo check`、根包 `cargo test` 91 通过。

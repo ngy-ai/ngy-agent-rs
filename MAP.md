@@ -127,6 +127,8 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **技能页根文件夹格式与添加技能 2026-12-15（ADR-105）**：根面板回到源 `SkillManager.jsx` 的格式——`技能根文件夹` 标题 + 提示、每行等宽路径 + `默认` 徽标或 `设为默认` + `移除`（只剩一个根时禁用）、占位符 `例如 E:/skills` 输入框 + `添加`，三个动作各自即时 PUT 并重扫（删除草稿 / 保存按钮 / 事实行）；标题行右端「刷新技能 / 添加技能」；新增 `pages/skills_add.rs` 模态层复刻 `AddSkillDialog.jsx` 三条路径——Agent 需求写入 composer 并切任务台、本地上传经 `src/dialogs.rs` 的 Windows `IFileOpenDialog` 选文件夹（`read_folder_source` 复刻 JS 过滤）或 ZIP、GitHub URL 后台抓取安装（epoch 丢弃迟到结果）；`crates/skill-rs` 新增 `install.rs`/`zip_source.rs`/`github.rs`/`folder.rs` 移植 `files.py`/`zip_source.py`/`github.py`，夹具 `gen_skill_install.py`（90 例真路由 + fake fetcher）与 `gen_skill_folder.mjs`（11 例真 JSX 助手）逐例重放；`cargo test -p skill-rs` 12 通过、根包 91 通过，实拍技能页与模态层四步、点按钮开层；`cargo test --workspace` 仍有 `dao-rs` overview 2 条既有数据漂移失败。
 
+**GitHub 技能安装成功后重扫列表 2026-12-15（ADR-106）**：`submit_skill_add_github` 的迟到结果在对话框已关闭 / 换代时仍对成功结果调用 `reload_skills()`（失败记 `skill_roots_error`），修复「磁盘已有 gpui-kit、列表仍显示暂无技能、再次导入报 already exists」；`cargo check` 与根包 `cargo test` 91 通过。
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |

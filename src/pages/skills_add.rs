@@ -166,7 +166,15 @@ impl Shell {
                 .await;
             if let Some(shell) = this.upgrade() {
                 shell.update(cx, |this, cx| {
+                    // 对话框关掉或换了一代之后才回来的成功结果：安装已经落盘，
+                    // 列表仍要重扫，否则重开会看到旧列表、再导入又撞上「已存在」。
                     if !this.skill_add_open || this.skill_add_epoch != epoch {
+                        if result.is_ok() {
+                            if let Err(error) = this.reload_skills() {
+                                this.skill_roots_error = Some(error);
+                            }
+                            cx.notify();
+                        }
                         return;
                     }
                     match result {
