@@ -94,7 +94,13 @@ impl Shell {
         }
     }
 
-    fn select_console_session(&mut self, session_id: String) {
+    pub(crate) fn select_console_session(&mut self, session_id: String) {
+        self.session_menu.active_workspace_id = self
+            .data
+            .sessions
+            .iter()
+            .find(|session| session.session_id == session_id)
+            .and_then(|session| session.workspace_id.clone());
         self.selected_session = Some(session_id);
         self.task_page = 1;
         clear_task_selection(self);
@@ -119,6 +125,11 @@ impl Shell {
             .map_err(|error| error.to_string())
             .map_err(|error| trf(lang, "guiLoadTasksFailed", &[&error]))?;
         // The selected turn may be the one just deleted.
+        // 源的 effect 在任务列表刷新后把不存在的 id 剔出批量选择（App.jsx:795）。
+        let known: std::collections::HashSet<&str> =
+            self.data.tasks.iter().map(|task| task.task_id.as_str()).collect();
+        self.selected_task_ids
+            .retain(|task_id| known.contains(task_id.as_str()));
         if let Some(task_id) = self.selected_task.clone()
             && !self
                 .data
@@ -130,6 +141,109 @@ impl Shell {
         }
         self.refresh_context_usage();
         Ok(())
+    }
+
+    /// 任务列表标题栏的刷新按钮（源 `refreshTasks`）：重读任务与会话。
+    pub(crate) fn refresh_tasks(&mut self) {
+        if let Err(error) = self.reload_console() {
+            self.task_notice = Some(error);
+        }
+    }
+
+    /// 行首复选框（源 `selectTaskForBatch`）：点一下加入，再点一下移出。
+    pub(crate) fn toggle_task_selected(&mut self, task_id: &str) {
+        if let Some(position) = self
+            .selected_task_ids
+            .iter()
+            .position(|item| item == task_id)
+        {
+            self.selected_task_ids.remove(position);
+        } else {
+            self.selected_task_ids.push(task_id.to_string());
+        }
+    }
+
+    /// 页尾全选（源 `selectAllPageForBatch`）：本页全勾着就全取消，否则补齐本页。
+    pub(crate) fn toggle_page_selection(&mut self, page_ids: &[String]) {
+        let all_selected = !page_ids.is_empty()
+            && page_ids
+                .iter()
+                .all(|id| self.selected_task_ids.contains(id));
+        if all_selected {
+            self.selected_task_ids
+                .retain(|id| !page_ids.contains(id));
+        } else {
+            for id in page_ids {
+                if !self.selected_task_ids.contains(id) {
+                    self.selected_task_ids.push(id.clone());
+                }
+            }
+        }
+    }
+
+    /// 标题栏的删除选中：没勾选时按钮不可点（源 `disabled={selectedCount === 0}`）。
+    pub(crate) fn open_task_batch_delete(&mut self) {
+        if !self.selected_task_ids.is_empty() {
+            self.task_batch_delete_pending = true;
+        }
+    }
+
+    /// 批量删除的确认：逐个删（源 `Promise.all(ids.map(deleteTask))`），清空勾选；
+    /// 删掉的若含当前选中的任务，就落到当前会话剩余任务里最新的那条。
+    pub(crate) fn confirm_task_batch_delete(&mut self) {
+        self.task_batch_delete_pending = false;
+        let ids: Vec<String> = self.selected_task_ids.clone();
+        if ids.is_empty() {
+            return;
+        }
+        let Some(store) = &self.store else {
+            return;
+        };
+        let mut failure: Option<String> = None;
+        for task_id in &ids {
+            match store.delete_task(task_id) {
+                Ok(_) => {}
+                Err(error) => {
+                    if failure.is_none() {
+                        failure = Some(error.to_string());
+                    }
+                }
+            }
+        }
+        self.selected_task_ids.clear();
+        if let Some(error) = failure {
+            self.task_notice = Some(error);
+        } else {
+            self.task_notice = None;
+        }
+        let selected_removed = self
+            .selected_task
+            .as_ref()
+            .is_some_and(|selected| ids.contains(selected));
+        if selected_removed {
+            let remaining: Vec<&Task> = self
+                .data
+                .tasks
+                .iter()
+                .filter(|task| {
+                    task.session_id == self.selected_session
+                        && !ids.contains(&task.task_id)
+                })
+                .collect();
+            let next = remaining
+                .iter()
+                .max_by(|left, right| {
+                    left.created_at
+                        .cmp(&right.created_at)
+                        .then_with(|| left.task_id.cmp(&right.task_id))
+                })
+                .map(|task| task.task_id.clone());
+            clear_task_selection(self);
+            if let Some(next) = next {
+                self.select_task(next);
+            }
+        }
+        let _ = self.reload_console();
     }
 
     /// 复制提示词: the list says the copy happened — the source's in-place
@@ -203,6 +317,8 @@ impl Shell {
         let Some((task_id, _)) = self.task_delete_pending.take() else {
             return;
         };
+        self.selected_task_ids
+            .retain(|selected| selected != &task_id);
         let Some(store) = &self.store else {
             return;
         };

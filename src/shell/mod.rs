@@ -249,6 +249,12 @@ pub(crate) struct Shell {
     /// 会话列工作区组的右键菜单留下的状态（ADR-112）：重命名 / 查看根路径两层
     /// 模态层与复制回执；菜单本身是 `ContextMenu` 的元素状态。
     pub(crate) workspace_menu: WorkspaceMenuState,
+    /// 会话右键菜单（重命名 / 删除会话层）与分组展开状态。
+    pub(crate) session_menu: SessionUiState,
+    /// 任务列表批量删除的勾选集合（源 `selectedTaskIds`）。
+    pub(crate) selected_task_ids: Vec<String>,
+    /// 批量删除确认层开着（源 `window.confirm(taskListBatchDeleteConfirm (N))`）。
+    pub(crate) task_batch_delete_pending: bool,
     /// The task list's search box, and the page it reads. The two belong together:
     /// a keystroke is a new question, so it starts at page one — the same reset the
     /// source does in its `changeSearch` effect.
@@ -491,6 +497,12 @@ pub(crate) struct Shell {
     pub(crate) narrow: bool,
     /// 窄窗下侧栏是否被用户临时拉开。宽窗里没有意义（永远展开）。
     pub(crate) sidebar_open: bool,
+    /// 宽窗里侧栏是否收成图标栏（源 `sidebarCollapsed`）。
+    pub(crate) nav_collapsed: bool,
+    /// 导航分组折叠：存 `NAV_GROUPS` 的下标，默认全展开（源 `openGroups`）。
+    pub(crate) closed_nav_groups: Vec<usize>,
+    /// 侧栏脚部的系统时间文字，每秒刷新一次（源 `systemTime`）。
+    pub(crate) now_text: String,
     /// 尺寸订阅。拖窗口不会重跑 `render`，没有它这个标志会永远停在启动时那一档。
     pub(crate) _bounds_subscription: Subscription,
 }
@@ -676,6 +688,7 @@ impl Shell {
             .filter(|session| session.workspace_id.as_deref() == Some(workspace_id.as_str()))
             .max_by(|left, right| left.updated_at.cmp(&right.updated_at))
             .map(|session| session.session_id.clone());
+        self.session_menu.active_workspace_id = Some(workspace_id.clone());
         self.workspace_scope = Some(workspace_id);
         self.page = Page::Tasks;
         clear_task_selection(self);

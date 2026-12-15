@@ -72,12 +72,111 @@ impl Shell {
             .into_any_element()
     }
 
+    /// 「工作空间 N」分组标题行：源 `session-group-head` 的可点标题去工作区页。
+    /// 只在不 scoped 时出现（scoped 时列顶是 scope 条）。
+    pub(crate) fn session_workspaces_header(&self, cx: &Context<Self>, theme: &Theme) -> AnyElement {
+        let lang = self.lang;
+        let count = self.data.workspaces.len();
+        let target: WeakEntity<Self> = cx.weak_entity();
+        bare_row()
+            .id("session-workspaces-head")
+            .child(
+                h_flex()
+                    .items_center()
+                    .gap_2()
+                    .w_full()
+                    .min_w(px(0.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(tr(lang, "workspaceGroupTitle").to_string()),
+                    )
+                    .child(
+                        div()
+                            .flex_shrink_0()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(count.to_string()),
+                    ),
+            )
+            .click(theme, move |_, _, app| {
+                let _ = target.update(app, |this, cx| {
+                    this.page = Page::Workspaces;
+                    cx.notify();
+                });
+            })
+            .into_any_element()
+    }
+
+    /// scoped 会话列顶部的「当前工作区 · 名称 / 查看全部」条（源 `workspace-scope-bar`）。
+    pub(crate) fn session_scope_bar(&self, cx: &Context<Self>, theme: &Theme) -> AnyElement {
+        let lang = self.lang;
+        let Some(scope) = self.workspace_scope.as_deref() else {
+            return div().into_any_element();
+        };
+        let name = self
+            .data
+            .workspaces
+            .iter()
+            .find(|workspace| workspace.workspace_id == scope)
+            .map(|workspace| {
+                if workspace.name.is_empty() {
+                    workspace.workspace_id.clone()
+                } else {
+                    workspace.name.clone()
+                }
+            })
+            .unwrap_or_else(|| scope.to_string());
+        let target: WeakEntity<Self> = cx.weak_entity();
+        h_flex()
+            .items_center()
+            .gap_2()
+            .w_full()
+            .min_w(px(0.))
+            .pb_1()
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(tr(lang, "workspaceScopeLabel").to_string()),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.))
+                    .text_xs()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(name),
+            )
+            .child(
+                Button::new("workspace-scope-clear")
+                    .ghost()
+                    .compact()
+                    .text_xs()
+                    .label(tr(lang, "workspaceScopeClear"))
+                    .on_click(move |_, _, cx| {
+                        let target = target.clone();
+                        let _ = target.update(cx, |this, cx| {
+                            this.workspace_scope = None;
+                            cx.notify();
+                        });
+                    }),
+            )
+            .into_any_element()
+    }
+
     /// One group's header: name and count on the left, the 「添加会话」 button on
-    /// the right. Clicking the header folds the group's rows (`collapsedWorkspaces`
+    /// the right. Clicking the caret folds the group's rows (`collapsedWorkspaces`
     /// in the source — component memory there, shell memory here).
     ///
     /// 工作区组头还挂 `ContextMenu`（ADR-112）：源 `SessionTabs.jsx` 的
     /// `onContextMenu` 在同一处打开五项菜单；无工作区的「任务」组没有这层菜单。
+    /// 主区域单击高亮当前工作区（源 `onSelectWorkspace` + 展开分组），双击进入该
+    /// 工作区的 scoped 任务台（源 `onDoubleClick={onOpenWorkspace}`）。
     pub(crate) fn session_group_header(
         &self,
         cx: &Context<Self>,
@@ -93,18 +192,64 @@ impl Shell {
         let toggle_target = weak.clone();
         let add_target = weak.clone();
         let menu_weak = weak.clone();
-        let code_target = weak;
+        let code_target = weak.clone();
+        let main_target = weak.clone();
         let toggle_owned = owned.clone();
+        let main_owned = owned.clone();
         let menu_owned = owned.clone();
         let menu_lang = self.lang;
+        let active = workspace_id.is_some()
+            && self.session_menu.active_workspace_id.as_deref() == workspace_id;
         let chevron = if collapsed {
             gpui_kit::assets::IconName::ChevronRight
         } else {
             gpui_kit::assets::IconName::ChevronDown
         };
+        let folder = if collapsed {
+            gpui_kit::assets::IconName::Folder
+        } else {
+            gpui_kit::assets::IconName::FolderOpen
+        };
         let group_key = owned.as_deref().unwrap_or("-").to_string();
+        let main = h_flex()
+            .id(SharedString::from(format!("session-group-main-{group_key}")))
+            .items_center()
+            .gap_1()
+            .flex_1()
+            .min_w(px(0.))
+            .cursor_pointer()
+            .rounded_md()
+            .child(
+                Icon::new(folder)
+                    .size(px(12.))
+                    .text_color(theme.muted_foreground),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.))
+                    .text_xs()
+                    .when(active, |this| {
+                        this.text_color(theme.foreground)
+                            .font_weight(FontWeight::SEMIBOLD)
+                    })
+                    .when(!active, |this| this.text_color(theme.muted_foreground))
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(label.to_string()),
+            )
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(count.to_string()),
+            );
         let row = bare_row()
             .id(SharedString::from(format!("session-group-{group_key}")))
+            .when(active, |this| {
+                this.bg(theme.primary.opacity(0.08)).rounded_md()
+            })
             .child(
                 h_flex()
                     .items_center()
@@ -112,27 +257,42 @@ impl Shell {
                     .w_full()
                     .min_w(px(0.))
                     .child(
-                        Icon::new(chevron)
-                            .size(px(12.))
-                            .text_color(theme.muted_foreground),
+                        Button::new(SharedString::from(format!("session-fold-{group_key}")))
+                            .ghost()
+                            .compact()
+                            .icon(chevron)
+                            .on_click(move |_, _, cx| {
+                                cx.stop_propagation();
+                                let target = toggle_target.clone();
+                                let owned = toggle_owned.clone();
+                                let _ = target.update(cx, |this, cx| {
+                                    this.toggle_group(owned.as_deref());
+                                    cx.notify();
+                                });
+                            }),
                     )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w(px(0.))
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .child(label.to_string()),
-                    )
-                    .child(
-                        div()
-                            .flex_shrink_0()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .child(count.to_string()),
-                    )
+                    .child(main.click(theme, move |event, _, cx| {
+                        cx.stop_propagation();
+                        let target = main_target.clone();
+                        let owned = main_owned.clone();
+                        let double_click = event.click_count() >= 2;
+                        let _ = target.update(cx, |this, cx| {
+                            if double_click {
+                                if let Some(workspace_id) = owned.clone() {
+                                    this.open_workspace(workspace_id);
+                                }
+                            } else {
+                                this.session_menu.active_workspace_id = owned.clone();
+                                if let Some(workspace_id) = owned {
+                                    this.collapsed_workspaces
+                                        .retain(|folded| folded != &workspace_id);
+                                } else {
+                                    this.collapsed_orphans = false;
+                                }
+                            }
+                            cx.notify();
+                        });
+                    }))
                     .child(
                         Button::new(SharedString::from(format!("session-add-{group_key}")))
                             .ghost()
@@ -169,16 +329,7 @@ impl Shell {
                             }),
                         )
                     }),
-            )
-            .click(theme, move |_, _, cx| {
-                cx.stop_propagation();
-                let target = toggle_target.clone();
-                let owned = toggle_owned.clone();
-                let _ = target.update(cx, |this, cx| {
-                    this.toggle_group(owned.as_deref());
-                    cx.notify();
-                });
-            });
+            );
         match menu_owned {
             Some(workspace_id) => {
                 let menu_workspace_id = Rc::new(workspace_id);

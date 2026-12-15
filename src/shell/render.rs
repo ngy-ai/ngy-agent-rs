@@ -110,6 +110,17 @@ impl Render for Shell {
         if self.workspace_menu.root_view.is_some() {
             frame = frame.child(self.workspace_root_view_modal(cx));
         }
+        // 会话树的重命名 / 删除会话两层（源 `SessionTabs.jsx`）。
+        if self.session_menu.rename_session.is_some() {
+            frame = frame.child(self.session_rename_modal(cx));
+        }
+        if self.session_menu.delete_pending.is_some() {
+            frame = frame.child(self.session_delete_modal(cx));
+        }
+        // 任务列表的批量删除确认层（源 `deleteTaskSelection` 的 window.confirm）。
+        if self.task_batch_delete_pending {
+            frame = frame.child(self.task_batch_delete_modal(cx));
+        }
         // 记忆页的三层（ADR-084）：表单、移除确认、记忆设置。遮罩都可以点，卡片自己
         // `occlude`；三者互斥（开一个会收起另外两个），顺序只是与上面保持一致。
         if self.memory_form_open {

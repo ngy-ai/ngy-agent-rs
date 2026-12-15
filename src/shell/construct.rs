@@ -4,6 +4,7 @@
 //! is missing, because a database that is absent is a state the source also
 //! ran in.
 
+use crate::shell::chrome::system_time_text;
 use crate::*;
 
 impl Shell {
@@ -249,6 +250,9 @@ impl Shell {
             events_scroll: ScrollHandle::default(),
             workspace_scope: None,
             workspace_menu: WorkspaceMenuState::default(),
+            session_menu: SessionUiState::default(),
+            selected_task_ids: Vec::new(),
+            task_batch_delete_pending: false,
             task_search,
             _task_search_subscription: task_search_sub,
             task_page: 1,
@@ -344,8 +348,12 @@ impl Shell {
             _appearance_subscription: appearance_subscription,
             narrow,
             sidebar_open: false,
+            nav_collapsed: false,
+            closed_nav_groups: Vec::new(),
+            now_text: system_time_text(),
             _bounds_subscription: bounds_subscription,
         };
+        Self::start_clock(cx);
         if let Ok(task_id) = std::env::var("NGY_TASK") {
             if let Some(task) = shell
                 .data

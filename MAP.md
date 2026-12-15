@@ -141,6 +141,11 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **工作区右键菜单 2026-12-15（ADR-112）**：任务台会话列的工作区分组头挂 `ContextMenuExt` 五项菜单（编程模式 / 重命名 / 查看根路径 / 复制根路径 / 删除工作空间，删红字），与源 `SessionTabs.jsx::wsMenu` 同序同键；重命名与查看根路径走窗口根模态层（`WorkspaceMenuState`，重命名输入回车提交、只发 `{name}`，根路径只读等宽框聚焦全选），复制根路径写剪贴板后在会话列标题下亮「已复制」1600ms（`WORKSPACE_COPY_FEEDBACK_MS`；源菜单点击后不自动收，故换项上文案），删除确认按 `App.jsx::deleteWorkspaceHandler` 问不带名字的 `workspaceDeleteConfirm` 并清 `workspace_scope`（工作区页仍带 `(name)`）；`shell/mod.rs` 的窗口状态类型先拆到 `shell/task_pane.rs`；夹具 `workspace_menu.json`（`gen_workspace_menu.mjs` 真 JSX / JS 求值），根包 `cargo test` 108 通过（含 `tests/workspace_menu.rs` 7 项），新增 / 改动文件 clippy 零警告，临时副本库实拍全流程通过。
 
+
+**壳层对齐源顶栏与侧栏 2026-12-15（ADR-113）**：侧栏头加 BrandMark 与 `NGY Agent / Web 控制台`，宽窗可收成图标栏，导航分组可折叠；页头改为「小组名 + 标题」在左、外观与语言两枚下拉在右（原侧栏脚部下拉移入顶栏，三档语义保留），删除 `ui::select::dropdown_row`；侧栏脚部改回健康圆点 + 状态与每秒刷新的系统时间（chrono 本地格式，后台定时器自动退出）。`shell/construct.rs` 先拆出 `construct_empty.rs` 守住行数上限；根包 `cargo test` 111 通过。
+
+**任务台会话树与任务列表对齐 2026-12-15（ADR-114）**：`dao-rs/src/session_write.rs` 移植会话重命名 / 删除（长度先于 trim、最后会话 400、事务级联删除，14 例真实路由夹具 + 2 项测试）；会话列补「工作空间 N」标题行、scope 条、全工作区分组、活动工作区高亮、折叠箭头与双击进入 scoped、会话数量徽标、会话右键重命名 / 删除模态层、每组 10 行与「查看更多 (N)」；任务列表补标题栏刷新与批量删除、行首复选框、`name || query`、智能体徽标、meta 行内菜单、页尾全选与已选计数、批量删除确认层与删除后选中回落；根包 `cargo test` 111 通过。
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |

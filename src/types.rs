@@ -602,3 +602,22 @@ pub(crate) struct WorkspaceMenuState {
     /// 回执代号：1600ms 后只有仍是这一轮的回执才被清掉（源 `clearTimeout` 同义）。
     pub(crate) notice_generation: u64,
 }
+
+/// 任务台会话列的会话右键菜单与「查看更多」展开状态。
+///
+/// 源 `SessionTabs.jsx` 的 `menu` 打开「重命名 / 删除会话」两项，重命名是树下的
+/// 行内输入（桌面端收进窗口级模态层，与工作区重命名同形）；`expandedGroups`
+/// 记录哪些分组点过「查看更多」。
+#[derive(Default)]
+pub(crate) struct SessionUiState {
+    pub(crate) rename_session: Option<String>,
+    pub(crate) rename_input: Option<Entity<InputState>>,
+    pub(crate) rename_subscription: Option<Subscription>,
+    pub(crate) rename_error: Option<String>,
+    /// 待确认删除的会话：`(session_id, name)`。
+    pub(crate) delete_pending: Option<(String, String)>,
+    /// 已展开全部分组行的分组键（工作区 id 或 `__orphan__`）。
+    pub(crate) expanded_groups: Vec<String>,
+    /// 源 `activeWorkspaceId`：点会话或工作区组头时高亮的那一行。
+    pub(crate) active_workspace_id: Option<String>,
+}

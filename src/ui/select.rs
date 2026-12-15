@@ -24,9 +24,8 @@ pub(crate) struct SelectOption {
 
 /// 页面上的一枚下拉按钮：收起时写着当前值，右边一个 ▾，点开是选项列表。
 ///
-/// 与 `dropdown_row` 的区别只有样式和展开方向：侧栏脚部占满一行、向上展开
-/// （它贴着窗口底边），页面里的这一枚按内容宽度、向**下**展开。菜单本身是同一段
-/// 代码（`fill_menu`），所以两处不会长成两种下拉。
+/// 顶栏右侧的外观 / 语言两枚、页面里的筛选与表单下拉都用这一枚：按内容宽度、
+/// 菜单统一走 `fill_menu`，所以全窗不会长出两种下拉。
 /// `id` 接 `impl Into<SharedString>`：黑名单表单的每个参数行各有一枚下拉，编号随行下标
 /// 拼在 id 里（`deny-field-0` …），与另外几处固定的一枚共用一个入口。
 pub(crate) fn dropdown_button(
@@ -69,30 +68,4 @@ fn fill_menu(menu: PopupMenu, options: &Rc<Vec<SelectOption>>) -> PopupMenu {
         );
     }
     menu
-}
-
-/// 一行下拉：左边标签 + 当前值，右边一个 ▾，点开是选项列表。
-pub(crate) fn dropdown_row(
-    theme: &Theme,
-    id: &'static str,
-    label: &str,
-    value: String,
-    options: Vec<SelectOption>,
-) -> AnyElement {
-    // 菜单每次展开都会重跑 builder（关闭时清空、再打开时重建），所以选项集要能
-    // 被借用多次；`Rc` 让每项的回调只克隆一个句柄。
-    let options = Rc::new(options);
-    Button::new(id)
-        .ghost()
-        .compact()
-        .w_full()
-        .text_xs()
-        .text_color(theme.muted_foreground)
-        .label(format!("{label} · {value}"))
-        .dropdown_caret(true)
-        // 向上展开：脚部就在窗口底边（见文件头）。
-        .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
-            fill_menu(menu, &options)
-        })
-        .into_any_element()
 }

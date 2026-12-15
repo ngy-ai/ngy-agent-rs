@@ -14,6 +14,7 @@ mod layout;
 mod markdown;
 mod schedules;
 mod search;
+mod session_menu;
 mod shell;
 mod skills_add;
 mod task_detail;

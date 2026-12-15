@@ -1,5 +1,6 @@
 //! `Shell::empty`: the no-data shell used by the failed state and tests.
 
+use crate::shell::chrome::system_time_text;
 use crate::*;
 
 impl Shell {
@@ -7,6 +8,12 @@ impl Shell {
     /// The shell with no data. Still needs a window: the search box is an input
     /// state, and an input state cannot be built without one.
     pub(crate) fn empty(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let shell = Self::empty_without_clock(window, cx);
+        Self::start_clock(cx);
+        shell
+    }
+
+    fn empty_without_clock(window: &mut Window, cx: &mut Context<Self>) -> Self {
         // 同 `new`：输入框的占位符要按当前语言写（ADR-064）。
         let prefs = UiPrefs::load();
         let memory_search = cx
@@ -112,6 +119,9 @@ impl Shell {
             events_scroll: ScrollHandle::default(),
             workspace_scope: None,
             workspace_menu: WorkspaceMenuState::default(),
+            session_menu: SessionUiState::default(),
+            selected_task_ids: Vec::new(),
+            task_batch_delete_pending: false,
             task_search,
             _task_search_subscription: task_search_sub,
             task_page: 1,
@@ -298,6 +308,9 @@ impl Shell {
             _appearance_subscription: appearance_subscription,
             narrow,
             sidebar_open: false,
+            nav_collapsed: false,
+            closed_nav_groups: Vec::new(),
+            now_text: system_time_text(),
             _bounds_subscription: bounds_subscription,
         }
     }

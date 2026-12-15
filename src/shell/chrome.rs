@@ -5,76 +5,239 @@
 //! fourteen items (ADR-017) — and it owns the only place a page is chosen.
 
 use std::rc::Rc;
+use std::time::Duration;
+
+use gpui_kit::assets::IconName;
 
 use crate::*;
+
+/// 侧栏脚部的系统时间，格式与 `toLocaleString()` 的 zh-CN 输出一致
+/// （`2026/12/15 14:35:11`）。
+pub(crate) fn system_time_text() -> String {
+    use chrono::Local;
+    Local::now().format("%Y/%m/%d %H:%M:%S").to_string()
+}
 
 impl Shell {
     pub(crate) fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let weak: WeakEntity<Self> = cx.weak_entity();
         let current = self.page;
-        // Four groups, as in the source app. `SidebarGroup` draws the heading and
-        // owns the items, which is why the groups are the sidebar's children
-        // rather than a flat menu with heading rows wedged in.
-        let mut groups = Vec::new();
         let lang = self.lang;
-        for (group, pages) in NAV_GROUPS {
-            let mut items = SidebarGroup::new(tr(lang, group));
-            for &page in pages {
-                let target = weak.clone();
-                items = items.child(
-                    SidebarMenuItem::new(page.label(lang))
-                        .id(page.id())
-                        .active(page == current)
-                        // 侧栏菜单项自带悬停态（`sidebar/menu.rs` 用
-                        // `sidebar_accent.opacity(0.8)`），所以这里直接用 `on_click`，
-                        // 不经过 `Clickable`——再过一遍会把组件的选中态底色盖掉。
+        let icon_collapsed = !self.narrow && self.nav_collapsed;
+        // Four groups, as in the source app. `SidebarGroup` draws the heading and
+        // owns the items; a closed group keeps its heading and simply drops the
+        // children, with the chevron in the group's suffix flipping back open.
+        let mut groups = Vec::new();
+        for (index, (group, pages)) in NAV_GROUPS.iter().enumerate() {
+            let is_closed = self.closed_nav_groups.contains(&index);
+            let mut items = Vec::new();
+            if !is_closed {
+                for &page in *pages {
+                    let target = weak.clone();
+                    items.push(
+                        SidebarMenuItem::new(page.label(lang))
+                            .id(page.id())
+                            .active(page == current)
+                            // 侧栏菜单项自带悬停态（`sidebar/menu.rs` 用
+                            // `sidebar_accent.opacity(0.8)`），所以这里直接用 `on_click`，
+                            // 不经过 `Clickable`——再过一遍会把组件的选中态底色盖掉。
+                            .on_click(move |_, _, app| {
+                                let _ = target.update(app, |this, cx| {
+                                    this.page = page;
+                                    // `handleNavigate` resets the console to 任务详情 on
+                                    // every sidebar click; the log tab stays one click away.
+                                    this.task_pane.tab = TaskTab::Detail;
+                                    this.events_scroll = ScrollHandle::default();
+                                    // Entering the console from the sidebar means "all
+                                    // conversations"; a workspace scope is set only by
+                                    // opening a workspace.
+                                    if page == Page::Tasks {
+                                        this.workspace_scope = None;
+                                    }
+                                    // 窄窗里侧栏是临时拉开的：选完一页就该收回去，
+                                    // 否则页面还没看，先被它占了 255（ADR-055）。
+                                    this.sidebar_open = false;
+                                    cx.notify();
+                                });
+                            }),
+                    );
+                }
+            }
+            let toggle_target = weak.clone();
+            let toggle = move |_: &mut Window, _: &mut App| {
+                let target = toggle_target.clone();
+                Button::new(format!("nav-group-{index}"))
+                    .ghost()
+                    .compact()
+                    .icon(Icon::new(if is_closed {
+                        IconName::ChevronRight
+                    } else {
+                        IconName::ChevronDown
+                    }))
+                    .on_click(move |_, _, app| {
+                        let _ = target.update(app, |this, cx| {
+                            if let Some(position) = this
+                                .closed_nav_groups
+                                .iter()
+                                .position(|&item| item == index)
+                            {
+                                this.closed_nav_groups.remove(position);
+                            } else {
+                                this.closed_nav_groups.push(index);
+                            }
+                            cx.notify();
+                        });
+                    })
+            };
+            groups.push(
+                SidebarGroup::new(tr(lang, *group))
+                    .suffix(toggle)
+                    .children(items),
+            );
+        }
+
+        let theme = cx.theme();
+        let brand = div()
+            .size(px(28.))
+            .flex_shrink_0()
+            .rounded_lg()
+            .bg(theme.primary)
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(theme.primary_foreground)
+                    .child("N"),
+            );
+        let mut header = h_flex().w_full().items_center().gap_2().px_3().py_2();
+        if icon_collapsed {
+            header = header.justify_center().child(brand);
+        } else {
+            let toggle_weak = weak.clone();
+            header = header
+                .child(brand)
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .text_base()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(tr(lang, "appTitle")),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.muted_foreground)
+                                .child(tr(lang, "appSubtitle")),
+                        ),
+                );
+            if !self.narrow {
+                header = header.child(
+                    SidebarToggleButton::new()
+                        .collapsed(self.nav_collapsed)
+                        .accessibility_label(tr(
+                            lang,
+                            if self.nav_collapsed {
+                                "navExpand"
+                            } else {
+                                "navCollapse"
+                            },
+                        ))
                         .on_click(move |_, _, app| {
-                            let _ = target.update(app, |this, cx| {
-                                this.page = page;
-                                // `handleNavigate` resets the console to 任务详情 on
-                                // every sidebar click; the log tab stays one click away.
-                                this.task_pane.tab = TaskTab::Detail;
-                                this.events_scroll = ScrollHandle::default();
-                                // Entering the console from the sidebar means "all
-                                // conversations"; a workspace scope is set only by
-                                // opening a workspace.
-                                if page == Page::Tasks {
-                                    this.workspace_scope = None;
-                                }
-                                // 窄窗里侧栏是临时拉开的：选完一页就该收回去，
-                                // 否则页面还没看，先被它占了 255（ADR-055）。
-                                this.sidebar_open = false;
+                            let _ = toggle_weak.update(app, |this, cx| {
+                                this.nav_collapsed = !this.nav_collapsed;
                                 cx.notify();
                             });
                         }),
                 );
             }
-            groups.push(items);
         }
 
-        let theme = cx.theme();
-        let header = v_flex()
-            .px_3()
-            .py_2()
-            .gap_1()
-            .child(div().text_base().child("ngy agent"))
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(tr(lang, "guiLocalRun")),
-            );
+        let health = self.data.health;
+        let dot = div()
+            .size(px(7.))
+            .rounded_full()
+            .bg(match health {
+                Health::Ok => theme.success,
+                Health::Unavailable => theme.danger,
+            });
+        let footer = if icon_collapsed {
+            h_flex()
+                .w_full()
+                .justify_center()
+                .pb_3()
+                .child(dot)
+                .into_any_element()
+        } else {
+            v_flex()
+                .w_full()
+                .gap_1()
+                .px_3()
+                .pb_3()
+                .child(
+                    h_flex()
+                        .items_center()
+                        .gap_2()
+                        .child(dot)
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.muted_foreground)
+                                .child(format!(
+                                    "{} · {}",
+                                    tr(lang, "healthLabel"),
+                                    match health {
+                                        Health::Ok => tr(lang, "healthOk"),
+                                        Health::Unavailable => tr(lang, "healthUnavailable"),
+                                    }
+                                )),
+                        ),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(format!(
+                            "{} · {}",
+                            tr(lang, "sidebarSystemTime"),
+                            self.now_text
+                        )),
+                )
+                .into_any_element()
+        };
 
-        // 外观是这扇窗里唯一一个「设置」级的选择，所以放在导航脚下，而不是另开一页：
-        // 它得在任何页面都点得到，而它改的正是整扇窗的底（ADR-051）。收起时那一行写
-        // **当前值**——「跟随系统」不是藏起来的默认，是下拉里的一档，所以不用再解释
-        // 「怎么回到自动」。上一版是点一下走一档，三档循环点两次才能回来；改成下拉
-        // 之后一眼看得见三个选项（ADR-063）。
+        let mut sidebar = Sidebar::new("shell-nav")
+            .h_full()
+            .collapsible(if self.narrow {
+                SidebarCollapsible::Offcanvas
+            } else {
+                SidebarCollapsible::Icon
+            })
+            .collapsed(if self.narrow {
+                !self.sidebar_open
+            } else {
+                self.nav_collapsed
+            })
+            .header(header);
+        for group in groups {
+            sidebar = sidebar.child(group);
+        }
+        sidebar.footer(footer)
+    }
+
+    /// 顶栏右侧的两枚下拉：外观与语言。源 `AppTopbar.jsx` 把它们放在页头右端，
+    /// 不再占用侧栏脚部（脚部改回系统状态与系统时间）。
+    fn chrome_controls(&self, cx: &mut Context<Self>) -> AnyElement {
+        let weak: WeakEntity<Self> = cx.weak_entity();
         let choice = self.theme_choice;
-        let appearance = dropdown_row(
-            theme,
+        let lang = self.lang;
+        let appearance = dropdown_button(
             "theme-select",
-            tr(lang, "guiAppearance"),
             choice.label(lang).to_string(),
             [ThemeChoice::System, ThemeChoice::Light, ThemeChoice::Dark]
                 .into_iter()
@@ -97,14 +260,10 @@ impl Shell {
                     }
                 })
                 .collect(),
+            Anchor::BottomRight,
         );
-
-        // 语言也是一行下拉，写**当前这门语言自己的名字**：一个只读得懂俄语的人
-        // 不用先认得「Russian」才知道选哪个（ADR-061 的规矩，ADR-063 只换了形状）。
-        let language = dropdown_row(
-            theme,
+        let language = dropdown_button(
             "lang-select",
-            tr(lang, "languageLabel"),
             lang.native().to_string(),
             i18n::LOCALES
                 .into_iter()
@@ -129,41 +288,30 @@ impl Shell {
                     }
                 })
                 .collect(),
+            Anchor::BottomRight,
         );
-
-        let footer = v_flex()
-            .w_full()
-            .gap_1()
-            .pb_2()
+        h_flex()
+            .flex_shrink_0()
+            .items_center()
+            .gap_2()
             .child(appearance)
-            .child(language);
-
-        let mut sidebar = Sidebar::new("shell-nav")
-            .h_full()
-            .collapsible(if self.narrow {
-                SidebarCollapsible::Offcanvas
-            } else {
-                SidebarCollapsible::None
-            })
-            .collapsed(self.narrow && !self.sidebar_open)
-            .header(header);
-        for group in groups {
-            sidebar = sidebar.child(group);
-        }
-        sidebar.footer(footer)
+            .child(language)
+            .into_any_element()
     }
 
     /// 页面标题那一行。窄窗里侧栏是收起的，必须留一个看得见的入口把它拉回来，
     /// 否则导航就只剩启动时那一页——收起来省下的宽度会把「怎么回去」一起收走
     /// （ADR-055）。宽窗没有这个按钮：侧栏一直在，按钮只会是个多余的方块。
     pub(crate) fn page_title(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let lang = self.lang;
         let mut row = h_flex().items_center().gap_3();
         if self.narrow {
             let weak: WeakEntity<Self> = cx.weak_entity();
             row = row.child(
                 SidebarToggleButton::new()
                     .collapsed(!self.sidebar_open)
-                    .accessibility_label(tr(self.lang, "guiSidebar"))
+                    .accessibility_label(tr(lang, "guiSidebar"))
                     .on_click(move |_, _, app| {
                         let _ = weak.update(app, |this, cx| {
                             this.sidebar_open = !this.sidebar_open;
@@ -172,20 +320,55 @@ impl Shell {
                     }),
             );
         }
-        // 标题让出宽度：右侧可能有动作按钮（源面板的 `panel-titlebar` 就是
-        // 「标题 + 说明」在左、按钮在右）。`min_w_0` 是为长语言留的——标题再长也
-        // 不该把按钮挤出窗口（ADR-064 的教训）。
+        // 源 `AppTopbar`：上面一行小组名（工作台 / 构建 / 模型服务 / 系统），
+        // 下面一行页面标题。`min_w_0` 是为长语言留的——标题再长也不该把右侧
+        // 按钮挤出窗口（ADR-064 的教训）。
+        let group = NAV_GROUPS
+            .iter()
+            .find(|(_, pages)| pages.contains(&self.page))
+            .map(|(group, _)| *group)
+            .unwrap_or("navGroupWorkspace");
         row = row.child(
-            div()
+            v_flex()
                 .flex_1()
                 .min_w_0()
-                .text_2xl()
-                .child(self.page.label(self.lang)),
+                .gap_0()
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(tr(lang, group)),
+                )
+                .child(
+                    div()
+                        .text_2xl()
+                        .child(self.page.label(lang)),
+                ),
         );
         if let Some(actions) = self.header_actions(cx) {
             row = row.child(div().flex_shrink_0().child(actions));
         }
+        row = row.child(self.chrome_controls(cx));
         row.into_any_element()
+    }
+
+    /// 每秒刷新一次侧栏脚部的系统时间（源 `setInterval(..., 1000)`）。
+    /// 窗口销毁后 `upgrade` 落空，循环自己退出。
+    pub(crate) fn start_clock(cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| loop {
+            cx.background_executor().timer(Duration::from_secs(1)).await;
+            let Some(shell) = this.upgrade() else {
+                break;
+            };
+            shell.update(cx, |this, cx| {
+                let next = system_time_text();
+                if this.now_text != next {
+                    this.now_text = next;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     /// 标题行右端的动作位。

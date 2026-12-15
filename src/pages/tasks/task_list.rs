@@ -43,7 +43,7 @@ impl Shell {
             .p_3()
             .overflow_y_scroll()
             .track_scroll(&self.tasks_scroll)
-            .child(pane_title(theme, tr(self.lang, "taskListTitle"), tasks.len()))
+            .child(self.task_list_title(theme, weak.clone(), tasks.len()))
             .child(div().w_full().child(Input::new(&self.task_search).cleanable(true)));
 
         if let Some(notice) = &self.task_notice {
@@ -64,7 +64,7 @@ impl Shell {
         if total_pages > 1 {
             column = column.child(pager(
                 theme,
-                weak,
+                weak.clone(),
                 "task",
                 page,
                 total_pages,
@@ -72,7 +72,138 @@ impl Shell {
                 apply_task_page,
             ));
         }
+        if !visible.is_empty() {
+            let page_ids: Vec<String> = visible
+                .iter()
+                .map(|task| task.task_id.clone())
+                .collect();
+            column = column.child(self.task_selection_footer(theme, weak, &page_ids));
+        }
         column
+    }
+
+    /// 任务列表标题栏：标题 + 数量在左，刷新与批量删除两枚图标在右
+    /// （源 `TaskToolbarActions.jsx`；没勾选时删除按钮禁用）。
+    fn task_list_title(
+        &self,
+        theme: &Theme,
+        weak: WeakEntity<Self>,
+        total: usize,
+    ) -> AnyElement {
+        let lang = self.lang;
+        let refresh_target = weak.clone();
+        let delete_target = weak;
+        h_flex()
+            .items_center()
+            .justify_between()
+            .gap_2()
+            .pb_1()
+            .child(
+                h_flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(tr(lang, "taskListTitle")),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(total.to_string()),
+                    ),
+            )
+            .child(
+                h_flex()
+                    .items_center()
+                    .gap_1()
+                    .child(
+                        Button::new("task-refresh")
+                            .ghost()
+                            .compact()
+                            .icon(gpui_kit::assets::IconName::RefreshCw)
+                            .tooltip(tr(lang, "taskListRefresh"))
+                            .on_click(move |_, _, cx| {
+                                let target = refresh_target.clone();
+                                let _ = target.update(cx, |this, cx| {
+                                    this.refresh_tasks();
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        Button::new("task-batch-delete")
+                            .ghost()
+                            .compact()
+                            .icon(gpui_kit::assets::IconName::Trash)
+                            .tooltip(tr(lang, "taskListBatchDelete"))
+                            .on_click(move |_, _, cx| {
+                                let target = delete_target.clone();
+                                let _ = target.update(cx, |this, cx| {
+                                    this.open_task_batch_delete();
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// 列表页尾的「选择」全选行与已选中计数（源 `session-task-head`，排在分页条后）。
+    fn task_selection_footer(
+        &self,
+        theme: &Theme,
+        weak: WeakEntity<Self>,
+        page_ids: &[String],
+    ) -> AnyElement {
+        let lang = self.lang;
+        let all_selected = !page_ids.is_empty()
+            && page_ids
+                .iter()
+                .all(|id| self.selected_task_ids.contains(id));
+        let ids = page_ids.to_vec();
+        let target = weak;
+        let checkbox = checkbox_box(theme, all_selected);
+        h_flex()
+            .items_center()
+            .justify_between()
+            .gap_2()
+            .pt_1()
+            .child(
+                h_flex()
+                    .id("task-select-all")
+                    .items_center()
+                    .gap_2()
+                    .cursor_pointer()
+                    .click(theme, move |_, _, cx| {
+                        let target = target.clone();
+                        let ids = ids.clone();
+                        let _ = target.update(cx, |this, cx| {
+                            this.toggle_page_selection(&ids);
+                            cx.notify();
+                        });
+                    })
+                    .child(checkbox)
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(tr(lang, "taskListColumnSelect")),
+                    ),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(format!(
+                        "{}: {}",
+                        tr(lang, "taskListSelected"),
+                        self.selected_task_ids.len()
+                    )),
+            )
+            .into_any_element()
     }
 
     /// One turn. Its meta line carries the status badge, the created time, the
@@ -86,66 +217,108 @@ impl Shell {
     ) -> Stateful<Div> {
         let id = task.task_id.clone();
         let selected = self.selected_task.as_deref() == Some(id.as_str());
+        let checked = self.selected_task_ids.contains(&id);
         let model = match task.model_name.as_deref() {
             Some(name) if !name.is_empty() => name.to_string(),
             _ => task.provider.clone(),
         };
+        let title = if task.name.is_empty() {
+            task.query.as_str()
+        } else {
+            task.name.as_str()
+        };
+        let agent_label = task_agent_label(self, task);
         let select_target = weak.clone();
+        let toggle_target = weak.clone();
+        let toggle_id = id.clone();
         let menu = self.task_row_menu(weak, task);
 
         row(theme, selected)
             .id(SharedString::from(format!("task-{id}")))
             .child(
-                div()
-                    .text_sm()
-                    .text_ellipsis()
-                    .pr_4()
-                    .child(shorten(&task.query, 90)),
-            )
-            .child(
                 h_flex()
+                    .items_start()
                     .gap_2()
-                    .items_center()
-                    .flex_wrap()
-                    .child(status_badge(
-                        theme,
-                        task_status_label(&task.status, self.lang),
-                        task_status_color(theme, &task.status),
-                    ))
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .child(stamp_of(&task.created_at)),
-                    )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .child(if model.is_empty() {
-                                "-".to_string()
-                            } else {
-                                model
-                            }),
-                    )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .child(trf(
-                                self.lang,
-                                "taskEventCountPrefix",
-                                &[&task.event_count.to_string()],
-                            )),
-                    ),
-            )
-            // 菜单按钮贴在行的右下角，与源一致：meta 行之后单独一行，右对齐。
-            .child(
-                h_flex()
-                    .justify_end()
                     .w_full()
                     .min_w(px(0.))
-                    .child(menu),
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("task-select-{id}")))
+                            .flex_shrink_0()
+                            .mt(px(2.))
+                            .cursor_pointer()
+                            .click(theme, move |_, _, cx| {
+                                cx.stop_propagation();
+                                let target = toggle_target.clone();
+                                let task_id = toggle_id.clone();
+                                let _ = target.update(cx, |this, cx| {
+                                    this.toggle_task_selected(&task_id);
+                                    cx.notify();
+                                });
+                            })
+                            .child(checkbox_box(theme, checked)),
+                    )
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .gap_1()
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .text_ellipsis()
+                                    .pr_4()
+                                    .child(shorten(title, 90)),
+                            )
+                            .child(
+                                h_flex()
+                                    .gap_2()
+                                    .items_center()
+                                    .flex_wrap()
+                                    .min_w(px(0.))
+                                    .child(status_badge(
+                                        theme,
+                                        task_status_label(&task.status, self.lang),
+                                        task_status_color(theme, &task.status),
+                                    ))
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(theme.muted_foreground)
+                                            .child(stamp_of(&task.created_at)),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(theme.muted_foreground)
+                                            .child(if model.is_empty() {
+                                                "-".to_string()
+                                            } else {
+                                                model
+                                            }),
+                                    )
+                                    .child(
+                                        div()
+                                            .rounded_full()
+                                            .px_1()
+                                            .bg(theme.muted)
+                                            .text_xs()
+                                            .text_color(theme.muted_foreground)
+                                            .child(agent_label),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(theme.muted_foreground)
+                                            .child(trf(
+                                                self.lang,
+                                                "taskEventCountPrefix",
+                                                &[&task.event_count.to_string()],
+                                            )),
+                                    )
+                                    .child(menu),
+                            ),
+                    ),
             )
             .click(theme, move |_, _, app| {
                 let id = id.clone();
@@ -272,5 +445,57 @@ impl Shell {
                     )
             })
             .into_any_element()
+    }
+}
+
+/// 任务行的复选框外观：勾上时蓝底白勾，未勾是一圈边。
+fn checkbox_box(theme: &Theme, checked: bool) -> Div {
+    let base = div()
+        .size(px(14.))
+        .rounded_sm()
+        .border_1()
+        .border_color(if checked { theme.primary } else { theme.border })
+        .flex()
+        .items_center()
+        .justify_center();
+    if checked {
+        base.bg(theme.primary).child(
+            Icon::new(gpui_kit::assets::IconName::Check)
+                .size(px(10.))
+                .text_color(theme.primary_foreground),
+        )
+    } else {
+        base
+    }
+}
+
+/// 任务行的智能体徽标文字：`resolveAgentName`（内置 build/ask/plan 走
+/// `modeBuild/modeAsk/modePlan` 文案，自定义智能体用它的名字，认不出的 id 原样）。
+fn task_agent_label(shell: &Shell, task: &Task) -> String {
+    if let Some(agent) = shell
+        .data
+        .agents
+        .iter()
+        .find(|agent| agent.agent_id == task.agent_id)
+    {
+        if agent.is_builtin {
+            if let Some(key) = match agent.agent_id.as_str() {
+                "build" => Some("modeBuild"),
+                "ask" => Some("modeAsk"),
+                "plan" => Some("modePlan"),
+                _ => None,
+            } {
+                return tr(shell.lang, key).to_string();
+            }
+        }
+        if !agent.name.is_empty() {
+            return agent.name.clone();
+        }
+    }
+    match task.agent_id.as_str() {
+        "build" => tr(shell.lang, "modeBuild").to_string(),
+        "ask" => tr(shell.lang, "modeAsk").to_string(),
+        "plan" => tr(shell.lang, "modePlan").to_string(),
+        other => other.to_string(),
     }
 }

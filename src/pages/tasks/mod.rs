@@ -24,9 +24,13 @@ mod events;
 mod panels;
 mod result;
 pub(crate) mod runtime;
+pub(crate) mod session_menu;
 mod sessions;
 mod task_list;
 pub(crate) mod workspace_menu;
+
+use session_menu::{ORPHAN_GROUP_KEY, fill_session_menu, visible_session_limit};
+use std::rc::Rc;
 
 use crate::*;
 
@@ -120,68 +124,104 @@ impl Shell {
             );
         }
 
-        if sessions.is_empty() {
-            let hint = if scoped {
-                tr(self.lang, "guiWorkspaceNoSessions")
-            } else {
-                tr(self.lang, "guiNoSessions")
-            };
-            session_column = session_column.child(empty_note(theme, hint));
-        } else if scoped {
-            for session in &sessions {
-                session_column = session_column.child(self.session_row(theme, weak.clone(), session));
-            }
+        // 源 `SessionTabs.jsx` 的树：scoped 时列顶是 scope 条（当前工作区 + 查看全部），
+        // 否则是「工作空间 N」标题行；工作区分组全部列出（没会话的分组写「暂无会话」），
+        // 无工作区的分组只在未 scoped 时出现，每组默认十行、其余折进「查看更多」。
+        if scoped {
+            session_column = session_column.child(self.session_scope_bar(cx, theme));
         } else {
-            // Un-scoped, the source groups by workspace and leaves the sessions no
-            // workspace owns under a "任务" group (`SessionTabs.jsx`).
-            for workspace in &self.data.workspaces {
-                let owned: Vec<&Session> = sessions
-                    .iter()
-                    .copied()
-                    .filter(|session| {
-                        session.workspace_id.as_deref() == Some(workspace.workspace_id.as_str())
-                    })
-                    .collect();
-                if owned.is_empty() {
-                    continue;
+            session_column = session_column.child(self.session_workspaces_header(cx, theme));
+        }
+        let lang = self.lang;
+        let workspaces: Vec<&Workspace> = match self.workspace_scope.as_deref() {
+            Some(scope) => self
+                .data
+                .workspaces
+                .iter()
+                .filter(|workspace| workspace.workspace_id == scope)
+                .collect(),
+            None => self.data.workspaces.iter().collect(),
+        };
+        if workspaces.is_empty() && !scoped {
+            session_column = session_column.child(empty_note(theme, tr(lang, "workspaceEmpty")));
+        }
+        for workspace in workspaces {
+            let owned: Vec<&Session> = sessions
+                .iter()
+                .copied()
+                .filter(|session| {
+                    session.workspace_id.as_deref() == Some(workspace.workspace_id.as_str())
+                })
+                .collect();
+            let name = if workspace.name.is_empty() {
+                workspace.workspace_id.clone()
+            } else {
+                workspace.name.clone()
+            };
+            session_column = session_column.child(self.session_group_header(
+                cx,
+                theme,
+                Some(&workspace.workspace_id),
+                &name,
+                owned.len(),
+            ));
+            if !self.group_collapsed(Some(&workspace.workspace_id)) {
+                let group_key = workspace.workspace_id.as_str();
+                let expanded = self.session_group_expanded(group_key);
+                let limit = visible_session_limit(expanded, owned.len());
+                let hidden = owned.len() - limit;
+                for session in owned.iter().take(limit) {
+                    session_column =
+                        session_column.child(self.session_row(theme, weak.clone(), session));
                 }
-                let name = if workspace.name.is_empty() {
-                    workspace.workspace_id.clone()
-                } else {
-                    workspace.name.clone()
-                };
-                session_column = session_column.child(self.session_group_header(
-                    cx,
-                    theme,
-                    Some(&workspace.workspace_id),
-                    &name,
-                    owned.len(),
-                ));
-                if !self.group_collapsed(Some(&workspace.workspace_id)) {
-                    for session in owned {
-                        session_column = session_column
-                            .child(self.session_row(theme, weak.clone(), session));
-                    }
+                if owned.is_empty() {
+                    session_column =
+                        session_column.child(empty_note(theme, tr(lang, "workspaceNoSessions")));
+                }
+                if hidden > 0 {
+                    session_column = session_column.child(session_more_button(
+                        self,
+                        theme,
+                        weak.clone(),
+                        group_key,
+                        hidden,
+                    ));
                 }
             }
+        }
+        if !scoped {
             let orphans: Vec<&Session> = sessions
                 .iter()
                 .copied()
                 .filter(|session| session.workspace_id.is_none())
                 .collect();
-            if !orphans.is_empty() {
-                session_column = session_column.child(self.session_group_header(
-                    cx,
-                    theme,
-                    None,
-                    tr(self.lang, "taskGroupTitle"),
-                    orphans.len(),
-                ));
-                if !self.group_collapsed(None) {
-                    for session in orphans {
-                        session_column = session_column
-                            .child(self.session_row(theme, weak.clone(), session));
-                    }
+            session_column = session_column.child(self.session_group_header(
+                cx,
+                theme,
+                None,
+                tr(lang, "taskGroupTitle"),
+                orphans.len(),
+            ));
+            if !self.group_collapsed(None) {
+                let expanded = self.session_group_expanded(ORPHAN_GROUP_KEY);
+                let limit = visible_session_limit(expanded, orphans.len());
+                let hidden = orphans.len() - limit;
+                for session in orphans.iter().take(limit) {
+                    session_column =
+                        session_column.child(self.session_row(theme, weak.clone(), session));
+                }
+                if orphans.is_empty() {
+                    session_column =
+                        session_column.child(empty_note(theme, tr(lang, "taskGroupEmpty")));
+                }
+                if hidden > 0 {
+                    session_column = session_column.child(session_more_button(
+                        self,
+                        theme,
+                        weak.clone(),
+                        ORPHAN_GROUP_KEY,
+                        hidden,
+                    ));
                 }
             }
         }
@@ -283,50 +323,96 @@ impl Shell {
         theme: &Theme,
         weak: WeakEntity<Self>,
         session: &Session,
-    ) -> Stateful<Div> {
+    ) -> AnyElement {
         let id = session.session_id.clone();
         let selected = self.selected_session.as_deref() == Some(id.as_str());
+        let menu_weak = weak.clone();
         let target = weak;
+        let lang = self.lang;
         let title = div()
             .flex_1()
             .min_w(px(0.))
             .text_sm()
             .whitespace_nowrap()
             .text_ellipsis()
-            .child(session_title(session, self.lang));
+            .child(session_title(session, lang));
+        let mut line = h_flex()
+            .items_center()
+            .gap_2()
+            .w_full()
+            // `min_w(px(0.))` 让省略号真的出现：这一行是 `flex` 子项，默认
+            // `min-width: auto` 会按标题的整行宽度撑开（ADR-049/056）。
+            .min_w(px(0.))
+            .child(if selected {
+                title.font_weight(FontWeight::SEMIBOLD)
+            } else {
+                title
+            });
+        if session.task_count > 0 {
+            line = line.child(
+                div()
+                    .flex_shrink_0()
+                    .rounded_full()
+                    .px_1()
+                    .bg(theme.muted)
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(session.task_count.to_string()),
+            );
+        }
+        line = line.child(
+            div()
+                .flex_shrink_0()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(date_of(&session.updated_at)),
+        );
+        let menu_session_id = Rc::new(id.clone());
         bare_row()
             .id(SharedString::from(format!("session-{id}")))
-            .child(
-                h_flex()
-                    .items_center()
-                    .gap_2()
-                    .w_full()
-                    // `min_w(px(0.))` 让省略号真的出现：这一行是 `flex` 子项，默认
-                    // `min-width: auto` 会按标题的整行宽度撑开（ADR-049/056）。
-                    .min_w(px(0.))
-                    .child(if selected {
-                        title.font_weight(FontWeight::SEMIBOLD)
-                    } else {
-                        title
-                    })
-                    .child(
-                        div()
-                            .flex_shrink_0()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .child(date_of(&session.updated_at)),
-                    ),
-            )
+            .child(line)
             .click(theme, move |_, _, app| {
                 let id = id.clone();
                 let _ = target.update(app, |this, cx| {
-                    this.selected_session = Some(id);
-                    this.task_page = 1;
-                    clear_task_selection(this);
+                    this.select_console_session(id);
                     cx.notify();
                 });
             })
+            .context_menu(move |menu, _, _| {
+                fill_session_menu(menu, menu_weak.clone(), lang, menu_session_id.clone())
+            })
+            .into_any_element()
     }
+}
+
+/// 分组折行后的「查看更多 (N)」按钮（源 `session-more`）：点开该组全部行。
+fn session_more_button(
+    shell: &Shell,
+    theme: &Theme,
+    weak: WeakEntity<Shell>,
+    group_key: &str,
+    hidden: usize,
+) -> AnyElement {
+    let target = weak;
+    let key_owned = group_key.to_string();
+    Button::new(SharedString::from(format!("session-more-{group_key}")))
+        .ghost()
+        .compact()
+        .text_xs()
+        .text_color(theme.muted_foreground)
+        .label(format!(
+            "{} ({hidden})",
+            tr(shell.lang, "sessionShowMore")
+        ))
+        .on_click(move |_, _, cx| {
+            let target = target.clone();
+            let key = key_owned.clone();
+            let _ = target.update(cx, |this, cx| {
+                this.expand_session_group(&key);
+                cx.notify();
+            });
+        })
+        .into_any_element()
 }
 
 // 源面板顶部还有一枚工作区筛选下拉（ADR-086 照搬过）。用户要求移除（ADR-090）：

@@ -5547,3 +5547,46 @@ Consequences:
   重命名输入并保存（库内 `name` 已更新、标题截断反映新名）、根路径只读层显示并全选、复制根路径后
   会话列下「已复制」1600ms 后消失、删除确认无工作区名且取消无副作用、无工作区「任务」组不弹菜单、
   「编程模式」进入代码页；临时探针与截图均已删除。
+
+## ADR-113 — 壳层对齐源 AppTopbar / AppSidebar：顶栏外观语言、侧栏品牌、分组折叠、健康与系统时间
+
+Status: Accepted (2026-12-15)
+
+Context:
+
+- 源 `AppTopbar.jsx` 的页头是「小组名（eyebrow）+ 页面标题」在左、外观（浅色 / 深色 / 跟随系统）与语言两枚下拉在右；`AppSidebar.jsx` 的品牌头是图标 + `NGY Agent / Web 控制台`，导航分组可折叠，脚部显示系统状态与每秒刷新的系统时间。
+- 桌面壳沿用 ADR-051/061/063 的选项语义（外观三档、语言写本名），但把两枚下拉从侧栏脚部移到页头右端；脚部改回健康状态与系统时间。
+
+Decision:
+
+1. `src/shell/chrome.rs`：侧栏头加圆角主色 BrandMark + `appTitle` / `appSubtitle`；宽窗头部加 `SidebarToggleButton` 切换 `nav_collapsed`（`SidebarCollapsible::Icon`，收成图标栏时头部只留 BrandMark、脚部只留健康圆点）。导航分组 `SidebarGroup::suffix` 挂折叠按钮（`closed_nav_groups` 存分组下标，ChevronDown / ChevronRight 翻转），收起时不生成子项、保留标题行可再展开。
+2. `page_title` 左侧改为 `v_flex(eyebrow, title)`，右侧在 `header_actions` 后常驻 `chrome_controls`：`theme-select` 与 `lang-select` 用 `dropdown_button` 向下展开（`Anchor::BottomRight`），删除不再使用的 `ui::select::dropdown_row`。
+3. 侧栏脚部改为绿/红圆点 + `healthLabel · healthOk/healthUnavailable`（取 `self.data.health`）与 `sidebarSystemTime · now_text`；`system_time_text()` 用本地时间格式 `%Y/%m/%d %H:%M:%S`，`Shell::start_clock` 每秒后台刷新并 `notify`，窗口销毁后循环自动退出。
+
+Consequences:
+
+- 与源差异：源顶栏外观是亮/暗双段开关，桌面端保留 ADR-063 的三档下拉（跟随系统仍是显式一档）；分组折叠只点组头右侧箭头（源整条组头可点）。
+- `shell/construct.rs` 在改动前先拆出 `shell/construct_empty.rs`（独立提交），两者仍各在 700 行内。
+- 验证：`cargo check` / `cargo build` 零警告；根包 `cargo test` 111 通过。
+
+## ADR-114 — 任务台会话树与任务列表对齐源 SessionTabs / TaskList：工作区头、会话右键、预览折叠、批量选择与刷新
+
+Status: Accepted (2026-12-15)
+
+Context:
+
+- 源 `SessionTabs.jsx` 的树有「工作空间 N」标题行（点击去工作区页）、全部工作区分组（无会话也显示「暂无会话」）、scoped 时的 scope 条（当前工作区 / 查看全部）、工作区节点（折叠箭头 + 文件夹图标 + 主区域高亮/双击进入 scoped 任务台 + 右键五项目菜单）、会话行（数量徽标 + 右键重命名/删除）、每组默认 10 行与「查看更多 (N)」。
+- 源 `TaskList` / `TaskToolbarActions.jsx` 的标题栏有刷新与批量删除（未勾选禁用），行首复选框、标题取 `name || query`、meta 行带智能体徽标与「⋯」菜单，分页后有「选择」全选行与「已选中: N」，批量删除先 `window.confirm(taskListBatchDeleteConfirm (N))`。
+- 源会话写路由 `PUT/DELETE /api/sessions/{id}` 此前未移植到 `dao-rs`；源重命名先校验原串长度再 trim、删除拒绝最后一个会话并级联清事件/任务/待办。
+
+Decision:
+
+1. **`dao-rs/src/session_write.rs`**：`rename_session`（1..=120 按码点校验原串，再 trim 写 `name` 并更新 `updated_at`，不存在 404 `Session not found.`）与 `delete_session`（总数 ≤1 返回 400 `At least one session must be kept.`，否则单事务删 events → tasks → session_todos → sessions，未命中 404）。`SessionWriteError { Invalid / NotFound / Last / Store }` 带 `status()` 与 `detail()`。夹具 `dao-rs/fixtures/session_write.json` 由 `gen_session_write.py` 跑真实 FastAPI TestClient 生成 14 例（含 `"  "` 先过校验再存空串、120/121 字符、未知 id、最后会话两种顺序）；`tests/session_write_fixture.rs` 逐例重放并补码点上限测试。
+2. **会话树**（`pages/tasks/sessions.rs`、`session_menu.rs`、`mod.rs`）：新增 `session_workspaces_header`（点击进工作区页）、`session_scope_bar`（显示 scope 工作区名与「查看全部」清 scope）；分组头拆成折叠按钮 + 主区域（文件夹图标、活动工作区淡主色底 + 加粗、单击设 `active_workspace_id` 并展开分组、双击 `open_workspace`）；会话行附 `task_count` 胶囊（仍保留 ADR-088 的右侧日期）、挂 `ContextMenu` 两项（重命名 / 删除会话，删红字），重命名走窗口根模态层（回车提交、空串不关层、写失败层内红字、成功重读会话），删除走确认模态层，`Last` 错显示 `sessionDeleteLast` 回执，删除当前会话后按 scoped 池第一条回落、池空则清空选中与任务。每组按 `visible_session_limit`（10）截断并渲染「查看更多 (N)」，展开状态按工作区 id / `__orphan__` 记在 `SessionUiState::expanded_groups`。
+3. **任务列表**（`task_list.rs`、`actions.rs`）：标题栏加刷新（`refresh_tasks` 重读）与批量删除两枚图标按钮；行首复选框（`click` 带悬停），标题用 `task.name` 非空回退 `task.query`，meta 行加智能体徽标（内置 build/ask/plan 走 `modeBuild/modeAsk/modePlan`，自定义用名字，未知 id 原样）并把「⋯」菜单挪进 meta 行；分页后加全选行与已选计数；勾选集合 `selected_task_ids` 在 `reload_console` 按现存任务裁剪、单删时同步移除；批量删除确认层问 `taskListBatchDeleteConfirm (N)`，确认后逐个删、清空勾选，若删掉当前选中任务则落到当前会话剩余任务里最新一条。`render.rs` 挂会话重命名 / 会话删除 / 批量删除三层窗口根模态层。
+4. `src/tests/session_menu.rs` 覆盖菜单两项顺序与危险标记、10 行预览上限、`__orphan__` 键、批量确认句；`source::FILES` 纳入 `pages/tasks/session_menu.rs`。
+
+Consequences:
+
+- 与源差异：会话重命名在源里是树下行内输入，桌面端收进窗口根模态层（与工作区重命名同形）；批量删除按钮没有原生禁用态（`gpui-component::Button` 无 `disabled` 构造），空选时点击无动作；会话行仍按 ADR-088 把日期放右端，数量徽标贴标题后。
+- 验证：`cargo check` / `cargo build` 零警告；`cargo test -p dao-rs` 通过（会话写 2 项）；根包 `cargo test` 111 通过（含 `tests/session_menu.rs` 3 项与 source 扫描）。
