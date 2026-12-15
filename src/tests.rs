@@ -13,6 +13,7 @@ mod layout;
 mod schedules;
 mod search;
 mod shell;
+mod skills_add;
 mod tasks_runtime;
 mod tool_test;
 mod tools;

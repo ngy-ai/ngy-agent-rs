@@ -37,6 +37,22 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+mod folder;
+mod github;
+mod install;
+mod zip_source;
+
+pub use folder::{FolderReadError, FolderSource, is_text_file, read_folder_source};
+pub use github::{
+    GithubKind, GithubSkill, ParsedGithubUrl, github_url_to_files, github_url_to_files_with,
+    parse_github_url,
+};
+pub use install::{
+    InstalledSkill, SkillFile, SourceError, install_into_roots, install_skill_files,
+    validate_skill_name,
+};
+pub use zip_source::zip_bytes_to_files;
+
 /// The file names `read_skill_metadata` accepts, in the order it tries them.
 pub const SKILL_FILE_NAMES: [&str; 3] = ["SKILL.md", "skill.md", "Skill.md"];
 

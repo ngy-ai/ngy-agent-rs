@@ -16,6 +16,7 @@ mod i18n;
 #[cfg(test)]
 mod tests;
 
+mod dialogs;
 mod event_window;
 mod forms;
 mod layout;

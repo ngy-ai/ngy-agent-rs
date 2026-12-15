@@ -288,7 +288,7 @@ pub(crate) fn skill_header(theme: &Theme, lang: Lang) -> Div {
                 .w(px(SKILL_NAME_WIDTH))
                 .child(caption(tr(lang, "skillListName"))),
         )
-        .child(div().flex_1().child(caption(tr(lang, "skillListNote"))))
+        .child(div().flex_1().child(caption(tr(lang, "skillListDescription"))))
         .child(
             div()
                 .w(px(SKILL_PATH_WIDTH))
@@ -350,15 +350,6 @@ pub(crate) fn skill_row(theme: &Theme, skill: &Skill, action: Option<AnyElement>
         );
     }
     row
-}
-
-/// `_skills_root_source`'s three answers, as the page spells them.
-pub(crate) fn skill_root_source_label(source: &str, lang: Lang) -> &'static str {
-    match source {
-        "database" => tr(lang, "skillRootSourceDb"),
-        "env" => tr(lang, "skillRootSourceEnv"),
-        _ => tr(lang, "skillRootSourceBuiltin"),
-    }
 }
 
 /// The four kind chips, written straight into the shell's `memory_kind`.

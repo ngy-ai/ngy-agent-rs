@@ -1,0 +1,332 @@
+{
+  "cases": [
+    {
+      "label": "reads markdown and nested files, keeps text verbatim",
+      "top": "demo",
+      "files": [
+        [
+          "SKILL.md",
+          "2d2d2d0a6e616d653a2044656d6f0a2d2d2d0a626f64790d0a"
+        ],
+        [
+          "docs/guide.md",
+          "232067756964650a"
+        ]
+      ],
+      "expected": {
+        "name": "demo",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Demo\n---\nbody\r\n"
+          },
+          {
+            "path": "docs/guide.md",
+            "content": "# guide\n"
+          }
+        ],
+        "skipped": []
+      }
+    },
+    {
+      "label": "reads unicode names and content",
+      "top": "demo",
+      "files": [
+        [
+          "SKILL.md",
+          "2d2d2d0a6e616d653a20e4b8ade696870a2d2d2d0a"
+        ],
+        [
+          "资料/说明.txt",
+          "e58685e5aeb90a"
+        ]
+      ],
+      "expected": {
+        "name": "demo",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: 中文\n---\n"
+          },
+          {
+            "path": "资料/说明.txt",
+            "content": "内容\n"
+          }
+        ],
+        "skipped": []
+      }
+    },
+    {
+      "label": "invalid UTF-8 bytes become replacement characters",
+      "top": "demo",
+      "files": [
+        [
+          "SKILL.md",
+          "6f6b0a"
+        ],
+        [
+          "notes.md",
+          "fffe"
+        ]
+      ],
+      "expected": {
+        "name": "demo",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "ok\n"
+          },
+          {
+            "path": "notes.md",
+            "content": "��"
+          }
+        ],
+        "skipped": []
+      }
+    },
+    {
+      "label": "all text suffixes and extensionless files are read",
+      "top": "demo",
+      "files": [
+        [
+          "SKILL.md",
+          "78"
+        ],
+        [
+          "a.markdown",
+          "78"
+        ],
+        [
+          "b.TXT",
+          "78"
+        ],
+        [
+          "c.json",
+          "78"
+        ],
+        [
+          "d.yaml",
+          "78"
+        ],
+        [
+          "e.YML",
+          "78"
+        ],
+        [
+          "f.csv",
+          "78"
+        ],
+        [
+          "LICENSE",
+          "78"
+        ],
+        [
+          "docs/Makefile",
+          "78"
+        ]
+      ],
+      "expected": {
+        "name": "demo",
+        "files": [
+          {
+            "path": "LICENSE",
+            "content": "x"
+          },
+          {
+            "path": "SKILL.md",
+            "content": "x"
+          },
+          {
+            "path": "a.markdown",
+            "content": "x"
+          },
+          {
+            "path": "b.TXT",
+            "content": "x"
+          },
+          {
+            "path": "c.json",
+            "content": "x"
+          },
+          {
+            "path": "d.yaml",
+            "content": "x"
+          },
+          {
+            "path": "docs/Makefile",
+            "content": "x"
+          },
+          {
+            "path": "e.YML",
+            "content": "x"
+          },
+          {
+            "path": "f.csv",
+            "content": "x"
+          }
+        ],
+        "skipped": []
+      }
+    },
+    {
+      "label": "non-text files are skipped",
+      "top": "demo",
+      "files": [
+        [
+          "SKILL.md",
+          "78"
+        ],
+        [
+          "logo.png",
+          "78"
+        ],
+        [
+          "script.py",
+          "78"
+        ],
+        [
+          "docs/archive.tar.gz",
+          "78"
+        ]
+      ],
+      "expected": {
+        "name": "demo",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "x"
+          }
+        ],
+        "skipped": [
+          "docs/archive.tar.gz",
+          "logo.png",
+          "script.py"
+        ]
+      }
+    },
+    {
+      "label": "a dotted directory makes an extensionless file non-text",
+      "top": "demo",
+      "files": [
+        [
+          "SKILL.md",
+          "78"
+        ],
+        [
+          "v1.2/Makefile",
+          "78"
+        ]
+      ],
+      "expected": {
+        "name": "demo",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "x"
+          }
+        ],
+        "skipped": [
+          "v1.2/Makefile"
+        ]
+      }
+    },
+    {
+      "label": "top-level dot paths are ignored silently",
+      "top": "demo",
+      "files": [
+        [
+          "SKILL.md",
+          "78"
+        ],
+        [
+          ".hidden",
+          "78"
+        ],
+        [
+          ".git/config",
+          "78"
+        ]
+      ],
+      "expected": {
+        "name": "demo",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "x"
+          }
+        ],
+        "skipped": []
+      }
+    },
+    {
+      "label": "nested dot files are skipped as non-text",
+      "top": "demo",
+      "files": [
+        [
+          "SKILL.md",
+          "78"
+        ],
+        [
+          "docs/.hidden",
+          "78"
+        ],
+        [
+          "docs/ok.md",
+          "78"
+        ]
+      ],
+      "expected": {
+        "name": "demo",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "x"
+          },
+          {
+            "path": "docs/ok.md",
+            "content": "x"
+          }
+        ],
+        "skipped": [
+          "docs/.hidden"
+        ]
+      }
+    },
+    {
+      "label": "only top-level dot paths yields no readable files",
+      "top": "demo",
+      "files": [
+        [
+          ".github/SKILL.md",
+          "78"
+        ]
+      ],
+      "expected": {
+        "error": "no-readable-files"
+      }
+    },
+    {
+      "label": "only non-text files yields no readable files",
+      "top": "demo",
+      "files": [
+        [
+          "logo.png",
+          "78"
+        ],
+        [
+          "tool.exe",
+          "78"
+        ]
+      ],
+      "expected": {
+        "error": "no-readable-files"
+      }
+    },
+    {
+      "label": "an empty folder yields null",
+      "top": "demo",
+      "files": [],
+      "expected": null
+    }
+  ]
+}

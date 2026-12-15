@@ -5,9 +5,14 @@ edition = "2024"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+pycompat = { path = "../pycompat" }
+# Reading a skill ZIP as a source only needs STORED and deflate entries.
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
+# GitHub import fetches raw files and the git tree API over HTTP.
+ureq = "3"
 
 [dev-dependencies]
-serde_json = "1"
 # The fixture carries the folder tree itself, so the test rebuilds it somewhere it
 # is allowed to write before scanning; the temporary folder is removed on drop.
 tempfile = "3"

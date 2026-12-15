@@ -94,6 +94,11 @@ impl Render for Shell {
         if self.memory_config_open {
             frame = frame.child(self.memories_config_modal(cx));
         }
+        // 技能页的添加模态层（ADR-105）：添加技能按钮打开，三条安装路径同层切换；
+        // 遮罩可以点掉，卡片自己 `occlude`。它与移除确认层互斥。
+        if self.skill_add_open {
+            frame = frame.child(self.skill_add_modal(cx));
+        }
         // 技能页的移除确认层（ADR-104）：遮罩可以点掉，卡片自己 `occlude`。
         if self.skill_delete_pending.is_some() {
             frame = frame.child(self.skill_delete_modal(cx));

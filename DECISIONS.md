@@ -5157,3 +5157,30 @@ Consequences:
 - 技能页与记忆页同一套搜索行形状；所有根文件夹的技能在一张表里按「名称 / 说明 / 路径 / 操作」对齐，根面板仍保留根列表、默认根与计数。
 - 删除前一定经过遮罩确认层，点遮罩即收起，不会误删；确认后行为与原 `DELETE /api/skills/{name}?root=…` 一致。
 - 证据：`cargo test` 86 通过（含 `layout_budget`、i18n 六语键集一致、主题/点击）与 `cargo build` 零警告；未实拍（既有窗口/进程未接管）。
+
+## ADR-105 — 技能页：根文件夹回到源页面格式（即时保存），「添加技能」模态层补齐文件夹 / ZIP / GitHub 三条安装路径
+
+Status: Accepted (2026-12-15)
+
+Context:
+
+- 用户给出原 Web 端「技能」页截图，要求按原项目的「技能根文件夹」格式重做页面，并补上右上角「添加技能」功能。原 `SkillManager.jsx` 的根面板是：标题 `技能根文件夹` + 提示 `扫描所有根文件夹；导入的技能会放进默认根文件夹。`，每个根一行「等宽路径 + `默认` 徽标或 `设为默认` + `移除`（只剩一个根时禁用）」，下面是占位符 `例如 E:/skills` 的输入框 + `添加`；**没有「保存技能根」按钮**，添加 / 移除 / 设为默认各自立即 PUT 整表（重复按 `toLowerCase()` 比较，新加的第一个根自动成为默认，移除默认时第一条顶上，空输入静默忽略）。
+- 原 `AddSkillDialog.jsx` 是标题行右端「添加技能」打开的模态层：`选择添加方式` 三张卡——`使用 Agent 创建`（多行需求 → `skillAddAgentPrompt` 填 `{brief}` → 切换到任务台并追加到 composer）、`本地上传`（浏览器文件夹上传按 `TEXT_SUFFIXES` / 无扩展名 / 隐藏顶层路径规则筛文本文件；或上传 ZIP）、`GitHub URL 导入`（raw / blob / tree / 裸仓库，经 API 取树后下载文本文件）。桌面端此前只有 ADR-035 留下的「导入路径输入框」与 ADR-033 的「草稿 + 保存技能根」按钮，`skill-rs` 也没有 `files.py` / `zip_source.py` / `github.py` 对应的安装面。
+
+Decision:
+
+1. `pages/skills.rs` 的根面板改回源页面的形状与语义：不再维护 `skill_roots_draft` / 保存按钮 / 计数和来源事实行，直接显示 `data.skill_roots`；抽出纯函数 `added_skill_root`（trim、空输入返回 `Ok(None)`、超 1024 字报 `guiSkillRootMaxChars`、大小写不敏感判重报 `skillRootDuplicate`、首个根为默认）、`removed_skill_root`（最后一个根不可移除、被删的是默认则第一条顶上）、`default_skill_root`（唯一默认）；三个动作各自立即 `set_skill_roots` 并重扫，写入成功才清空输入框。占位符换回 `skillRootPlaceholder`，行内删除按钮文案换回 `modelDelete`（删除），表头描述列换回 `skillListDescription`（描述），搜索占位符换回 `skillSearchPlaceholder`（搜索技能）。
+2. `chrome.rs::header_actions` 为 `Page::Skills` 派发 `skills_header_actions`：标题行右端「刷新技能」（清错误 + 重读重扫）与「添加技能」（打开模态层），与提供商 / 模型 / 记忆 / 工作区页同一动作位。
+3. 新增 `pages/skills_add.rs` + `Shell` 状态 `skill_add_open / skill_add_step / skill_add_error / skill_add_busy / skill_add_brief_input / skill_add_github_input / skill_add_epoch`（`SkillAddStep = Choose | Agent | Local | Github`，类型进 `types.rs`），窗口根 `render.rs` 挂 `skill_add_modal`（遮罩为兄弟节点、卡片 `occlude`、点遮罩即关，宽度 `SKILL_ADD_MODAL_WIDTH = 640`）。三条路径：
+   - 使用 Agent 创建：`skill_agent_prompt` 替换模板里的 `{brief}`，`composer_with_prompt` 复刻 `TaskComposer.jsx` 的追加规则（空草稿直接等于提示词，否则 `\n\n` 连接），关闭层、切到任务台并写回 `composer_query`。
+   - 本地上传：`src/dialogs.rs` 用 Windows `IFileOpenDialog` 提供「选择文件夹 / 选择 ZIP 压缩包」（`FOS_PICKFOLDERS`；`unsafe` 隔离在 `#[cfg(windows)]` 平台模块内并逐处写 SAFETY 注释，`windows` crate 的版本与特性是 gpui 已启用的子集）；文件夹走 `skill_rs::read_folder_source`（与浏览器对话框同规则：顶层点路径静默忽略、文本后缀或无扩展名、非文本跳过、UTF-8 宽松解码、空文件夹不动作、全是非文本报本地化 `skillAddNoTextFiles`），ZIP 走 `skill_rs::zip_bytes_to_files`（文件名 stem 作回退名）。安装成功后重扫并关层，失败原文留在层内错误行。
+   - GitHub URL 导入：在后台执行器上跑 `github_url_to_files` + `install_into_roots`，层挂 `skillAddBusy`，关闭层自增 `skill_add_epoch` 丢弃迟到结果；失败（含网络错误，映射为 `Store` 500）显示在层内。
+4. `crates/skill-rs` 新增四个模块：`install.rs`（`files.py`：名字正则、相对 POSIX 路径、大小写不敏感重复、128 文件 / 256 KiB 单文件 / 2 MiB 总量、顶层唯一 `SKILL.md`、不覆盖、写失败清理半成品，`install_into_roots` 空 root 取默认根；错误保留路由英文原句，`SourceError::{Invalid,Conflict,Store}` → 400/409/500）、`zip_source.rs`（`zip_source.py`，用 `zip` 2.2 只开 deflate）、`github.rs`（`github.py`：URL 解析、blob / tree / 默分支、`raise_for_status` 句子、可注入 fetcher 与 ureq 3 默认实现，20 s 超时、UA `ngy-py-agent`）、`folder.rs`（桌面文件夹读取，对应 `AddSkillDialog.jsx` 的 `readFileList` 客户端过滤）；`lib.rs` 保持 640 行。依赖新增 `zip`、`ureq`、`pycompat`。
+5. 证据：`fixtures/gen_skill_install.py` 用真 `TestClient` 跑 `POST /api/skills/install`、`POST /api/skills/upload`（multipart ZIP）、`POST /api/skills/import/github`（仅替换 `routes.agent_api.github_url_to_files` 的网络 fetcher，解析 / API 走树 / 原始下载 / 校验 / 落盘全是原实现）与 3 个 `install_skill_files` 库级用例，共 90 例（27 接受 / 63 拒绝），逐例记录请求、状态、响应（`<base>` 占位）、抓取 URL 列表与**事后整棵树**；`fixtures/gen_skill_folder.mjs` 从 `AddSkillDialog.jsx` 原文抠出 `TEXT_SUFFIXES`/`isTextFile`/`readFileList` 在 node 跑假 `FileReader`，11 例覆盖后缀、隐藏路径、带点的目录、非法 UTF-8 替换字符、空文件夹与全非文本。`tests/skills_install_fixture.rs`（90 例对照 + 库级拒绝原句 + 尺寸边界）与 `tests/skill_folder_fixture.rs`（11 例）逐字段重放；`src/tests/skills_add.rs` 5 个纯函数测试钉住根操作、提示词模板、composer 追加与模态层全部文案键六语齐全。
+6. 复用现有六语键，不新增键。
+
+Consequences:
+
+- 取代 ADR-033 的「草稿 + 保存技能根」交互与 ADR-035 的「桌面端只留路径导入框、不做文件夹选择器 / ZIP / GitHub」偏离：根操作即时落库，三种安装路径齐备；页面状态回到「显示数据库里的根」。
+- 与源的差异：浏览器文件输入换成 Windows 原生文件夹 / ZIP 选择框；文件夹读取错误文案用源对话框的本地化键，ZIP / 安装 / GitHub 的拒绝句子保留路由英文原文（与 `skill-rs` 既有 import/delete 的中文句子不同，夹具按 `reason` 对齐）；网络层异常在源里未捕获（500），本端显示为 `Store` 错误；`install_skill_files` 写盘失败与根被文件占用均按源路由的 `FileExistsError` 分支归为 409 冲突。
+- 验证：`cargo test -p skill-rs` 12 通过（lib 5 + folder fixture 1 + install fixture 3 + write fixture 3）；`cargo test --bin ngy-rust-agent` 91 通过；`cargo build` 零警告；`cargo clippy` 对本轮新增文件零诊断。`cargo test --workspace` 中 `dao-rs` 的 `overview_fixture` 2 条（sessions / every_task）仍是既有真实库数据漂移失败，与本轮无关。实拍（`tools/shot.py`，临时 `NGY_UI`，`NGY_PAGE=skills` / 临时 `NGY_SKILL_ADD_DIALOG` 钩子，截完已移除）：技能页根面板四行 + 添加输入框 + 刷新技能 / 添加技能 + 合并表；模态层选择方式、使用 Agent 创建、本地上传、GitHub URL 导入四张步骤；在副本库上点标题行「添加技能」实拍到模态层打开（副本库未写入）。

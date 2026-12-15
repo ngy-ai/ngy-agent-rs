@@ -1,8 +1,9 @@
-//! The skills page and its writes: the root list, import, delete.
+//! The skills page and its writes: the root list, the add-skill dialog entry,
+//! refresh and delete.
 //!
 //! This is the one feature whose evidence is a folder tree rather than a
 //! table, so its actions touch the file system and never the store
-//! (ADR-022/033/035).
+//! (ADR-022/033/035/104/105).
 
 use std::rc::Rc;
 
@@ -58,40 +59,142 @@ pub(crate) fn load_skills(
     })
 }
 
+/// What 添加 can refuse: a path over the schema's 1024-character limit, or one
+/// already in the list (the source compares lower-cased, so a case-only variant
+/// is the same folder).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SkillRootAddError {
+    TooLong,
+    Duplicate,
+}
+
+/// `SkillManager.jsx`'s `addRoot`: trim (blank is a silent no-op), refuse a
+/// case-insensitive duplicate, append, and let the very first root be the default.
+pub(crate) fn added_skill_root(
+    roots: &[skill_rs::SkillRoot],
+    raw: &str,
+) -> Result<Option<Vec<skill_rs::SkillRoot>>, SkillRootAddError> {
+    let path = raw.trim();
+    if path.is_empty() {
+        return Ok(None);
+    }
+    if path.chars().count() > dao_rs::MAX_SKILL_ROOT_CHARS {
+        return Err(SkillRootAddError::TooLong);
+    }
+    if roots
+        .iter()
+        .any(|root| root.path.to_lowercase() == path.to_lowercase())
+    {
+        return Err(SkillRootAddError::Duplicate);
+    }
+    let mut next = roots.to_vec();
+    let is_default = next.is_empty();
+    next.push(skill_rs::SkillRoot {
+        path: path.to_string(),
+        is_default,
+    });
+    Ok(Some(next))
+}
+
+/// `SkillManager.jsx`'s `removeRoot`: the last root is kept (the button is
+/// disabled at one root), and when the default leaves, the first survivor takes
+/// the flag.
+pub(crate) fn removed_skill_root(
+    roots: &[skill_rs::SkillRoot],
+    index: usize,
+) -> Option<Vec<skill_rs::SkillRoot>> {
+    if index >= roots.len() || roots.len() <= 1 {
+        return None;
+    }
+    let mut next: Vec<skill_rs::SkillRoot> = roots
+        .iter()
+        .enumerate()
+        .filter(|(position, _)| *position != index)
+        .map(|(_, root)| root.clone())
+        .collect();
+    if !next.iter().any(|root| root.is_default) {
+        // At least two roots were present and one was removed, so one remains.
+        next[0].is_default = true;
+    }
+    Some(next)
+}
+
+/// `SkillManager.jsx`'s `makeDefault`: exactly the clicked root carries the flag.
+pub(crate) fn default_skill_root(
+    roots: &[skill_rs::SkillRoot],
+    index: usize,
+) -> Vec<skill_rs::SkillRoot> {
+    roots
+        .iter()
+        .enumerate()
+        .map(|(position, root)| skill_rs::SkillRoot {
+            path: root.path.clone(),
+            is_default: position == index,
+        })
+        .collect()
+}
+
 impl Shell {
+    /// Title-row actions: 刷新技能 and 添加技能, the source `panel-titlebar` pair.
+    ///
+    /// Refresh rereads the roots and rescans them; 添加技能 opens the window-level
+    /// add-skill dialog (`AddSkillDialog.jsx`), whose three paths live in
+    /// `pages/skills_add.rs`.
+    pub(crate) fn skills_header_actions(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let refresh_target = weak.clone();
+        let add_target = weak;
+        h_flex()
+            .items_center()
+            .gap_3()
+            .child(
+                action_button(theme, tr(self.lang, "skillListRefresh"), false)
+                    .id("refresh-skills")
+                    .click(theme, move |_, _, app| {
+                        let _ = refresh_target.update(app, |this, cx| {
+                            this.skill_roots_error = None;
+                            this.skill_delete_error = None;
+                            if let Err(error) = this.reload_skills() {
+                                this.skill_roots_error = Some(error);
+                            }
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                action_button(theme, tr(self.lang, "skillAdd"), false)
+                    .id("add-skill")
+                    .click(theme, move |_, window, app| {
+                        let _ = add_target.update(app, |this, cx| {
+                            this.open_skill_add(window, cx);
+                            cx.notify();
+                        });
+                    }),
+            )
+            .into_any_element()
+    }
+
     /// The skills library: where the folders are, and what is in each of them.
     ///
-    /// The source page is one table under a search bar, a root editor and three
-    /// buttons (add, refresh, delete). What a flat list cannot say is kept above it:
-    /// the root panel still lists every root, its count and the default root; the
-    /// skills themselves are one merged table (ADR-104), with the absolute path in
-    /// place of the folder name — the root is visible per row rather than as a
-    /// section heading, so two roots holding a same-named folder both stay visible.
-    ///
-    /// Write mode adds the root editor's controls, an import box (a local folder
-    /// copied into the default root — the source dialog's folder picker, ZIP and
-    /// GitHub faces all end at the same route, and this window has no picker) and a
-    /// remove per row that opens a window-level confirmation modal, armed by
-    /// `(root, name)` so two roots holding the same folder name cannot be confused.
-    /// Search and paging are still not here.
+    /// The page mirrors `SkillManager.jsx`: a root-folder panel, a search bar
+    /// (scope + box) and one merged table. The root panel lists the stored roots
+    /// — path, 默认 badge or 设为默认, 移除 — above an add box whose placeholder is
+    /// 例如 E:/skills. Every root action writes the whole list immediately (the
+    /// source has no save button; ADR-105 supersedes the draft editor of
+    /// ADR-033/069). The skills themselves are one merged table (ADR-104), with
+    /// the absolute path per row so two roots holding the same folder name both
+    /// stay visible.
     pub(crate) fn skills_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let data = &self.data;
         let weak: WeakEntity<Self> = cx.weak_entity();
 
-        // The page is a form, so it shows the **draft**, not the stored list: a form
-        // showing a different list from the one a save would store is the one thing
-        // worse than no form at all (ADR-069).
-        let shown: Vec<(String, bool)> = self
-            .skill_roots_draft
+        let roots: Vec<(String, bool)> = data
+            .skill_roots
             .iter()
             .map(|root| (root.path.clone(), root.is_default))
             .collect();
-        let shown_default = shown
-            .iter()
-            .find(|(_, is_default)| *is_default)
-            .map(|(path, _)| path.clone())
-            .unwrap_or_default();
 
         // The source panel's `.skill-search-bar`: a scope and a box, filtering the list
         // already loaded. Read, not stored — the input owns the text, and copying it
@@ -104,6 +207,8 @@ impl Shell {
             .filter(|skill| skill_matches(&query, self.skill_scope, skill))
             .collect();
 
+        // The root folder card: heading, hint, one row per root, the add form and
+        // the last error. Its shape is the source's `.skill-root-*` block.
         let mut roots_panel = v_flex()
             .flex_shrink_0()
             .gap_2()
@@ -111,82 +216,89 @@ impl Shell {
             .rounded_lg()
             .border_1()
             .border_color(theme.border)
+            .child(div().text_sm().child(tr(self.lang, "skillRootTitle")))
             .child(
-                h_flex()
-                    .flex_wrap()
-                    .gap_6()
-                    .child(fact(theme, tr(self.lang, "guiRootFolders"), shown.len().to_string()))
-                    .child(fact(theme, tr(self.lang, "menuSkills"), data.skills.len().to_string()))
-                    .child(fact(
-                        theme,
-                        tr(self.lang, "guiDefaultRoot"),
-                        if shown_default.is_empty() {
-                            "-".to_string()
-                        } else {
-                            shown_default.clone()
-                        },
-                    ))
-                    .child(fact(
-                        theme,
-                        tr(self.lang, "memoryConfigSource"),
-                        skill_root_source_label(data.skill_root_source, self.lang).to_string(),
-                    )),
-            );
-        for (index, (path, is_default)) in shown.iter().enumerate() {
-            let count = data
-                .skills
-                .iter()
-                .filter(|skill| skill.root == *path)
-                .count();
-            let mut line = h_flex()
-                .id(SharedString::from(format!("skill-root-{index}")))
-                .gap_3()
-                .items_center()
-                .child(div().flex_1().text_sm().child(path.clone()));
-            if *is_default {
-                line = line.child(status_badge(theme, tr(self.lang, "skillRootDefault"), theme.primary).into_any_element());
-            }
-            line = line.child(
                 div()
                     .text_xs()
                     .text_color(theme.muted_foreground)
-                    .child(trf(
-                        self.lang,
-                        "guiSkillCount",
-                        &[&count.to_string()],
-                    )),
+                    .child(tr(self.lang, "skillRootsHint")),
             );
-            if !*is_default {
-                let target = weak.clone();
-                let chosen = index;
-                line = line.child(
-                    action_button(theme, tr(self.lang, "skillRootSetDefault"), false)
-                        .id(SharedString::from(format!("skill-default-{index}")))
-                        .click(theme, move |_, _, app| {
-                            let _ = target.update(app, |this, cx| {
-                                this.set_default_skill_root(chosen);
-                                cx.notify();
-                            });
-                        }),
-                );
+        if roots.is_empty() {
+            roots_panel = roots_panel.child(empty_note(theme, tr(self.lang, "guiSkillRootsEmpty")));
+        } else {
+            let mut list = v_flex().gap_2();
+            for (index, (path, is_default)) in roots.iter().enumerate() {
+                let mut line = h_flex()
+                    .id(SharedString::from(format!("skill-root-{index}")))
+                    .gap_3()
+                    .items_center()
+                    .px_3()
+                    .py_2()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(theme.border)
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_xs()
+                            .font_family(theme.mono_font_family.clone())
+                            .child(path.clone()),
+                    );
+                if *is_default {
+                    line = line.child(status_badge(
+                        theme,
+                        tr(self.lang, "skillRootDefault"),
+                        theme.primary,
+                    ));
+                } else {
+                    let target = weak.clone();
+                    let chosen = index;
+                    line = line.child(
+                        action_button(theme, tr(self.lang, "skillRootSetDefault"), false)
+                            .id(SharedString::from(format!("skill-default-{index}")))
+                            .click(theme, move |_, _, app| {
+                                let _ = target.update(app, |this, cx| {
+                                    this.set_default_skill_root(chosen);
+                                    cx.notify();
+                                });
+                            }),
+                    );
+                }
+                // The last root cannot be removed: the source disables that button
+                // while only one root remains, and the route refuses an empty list.
+                if roots.len() <= 1 {
+                    line = line.child(
+                        div()
+                            .flex_shrink_0()
+                            .px_3()
+                            .py_1()
+                            .rounded_md()
+                            .border_1()
+                            .border_color(theme.border)
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(tr(self.lang, "skillRootRemove")),
+                    );
+                } else {
+                    let target = weak.clone();
+                    let removed = index;
+                    line = line.child(
+                        action_button(theme, tr(self.lang, "skillRootRemove"), true)
+                            .id(SharedString::from(format!("skill-remove-{index}")))
+                            .click(theme, move |_, _, app| {
+                                let _ = target.update(app, |this, cx| {
+                                    this.remove_skill_root(removed);
+                                    cx.notify();
+                                });
+                            }),
+                    );
+                }
+                list = list.child(line);
             }
-            let target = weak.clone();
-            let removed = index;
-            line = line.child(
-                action_button(theme, tr(self.lang, "skillRootRemove"), true)
-                    .id(SharedString::from(format!("skill-remove-{index}")))
-                    .click(theme, move |_, _, app| {
-                        let _ = target.update(app, |this, cx| {
-                            this.remove_skill_root(removed);
-                            cx.notify();
-                        });
-                    }),
-            );
-            roots_panel = roots_panel.child(line);
+            roots_panel = roots_panel.child(list);
         }
 
-        // One box, one button: adding a root is the only edit that needs typing, so
-        // it gets the row, and "add" only stages the entry — the save below writes.
         let add_target = weak.clone();
         roots_panel = roots_panel.child(
             h_flex()
@@ -197,85 +309,18 @@ impl Shell {
                         .flex_1()
                         .child(Input::new(&self.skill_root_input).cleanable(true)),
                 )
-                .child(action_button(theme, tr(self.lang, "skillRootAdd"), false).id("skill-add").click(
-                    theme,
-                    move |_, window, app| {
-                        let _ = add_target.update(app, |this, cx| {
-                            this.add_skill_root(window, cx);
-                            cx.notify();
-                        });
-                    },
-                )),
-        );
-        let save_target = weak.clone();
-        roots_panel = roots_panel.child(
-            h_flex()
-                .gap_3()
-                .items_center()
                 .child(
-                    action_button(theme, tr(self.lang, "guiSaveSkillRoots"), false)
-                        .id("skill-save")
-                        .click(theme, move |_, _, app| {
-                            let _ = save_target.update(app, |this, cx| {
-                                this.save_skill_roots();
+                    action_button(theme, tr(self.lang, "skillRootAdd"), false)
+                        .id("skill-add")
+                        .click(theme, move |_, window, app| {
+                            let _ = add_target.update(app, |this, cx| {
+                                this.add_skill_root(window, cx);
                                 cx.notify();
                             });
                         }),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(tr(self.lang, "guiSkillRootsReplaceHint")),
                 ),
         );
         if let Some(error) = &self.skill_roots_error {
-            roots_panel =
-                roots_panel.child(div().text_xs().text_color(theme.red).child(error.clone()));
-        }
-
-        // Import copies a folder into the default root, so the line says where it
-        // will land: the answer changes the moment the save above is used.
-        let import_target = weak.clone();
-        roots_panel = roots_panel.child(
-            v_flex()
-                .gap_2()
-                .child(
-                    h_flex()
-                        .gap_3()
-                        .items_center()
-                        .child(
-                            div()
-                                .flex_1()
-                                .child(Input::new(&self.skill_import_input).cleanable(true)),
-                        )
-                        .child(
-                            action_button(theme, tr(self.lang, "skillAddGithubImport"), false)
-                                .id("skill-import")
-                                .click(theme, move |_, window, app| {
-                                    let _ = import_target.update(app, |this, cx| {
-                                        this.import_skill(window, cx);
-                                        cx.notify();
-                                    });
-                                }),
-                        ),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(trf(
-                            self.lang,
-                            "guiSkillImportCopyHint",
-                            &[if data.skill_default_root.is_empty() {
-                                "-"
-                            } else {
-                                data.skill_default_root.as_str()
-                            }],
-                        )),
-                ),
-        );
-        if let Some(error) = &self.skill_import_error {
             roots_panel =
                 roots_panel.child(div().text_xs().text_color(theme.red).child(error.clone()));
         }
@@ -285,9 +330,6 @@ impl Shell {
         }
 
         let mut content = v_flex().gap_4().child(roots_panel);
-        if shown.is_empty() {
-            content = content.child(empty_note(theme, tr(self.lang, "guiSkillRootsEmpty")));
-        }
 
         // Scope is a dropdown ahead of the box (ADR-104), the same move the memories
         // page made (ADR-081): closed it names the active scope, so "which field is
@@ -337,8 +379,7 @@ impl Shell {
         );
 
         // One merged table (ADR-104): every skill from every root, in root order,
-        // with its absolute path as the third column. The root panel above still
-        // says which roots exist and how many each holds.
+        // with its absolute path as the third column.
         let mut rows = v_flex();
         if data.skills.is_empty() {
             rows = rows.child(empty_note(theme, tr(self.lang, "skillListEmpty")));
@@ -355,7 +396,7 @@ impl Shell {
             let named_root = skill.root.clone();
             let name = skill.name.clone();
             let action = Some(
-                action_button(theme, tr(self.lang, "skillRootRemove"), true)
+                action_button(theme, tr(self.lang, "modelDelete"), true)
                     .id(SharedString::from(format!(
                         "skill-delete-{}-{}",
                         skill.root, skill.name
@@ -386,109 +427,80 @@ impl Shell {
             .into_any_element()
     }
 
-    /// Stage what the root box holds. Nothing is written until the save button.
+    /// Add the typed root and save the whole list immediately.
+    ///
+    /// The source's `addRoot`: trim, refuse a case-insensitive duplicate
+    /// (`skillRootDuplicate`), append as the default only when the list was empty,
+    /// PUT the list, and clear the box only once the write succeeded.
     pub(crate) fn add_skill_root(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.skill_roots_error = None;
-        let text = self.skill_root_input.read(cx).value().trim().to_string();
-        if text.is_empty() {
-            return;
-        }
-        if text.chars().count() > dao_rs::MAX_SKILL_ROOT_CHARS {
-            self.skill_roots_error =
-                Some(trf(
+        self.skill_delete_error = None;
+        let raw = self.skill_root_input.read(cx).value().to_string();
+        match added_skill_root(&self.data.skill_roots, &raw) {
+            Ok(None) => {}
+            Ok(Some(next)) => {
+                if self.save_skill_roots(next) {
+                    self.skill_root_input
+                        .update(cx, |state, cx| state.set_value("", window, cx));
+                }
+            }
+            Err(SkillRootAddError::TooLong) => {
+                self.skill_roots_error = Some(trf(
                     self.lang,
                     "guiSkillRootMaxChars",
                     &[&dao_rs::MAX_SKILL_ROOT_CHARS.to_string()],
                 ));
-            return;
-        }
-        // The route's own duplicate rule, asked before the save: the form should never
-        // hold a row that a save would silently drop. `normalize` is the authority on
-        // "same folder", so it is asked rather than a second string comparison.
-        let mut probe = self.skill_roots_draft.clone();
-        probe.push(dao_rs::SkillRoot {
-            path: text.clone(),
-            is_default: false,
-        });
-        if dao_rs::normalize_skill_roots(&probe).len() == self.skill_roots_draft.len() {
-            self.skill_roots_error = Some(tr(self.lang, "guiSkillRootDuplicate").to_string());
-            return;
-        }
-        // The first root is the default, because a list with none is what the route
-        // refuses; starting the flag here keeps the form showing what a save stores.
-        let is_default = self.skill_roots_draft.is_empty();
-        self.skill_roots_draft.push(dao_rs::SkillRoot {
-            path: text,
-            is_default,
-        });
-        self.skill_root_input
-            .update(cx, |state, cx| state.set_value("", window, cx));
-    }
-
-    /// Drop one staged root, promoting the first remaining one when it was the default.
-    pub(crate) fn remove_skill_root(&mut self, index: usize) {
-        self.skill_roots_error = None;
-        if index >= self.skill_roots_draft.len() {
-            return;
-        }
-        let was_default = self.skill_roots_draft[index].is_default;
-        self.skill_roots_draft.remove(index);
-        if was_default {
-            if let Some(first) = self.skill_roots_draft.first_mut() {
-                first.is_default = true;
+            }
+            Err(SkillRootAddError::Duplicate) => {
+                self.skill_roots_error = Some(tr(self.lang, "skillRootDuplicate").to_string());
             }
         }
     }
 
-    /// Mark one staged root as the copy target; the others lose the flag.
-    pub(crate) fn set_default_skill_root(&mut self, index: usize) {
+    /// Remove one root and save; the first remaining root becomes the default
+    /// when the removed one carried the flag. The last root is never removed.
+    pub(crate) fn remove_skill_root(&mut self, index: usize) {
         self.skill_roots_error = None;
-        for (position, root) in self.skill_roots_draft.iter_mut().enumerate() {
-            root.is_default = position == index;
+        self.skill_delete_error = None;
+        if let Some(next) = removed_skill_root(&self.data.skill_roots, index) {
+            self.save_skill_roots(next);
         }
     }
 
-    /// `PUT /api/admin/skills-roots`: the whole list, in one write.
-    pub(crate) fn save_skill_roots(&mut self) {
+    /// Mark one root as the default and save the whole list.
+    pub(crate) fn set_default_skill_root(&mut self, index: usize) {
         self.skill_roots_error = None;
-        let draft = self.skill_roots_draft.clone();
+        self.skill_delete_error = None;
+        if index >= self.data.skill_roots.len() {
+            return;
+        }
+        let next = default_skill_root(&self.data.skill_roots, index);
+        self.save_skill_roots(next);
+    }
+
+    /// `PUT /api/admin/skills-roots`: the whole list, in one write, then rescan.
+    fn save_skill_roots(&mut self, next: Vec<skill_rs::SkillRoot>) -> bool {
+        let draft: Vec<dao_rs::SkillRoot> = next
+            .iter()
+            .map(|root| dao_rs::SkillRoot {
+                path: root.path.clone(),
+                is_default: root.is_default,
+            })
+            .collect();
         let written = match self.store.as_ref() {
-            None => return,
+            None => return false,
             Some(store) => store.set_skill_roots(&draft),
         };
         match written {
-            Err(error) => self.skill_roots_error = Some(error.detail()),
-            Ok(roots) => {
-                // What the store read back, not what was typed: normalization is the
-                // answer, and the form should show it before the next save.
-                self.skill_roots_draft = roots;
+            Err(error) => {
+                self.skill_roots_error = Some(error.detail());
+                false
+            }
+            Ok(_roots) => {
                 if let Err(error) = self.reload_skills() {
                     self.skill_roots_error = Some(error);
                 }
-            }
-        }
-    }
-
-    /// `POST /api/skills/import`: copy the folder the box names into the default root.
-    ///
-    /// The root is not a field here, because the route's default is the only one the
-    /// source page ever uses too: its dialog installs, it never asks where.
-    pub(crate) fn import_skill(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.skill_import_error = None;
-        self.skill_delete_error = None;
-        let source = self.skill_import_input.read(cx).value().trim().to_string();
-        if source.is_empty() {
-            self.skill_import_error = Some(tr(self.lang, "guiSkillImportRequired").to_string());
-            return;
-        }
-        match skill_rs::import_into_roots(&self.data.skill_roots, "", &source) {
-            Err(error) => self.skill_import_error = Some(error.detail()),
-            Ok(_) => {
-                self.skill_import_input
-                    .update(cx, |state, cx| state.set_value("", window, cx));
-                if let Err(error) = self.reload_skills() {
-                    self.skill_import_error = Some(error);
-                }
+                true
             }
         }
     }

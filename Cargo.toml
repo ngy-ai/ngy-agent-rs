@@ -38,6 +38,10 @@ serde_json = "1"
 # 而句柄只能从 `Window` 的 `HasWindowHandle` 拿。这个 crate 已经在依赖树里
 # （gpui 自己用它取句柄），同版本不会多编译一次。
 raw-window-handle = "0.6"
+# The add-skill dialog's 选择文件夹 / 选择 ZIP 压缩包 open the native Windows file
+# dialog (`IFileOpenDialog`). Same version and features gpui already enables, so it
+# adds no second build of the crate.
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common"] }
 
 [dev-dependencies]
 # `serde_json` moved up to `[dependencies]`: the window writes its own theme choice

@@ -199,6 +199,7 @@ impl Shell {
             Page::Denylist => Some(self.denylist_header_actions(cx)),
             Page::Memories => Some(self.memories_header_actions(cx)),
             Page::Workspaces => Some(self.workspaces_header_actions(cx)),
+            Page::Skills => Some(self.skills_header_actions(cx)),
             Page::Schedules => self.schedules_header_actions(cx),
             _ => None,
         }

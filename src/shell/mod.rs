@@ -381,18 +381,23 @@ pub(crate) struct Shell {
     /// The last bulk outcome. A sentence rather than an error: deleting three of the
     /// five ids asked for is a success, and the page should still say which happened.
     pub(crate) memory_notice: Option<String>,
-    /// The skills roots as the write form is editing them. A copy rather than a
-    /// reference into `data`: a save that fails must leave the form holding what the
-    /// operator typed, and a save that succeeds replaces this with what the store
-    /// read back.
-    pub(crate) skill_roots_draft: Vec<dao_rs::SkillRoot>,
+    /// The skills root box, and what the last root action answered. The roots
+    /// themselves live in `data.skill_roots`, not in a draft: the source page's
+    /// 添加 / 移除 / 设为默认 each save immediately, so the stored list is what the
+    /// panel shows (ADR-105).
     pub(crate) skill_root_input: Entity<InputState>,
     pub(crate) skill_roots_error: Option<String>,
-    /// The import box: a local folder copied into the default root. The source page's
-    /// dialog offers a folder picker, a ZIP and a GitHub URL — none of which a desktop
-    /// window can hand to a browser, and the route behind them takes a path anyway.
-    pub(crate) skill_import_input: Entity<InputState>,
-    pub(crate) skill_import_error: Option<String>,
+    /// The add-skill dialog (`AddSkillDialog.jsx`): whether it is open, which step
+    /// it shows, the two step inputs, its error/busy line, and the epoch that
+    /// discards a late GitHub import after the dialog was closed (ADR-105).
+    pub(crate) skill_add_open: bool,
+    pub(crate) skill_add_step: SkillAddStep,
+    pub(crate) skill_add_error: Option<String>,
+    pub(crate) skill_add_busy: bool,
+    pub(crate) skill_add_brief_input: Entity<TextareaState>,
+    pub(crate) skill_add_github_input: Entity<InputState>,
+    pub(crate) _skill_add_github_subscription: Subscription,
+    pub(crate) skill_add_epoch: u64,
     /// 待确认删除的技能：`(root, name)`（ADR-104）。移除走窗口级模态层（与模型页
     /// ADR-079 / 工作区页 ADR-083 同一形状），记住这一对而不是行号：同一个文件夹名
     /// 可以在两个根文件夹下各有一份，重新扫描也会改行序。`None` 就是「没有确认层」。

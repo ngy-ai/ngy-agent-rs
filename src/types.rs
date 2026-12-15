@@ -499,6 +499,17 @@ pub(crate) struct SkillsLoad {
     pub(crate) source: &'static str,
 }
 
+/// Which step the add-skill dialog is showing: the three choices, or one of the
+/// three ways to install (`AddSkillDialog.jsx`'s `step` state).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum SkillAddStep {
+    #[default]
+    Choose,
+    Agent,
+    Local,
+    Github,
+}
+
 /// MCP 页连接测试的进行时状态。`None` 是没有层开着。
 ///
 /// 探测在后台线程跑（一次冷 `npx` 可以要一分钟），层先画「连接中…」；线程跑完

@@ -1,0 +1,537 @@
+//! The add-skill dialog (`AddSkillDialog.jsx`): three ways to add a skill.
+//!
+//! The source dialog has a choose step with three cards, and one step per way:
+//! describe a skill for the Agent (hands the brief to the task composer), pick a
+//! local folder or ZIP (the desktop picker replaces the browser file input), or
+//! paste a GitHub URL (fetched in the background). Every install funnels through
+//! `skill_rs::install_into_roots`, and success rescans the roots and closes the
+//! dialog with the source's rules (ADR-105).
+
+use std::path::Path;
+
+use crate::*;
+
+/// Fill the source's `skillAddAgentPrompt` template with the agent brief.
+pub(crate) fn skill_agent_prompt(template: &str, brief: &str) -> String {
+    template.replace("{brief}", brief)
+}
+
+/// TaskComposer's text-insert rule: an existing draft gets a blank line before
+/// the block; an empty draft becomes the block.
+pub(crate) fn composer_with_prompt(current: &str, prompt: &str) -> String {
+    if current.is_empty() {
+        prompt.to_string()
+    } else {
+        format!("{current}\n\n{prompt}")
+    }
+}
+
+impl Shell {
+    /// Open the dialog on its choose step with fresh inputs and error line.
+    pub(crate) fn open_skill_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.skill_add_open = true;
+        self.skill_add_step = SkillAddStep::Choose;
+        self.skill_add_error = None;
+        self.skill_add_busy = false;
+        self.skill_add_epoch = self.skill_add_epoch.wrapping_add(1);
+        self.skill_add_brief_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.skill_add_github_input
+            .update(cx, |state, cx| state.set_value("", window, cx));
+    }
+
+    /// Close the dialog and forget any in-flight GitHub import.
+    pub(crate) fn close_skill_add(&mut self) {
+        self.skill_add_open = false;
+        self.skill_add_step = SkillAddStep::Choose;
+        self.skill_add_error = None;
+        self.skill_add_busy = false;
+        self.skill_add_epoch = self.skill_add_epoch.wrapping_add(1);
+    }
+
+    /// Switch between the choose step, the three ways, and back.
+    pub(crate) fn set_skill_add_step(&mut self, step: SkillAddStep) {
+        if self.skill_add_busy {
+            return;
+        }
+        self.skill_add_step = step;
+        self.skill_add_error = None;
+    }
+
+    /// 使用 Agent 创建 · 发送到对话: insert the brief prompt into the task
+    /// composer and switch to the tasks page, like the source's
+    /// `setComposerInsert({kind: "text"})` + `setActiveMenu("tasks")`.
+    pub(crate) fn submit_skill_add_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let brief = self.skill_add_brief_input.read(cx).value().trim().to_string();
+        if brief.is_empty() {
+            return;
+        }
+        let prompt = skill_agent_prompt(tr(self.lang, "skillAddAgentPrompt"), &brief);
+        self.close_skill_add();
+        self.page = Page::Tasks;
+        self.workspace_scope = None;
+        self.events_scroll = ScrollHandle::default();
+        let current = self.composer_query.read(cx).value().to_string();
+        let next = composer_with_prompt(&current, &prompt);
+        self.composer_query
+            .update(cx, |state, cx| state.set_value(next, window, cx));
+    }
+
+    /// 本地上传 · 选择文件夹: read the picked folder with the source dialog's
+    /// filter and install it under the default root.
+    pub(crate) fn install_skill_folder(&mut self, picked: Option<String>) {
+        let Some(folder) = picked else {
+            return;
+        };
+        self.skill_add_error = None;
+        self.skill_add_busy = true;
+        match skill_rs::read_folder_source(&folder) {
+            // An empty folder makes the source dialog return before doing anything.
+            Ok(None) => self.skill_add_busy = false,
+            Ok(Some(source)) => {
+                let result = skill_rs::install_into_roots(
+                    &self.data.skill_roots,
+                    "",
+                    &source.name,
+                    &source.files,
+                );
+                self.finish_skill_install(result);
+            }
+            Err(skill_rs::FolderReadError::NoTextFiles) => {
+                self.skill_add_busy = false;
+                self.skill_add_error = Some(tr(self.lang, "skillAddNoTextFiles").to_string());
+            }
+            Err(skill_rs::FolderReadError::Io(message)) => {
+                self.skill_add_busy = false;
+                self.skill_add_error = Some(message);
+            }
+        }
+    }
+
+    /// 本地上传 · 选择 ZIP 压缩包: read the archive and install it under the
+    /// default root; the archive's file name is the fallback skill name.
+    pub(crate) fn install_skill_zip(&mut self, picked: Option<String>) {
+        let Some(path) = picked else {
+            return;
+        };
+        self.skill_add_error = None;
+        self.skill_add_busy = true;
+        let bytes = match std::fs::read(&path) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                self.skill_add_busy = false;
+                self.skill_add_error = Some(error.to_string());
+                return;
+            }
+        };
+        let fallback = Path::new(&path)
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        match skill_rs::zip_bytes_to_files(&bytes, &fallback, "") {
+            Ok((name, files)) => {
+                let result =
+                    skill_rs::install_into_roots(&self.data.skill_roots, "", &name, &files);
+                self.finish_skill_install(result);
+            }
+            Err(error) => {
+                self.skill_add_busy = false;
+                self.skill_add_error = Some(error.detail().to_string());
+            }
+        }
+    }
+
+    /// GitHub URL 导入 · 导入: fetch and install on the background executor so a
+    /// slow network never freezes the window; the epoch discards a result whose
+    /// dialog was closed in the meantime.
+    pub(crate) fn submit_skill_add_github(&mut self, cx: &mut Context<Self>) {
+        if self.skill_add_busy {
+            return;
+        }
+        let url = self.skill_add_github_input.read(cx).value().trim().to_string();
+        if url.is_empty() {
+            return;
+        }
+        self.skill_add_error = None;
+        self.skill_add_busy = true;
+        let epoch = self.skill_add_epoch;
+        let roots = self.data.skill_roots.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move {
+                    let fetched = skill_rs::github_url_to_files(&url, "", "", "")?;
+                    skill_rs::install_into_roots(&roots, "", &fetched.name, &fetched.files)
+                })
+                .await;
+            if let Some(shell) = this.upgrade() {
+                shell.update(cx, |this, cx| {
+                    if !this.skill_add_open || this.skill_add_epoch != epoch {
+                        return;
+                    }
+                    match result {
+                        Ok(_) => match this.reload_skills() {
+                            Ok(()) => this.close_skill_add(),
+                            Err(error) => {
+                                this.skill_add_busy = false;
+                                this.skill_add_error = Some(error);
+                            }
+                        },
+                        Err(error) => {
+                            this.skill_add_busy = false;
+                            this.skill_add_error = Some(error.detail().to_string());
+                        }
+                    }
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+
+    /// A successful install rescans the roots and closes; a failed rescan leaves
+    /// the dialog open with the error, like the source's `onInstallFiles`.
+    fn finish_skill_install(&mut self, result: Result<skill_rs::InstalledSkill, skill_rs::SourceError>) {
+        match result {
+            Ok(_) => match self.reload_skills() {
+                Ok(()) => self.close_skill_add(),
+                Err(error) => {
+                    self.skill_add_busy = false;
+                    self.skill_add_error = Some(error);
+                }
+            },
+            Err(error) => {
+                self.skill_add_busy = false;
+                self.skill_add_error = Some(error.detail().to_string());
+            }
+        }
+    }
+
+    /// The dialog layer: standalone centered card over a dismissable backdrop.
+    pub(crate) fn skill_add_modal(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme().clone();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let dismiss_target = weak.clone();
+        let close_target = weak.clone();
+
+        let mut card = v_flex()
+            .id("skill-add-card")
+            .occlude()
+            .w(px(SKILL_ADD_MODAL_WIDTH))
+            .max_h_full()
+            .gap_3()
+            .p_4()
+            .rounded_lg()
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.background);
+
+        card = card.child(
+            h_flex()
+                .items_start()
+                .justify_between()
+                .gap_3()
+                .child(
+                    v_flex()
+                        .gap_1()
+                        .min_w_0()
+                        .child(div().text_sm().child(tr(self.lang, "skillAdd")))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.muted_foreground)
+                                .child(tr(self.lang, "skillAddSubtitle")),
+                        ),
+                )
+                .child(
+                    action_button(&theme, tr(self.lang, "dialogClose"), false)
+                        .id("close-skill-add")
+                        .click(&theme, move |_, _, app| {
+                            let _ = close_target.update(app, |this, cx| {
+                                this.close_skill_add();
+                                cx.notify();
+                            });
+                        }),
+                ),
+        );
+        if self.skill_add_busy {
+            card = card.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(tr(self.lang, "skillAddBusy")),
+            );
+        }
+        if let Some(error) = &self.skill_add_error {
+            card = card.child(div().text_xs().text_color(theme.red).child(error.clone()));
+        }
+
+        card = match self.skill_add_step {
+            SkillAddStep::Choose => self.skill_add_choose_step(card, &theme, cx),
+            SkillAddStep::Agent => self.skill_add_agent_step(card, &theme, cx),
+            SkillAddStep::Local => self.skill_add_local_step(card, &theme, cx),
+            SkillAddStep::Github => self.skill_add_github_step(card, &theme, cx),
+        };
+
+        div()
+            .id("skill-add-modal")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .child(
+                div()
+                    .id("skill-add-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .bg(theme.overlay)
+                    .on_any_mouse_down(move |_, _, app| {
+                        let _ = dismiss_target.update(app, |this, cx| {
+                            this.close_skill_add();
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(card),
+            )
+            .into_any_element()
+    }
+
+    fn skill_add_choose_step(
+        &self,
+        mut card: Stateful<Div>,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let busy = self.skill_add_busy;
+        let choices = [
+            (
+                SkillAddStep::Agent,
+                "skillAddAgentTitle",
+                "skillAddAgentDesc",
+                "skill-add-choose-agent",
+            ),
+            (
+                SkillAddStep::Local,
+                "skillAddLocalTitle",
+                "skillAddLocalDesc",
+                "skill-add-choose-local",
+            ),
+            (
+                SkillAddStep::Github,
+                "skillAddGithubTitle",
+                "skillAddGithubDesc",
+                "skill-add-choose-github",
+            ),
+        ];
+        for (step, title_key, desc_key, id) in choices {
+            let target = weak.clone();
+            card = card.child(
+                v_flex()
+                    .id(id)
+                    .gap_1()
+                    .p_3()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(theme.border)
+                    .child(div().text_sm().child(tr(self.lang, title_key)))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(tr(self.lang, desc_key)),
+                    )
+                    .click(theme, move |_, _, app| {
+                        if busy {
+                            return;
+                        }
+                        let _ = target.update(app, |this, cx| {
+                            this.set_skill_add_step(step);
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+        card
+    }
+
+    fn skill_add_agent_step(
+        &self,
+        mut card: Stateful<Div>,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let ready = !self.skill_add_brief_input.read(cx).value().trim().is_empty()
+            && !self.skill_add_busy;
+        let back_target = weak.clone();
+        let submit_target = weak;
+        card = card
+            .child(Textarea::new(&self.skill_add_brief_input).h(px(132.)))
+            .child(
+                h_flex()
+                    .gap_2()
+                    .justify_end()
+                    .child(
+                        action_button(
+                            theme,
+                            &format!("← {}", tr(self.lang, "skillAddBack")),
+                            false,
+                        )
+                        .id("skill-add-back")
+                        .click(theme, move |_, _, app| {
+                            let _ = back_target.update(app, |this, cx| {
+                                this.set_skill_add_step(SkillAddStep::Choose);
+                                cx.notify();
+                            });
+                        }),
+                    )
+                    .child(
+                        action_button(theme, tr(self.lang, "skillAddAgentSend"), false)
+                            .id("skill-add-agent-send")
+                            .click(theme, move |_, window, app| {
+                                if !ready {
+                                    return;
+                                }
+                                let _ = submit_target.update(app, |this, cx| {
+                                    this.submit_skill_add_agent(window, cx);
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            );
+        card
+    }
+
+    fn skill_add_local_step(
+        &self,
+        mut card: Stateful<Div>,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let busy = self.skill_add_busy;
+        let back_target = weak.clone();
+        let zip_target = weak.clone();
+        let folder_target = weak;
+        card = card
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(tr(self.lang, "skillAddLocalHint")),
+            )
+            .child(
+                h_flex()
+                    .gap_2()
+                    .justify_end()
+                    .child(
+                        action_button(
+                            theme,
+                            &format!("← {}", tr(self.lang, "skillAddBack")),
+                            false,
+                        )
+                        .id("skill-add-back")
+                        .click(theme, move |_, _, app| {
+                            if busy {
+                                return;
+                            }
+                            let _ = back_target.update(app, |this, cx| {
+                                this.set_skill_add_step(SkillAddStep::Choose);
+                                cx.notify();
+                            });
+                        }),
+                    )
+                    .child(
+                        action_button(theme, tr(self.lang, "skillAddPickZip"), false)
+                            .id("skill-add-pick-zip")
+                            .click(theme, move |_, _, app| {
+                                if busy {
+                                    return;
+                                }
+                                let picked = crate::dialogs::pick_zip();
+                                let _ = zip_target.update(app, |this, cx| {
+                                    this.install_skill_zip(picked);
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        action_button(theme, tr(self.lang, "skillAddPickFolder"), false)
+                            .id("skill-add-pick-folder")
+                            .click(theme, move |_, _, app| {
+                                if busy {
+                                    return;
+                                }
+                                let picked = crate::dialogs::pick_folder();
+                                let _ = folder_target.update(app, |this, cx| {
+                                    this.install_skill_folder(picked);
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            );
+        card
+    }
+
+    fn skill_add_github_step(
+        &self,
+        mut card: Stateful<Div>,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let ready = !self.skill_add_github_input.read(cx).value().trim().is_empty()
+            && !self.skill_add_busy;
+        let back_target = weak.clone();
+        let import_target = weak;
+        card = card
+            .child(Input::new(&self.skill_add_github_input).cleanable(true))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(tr(self.lang, "skillAddGithubHint")),
+            )
+            .child(
+                h_flex()
+                    .gap_2()
+                    .justify_end()
+                    .child(
+                        action_button(
+                            theme,
+                            &format!("← {}", tr(self.lang, "skillAddBack")),
+                            false,
+                        )
+                        .id("skill-add-back")
+                        .click(theme, move |_, _, app| {
+                            let _ = back_target.update(app, |this, cx| {
+                                this.set_skill_add_step(SkillAddStep::Choose);
+                                cx.notify();
+                            });
+                        }),
+                    )
+                    .child(
+                        action_button(theme, tr(self.lang, "skillAddGithubImport"), false)
+                            .id("skill-add-github-import")
+                            .click(theme, move |_, _, app| {
+                                if !ready {
+                                    return;
+                                }
+                                let _ = import_target.update(app, |this, cx| {
+                                    this.submit_skill_add_github(cx);
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            );
+        card
+    }
+}

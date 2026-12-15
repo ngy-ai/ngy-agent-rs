@@ -97,6 +97,8 @@ pub(crate) const SKILL_PATH_WIDTH: f32 = 320.;
 pub(crate) const SKILL_ACTION_WIDTH: f32 = 120.;
 /// 技能删除确认层（ADR-104）：与另外几处确认层同一个 480（一句话 + 两枚按钮）。
 pub(crate) const SKILL_CONFIRM_WIDTH: f32 = 480.;
+/// 添加技能模态层的宽度：与源 `Modal` 的 640 一致，三条路径各一屏放得下。
+pub(crate) const SKILL_ADD_MODAL_WIDTH: f32 = 640.;
 
 /// The agents table: the name column carries the built-in badge, the two allow lists
 /// share what is left, the MCP count is a number, and 操作 only exists in write mode.

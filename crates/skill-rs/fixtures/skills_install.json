@@ -1,0 +1,5628 @@
+{
+  "cases": [
+    {
+      "op": "install",
+      "label": "valid file list lands in the default root",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "notes.md",
+            "content": "a note\n"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "fresh",
+          "path": "<base>\\root0\\fresh",
+          "file_count": 2
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/fresh",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/fresh/notes.md": "61206e6f74650a",
+          "root0/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "the default root is the second one",
+      "roots": [
+        [
+          "root0",
+          false
+        ],
+        [
+          "root1",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "notes.md",
+            "content": "a note\n"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "fresh",
+          "path": "<base>\\root1\\fresh",
+          "file_count": 2
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1",
+          "root1/fresh"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a",
+          "root1/fresh/notes.md": "61206e6f74650a",
+          "root1/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "explicit root overrides the default",
+      "roots": [
+        [
+          "root0",
+          true
+        ],
+        [
+          "root1",
+          false
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "notes.md",
+            "content": "a note\n"
+          }
+        ],
+        "root": "<base>/root1"
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "fresh",
+          "path": "<base>\\root1\\fresh",
+          "file_count": 2
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1",
+          "root1/fresh"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a",
+          "root1/fresh/notes.md": "61206e6f74650a",
+          "root1/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "explicit root spelled with a trailing separator",
+      "roots": [
+        [
+          "root0",
+          true
+        ],
+        [
+          "root1",
+          false
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "notes.md",
+            "content": "a note\n"
+          }
+        ],
+        "root": "<base>/root1/"
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "fresh",
+          "path": "<base>\\root1\\fresh",
+          "file_count": 2
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1",
+          "root1/fresh"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a",
+          "root1/fresh/notes.md": "61206e6f74650a",
+          "root1/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "nested folders, empty file, CRLF and unicode survive",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "unicode-skill",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: 中文技能\n---\n"
+          },
+          {
+            "path": "docs/deep/guide.md",
+            "content": "line1\r\nline2\r\n"
+          },
+          {
+            "path": "docs/empty.txt",
+            "content": ""
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "unicode-skill",
+          "path": "<base>\\root0\\unicode-skill",
+          "file_count": 3
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root0/unicode-skill",
+          "root0/unicode-skill/docs",
+          "root0/unicode-skill/docs/deep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a",
+          "root0/unicode-skill/docs/deep/guide.md": "6c696e65310d0a6c696e65320d0a",
+          "root0/unicode-skill/docs/empty.txt": "",
+          "root0/unicode-skill/SKILL.md": "2d2d2d0a6e616d653a20e4b8ade69687e68a80e883bd0a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "missing root folder is created (nested)",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "notes.md",
+            "content": "a note\n"
+          }
+        ],
+        "root": "<base>/root9/deeper"
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "fresh",
+          "path": "<base>\\root9\\deeper\\fresh",
+          "file_count": 2
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1",
+          "root9",
+          "root9/deeper",
+          "root9/deeper/fresh"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a",
+          "root9/deeper/fresh/notes.md": "61206e6f74650a",
+          "root9/deeper/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "name is trimmed before validation",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": " fresh ",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "notes.md",
+            "content": "a note\n"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "fresh",
+          "path": "<base>\\root0\\fresh",
+          "file_count": 2
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/fresh",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/fresh/notes.md": "61206e6f74650a",
+          "root0/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "name may hold dots, underscores and hyphens",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "a.b_c-d",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "notes.md",
+            "content": "a note\n"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "a.b_c-d",
+          "path": "<base>\\root0\\a.b_c-d",
+          "file_count": 2
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/a.b_c-d",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/a.b_c-d/notes.md": "61206e6f74650a",
+          "root0/a.b_c-d/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "name of 64 chars is accepted",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "notes.md",
+            "content": "a note\n"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "<base>\\root0\\aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "file_count": 2
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/notes.md": "61206e6f74650a",
+          "root0/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "name of 65 chars is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "notes.md",
+            "content": "a note\n"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Skill name must be 1-64 lowercase letters, digits, dots, underscores or hyphens and start with a letter or digit (for example 'weekly-report'); put the display name into SKILL.md's frontmatter instead."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "uppercase name is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "MySkill",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "notes.md",
+            "content": "a note\n"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Skill name must be 1-64 lowercase letters, digits, dots, underscores or hyphens and start with a letter or digit (for example 'weekly-report'); put the display name into SKILL.md's frontmatter instead."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "name starting with a hyphen is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "-fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "notes.md",
+            "content": "a note\n"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Skill name must be 1-64 lowercase letters, digits, dots, underscores or hyphens and start with a letter or digit (for example 'weekly-report'); put the display name into SKILL.md's frontmatter instead."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "name with a dot segment is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "..",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "notes.md",
+            "content": "a note\n"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Skill name must be 1-64 lowercase letters, digits, dots, underscores or hyphens and start with a letter or digit (for example 'weekly-report'); put the display name into SKILL.md's frontmatter instead."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "name with a slash is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "a/b",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "notes.md",
+            "content": "a note\n"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Skill name must be 1-64 lowercase letters, digits, dots, underscores or hyphens and start with a letter or digit (for example 'weekly-report'); put the display name into SKILL.md's frontmatter instead."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "unicode name is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "技能",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "notes.md",
+            "content": "a note\n"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Skill name must be 1-64 lowercase letters, digits, dots, underscores or hyphens and start with a letter or digit (for example 'weekly-report'); put the display name into SKILL.md's frontmatter instead."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "missing SKILL.md is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "notes.md",
+            "content": "x"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "A skill needs a SKILL.md at its top level (frontmatter 'name' and 'description')."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "a nested SKILL.md alone is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "docs/SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "A skill needs a SKILL.md at its top level (frontmatter 'name' and 'description')."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "a nested SKILL.md next to a top-level one is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "docs/SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "'docs/SKILL.md': a skill folder must hold exactly one SKILL.md at its top level; import the skill's own subdirectory instead of a parent folder."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "duplicate path case-insensitively is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "skill.md",
+            "content": "x"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Duplicate file path (case-insensitive): 'skill.md'."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "path with a parent segment is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "../evil.md",
+            "content": "x"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Invalid skill file path: '../evil.md'."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "path with an inner dot segment is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "a/../b.md",
+            "content": "x"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Invalid skill file path: 'a/../b.md'."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "path with a dot segment is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "./b.md",
+            "content": "x"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Invalid skill file path: './b.md'."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "path with a trailing slash is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "dir/",
+            "content": "x"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Invalid skill file path: 'dir/'."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "path with a leading slash is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "/abs.md",
+            "content": "x"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Invalid skill file path: '/abs.md'."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "path with a backslash is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "a\\b.md",
+            "content": "x"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Invalid skill file path: 'a\\\\b.md'."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "path with surrounding spaces is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": " b.md",
+            "content": "x"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Invalid skill file path: ' b.md'."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "path with empty segment is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "a//b.md",
+            "content": "x"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Invalid skill file path: 'a//b.md'."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "existing skill folder is a conflict",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0/fresh"
+        ],
+        "files": {
+          "root0/fresh/SKILL.md": "old\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "notes.md",
+            "content": "a note\n"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 409,
+        "ok": false,
+        "reason": "conflict",
+        "detail": "Skill 'fresh' already exists."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/fresh"
+        ],
+        "files": {
+          "root0/fresh/SKILL.md": "6f6c640a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "existing skill file is a conflict",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0"
+        ],
+        "files": {
+          "root0/fresh": "plain file\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "notes.md",
+            "content": "a note\n"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 409,
+        "ok": false,
+        "reason": "conflict",
+        "detail": "Skill 'fresh' already exists."
+      },
+      "after": {
+        "dirs": [
+          "root0"
+        ],
+        "files": {
+          "root0/fresh": "706c61696e2066696c650a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "root occupied by a file is a conflict",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [],
+        "files": {
+          "afile": "x\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "notes.md",
+            "content": "a note\n"
+          }
+        ],
+        "root": "<base>/afile"
+      },
+      "expected": {
+        "status": 409,
+        "ok": false,
+        "reason": "conflict",
+        "detail": "[WinError 183] 当文件已存在时，无法创建该文件。: 'E:\\\\dev\\\\containers\\\\tmp\\\\tmp1j11shsp\\\\tree\\\\afile'"
+      },
+      "after": {
+        "dirs": [],
+        "files": {
+          "afile": "780a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "a write failure removes the half-written skill",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "a",
+            "content": "x"
+          },
+          {
+            "path": "a/b.md",
+            "content": "y"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 409,
+        "ok": false,
+        "reason": "conflict",
+        "detail": "[WinError 183] 当文件已存在时，无法创建该文件。: 'E:\\\\dev\\\\containers\\\\tmp\\\\tmpkxhgf6fr\\\\tree\\\\root0\\\\fresh\\\\a'"
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "128 files are accepted",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "f0.md",
+            "content": "x"
+          },
+          {
+            "path": "f1.md",
+            "content": "x"
+          },
+          {
+            "path": "f2.md",
+            "content": "x"
+          },
+          {
+            "path": "f3.md",
+            "content": "x"
+          },
+          {
+            "path": "f4.md",
+            "content": "x"
+          },
+          {
+            "path": "f5.md",
+            "content": "x"
+          },
+          {
+            "path": "f6.md",
+            "content": "x"
+          },
+          {
+            "path": "f7.md",
+            "content": "x"
+          },
+          {
+            "path": "f8.md",
+            "content": "x"
+          },
+          {
+            "path": "f9.md",
+            "content": "x"
+          },
+          {
+            "path": "f10.md",
+            "content": "x"
+          },
+          {
+            "path": "f11.md",
+            "content": "x"
+          },
+          {
+            "path": "f12.md",
+            "content": "x"
+          },
+          {
+            "path": "f13.md",
+            "content": "x"
+          },
+          {
+            "path": "f14.md",
+            "content": "x"
+          },
+          {
+            "path": "f15.md",
+            "content": "x"
+          },
+          {
+            "path": "f16.md",
+            "content": "x"
+          },
+          {
+            "path": "f17.md",
+            "content": "x"
+          },
+          {
+            "path": "f18.md",
+            "content": "x"
+          },
+          {
+            "path": "f19.md",
+            "content": "x"
+          },
+          {
+            "path": "f20.md",
+            "content": "x"
+          },
+          {
+            "path": "f21.md",
+            "content": "x"
+          },
+          {
+            "path": "f22.md",
+            "content": "x"
+          },
+          {
+            "path": "f23.md",
+            "content": "x"
+          },
+          {
+            "path": "f24.md",
+            "content": "x"
+          },
+          {
+            "path": "f25.md",
+            "content": "x"
+          },
+          {
+            "path": "f26.md",
+            "content": "x"
+          },
+          {
+            "path": "f27.md",
+            "content": "x"
+          },
+          {
+            "path": "f28.md",
+            "content": "x"
+          },
+          {
+            "path": "f29.md",
+            "content": "x"
+          },
+          {
+            "path": "f30.md",
+            "content": "x"
+          },
+          {
+            "path": "f31.md",
+            "content": "x"
+          },
+          {
+            "path": "f32.md",
+            "content": "x"
+          },
+          {
+            "path": "f33.md",
+            "content": "x"
+          },
+          {
+            "path": "f34.md",
+            "content": "x"
+          },
+          {
+            "path": "f35.md",
+            "content": "x"
+          },
+          {
+            "path": "f36.md",
+            "content": "x"
+          },
+          {
+            "path": "f37.md",
+            "content": "x"
+          },
+          {
+            "path": "f38.md",
+            "content": "x"
+          },
+          {
+            "path": "f39.md",
+            "content": "x"
+          },
+          {
+            "path": "f40.md",
+            "content": "x"
+          },
+          {
+            "path": "f41.md",
+            "content": "x"
+          },
+          {
+            "path": "f42.md",
+            "content": "x"
+          },
+          {
+            "path": "f43.md",
+            "content": "x"
+          },
+          {
+            "path": "f44.md",
+            "content": "x"
+          },
+          {
+            "path": "f45.md",
+            "content": "x"
+          },
+          {
+            "path": "f46.md",
+            "content": "x"
+          },
+          {
+            "path": "f47.md",
+            "content": "x"
+          },
+          {
+            "path": "f48.md",
+            "content": "x"
+          },
+          {
+            "path": "f49.md",
+            "content": "x"
+          },
+          {
+            "path": "f50.md",
+            "content": "x"
+          },
+          {
+            "path": "f51.md",
+            "content": "x"
+          },
+          {
+            "path": "f52.md",
+            "content": "x"
+          },
+          {
+            "path": "f53.md",
+            "content": "x"
+          },
+          {
+            "path": "f54.md",
+            "content": "x"
+          },
+          {
+            "path": "f55.md",
+            "content": "x"
+          },
+          {
+            "path": "f56.md",
+            "content": "x"
+          },
+          {
+            "path": "f57.md",
+            "content": "x"
+          },
+          {
+            "path": "f58.md",
+            "content": "x"
+          },
+          {
+            "path": "f59.md",
+            "content": "x"
+          },
+          {
+            "path": "f60.md",
+            "content": "x"
+          },
+          {
+            "path": "f61.md",
+            "content": "x"
+          },
+          {
+            "path": "f62.md",
+            "content": "x"
+          },
+          {
+            "path": "f63.md",
+            "content": "x"
+          },
+          {
+            "path": "f64.md",
+            "content": "x"
+          },
+          {
+            "path": "f65.md",
+            "content": "x"
+          },
+          {
+            "path": "f66.md",
+            "content": "x"
+          },
+          {
+            "path": "f67.md",
+            "content": "x"
+          },
+          {
+            "path": "f68.md",
+            "content": "x"
+          },
+          {
+            "path": "f69.md",
+            "content": "x"
+          },
+          {
+            "path": "f70.md",
+            "content": "x"
+          },
+          {
+            "path": "f71.md",
+            "content": "x"
+          },
+          {
+            "path": "f72.md",
+            "content": "x"
+          },
+          {
+            "path": "f73.md",
+            "content": "x"
+          },
+          {
+            "path": "f74.md",
+            "content": "x"
+          },
+          {
+            "path": "f75.md",
+            "content": "x"
+          },
+          {
+            "path": "f76.md",
+            "content": "x"
+          },
+          {
+            "path": "f77.md",
+            "content": "x"
+          },
+          {
+            "path": "f78.md",
+            "content": "x"
+          },
+          {
+            "path": "f79.md",
+            "content": "x"
+          },
+          {
+            "path": "f80.md",
+            "content": "x"
+          },
+          {
+            "path": "f81.md",
+            "content": "x"
+          },
+          {
+            "path": "f82.md",
+            "content": "x"
+          },
+          {
+            "path": "f83.md",
+            "content": "x"
+          },
+          {
+            "path": "f84.md",
+            "content": "x"
+          },
+          {
+            "path": "f85.md",
+            "content": "x"
+          },
+          {
+            "path": "f86.md",
+            "content": "x"
+          },
+          {
+            "path": "f87.md",
+            "content": "x"
+          },
+          {
+            "path": "f88.md",
+            "content": "x"
+          },
+          {
+            "path": "f89.md",
+            "content": "x"
+          },
+          {
+            "path": "f90.md",
+            "content": "x"
+          },
+          {
+            "path": "f91.md",
+            "content": "x"
+          },
+          {
+            "path": "f92.md",
+            "content": "x"
+          },
+          {
+            "path": "f93.md",
+            "content": "x"
+          },
+          {
+            "path": "f94.md",
+            "content": "x"
+          },
+          {
+            "path": "f95.md",
+            "content": "x"
+          },
+          {
+            "path": "f96.md",
+            "content": "x"
+          },
+          {
+            "path": "f97.md",
+            "content": "x"
+          },
+          {
+            "path": "f98.md",
+            "content": "x"
+          },
+          {
+            "path": "f99.md",
+            "content": "x"
+          },
+          {
+            "path": "f100.md",
+            "content": "x"
+          },
+          {
+            "path": "f101.md",
+            "content": "x"
+          },
+          {
+            "path": "f102.md",
+            "content": "x"
+          },
+          {
+            "path": "f103.md",
+            "content": "x"
+          },
+          {
+            "path": "f104.md",
+            "content": "x"
+          },
+          {
+            "path": "f105.md",
+            "content": "x"
+          },
+          {
+            "path": "f106.md",
+            "content": "x"
+          },
+          {
+            "path": "f107.md",
+            "content": "x"
+          },
+          {
+            "path": "f108.md",
+            "content": "x"
+          },
+          {
+            "path": "f109.md",
+            "content": "x"
+          },
+          {
+            "path": "f110.md",
+            "content": "x"
+          },
+          {
+            "path": "f111.md",
+            "content": "x"
+          },
+          {
+            "path": "f112.md",
+            "content": "x"
+          },
+          {
+            "path": "f113.md",
+            "content": "x"
+          },
+          {
+            "path": "f114.md",
+            "content": "x"
+          },
+          {
+            "path": "f115.md",
+            "content": "x"
+          },
+          {
+            "path": "f116.md",
+            "content": "x"
+          },
+          {
+            "path": "f117.md",
+            "content": "x"
+          },
+          {
+            "path": "f118.md",
+            "content": "x"
+          },
+          {
+            "path": "f119.md",
+            "content": "x"
+          },
+          {
+            "path": "f120.md",
+            "content": "x"
+          },
+          {
+            "path": "f121.md",
+            "content": "x"
+          },
+          {
+            "path": "f122.md",
+            "content": "x"
+          },
+          {
+            "path": "f123.md",
+            "content": "x"
+          },
+          {
+            "path": "f124.md",
+            "content": "x"
+          },
+          {
+            "path": "f125.md",
+            "content": "x"
+          },
+          {
+            "path": "f126.md",
+            "content": "x"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "fresh",
+          "path": "<base>\\root0\\fresh",
+          "file_count": 128
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/fresh",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/fresh/f0.md": "78",
+          "root0/fresh/f1.md": "78",
+          "root0/fresh/f10.md": "78",
+          "root0/fresh/f100.md": "78",
+          "root0/fresh/f101.md": "78",
+          "root0/fresh/f102.md": "78",
+          "root0/fresh/f103.md": "78",
+          "root0/fresh/f104.md": "78",
+          "root0/fresh/f105.md": "78",
+          "root0/fresh/f106.md": "78",
+          "root0/fresh/f107.md": "78",
+          "root0/fresh/f108.md": "78",
+          "root0/fresh/f109.md": "78",
+          "root0/fresh/f11.md": "78",
+          "root0/fresh/f110.md": "78",
+          "root0/fresh/f111.md": "78",
+          "root0/fresh/f112.md": "78",
+          "root0/fresh/f113.md": "78",
+          "root0/fresh/f114.md": "78",
+          "root0/fresh/f115.md": "78",
+          "root0/fresh/f116.md": "78",
+          "root0/fresh/f117.md": "78",
+          "root0/fresh/f118.md": "78",
+          "root0/fresh/f119.md": "78",
+          "root0/fresh/f12.md": "78",
+          "root0/fresh/f120.md": "78",
+          "root0/fresh/f121.md": "78",
+          "root0/fresh/f122.md": "78",
+          "root0/fresh/f123.md": "78",
+          "root0/fresh/f124.md": "78",
+          "root0/fresh/f125.md": "78",
+          "root0/fresh/f126.md": "78",
+          "root0/fresh/f13.md": "78",
+          "root0/fresh/f14.md": "78",
+          "root0/fresh/f15.md": "78",
+          "root0/fresh/f16.md": "78",
+          "root0/fresh/f17.md": "78",
+          "root0/fresh/f18.md": "78",
+          "root0/fresh/f19.md": "78",
+          "root0/fresh/f2.md": "78",
+          "root0/fresh/f20.md": "78",
+          "root0/fresh/f21.md": "78",
+          "root0/fresh/f22.md": "78",
+          "root0/fresh/f23.md": "78",
+          "root0/fresh/f24.md": "78",
+          "root0/fresh/f25.md": "78",
+          "root0/fresh/f26.md": "78",
+          "root0/fresh/f27.md": "78",
+          "root0/fresh/f28.md": "78",
+          "root0/fresh/f29.md": "78",
+          "root0/fresh/f3.md": "78",
+          "root0/fresh/f30.md": "78",
+          "root0/fresh/f31.md": "78",
+          "root0/fresh/f32.md": "78",
+          "root0/fresh/f33.md": "78",
+          "root0/fresh/f34.md": "78",
+          "root0/fresh/f35.md": "78",
+          "root0/fresh/f36.md": "78",
+          "root0/fresh/f37.md": "78",
+          "root0/fresh/f38.md": "78",
+          "root0/fresh/f39.md": "78",
+          "root0/fresh/f4.md": "78",
+          "root0/fresh/f40.md": "78",
+          "root0/fresh/f41.md": "78",
+          "root0/fresh/f42.md": "78",
+          "root0/fresh/f43.md": "78",
+          "root0/fresh/f44.md": "78",
+          "root0/fresh/f45.md": "78",
+          "root0/fresh/f46.md": "78",
+          "root0/fresh/f47.md": "78",
+          "root0/fresh/f48.md": "78",
+          "root0/fresh/f49.md": "78",
+          "root0/fresh/f5.md": "78",
+          "root0/fresh/f50.md": "78",
+          "root0/fresh/f51.md": "78",
+          "root0/fresh/f52.md": "78",
+          "root0/fresh/f53.md": "78",
+          "root0/fresh/f54.md": "78",
+          "root0/fresh/f55.md": "78",
+          "root0/fresh/f56.md": "78",
+          "root0/fresh/f57.md": "78",
+          "root0/fresh/f58.md": "78",
+          "root0/fresh/f59.md": "78",
+          "root0/fresh/f6.md": "78",
+          "root0/fresh/f60.md": "78",
+          "root0/fresh/f61.md": "78",
+          "root0/fresh/f62.md": "78",
+          "root0/fresh/f63.md": "78",
+          "root0/fresh/f64.md": "78",
+          "root0/fresh/f65.md": "78",
+          "root0/fresh/f66.md": "78",
+          "root0/fresh/f67.md": "78",
+          "root0/fresh/f68.md": "78",
+          "root0/fresh/f69.md": "78",
+          "root0/fresh/f7.md": "78",
+          "root0/fresh/f70.md": "78",
+          "root0/fresh/f71.md": "78",
+          "root0/fresh/f72.md": "78",
+          "root0/fresh/f73.md": "78",
+          "root0/fresh/f74.md": "78",
+          "root0/fresh/f75.md": "78",
+          "root0/fresh/f76.md": "78",
+          "root0/fresh/f77.md": "78",
+          "root0/fresh/f78.md": "78",
+          "root0/fresh/f79.md": "78",
+          "root0/fresh/f8.md": "78",
+          "root0/fresh/f80.md": "78",
+          "root0/fresh/f81.md": "78",
+          "root0/fresh/f82.md": "78",
+          "root0/fresh/f83.md": "78",
+          "root0/fresh/f84.md": "78",
+          "root0/fresh/f85.md": "78",
+          "root0/fresh/f86.md": "78",
+          "root0/fresh/f87.md": "78",
+          "root0/fresh/f88.md": "78",
+          "root0/fresh/f89.md": "78",
+          "root0/fresh/f9.md": "78",
+          "root0/fresh/f90.md": "78",
+          "root0/fresh/f91.md": "78",
+          "root0/fresh/f92.md": "78",
+          "root0/fresh/f93.md": "78",
+          "root0/fresh/f94.md": "78",
+          "root0/fresh/f95.md": "78",
+          "root0/fresh/f96.md": "78",
+          "root0/fresh/f97.md": "78",
+          "root0/fresh/f98.md": "78",
+          "root0/fresh/f99.md": "78",
+          "root0/fresh/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install",
+      "label": "129 files are rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "f0.md",
+            "content": "x"
+          },
+          {
+            "path": "f1.md",
+            "content": "x"
+          },
+          {
+            "path": "f2.md",
+            "content": "x"
+          },
+          {
+            "path": "f3.md",
+            "content": "x"
+          },
+          {
+            "path": "f4.md",
+            "content": "x"
+          },
+          {
+            "path": "f5.md",
+            "content": "x"
+          },
+          {
+            "path": "f6.md",
+            "content": "x"
+          },
+          {
+            "path": "f7.md",
+            "content": "x"
+          },
+          {
+            "path": "f8.md",
+            "content": "x"
+          },
+          {
+            "path": "f9.md",
+            "content": "x"
+          },
+          {
+            "path": "f10.md",
+            "content": "x"
+          },
+          {
+            "path": "f11.md",
+            "content": "x"
+          },
+          {
+            "path": "f12.md",
+            "content": "x"
+          },
+          {
+            "path": "f13.md",
+            "content": "x"
+          },
+          {
+            "path": "f14.md",
+            "content": "x"
+          },
+          {
+            "path": "f15.md",
+            "content": "x"
+          },
+          {
+            "path": "f16.md",
+            "content": "x"
+          },
+          {
+            "path": "f17.md",
+            "content": "x"
+          },
+          {
+            "path": "f18.md",
+            "content": "x"
+          },
+          {
+            "path": "f19.md",
+            "content": "x"
+          },
+          {
+            "path": "f20.md",
+            "content": "x"
+          },
+          {
+            "path": "f21.md",
+            "content": "x"
+          },
+          {
+            "path": "f22.md",
+            "content": "x"
+          },
+          {
+            "path": "f23.md",
+            "content": "x"
+          },
+          {
+            "path": "f24.md",
+            "content": "x"
+          },
+          {
+            "path": "f25.md",
+            "content": "x"
+          },
+          {
+            "path": "f26.md",
+            "content": "x"
+          },
+          {
+            "path": "f27.md",
+            "content": "x"
+          },
+          {
+            "path": "f28.md",
+            "content": "x"
+          },
+          {
+            "path": "f29.md",
+            "content": "x"
+          },
+          {
+            "path": "f30.md",
+            "content": "x"
+          },
+          {
+            "path": "f31.md",
+            "content": "x"
+          },
+          {
+            "path": "f32.md",
+            "content": "x"
+          },
+          {
+            "path": "f33.md",
+            "content": "x"
+          },
+          {
+            "path": "f34.md",
+            "content": "x"
+          },
+          {
+            "path": "f35.md",
+            "content": "x"
+          },
+          {
+            "path": "f36.md",
+            "content": "x"
+          },
+          {
+            "path": "f37.md",
+            "content": "x"
+          },
+          {
+            "path": "f38.md",
+            "content": "x"
+          },
+          {
+            "path": "f39.md",
+            "content": "x"
+          },
+          {
+            "path": "f40.md",
+            "content": "x"
+          },
+          {
+            "path": "f41.md",
+            "content": "x"
+          },
+          {
+            "path": "f42.md",
+            "content": "x"
+          },
+          {
+            "path": "f43.md",
+            "content": "x"
+          },
+          {
+            "path": "f44.md",
+            "content": "x"
+          },
+          {
+            "path": "f45.md",
+            "content": "x"
+          },
+          {
+            "path": "f46.md",
+            "content": "x"
+          },
+          {
+            "path": "f47.md",
+            "content": "x"
+          },
+          {
+            "path": "f48.md",
+            "content": "x"
+          },
+          {
+            "path": "f49.md",
+            "content": "x"
+          },
+          {
+            "path": "f50.md",
+            "content": "x"
+          },
+          {
+            "path": "f51.md",
+            "content": "x"
+          },
+          {
+            "path": "f52.md",
+            "content": "x"
+          },
+          {
+            "path": "f53.md",
+            "content": "x"
+          },
+          {
+            "path": "f54.md",
+            "content": "x"
+          },
+          {
+            "path": "f55.md",
+            "content": "x"
+          },
+          {
+            "path": "f56.md",
+            "content": "x"
+          },
+          {
+            "path": "f57.md",
+            "content": "x"
+          },
+          {
+            "path": "f58.md",
+            "content": "x"
+          },
+          {
+            "path": "f59.md",
+            "content": "x"
+          },
+          {
+            "path": "f60.md",
+            "content": "x"
+          },
+          {
+            "path": "f61.md",
+            "content": "x"
+          },
+          {
+            "path": "f62.md",
+            "content": "x"
+          },
+          {
+            "path": "f63.md",
+            "content": "x"
+          },
+          {
+            "path": "f64.md",
+            "content": "x"
+          },
+          {
+            "path": "f65.md",
+            "content": "x"
+          },
+          {
+            "path": "f66.md",
+            "content": "x"
+          },
+          {
+            "path": "f67.md",
+            "content": "x"
+          },
+          {
+            "path": "f68.md",
+            "content": "x"
+          },
+          {
+            "path": "f69.md",
+            "content": "x"
+          },
+          {
+            "path": "f70.md",
+            "content": "x"
+          },
+          {
+            "path": "f71.md",
+            "content": "x"
+          },
+          {
+            "path": "f72.md",
+            "content": "x"
+          },
+          {
+            "path": "f73.md",
+            "content": "x"
+          },
+          {
+            "path": "f74.md",
+            "content": "x"
+          },
+          {
+            "path": "f75.md",
+            "content": "x"
+          },
+          {
+            "path": "f76.md",
+            "content": "x"
+          },
+          {
+            "path": "f77.md",
+            "content": "x"
+          },
+          {
+            "path": "f78.md",
+            "content": "x"
+          },
+          {
+            "path": "f79.md",
+            "content": "x"
+          },
+          {
+            "path": "f80.md",
+            "content": "x"
+          },
+          {
+            "path": "f81.md",
+            "content": "x"
+          },
+          {
+            "path": "f82.md",
+            "content": "x"
+          },
+          {
+            "path": "f83.md",
+            "content": "x"
+          },
+          {
+            "path": "f84.md",
+            "content": "x"
+          },
+          {
+            "path": "f85.md",
+            "content": "x"
+          },
+          {
+            "path": "f86.md",
+            "content": "x"
+          },
+          {
+            "path": "f87.md",
+            "content": "x"
+          },
+          {
+            "path": "f88.md",
+            "content": "x"
+          },
+          {
+            "path": "f89.md",
+            "content": "x"
+          },
+          {
+            "path": "f90.md",
+            "content": "x"
+          },
+          {
+            "path": "f91.md",
+            "content": "x"
+          },
+          {
+            "path": "f92.md",
+            "content": "x"
+          },
+          {
+            "path": "f93.md",
+            "content": "x"
+          },
+          {
+            "path": "f94.md",
+            "content": "x"
+          },
+          {
+            "path": "f95.md",
+            "content": "x"
+          },
+          {
+            "path": "f96.md",
+            "content": "x"
+          },
+          {
+            "path": "f97.md",
+            "content": "x"
+          },
+          {
+            "path": "f98.md",
+            "content": "x"
+          },
+          {
+            "path": "f99.md",
+            "content": "x"
+          },
+          {
+            "path": "f100.md",
+            "content": "x"
+          },
+          {
+            "path": "f101.md",
+            "content": "x"
+          },
+          {
+            "path": "f102.md",
+            "content": "x"
+          },
+          {
+            "path": "f103.md",
+            "content": "x"
+          },
+          {
+            "path": "f104.md",
+            "content": "x"
+          },
+          {
+            "path": "f105.md",
+            "content": "x"
+          },
+          {
+            "path": "f106.md",
+            "content": "x"
+          },
+          {
+            "path": "f107.md",
+            "content": "x"
+          },
+          {
+            "path": "f108.md",
+            "content": "x"
+          },
+          {
+            "path": "f109.md",
+            "content": "x"
+          },
+          {
+            "path": "f110.md",
+            "content": "x"
+          },
+          {
+            "path": "f111.md",
+            "content": "x"
+          },
+          {
+            "path": "f112.md",
+            "content": "x"
+          },
+          {
+            "path": "f113.md",
+            "content": "x"
+          },
+          {
+            "path": "f114.md",
+            "content": "x"
+          },
+          {
+            "path": "f115.md",
+            "content": "x"
+          },
+          {
+            "path": "f116.md",
+            "content": "x"
+          },
+          {
+            "path": "f117.md",
+            "content": "x"
+          },
+          {
+            "path": "f118.md",
+            "content": "x"
+          },
+          {
+            "path": "f119.md",
+            "content": "x"
+          },
+          {
+            "path": "f120.md",
+            "content": "x"
+          },
+          {
+            "path": "f121.md",
+            "content": "x"
+          },
+          {
+            "path": "f122.md",
+            "content": "x"
+          },
+          {
+            "path": "f123.md",
+            "content": "x"
+          },
+          {
+            "path": "f124.md",
+            "content": "x"
+          },
+          {
+            "path": "f125.md",
+            "content": "x"
+          },
+          {
+            "path": "f126.md",
+            "content": "x"
+          },
+          {
+            "path": "f127.md",
+            "content": "x"
+          }
+        ],
+        "root": ""
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "A skill may hold at most 128 files."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "install_lib",
+      "label": "library rejects a blank root",
+      "roots": [],
+      "tree": {
+        "dirs": [],
+        "files": {}
+      },
+      "request": {
+        "root": "",
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "notes.md",
+            "content": "a note\n"
+          }
+        ]
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Skills root is not configured."
+      },
+      "after": {
+        "dirs": [],
+        "files": {}
+      }
+    },
+    {
+      "op": "install_lib",
+      "label": "library rejects an empty file list",
+      "roots": [],
+      "tree": {
+        "dirs": [],
+        "files": {}
+      },
+      "request": {
+        "root": "root0",
+        "name": "fresh",
+        "files": []
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "A skill needs at least one file."
+      },
+      "after": {
+        "dirs": [],
+        "files": {}
+      }
+    },
+    {
+      "op": "install_lib",
+      "label": "library rejects a blank file path",
+      "roots": [],
+      "tree": {
+        "dirs": [],
+        "files": {}
+      },
+      "request": {
+        "root": "root0",
+        "name": "fresh",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          },
+          {
+            "path": "",
+            "content": "x"
+          }
+        ]
+      },
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Invalid skill file path: ''."
+      },
+      "after": {
+        "dirs": [],
+        "files": {}
+      }
+    },
+    {
+      "op": "upload",
+      "label": "zip with one top folder strips it and takes the folder name",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "filename": "other-name.zip",
+        "root": ""
+      },
+      "zip_hex": "504b030414000000080000002100b1adadfc3f000000410000000d00000064656d6f2f534b494c4c2e6d64d3d5d5e5ca4bcc4db552702b4a2dce5008cececcc9e14a492d4e2eca2c28c9cccfb35248034ba415e5e72aa464166773e902b524e5a7542ae464e6a5720100504b03041400000008000000210007a1eadd04000000020000000e00000064656d6f2f646f63732f612e6d644be40200504b0102140014000000080000002100b1adadfc3f000000410000000d000000000000000000000080010000000064656d6f2f534b494c4c2e6d64504b010214001400000008000000210007a1eadd04000000020000000e000000000000000000000080016a00000064656d6f2f646f63732f612e6d64504b05060000000002000200770000009a0000000000",
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "demo",
+          "path": "<base>\\root0\\demo",
+          "file_count": 2
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/demo",
+          "root0/demo/docs",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/demo/docs/a.md": "610a",
+          "root0/demo/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "upload",
+      "label": "flat zip takes the fallback name from the file name",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "filename": "flat-skill.zip",
+        "root": ""
+      },
+      "zip_hex": "504b030414000000000000002100b1adadfc410000004100000008000000534b494c4c2e6d642d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a504b0102140014000000000000002100b1adadfc4100000041000000080000000000000000000000800100000000534b494c4c2e6d64504b0506000000000100010036000000670000000000",
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "flat-skill",
+          "path": "<base>\\root0\\flat-skill",
+          "file_count": 1
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/flat-skill",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/flat-skill/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "upload",
+      "label": "zip directory entries are skipped",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "filename": "archive.zip",
+        "root": ""
+      },
+      "zip_hex": "504b0304140000000800000021000000000002000000000000000500000064656d6f2f0300504b030414000000080000002100b1adadfc3f000000410000000d00000064656d6f2f534b494c4c2e6d64d3d5d5e5ca4bcc4db552702b4a2dce5008cececcc9e14a492d4e2eca2c28c9cccfb35248034ba415e5e72aa464166773e902b524e5a7542ae464e6a5720100504b010214001400000008000000210000000000020000000000000005000000000000000000000080010000000064656d6f2f504b0102140014000000080000002100b1adadfc3f000000410000000d000000000000000000000080012500000064656d6f2f534b494c4c2e6d64504b050600000000020002006e0000008f0000000000",
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "demo",
+          "path": "<base>\\root0\\demo",
+          "file_count": 1
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/demo",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/demo/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "upload",
+      "label": "zip archive noise is skipped",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "filename": "archive.zip",
+        "root": ""
+      },
+      "zip_hex": "504b030414000000080000002100399cfb060600000004000000180000005f5f4d41434f53582f64656d6f2f2e5f534b494c4c2e6d64cb2acdcb0600504b030414000000080000002100399cfb0606000000040000000e00000064656d6f2f2e44535f53746f7265cb2acdcb0600504b030414000000080000002100399cfb0606000000040000000e00000064656d6f2f5468756d62732e6462cb2acdcb0600504b030414000000080000002100b1adadfc3f000000410000000d00000064656d6f2f534b494c4c2e6d64d3d5d5e5ca4bcc4db552702b4a2dce5008cececcc9e14a492d4e2eca2c28c9cccfb35248034ba415e5e72aa464166773e902b524e5a7542ae464e6a5720100504b0102140014000000080000002100399cfb0606000000040000001800000000000000000000008001000000005f5f4d41434f53582f64656d6f2f2e5f534b494c4c2e6d64504b0102140014000000080000002100399cfb0606000000040000000e000000000000000000000080013c00000064656d6f2f2e44535f53746f7265504b0102140014000000080000002100399cfb0606000000040000000e000000000000000000000080016e00000064656d6f2f5468756d62732e6462504b0102140014000000080000002100b1adadfc3f000000410000000d00000000000000000000008001a000000064656d6f2f534b494c4c2e6d64504b05060000000004000400f90000000a0100000000",
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "demo",
+          "path": "<base>\\root0\\demo",
+          "file_count": 1
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/demo",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/demo/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "upload",
+      "label": "zip holding only noise has no files",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "filename": "archive.zip",
+        "root": ""
+      },
+      "zip_hex": "504b0304140000000800000021008316dc8c03000000010000000e0000005f5f4d41434f53582f612e747874ab0000504b0304140000000800000021008316dc8c0300000001000000090000005468756d62732e6462ab0000504b01021400140000000800000021008316dc8c03000000010000000e00000000000000000000008001000000005f5f4d41434f53582f612e747874504b01021400140000000800000021008316dc8c030000000100000009000000000000000000000080012f0000005468756d62732e6462504b0506000000000200020073000000590000000000",
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "The archive holds no files."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "upload",
+      "label": "zip holding only directories has no files",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "filename": "archive.zip",
+        "root": ""
+      },
+      "zip_hex": "504b0304140000000800000021000000000002000000000000000500000064656d6f2f0300504b010214001400000008000000210000000000020000000000000005000000000000000000000080010000000064656d6f2f504b0506000000000100010033000000250000000000",
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "The archive holds no files."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "upload",
+      "label": "zip with two top folders has no top-level SKILL.md",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "filename": "archive.zip",
+        "root": ""
+      },
+      "zip_hex": "504b030414000000080000002100b1adadfc3f000000410000000a000000612f534b494c4c2e6d64d3d5d5e5ca4bcc4db552702b4a2dce5008cececcc9e14a492d4e2eca2c28c9cccfb35248034ba415e5e72aa464166773e902b524e5a7542ae464e6a5720100504b0304140000000800000021008316dc8c03000000010000000a000000622f6e6f7465732e6d64ab0000504b0102140014000000080000002100b1adadfc3f000000410000000a0000000000000000000000800100000000612f534b494c4c2e6d64504b01021400140000000800000021008316dc8c03000000010000000a0000000000000000000000800167000000622f6e6f7465732e6d64504b0506000000000200020070000000920000000000",
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "The archive has no SKILL.md at the skill's top level; pack the skill folder itself (the folder that contains SKILL.md), not a parent folder."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "upload",
+      "label": "zip without SKILL.md is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "filename": "archive.zip",
+        "root": ""
+      },
+      "zip_hex": "504b0304140000000800000021008316dc8c03000000010000000d00000064656d6f2f6e6f7465732e6d64ab0000504b01021400140000000800000021008316dc8c03000000010000000d000000000000000000000080010000000064656d6f2f6e6f7465732e6d64504b050600000000010001003b0000002e0000000000",
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "The archive has no SKILL.md at the skill's top level; pack the skill folder itself (the folder that contains SKILL.md), not a parent folder."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "upload",
+      "label": "zip with a nested SKILL.md only is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "filename": "archive.zip",
+        "root": ""
+      },
+      "zip_hex": "504b030414000000080000002100b1adadfc3f000000410000001200000064656d6f2f646f63732f534b494c4c2e6d64d3d5d5e5ca4bcc4db552702b4a2dce5008cececcc9e14a492d4e2eca2c28c9cccfb35248034ba415e5e72aa464166773e902b524e5a7542ae464e6a5720100504b0102140014000000080000002100b1adadfc3f0000004100000012000000000000000000000080010000000064656d6f2f646f63732f534b494c4c2e6d64504b05060000000001000100400000006f0000000000",
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "The archive has no SKILL.md at the skill's top level; pack the skill folder itself (the folder that contains SKILL.md), not a parent folder."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "upload",
+      "label": "zip entry with a backslash keeps the backslash as a separator",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "filename": "archive.zip",
+        "root": ""
+      },
+      "zip_hex": "504b030414000000080000002100b1adadfc3f000000410000000d00000064656d6f2f534b494c4c2e6d64d3d5d5e5ca4bcc4db552702b4a2dce5008cececcc9e14a492d4e2eca2c28c9cccfb35248034ba415e5e72aa464166773e902b524e5a7542ae464e6a5720100504b0102140014000000080000002100b1adadfc3f000000410000000d000000000000000000000080010000000064656d6f2f534b494c4c2e6d64504b050600000000010001003b0000006a0000000000",
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "demo",
+          "path": "<base>\\root0\\demo",
+          "file_count": 1
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/demo",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/demo/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "upload",
+      "label": "zip entry with a dot top folder derives an invalid skill name",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "filename": "archive.zip",
+        "root": ""
+      },
+      "zip_hex": "504b030414000000080000002100b1adadfc3f000000410000000a0000002e2f534b494c4c2e6d64d3d5d5e5ca4bcc4db552702b4a2dce5008cececcc9e14a492d4e2eca2c28c9cccfb35248034ba415e5e72aa464166773e902b524e5a7542ae464e6a5720100504b0102140014000000080000002100b1adadfc3f000000410000000a00000000000000000000008001000000002e2f534b494c4c2e6d64504b0506000000000100010038000000670000000000",
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Skill name must be 1-64 lowercase letters, digits, dots, underscores or hyphens and start with a letter or digit (for example 'weekly-report'); put the display name into SKILL.md's frontmatter instead."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "upload",
+      "label": "zip entry with a parent segment after stripping is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "filename": "archive.zip",
+        "root": ""
+      },
+      "zip_hex": "504b030414000000080000002100b1adadfc3f000000410000000d000000612f2e2e2f534b494c4c2e6d64d3d5d5e5ca4bcc4db552702b4a2dce5008cececcc9e14a492d4e2eca2c28c9cccfb35248034ba415e5e72aa464166773e902b524e5a7542ae464e6a5720100504b0304140000000800000021008316dc8c03000000010000000a000000612f6e6f7465732e6d64ab0000504b0102140014000000080000002100b1adadfc3f000000410000000d0000000000000000000000800100000000612f2e2e2f534b494c4c2e6d64504b01021400140000000800000021008316dc8c03000000010000000a000000000000000000000080016a000000612f6e6f7465732e6d64504b0506000000000200020073000000950000000000",
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Invalid skill file path: '../SKILL.md'."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "upload",
+      "label": "zip entry with a leading slash is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "filename": "archive.zip",
+        "root": ""
+      },
+      "zip_hex": "504b030414000000080000002100b1adadfc3f00000041000000090000002f534b494c4c2e6d64d3d5d5e5ca4bcc4db552702b4a2dce5008cececcc9e14a492d4e2eca2c28c9cccfb35248034ba415e5e72aa464166773e902b524e5a7542ae464e6a5720100504b0102140014000000080000002100b1adadfc3f000000410000000900000000000000000000008001000000002f534b494c4c2e6d64504b0506000000000100010037000000660000000000",
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Invalid skill file path: '/SKILL.md'."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "upload",
+      "label": "zip with a non-UTF-8 file is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "filename": "archive.zip",
+        "root": ""
+      },
+      "zip_hex": "504b030414000000080000002100b1adadfc3f000000410000000d00000064656d6f2f534b494c4c2e6d64d3d5d5e5ca4bcc4db552702b4a2dce5008cececcc9e14a492d4e2eca2c28c9cccfb35248034ba415e5e72aa464166773e902b524e5a7542ae464e6a5720100504b0304140000000800000021009630f88804000000020000000d00000064656d6f2f6e6f7465732e6d64fbff0f00504b0102140014000000080000002100b1adadfc3f000000410000000d000000000000000000000080010000000064656d6f2f534b494c4c2e6d64504b01021400140000000800000021009630f88804000000020000000d000000000000000000000080016a00000064656d6f2f6e6f7465732e6d64504b0506000000000200020076000000990000000000",
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "File 'notes.md' is not UTF-8 text; a skill archive may only hold text resources."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "upload",
+      "label": "zip with an invalid skill name is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "filename": "archive.zip",
+        "root": ""
+      },
+      "zip_hex": "504b030414000000080000002100b1adadfc3f000000410000000d00000044656d6f2f534b494c4c2e6d64d3d5d5e5ca4bcc4db552702b4a2dce5008cececcc9e14a492d4e2eca2c28c9cccfb35248034ba415e5e72aa464166773e902b524e5a7542ae464e6a5720100504b0102140014000000080000002100b1adadfc3f000000410000000d000000000000000000000080010000000044656d6f2f534b494c4c2e6d64504b050600000000010001003b0000006a0000000000",
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Skill name must be 1-64 lowercase letters, digits, dots, underscores or hyphens and start with a letter or digit (for example 'weekly-report'); put the display name into SKILL.md's frontmatter instead."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "upload",
+      "label": "zip over an existing skill is a conflict",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "filename": "archive.zip",
+        "root": ""
+      },
+      "zip_hex": "504b030414000000080000002100b1adadfc3f000000410000000d0000006b6565702f534b494c4c2e6d64d3d5d5e5ca4bcc4db552702b4a2dce5008cececcc9e14a492d4e2eca2c28c9cccfb35248034ba415e5e72aa464166773e902b524e5a7542ae464e6a5720100504b0102140014000000080000002100b1adadfc3f000000410000000d00000000000000000000008001000000006b6565702f534b494c4c2e6d64504b050600000000010001003b0000006a0000000000",
+      "expected": {
+        "status": 409,
+        "ok": false,
+        "reason": "conflict",
+        "detail": "Skill 'keep' already exists."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "upload",
+      "label": "zip installs into an explicit root",
+      "roots": [
+        [
+          "root0",
+          true
+        ],
+        [
+          "root1",
+          false
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "filename": "archive.zip",
+        "root": "<base>/root1"
+      },
+      "zip_hex": "504b030414000000080000002100b1adadfc3f000000410000000d00000064656d6f2f534b494c4c2e6d64d3d5d5e5ca4bcc4db552702b4a2dce5008cececcc9e14a492d4e2eca2c28c9cccfb35248034ba415e5e72aa464166773e902b524e5a7542ae464e6a5720100504b0102140014000000080000002100b1adadfc3f000000410000000d000000000000000000000080010000000064656d6f2f534b494c4c2e6d64504b050600000000010001003b0000006a0000000000",
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "demo",
+          "path": "<base>\\root1\\demo",
+          "file_count": 1
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1",
+          "root1/demo"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a",
+          "root1/demo/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a"
+        }
+      }
+    },
+    {
+      "op": "upload",
+      "label": "corrupt zip bytes are rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "filename": "archive.zip",
+        "root": ""
+      },
+      "zip_hex": "6e6f742061207a6970",
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "The file is not a readable ZIP archive."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "raw URL of a SKILL.md becomes one file named after its folder",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md": [
+            200,
+            "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md"
+      ],
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "demo",
+          "path": "<base>\\root0\\demo",
+          "file_count": 1
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/demo",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/demo/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "raw URL at the repo root falls back to the repo name",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://raw.githubusercontent.com/owner/repo/main/SKILL.md",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://raw.githubusercontent.com/owner/repo/main/SKILL.md": [
+            200,
+            "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://raw.githubusercontent.com/owner/repo/main/SKILL.md"
+      ],
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "repo",
+          "path": "<base>\\root0\\repo",
+          "file_count": 1
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root0/repo",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a",
+          "root0/repo/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "blob URL fetches the raw file at its ref",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://github.com/owner/repo/blob/v2/skills/demo/SKILL.md",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://raw.githubusercontent.com/owner/repo/v2/skills/demo/SKILL.md": [
+            200,
+            "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://raw.githubusercontent.com/owner/repo/v2/skills/demo/SKILL.md"
+      ],
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "demo",
+          "path": "<base>\\root0\\demo",
+          "file_count": 1
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/demo",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/demo/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "blob URL with an explicit name",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://github.com/owner/repo/blob/v2/skills/demo/SKILL.md",
+        "name": "Custom",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://raw.githubusercontent.com/owner/repo/v2/skills/demo/SKILL.md": [
+            200,
+            "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://raw.githubusercontent.com/owner/repo/v2/skills/demo/SKILL.md"
+      ],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Skill name must be 1-64 lowercase letters, digits, dots, underscores or hyphens and start with a letter or digit (for example 'weekly-report'); put the display name into SKILL.md's frontmatter instead."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "blob URL not pointing at a SKILL.md is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://github.com/owner/repo/blob/main/README.md",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {},
+        "raise": ""
+      },
+      "requests": [],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "A single-file import must point at a SKILL.md; for a directory use a tree link."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "raw URL with too few segments is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://raw.githubusercontent.com/owner/repo",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {},
+        "raise": ""
+      },
+      "requests": [],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "A raw URL needs owner, repo, ref and file path segments."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "tree URL walks the API tree and downloads the skill root",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://github.com/owner/repo/tree/main/skills/demo",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1": [
+            200,
+            "{\"sha\": \"abc\", \"tree\": [{\"path\": \"skills/demo/SKILL.md\", \"type\": \"blob\"}, {\"path\": \"skills/demo/docs/a.md\", \"type\": \"blob\"}, {\"path\": \"skills/demo\", \"type\": \"tree\"}], \"truncated\": false}"
+          ],
+          "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md": [
+            200,
+            "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          ],
+          "https://raw.githubusercontent.com/owner/repo/main/skills/demo/docs/a.md": [
+            200,
+            "a\n"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1",
+        "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md",
+        "https://raw.githubusercontent.com/owner/repo/main/skills/demo/docs/a.md"
+      ],
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "demo",
+          "path": "<base>\\root0\\demo",
+          "file_count": 2
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/demo",
+          "root0/demo/docs",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/demo/docs/a.md": "610a",
+          "root0/demo/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "tree URL with an explicit name",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://github.com/owner/repo/tree/main/skills/demo",
+        "name": "chosen-name",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1": [
+            200,
+            "{\"sha\": \"abc\", \"tree\": [{\"path\": \"skills/demo/SKILL.md\", \"type\": \"blob\"}, {\"path\": \"skills/demo/docs/a.md\", \"type\": \"blob\"}, {\"path\": \"skills/demo\", \"type\": \"tree\"}], \"truncated\": false}"
+          ],
+          "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md": [
+            200,
+            "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          ],
+          "https://raw.githubusercontent.com/owner/repo/main/skills/demo/docs/a.md": [
+            200,
+            "a\n"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1",
+        "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md",
+        "https://raw.githubusercontent.com/owner/repo/main/skills/demo/docs/a.md"
+      ],
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "chosen-name",
+          "path": "<base>\\root0\\chosen-name",
+          "file_count": 2
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/chosen-name",
+          "root0/chosen-name/docs",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/chosen-name/docs/a.md": "610a",
+          "root0/chosen-name/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "bare repo URL resolves the default branch first",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://github.com/owner/repo.git",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://api.github.com/repos/owner/repo": [
+            200,
+            "{\"default_branch\": \"trunk\"}"
+          ],
+          "https://api.github.com/repos/owner/repo/git/trees/trunk?recursive=1": [
+            200,
+            "{\"tree\": [{\"path\": \"pack/my-skill/SKILL.md\", \"type\": \"blob\"}, {\"path\": \"pack/my-skill/notes.md\", \"type\": \"blob\"}]}"
+          ],
+          "https://raw.githubusercontent.com/owner/repo/trunk/pack/my-skill/SKILL.md": [
+            200,
+            "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          ],
+          "https://raw.githubusercontent.com/owner/repo/trunk/pack/my-skill/notes.md": [
+            200,
+            "n\n"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://api.github.com/repos/owner/repo",
+        "https://api.github.com/repos/owner/repo/git/trees/trunk?recursive=1",
+        "https://raw.githubusercontent.com/owner/repo/trunk/pack/my-skill/SKILL.md",
+        "https://raw.githubusercontent.com/owner/repo/trunk/pack/my-skill/notes.md"
+      ],
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "my-skill",
+          "path": "<base>\\root0\\my-skill",
+          "file_count": 2
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root0/my-skill",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a",
+          "root0/my-skill/notes.md": "6e0a",
+          "root0/my-skill/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "bare repo URL with no default_branch falls back to main",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://github.com/owner/repo",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://api.github.com/repos/owner/repo": [
+            200,
+            "{}"
+          ],
+          "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1": [
+            200,
+            "{\"tree\": [{\"path\": \"pack/my-skill/SKILL.md\", \"type\": \"blob\"}, {\"path\": \"pack/my-skill/notes.md\", \"type\": \"blob\"}]}"
+          ],
+          "https://raw.githubusercontent.com/owner/repo/main/pack/my-skill/SKILL.md": [
+            200,
+            "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          ],
+          "https://raw.githubusercontent.com/owner/repo/main/pack/my-skill/notes.md": [
+            200,
+            "n\n"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://api.github.com/repos/owner/repo",
+        "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1",
+        "https://raw.githubusercontent.com/owner/repo/main/pack/my-skill/SKILL.md",
+        "https://raw.githubusercontent.com/owner/repo/main/pack/my-skill/notes.md"
+      ],
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "my-skill",
+          "path": "<base>\\root0\\my-skill",
+          "file_count": 2
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root0/my-skill",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a",
+          "root0/my-skill/notes.md": "6e0a",
+          "root0/my-skill/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "bare repo URL with explicit ref and subdirectory",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://github.com/owner/repo",
+        "name": "",
+        "ref": "dev",
+        "subdirectory": "pack/my-skill",
+        "root": "",
+        "responses": {
+          "https://api.github.com/repos/owner/repo/git/trees/dev?recursive=1": [
+            200,
+            "{\"tree\": [{\"path\": \"pack/my-skill/SKILL.md\", \"type\": \"blob\"}]}"
+          ],
+          "https://raw.githubusercontent.com/owner/repo/dev/pack/my-skill/SKILL.md": [
+            200,
+            "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://api.github.com/repos/owner/repo/git/trees/dev?recursive=1",
+        "https://raw.githubusercontent.com/owner/repo/dev/pack/my-skill/SKILL.md"
+      ],
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "my-skill",
+          "path": "<base>\\root0\\my-skill",
+          "file_count": 1
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root0/my-skill",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a",
+          "root0/my-skill/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "flat repository root becomes a skill named after the repo",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://github.com/owner/repo/tree/main",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1": [
+            200,
+            "{\"tree\": [{\"path\": \"SKILL.md\", \"type\": \"blob\"}, {\"path\": \"docs/a.md\", \"type\": \"blob\"}]}"
+          ],
+          "https://raw.githubusercontent.com/owner/repo/main/SKILL.md": [
+            200,
+            "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          ],
+          "https://raw.githubusercontent.com/owner/repo/main/docs/a.md": [
+            200,
+            "a\n"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1",
+        "https://raw.githubusercontent.com/owner/repo/main/SKILL.md",
+        "https://raw.githubusercontent.com/owner/repo/main/docs/a.md"
+      ],
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "repo",
+          "path": "<base>\\root0\\repo",
+          "file_count": 2
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root0/repo",
+          "root0/repo/docs",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a",
+          "root0/repo/docs/a.md": "610a",
+          "root0/repo/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "tree directory holding no files is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://github.com/owner/repo/tree/main/empty",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1": [
+            200,
+            "{\"sha\": \"abc\", \"tree\": [{\"path\": \"skills/demo/SKILL.md\", \"type\": \"blob\"}, {\"path\": \"skills/demo/docs/a.md\", \"type\": \"blob\"}, {\"path\": \"skills/demo\", \"type\": \"tree\"}], \"truncated\": false}"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1"
+      ],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "The directory empty holds no files at ref 'main'."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "tree with two candidate skill folders is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://github.com/owner/repo",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://api.github.com/repos/owner/repo": [
+            200,
+            "{\"default_branch\": \"main\"}"
+          ],
+          "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1": [
+            200,
+            "{\"tree\": [{\"path\": \"a/SKILL.md\", \"type\": \"blob\"}, {\"path\": \"b/SKILL.md\", \"type\": \"blob\"}]}"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://api.github.com/repos/owner/repo",
+        "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1"
+      ],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "The directory does not resolve to exactly one skill; open the specific skill subdirectory (the one that contains its SKILL.md) and import that."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "tree with a nested SKILL.md next to a root one is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://github.com/owner/repo/tree/main/skill",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1": [
+            200,
+            "{\"tree\": [{\"path\": \"skill/SKILL.md\", \"type\": \"blob\"}, {\"path\": \"skill/docs/SKILL.md\", \"type\": \"blob\"}]}"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1"
+      ],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "The directory does not resolve to exactly one skill; open the specific skill subdirectory (the one that contains its SKILL.md) and import that."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "raw file download 404 is reported",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md": [
+            404,
+            "not found"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md"
+      ],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "GitHub returned 404 for skills/demo/SKILL.md; check the URL and ref."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "raw file download 403 is reported as a rate limit",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md": [
+            403,
+            "rate limited"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md"
+      ],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "GitHub rate-limited the request for skills/demo/SKILL.md (HTTP 403). Wait and retry later, or download the skill as a ZIP and upload it locally."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "raw file download 429 is reported as a rate limit",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md": [
+            429,
+            "rate limited"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md"
+      ],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "GitHub rate-limited the request for skills/demo/SKILL.md (HTTP 429). Wait and retry later, or download the skill as a ZIP and upload it locally."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "raw file download 500 is reported with its status",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md": [
+            500,
+            "boom"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md"
+      ],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "GitHub returned HTTP 500 for skills/demo/SKILL.md."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "raw file that is not UTF-8 is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md": [
+            200,
+            {
+              "hex": "fffe"
+            }
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md"
+      ],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "File 'skills/demo/SKILL.md' is not UTF-8 text; only text resources can be imported."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "metadata 404 is reported",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://github.com/owner/repo",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://api.github.com/repos/owner/repo": [
+            404,
+            "missing"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://api.github.com/repos/owner/repo"
+      ],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "GitHub returned 404 for repository metadata of owner/repo; check the URL and ref."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "unreadable metadata JSON is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://github.com/owner/repo",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://api.github.com/repos/owner/repo": [
+            200,
+            "not json"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://api.github.com/repos/owner/repo"
+      ],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "GitHub returned an unreadable repository response."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "unreadable tree JSON is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://github.com/owner/repo/tree/main/skills/demo",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1": [
+            200,
+            "not json"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1"
+      ],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "GitHub returned an unreadable tree response."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "tree API 403 is reported as a rate limit",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://github.com/owner/repo/tree/main/skills/demo",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1": [
+            403,
+            "rate limited"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1"
+      ],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "GitHub rate-limited the request for repository tree of owner/repo (HTTP 403). Wait and retry later, or download the skill as a ZIP and upload it locally."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "a failing fetch surfaces as a server error",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {},
+        "raise": "network down"
+      },
+      "requests": [
+        "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md"
+      ],
+      "expected": {
+        "status": 500,
+        "ok": false,
+        "reason": "store",
+        "detail": "Internal Server Error"
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "file download inside a tree failing is reported",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://github.com/owner/repo/tree/main/skills/demo",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1": [
+            200,
+            "{\"sha\": \"abc\", \"tree\": [{\"path\": \"skills/demo/SKILL.md\", \"type\": \"blob\"}, {\"path\": \"skills/demo/docs/a.md\", \"type\": \"blob\"}, {\"path\": \"skills/demo\", \"type\": \"tree\"}], \"truncated\": false}"
+          ],
+          "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md": [
+            404,
+            "missing"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1",
+        "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md"
+      ],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "GitHub returned 404 for skills/demo/SKILL.md; check the URL and ref."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "URL without a scheme is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "github.com/owner/repo",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {},
+        "raise": ""
+      },
+      "requests": [],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Not a GitHub URL: 'github.com/owner/repo'."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "URL with another host is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://gitlab.com/owner/repo",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {},
+        "raise": ""
+      },
+      "requests": [],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Not a GitHub URL: 'https://gitlab.com/owner/repo'."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "empty URL is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "   ",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {},
+        "raise": ""
+      },
+      "requests": [],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Not a GitHub URL: '   '."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "raw URL with ftp scheme is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "ftp://raw.githubusercontent.com/o/r/main/SKILL.md",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {},
+        "raise": ""
+      },
+      "requests": [],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Not a GitHub URL: 'ftp://raw.githubusercontent.com/o/r/main/SKILL.md'."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "github URL with one segment is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://github.com/owner",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {},
+        "raise": ""
+      },
+      "requests": [],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "A GitHub URL needs at least owner and repo, for example 'https://github.com/owner/repo'."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "blob URL without a file path is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://github.com/owner/repo/blob/main",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {},
+        "raise": ""
+      },
+      "requests": [],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "A single-file import must point at a SKILL.md; for a directory use a tree link."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "unsupported github page kind is rejected",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://github.com/owner/repo/issues/1",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {},
+        "raise": ""
+      },
+      "requests": [],
+      "expected": {
+        "status": 400,
+        "ok": false,
+        "reason": "invalid",
+        "detail": "Only 'blob' (one file) and 'tree' (one directory) GitHub URLs import; got .../'issues/1'."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "github host case is ignored",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://GitHub.com/owner/repo/blob/main/skills/demo/SKILL.md",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md": [
+            200,
+            "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md"
+      ],
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "demo",
+          "path": "<base>\\root0\\demo",
+          "file_count": 1
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/demo",
+          "root0/keep",
+          "root1"
+        ],
+        "files": {
+          "root0/demo/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a",
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "tree with an explicit root installs there",
+      "roots": [
+        [
+          "root0",
+          true
+        ],
+        [
+          "root1",
+          false
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0",
+          "root1"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "---\nname: Keep\n---\n"
+        }
+      },
+      "request": {
+        "url": "https://github.com/owner/repo/tree/main/skills/demo",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "<base>/root1",
+        "responses": {
+          "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1": [
+            200,
+            "{\"sha\": \"abc\", \"tree\": [{\"path\": \"skills/demo/SKILL.md\", \"type\": \"blob\"}, {\"path\": \"skills/demo/docs/a.md\", \"type\": \"blob\"}, {\"path\": \"skills/demo\", \"type\": \"tree\"}], \"truncated\": false}"
+          ],
+          "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md": [
+            200,
+            "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          ],
+          "https://raw.githubusercontent.com/owner/repo/main/skills/demo/docs/a.md": [
+            200,
+            "a\n"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1",
+        "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md",
+        "https://raw.githubusercontent.com/owner/repo/main/skills/demo/docs/a.md"
+      ],
+      "expected": {
+        "status": 200,
+        "ok": true,
+        "value": {
+          "name": "demo",
+          "path": "<base>\\root1\\demo",
+          "file_count": 2
+        }
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/keep",
+          "root1",
+          "root1/demo",
+          "root1/demo/docs"
+        ],
+        "files": {
+          "root0/keep/SKILL.md": "2d2d2d0a6e616d653a204b6565700a2d2d2d0a",
+          "root1/demo/docs/a.md": "610a",
+          "root1/demo/SKILL.md": "2d2d2d0a6e616d653a20467265736820536b696c6c0a6465736372697074696f6e3a2066726573682066726f6d206469736b0a2d2d2d0a626f6479206c696e650a"
+        }
+      }
+    },
+    {
+      "op": "github",
+      "label": "github skill that already exists is a conflict",
+      "roots": [
+        [
+          "root0",
+          true
+        ]
+      ],
+      "tree": {
+        "dirs": [
+          "root0/demo"
+        ],
+        "files": {
+          "root0/demo/SKILL.md": "old\n"
+        }
+      },
+      "request": {
+        "url": "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md",
+        "name": "",
+        "ref": "",
+        "subdirectory": "",
+        "root": "",
+        "responses": {
+          "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md": [
+            200,
+            "---\nname: Fresh Skill\ndescription: fresh from disk\n---\nbody line\n"
+          ]
+        },
+        "raise": ""
+      },
+      "requests": [
+        "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md"
+      ],
+      "expected": {
+        "status": 409,
+        "ok": false,
+        "reason": "conflict",
+        "detail": "Skill 'demo' already exists."
+      },
+      "after": {
+        "dirs": [
+          "root0",
+          "root0/demo"
+        ],
+        "files": {
+          "root0/demo/SKILL.md": "6f6c640a"
+        }
+      }
+    }
+  ]
+}

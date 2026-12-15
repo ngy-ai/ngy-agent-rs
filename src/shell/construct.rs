@@ -57,29 +57,26 @@ impl Shell {
         });
         let memory_enabled = data.memory_config.enabled;
         let memory_auto_extract = data.memory_config.auto_extract;
-        // The roots start as the ones the reader answered, so the first thing the
-        // form shows is what is in force rather than an empty list.
-        let skill_roots_draft: Vec<dao_rs::SkillRoot> = data
-            .skill_roots
-            .iter()
-            .map(|root| dao_rs::SkillRoot {
-                path: root.path.clone(),
-                is_default: root.is_default,
-            })
-            .collect();
         let skill_root_input =
             cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiSkillRootPlaceholder"))
-        });
-        let skill_import_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiSkillImportPlaceholder"))
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "skillRootPlaceholder"))
         });
         let skill_search =
             cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiSkillSearchPlaceholder"))
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "skillSearchPlaceholder"))
         });
         let skill_search_subscription =
             cx.subscribe(&skill_search, |_, _, _: &InputEvent, cx| cx.notify());
+        let skill_add_brief_input = cx.new(|cx| {
+            TextareaState::new(window, cx).placeholder(tr(prefs.lang, "skillAddAgentPlaceholder"))
+        });
+        let skill_add_github_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "skillAddGithubPlaceholder"))
+        });
+        let skill_add_github_subscription = cx.subscribe(
+            &skill_add_github_input,
+            |_, _, _: &InputEvent, cx| cx.notify(),
+        );
         // The blacklist form opens on one empty argument row, the way the source's
         // form starts: a rule with no arguments blocks the whole tool, and an empty
         // row is how the page says "no condition".
@@ -293,11 +290,16 @@ impl Shell {
             confirm_memory_batch: false,
             memory_config_open: false,
             memory_notice: None,
-            skill_roots_draft,
             skill_root_input,
             skill_roots_error: None,
-            skill_import_input,
-            skill_import_error: None,
+            skill_add_open: false,
+            skill_add_step: SkillAddStep::Choose,
+            skill_add_error: None,
+            skill_add_busy: false,
+            skill_add_brief_input,
+            skill_add_github_input,
+            _skill_add_github_subscription: skill_add_github_subscription,
+            skill_add_epoch: 0,
             skill_delete_pending: None,
             skill_delete_error: None,
             skill_search,
@@ -387,17 +389,24 @@ impl Shell {
         });
         let skill_root_input =
             cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiSkillRootPlaceholder"))
-        });
-        let skill_import_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiSkillImportPlaceholder"))
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "skillRootPlaceholder"))
         });
         let skill_search =
             cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiSkillSearchPlaceholder"))
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "skillSearchPlaceholder"))
         });
         let skill_search_subscription =
             cx.subscribe(&skill_search, |_, _, _: &InputEvent, cx| cx.notify());
+        let skill_add_brief_input = cx.new(|cx| {
+            TextareaState::new(window, cx).placeholder(tr(prefs.lang, "skillAddAgentPlaceholder"))
+        });
+        let skill_add_github_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "skillAddGithubPlaceholder"))
+        });
+        let skill_add_github_subscription = cx.subscribe(
+            &skill_add_github_input,
+            |_, _, _: &InputEvent, cx| cx.notify(),
+        );
         let deny_tool_input =
             cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr(prefs.lang, "guiDenyToolPlaceholder"))
@@ -505,11 +514,16 @@ impl Shell {
             confirm_memory_batch: false,
             memory_config_open: false,
             memory_notice: None,
-            skill_roots_draft: Vec::new(),
             skill_root_input,
             skill_roots_error: None,
-            skill_import_input,
-            skill_import_error: None,
+            skill_add_open: false,
+            skill_add_step: SkillAddStep::Choose,
+            skill_add_error: None,
+            skill_add_busy: false,
+            skill_add_brief_input,
+            skill_add_github_input,
+            _skill_add_github_subscription: skill_add_github_subscription,
+            skill_add_epoch: 0,
             skill_delete_pending: None,
             skill_delete_error: None,
             skill_search,
