@@ -2,10 +2,11 @@
 //! a turn, deleting one, and the reading the composer's meter shows.
 //!
 //! Three of the source menu's six entries answer with a notice here instead of
-//! doing what the web server did: re-running a turn and reverting its file
-//! changes need the executor and the checkpoint store, and this window carries
-//! neither (ADR-041). The notice is the menu entry saying so, in place of a
-//! silent click.
+//! doing what the web server did: editing or re-running a turn first truncates
+//! the session from that turn and undoes its file changes, and reverting changes
+//! reads the same checkpoint store — this window cannot read it (ADR-100 keeps
+//! ADR-041's rule for these entries; sending itself now runs through `agent-rs`).
+//! The notice is the menu entry saying so, in place of a silent click.
 
 use crate::*;
 
@@ -139,9 +140,9 @@ impl Shell {
     }
 
     /// 重新执行: the web server truncated the session and re-created the turn
-    /// (`taskEditFlow.js`); this window has no executor to fire the new turn
-    /// with, so the composer is filled from the row's prompt and the rule is
-    /// stated.
+    /// (`taskEditFlow.js`) after undoing its file changes; this window cannot
+    /// read the checkpoint store, so the composer is filled from the row's prompt
+    /// and the rule is stated.
     pub(crate) fn rerun_task(
         &mut self,
         task_id: String,
@@ -149,7 +150,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         self.edit_composer_task(task_id, window, cx);
-        self.composer_error = Some(tr(self.lang, "guiNoExecutor").to_string());
+        self.composer_error = Some(tr(self.lang, "guiComposerEditUnavailable").to_string());
     }
 
     /// The frozen turn's refusal: edit, rerun, fork and revert all answer the
@@ -261,10 +262,12 @@ impl Shell {
         let Some(data) = self.event_json.clone() else {
             return;
         };
+        let raw = self.raw_event_payload(&event);
         let lang = self.lang;
         let payload = crate::event_window::EventWindowPayload {
             event,
             data,
+            raw,
             lang,
         };
         let bounds = Bounds::centered(None, size(px(720.), px(560.)), cx);
@@ -276,8 +279,8 @@ impl Shell {
             }),
             ..Default::default()
         };
-        gpui_kit::open_window(options, cx, move |_, cx| {
-            cx.new(|_| crate::event_window::EventWindow::new(payload))
+        gpui_kit::open_window(options, cx, move |window, cx| {
+            cx.new(|cx| crate::event_window::EventWindow::new(payload, window, cx))
         })
         .detach_and_log_err(cx);
     }

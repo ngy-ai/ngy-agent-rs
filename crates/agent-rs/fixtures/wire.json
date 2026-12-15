@@ -1,0 +1,375 @@
+{
+ "parse_cases": [
+  {
+   "message": {
+    "role": "assistant",
+    "content": "hi",
+    "tool_calls": [
+     {
+      "id": "call-1",
+      "type": "function",
+      "function": {
+       "name": "read_file",
+       "arguments": "{\"file_path\": \"a.txt\"}"
+      }
+     },
+     {
+      "id": "call-2",
+      "function": {
+       "name": "glob",
+       "arguments": "not json"
+      }
+     },
+     {
+      "id": "call-3",
+      "function": {
+       "name": "grep",
+       "arguments": {
+        "pattern": "x"
+       }
+      }
+     },
+     {
+      "id": "call-4",
+      "function": {
+       "name": "",
+       "arguments": "{}"
+      }
+     },
+     {
+      "id": "call-5"
+     }
+    ]
+   },
+   "calls": [
+    [
+     "read_file",
+     {
+      "file_path": "a.txt"
+     },
+     "call-1"
+    ],
+    [
+     "glob",
+     {},
+     "call-2"
+    ],
+    [
+     "grep",
+     {
+      "pattern": "x"
+     },
+     "call-3"
+    ]
+   ]
+  },
+  {
+   "message": {
+    "role": "assistant",
+    "content": "just text"
+   },
+   "calls": []
+  }
+ ],
+ "fallback": [
+  {
+   "content": "  {\"name\": \"read_file\", \"arguments\": {\"file_path\": \"x\"}}  ",
+   "parsed": [
+    "read_file",
+    {
+     "file_path": "x"
+    }
+   ]
+  },
+  {
+   "content": "{\"name\": \"read_file\"}",
+   "parsed": [
+    "read_file",
+    {}
+   ]
+  },
+  {
+   "content": "{\"name\": \"\", \"arguments\": {}}",
+   "parsed": null
+  },
+  {
+   "content": "{\"name\": \"x\", \"arguments\": [1]}",
+   "parsed": null
+  },
+  {
+   "content": "not json",
+   "parsed": null
+  },
+  {
+   "content": "[1, 2]",
+   "parsed": null
+  }
+ ],
+ "titles": [
+  {
+   "name": "read_file",
+   "arguments": {
+    "file_path": "src/main.rs"
+   },
+   "title": "read_file : src/main.rs"
+  },
+  {
+   "name": "exec_command",
+   "arguments": {
+    "command": "echo   hello",
+    "description": "打印问候"
+   },
+   "title": "exec_command : 打印问候"
+  },
+  {
+   "name": "exec_command",
+   "arguments": {
+    "command": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "title": "exec_command : aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…"
+  },
+  {
+   "name": "glob",
+   "arguments": {
+    "pattern": "**/*.py",
+    "path": "."
+   },
+   "title": "glob : ."
+  },
+  {
+   "name": "todo_write",
+   "arguments": {
+    "todos": [
+     {
+      "content": "x",
+      "status": "pending"
+     }
+    ]
+   },
+   "title": "todo_write"
+  },
+  {
+   "name": "mystery",
+   "arguments": {
+    "a": 1,
+    "b": [
+     1,
+     2
+    ]
+   },
+   "title": "mystery : 1"
+  },
+  {
+   "name": "nothing",
+   "arguments": {},
+   "title": "nothing"
+  },
+  {
+   "name": "write_file",
+   "arguments": {
+    "file_a": true,
+    "tags": [
+     "x"
+    ],
+    "content": "line1\nline2"
+   },
+   "title": "write_file : line1 line2"
+  }
+ ],
+ "stream": [
+  {
+   "deltas": [
+    {
+     "reasoning": "I should read the file. "
+    },
+    {
+     "reasoning": "Then answer."
+    },
+    {
+     "content": "Reading."
+    },
+    {
+     "tool_calls": [
+      {
+       "index": 0,
+       "id": "call-1",
+       "name": "read_file",
+       "arguments": ""
+      }
+     ]
+    },
+    {
+     "tool_calls": [
+      {
+       "index": 0,
+       "arguments": "{\"path\": \"a.txt\"}"
+      }
+     ]
+    },
+    {
+     "finish_reason": "tool_calls"
+    },
+    {
+     "usage": {
+      "prompt_tokens": 11,
+      "completion_tokens": 7,
+      "total_tokens": 18
+     }
+    }
+   ],
+   "message": {
+    "role": "assistant",
+    "content": "Reading.",
+    "tool_calls": [
+     {
+      "id": "call-1",
+      "type": "function",
+      "function": {
+       "name": "read_file",
+       "arguments": "{\"path\": \"a.txt\"}"
+      }
+     }
+    ],
+    "reasoning_content": "I should read the file. Then answer."
+   },
+   "finish_reason": "tool_calls",
+   "usage": {
+    "prompt_tokens": 11,
+    "completion_tokens": 7,
+    "total_tokens": 18
+   },
+   "chunk_count": 7,
+   "first_token_ms": 100,
+   "duration_ms": 250,
+   "raw_response": {
+    "object": "chat.completion",
+    "model": "fake-model",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "Reading.",
+       "tool_calls": [
+        {
+         "id": "call-1",
+         "type": "function",
+         "function": {
+          "name": "read_file",
+          "arguments": "{\"path\": \"a.txt\"}"
+         }
+        }
+       ],
+       "reasoning_content": "I should read the file. Then answer."
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "stream": true,
+    "chunk_count": 7,
+    "usage": {
+     "prompt_tokens": 11,
+     "completion_tokens": 7,
+     "total_tokens": 18
+    }
+   }
+  },
+  {
+   "deltas": [
+    {
+     "content": "done"
+    },
+    {
+     "finish_reason": "stop"
+    },
+    {
+     "usage": {
+      "prompt_tokens": 3,
+      "completion_tokens": 2
+     }
+    }
+   ],
+   "message": {
+    "role": "assistant",
+    "content": "done"
+   },
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 3,
+    "completion_tokens": 2,
+    "total_tokens": 5
+   },
+   "chunk_count": 3,
+   "first_token_ms": 100,
+   "duration_ms": 250,
+   "raw_response": {
+    "object": "chat.completion",
+    "model": "fake-model",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "done"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "stream": true,
+    "chunk_count": 3,
+    "usage": {
+     "prompt_tokens": 3,
+     "completion_tokens": 2,
+     "total_tokens": 5
+    }
+   }
+  }
+ ],
+ "with_history": {
+  "system": [
+   {
+    "role": "system",
+    "content": "sys"
+   },
+   {
+    "role": "user",
+    "content": "old"
+   },
+   {
+    "role": "assistant",
+    "content": "old answer"
+   },
+   {
+    "role": "user",
+    "content": "new"
+   }
+  ],
+  "no_system": [
+   {
+    "role": "user",
+    "content": "old"
+   },
+   {
+    "role": "assistant",
+    "content": "old answer"
+   },
+   {
+    "role": "user",
+    "content": "q"
+   }
+  ]
+ },
+ "with_base_dir": [
+  {
+   "prompt": "P",
+   "base_dir": "E:/ws/project",
+   "result": "P\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/project\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+  },
+  {
+   "prompt": "P",
+   "base_dir": "   ",
+   "result": "P\n\n## Working directory\nThis session has no workspace bound, so relative file paths resolve against E:/projects/ngy-py-agent/data/default_workspace. Use an absolute path when you need a specific location.",
+   "default_root": "E:/projects/ngy-py-agent/data/default_workspace"
+  }
+ ]
+}

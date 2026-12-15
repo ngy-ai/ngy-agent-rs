@@ -358,6 +358,7 @@ impl Shell {
                                     let task_id = task_id.clone();
                                     let _ = target.update(app, |this, cx| {
                                         this.open_task(session_id.clone(), task_id.clone());
+                                        this.watch_selected_task(cx);
                                         cx.notify();
                                     });
                                 }),

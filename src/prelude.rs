@@ -16,7 +16,7 @@ pub(crate) use gpui_kit::component::button::{Button, ButtonVariants};
 pub(crate) use gpui_kit::component::checkbox::Checkbox;
 pub(crate) use gpui_kit::component::Icon;
 pub(crate) use gpui_kit::component::input::{
-    Input, InputEvent, InputState, Textarea, TextareaState,
+    Editor, EditorState, Input, InputEvent, InputState, Textarea, TextareaState,
 };
 pub(crate) use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 pub(crate) use gpui_kit::component::scroll::{Scrollbar, ScrollbarMode};

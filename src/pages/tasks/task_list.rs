@@ -2,18 +2,19 @@
 //! 「更多操作」 menu at the row's lower right (`TaskRowActions.jsx`).
 //!
 //! The source's menu has six entries. Copying the prompt and deleting work
-//! here; editing fills the composer as before; the other three need the
-//! runtime this window does not carry (ADR-041): re-running and reverting
-//! explain instead of firing, and forking — a pure database copy — is ported
-//! through `dao_rs::Store::fork_session_through_task`.
+//! here; editing fills the composer as before; re-running and reverting need the
+//! checkpoint store the window cannot read and explain instead (ADR-100);
+//! forking — a pure database copy — is ported through
+//! `dao_rs::Store::fork_session_through_task`.
 
+use super::runtime::task_running_status;
 use super::{TASK_PAGE_SIZE, apply_task_page};
 use crate::*;
 
 /// Statuses whose turn is still being written: the source disables edit, rerun,
 /// fork and revert for them (copy and delete stay available).
 fn in_flight(status: &str) -> bool {
-    matches!(status, "running" | "waiting")
+    task_running_status(status)
 }
 
 impl Shell {
@@ -150,6 +151,7 @@ impl Shell {
                 let id = id.clone();
                 let _ = select_target.update(app, |this, cx| {
                     this.select_task(id);
+                    this.watch_selected_task(cx);
                     cx.notify();
                 });
             })

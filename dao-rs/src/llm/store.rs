@@ -45,6 +45,18 @@ impl Store {
             )
             .optional()
     }
+    /// The stored key itself, for the executor that has to send it as a bearer
+    /// credential. The admin pages use `provider_api_key_length` instead: they only
+    /// display it, and reading a secret into the window is a needless leak.
+    pub fn provider_api_key(&self, provider_id: &str) -> rusqlite::Result<Option<String>> {
+        self.conn
+            .query_row(
+                "SELECT api_key FROM providers WHERE provider_id = ?1",
+                [provider_id],
+                |row| row.get(0),
+            )
+            .optional()
+    }
     /// One model by id, with the endpoint it resolves to.
     pub fn get_model(&self, model_id: &str) -> rusqlite::Result<Option<Model>> {
         self.conn

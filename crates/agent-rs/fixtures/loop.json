@@ -1,0 +1,1464 @@
+{
+ "cases": [
+  {
+   "name": "streaming_two_steps",
+   "result": "done",
+   "executed": [
+    [
+     "read_file",
+     {
+      "file_path": "a.txt"
+     }
+    ]
+   ],
+   "requests": [
+    [
+     {
+      "role": "system",
+      "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+     },
+     {
+      "role": "user",
+      "content": "read a.txt"
+     }
+    ],
+    [
+     {
+      "role": "system",
+      "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+     },
+     {
+      "role": "user",
+      "content": "read a.txt"
+     },
+     {
+      "role": "assistant",
+      "content": "Reading.",
+      "tool_calls": [
+       {
+        "id": "call-1",
+        "type": "function",
+        "function": {
+         "name": "read_file",
+         "arguments": "{\"file_path\": \"a.txt\"}"
+        }
+       }
+      ]
+     },
+     {
+      "role": "tool",
+      "tool_call_id": "call-1",
+      "name": "read_file",
+      "content": "file body"
+     }
+    ]
+   ],
+   "events": [
+    {
+     "category": "debug",
+     "title": "Starting ReAct loop",
+     "collapsed": true,
+     "data": {
+      "provider": "openai",
+      "max_steps": 4,
+      "query": "read a.txt",
+      "model": "fake-model",
+      "mode": "build",
+      "tools_enabled": true,
+      "thinking_mode": false,
+      "stream": true,
+      "max_output_tokens": null,
+      "base_dir": "E:/ws/loop-demo",
+      "agent_id": null,
+      "mcp_servers": null,
+      "mcp_status": [],
+      "history_messages": 0,
+      "first_step": 1,
+      "initial_messages": [
+       {
+        "role": "system",
+        "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+       },
+       {
+        "role": "user",
+        "content": "read a.txt"
+       }
+      ]
+     }
+    },
+    {
+     "category": "llm_request",
+     "title": "Step 1",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "model": "fake-model",
+      "provider": "openai",
+      "tool_count": 0,
+      "message_count": 2,
+      "tool_choice": "auto",
+      "stream": true,
+      "raw_request": {
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+        },
+        {
+         "role": "user",
+         "content": "read a.txt"
+        }
+       ],
+       "tools": [],
+       "stream": true
+      }
+     }
+    },
+    {
+     "category": "llm_response",
+     "title": "Step 1",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "provider": "openai",
+      "model": "fake-model",
+      "finish_reason": "tool_calls",
+      "tool_call_count": 1,
+      "content": "Reading.",
+      "reasoning": "I should read the file. ",
+      "stream": true,
+      "chunk_count": 5,
+      "first_token_ms": "<timing>",
+      "duration_ms": "<timing>",
+      "raw_response": {
+       "object": "chat.completion",
+       "model": "fake-model",
+       "choices": [
+        {
+         "index": 0,
+         "message": {
+          "role": "assistant",
+          "content": "Reading.",
+          "tool_calls": [
+           {
+            "id": "call-1",
+            "type": "function",
+            "function": {
+             "name": "read_file",
+             "arguments": "{\"file_path\": \"a.txt\"}"
+            }
+           }
+          ],
+          "reasoning_content": "I should read the file. "
+         },
+         "finish_reason": "tool_calls"
+        }
+       ],
+       "stream": true,
+       "chunk_count": 5
+      }
+     }
+    },
+    {
+     "category": "tool_call",
+     "title": "read_file : a.txt",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "name": "read_file",
+      "arguments": {
+       "file_path": "a.txt"
+      },
+      "tool_call_id": "call-1"
+     }
+    },
+    {
+     "category": "tool_result",
+     "title": "read_file : a.txt",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "name": "read_file",
+      "tool_call_id": "call-1",
+      "result": "file body",
+      "is_error": false
+     }
+    },
+    {
+     "category": "llm_request",
+     "title": "Step 2",
+     "collapsed": true,
+     "data": {
+      "step": 2,
+      "model": "fake-model",
+      "provider": "openai",
+      "tool_count": 0,
+      "message_count": 4,
+      "tool_choice": "auto",
+      "stream": true,
+      "raw_request": {
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+        },
+        {
+         "role": "user",
+         "content": "read a.txt"
+        },
+        {
+         "role": "assistant",
+         "content": "Reading.",
+         "tool_calls": [
+          {
+           "id": "call-1",
+           "type": "function",
+           "function": {
+            "name": "read_file",
+            "arguments": "{\"file_path\": \"a.txt\"}"
+           }
+          }
+         ]
+        },
+        {
+         "role": "tool",
+         "tool_call_id": "call-1",
+         "name": "read_file",
+         "content": "file body"
+        }
+       ],
+       "tools": [],
+       "stream": true
+      }
+     }
+    },
+    {
+     "category": "llm_response",
+     "title": "Step 2",
+     "collapsed": true,
+     "data": {
+      "step": 2,
+      "provider": "openai",
+      "model": "fake-model",
+      "finish_reason": "stop",
+      "tool_call_count": 0,
+      "content": "done",
+      "reasoning": "The file is short.",
+      "stream": true,
+      "chunk_count": 3,
+      "first_token_ms": "<timing>",
+      "duration_ms": "<timing>",
+      "raw_response": {
+       "object": "chat.completion",
+       "model": "fake-model",
+       "choices": [
+        {
+         "index": 0,
+         "message": {
+          "role": "assistant",
+          "content": "done",
+          "reasoning_content": "The file is short."
+         },
+         "finish_reason": "stop"
+        }
+       ],
+       "stream": true,
+       "chunk_count": 3
+      }
+     }
+    },
+    {
+     "category": "debug",
+     "title": "ReAct finished",
+     "collapsed": true,
+     "data": {
+      "reason": "No tool call, returning direct result.",
+      "step": 2,
+      "result": "done"
+     }
+    },
+    {
+     "category": "debug",
+     "title": "ReAct run completed",
+     "collapsed": true,
+     "data": {
+      "result": "done"
+     }
+    }
+   ]
+  },
+  {
+   "name": "one_shot",
+   "result": "one shot",
+   "executed": [],
+   "requests": [
+    [
+     {
+      "role": "system",
+      "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+     },
+     {
+      "role": "user",
+      "content": "read a.txt"
+     }
+    ]
+   ],
+   "events": [
+    {
+     "category": "debug",
+     "title": "Starting ReAct loop",
+     "collapsed": true,
+     "data": {
+      "provider": "openai",
+      "max_steps": 4,
+      "query": "read a.txt",
+      "model": "fake-model",
+      "mode": "build",
+      "tools_enabled": true,
+      "thinking_mode": false,
+      "stream": false,
+      "max_output_tokens": null,
+      "base_dir": "E:/ws/loop-demo",
+      "agent_id": null,
+      "mcp_servers": null,
+      "mcp_status": [],
+      "history_messages": 0,
+      "first_step": 1,
+      "initial_messages": [
+       {
+        "role": "system",
+        "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+       },
+       {
+        "role": "user",
+        "content": "read a.txt"
+       }
+      ]
+     }
+    },
+    {
+     "category": "llm_request",
+     "title": "Step 1",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "model": "fake-model",
+      "provider": "openai",
+      "tool_count": 0,
+      "message_count": 2,
+      "tool_choice": "auto",
+      "stream": false,
+      "raw_request": {
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+        },
+        {
+         "role": "user",
+         "content": "read a.txt"
+        }
+       ],
+       "tools": []
+      }
+     }
+    },
+    {
+     "category": "llm_response",
+     "title": "Step 1",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "provider": "openai",
+      "model": "fake-model",
+      "finish_reason": "stop",
+      "tool_call_count": 0,
+      "content": "one shot",
+      "reasoning": "quiet thinking",
+      "stream": false,
+      "chunk_count": 0,
+      "first_token_ms": "<timing>",
+      "duration_ms": "<timing>",
+      "raw_response": {
+       "object": "chat.completion",
+       "choices": [
+        {
+         "index": 0,
+         "message": {
+          "role": "assistant",
+          "content": "one shot",
+          "reasoning_content": "quiet thinking"
+         },
+         "finish_reason": "stop"
+        }
+       ],
+       "usage": {
+        "prompt_tokens": 3,
+        "completion_tokens": 2,
+        "total_tokens": 5
+       }
+      }
+     }
+    },
+    {
+     "category": "debug",
+     "title": "ReAct finished",
+     "collapsed": true,
+     "data": {
+      "reason": "No tool call, returning direct result.",
+      "step": 1,
+      "result": "one shot"
+     }
+    },
+    {
+     "category": "debug",
+     "title": "ReAct run completed",
+     "collapsed": true,
+     "data": {
+      "result": "one shot"
+     }
+    }
+   ]
+  },
+  {
+   "name": "step_limit",
+   "result": "Reached maximum reasoning steps without a final answer.",
+   "executed": [
+    [
+     "read_file",
+     {
+      "file_path": "a.txt"
+     }
+    ],
+    [
+     "read_file",
+     {
+      "file_path": "a.txt"
+     }
+    ]
+   ],
+   "requests": [
+    [
+     {
+      "role": "system",
+      "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+     },
+     {
+      "role": "user",
+      "content": "read a.txt"
+     }
+    ],
+    [
+     {
+      "role": "system",
+      "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+     },
+     {
+      "role": "user",
+      "content": "read a.txt"
+     },
+     {
+      "role": "assistant",
+      "content": "",
+      "tool_calls": [
+       {
+        "id": "c1",
+        "type": "function",
+        "function": {
+         "name": "read_file",
+         "arguments": "{\"file_path\": \"a.txt\"}"
+        }
+       }
+      ]
+     },
+     {
+      "role": "tool",
+      "tool_call_id": "c1",
+      "name": "read_file",
+      "content": "file body"
+     }
+    ]
+   ],
+   "events": [
+    {
+     "category": "debug",
+     "title": "Starting ReAct loop",
+     "collapsed": true,
+     "data": {
+      "provider": "openai",
+      "max_steps": 2,
+      "query": "read a.txt",
+      "model": "fake-model",
+      "mode": "build",
+      "tools_enabled": true,
+      "thinking_mode": false,
+      "stream": true,
+      "max_output_tokens": null,
+      "base_dir": "E:/ws/loop-demo",
+      "agent_id": null,
+      "mcp_servers": null,
+      "mcp_status": [],
+      "history_messages": 0,
+      "first_step": 1,
+      "initial_messages": [
+       {
+        "role": "system",
+        "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+       },
+       {
+        "role": "user",
+        "content": "read a.txt"
+       }
+      ]
+     }
+    },
+    {
+     "category": "llm_request",
+     "title": "Step 1",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "model": "fake-model",
+      "provider": "openai",
+      "tool_count": 0,
+      "message_count": 2,
+      "tool_choice": "auto",
+      "stream": true,
+      "raw_request": {
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+        },
+        {
+         "role": "user",
+         "content": "read a.txt"
+        }
+       ],
+       "tools": [],
+       "stream": true
+      }
+     }
+    },
+    {
+     "category": "llm_response",
+     "title": "Step 1",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "provider": "openai",
+      "model": "fake-model",
+      "finish_reason": "tool_calls",
+      "tool_call_count": 1,
+      "content": "",
+      "reasoning": "think",
+      "stream": true,
+      "chunk_count": 4,
+      "first_token_ms": "<timing>",
+      "duration_ms": "<timing>",
+      "raw_response": {
+       "object": "chat.completion",
+       "model": "fake-model",
+       "choices": [
+        {
+         "index": 0,
+         "message": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+           {
+            "id": "c1",
+            "type": "function",
+            "function": {
+             "name": "read_file",
+             "arguments": "{\"file_path\": \"a.txt\"}"
+            }
+           }
+          ],
+          "reasoning_content": "think"
+         },
+         "finish_reason": "tool_calls"
+        }
+       ],
+       "stream": true,
+       "chunk_count": 4
+      }
+     }
+    },
+    {
+     "category": "tool_call",
+     "title": "read_file : a.txt",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "name": "read_file",
+      "arguments": {
+       "file_path": "a.txt"
+      },
+      "tool_call_id": "c1"
+     }
+    },
+    {
+     "category": "tool_result",
+     "title": "read_file : a.txt",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "name": "read_file",
+      "tool_call_id": "c1",
+      "result": "file body",
+      "is_error": false
+     }
+    },
+    {
+     "category": "llm_request",
+     "title": "Step 2",
+     "collapsed": true,
+     "data": {
+      "step": 2,
+      "model": "fake-model",
+      "provider": "openai",
+      "tool_count": 0,
+      "message_count": 4,
+      "tool_choice": "auto",
+      "stream": true,
+      "raw_request": {
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+        },
+        {
+         "role": "user",
+         "content": "read a.txt"
+        },
+        {
+         "role": "assistant",
+         "content": "",
+         "tool_calls": [
+          {
+           "id": "c1",
+           "type": "function",
+           "function": {
+            "name": "read_file",
+            "arguments": "{\"file_path\": \"a.txt\"}"
+           }
+          }
+         ]
+        },
+        {
+         "role": "tool",
+         "tool_call_id": "c1",
+         "name": "read_file",
+         "content": "file body"
+        }
+       ],
+       "tools": [],
+       "stream": true
+      }
+     }
+    },
+    {
+     "category": "llm_response",
+     "title": "Step 2",
+     "collapsed": true,
+     "data": {
+      "step": 2,
+      "provider": "openai",
+      "model": "fake-model",
+      "finish_reason": "tool_calls",
+      "tool_call_count": 1,
+      "content": "",
+      "reasoning": "think",
+      "stream": true,
+      "chunk_count": 4,
+      "first_token_ms": "<timing>",
+      "duration_ms": "<timing>",
+      "raw_response": {
+       "object": "chat.completion",
+       "model": "fake-model",
+       "choices": [
+        {
+         "index": 0,
+         "message": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+           {
+            "id": "c2",
+            "type": "function",
+            "function": {
+             "name": "read_file",
+             "arguments": "{\"file_path\": \"a.txt\"}"
+            }
+           }
+          ],
+          "reasoning_content": "think"
+         },
+         "finish_reason": "tool_calls"
+        }
+       ],
+       "stream": true,
+       "chunk_count": 4
+      }
+     }
+    },
+    {
+     "category": "tool_call",
+     "title": "read_file : a.txt",
+     "collapsed": true,
+     "data": {
+      "step": 2,
+      "name": "read_file",
+      "arguments": {
+       "file_path": "a.txt"
+      },
+      "tool_call_id": "c2"
+     }
+    },
+    {
+     "category": "tool_result",
+     "title": "read_file : a.txt",
+     "collapsed": true,
+     "data": {
+      "step": 2,
+      "name": "read_file",
+      "tool_call_id": "c2",
+      "result": "file body",
+      "is_error": false
+     }
+    },
+    {
+     "category": "error",
+     "title": "Reached maximum step limit",
+     "collapsed": true,
+     "data": {
+      "reason": "Reached maximum reasoning steps without a final answer."
+     }
+    },
+    {
+     "category": "debug",
+     "title": "ReAct run completed",
+     "collapsed": true,
+     "data": {
+      "result": "Reached maximum reasoning steps without a final answer."
+     }
+    }
+   ]
+  },
+  {
+   "name": "stopped_mid_tools",
+   "result": "Task stopped by user.",
+   "executed": [
+    [
+     "read_file",
+     {
+      "file_path": "a.txt"
+     }
+    ]
+   ],
+   "requests": [
+    [
+     {
+      "role": "system",
+      "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+     },
+     {
+      "role": "user",
+      "content": "read a.txt"
+     }
+    ]
+   ],
+   "events": [
+    {
+     "category": "debug",
+     "title": "Starting ReAct loop",
+     "collapsed": true,
+     "data": {
+      "provider": "openai",
+      "max_steps": 4,
+      "query": "read a.txt",
+      "model": "fake-model",
+      "mode": "build",
+      "tools_enabled": true,
+      "thinking_mode": false,
+      "stream": true,
+      "max_output_tokens": null,
+      "base_dir": "E:/ws/loop-demo",
+      "agent_id": null,
+      "mcp_servers": null,
+      "mcp_status": [],
+      "history_messages": 0,
+      "first_step": 1,
+      "initial_messages": [
+       {
+        "role": "system",
+        "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+       },
+       {
+        "role": "user",
+        "content": "read a.txt"
+       }
+      ]
+     }
+    },
+    {
+     "category": "llm_request",
+     "title": "Step 1",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "model": "fake-model",
+      "provider": "openai",
+      "tool_count": 0,
+      "message_count": 2,
+      "tool_choice": "auto",
+      "stream": true,
+      "raw_request": {
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+        },
+        {
+         "role": "user",
+         "content": "read a.txt"
+        }
+       ],
+       "tools": [],
+       "stream": true
+      }
+     }
+    },
+    {
+     "category": "llm_response",
+     "title": "Step 1",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "provider": "openai",
+      "model": "fake-model",
+      "finish_reason": "tool_calls",
+      "tool_call_count": 1,
+      "content": "",
+      "reasoning": "think",
+      "stream": true,
+      "chunk_count": 4,
+      "first_token_ms": "<timing>",
+      "duration_ms": "<timing>",
+      "raw_response": {
+       "object": "chat.completion",
+       "model": "fake-model",
+       "choices": [
+        {
+         "index": 0,
+         "message": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+           {
+            "id": "c1",
+            "type": "function",
+            "function": {
+             "name": "read_file",
+             "arguments": "{\"file_path\": \"a.txt\"}"
+            }
+           }
+          ],
+          "reasoning_content": "think"
+         },
+         "finish_reason": "tool_calls"
+        }
+       ],
+       "stream": true,
+       "chunk_count": 4
+      }
+     }
+    },
+    {
+     "category": "tool_call",
+     "title": "read_file : a.txt",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "name": "read_file",
+      "arguments": {
+       "file_path": "a.txt"
+      },
+      "tool_call_id": "c1"
+     }
+    },
+    {
+     "category": "tool_result",
+     "title": "read_file : a.txt",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "name": "read_file",
+      "tool_call_id": "c1",
+      "result": "file body",
+      "is_error": false
+     }
+    },
+    {
+     "category": "debug",
+     "title": "ReAct stopped",
+     "collapsed": true,
+     "data": {
+      "reason": "Task stopped by user."
+     }
+    }
+   ]
+  },
+  {
+   "name": "unknown_tool",
+   "result": "ok",
+   "executed": [
+    [
+     "mystery",
+     {}
+    ]
+   ],
+   "requests": [
+    [
+     {
+      "role": "system",
+      "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+     },
+     {
+      "role": "user",
+      "content": "read a.txt"
+     }
+    ],
+    [
+     {
+      "role": "system",
+      "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+     },
+     {
+      "role": "user",
+      "content": "read a.txt"
+     },
+     {
+      "role": "assistant",
+      "content": "",
+      "tool_calls": [
+       {
+        "id": "c1",
+        "type": "function",
+        "function": {
+         "name": "mystery",
+         "arguments": "{}"
+        }
+       }
+      ]
+     },
+     {
+      "role": "tool",
+      "tool_call_id": "c1",
+      "name": "mystery",
+      "content": "Error: 1 validation error for ToolResultData\nresult\n  Input should be a valid string [type=string_type, input_value={'error': \"Tool 'mystery' not found\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type"
+     }
+    ]
+   ],
+   "events": [
+    {
+     "category": "debug",
+     "title": "Starting ReAct loop",
+     "collapsed": true,
+     "data": {
+      "provider": "openai",
+      "max_steps": 4,
+      "query": "read a.txt",
+      "model": "fake-model",
+      "mode": "build",
+      "tools_enabled": true,
+      "thinking_mode": false,
+      "stream": true,
+      "max_output_tokens": null,
+      "base_dir": "E:/ws/loop-demo",
+      "agent_id": null,
+      "mcp_servers": null,
+      "mcp_status": [],
+      "history_messages": 0,
+      "first_step": 1,
+      "initial_messages": [
+       {
+        "role": "system",
+        "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+       },
+       {
+        "role": "user",
+        "content": "read a.txt"
+       }
+      ]
+     }
+    },
+    {
+     "category": "llm_request",
+     "title": "Step 1",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "model": "fake-model",
+      "provider": "openai",
+      "tool_count": 0,
+      "message_count": 2,
+      "tool_choice": "auto",
+      "stream": true,
+      "raw_request": {
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+        },
+        {
+         "role": "user",
+         "content": "read a.txt"
+        }
+       ],
+       "tools": [],
+       "stream": true
+      }
+     }
+    },
+    {
+     "category": "llm_response",
+     "title": "Step 1",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "provider": "openai",
+      "model": "fake-model",
+      "finish_reason": "tool_calls",
+      "tool_call_count": 1,
+      "content": "",
+      "reasoning": "think",
+      "stream": true,
+      "chunk_count": 4,
+      "first_token_ms": "<timing>",
+      "duration_ms": "<timing>",
+      "raw_response": {
+       "object": "chat.completion",
+       "model": "fake-model",
+       "choices": [
+        {
+         "index": 0,
+         "message": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+           {
+            "id": "c1",
+            "type": "function",
+            "function": {
+             "name": "mystery",
+             "arguments": "{}"
+            }
+           }
+          ],
+          "reasoning_content": "think"
+         },
+         "finish_reason": "tool_calls"
+        }
+       ],
+       "stream": true,
+       "chunk_count": 4
+      }
+     }
+    },
+    {
+     "category": "tool_call",
+     "title": "mystery",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "name": "mystery",
+      "arguments": {},
+      "tool_call_id": "c1"
+     }
+    },
+    {
+     "category": "error",
+     "title": "Tool error: mystery",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "name": "mystery",
+      "error": "1 validation error for ToolResultData\nresult\n  Input should be a valid string [type=string_type, input_value={'error': \"Tool 'mystery' not found\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type"
+     }
+    },
+    {
+     "category": "tool_result",
+     "title": "mystery",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "name": "mystery",
+      "tool_call_id": "c1",
+      "result": "Error: 1 validation error for ToolResultData\nresult\n  Input should be a valid string [type=string_type, input_value={'error': \"Tool 'mystery' not found\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+      "is_error": true
+     }
+    },
+    {
+     "category": "llm_request",
+     "title": "Step 2",
+     "collapsed": true,
+     "data": {
+      "step": 2,
+      "model": "fake-model",
+      "provider": "openai",
+      "tool_count": 0,
+      "message_count": 4,
+      "tool_choice": "auto",
+      "stream": true,
+      "raw_request": {
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+        },
+        {
+         "role": "user",
+         "content": "read a.txt"
+        },
+        {
+         "role": "assistant",
+         "content": "",
+         "tool_calls": [
+          {
+           "id": "c1",
+           "type": "function",
+           "function": {
+            "name": "mystery",
+            "arguments": "{}"
+           }
+          }
+         ]
+        },
+        {
+         "role": "tool",
+         "tool_call_id": "c1",
+         "name": "mystery",
+         "content": "Error: 1 validation error for ToolResultData\nresult\n  Input should be a valid string [type=string_type, input_value={'error': \"Tool 'mystery' not found\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type"
+        }
+       ],
+       "tools": [],
+       "stream": true
+      }
+     }
+    },
+    {
+     "category": "llm_response",
+     "title": "Step 2",
+     "collapsed": true,
+     "data": {
+      "step": 2,
+      "provider": "openai",
+      "model": "fake-model",
+      "finish_reason": "stop",
+      "tool_call_count": 0,
+      "content": "ok",
+      "reasoning": "think",
+      "stream": true,
+      "chunk_count": 3,
+      "first_token_ms": "<timing>",
+      "duration_ms": "<timing>",
+      "raw_response": {
+       "object": "chat.completion",
+       "model": "fake-model",
+       "choices": [
+        {
+         "index": 0,
+         "message": {
+          "role": "assistant",
+          "content": "ok",
+          "reasoning_content": "think"
+         },
+         "finish_reason": "stop"
+        }
+       ],
+       "stream": true,
+       "chunk_count": 3
+      }
+     }
+    },
+    {
+     "category": "debug",
+     "title": "ReAct finished",
+     "collapsed": true,
+     "data": {
+      "reason": "No tool call, returning direct result.",
+      "step": 2,
+      "result": "ok"
+     }
+    },
+    {
+     "category": "debug",
+     "title": "ReAct run completed",
+     "collapsed": true,
+     "data": {
+      "result": "ok"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fallback_parse",
+   "result": "fallback done",
+   "executed": [
+    [
+     "read_file",
+     {
+      "file_path": "f.txt"
+     }
+    ]
+   ],
+   "requests": [
+    [
+     {
+      "role": "system",
+      "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+     },
+     {
+      "role": "user",
+      "content": "read a.txt"
+     }
+    ],
+    [
+     {
+      "role": "system",
+      "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+     },
+     {
+      "role": "user",
+      "content": "read a.txt"
+     },
+     {
+      "role": "assistant",
+      "content": "{\"name\": \"read_file\", \"arguments\": {\"file_path\": \"f.txt\"}}"
+     },
+     {
+      "role": "tool",
+      "tool_call_id": "a6f73cdb-92fc-4e4e-ad59-acdab90bb08d",
+      "name": "read_file",
+      "content": "file body"
+     }
+    ]
+   ],
+   "events": [
+    {
+     "category": "debug",
+     "title": "Starting ReAct loop",
+     "collapsed": true,
+     "data": {
+      "provider": "openai",
+      "max_steps": 4,
+      "query": "read a.txt",
+      "model": "fake-model",
+      "mode": "build",
+      "tools_enabled": true,
+      "thinking_mode": false,
+      "stream": true,
+      "max_output_tokens": null,
+      "base_dir": "E:/ws/loop-demo",
+      "agent_id": null,
+      "mcp_servers": null,
+      "mcp_status": [],
+      "history_messages": 0,
+      "first_step": 1,
+      "initial_messages": [
+       {
+        "role": "system",
+        "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+       },
+       {
+        "role": "user",
+        "content": "read a.txt"
+       }
+      ]
+     }
+    },
+    {
+     "category": "llm_request",
+     "title": "Step 1",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "model": "fake-model",
+      "provider": "openai",
+      "tool_count": 0,
+      "message_count": 2,
+      "tool_choice": "auto",
+      "stream": true,
+      "raw_request": {
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+        },
+        {
+         "role": "user",
+         "content": "read a.txt"
+        }
+       ],
+       "tools": [],
+       "stream": true
+      }
+     }
+    },
+    {
+     "category": "llm_response",
+     "title": "Step 1",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "provider": "openai",
+      "model": "fake-model",
+      "finish_reason": "stop",
+      "tool_call_count": 1,
+      "content": "{\"name\": \"read_file\", \"arguments\": {\"file_path\": \"f.txt\"}}",
+      "reasoning": "think",
+      "stream": true,
+      "chunk_count": 3,
+      "first_token_ms": "<timing>",
+      "duration_ms": "<timing>",
+      "raw_response": {
+       "object": "chat.completion",
+       "model": "fake-model",
+       "choices": [
+        {
+         "index": 0,
+         "message": {
+          "role": "assistant",
+          "content": "{\"name\": \"read_file\", \"arguments\": {\"file_path\": \"f.txt\"}}",
+          "reasoning_content": "think"
+         },
+         "finish_reason": "stop"
+        }
+       ],
+       "stream": true,
+       "chunk_count": 3
+      }
+     }
+    },
+    {
+     "category": "tool_call",
+     "title": "read_file : f.txt",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "name": "read_file",
+      "arguments": {
+       "file_path": "f.txt"
+      },
+      "tool_call_id": "a6f73cdb-92fc-4e4e-ad59-acdab90bb08d"
+     }
+    },
+    {
+     "category": "tool_result",
+     "title": "read_file : f.txt",
+     "collapsed": true,
+     "data": {
+      "step": 1,
+      "name": "read_file",
+      "tool_call_id": "a6f73cdb-92fc-4e4e-ad59-acdab90bb08d",
+      "result": "file body",
+      "is_error": false
+     }
+    },
+    {
+     "category": "llm_request",
+     "title": "Step 2",
+     "collapsed": true,
+     "data": {
+      "step": 2,
+      "model": "fake-model",
+      "provider": "openai",
+      "tool_count": 0,
+      "message_count": 4,
+      "tool_choice": "auto",
+      "stream": true,
+      "raw_request": {
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nAll project tasks run inside the workspace root folder: E:/ws/loop-demo\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+        },
+        {
+         "role": "user",
+         "content": "read a.txt"
+        },
+        {
+         "role": "assistant",
+         "content": "{\"name\": \"read_file\", \"arguments\": {\"file_path\": \"f.txt\"}}"
+        },
+        {
+         "role": "tool",
+         "tool_call_id": "a6f73cdb-92fc-4e4e-ad59-acdab90bb08d",
+         "name": "read_file",
+         "content": "file body"
+        }
+       ],
+       "tools": [],
+       "stream": true
+      }
+     }
+    },
+    {
+     "category": "llm_response",
+     "title": "Step 2",
+     "collapsed": true,
+     "data": {
+      "step": 2,
+      "provider": "openai",
+      "model": "fake-model",
+      "finish_reason": "stop",
+      "tool_call_count": 0,
+      "content": "fallback done",
+      "reasoning": "think",
+      "stream": true,
+      "chunk_count": 3,
+      "first_token_ms": "<timing>",
+      "duration_ms": "<timing>",
+      "raw_response": {
+       "object": "chat.completion",
+       "model": "fake-model",
+       "choices": [
+        {
+         "index": 0,
+         "message": {
+          "role": "assistant",
+          "content": "fallback done",
+          "reasoning_content": "think"
+         },
+         "finish_reason": "stop"
+        }
+       ],
+       "stream": true,
+       "chunk_count": 3
+      }
+     }
+    },
+    {
+     "category": "debug",
+     "title": "ReAct finished",
+     "collapsed": true,
+     "data": {
+      "reason": "No tool call, returning direct result.",
+      "step": 2,
+      "result": "fallback done"
+     }
+    },
+    {
+     "category": "debug",
+     "title": "ReAct run completed",
+     "collapsed": true,
+     "data": {
+      "result": "fallback done"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -135,6 +135,7 @@ impl Shell {
             .child(language);
 
         let mut sidebar = Sidebar::new("shell-nav")
+            .h_full()
             .collapsible(if self.narrow {
                 SidebarCollapsible::Offcanvas
             } else {
@@ -223,7 +224,8 @@ impl Shell {
             PAGE_PADDING
         };
         let mut page = v_flex()
-            .flex_1()
+            .flex_grow(1.)
+            .flex_basis(px(0.))
             .h_full()
             .min_w(px(CONTENT_MIN_WIDTH))
             .p(px(padding))
@@ -271,7 +273,8 @@ impl Shell {
         // 的线索。
         v_flex()
             .id("page-scroll")
-            .flex_1()
+            .flex_grow(1.)
+            .flex_basis(px(0.))
             .h_full()
             .overflow_x_scroll()
             .child(page.child(content))

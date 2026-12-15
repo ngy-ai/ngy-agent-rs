@@ -1,0 +1,23 @@
+//! Rust port of the task-execution backend (`agent/agent_loop`, `agent/runtime`,
+//! `agent/history`, `agent/provider` and the core tools).
+//!
+//! The window creates a task row with [`launch`] and then runs it on a background
+//! thread with [`runner::run_prepared_task`]. `fixtures/` and `tests/` hold the
+//! evidence captured from the Python implementation; see `DECISIONS.md` (ADR-100)
+//! for the scope of this slice and every deliberate difference.
+
+pub mod agents_md;
+pub mod events;
+pub mod file_access;
+pub mod history;
+pub mod jsonutil;
+pub mod launch;
+pub mod loop_run;
+pub mod messages;
+pub mod modes;
+pub mod prompt;
+pub mod provider;
+pub mod replay;
+pub mod runner;
+pub mod streaming;
+pub mod tools;

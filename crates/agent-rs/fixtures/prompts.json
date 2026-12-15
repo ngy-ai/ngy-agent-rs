@@ -1,0 +1,120 @@
+{
+ "mode_prompts": [
+  {
+   "agent_id": "build",
+   "enable_tools": true,
+   "prompt": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal."
+  },
+  {
+   "agent_id": "build",
+   "enable_tools": false,
+   "prompt": "You are a helpful assistant. Answer the user request directly and clearly."
+  },
+  {
+   "agent_id": "ask",
+   "enable_tools": true,
+   "prompt": "You are an Ask agent. Answer the user's question clearly and accurately. You may use read-only tools (such as the code interpreter) to verify facts, but do not perform side-effecting actions. If the question is ambiguous, state your assumptions before answering.\n## Active skills\n- Cite sources: When you use information from a tool, cite which tool produced it."
+  },
+  {
+   "agent_id": "ask",
+   "enable_tools": false,
+   "prompt": "You are a helpful assistant. Answer the user request directly and clearly."
+  },
+  {
+   "agent_id": "plan",
+   "enable_tools": true,
+   "prompt": "You are a Plan agent. Do NOT execute the task. Instead, produce a concrete, ordered plan that another agent could follow: goals, milestones, required tools or information, risks, and acceptance criteria. Reason carefully and avoid calling tools that change state.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting."
+  },
+  {
+   "agent_id": "plan",
+   "enable_tools": false,
+   "prompt": "You are a helpful assistant. Answer the user request directly and clearly."
+  }
+ ],
+ "agent_prompts": [
+  {
+   "agent": {
+    "id": "preset-a",
+    "system_prompt": "You are Preset A.",
+    "skill_names": [
+     "step_by_step",
+     "cite_sources"
+    ],
+    "tool_names": null
+   },
+   "enable_tools": true,
+   "prompt": "You are Preset A.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Cite sources: When you use information from a tool, cite which tool produced it."
+  },
+  {
+   "agent": {
+    "id": "preset-a",
+    "system_prompt": "You are Preset A.",
+    "skill_names": [
+     "step_by_step",
+     "cite_sources"
+    ],
+    "tool_names": null
+   },
+   "enable_tools": false,
+   "prompt": "You are a helpful assistant. Answer the user request directly and clearly."
+  },
+  {
+   "agent": {
+    "id": "preset-empty",
+    "system_prompt": "No skills.",
+    "skill_names": [],
+    "tool_names": [
+     "read_file"
+    ]
+   },
+   "enable_tools": true,
+   "prompt": "No skills."
+  },
+  {
+   "agent": {
+    "id": "preset-empty",
+    "system_prompt": "No skills.",
+    "skill_names": [],
+    "tool_names": [
+     "read_file"
+    ]
+   },
+   "enable_tools": false,
+   "prompt": "You are a helpful assistant. Answer the user request directly and clearly."
+  },
+  {
+   "agent": {
+    "id": "preset-unknown-skill",
+    "system_prompt": "Skill?",
+    "skill_names": [
+     "nope",
+     "self_reflect"
+    ],
+    "tool_names": []
+   },
+   "enable_tools": true,
+   "prompt": "Skill?\n## Active skills\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal."
+  },
+  {
+   "agent": {
+    "id": "preset-unknown-skill",
+    "system_prompt": "Skill?",
+    "skill_names": [
+     "nope",
+     "self_reflect"
+    ],
+    "tool_names": []
+   },
+   "enable_tools": false,
+   "prompt": "You are a helpful assistant. Answer the user request directly and clearly."
+  }
+ ],
+ "agents_md": {
+  "root_content": "﻿# Root Rules\n\n\n\nUse tabs.\n\n",
+  "root_text": "Sub rules",
+  "deep_text": "Deep legacy",
+  "format": "## Project instructions (AGENTS.md)\n\nThis workspace carries agent instructions in `AGENTS.md` (https://agents.md/): project rules that apply to every task here. Follow them. A requirement stated by the user in the conversation outranks them.\n\nInstructions from `AGENTS.md`:\n\n# Root Rules\n\n\n\nUse tabs.\n\n### Nested AGENTS.md files\n\nMore specific instructions live closer to the code. Before editing files below one of these folders, read its `AGENTS.md` with read_file: the closest file takes precedence over the instructions above.\n\n- `sub/AGENTS.md`\n- `sub/deep/AGENT.md`",
+  "appended": "BASE\n\n## Project instructions (AGENTS.md)\n\nThis workspace carries agent instructions in `AGENTS.md` (https://agents.md/): project rules that apply to every task here. Follow them. A requirement stated by the user in the conversation outranks them.\n\nInstructions from `AGENTS.md`:\n\n# Root Rules\n\n\n\nUse tabs.\n\n### Nested AGENTS.md files\n\nMore specific instructions live closer to the code. Before editing files below one of these folders, read its `AGENTS.md` with read_file: the closest file takes precedence over the instructions above.\n\n- `sub/AGENTS.md`\n- `sub/deep/AGENT.md`",
+  "disabled": null
+ }
+}

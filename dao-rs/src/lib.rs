@@ -29,7 +29,11 @@ mod memories;
 mod schedules;
 mod settings;
 mod skills;
+mod tasks;
+mod todos;
 mod workspaces;
+
+pub use tasks::{NewEvent, StoredEvent, TaskCreate, TaskFinish};
 
 pub use agents::{
     Agent, AgentInput, AgentPatch, AgentWriteError, DEFAULT_MCP_TRANSPORT, LEGACY_MCP_PREFIX,
@@ -110,11 +114,26 @@ pub struct Task {
 }
 
 impl Store {
+    /// Replay a recorded SQL dump (a fixture snapshot) into an in-memory database.
+    ///
+    /// `iterdump` writes tables alphabetically, so a child table can precede the
+    /// parent its foreign key names; SQLite only accepts that forward reference while
+    /// foreign-key enforcement is off (the default of Python's `sqlite3.connect`).
+    pub fn from_dump(dump: &str) -> rusqlite::Result<Self> {
+        let conn = Connection::open_in_memory()?;
+        conn.execute_batch("PRAGMA foreign_keys=OFF;")?;
+        conn.execute_batch(dump)?;
+        Ok(Self { conn })
+    }
+
     /// Open for writing. Used by tests that build their own database.
     pub fn open(path: impl AsRef<Path>) -> rusqlite::Result<Self> {
-        Ok(Self {
-            conn: Connection::open(path)?,
-        })
+        let conn = Connection::open(path)?;
+        // Python's `sqlite3.connect` waits up to 5 s on a locked database by
+        // default; the executor thread and the window share one file, so a write
+        // from either side must wait for the other instead of failing outright.
+        conn.busy_timeout(std::time::Duration::from_secs(5))?;
+        Ok(Self { conn })
     }
 
     /// Open the production database the way the desktop app will: read-only, so a

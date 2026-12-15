@@ -424,6 +424,8 @@
   "composerEditNotice": "发送后会替换原任务，并删除它之后的任务（不再作为上下文）。",
   "composerBlockRemove": "移除引用",
   "composerContextUsed": "上下文已使用",
+  "composerSkillLine": "使用技能 {}",
+  "composerSkillLineDesc": "使用技能 {}：{}",
   "composerContextInput": "输入",
   "composerContextOutput": "输出",
   "composerContextLimit": "上限",
@@ -1199,7 +1201,7 @@
   "guiPermissionTargetPlaceholder": "目标原文：路径、命令行或一段代码（必填，不裁剪空白）",
   "guiPermissionTargetRequired": "目标不能为空。",
   "guiPermissionHint": "一条批准只记住一个工具加一个精确目标；目标按原文写入，首尾空白也算。",
-  "guiNoExecutor": "本窗口没有任务执行器，发送不会真正运行。任务窗口用于起草，以及编辑某一轮的提示词、模型和智能体。",
+  "guiComposerEditUnavailable": "编辑或重新执行会替换原来的那一轮，需要先截断会话并撤销它的文件改动。这个窗口读不到检查点记录，请取消编辑后作为新任务发送。",
   "guiTaskFrozen": "任务仍在运行，等它结束后再执行这个操作。",
   "guiTaskForkDone": "已创建分支会话，复制了 {} 轮",
   "guiTaskRevertUnavailable": "这个窗口读不到检查点记录，无法在这里撤销改动。"

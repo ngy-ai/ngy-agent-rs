@@ -98,6 +98,13 @@ impl Shell {
         self.permission_delete_pending = Some((tool, target));
     }
 
+    /// 取消 / 点遮罩（ADR-077）：什么都不写，收起表单层。
+    pub(crate) fn cancel_permission_form(&mut self) {
+        self.permission_form_open = false;
+        self.permission_editing = None;
+        self.permission_write_error = None;
+    }
+
     /// 取消：什么都不写，遮罩收起。
     pub(crate) fn cancel_permission_delete(&mut self) {
         self.permission_delete_pending = None;
@@ -192,9 +199,7 @@ impl Shell {
                         .id("cancel-permission-rule")
                         .click(theme, move |_, _, app| {
                             let _ = cancel_target.update(app, |this, cx| {
-                                this.permission_form_open = false;
-                                this.permission_editing = None;
-                                this.permission_write_error = None;
+                                this.cancel_permission_form();
                                 cx.notify();
                             });
                         }),

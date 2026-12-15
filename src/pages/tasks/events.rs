@@ -22,6 +22,9 @@ impl Shell {
             .flex_1()
             // 日志栏是这一行里唯一的弹性列，而它的内容（整条 URL）没有可断的位置：
             // 不放开 min-width，`flex_1` 会被 min-content 顶宽，把整页撑出窗口（ADR-056）。
+            // 高度必须写 `h_full`：本仓库的 `h_flex()` 是 `items_center`（gpui-base 0.13
+            // 的不对称设计），不是 stretch——不写高度，这一列会退化成内容高并被垂直
+            // 居中，内容从任务台标题上方冒出去、底部又被窗口裁掉。
             .min_w(px(0.))
             .h_full()
             .gap_1()

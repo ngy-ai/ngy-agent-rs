@@ -3,7 +3,7 @@
 //!
 //! The views are `EventDetail.jsx`'s tabs: 深度思考 (only when the event
 //! carries a trace), 友好展示 (`crate::events`' port of `friendlyEvent.js`),
-//! 原始文本 (the payload the raw reader picked, pretty-printed). The overlay
+//! 原始文本 (the payload the raw reader picked, in a read-only JSON editor). The overlay
 //! is ADR-084's window-level modal: it hangs on the window root, so the
 //! page's own scrolling containers cannot crop it.
 
@@ -51,11 +51,12 @@ impl Shell {
             } else {
                 button.ghost()
             };
-            row = row.child(button.on_click(move |_, _, cx| {
+            row = row.child(button.on_click(move |_, window, cx| {
+                // 页签在事件卡里，不拦住这次点击就会冒泡成「展开/收起事件」。
+                cx.stop_propagation();
                 let target = target.clone();
                 let _ = target.update(cx, |this, cx| {
-                    this.event_tab = tab;
-                    cx.notify();
+                    this.select_event_tab(tab, window, cx);
                 });
             }));
         }
@@ -71,14 +72,16 @@ impl Shell {
                 None => payload_block(theme, &self.event_data.clone().unwrap_or_default())
                     .into_any_element(),
             },
-            EventTab::Raw => {
-                let payload = self
-                    .event_data
-                    .as_deref()
-                    .map(|data| dao_rs::event_payload(&event.category, data))
-                    .unwrap_or_default();
-                payload_block(theme, &payload).into_any_element()
-            }
+            EventTab::Raw => match self.event_raw_editor.as_ref() {
+                Some(editor) => raw_json_editor(
+                    editor,
+                    raw_editor_height(&event.category),
+                    tr(self.lang, "eventViewRaw"),
+                ),
+                // Defensive: a Raw tab always creates the editor on click; before
+                // that (or if the event vanished) the old text block still shows.
+                None => payload_block(theme, &self.raw_event_payload(event)).into_any_element(),
+            },
         };
         v_flex()
             .w_full()
@@ -87,6 +90,53 @@ impl Shell {
             .child(row)
             .child(content)
             .into_any_element()
+    }
+
+    /// Switch the detail tab. Picking 原始文本 also builds its JSON editor once:
+    /// `EditorState::new` needs a window, and retaining the entity keeps folding,
+    /// scroll and selection across repaints.
+    pub(crate) fn select_event_tab(
+        &mut self,
+        tab: EventTab,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.event_tab = tab;
+        if tab == EventTab::Raw {
+            self.ensure_event_raw_editor(window, cx);
+        }
+        cx.notify();
+    }
+
+    /// The payload the raw tab shows, from `event_payload` (`getRawEventPayload`
+    /// + `safeStringify`). Empty when the open event has no loaded data.
+    pub(crate) fn raw_event_payload(&self, event: &EventMeta) -> String {
+        self.event_data
+            .as_deref()
+            .map(|data| dao_rs::event_payload(&event.category, data))
+            .unwrap_or_default()
+    }
+
+    fn ensure_event_raw_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.event_raw_editor.is_some() {
+            return;
+        }
+        let Some(event) = self
+            .open_event
+            .as_deref()
+            .and_then(|id| self.events.iter().find(|event| event.event_id == id))
+            .cloned()
+        else {
+            return;
+        };
+        let raw = self.raw_event_payload(&event);
+        let editor = cx.new(|cx| {
+            EditorState::new(window, cx)
+                .language("json")
+                .folding(true)
+                .default_value(raw)
+        });
+        self.event_raw_editor = Some(editor);
     }
 
     /// The friendly view of the open event, or `None` when the payload is not
@@ -285,6 +335,43 @@ impl Shell {
             )
             .into_any_element()
     }
+}
+
+/// `RawEventView` height: LLM payloads get the taller window
+/// (`LLM_EDITOR_HEIGHT`, 450), everything else `DEFAULT_EDITOR_HEIGHT` (150).
+pub(crate) fn raw_editor_height(category: &str) -> f32 {
+    if category.eq_ignore_ascii_case("llm_request")
+        || category.eq_ignore_ascii_case("llm_response")
+    {
+        EVENT_RAW_LLM_HEIGHT
+    } else {
+        EVENT_RAW_DEFAULT_HEIGHT
+    }
+}
+
+/// The read-only JSON editor the 原始文本 tab renders: line numbers, folding,
+/// word wrap and copy/selection, no edits. The wrapper stops the card's click
+/// handler on mouse down so selecting inside the editor cannot collapse the card.
+pub(crate) fn raw_json_editor(
+    editor: &Entity<EditorState>,
+    height: f32,
+    label: &'static str,
+) -> AnyElement {
+    div()
+        .w_full()
+        .min_w(px(0.))
+        .on_mouse_down(gpui_kit::MouseButton::Left, |_, _, cx| {
+            cx.stop_propagation();
+        })
+        .child(
+            Editor::new(editor)
+                .readonly(true)
+                .aria_label(label)
+                .w_full()
+                .min_w(px(0.))
+                .h(px(height)),
+        )
+        .into_any_element()
 }
 
 /// The friendly view, laid out: a headline, a short table of facts, then the

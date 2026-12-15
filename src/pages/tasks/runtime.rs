@@ -1,0 +1,280 @@
+//! 任务台的后台执行与运行中定时刷新（ADR-100）。
+//!
+//! 源把 ReAct 循环跑在 HTTP 服务里，经 WebSocket 把事件帧推给页面（`taskStream.js`）。
+//! 桌面窗口没有那条连接：发送按钮在窗口里调 `agent_rs::launch::prepare_launch` 落任务
+//! 行，再把 `agent_rs::runner::run_prepared_task` 放到 GPUI 后台执行器上跑（后台线程
+//! 自己开一个 `Store` 连接写事件，和窗口共用同一个 SQLite 文件）。任务没跑完的时候，
+//! 一条 `background_executor().timer` 循环每秒重读任务行与当前日志——正是源在改用
+//! WebSocket 之前的一秒轮询；界面静止时循环自己退出，不空转。
+//!
+//! 停止按钮沿用源 `POST /api/tasks/{id}/stop` 的做法：先置协作式取消标志，再把任务行
+//! 立即落成 `stopped`（已经收尾的行不动）；后台线程稍后看到标志返回，`finish_task`
+//! 不会把 `stopped` 翻回别的状态。
+
+use std::time::Duration;
+
+use super::TASK_PAGE_SIZE;
+use crate::*;
+
+/// 运行中刷新的一秒节拍：源前端在 WebSocket 之前就是每秒 `GET /api/tasks/{id}`。
+pub(crate) const TASK_POLL_INTERVAL: Duration = Duration::from_millis(1000);
+
+/// 与源 `isTaskRunningStatus` 同口径：这些状态的任务行还在跑，日志还可能在长。
+pub(crate) fn task_running_status(status: &str) -> bool {
+    matches!(
+        normalize_status(status).as_str(),
+        "running" | "waiting" | "pending" | "in_progress" | "processing" | "started"
+    )
+}
+
+/// 与源 `normalizeTaskStatus` 同口径：小写、去空白、空白串折成下划线。
+fn normalize_status(status: &str) -> String {
+    status
+        .trim()
+        .to_ascii_lowercase()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join("_")
+}
+
+/// 已收尾的三种状态；停止请求遇到这些状态时不再改行（源 `_SETTLED_STATUSES`）。
+fn settled_status(status: &str) -> bool {
+    matches!(normalize_status(status).as_str(), "success" | "failed" | "stopped" | "reverted")
+}
+
+/// 定时刷新循环该不该继续：自己的后台任务还在跑，或者选中的任务还在跑。
+pub(crate) fn live_task_work(own_active: bool, selected_status: Option<&str>) -> bool {
+    own_active || selected_status.is_some_and(task_running_status)
+}
+
+impl Shell {
+    /// 发送按钮：校验、用 `agent-rs` 落任务行、把循环交给后台执行器，然后让任务台跟着
+    /// 这一轮走。空提示词按源的前端规则直接不发（不算错误）；超长先拦下来给本地化
+    /// 提示，不惊动后台；编辑模式需要先截断会话（还要撤销原任务的文件改动），本窗口
+    /// 读不到检查点记录，所以在这里说清楚，不悄悄把编辑当成新任务追加。
+    pub(crate) fn send_composer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.task_runtime.active.is_some() {
+            return;
+        }
+        if self.composer_editing.is_some() {
+            self.composer_error = Some(tr(self.lang, "guiComposerEditUnavailable").to_string());
+            return;
+        }
+        let query = self.composer_query.read(cx).value().to_string();
+        if query.trim().is_empty() {
+            return;
+        }
+        if query.chars().count() > agent_rs::history::MAX_MESSAGE_CHARS {
+            self.composer_error = Some(tr(self.lang, "taskFormQueryTooLong").to_string());
+            return;
+        }
+        let request = agent_rs::launch::LaunchRequest {
+            query,
+            session_id: self.selected_session.clone(),
+            model_id: self
+                .composer_model
+                .clone()
+                .or_else(|| self.data.models.first().map(|model| model.model_id.clone())),
+            agent_id: self
+                .composer_agent
+                .clone()
+                .or_else(|| self.data.agents.first().map(|agent| agent.agent_id.clone())),
+            permission_mode: self.composer_permission.clone(),
+        };
+        let prepared = match self
+            .store
+            .as_ref()
+            .map(|store| agent_rs::launch::prepare_launch(store, &request))
+        {
+            Some(Ok(prepared)) => prepared,
+            Some(Err(error)) => {
+                self.composer_error = Some(error.detail);
+                return;
+            }
+            None => return,
+        };
+        let task_id = prepared.task_id.clone();
+        self.composer_error = None;
+        self.composer_query
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.composer_skills.clear();
+        self.task_runtime.active = Some(ActiveTaskRun {
+            task_id: task_id.clone(),
+            cancel: prepared.cancel.clone(),
+        });
+        if let Err(error) = self.reload_console() {
+            self.composer_error = Some(error);
+        }
+        // 新任务排在这一会话的末尾：选中它，把分页落在最后一页，日志区空着等第一
+        // 批事件到达。
+        self.task_page = self
+            .session_tasks()
+            .len()
+            .div_ceil(TASK_PAGE_SIZE)
+            .max(1);
+        self.select_task(task_id);
+        self.ensure_task_poll(cx);
+        self.spawn_task_run(prepared, cx);
+    }
+
+    /// 把一轮已落行的任务交给 GPUI 后台执行器；跑完后回到界面收尾并按需报告失败。
+    fn spawn_task_run(&self, prepared: agent_rs::launch::PreparedTask, cx: &mut Context<Self>) {
+        let path = database_path();
+        let task_id = prepared.task_id.clone();
+        cx.spawn(async move |this, cx| {
+            let outcome = cx
+                .background_executor()
+                .spawn(async move {
+                    let store =
+                        dao_rs::Store::open(&path).map_err(|error| error.to_string())?;
+                    let store = std::sync::Arc::new(std::sync::Mutex::new(store));
+                    Ok::<_, String>(agent_rs::runner::run_prepared_task(
+                        store, prepared, None,
+                    ))
+                })
+                .await;
+            if let Some(shell) = this.upgrade() {
+                shell.update(cx, |this, cx| {
+                    this.finish_task_run(&task_id, outcome);
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+
+    /// 后台执行结束：清掉自己的「进行中」标记，重读任务行与日志。任务跑失败时错误已经
+    /// 在日志的 error 事件里、任务行也会落成 `failed`，不在 composer 下面再铺一遍长
+    /// 文本（源也不这么做）；只有后台线程自己没起来（连库都打不开）才把那一行写出来，
+    /// 并把卡住的运行中任务行收成失败。
+    fn finish_task_run(&mut self, task_id: &str, outcome: Result<agent_rs::runner::RunReport, String>) {
+        let ours = self
+            .task_runtime
+            .active
+            .as_ref()
+            .is_some_and(|run| run.task_id == task_id);
+        if ours {
+            self.task_runtime.active = None;
+            if let Err(error) = &outcome {
+                self.composer_error = Some(error.clone());
+                if let Some(store) = &self.store {
+                    let _ = store.finish_task(
+                        task_id,
+                        &dao_rs::TaskFinish {
+                            success: false,
+                            result: None,
+                            status: None,
+                        },
+                    );
+                }
+            }
+        }
+        let _ = self.reload_console();
+        self.refresh_selected_events();
+    }
+
+    /// 停止按钮：置取消标志并立即把任务行落成 `stopped`，和源 `POST /api/tasks/{id}/stop`
+    /// 的收尾时机一致（点击就是决定）；后台线程在下一个检查点返回。
+    pub(crate) fn stop_composer_task(&mut self) {
+        let Some(active) = self.task_runtime.active.take() else {
+            return;
+        };
+        active.cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+        if let Some(store) = &self.store
+            && let Ok(Some(current)) = store.task_status(&active.task_id)
+            && !settled_status(&current)
+        {
+            let _ = store.finish_task(
+                &active.task_id,
+                &dao_rs::TaskFinish {
+                    success: false,
+                    result: None,
+                    status: Some("stopped".to_string()),
+                },
+            );
+        }
+        let _ = self.reload_console();
+        self.refresh_selected_events();
+    }
+
+    /// 选中的一轮还在跑时启动定时刷新：从运行记录页点进来的任务（不是本窗口发起的）
+    /// 也能像源的实时流那样继续长日志。
+    pub(crate) fn watch_selected_task(&mut self, cx: &mut Context<Self>) {
+        if self.selected_task_running() {
+            self.ensure_task_poll(cx);
+        }
+    }
+
+    /// 有活着的工作（本窗口的后台任务，或选中的任务还在跑）才开着刷新循环。
+    fn has_live_task_work(&self) -> bool {
+        live_task_work(
+            self.task_runtime.active.is_some(),
+            self.selected_task_status(),
+        )
+    }
+
+    fn selected_task_status(&self) -> Option<&str> {
+        let task_id = self.selected_task.as_deref()?;
+        self.data
+            .tasks
+            .iter()
+            .find(|task| task.task_id == task_id)
+            .map(|task| task.status.as_str())
+    }
+
+    fn selected_task_running(&self) -> bool {
+        self.selected_task_status().is_some_and(task_running_status)
+    }
+
+    /// 确保只有一条运行中刷新循环在跑。循环每秒醒一次，重读任务行与选中日志并通知
+    /// 重绘；工作结束（或代号变了）就退出，把 `polling` 清掉。
+    pub(crate) fn ensure_task_poll(&mut self, cx: &mut Context<Self>) {
+        if self.task_runtime.polling {
+            return;
+        }
+        self.task_runtime.polling = true;
+        self.task_runtime.poll_generation = self.task_runtime.poll_generation.wrapping_add(1);
+        let generation = self.task_runtime.poll_generation;
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(TASK_POLL_INTERVAL).await;
+                let Some(shell) = this.upgrade() else {
+                    break;
+                };
+                let keep_going = shell.update(cx, |this, cx| {
+                    if !this.task_runtime.polling
+                        || this.task_runtime.poll_generation != generation
+                    {
+                        return false;
+                    }
+                    let _ = this.reload_console();
+                    this.refresh_selected_events();
+                    cx.notify();
+                    let live = this.has_live_task_work();
+                    if !live {
+                        this.task_runtime.polling = false;
+                    }
+                    live
+                });
+                if !keep_going {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// 运行中刷新只换数据，不重置滚动位置，也不收起已经展开的事件明细：展开的那条
+    /// 事件还在，它的载荷就仍然有效。
+    fn refresh_selected_events(&mut self) {
+        let Some(task_id) = self.selected_task.clone() else {
+            return;
+        };
+        let Some(store) = &self.store else {
+            return;
+        };
+        if let Ok(events) = store.list_events(&task_id) {
+            self.events = events;
+        }
+    }
+}

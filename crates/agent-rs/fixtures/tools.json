@@ -1,0 +1,1641 @@
+{
+ "scenarios": [
+  {
+   "name": "read_basic",
+   "initial_files": {
+    "a.txt": "YWxwaGEKYmV0YQpnYW1tYQo=",
+    "crlf.txt": "b25lDQp0d28NCg==",
+    "bom.txt": "77u/aGkK",
+    "empty.txt": "",
+    "sub/b.py": "ZGVmIGZvbygpOgogICAgcmV0dXJuIDEK",
+    "sub/c.md": "IyB0aXRsZQpmb28gYmFyCg==",
+    "sub/dup.txt": "c2FtZQpzYW1lCg=="
+   },
+   "calls": [
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "a.txt"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "a.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "start_line": 1,
+       "end_line": 3,
+       "returned_lines": 3,
+       "total_lines": 3,
+       "truncated": false,
+       "file_bytes_read": 17,
+       "token_budget": {
+        "ok": true,
+        "tokens": 8,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\talpha\n2\tbeta\n3\tgamma\n"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "a.txt",
+      "offset": 2,
+      "limit": 1
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "a.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "start_line": 2,
+       "end_line": 2,
+       "returned_lines": 1,
+       "total_lines": null,
+       "truncated": true,
+       "file_bytes_read": 5,
+       "token_budget": {
+        "ok": true,
+        "tokens": 3,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "2\tbeta\n"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "a.txt",
+      "offset": 9
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "error": "Requested 'offset' is past the end of the file.",
+       "offset": 9,
+       "total_lines": 3,
+       "path": "a.txt"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "missing.txt"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "error": "File not found.",
+       "reason": "file_not_found",
+       "path": "missing.txt"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "sub"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "error": "Path is not a regular file (directories and special files are not supported).",
+       "reason": "not_a_file",
+       "path": "sub"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "empty.txt"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "empty.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "start_line": 1,
+       "end_line": 1,
+       "returned_lines": 0,
+       "total_lines": 0,
+       "truncated": false,
+       "file_bytes_read": 0,
+       "token_budget": {
+        "ok": true,
+        "tokens": 0,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": ""
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "bom.txt"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "bom.txt",
+       "encoding": "utf-8",
+       "bom": true,
+       "start_line": 1,
+       "end_line": 1,
+       "returned_lines": 1,
+       "total_lines": 1,
+       "truncated": false,
+       "file_bytes_read": 3,
+       "token_budget": {
+        "ok": true,
+        "tokens": 2,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\thi\n"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "crlf.txt"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "crlf.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "start_line": 1,
+       "end_line": 2,
+       "returned_lines": 2,
+       "total_lines": 2,
+       "truncated": false,
+       "file_bytes_read": 10,
+       "token_budget": {
+        "ok": true,
+        "tokens": 5,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\tone\r\n2\ttwo\r\n"
+      }
+     }
+    }
+   ],
+   "after_files": {
+    "a.txt": "YWxwaGEKYmV0YQpnYW1tYQo=",
+    "bom.txt": "77u/aGkK",
+    "crlf.txt": "b25lDQp0d28NCg==",
+    "empty.txt": "",
+    "sub/b.py": "ZGVmIGZvbygpOgogICAgcmV0dXJuIDEK",
+    "sub/c.md": "IyB0aXRsZQpmb28gYmFyCg==",
+    "sub/dup.txt": "c2FtZQpzYW1lCg=="
+   },
+   "factories": "file"
+  },
+  {
+   "name": "read_errors",
+   "initial_files": {
+    "a.txt": "YWxwaGEKYmV0YQpnYW1tYQo=",
+    "crlf.txt": "b25lDQp0d28NCg==",
+    "bom.txt": "77u/aGkK",
+    "empty.txt": "",
+    "sub/b.py": "ZGVmIGZvbygpOgogICAgcmV0dXJuIDEK",
+    "sub/c.md": "IyB0aXRsZQpmb28gYmFyCg==",
+    "sub/dup.txt": "c2FtZQpzYW1lCg==",
+    "bin.dat": "AAECAw=="
+   },
+   "calls": [
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": null
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "error": "'file_path' must be a string.",
+       "reason": "invalid_argument",
+       "argument": "file_path"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": ""
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "error": "'file_path' must not be empty.",
+       "reason": "invalid_argument",
+       "argument": "file_path"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": 1
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "error": "'file_path' must be a string.",
+       "reason": "invalid_argument",
+       "argument": "file_path"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "a.txt",
+      "limit": 0
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "a.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "start_line": 1,
+       "end_line": 3,
+       "returned_lines": 3,
+       "total_lines": 3,
+       "truncated": false,
+       "file_bytes_read": 17,
+       "token_budget": {
+        "ok": true,
+        "tokens": 8,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\talpha\n2\tbeta\n3\tgamma\n"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "a.txt",
+      "limit": -3
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "a.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "start_line": 1,
+       "end_line": 3,
+       "returned_lines": 3,
+       "total_lines": 3,
+       "truncated": false,
+       "file_bytes_read": 17,
+       "token_budget": {
+        "ok": true,
+        "tokens": 8,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\talpha\n2\tbeta\n3\tgamma\n"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "a.txt",
+      "offset": "2"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "a.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "start_line": 2,
+       "end_line": 3,
+       "returned_lines": 2,
+       "total_lines": 3,
+       "truncated": false,
+       "file_bytes_read": 11,
+       "token_budget": {
+        "ok": true,
+        "tokens": 5,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "2\tbeta\n3\tgamma\n"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "a.txt",
+      "encoding": 5
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "error": "'encoding' must be a string.",
+       "reason": "invalid_argument",
+       "path": "a.txt"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "bin.dat"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "error": "File looks binary; only text files can be read.",
+       "reason": "binary_file",
+       "path": "bin.dat"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "../outside.txt"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "error": "Path escapes the workspace root; only files inside the workspace can be read.",
+       "path": "<parent>/outside.txt",
+       "reason": "outside_workspace"
+      }
+     }
+    }
+   ],
+   "after_files": {
+    "a.txt": "YWxwaGEKYmV0YQpnYW1tYQo=",
+    "bin.dat": "AAECAw==",
+    "bom.txt": "77u/aGkK",
+    "crlf.txt": "b25lDQp0d28NCg==",
+    "empty.txt": "",
+    "sub/b.py": "ZGVmIGZvbygpOgogICAgcmV0dXJuIDEK",
+    "sub/c.md": "IyB0aXRsZQpmb28gYmFyCg==",
+    "sub/dup.txt": "c2FtZQpzYW1lCg=="
+   },
+   "factories": "file"
+  },
+  {
+   "name": "write_guard",
+   "initial_files": {
+    "a.txt": "YWxwaGEKYmV0YQpnYW1tYQo=",
+    "crlf.txt": "b25lDQp0d28NCg==",
+    "bom.txt": "77u/aGkK",
+    "empty.txt": "",
+    "sub/b.py": "ZGVmIGZvbygpOgogICAgcmV0dXJuIDEK",
+    "sub/c.md": "IyB0aXRsZQpmb28gYmFyCg==",
+    "sub/dup.txt": "c2FtZQpzYW1lCg=="
+   },
+   "calls": [
+    {
+     "tool": "write_file",
+     "args": {
+      "file_path": "new.txt",
+      "content": "fresh\n"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file new.txt has been created successfully.",
+      "category": "file_write",
+      "title": "File write: new.txt",
+      "details": {
+       "success": true,
+       "file_path": "new.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "created": true,
+       "inserted_line_ending": "\n",
+       "bytes_written": 6
+      }
+     }
+    },
+    {
+     "tool": "write_file",
+     "args": {
+      "file_path": "a.txt",
+      "content": "overwrite\n"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: The file already exists and has not been read in full, so writing it would destroy content you have not seen. Read it first (read_file without 'limit'), or use edit_file to change just a part of it.",
+      "category": "file_write",
+      "title": "File write failed: a.txt",
+      "details": {
+       "success": false,
+       "error": "The file already exists and has not been read in full, so writing it would destroy content you have not seen. Read it first (read_file without 'limit'), or use edit_file to change just a part of it.",
+       "reason": "read_required",
+       "file_path": "a.txt"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "a.txt"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "a.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "start_line": 1,
+       "end_line": 3,
+       "returned_lines": 3,
+       "total_lines": 3,
+       "truncated": false,
+       "file_bytes_read": 17,
+       "token_budget": {
+        "ok": true,
+        "tokens": 8,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\talpha\n2\tbeta\n3\tgamma\n"
+      }
+     }
+    },
+    {
+     "tool": "write_file",
+     "args": {
+      "file_path": "a.txt",
+      "content": "overwrite\n"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file a.txt has been replaced successfully.",
+      "category": "file_write",
+      "title": "File write: a.txt",
+      "details": {
+       "success": true,
+       "file_path": "a.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "created": false,
+       "inserted_line_ending": "\n",
+       "bytes_written": 10,
+       "content_changed": true,
+       "original_file": "alpha\nbeta\ngamma\n",
+       "gitDiff": "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,3 +1,1 @@\n-alpha\n-beta\n-gamma\n+overwrite\n"
+      }
+     }
+    },
+    {
+     "tool": "write_file",
+     "args": {
+      "file_path": "no/such.txt",
+      "content": "x"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: The parent directory does not exist; create it first (for example with code_interpreter: os.makedirs(path, exist_ok=True)).",
+      "category": "file_write",
+      "title": "File write failed: no/such.txt",
+      "details": {
+       "success": false,
+       "error": "The parent directory does not exist; create it first (for example with code_interpreter: os.makedirs(path, exist_ok=True)).",
+       "reason": "parent_missing",
+       "file_path": "no/such.txt",
+       "parent": "<ws>/no"
+      }
+     }
+    },
+    {
+     "tool": "write_file",
+     "args": {
+      "file_path": "a.txt",
+      "content": 5
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: 'content' must be a string.",
+      "category": "file_write",
+      "title": "File write failed: a.txt",
+      "details": {
+       "success": false,
+       "error": "'content' must be a string.",
+       "reason": "invalid_argument",
+       "argument": "content"
+      }
+     }
+    },
+    {
+     "tool": "write_file",
+     "args": {
+      "file_path": "../escape.txt",
+      "content": "x"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: Path escapes the workspace root; only files inside the workspace can be modified.",
+      "category": "file_write",
+      "title": "File write denied: ../escape.txt",
+      "details": {
+       "success": false,
+       "error": "Path escapes the workspace root; only files inside the workspace can be modified.",
+       "path": "<parent>/escape.txt",
+       "reason": "outside_workspace"
+      }
+     }
+    },
+    {
+     "tool": "write_file",
+     "args": {
+      "file_path": "new2.txt",
+      "content": "ok",
+      "encoding": "nope"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: Unknown encoding 'nope'.",
+      "category": "file_write",
+      "title": "File write failed: new2.txt",
+      "details": {
+       "success": false,
+       "error": "Unknown encoding 'nope'.",
+       "reason": "unknown_encoding",
+       "path": "new2.txt"
+      }
+     }
+    }
+   ],
+   "after_files": {
+    "a.txt": "b3ZlcndyaXRlCg==",
+    "bom.txt": "77u/aGkK",
+    "crlf.txt": "b25lDQp0d28NCg==",
+    "empty.txt": "",
+    "new.txt": "ZnJlc2gK",
+    "sub/b.py": "ZGVmIGZvbygpOgogICAgcmV0dXJuIDEK",
+    "sub/c.md": "IyB0aXRsZQpmb28gYmFyCg==",
+    "sub/dup.txt": "c2FtZQpzYW1lCg=="
+   },
+   "factories": "file"
+  },
+  {
+   "name": "edit_guard",
+   "initial_files": {
+    "a.txt": "YWxwaGEKYmV0YQpnYW1tYQo=",
+    "crlf.txt": "b25lDQp0d28NCg==",
+    "bom.txt": "77u/aGkK",
+    "empty.txt": "",
+    "sub/b.py": "ZGVmIGZvbygpOgogICAgcmV0dXJuIDEK",
+    "sub/c.md": "IyB0aXRsZQpmb28gYmFyCg==",
+    "sub/dup.txt": "c2FtZQpzYW1lCg=="
+   },
+   "calls": [
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "a.txt",
+      "old_string": "beta",
+      "new_string": "BETA"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file a.txt has been updated successfully.",
+      "category": "file_edit",
+      "title": "File edit: a.txt",
+      "details": {
+       "success": true,
+       "file_path": "a.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "old_string": "beta",
+       "new_string": "BETA",
+       "inserted_line_ending": "\n",
+       "replace_all": false,
+       "match_count": 1,
+       "original_file": "alpha\nbeta\ngamma\n",
+       "structured_patch": [
+        {
+         "oldStart": 1,
+         "oldLines": 3,
+         "newStart": 1,
+         "newLines": 3,
+         "lines": [
+          " alpha",
+          "-beta",
+          "+BETA",
+          " gamma"
+         ]
+        }
+       ],
+       "gitDiff": "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,3 +1,3 @@\n alpha\n-beta\n+BETA\n gamma\n"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "a.txt",
+      "old_string": "zzz",
+      "new_string": "x"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: 'old_string' was not found; read the file again and copy the exact text, including surrounding context.",
+      "category": "file_edit",
+      "title": "File edit failed: a.txt",
+      "details": {
+       "success": false,
+       "error": "'old_string' was not found; read the file again and copy the exact text, including surrounding context.",
+       "reason": "no_match",
+       "file_path": "a.txt",
+       "match_count": 0,
+       "encoding": "utf-8"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "a.txt",
+      "old_string": "a",
+      "new_string": "x"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: 'old_string' matches 4 times; provide more surrounding context to make it unique, or pass replace_all=true to replace every occurrence.",
+      "category": "file_edit",
+      "title": "File edit failed: a.txt",
+      "details": {
+       "success": false,
+       "error": "'old_string' matches 4 times; provide more surrounding context to make it unique, or pass replace_all=true to replace every occurrence.",
+       "reason": "multiple_matches",
+       "file_path": "a.txt",
+       "match_count": 4,
+       "encoding": "utf-8"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "a.txt",
+      "old_string": "a",
+      "new_string": "x",
+      "replace_all": true
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file a.txt has been updated successfully.",
+      "category": "file_edit",
+      "title": "File edit: a.txt",
+      "details": {
+       "success": true,
+       "file_path": "a.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "old_string": "a",
+       "new_string": "x",
+       "inserted_line_ending": "\n",
+       "replace_all": true,
+       "match_count": 4,
+       "original_file": "alpha\nBETA\ngamma\n",
+       "structured_patch": [
+        {
+         "oldStart": 1,
+         "oldLines": 3,
+         "newStart": 1,
+         "newLines": 3,
+         "lines": [
+          "-alpha",
+          "+xlphx",
+          " BETA",
+          " gamma"
+         ]
+        },
+        {
+         "oldStart": 1,
+         "oldLines": 3,
+         "newStart": 1,
+         "newLines": 3,
+         "lines": [
+          " alpha",
+          " BETA",
+          "-gamma",
+          "+gxmmx"
+         ]
+        }
+       ],
+       "gitDiff": "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,3 +1,3 @@\n-alpha\n+xlphx\n BETA\n-gamma\n+gxmmx\n"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "missing.txt",
+      "old_string": "a",
+      "new_string": "x"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: File not found.",
+      "category": "file_edit",
+      "title": "File edit failed: missing.txt",
+      "details": {
+       "success": false,
+       "error": "File not found.",
+       "reason": "file_not_found",
+       "file_path": "missing.txt"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "a.txt",
+      "old_string": "",
+      "new_string": "x"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: 'old_string' must not be empty.",
+      "category": "file_edit",
+      "title": "File edit failed: a.txt",
+      "details": {
+       "success": false,
+       "error": "'old_string' must not be empty.",
+       "reason": "empty_old_string"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "a.txt",
+      "old_string": "BETA"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file a.txt has been updated successfully.",
+      "category": "file_edit",
+      "title": "File edit: a.txt",
+      "details": {
+       "success": true,
+       "file_path": "a.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "old_string": "BETA",
+       "new_string": "",
+       "inserted_line_ending": "\n",
+       "replace_all": false,
+       "match_count": 1,
+       "original_file": "xlphx\nBETA\ngxmmx\n",
+       "structured_patch": [
+        {
+         "oldStart": 1,
+         "oldLines": 3,
+         "newStart": 1,
+         "newLines": 2,
+         "lines": [
+          " xlphx",
+          "-BETA",
+          " gxmmx"
+         ]
+        }
+       ],
+       "gitDiff": "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,3 +1,2 @@\n xlphx\n-BETA\n gxmmx\n"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "a.txt",
+      "old_string": 1,
+      "new_string": "x"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: 'old_string' must be a string.",
+      "category": "file_edit",
+      "title": "File edit failed: a.txt",
+      "details": {
+       "success": false,
+       "error": "'old_string' must be a string.",
+       "reason": "invalid_argument",
+       "argument": "old_string"
+      }
+     }
+    }
+   ],
+   "after_files": {
+    "a.txt": "eGxwaHgKCmd4bW14Cg==",
+    "bom.txt": "77u/aGkK",
+    "crlf.txt": "b25lDQp0d28NCg==",
+    "empty.txt": "",
+    "sub/b.py": "ZGVmIGZvbygpOgogICAgcmV0dXJuIDEK",
+    "sub/c.md": "IyB0aXRsZQpmb28gYmFyCg==",
+    "sub/dup.txt": "c2FtZQpzYW1lCg=="
+   },
+   "factories": "file"
+  },
+  {
+   "name": "delete_guard",
+   "initial_files": {
+    "a.txt": "YWxwaGEKYmV0YQpnYW1tYQo=",
+    "crlf.txt": "b25lDQp0d28NCg==",
+    "bom.txt": "77u/aGkK",
+    "empty.txt": "",
+    "sub/b.py": "ZGVmIGZvbygpOgogICAgcmV0dXJuIDEK",
+    "sub/c.md": "IyB0aXRsZQpmb28gYmFyCg==",
+    "sub/dup.txt": "c2FtZQpzYW1lCg=="
+   },
+   "calls": [
+    {
+     "tool": "delete_file",
+     "args": {
+      "file_path": "a.txt"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: The file has not been read in full in this task, so deleting it would destroy content you have not seen. Read it first (read_file without 'limit'), then delete it.",
+      "category": "file_delete",
+      "title": "File delete failed: a.txt",
+      "details": {
+       "success": false,
+       "error": "The file has not been read in full in this task, so deleting it would destroy content you have not seen. Read it first (read_file without 'limit'), then delete it.",
+       "reason": "read_required",
+       "file_path": "a.txt"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "a.txt"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "a.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "start_line": 1,
+       "end_line": 3,
+       "returned_lines": 3,
+       "total_lines": 3,
+       "truncated": false,
+       "file_bytes_read": 17,
+       "token_budget": {
+        "ok": true,
+        "tokens": 8,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\talpha\n2\tbeta\n3\tgamma\n"
+      }
+     }
+    },
+    {
+     "tool": "delete_file",
+     "args": {
+      "file_path": "a.txt"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file a.txt has been deleted successfully.",
+      "category": "file_delete",
+      "title": "File delete: a.txt",
+      "details": {
+       "success": true,
+       "file_path": "a.txt",
+       "file_bytes": 17,
+       "content_verified": true
+      }
+     }
+    },
+    {
+     "tool": "delete_file",
+     "args": {
+      "file_path": "a.txt"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: The file does not exist. Use glob to locate it, or check the path.",
+      "category": "file_delete",
+      "title": "File delete failed: a.txt",
+      "details": {
+       "success": false,
+       "error": "The file does not exist. Use glob to locate it, or check the path.",
+       "reason": "not_found",
+       "file_path": "a.txt"
+      }
+     }
+    },
+    {
+     "tool": "delete_file",
+     "args": {
+      "file_path": "sub"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: Path is not a regular file; delete_file removes one file and refuses directories. Remove a tree with code_interpreter (for example shutil.rmtree(path, ignore_errors=True)).",
+      "category": "file_delete",
+      "title": "File delete failed: sub",
+      "details": {
+       "success": false,
+       "error": "Path is not a regular file; delete_file removes one file and refuses directories. Remove a tree with code_interpreter (for example shutil.rmtree(path, ignore_errors=True)).",
+       "reason": "not_a_file",
+       "file_path": "sub"
+      }
+     }
+    },
+    {
+     "tool": "delete_file",
+     "args": {
+      "file_path": "../escape.txt"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: Path escapes the workspace root; only files inside the workspace can be modified.",
+      "category": "file_delete",
+      "title": "File delete denied: ../escape.txt",
+      "details": {
+       "success": false,
+       "error": "Path escapes the workspace root; only files inside the workspace can be modified.",
+       "path": "<parent>/escape.txt",
+       "reason": "outside_workspace"
+      }
+     }
+    }
+   ],
+   "after_files": {
+    "bom.txt": "77u/aGkK",
+    "crlf.txt": "b25lDQp0d28NCg==",
+    "empty.txt": "",
+    "sub/b.py": "ZGVmIGZvbygpOgogICAgcmV0dXJuIDEK",
+    "sub/c.md": "IyB0aXRsZQpmb28gYmFyCg==",
+    "sub/dup.txt": "c2FtZQpzYW1lCg=="
+   },
+   "factories": "file"
+  },
+  {
+   "name": "todo_cases",
+   "initial_files": {},
+   "calls": [
+    {
+     "tool": "todo_write",
+     "args": {
+      "todos": []
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Todo list (0/0 completed)\n(empty: the plan was cleared)",
+      "category": null,
+      "title": "",
+      "details": {
+       "success": true,
+       "todos": [],
+       "counts": {
+        "total": 0,
+        "pending": 0,
+        "in_progress": 0,
+        "completed": 0
+       }
+      }
+     }
+    },
+    {
+     "tool": "todo_write",
+     "args": {
+      "todos": [
+       {
+        "content": "read",
+        "status": "completed"
+       },
+       {
+        "content": "edit",
+        "status": "in_progress"
+       },
+       {
+        "content": "test"
+       }
+      ]
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Todo list (1/3 completed)\n[x] read\n[>] edit\n[ ] test",
+      "category": null,
+      "title": "",
+      "details": {
+       "success": true,
+       "todos": [
+        {
+         "content": "read",
+         "status": "completed"
+        },
+        {
+         "content": "edit",
+         "status": "in_progress"
+        },
+        {
+         "content": "test",
+         "status": "pending"
+        }
+       ],
+       "counts": {
+        "total": 3,
+        "pending": 1,
+        "in_progress": 1,
+        "completed": 1
+       }
+      }
+     }
+    },
+    {
+     "tool": "todo_write",
+     "args": {
+      "todos": [
+       {
+        "content": "",
+        "status": "pending"
+       }
+      ]
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: todo #1 needs a non-empty 'content'",
+      "category": null,
+      "title": "",
+      "details": {
+       "success": false,
+       "reason": "invalid_argument",
+       "error": "todo #1 needs a non-empty 'content'"
+      }
+     }
+    },
+    {
+     "tool": "todo_write",
+     "args": {
+      "todos": [
+       {
+        "content": "x",
+        "status": "bogus"
+       }
+      ]
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: todo #1 has unknown status 'bogus'; use one of: pending, in_progress, completed",
+      "category": null,
+      "title": "",
+      "details": {
+       "success": false,
+       "reason": "invalid_argument",
+       "error": "todo #1 has unknown status 'bogus'; use one of: pending, in_progress, completed"
+      }
+     }
+    },
+    {
+     "tool": "todo_write",
+     "args": {
+      "todos": [
+       {
+        "content": "a",
+        "status": "in_progress"
+       },
+       {
+        "content": "b",
+        "status": "in_progress"
+       }
+      ]
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: 2 todos are 'in_progress'; keep at most one step in progress and leave the rest 'pending'",
+      "category": null,
+      "title": "",
+      "details": {
+       "success": false,
+       "reason": "invalid_argument",
+       "error": "2 todos are 'in_progress'; keep at most one step in progress and leave the rest 'pending'"
+      }
+     }
+    },
+    {
+     "tool": "todo_write",
+     "args": {
+      "todos": "not json"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: todos is neither valid JSON nor a list literal",
+      "category": null,
+      "title": "",
+      "details": {
+       "success": false,
+       "reason": "invalid_argument",
+       "error": "todos is neither valid JSON nor a list literal"
+      }
+     }
+    },
+    {
+     "tool": "todo_write",
+     "args": {
+      "todos": "[{\"content\": \"from json\", \"status\": \"pending\"}]"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Todo list (0/1 completed)\n[ ] from json",
+      "category": null,
+      "title": "",
+      "details": {
+       "success": true,
+       "todos": [
+        {
+         "content": "from json",
+         "status": "pending"
+        }
+       ],
+       "counts": {
+        "total": 1,
+        "pending": 1,
+        "in_progress": 0,
+        "completed": 0
+       }
+      }
+     }
+    },
+    {
+     "tool": "todo_write",
+     "args": {},
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: todos must be an array of {content, status} objects",
+      "category": null,
+      "title": "",
+      "details": {
+       "success": false,
+       "reason": "invalid_argument",
+       "error": "todos must be an array of {content, status} objects"
+      }
+     }
+    }
+   ],
+   "after_files": {},
+   "factories": "todo"
+  },
+  {
+   "name": "glob_basic",
+   "initial_files": {
+    "a.txt": "YWxwaGEKYmV0YQpnYW1tYQo=",
+    "crlf.txt": "b25lDQp0d28NCg==",
+    "bom.txt": "77u/aGkK",
+    "empty.txt": "",
+    "sub/b.py": "ZGVmIGZvbygpOgogICAgcmV0dXJuIDEK",
+    "sub/c.md": "IyB0aXRsZQpmb28gYmFyCg==",
+    "sub/dup.txt": "c2FtZQpzYW1lCg=="
+   },
+   "calls": [
+    {
+     "tool": "glob",
+     "args": {
+      "pattern": "*.txt"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "pattern": "*.txt",
+       "path": ".",
+       "filenames": [
+        "sub/dup.txt",
+        "empty.txt",
+        "crlf.txt",
+        "bom.txt",
+        "a.txt"
+       ],
+       "num_files": 5,
+       "duration_ms": 0,
+       "truncated": false
+      }
+     }
+    },
+    {
+     "tool": "glob",
+     "args": {
+      "pattern": "**/*.py"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "pattern": "**/*.py",
+       "path": ".",
+       "filenames": [
+        "sub/b.py"
+       ],
+       "num_files": 1,
+       "duration_ms": 0,
+       "truncated": false
+      }
+     }
+    },
+    {
+     "tool": "glob",
+     "args": {
+      "pattern": "*.md",
+      "path": "sub"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "pattern": "*.md",
+       "path": "sub",
+       "filenames": [
+        "sub/c.md"
+       ],
+       "num_files": 1,
+       "duration_ms": 0,
+       "truncated": false
+      }
+     }
+    },
+    {
+     "tool": "glob",
+     "args": {
+      "pattern": "**/*.txt"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "pattern": "**/*.txt",
+       "path": ".",
+       "filenames": [
+        "sub/dup.txt",
+        "empty.txt",
+        "crlf.txt",
+        "bom.txt",
+        "a.txt"
+       ],
+       "num_files": 5,
+       "duration_ms": 0,
+       "truncated": false
+      }
+     }
+    },
+    {
+     "tool": "glob",
+     "args": {
+      "pattern": ""
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "error": "'pattern' must not be empty.",
+       "reason": "invalid_argument",
+       "argument": "pattern"
+      }
+     }
+    },
+    {
+     "tool": "glob",
+     "args": {
+      "pattern": "*",
+      "path": "missing"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "error": "Search path not found.",
+       "reason": "path_not_found",
+       "path": "missing"
+      }
+     }
+    }
+   ],
+   "after_files": {
+    "a.txt": "YWxwaGEKYmV0YQpnYW1tYQo=",
+    "bom.txt": "77u/aGkK",
+    "crlf.txt": "b25lDQp0d28NCg==",
+    "empty.txt": "",
+    "sub/b.py": "ZGVmIGZvbygpOgogICAgcmV0dXJuIDEK",
+    "sub/c.md": "IyB0aXRsZQpmb28gYmFyCg==",
+    "sub/dup.txt": "c2FtZQpzYW1lCg=="
+   },
+   "factories": "file"
+  },
+  {
+   "name": "grep_basic",
+   "initial_files": {
+    "a.txt": "YWxwaGEKYmV0YQpnYW1tYQo=",
+    "crlf.txt": "b25lDQp0d28NCg==",
+    "bom.txt": "77u/aGkK",
+    "empty.txt": "",
+    "sub/b.py": "ZGVmIGZvbygpOgogICAgcmV0dXJuIDEK",
+    "sub/c.md": "IyB0aXRsZQpmb28gYmFyCg==",
+    "sub/dup.txt": "c2FtZQpzYW1lCg=="
+   },
+   "calls": [
+    {
+     "tool": "grep",
+     "args": {
+      "pattern": "foo"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "mode": "files_with_matches",
+       "filenames": [
+        "sub/c.md",
+        "sub/b.py"
+       ],
+       "num_files": 2,
+       "truncated": false,
+       "duration_ms": 0
+      }
+     }
+    },
+    {
+     "tool": "grep",
+     "args": {
+      "pattern": "foo",
+      "output_mode": "content"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "mode": "content",
+       "content": "sub/c.md:2:foo bar\nsub/b.py:1:def foo():",
+       "num_lines": 2,
+       "truncated": false,
+       "duration_ms": 0
+      }
+     }
+    },
+    {
+     "tool": "grep",
+     "args": {
+      "pattern": "foo",
+      "output_mode": "count"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "mode": "count",
+       "content": "sub/b.py:1\nsub/c.md:1",
+       "num_files": 2,
+       "num_matches": 2,
+       "truncated": false,
+       "duration_ms": 0
+      }
+     }
+    },
+    {
+     "tool": "grep",
+     "args": {
+      "pattern": "FOO",
+      "case_insensitive": true,
+      "output_mode": "content"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "mode": "content",
+       "content": "sub/c.md:2:foo bar\nsub/b.py:1:def foo():",
+       "num_lines": 2,
+       "truncated": false,
+       "duration_ms": 0
+      }
+     }
+    },
+    {
+     "tool": "grep",
+     "args": {
+      "pattern": "none-such"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "mode": "files_with_matches",
+       "filenames": [],
+       "num_files": 0,
+       "truncated": false,
+       "hint": "No matches found. Files excluded by .gitignore or by the tool's own skip list are not searched; widen 'path', 'glob' or 'type' (or point 'path' at a skipped directory).",
+       "duration_ms": 0
+      }
+     }
+    },
+    {
+     "tool": "grep",
+     "args": {
+      "pattern": "foo",
+      "glob": "*.py"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "mode": "files_with_matches",
+       "filenames": [
+        "sub/b.py"
+       ],
+       "num_files": 1,
+       "truncated": false,
+       "duration_ms": 0
+      }
+     }
+    },
+    {
+     "tool": "grep",
+     "args": {
+      "pattern": "same",
+      "path": "sub/dup.txt",
+      "output_mode": "content"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "mode": "content",
+       "content": "sub/dup.txt:1:same\nsub/dup.txt:2:same",
+       "num_lines": 2,
+       "truncated": false,
+       "duration_ms": 0
+      }
+     }
+    },
+    {
+     "tool": "grep",
+     "args": {
+      "pattern": ""
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "error": "'pattern' must not be empty.",
+       "reason": "invalid_argument",
+       "argument": "pattern"
+      }
+     }
+    }
+   ],
+   "after_files": {
+    "a.txt": "YWxwaGEKYmV0YQpnYW1tYQo=",
+    "bom.txt": "77u/aGkK",
+    "crlf.txt": "b25lDQp0d28NCg==",
+    "empty.txt": "",
+    "sub/b.py": "ZGVmIGZvbygpOgogICAgcmV0dXJuIDEK",
+    "sub/c.md": "IyB0aXRsZQpmb28gYmFyCg==",
+    "sub/dup.txt": "c2FtZQpzYW1lCg=="
+   },
+   "factories": "file"
+  },
+  {
+   "name": "exec_cases",
+   "initial_files": {},
+   "calls": [
+    {
+     "tool": "exec_command",
+     "args": {
+      "command": "echo hello"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "exit_code: 0\n--- stdout ---\nhello\r",
+      "category": "exec",
+      "title": "exec_command : echo hello",
+      "details": {
+       "success": true,
+       "background": false,
+       "exit_code": 0,
+       "stdout": "hello\r\n",
+       "stderr": "",
+       "interrupted": false,
+       "interrupted_by": null,
+       "persistedOutputPath": null,
+       "output_truncated": false,
+       "output_encoding": "utf-8",
+       "output_decoded_with_replacements": false,
+       "output_binary": false,
+       "output_size": {
+        "characters": 7,
+        "bytes": 7
+       },
+       "duration_ms": 0,
+       "containment": {
+        "process_tree": "job-object",
+        "resource_limits": {
+         "active_process_limit": 64,
+         "job_memory_limit_mb": 2048
+        },
+        "integrity_level": "unchanged",
+        "disabled_by_caller": false,
+        "note": "Resource limits and process-tree termination only; commands are not confined to the workspace and this is not a security boundary."
+       },
+       "command": "echo hello",
+       "description": "",
+       "shell": "pwsh (PowerShell 7+) at C:\\Program Files\\PowerShell\\7\\pwsh.EXE (version 7.6.11)",
+       "shell_family": "powershell",
+       "cwd": "<ws>",
+       "withheld_env_vars": 2,
+       "tty": false
+      }
+     }
+    },
+    {
+     "tool": "exec_command",
+     "args": {
+      "command": ""
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: 'command' must be a non-empty string.",
+      "category": "exec",
+      "title": "Command rejected: ",
+      "details": {
+       "success": false,
+       "error": "'command' must be a non-empty string.",
+       "reason": "invalid_argument",
+       "argument": "command"
+      }
+     }
+    },
+    {
+     "tool": "exec_command",
+     "args": {
+      "command": "echo hi",
+      "timeout": "fast"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: 'timeout' must be a number of milliseconds.",
+      "category": "exec",
+      "title": "Command rejected: echo hi",
+      "details": {
+       "success": false,
+       "error": "'timeout' must be a number of milliseconds.",
+       "reason": "invalid_argument",
+       "argument": "timeout"
+      }
+     }
+    },
+    {
+     "tool": "exec_command",
+     "args": {
+      "command": "echo hi",
+      "run_in_background": "yes"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: 'run_in_background' must be a boolean.",
+      "category": "exec",
+      "title": "Command rejected: echo hi",
+      "details": {
+       "success": false,
+       "error": "'run_in_background' must be a boolean.",
+       "reason": "invalid_argument",
+       "argument": "run_in_background"
+      }
+     }
+    }
+   ],
+   "after_files": {},
+   "factories": "exec"
+  }
+ ]
+}

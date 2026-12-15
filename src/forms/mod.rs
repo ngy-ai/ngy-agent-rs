@@ -320,71 +320,69 @@ pub(crate) fn config_inputs(
     (steps, bytes, days)
 }
 
-/// One chip row for an optional binding.
+/// 点一枚定时任务选项之后写哪个字段。
 ///
-/// All four are "pick one of these" over an `Option<String>`, so they are painted by the
-/// same function: `None` is whatever that binding calls its default — the followed
-/// model, no workspace, the global permission mode, fire once. Three of them are ids and
-/// the fourth is the literal `"period"`; the mapping to the shell's `bool` lives in the
-/// click handler, which keeps the row itself unaware of which one it is.
+/// 下拉只画选项，「选了写哪」写在 `apply_schedule_choice` 里，与配置页的
+/// `apply_config_choice` 同一个形状。
+pub(crate) fn apply_schedule_choice(
+    shell: &mut Shell,
+    field: ScheduleChoice,
+    picked: Option<String>,
+) {
+    match field {
+        ScheduleChoice::Model => shell.schedule_model_choice = picked,
+        ScheduleChoice::Workspace => shell.schedule_workspace_choice = picked,
+        ScheduleChoice::Permission => shell.schedule_permission_choice = picked,
+        ScheduleChoice::Recurring => shell.schedule_recurring = picked.as_deref() == Some("period"),
+    }
+}
+
+/// 一枚定时任务下拉：上面一行说明，下面一枚按钮写着**当前选项**。
 ///
-/// Chips rather than a `<select>` for the same reason the memory scope uses them: the
-/// window has room to show every option, and the current one stays visible without a
-/// click.
+/// 模型、工作区、权限模式、重复四行用同一种控件，收起后「现在是哪一档」一眼看得见，
+/// 选项再多也不会把模态窗口撑高。
 pub(crate) fn schedule_choice_row(
     theme: &Theme,
+    id: &'static str,
     label: &'static str,
     field: ScheduleChoice,
     current: Option<&str>,
     options: &[(Option<String>, String)],
     weak: WeakEntity<Shell>,
 ) -> AnyElement {
-    let mut chips = h_flex().flex_wrap().gap_1();
-    for (index, (value, text)) in options.iter().enumerate() {
-        let target = weak.clone();
-        let picked = value.clone();
-        let active = current == value.as_deref();
-        chips = chips.child(
-            div()
-                .id(SharedString::from(format!("choice-{label}-{index}")))
-                .px_2()
-                .py_1()
-                .rounded_md()
-                .border_1()
-                .border_color(if active { theme.primary } else { theme.border })
-                .text_color(if active {
-                    theme.primary
-                } else {
-                    theme.muted_foreground
-                })
-                .text_xs()
-                .cursor_pointer()
-                .child(text.clone())
-                .click(theme, move |_, _, app| {
+    let value = options
+        .iter()
+        .find(|(value, _)| value.as_deref() == current)
+        .map(|(_, text)| text.clone())
+        .or_else(|| current.map(str::to_string))
+        .unwrap_or_default();
+    let items: Vec<SelectOption> = options
+        .iter()
+        .map(|(value, text)| {
+            let target = weak.clone();
+            let picked = value.clone();
+            SelectOption {
+                label: text.clone(),
+                active: value.as_deref() == current,
+                pick: Rc::new(move |_, _, cx| {
                     let picked = picked.clone();
-                    let _ = target.update(app, |this, cx| {
-                        match field {
-                            ScheduleChoice::Model => this.schedule_model_choice = picked,
-                            ScheduleChoice::Workspace => this.schedule_workspace_choice = picked,
-                            ScheduleChoice::Permission => this.schedule_permission_choice = picked,
-                            ScheduleChoice::Recurring => {
-                                this.schedule_recurring = picked.as_deref() == Some("period")
-                            }
-                        }
+                    let _ = target.update(cx, |this, cx| {
+                        apply_schedule_choice(this, field, picked);
                         cx.notify();
                     });
                 }),
-        );
-    }
+            }
+        })
+        .collect();
     v_flex()
         .gap_1()
         .child(
             div()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child(label),
+                .child(label.to_string()),
         )
-        .child(chips)
+        .child(dropdown_button(id, value, items, Anchor::TopLeft))
         .into_any_element()
 }
 

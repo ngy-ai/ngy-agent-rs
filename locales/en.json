@@ -424,6 +424,8 @@
   "composerEditNotice": "Sending replaces this task and deletes the turns after it (they are not kept as context).",
   "composerBlockRemove": "Remove reference",
   "composerContextUsed": "context used",
+  "composerSkillLine": "Use skill {}",
+  "composerSkillLineDesc": "Use skill {}: {}",
   "composerContextInput": "input",
   "composerContextOutput": "output",
   "composerContextLimit": "limit",
@@ -1199,7 +1201,7 @@
   "guiPermissionTargetPlaceholder": "Exact target: a path, a command line or a snippet (required, spaces kept)",
   "guiPermissionTargetRequired": "The target cannot be empty.",
   "guiPermissionHint": "An approval remembers one tool plus one exact target; the target is written as typed, leading and trailing spaces included.",
-  "guiNoExecutor": "This window has no task executor, so sending does not run. The composer is for drafting and for editing a turn's prompt, model and agent.",
+  "guiComposerEditUnavailable": "Editing or re-running a turn would replace it, which needs to truncate the session and undo its file changes. This window cannot read the checkpoint records, so cancel the edit and send it as a new task instead.",
   "guiTaskFrozen": "This turn is still running; wait for it to settle before doing that.",
   "guiTaskForkDone": "Branched a new session with {} turns copied",
   "guiTaskRevertUnavailable": "This window cannot read the checkpoint records, so the changes cannot be undone here."

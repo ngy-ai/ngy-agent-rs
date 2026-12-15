@@ -138,9 +138,18 @@ mod schedule_form {
     /// source's `TABS` array uses (`scheduleRunningTitle` / `schedulesTitle` /
     /// `scheduleRunsTitle`), and the same default: the definitions tab is where a
     /// schedule is created, so landing on a report first would be a dead end.
+    /// 顺序按用户要求固定为 定时任务 → 运行中的任务 → 运行记录。
     #[test]
     fn the_page_has_three_tabs_and_definitions_is_the_default() {
         assert_eq!(ScheduleTab::default(), ScheduleTab::Definitions);
+        assert_eq!(
+            ScheduleTab::ALL,
+            [
+                ScheduleTab::Definitions,
+                ScheduleTab::Running,
+                ScheduleTab::Runs
+            ]
+        );
         assert_eq!(ScheduleTab::Running.label(Lang::ZhCn), "运行中的任务");
         assert_eq!(ScheduleTab::Definitions.label(Lang::ZhCn), "定时任务");
         assert_eq!(ScheduleTab::Runs.label(Lang::ZhCn), "运行记录");

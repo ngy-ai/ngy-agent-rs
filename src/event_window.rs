@@ -9,23 +9,40 @@
 
 use serde_json::Value;
 
-use crate::pages::tasks::payload_block;
+use crate::pages::tasks::event_detail::{raw_editor_height, raw_json_editor};
 use crate::*;
 
 /// What one standalone window holds, copied from the shell at open time.
 pub(crate) struct EventWindowPayload {
     pub(crate) event: EventMeta,
     pub(crate) data: Value,
+    /// The raw text `getRawEventPayload` + `safeStringify` produced, not the
+    /// whole `data` object: the raw view is the same one the console's tab shows.
+    pub(crate) raw: String,
     pub(crate) lang: Lang,
 }
 
 pub(crate) struct EventWindow {
     payload: EventWindowPayload,
+    raw_editor: Entity<EditorState>,
 }
 
 impl EventWindow {
-    pub(crate) fn new(payload: EventWindowPayload) -> Self {
-        Self { payload }
+    pub(crate) fn new(
+        payload: EventWindowPayload,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let raw_editor = cx.new(|cx| {
+            EditorState::new(window, cx)
+                .language("json")
+                .folding(true)
+                .default_value(payload.raw.clone())
+        });
+        Self {
+            payload,
+            raw_editor,
+        }
     }
 }
 
@@ -45,10 +62,6 @@ impl Render for EventWindow {
             &self.payload.data,
             lang,
         );
-        let raw = match &self.payload.data {
-            Value::Null => String::new(),
-            other => serde_json::to_string_pretty(other).unwrap_or_else(|_| other.to_string()),
-        };
         v_flex()
             .id("event-window-body")
             .size_full()
@@ -108,7 +121,11 @@ impl Render for EventWindow {
                 v_flex()
                     .gap_1()
                     .child(section_title(theme, tr(lang, "eventViewRaw")))
-                    .child(payload_block(theme, &raw)),
+                    .child(raw_json_editor(
+                        &self.raw_editor,
+                        raw_editor_height(&self.payload.event.category),
+                        tr(lang, "eventViewRaw"),
+                    )),
             )
     }
 }

@@ -1,12 +1,16 @@
-//! The task window under the turn list: the query, its agent / model /
-//! confirmation pickers, and the two controls at the lower right — the context
-//! meter and the create-task icon button.
+//! The task window under the turn list: the query, its agent / model / skills
+//! controls, and the two controls at the toolbar's right — the context meter and
+//! the create-task icon button.
 //!
-//! The meter is the source's `ContextMeter`: how full the selected model's
-//! window already is, read back from the log (the newest turn that reported
-//! usage) rather than guessed. The send button is an icon here, like the
-//! source's composer; it still cannot fire — no executor (ADR-041) — so it
-//! explains instead of inventing a task row that never runs.
+//! The layout mirrors the source composer (`TaskComposer.jsx`): the confirmation
+//! override is pinned to the panel header, and one toolbar row carries the agent,
+//! the model, the skills button, then — flush right — the meter and the send
+//! button. The meter is the source's `ContextMeter`: how full the selected
+//! model's window already is, read back from the log (the newest turn that
+//! reported usage) rather than guessed. The send button is an icon here, like the
+//! source's composer; it launches the turn through `agent-rs` on the background
+//! executor, and while that run is active it swaps to the stop button (ADR-100,
+//! superseding ADR-041 for sending).
 
 use std::rc::Rc;
 
@@ -23,30 +27,42 @@ impl Shell {
         } else {
             tr(lang, "taskComposerTitle")
         };
+        let cancel_target = weak.clone();
 
-        let mut toolbar = h_flex().gap_2().items_center().flex_wrap();
-        if !self.data.agents.is_empty() {
-            toolbar = toolbar.child(self.agent_dropdown(weak.clone()));
+        // The header owns the confirmation override, like the source's
+        // `composer-permission-select` beside the title: the pick is per task,
+        // not per keystroke, and keeping it out of the toolbar leaves the whole
+        // bottom row for the pickers and the send button.
+        let mut header_right = h_flex().items_center().gap_1().flex_shrink_0();
+        if !self.data.agents.is_empty() || !self.data.models.is_empty() {
+            header_right = header_right.child(self.permission_dropdown(weak.clone()));
         }
-        if !self.data.models.is_empty() {
-            toolbar = toolbar.child(self.model_dropdown(weak.clone()));
-        }
-        toolbar = toolbar.child(self.permission_dropdown(weak.clone()));
+        header_right = header_right.children(editing.then(|| {
+            Button::new("composer-cancel-edit")
+                .ghost()
+                .compact()
+                .icon(gpui_kit::assets::IconName::Close)
+                .tooltip(tr(lang, "taskComposerEditCancel"))
+                .on_click(move |_, window, cx| {
+                    cx.stop_propagation();
+                    let target = cancel_target.clone();
+                    let _ = target.update(cx, |this, cx| {
+                        this.cancel_composer_edit(window, cx);
+                        cx.notify();
+                    });
+                })
+                .into_any_element()
+        }));
 
-        let send_target = weak.clone();
-        let cancel_target = weak;
-
-        let mut composer = v_flex()
-            .id("console-composer")
-            .flex_shrink_0()
+        let header = h_flex()
+            .items_center()
+            .justify_between()
             .gap_2()
-            .p_3()
-            .border_t_1()
-            .border_color(theme.border)
-            .bg(theme.muted)
+            .min_w(px(0.))
             .child(
                 v_flex()
-                    .gap_1()
+                    .min_w(px(0.))
+                    .gap_0()
                     .child(div().text_sm().child(title))
                     .child(if editing {
                         div()
@@ -57,88 +73,239 @@ impl Shell {
                         div()
                     }),
             )
-            .child(Textarea::new(&self.composer_query).h(px(80.)))
-            .child(toolbar);
+            .child(header_right);
+
+        // One toolbar row, the source's `composer-toolbar`: pickers and the
+        // skills button on the left, the meter and send flush right. `flex_wrap`
+        // on the left group lets long model names wrap instead of squeezing the
+        // actions out of the pane.
+        let mut left = h_flex()
+            .items_center()
+            .gap_1()
+            .min_w(px(0.))
+            .flex_wrap()
+            .child(self.skills_button(weak.clone()));
+        if !self.data.agents.is_empty() {
+            left = left.child(self.agent_dropdown(weak.clone()));
+        }
+        if !self.data.models.is_empty() {
+            left = left.child(self.model_dropdown(weak.clone()));
+        }
+        let right = h_flex()
+            .items_center()
+            .gap_1()
+            .flex_shrink_0()
+            .child(self.context_meter(theme))
+            .child(self.send_button(weak.clone()));
+
+        // The pane's height budget is tight at the default window size (the turn
+        // list's `flex_1` gives the composer what is left), so every vertical
+        // spend here is deliberate: compact padding, a 56 px textarea. A taller
+        // draft box once pushed the toolbar row below the pane edge, and a
+        // clipped send button reads as a missing one.
+        // `gap_1_5` 不是 6px：带下划线的 `_1_5` 是分数（`relative(0.2)` = 容器高的 20%），
+        // 间距刻度才是 `gap_1p5`（`rems(0.375)` = 6px）。百分比 gap 在 intrinsic
+        // sizing 里按 0 计、渲染时又按容器高展开，composer 的 flex-basis 因此被算小
+        // 整整两个 gap，工具行被挤出窗口（2026-12-15 实拍确认）。
+        let mut composer = v_flex()
+            .id("console-composer")
+            .flex_shrink_0()
+            .gap_1p5()
+            .p_2()
+            .border_t_1()
+            .border_color(theme.border)
+            .bg(theme.muted)
+            .child(header)
+            .child(Textarea::new(&self.composer_query).h(px(56.)))
+            .child(
+                h_flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .min_w(px(0.))
+                    .child(left)
+                    .child(right),
+            );
 
         if let Some(error) = &self.composer_error {
             composer = composer.child(div().text_xs().text_color(theme.red).child(error.clone()));
         }
-
-        // 右下角两枚图标按钮（源 composer 的布局）：先是上下文用量，后是创建任务。
-        let mut buttons = h_flex()
-            .justify_end()
-            .items_center()
-            .gap_2()
-            .child(self.context_meter(theme))
-            .child(
-                Button::new("composer-send")
-                    .ghost()
-                    .compact()
-                    .icon(gpui_kit::assets::IconName::SendHorizontal)
-                    .tooltip(tr(lang, "taskFormCreate"))
-                    .on_click(move |_, _, cx| {
-                        let target = send_target.clone();
-                        let _ = target.update(cx, |this, cx| {
-                            this.send_composer();
-                            cx.notify();
-                        });
-                    }),
-            );
-        if editing {
-            buttons = buttons.child(
-                Button::new("composer-cancel-edit")
-                    .ghost()
-                    .compact()
-                    .icon(gpui_kit::assets::IconName::Close)
-                    .tooltip(tr(lang, "taskComposerEditCancel"))
-                    .on_click(move |_, window, cx| {
-                        cx.stop_propagation();
-                        let target = cancel_target.clone();
-                        let _ = target.update(cx, |this, cx| {
-                            this.cancel_composer_edit(window, cx);
-                            cx.notify();
-                        });
-                    }),
-            );
-        }
-        composer = composer.child(buttons);
         composer.into_any_element()
     }
 
-    /// The context reading beside the send button: a dot colored by how close
-    /// the session is to the window's edge, with the numbers the source's
-    /// hover panel shows (`composerContextUsed`).
+    /// The 技能 button (the source's `composer-skills`): a sparkle that opens the
+    /// skill library; picking one appends a 「使用技能 …」 line to the query, which
+    /// is what the model sees — the picked names themselves are only the badge
+    /// count and a dedupe set, exactly `pickedSkills` in the source.
+    fn skills_button(&self, weak: WeakEntity<Self>) -> AnyElement {
+        use std::rc::Rc;
+
+        let lang = self.lang;
+        let skills = Rc::new(self.data.skills.clone());
+        let picked = self.composer_skills.len();
+        // The menu builder runs again on every open and is an `Fn`, so the entity
+        // handle travels in an `Rc` like the skill rows do.
+        let weak = Rc::new(weak);
+
+        let mut button = Button::new("composer-skills")
+            .ghost()
+            .compact()
+            .icon(gpui_kit::assets::IconName::Sparkles)
+            .tooltip(tr(lang, "taskFormSkills"));
+        if picked > 0 {
+            // The count rides in the button, the way the source's
+            // `composer-skill-count` badge does.
+            button = button.label(picked.to_string());
+        }
+        button
+            .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+                let skills = skills.clone();
+                // `max_h` 要配 `scrollable(true)` 才生效（PopupMenu 渲染处按它
+                // 决定是否套 `overflow_y_scroll` 与滚动条），否则同样溢出窗口。
+                let mut menu = menu
+                    .min_w(px(240.))
+                    .max_h(px(320.))
+                    .scrollable(true);
+                if skills.is_empty() {
+                    menu = menu.item(PopupMenuItem::new(tr(lang, "skillPickerEmpty").to_string()));
+                }
+                for skill in skills.iter() {
+                    let skill = skill.clone();
+                    let weak = weak.clone();
+                    menu = menu.item(
+                        PopupMenuItem::new(skill_label(&skill)).on_click(move |_, window, cx| {
+                            let skill = skill.clone();
+                            let _ = weak.update(cx, |this, cx| {
+                                this.apply_composer_skill(skill, window, cx);
+                                cx.notify();
+                            });
+                        }),
+                    );
+                }
+                menu
+            })
+            .into_any_element()
+    }
+
+    /// The create-task button, or the stop button while this window's own run is in
+    /// flight — the source composer swaps the same two icons on `composerRunning`.
+    /// Sending launches through `agent-rs`; stopping asks the run to stop and settles
+    /// the row at the click (ADR-100).
+    fn send_button(&self, weak: WeakEntity<Self>) -> AnyElement {
+        let lang = self.lang;
+        if self.task_runtime.active.is_some() {
+            return Button::new("composer-stop")
+                .ghost()
+                .compact()
+                .icon(gpui_kit::assets::IconName::Square)
+                .tooltip(tr(lang, "taskStop"))
+                .on_click(move |_, _, cx| {
+                    let target = weak.clone();
+                    let _ = target.update(cx, |this, cx| {
+                        this.stop_composer_task();
+                        cx.notify();
+                    });
+                })
+                .into_any_element();
+        }
+        Button::new("composer-send")
+            .primary()
+            .compact()
+            .icon(gpui_kit::assets::IconName::SendHorizontal)
+            .tooltip(tr(lang, "taskFormCreate"))
+            .on_click(move |_, window, cx| {
+                let target = weak.clone();
+                let _ = target.update(cx, |this, cx| {
+                    this.send_composer(window, cx);
+                    cx.notify();
+                });
+            })
+            .into_any_element()
+    }
+
+    /// The context reading beside the send button: a ring colored by how close
+    /// the session is to the window's edge, with the fill growing toward the
+    /// percent (the source's `ContextMeter` ring), and the short percent beside
+    /// it — the full `used / max` numbers the source shows in its hover panel
+    /// would not fit a 320 px pane.
     ///
-    /// `None` turns the meter off rather than showing a zero: a session with no
-    /// recorded usage yet has no reading, and 「0%」 would read as a fact.
+    /// No reading still shows an empty ring — a session nobody has asked anything
+    /// in yet has nothing to fill it with, and hiding the meter entirely read as
+    /// the feature being missing.
     pub(crate) fn context_meter(&self, theme: &Theme) -> AnyElement {
-        let Some(usage) = self.context_usage.as_ref() else {
-            return div().into_any_element();
+        let (color, fill, label) = match self.context_usage.as_ref() {
+            Some(usage) => {
+                let color = if usage.percent >= 95.0 {
+                    theme.red
+                } else if usage.percent >= 80.0 {
+                    theme.yellow
+                } else {
+                    theme.foreground
+                };
+                let percent = usage.percent.clamp(0.0, 100.0);
+                let label = format!("{percent:.0}%");
+                (color, percent, Some(label))
+            }
+            // An unread session: an empty, quiet ring, not a colored zero.
+            None => (theme.border, 0.0, None),
         };
-        let color = if usage.percent >= 95.0 {
-            theme.red
-        } else if usage.percent >= 80.0 {
-            theme.yellow
-        } else {
-            theme.muted_foreground
-        };
-        let label = format!(
-            "{:.1}% · {} / {}",
-            usage.percent,
-            token_total(usage.used_tokens),
-            token_total(usage.max_tokens)
+        // The dot inside the ring grows with the reading: 0% is a pinprick, 100%
+        // fills the ring's inner width (10 px inside the 14 px ring).
+        let dot = px(2.0 + 8.0 * fill as f32 / 100.0).max(px(2.0));
+        let mut meter = h_flex().items_center().gap_1().flex_shrink_0().child(
+            div()
+                .id("composer-context")
+                .size(px(14.))
+                .rounded_full()
+                .border_1()
+                .border_color(color)
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(div().size(dot).rounded_full().bg(color)),
         );
-        h_flex()
-            .gap_1()
-            .items_center()
-            .child(Icon::new(gpui_kit::assets::IconName::CircleCheck).size(px(14.)).text_color(color))
-            .child(
+        if let Some(label) = label {
+            meter = meter.child(
                 div()
                     .text_xs()
                     .text_color(theme.muted_foreground)
                     .child(label),
+            );
+        }
+        meter.into_any_element()
+    }
+
+    /// Picking a skill appends the source's line (`applySkill`): 「使用技能 名称」,
+    /// plus the description when there is one, so the model receives the same
+    /// prompt the Web composer would have sent. The pick is remembered only for
+    /// the badge count and to avoid doubling the same name.
+    pub(crate) fn apply_composer_skill(
+        &mut self,
+        skill: Skill,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let label = skill_label(&skill);
+        let line = if skill.description.is_empty() {
+            trf(self.lang, "composerSkillLine", &[&label])
+        } else {
+            trf(
+                self.lang,
+                "composerSkillLineDesc",
+                &[&label, &skill.description],
             )
-            .into_any_element()
+        };
+        let current = self.composer_query.read(cx).value().to_string();
+        let next = if current.is_empty() {
+            line
+        } else {
+            format!("{current}\n{line}")
+        };
+        self.composer_query
+            .update(cx, |state, cx| state.set_value(next, window, cx));
+        if !self.composer_skills.iter().any(|name| name == &skill.name) {
+            self.composer_skills.push(skill.name.clone());
+        }
     }
 
     /// The composer's agent picker. The current value is the selected agent, or
@@ -247,7 +414,7 @@ impl Shell {
             Some(mode) => permission_mode_label(mode, lang),
             None => tr(lang, "taskFormPermissionGlobal").to_string(),
         };
-        dropdown_button("composer-permission", label, options, Anchor::TopLeft)
+        dropdown_button("composer-permission", label, options, Anchor::TopRight)
     }
 
     /// The agent the picker shows: the selected one, or the first when nothing was
@@ -290,14 +457,13 @@ impl Shell {
     }
 }
 
-/// `formatTokenTotal` from `contextUsage.js`: binary K/M, one decimal.
-pub(crate) fn token_total(tokens: i64) -> String {
-    let value = tokens as f64;
-    if tokens >= 1024 * 1024 {
-        format!("{:.1}M", value / (1024.0 * 1024.0))
-    } else if tokens >= 1024 {
-        format!("{:.1}K", value / 1024.0)
+/// What a picker row and the appended line call the skill: the frontmatter
+/// `display_name`, falling back to the folder name (`applySkill`'s
+/// `display_name || name`).
+pub(crate) fn skill_label(skill: &Skill) -> String {
+    if skill.display_name.is_empty() {
+        skill.name.clone()
     } else {
-        tokens.to_string()
+        skill.display_name.clone()
     }
 }

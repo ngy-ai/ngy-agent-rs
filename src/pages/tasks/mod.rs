@@ -5,17 +5,20 @@
 //! The log is read on click, not on load (ADR-016); an event's payload is read
 //! when its row is expanded, for the same reason — the `data` column is a whole
 //! tool result or model response and adds up to megabytes per task. The composer
-//! cannot send: this window has no executor, so the button explains instead of
-//! firing (ADR-041's rule for tasks).
+//! sends through `agent-rs`: a turn is launched here and run on the background
+//! executor, and while it is in flight a timer re-reads its row and log once a
+//! second (ADR-100, superseding ADR-041 for sending).
 //!
 //! Split by column, mirroring the screen: `mod.rs` is the layout and the session
 //! column, `task_list.rs` the turn list and its row menu, `composer.rs` the task
-//! window underneath, `events.rs` the log on the right.
+//! window underneath, `events.rs` the log on the right, `runtime.rs` the
+//! background run and the poll that keeps a running turn fresh.
 
 mod actions;
 mod composer;
 pub(crate) mod event_detail;
 mod events;
+pub(crate) mod runtime;
 mod sessions;
 mod task_list;
 
@@ -173,9 +176,15 @@ impl Shell {
         // `overflow_y_scroll` 只裁不画，一页十二行在 800 高的窗口里本来就放不下，没有
         // 这条，下面几行看上去就是「没有了」。外面必须是 `v_flex`（`div()` 默认 block，
         // 里面的 `flex_1` 不起作用，列表会按内容撑高）。
+        // `min_h(px(0.))` 是这三列的滚动能不能成立的前提：flex 的默认 `min-height: auto`
+        // 让这一行按最高的那一列撑开，于是三列的 `h_full()` 拿到的是「内容高度」而不是
+        // 「窗口剩下的高度」，各自的 `overflow_y_scroll` 永远不触发——列表被页面下沿硬裁，
+        // 滚不动也看不见滚动条（2026-12-14 实拍）。压底的 composer 必须紧凑（ADR-093）：
+        // 它超出行的部分正好是工具行——按钮不是没画，是画在了窗口外面。
         let task_pane = v_flex()
             .relative()
-            .flex_1()
+            .flex_grow(1.)
+            .flex_basis(px(0.))
             .min_h(px(0.))
             .child(task_column)
             .child(Scrollbar::vertical(&self.tasks_scroll).mode(ScrollbarMode::Always));
@@ -190,12 +199,9 @@ impl Shell {
 
         let event_column = self.event_column(theme, weak.clone());
 
-        // `min_h(px(0.))` 是这三列的滚动能不能成立的前提：flex 的默认 `min-height: auto`
-        // 让这一行按最高的那一列撑开，于是三列的 `h_full()` 拿到的是「内容高度」而不是
-        // 「窗口剩下的高度」，各自的 `overflow_y_scroll` 永远不触发——列表被页面下沿硬裁，
-        // 滚不动也看不见滚动条（2026-12-14 实拍）。
         h_flex()
-            .flex_1()
+            .flex_grow(1.)
+            .flex_basis(px(0.))
             .min_h(px(0.))
             .gap_0()
             .child(session_column)

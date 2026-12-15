@@ -45,6 +45,12 @@ pub(crate) fn is_narrow(width: f32) -> bool {
 pub(crate) const SESSION_PANE_WIDTH: f32 = 240.;
 pub(crate) const TASK_PANE_WIDTH: f32 = 320.;
 
+/// 事件明细「原始文本」页签里只读 JSON 编辑器的高度，照 `EventDetail.jsx` 的
+/// `LLM_EDITOR_HEIGHT` / `DEFAULT_EDITOR_HEIGHT`：模型请求/响应的载荷长，给 450；
+/// 其余事件通常只有几行，150 够读。编辑器自己滚动，不撑高整张事件卡。
+pub(crate) const EVENT_RAW_LLM_HEIGHT: f32 = 450.;
+pub(crate) const EVENT_RAW_DEFAULT_HEIGHT: f32 = 150.;
+
 /// Column widths for the memory table, shared by header and rows: the note name is
 /// the longest stable field, `description` absorbs the rest because it is prose.
 pub(crate) const MEMORY_NAME_WIDTH: f32 = 280.;
@@ -173,3 +179,8 @@ pub(crate) const WORKSPACE_ACTIONS_WIDTH: f32 = 160.;
 pub(crate) const WORKSPACE_MODAL_WIDTH: f32 = 640.;
 /// 工作区移除确认层：与另外五处确认层同一个 480。
 pub(crate) const WORKSPACE_CONFIRM_WIDTH: f32 = 480.;
+
+/// 定时任务表单模态层的宽度：与另外几处表单模态层同一个 640。
+pub(crate) const SCHEDULE_MODAL_WIDTH: f32 = 640.;
+/// 定时任务删除确认层：与另外几处确认层同一个 480。
+pub(crate) const SCHEDULE_CONFIRM_WIDTH: f32 = 480.;

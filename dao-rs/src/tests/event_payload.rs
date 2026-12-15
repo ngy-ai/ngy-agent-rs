@@ -42,6 +42,19 @@ fn unparsable_data_is_shown_verbatim() {
     assert_eq!(event_payload("tool_call", "not json"), "not json");
 }
 
+/// `safeStringify` parses a string payload once more: encoded JSON becomes
+/// pretty JSON, while a plain string stays unquoted.
+#[test]
+fn string_payloads_follow_safe_stringify() {
+    let encoded = r#"{"raw_request": "{\"a\": 1}"}"#;
+    assert_eq!(event_payload("llm_request", encoded), "{\n  \"a\": 1\n}");
+    let plain = r#"{"raw_request": "not json"}"#;
+    assert_eq!(event_payload("llm_request", plain), "not json");
+    // The whole `data` column can be a JSON string literal too.
+    assert_eq!(event_payload("tool_call", "\"{\\\"a\\\": 1}\""), "{\n  \"a\": 1\n}");
+    assert_eq!(event_payload("tool_call", "\"plain\""), "plain");
+}
+
 /// Reading one event's `data` column on demand, and `None` for a missing id.
 #[test]
 fn get_event_data_reads_the_one_payload() {

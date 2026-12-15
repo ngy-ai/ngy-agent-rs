@@ -7,11 +7,13 @@ edition = "2024"
 # an explicit workspace they still build, but `cargo test -p dao-rs` refuses to run a
 # package that has dev-dependencies and is "not a member" — so they are named here.
 [workspace]
-members = ["dao-rs", "crates/cron-rs", "crates/skill-rs", "crates/mcp-probe", "crates/policy-rs"]
+members = ["dao-rs", "crates/agent-rs", "crates/cron-rs", "crates/skill-rs", "crates/mcp-probe", "crates/policy-rs"]
 resolver = "3"
 
 [dependencies]
-gpui-kit = "0.13.0"
+# 事件明细的「原始文本」页签用只读 `Editor` 展示 JSON；`tree-sitter` 打开
+# gpui-kit 内置的语法高亮与折叠（JSON 语法由 gpui-component 一并带上）。
+gpui-kit = { version = "0.13.0", features = ["tree-sitter"] }
 dao-rs = { path = "dao-rs" }
 # The scheduled-task page prints "next run", which is a cron question rather
 # than a row: the answer is computed from the expression and the host clock.
@@ -25,6 +27,9 @@ policy-rs = { path = "crates/policy-rs" }
 # The MCP page's 测试连接: spawn / reach one server, handshake, list tools. No
 # gpui here — a probe runs on a background thread and answers with a struct.
 mcp-probe = { path = "crates/mcp-probe" }
+# 任务台的发送按钮（ADR-100）：在后台线程跑一轮 ReAct 循环并把事件写回任务库。
+# 和上面几个 crate 一样不依赖 gpui，窗口只调 `prepare_launch` 与 `run_prepared_task`。
+agent-rs = { path = "crates/agent-rs" }
 chrono = "0.4"
 # 窗口自己的偏好写一行 JSON（ADR-054）。它已经在依赖树里（dao-rs 用它读写 settings
 # 表的 JSON 列），同版本不会多编译一次。

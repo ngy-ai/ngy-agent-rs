@@ -1,0 +1,312 @@
+{
+ "todo_write": {
+  "type": "function",
+  "function": {
+   "name": "todo_write",
+   "description": "Create and maintain the plan for the current task as an ordered checklist. Call it before starting work that needs more than a couple of steps: write every step down as 'pending' first, then mark the step you are on as 'in_progress', and switch it to 'completed' as soon as it is done - keep exactly one step in progress, or none when everything is done or you are still planning. Each call replaces the whole list, so always send the complete plan: the steps you finished stay in it, marked 'completed'. The list belongs to the conversation, not to this call: it survives into the next task of the same conversation and is shown to the user, so keep each item short, concrete and in the user's language, and do not list steps you are not going to execute. At most 20 items; two to seven is right for most tasks. The result echoes the normalized list, which is what 'the plan' now is.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "todos": {
+      "type": "array",
+      "description": "The complete plan in order. Replaces the previous list; send finished steps too, marked 'completed'.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "content": {
+         "type": "string",
+         "description": "One short imperative sentence naming the step."
+        },
+        "status": {
+         "type": "string",
+         "enum": [
+          "pending",
+          "in_progress",
+          "completed"
+         ],
+         "description": "'pending' not started, 'in_progress' being worked on now (at most one), 'completed' done."
+        }
+       },
+       "required": [
+        "content",
+        "status"
+       ]
+      }
+     }
+    },
+    "required": [
+     "todos"
+    ]
+   },
+   "strict": false
+  }
+ },
+ "glob": {
+  "type": "function",
+  "function": {
+   "name": "glob",
+   "description": "List files by name pattern, recursively. One call searches the whole subtree below 'path': a bare '*' already returns every file at every depth and '**/*' is the same query, so ask one question per call - never send both '*' and '**/*', and never repeat a call with a variant of the same pattern. 'path' is a starting point, not a depth limit; only a pattern that names a level ('src/*') stops at that level. Use it to answer \"which files are here\", to find a file whose name you know but whose folder you do not, and before read_file instead of guessing at a path. Only regular files come back, never directories, so an empty 'filenames' means no matching file - not that the folder is missing. At most 100 paths are returned: project source first, installed dependencies and build output last, each group newest first; 'truncated' means the list is incomplete, so narrow 'path' or make 'pattern' more specific instead of paging. Patterns follow ripgrep's --glob: '*' matches within one path segment, '**' spans segments ('a/**/b' also matches 'a/b'), '?' matches one character, '[abc]' is a character class and '{a,b}' a list of alternatives; a pattern with no '/' matches the file name at any depth. Hidden files and files excluded by .gitignore are listed on purpose. Paths resolve against the workspace root and can never escape it; the global allow/deny policy still hides what it blocks. Returned paths are relative to the workspace root (absolute when outside it), so pass them to read_file unchanged. An absolute 'pattern' carries its own root and overrides 'path'.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "pattern": {
+      "type": "string",
+      "description": "Glob pattern for the file names to find: '*' for every file at every depth, '*.py' for every Python file, 'src/*.py' to stay one level below 'src/'. '**', '*', '?', '[...]' and '{a,b}' behave as described above, and a pattern with no '/' is matched against the file name at any depth."
+     },
+     "path": {
+      "type": "string",
+      "description": "Directory to start from, relative to the workspace root (absolute paths are accepted only when they stay inside the workspace). Defaults to the workspace root. The search below it is recursive, so a pattern like 'src/*' is how you keep it to one level."
+     }
+    },
+    "required": [
+     "pattern"
+    ]
+   },
+   "strict": false
+  }
+ },
+ "grep": {
+  "type": "function",
+  "function": {
+   "name": "grep",
+   "description": "Search file contents with a regular expression (Python 're' syntax, applied line by line). Three shapes of answer, chosen with 'output_mode': 'files_with_matches' (default) lists the files that contain a match, most recently modified first; 'content' returns matching lines as 'path:line:text' plus any context lines ('path-line-text', groups separated by '--'); 'count' returns 'path:count' per file (matching lines) and the total. Matching is line based unless 'multiline' is set, in which case the pattern may span lines (and 'context'/'line_numbers' then have no effect). What gets searched is what the repository calls source: hidden files are included, but files excluded by a .gitignore (read per directory, from the search root down), VCS metadata (.git and friends), installed dependencies and build output (node_modules, .venv, dist, build, target...), binary files, files over 8 MB, and credential-like files are skipped - the last ones are listed in 'skipped_sensitive' because read_file can still reach them. There is no switch to search ignored files; point 'path' at the directory instead. 'glob' and 'type' narrow which files are searched. At most 250 output lines/paths are returned; page with 'offset'/'head_limit' ('head_limit': 0 means no limit) instead of widening the pattern, and note that long lines are cut at 500 characters. Paths are relative to the workspace root, so they can be passed to read_file unchanged. Use glob when you want a file by name, and grep when you are looking for where something is written.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "pattern": {
+      "type": "string",
+      "description": "Regular expression to search for (Python 're' syntax). Special characters must be escaped: use 'interface\\{\\}' to find 'interface{}'."
+     },
+     "path": {
+      "type": "string",
+      "description": "File or directory to search, relative to the workspace root (absolute paths are accepted only when they stay inside the workspace). Defaults to the workspace root."
+     },
+     "glob": {
+      "type": "string",
+      "description": "Only search files matching this pattern, e.g. '*.py' or '*.{ts,tsx}'. Several patterns may be given separated by commas or spaces."
+     },
+     "type": {
+      "type": "string",
+      "description": "Only search one language's files, e.g. 'py', 'js', 'ts', 'rust', 'go', 'java', 'json', 'yaml', 'markdown', 'sh'. An unknown name is rejected with the supported list."
+     },
+     "output_mode": {
+      "type": "string",
+      "enum": [
+       "content",
+       "files_with_matches",
+       "count"
+      ],
+      "description": "'files_with_matches' (default) for paths, 'content' for the matching lines, 'count' for how many lines match in each file."
+     },
+     "case_insensitive": {
+      "type": "boolean",
+      "description": "Ignore case while matching. Defaults to false."
+     },
+     "multiline": {
+      "type": "boolean",
+      "description": "Let the pattern span lines ('.' also matches a newline, so 'struct \\{[\\s\\S]*?field' style searches work). Defaults to false."
+     },
+     "line_numbers": {
+      "type": "boolean",
+      "description": "Prefix each 'content' line with its 1-based line number. Defaults to true; the other modes always report file level results, and 'multiline' matches always carry the line they start on."
+     },
+     "context": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Lines of context before and after each match in 'content' mode. Overrides 'before_context'/'after_context'; ignored when 'multiline' is set."
+     },
+     "before_context": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Lines of context before each match in 'content' mode."
+     },
+     "after_context": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Lines of context after each match in 'content' mode."
+     },
+     "head_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Maximum number of output lines (content), paths (files_with_matches) or counts (count). Defaults to 250; 0 removes the limit."
+     },
+     "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Skip this many results first, to page through a long answer."
+     }
+    },
+    "required": [
+     "pattern"
+    ]
+   },
+   "strict": false
+  }
+ },
+ "read_file": {
+  "type": "function",
+  "function": {
+   "name": "read_file",
+   "description": "Read a text file. Paths are resolved against the workspace root when the session has one and can never escape it; a global allow/deny policy always applies on top. Returns the requested line range, each line prefixed with its 1-based line number followed by a single tab. Omit 'limit' to read from 'offset' to the end of the file (rejected when the file is larger than 256KB). Provide 'limit' to read a specific number of lines; the returned text is rejected when it exceeds the output token budget, so prefer small ranges and continue with a new 'offset' when needed. Decoding uses 'encoding' (default UTF-8) or the file's byte order mark when it has one; when the bytes cannot be decoded you get an error listing candidate encodings, so retry with the right 'encoding'. The result reports the 'encoding' that worked - pass the same value to edit_file. Original line endings are preserved, so the text with the 'N<TAB>' prefixes stripped can be passed verbatim to edit_file as 'old_string'.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "file_path": {
+      "type": "string",
+      "description": "Path to the file, relative to the workspace root (absolute paths are accepted only when they stay inside the workspace)."
+     },
+     "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "1-based line number to start from. Defaults to 1; 0 is treated as 1."
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of lines to read. Omit it (or pass 0) to read from 'offset' to the end of the file."
+     },
+     "encoding": {
+      "type": "string",
+      "description": "Text encoding used to decode the file (required). Use UTF-8 unless you have a reason not to. A byte order mark always wins over this value. When decoding fails the error lists candidate encodings; retry with the one that fits."
+     }
+    },
+    "required": [
+     "file_path",
+     "encoding"
+    ]
+   },
+   "strict": false
+  }
+ },
+ "edit_file": {
+  "type": "function",
+  "function": {
+   "name": "edit_file",
+   "description": "Replace an exact string inside a text file. Paths resolve against the workspace root and can never escape it; the global allow/deny policy applies on top. 'old_string' is matched BYTE FOR BYTE, so it must appear exactly as in the file, line endings included: strip the 'N<TAB>' prefix from read_file output and reuse the text verbatim. The match must be unique - when 'old_string' occurs more than once the call is rejected and you must add surrounding context, or pass replace_all=true to replace every occurrence. Decoding uses 'encoding' (default UTF-8) or the file's byte order mark when it has one; when the bytes cannot be decoded you get an error listing candidate encodings, so retry with the right 'encoding'. Inserted text is rewritten to the line ending the file already uses, and the byte order mark is preserved; only the matched range is rewritten, so untouched bytes are never touched. Edits are written atomically, and the file's permissions are carried over.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "file_path": {
+      "type": "string",
+      "description": "Path to the file, relative to the workspace root."
+     },
+     "old_string": {
+      "type": "string",
+      "description": "Exact text to replace. Must be unique unless 'replace_all' is true."
+     },
+     "new_string": {
+      "type": "string",
+      "description": "Replacement text. An empty string deletes the matched text."
+     },
+     "replace_all": {
+      "type": "boolean",
+      "description": "Replace every occurrence instead of requiring a unique match. Defaults to false."
+     },
+     "encoding": {
+      "type": "string",
+      "description": "Text encoding used to decode and re-encode the file. Defaults to UTF-8. Use the 'encoding' value reported by read_file. A byte order mark always wins over this value."
+     }
+    },
+    "required": [
+     "file_path",
+     "old_string",
+     "new_string",
+     "encoding"
+    ]
+   },
+   "strict": false
+  }
+ },
+ "write_file": {
+  "type": "function",
+  "function": {
+   "name": "write_file",
+   "description": "Create a text file or replace its entire content. Paths resolve against the workspace root and can never escape it; the global allow/deny policy applies on top. The whole file is written - nothing is appended, and the previous content is gone. Overwriting an existing file is only allowed after read_file has read that file in full in this task (line 1, no 'limit') and the file has not changed since; otherwise the call is rejected, so a file you have never seen can never be destroyed. The parent directory must already exist. Content is encoded with 'encoding' (required); a byte order mark and the existing line endings are preserved, and a new file is written with LF line endings and mode 0644. The write is atomic. To change part of a file use edit_file; to append, anchor edit_file on the file's last line.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "file_path": {
+      "type": "string",
+      "description": "Path to the file, relative to the workspace root."
+     },
+     "content": {
+      "type": "string",
+      "description": "The complete new content of the file. It replaces whatever was there; an empty string empties the file."
+     },
+     "encoding": {
+      "type": "string",
+      "description": "Text encoding used to encode the content (required). Use UTF-8 unless the file needs something else. A byte order mark always wins over this value."
+     }
+    },
+    "required": [
+     "file_path",
+     "content",
+     "encoding"
+    ]
+   },
+   "strict": false
+  }
+ },
+ "delete_file": {
+  "type": "function",
+  "function": {
+   "name": "delete_file",
+   "description": "Delete one file from the workspace. Paths resolve against the workspace root and can never escape it; the global allow/deny policy applies on top. Only a single regular file can be removed - a directory is refused, so use code_interpreter (for example shutil.rmtree) for a tree, and empty a file with write_file if it should stay. Deleting a file whose whole content this task has not read is refused (read it first with read_file, without 'limit'); a file that changed after it was read is refused as well, so a file you have never seen is not destroyed by a guess. Files too large to read in full are the one exception: the call runs and reports 'content_verified: false'. The user confirms every deletion, and in the app the deleted file shows up in the task's changes and can be restored from there.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "file_path": {
+      "type": "string",
+      "description": "Path to the file to delete, relative to the workspace root."
+     }
+    },
+    "required": [
+     "file_path"
+    ]
+   },
+   "strict": false
+  }
+ },
+ "exec_command": {
+  "type": "function",
+  "function": {
+   "name": "exec_command",
+   "description": "Run a shell command and return its output. The command runs in PowerShell 7+, so write PowerShell syntax: '$env:NAME' for environment variables, ';' to chain statements, and 'cmd /c' for cmd-only builtins. The command starts in the workspace root. This tool does not confine paths: the command can read and write anywhere the process user can, so keep paths inside the workspace and use read_file/edit_file/write_file for project files. 'timeout' is in MILLISECONDS (default 120000, maximum 1800000); when it fires the whole process tree is stopped and 'interrupted' is true. Output above the response budget is written to a file and the result carries a short preview plus that path, which read_file can read back. 'run_in_background' starts the command without waiting and returns its pid, a session_id and the log path. When the command ends, a <task_notification> with its exit code and the tail of its output arrives at the start of a later turn, so do not poll for it; use write_stdin only while it is still running, to type into it. The command keeps running until it exits or the task ends, when it is stopped. Give a short 'description' of what the command does: the user is shown it when confirming the command, and it is recorded for the audit trail. 'tty' attaches the command to a pseudo terminal instead of plain pipes, so a program that checks for a terminal (colours, progress bars, prompts) behaves as it would for a person. It costs the separate stderr section - a terminal merges stderr into stdout - and every line comes back ending in a carriage return. A 'tty' command in the foreground cannot be answered, so pair it with 'run_in_background' when you need to reply to a prompt. On Windows the terminal prints a short handshake of escape sequences before the command's own output, and a newline you type is delivered as Enter. 'dangerouslyDisableSandbox' only skips the extra containment layer (integrity level); resource limits and process-tree termination always stay on.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "command": {
+      "type": "string",
+      "description": "The command line to run in this platform's shell."
+     },
+     "timeout": {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 1800000,
+      "description": "Timeout in MILLISECONDS. Defaults to 120000 (2 minutes); the maximum is 1800000 (30 minutes). On timeout the process tree is stopped and 'interrupted' is true."
+     },
+     "description": {
+      "type": "string",
+      "description": "A short, plain-language summary of what the command does, written for a human deciding whether to allow it (for example 'Install lodash utility library'). It is shown in the confirmation prompt before the command runs and recorded for the audit trail."
+     },
+     "run_in_background": {
+      "type": "boolean",
+      "description": "Start the command and return immediately instead of waiting. The result carries the pid, a session_id (pass it to write_stdin to interact while it runs) and the log path. When the command ends, a <task_notification> with its exit code and the tail of its output arrives in a later turn. The command is stopped when the task ends. Defaults to false."
+     },
+     "tty": {
+      "type": "boolean",
+      "description": "True allocates a PTY for the command; false or omitted uses plain pipes."
+     },
+     "dangerouslyDisableSandbox": {
+      "type": "boolean",
+      "description": "Skip the additional containment layer (integrity level) for this command. Resource limits and process-tree termination cannot be disabled. Defaults to false."
+     }
+    },
+    "required": [
+     "command"
+    ]
+   },
+   "strict": false
+  }
+ }
+}

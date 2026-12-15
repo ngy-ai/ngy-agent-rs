@@ -183,7 +183,7 @@ impl Shell {
     /// 标题行右端的「新增批准」。
     ///
     /// 与黑名单的「新增规则」同一处、同一个理由（ADR-066/074）：动作按钮挂标题行右端，
-    /// 表单开着时先收起来——遮罩本来就点不到，收起来是为了防叠出第二张。
+    /// 表单开着时先收起来——遮罩盖着按钮，收起来是为了防叠出第二张。
     pub(crate) fn permissions_header_actions(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
@@ -205,32 +205,53 @@ impl Shell {
 
     /// 新增 / 编辑一条批准的模态层（ADR-077）。
     ///
-    /// 与黑名单那张同一个形状：挂在窗口根上、整窗遮罩、`occlude` 让点击落不到下面那
-    /// 一页。卡片 640 宽：两个字段，比提供商表单窄不挤，最小窗口 1009 两侧仍有余量。
+    /// 与黑名单那张同一个形状（照提供商 / 模型页，ADR-091）：挂在窗口根上、整窗遮罩、
+    /// 遮罩点一下就收；遮罩是卡片的**兄弟节点**，卡片自己 `occlude`，点卡片时命中在
+    /// 卡片处就断了，不会冒泡到遮罩的监听器。卡片 640 宽：两个字段，最小窗口 1009
+    /// 两侧仍有余量。
     pub(crate) fn permission_modal(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
+        let dismiss_target = weak.clone();
         div()
             .id("permission-modal")
             .absolute()
             .inset_0()
             .occlude()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(theme.overlay)
             .child(
                 div()
-                    .id("permission-modal-card")
-                    .w(px(PERMISSION_MODAL_WIDTH))
-                    .max_h_full()
-                    .overflow_y_scroll()
-                    .p_4()
-                    .rounded_lg()
-                    .border_1()
-                    .border_color(theme.border)
-                    .bg(theme.background)
-                    .child(self.permission_form(theme, weak)),
+                    .id("permission-modal-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .bg(theme.overlay)
+                    .on_any_mouse_down(move |_, _, app| {
+                        let _ = dismiss_target.update(app, |this, cx| {
+                            this.cancel_permission_form();
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        div()
+                            .id("permission-modal-card")
+                            .occlude()
+                            .w(px(PERMISSION_MODAL_WIDTH))
+                            .max_h_full()
+                            .overflow_y_scroll()
+                            .p_4()
+                            .rounded_lg()
+                            .border_1()
+                            .border_color(theme.border)
+                            .bg(theme.background)
+                            .child(self.permission_form(theme, weak)),
+                    ),
             )
             .into_any_element()
     }
@@ -248,56 +269,76 @@ impl Shell {
             return div().into_any_element();
         };
         let label = permission_rule_label(tool, target);
+        let dismiss_target = weak.clone();
         let cancel_target = weak.clone();
         let confirm_target = weak;
+        // 遮罩与卡片是兄弟节点：遮罩可点、点掉即取消，卡片自己 `occlude`（ADR-091）。
         div()
             .id("permission-delete-modal")
             .absolute()
             .inset_0()
             .occlude()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(theme.overlay)
             .child(
-                v_flex()
-                    .id("permission-delete-card")
-                    .w(px(PERMISSION_CONFIRM_WIDTH))
-                    .gap_3()
-                    .p_4()
-                    .rounded_lg()
-                    .border_1()
-                    .border_color(theme.border)
-                    .bg(theme.background)
+                div()
+                    .id("permission-delete-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .bg(theme.overlay)
+                    .on_any_mouse_down(move |_, _, app| {
+                        let _ = dismiss_target.update(app, |this, cx| {
+                            this.cancel_permission_delete();
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
                     .child(
-                        div().text_sm().child(format!(
-                            "{} ({label})",
-                            tr(self.lang, "guiPermissionDeleteConfirm")
-                        )),
-                    )
-                    .child(
-                        h_flex()
-                            .gap_2()
-                            .justify_end()
+                        v_flex()
+                            .id("permission-delete-card")
+                            .occlude()
+                            .w(px(PERMISSION_CONFIRM_WIDTH))
+                            .gap_3()
+                            .p_4()
+                            .rounded_lg()
+                            .border_1()
+                            .border_color(theme.border)
+                            .bg(theme.background)
                             .child(
-                                action_button(theme, tr(self.lang, "modelFormCancel"), false)
-                                    .id("cancel-permission-delete")
-                                    .click(theme, move |_, _, app| {
-                                        let _ = cancel_target.update(app, |this, cx| {
-                                            this.cancel_permission_delete();
-                                            cx.notify();
-                                        });
-                                    }),
+                                div().text_sm().child(format!(
+                                    "{} ({label})",
+                                    tr(self.lang, "guiPermissionDeleteConfirm")
+                                )),
                             )
                             .child(
-                                action_button(theme, tr(self.lang, "guiConfirmDelete"), true)
-                                    .id("confirm-permission-delete")
-                                    .click(theme, move |_, _, app| {
-                                        let _ = confirm_target.update(app, |this, cx| {
-                                            this.confirm_permission_delete();
-                                            cx.notify();
-                                        });
-                                    }),
+                                h_flex()
+                                    .gap_2()
+                                    .justify_end()
+                                    .child(
+                                        action_button(theme, tr(self.lang, "modelFormCancel"), false)
+                                            .id("cancel-permission-delete")
+                                            .click(theme, move |_, _, app| {
+                                                let _ = cancel_target.update(app, |this, cx| {
+                                                    this.cancel_permission_delete();
+                                                    cx.notify();
+                                                });
+                                            }),
+                                    )
+                                    .child(
+                                        action_button(theme, tr(self.lang, "guiConfirmDelete"), true)
+                                            .id("confirm-permission-delete")
+                                            .click(theme, move |_, _, app| {
+                                                let _ = confirm_target.update(app, |this, cx| {
+                                                    this.confirm_permission_delete();
+                                                    cx.notify();
+                                                });
+                                            }),
+                                    ),
                             ),
                     ),
             )
@@ -481,33 +522,52 @@ impl Shell {
 
     /// 新建 / 编辑黑名单规则的模态层（ADR-075）。
     ///
-    /// 与提供商表单同一个形状（ADR-068）：挂在窗口根上、整窗遮罩、`occlude` 让点击
-    /// 落不到下面那一页。表单里 32 枚工具 chip 会折好几行，所以卡片比提供商的 640
-    /// 宽一些，并且自己可滚——最小窗口 1009 下也要能滚到「保存」。
+    /// 与提供商表单同一个形状（ADR-068/091）：挂在窗口根上、整窗遮罩、遮罩点一下就收；
+    /// 遮罩是卡片的兄弟节点，卡片自己 `occlude`。表单里 32 枚工具 chip 会折好几行，
+    /// 所以卡片比提供商的 640 宽一些，并且自己可滚——最小窗口 1009 下也要能滚到「保存」。
     pub(crate) fn deny_modal(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
+        let dismiss_target = weak.clone();
         div()
             .id("deny-modal")
             .absolute()
             .inset_0()
             .occlude()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(theme.overlay)
             .child(
                 div()
-                    .id("deny-modal-card")
-                    .w(px(DENY_MODAL_WIDTH))
-                    .max_h_full()
-                    .overflow_y_scroll()
-                    .p_4()
-                    .rounded_lg()
-                    .border_1()
-                    .border_color(theme.border)
-                    .bg(theme.background)
-                    .child(self.deny_form(theme, weak, cx)),
+                    .id("deny-modal-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .bg(theme.overlay)
+                    .on_any_mouse_down(move |_, _, app| {
+                        let _ = dismiss_target.update(app, |this, cx| {
+                            this.cancel_deny_form();
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        div()
+                            .id("deny-modal-card")
+                            .occlude()
+                            .w(px(DENY_MODAL_WIDTH))
+                            .max_h_full()
+                            .overflow_y_scroll()
+                            .p_4()
+                            .rounded_lg()
+                            .border_1()
+                            .border_color(theme.border)
+                            .bg(theme.background)
+                            .child(self.deny_form(theme, weak, cx)),
+                    ),
             )
             .into_any_element()
     }
@@ -524,55 +584,76 @@ impl Shell {
             // `render` 只在 `Some` 时挂这一层；留一个空元素而不是 panic。
             return div().into_any_element();
         };
+        let dismiss_target = weak.clone();
         let cancel_target = weak.clone();
         let confirm_target = weak;
+        // 遮罩与卡片是兄弟节点（ADR-091）：遮罩可点、点掉即取消，卡片自己 `occlude`
+        // 让命中停在卡片这一层。
         div()
             .id("deny-delete-modal")
             .absolute()
             .inset_0()
             .occlude()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(theme.overlay)
             .child(
-                v_flex()
-                    .id("deny-delete-card")
-                    .w(px(DENY_CONFIRM_WIDTH))
-                    .gap_3()
-                    .p_4()
-                    .rounded_lg()
-                    .border_1()
-                    .border_color(theme.border)
-                    .bg(theme.background)
+                div()
+                    .id("deny-delete-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .bg(theme.overlay)
+                    .on_any_mouse_down(move |_, _, app| {
+                        let _ = dismiss_target.update(app, |this, cx| {
+                            this.cancel_deny_delete();
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
                     .child(
-                        div()
-                            .text_sm()
-                            .child(format!("{} ({label})", tr(self.lang, "guiDenyDeleteConfirm"))),
-                    )
-                    .child(
-                        h_flex()
-                            .gap_2()
-                            .justify_end()
+                        v_flex()
+                            .id("deny-delete-card")
+                            .occlude()
+                            .w(px(DENY_CONFIRM_WIDTH))
+                            .gap_3()
+                            .p_4()
+                            .rounded_lg()
+                            .border_1()
+                            .border_color(theme.border)
+                            .bg(theme.background)
                             .child(
-                                action_button(theme, tr(self.lang, "modelFormCancel"), false)
-                                    .id("cancel-deny-delete")
-                                    .click(theme, move |_, _, app| {
-                                        let _ = cancel_target.update(app, |this, cx| {
-                                            this.cancel_deny_delete();
-                                            cx.notify();
-                                        });
-                                    }),
+                                div()
+                                    .text_sm()
+                                    .child(format!("{} ({label})", tr(self.lang, "guiDenyDeleteConfirm"))),
                             )
                             .child(
-                                action_button(theme, tr(self.lang, "guiConfirmDelete"), true)
-                                    .id("confirm-deny-delete")
-                                    .click(theme, move |_, _, app| {
-                                        let _ = confirm_target.update(app, |this, cx| {
-                                            this.confirm_deny_delete();
-                                            cx.notify();
-                                        });
-                                    }),
+                                h_flex()
+                                    .gap_2()
+                                    .justify_end()
+                                    .child(
+                                        action_button(theme, tr(self.lang, "modelFormCancel"), false)
+                                            .id("cancel-deny-delete")
+                                            .click(theme, move |_, _, app| {
+                                                let _ = cancel_target.update(app, |this, cx| {
+                                                    this.cancel_deny_delete();
+                                                    cx.notify();
+                                                });
+                                            }),
+                                    )
+                                    .child(
+                                        action_button(theme, tr(self.lang, "guiConfirmDelete"), true)
+                                            .id("confirm-deny-delete")
+                                            .click(theme, move |_, _, app| {
+                                                let _ = confirm_target.update(app, |this, cx| {
+                                                    this.confirm_deny_delete();
+                                                    cx.notify();
+                                                });
+                                            }),
+                                    ),
                             ),
                     ),
             )

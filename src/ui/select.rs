@@ -27,13 +27,16 @@ pub(crate) struct SelectOption {
 /// 与 `dropdown_row` 的区别只有样式和展开方向：侧栏脚部占满一行、向上展开
 /// （它贴着窗口底边），页面里的这一枚按内容宽度、向**下**展开。菜单本身是同一段
 /// 代码（`fill_menu`），所以两处不会长成两种下拉。
+/// `id` 接 `impl Into<SharedString>`：黑名单表单的每个参数行各有一枚下拉，编号随行下标
+/// 拼在 id 里（`deny-field-0` …），与另外几处固定的一枚共用一个入口。
 pub(crate) fn dropdown_button(
-    id: &'static str,
+    id: impl Into<SharedString>,
     label: String,
     options: Vec<SelectOption>,
     anchor: Anchor,
 ) -> AnyElement {
     let options = Rc::new(options);
+    let id: SharedString = id.into();
     Button::new(id)
         .outline()
         .compact()
@@ -47,7 +50,15 @@ pub(crate) fn dropdown_button(
 /// 把选项装进菜单。菜单每次展开都会重跑 builder（关闭时清空、再打开时重建），
 /// 所以选项集要能被借用多次；调用点用 `Rc` 让每项的回调只克隆一个句柄。
 fn fill_menu(menu: PopupMenu, options: &Rc<Vec<SelectOption>>) -> PopupMenu {
-    let menu = menu.min_w(px(176.)).max_w(px(240.));
+    // 工具名下二十多项，不设上限就一路铺到窗口外把弹窗遮住（2026-12-15）。
+    // `PopupMenu` 的 `max_h` 只在 `scrollable` 为真时才生效（渲染处被
+    // `when(self.scrollable, ..)` 包着，滚动条也一并由它挂），两个要一起给；
+    // 320px 与 `composer` 技能下拉、`mcp_modal` 的滚动块同一个高度。
+    let menu = menu
+        .min_w(px(176.))
+        .max_w(px(240.))
+        .max_h(px(320.))
+        .scrollable(true);
     let mut menu = menu;
     for option in options.iter() {
         let pick = option.pick.clone();

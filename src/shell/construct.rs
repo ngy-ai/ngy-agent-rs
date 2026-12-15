@@ -136,8 +136,19 @@ impl Shell {
         let appearance_subscription = follow_appearance(theme_choice, window, cx);
         let narrow = is_narrow(f32::from(window.viewport_size().width));
         let bounds_subscription = follow_window_width(window, cx);
+        // TEMP screenshot hook: NGY_PAGE=tasks opens the console directly.
+        let initial_page = std::env::var("NGY_PAGE")
+            .ok()
+            .map(|value| match value.as_str() {
+                "tasks" => Some(Page::Tasks),
+                "workspaces" => Some(Page::Workspaces),
+                "schedules" => Some(Page::Schedules),
+                _ => None,
+            })
+            .flatten()
+            .unwrap_or(Page::Overview);
         Self {
-            page: Page::Overview,
+            page: initial_page,
             data,
             store: Some(store),
             error: None,
@@ -242,6 +253,7 @@ impl Shell {
             open_event: None,
             event_data: None,
             event_json: None,
+            event_raw_editor: None,
             event_tab: EventTab::default(),
             event_fullscreen: false,
             session_sort: SessionSort::default(),
@@ -256,6 +268,8 @@ impl Shell {
             composer_permission: None,
             composer_editing: None,
             composer_error: None,
+            task_runtime: TaskRuntimeState::default(),
+            composer_skills: Vec::new(),
             open_memory: None,
             memories_scroll: ScrollHandle::default(),
             memory_search,
@@ -310,7 +324,7 @@ impl Shell {
             schedule_workspace_choice: None,
             schedule_permission_choice: None,
             schedule_recurring: true,
-            confirm_delete: None,
+            schedule_delete_pending: None,
             config_max_steps_input,
             config_agents_md_bytes_input,
             config_retention_days_input,
@@ -451,6 +465,7 @@ impl Shell {
             open_event: None,
             event_data: None,
             event_json: None,
+            event_raw_editor: None,
             event_tab: EventTab::default(),
             event_fullscreen: false,
             session_sort: SessionSort::default(),
@@ -465,6 +480,8 @@ impl Shell {
             composer_permission: None,
             composer_editing: None,
             composer_error: None,
+            task_runtime: TaskRuntimeState::default(),
+            composer_skills: Vec::new(),
             open_memory: None,
             memories_scroll: ScrollHandle::default(),
             memory_search,
@@ -607,7 +624,7 @@ impl Shell {
             schedule_workspace_choice: None,
             schedule_permission_choice: None,
             schedule_recurring: true,
-            confirm_delete: None,
+            schedule_delete_pending: None,
             config_max_steps_input,
             config_agents_md_bytes_input,
             config_retention_days_input,

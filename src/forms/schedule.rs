@@ -113,13 +113,8 @@ impl Shell {
             None
         };
 
-        v_flex()
+        let mut form = v_flex()
             .gap_3()
-            .p_4()
-            .rounded_lg()
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.muted)
             .child(div().text_sm().child(title))
             .child(
                 v_flex()
@@ -177,6 +172,7 @@ impl Shell {
                     .gap_4()
                     .child(div().flex_1().child(schedule_choice_row(
                         theme,
+                        "schedule-model",
                         tr(self.lang, "guiModelOptional"),
                         ScheduleChoice::Model,
                         self.schedule_model_choice.as_deref(),
@@ -185,6 +181,7 @@ impl Shell {
                     )))
                     .child(div().flex_1().child(schedule_choice_row(
                         theme,
+                        "schedule-workspace",
                         tr(self.lang, "guiWorkspaceOptional"),
                         ScheduleChoice::Workspace,
                         self.schedule_workspace_choice.as_deref(),
@@ -197,6 +194,7 @@ impl Shell {
                     .gap_4()
                     .child(div().flex_1().child(schedule_choice_row(
                         theme,
+                        "schedule-permission",
                         tr(self.lang, "guiPermissionMode"),
                         ScheduleChoice::Permission,
                         self.schedule_permission_choice.as_deref(),
@@ -205,40 +203,49 @@ impl Shell {
                     )))
                     .child(div().flex_1().child(schedule_choice_row(
                         theme,
+                        "schedule-recurring",
                         tr(self.lang, "guiRepeat"),
                         ScheduleChoice::Recurring,
                         repeat_current,
                         &repeat_options,
                         weak.clone(),
                     ))),
-            )
-            .child(
-                h_flex()
-                    .gap_2()
-                    .child(
-                        action_button(theme, submit_label, false)
-                            .id("submit-schedule")
-                            .click(theme, move |_, _, app| {
-                                let _ = submit_target.update(app, |this, cx| {
-                                    this.submit_schedule(cx);
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .child(
-                        action_button(theme, tr(self.lang, "modelFormCancel"), false)
-                            .id("cancel-schedule")
-                            .click(theme, move |_, _, app| {
-                                let _ = cancel_target.update(app, |this, cx| {
-                                    this.schedule_form_open = false;
-                                    this.schedule_editing = None;
-                                    this.schedule_write_error = None;
-                                    cx.notify();
-                                });
-                            }),
-                    ),
-            )
-            .into_any_element()
+            );
+        if let Some(error) = &self.schedule_write_error {
+            form = form.child(div().text_xs().text_color(theme.red).child(error.clone()));
+        }
+        form.child(
+            h_flex()
+                .gap_2()
+                .child(
+                    action_button(theme, submit_label, false)
+                        .id("submit-schedule")
+                        .click(theme, move |_, _, app| {
+                            let _ = submit_target.update(app, |this, cx| {
+                                this.submit_schedule(cx);
+                                cx.notify();
+                            });
+                        }),
+                )
+                .child(
+                    action_button(theme, tr(self.lang, "modelFormCancel"), false)
+                        .id("cancel-schedule")
+                        .click(theme, move |_, _, app| {
+                            let _ = cancel_target.update(app, |this, cx| {
+                                this.cancel_schedule_form();
+                                cx.notify();
+                            });
+                        }),
+                ),
+        )
+        .into_any_element()
+    }
+
+    /// 取消 / 点遮罩：只收层，什么都不写。
+    pub(crate) fn cancel_schedule_form(&mut self) {
+        self.schedule_form_open = false;
+        self.schedule_editing = None;
+        self.schedule_write_error = None;
     }
 
     /// Load a stored schedule into the form.
@@ -269,7 +276,7 @@ impl Shell {
         self.schedule_form_open = true;
         self.schedule_editing = Some(schedule_id);
         self.schedule_write_error = None;
-        self.confirm_delete = None;
+        self.schedule_delete_pending = None;
         self.schedule_prompt_input.update(cx, |state, cx| {
             state.set_value(schedule.prompt.clone(), window, cx)
         });
@@ -304,7 +311,7 @@ impl Shell {
         self.schedule_form_open = true;
         self.schedule_editing = None;
         self.schedule_write_error = None;
-        self.confirm_delete = None;
+        self.schedule_delete_pending = None;
         self.schedule_prompt_input
             .update(cx, |state, cx| state.set_value("", window, cx));
         self.schedule_cron_input
@@ -414,7 +421,7 @@ impl Shell {
             Ok(Some(schedule)) => {
                 self.schedule_form_open = false;
                 self.schedule_editing = None;
-                self.confirm_delete = None;
+                self.schedule_delete_pending = None;
                 self.selected_schedule = Some(schedule.schedule_id);
                 if let Err(error) = self.reload_schedules() {
                     self.schedule_write_error = Some(error);
@@ -444,25 +451,33 @@ impl Shell {
         }
     }
 
-    /// Delete, on the second click.
-    ///
-    /// The runs go with the definition and nothing restores them, so the first
-    /// click only arms the button; clicking another row's delete re-arms that row
-    /// instead of deleting the first one by accident.
-    pub(crate) fn click_delete_schedule(&mut self, schedule_id: String) {
+    /// 点「删除」：不写库，只把这一行挂到确认层上。
+    pub(crate) fn open_schedule_delete(&mut self, schedule_id: String) {
         self.schedule_write_error = None;
-        if self.confirm_delete.as_deref() != Some(schedule_id.as_str()) {
-            self.confirm_delete = Some(schedule_id);
+        self.schedule_delete_pending = Some(schedule_id);
+    }
+
+    /// 取消 / 点遮罩：确认层收起，什么都不做。
+    pub(crate) fn cancel_schedule_delete(&mut self) {
+        self.schedule_delete_pending = None;
+    }
+
+    /// 确认：按 `schedule_delete_pending` 里那个 id 落库。
+    pub(crate) fn confirm_schedule_delete(&mut self) {
+        let Some(schedule_id) = self.schedule_delete_pending.take() else {
             return;
-        }
+        };
+        self.schedule_write_error = None;
         let result = self
             .store
             .as_ref()
             .map(|store| store.delete_schedule(&schedule_id));
-        self.confirm_delete = None;
         match result {
             None => {}
-            Some(Err(error)) => self.schedule_write_error = Some(trf(self.lang, "guiDeleteFailed", &[&error.to_string()])),
+            Some(Err(error)) => {
+                self.schedule_write_error =
+                    Some(trf(self.lang, "guiDeleteFailed", &[&error.to_string()]))
+            }
             Some(Ok(false)) => {
                 self.schedule_write_error = Some("Scheduled task not found.".to_string())
             }

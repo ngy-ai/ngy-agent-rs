@@ -80,9 +80,18 @@ impl Shell {
                 ConfigSection::Translation => store
                     .set_translation_model(translation.as_deref().unwrap_or(""))
                     .map(|_| ()),
-                ConfigSection::AgentsMd => dao_rs::parse_int_input(&bytes_text)
-                    .and_then(|bytes| store.set_agents_md(enabled, bytes))
-                    .map(|_| ()),
+                ConfigSection::AgentsMd => {
+                    // 「不读取」时上限框已隐藏，操作员改不了它，保存就用库里当前值，
+                    // 不能让一个看不见的输入框挡住下拉的保存（ADR-097）。
+                    let bytes = if enabled {
+                        dao_rs::parse_int_input(&bytes_text)
+                    } else {
+                        Ok(self.data.config.agents_md.max_bytes)
+                    };
+                    bytes
+                        .and_then(|bytes| store.set_agents_md(enabled, bytes))
+                        .map(|_| ())
+                }
                 // `None` is not a mode the request schema accepts, and the chip row
                 // always has one selected — so reaching `None` is a window bug, not an
                 // operator mistake, and saying so is more useful than sending "ask".
@@ -175,17 +184,19 @@ impl Shell {
                 } else {
                     Some("off")
                 };
-                row = row
-                    .child(config_dropdown(
-                        theme,
-                        "config-agents-md",
-                        tr(self.lang, "guiReadAgentsMd"),
-                        ConfigChoice::AgentsMdToggle,
-                        current,
-                        &options,
-                        weak.clone(),
-                    ))
-                    .child(
+                row = row.child(config_dropdown(
+                    theme,
+                    "config-agents-md",
+                    tr(self.lang, "guiReadAgentsMd"),
+                    ConfigChoice::AgentsMdToggle,
+                    current,
+                    &options,
+                    weak.clone(),
+                ));
+                // 「不读取」时字节上限没有意义：输入框藏起来，只留一行「是否读取」；
+                // 选回「读取」再出现，已填的数仍在 InputState 里（ADR-097）。
+                if self.config_agents_md_enabled {
+                    row = row.child(
                         v_flex()
                             .gap_1()
                             .child(caption(tr(self.lang, "guiAgentsMdBytesPlaceholder")))
@@ -193,6 +204,7 @@ impl Shell {
                                 Input::new(&self.config_agents_md_bytes_input).cleanable(true),
                             )),
                     );
+                }
             }
             ConfigSection::Permission => {
                 let options: Vec<(Option<String>, String)> = vec![

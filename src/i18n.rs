@@ -257,7 +257,7 @@ mod tests {
             "guiSummaryConfig",
             "guiSummaryPermissions",
             "guiSummaryDenylist",
-            "guiNoExecutor",
+            "guiComposerEditUnavailable",
         ];
         for key in GUI_KEYS {
             for lang in LOCALES {

@@ -424,6 +424,8 @@
   "composerEditNotice": "L'envoi remplace cette tâche et supprime les tâches suivantes (elles ne servent pas de contexte).",
   "composerBlockRemove": "Retirer la référence",
   "composerContextUsed": "contexte utilisé",
+  "composerSkillLine": "Utiliser le skill {}",
+  "composerSkillLineDesc": "Utiliser le skill {} : {}",
   "composerContextInput": "entrée",
   "composerContextOutput": "sortie",
   "composerContextLimit": "limite",
@@ -1199,7 +1201,7 @@
   "guiPermissionTargetPlaceholder": "Cible exacte : un chemin, une ligne de commande ou un extrait (obligatoire, espaces conservés)",
   "guiPermissionTargetRequired": "La cible ne peut pas être vide.",
   "guiPermissionHint": "Une autorisation retient un outil et une cible exacte ; la cible est écrite telle quelle, espaces compris.",
-  "guiNoExecutor": "Cette fenêtre n'a pas d'exécuteur de tâches, l'envoi ne lance donc rien. La fenêtre de tâche sert à brouillonner et à modifier le prompt, le modèle et l'agent d'une étape.",
+  "guiComposerEditUnavailable": "Modifier ou relancer un tour le remplacerait : il faudrait tronquer la session et annuler ses modifications de fichiers. Cette fenêtre ne peut pas lire les points de contrôle ; annulez la modification et envoyez-la comme nouvelle tâche.",
   "guiTaskFrozen": "Cette tâche est toujours en cours ; attendez la fin avant de refaire cette action.",
   "guiTaskForkDone": "Nouvelle session branchée avec {} tours copiés",
   "guiTaskRevertUnavailable": "Cette fenêtre n'a pas accès aux points de contrôle ; impossible d'annuler les modifications ici."

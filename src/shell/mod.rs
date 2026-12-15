@@ -271,6 +271,9 @@ pub(crate) struct Shell {
     pub(crate) open_event: Option<String>,
     pub(crate) event_data: Option<String>,
     pub(crate) event_json: Option<serde_json::Value>,
+    /// 原始文本页签的只读 JSON 编辑器。`EditorState::new` 要窗口，所以点页签时建、
+    /// 存在这里跨帧复用（折叠/滚动/选中不随重绘丢掉）；收起或换事件时清空。
+    pub(crate) event_raw_editor: Option<Entity<EditorState>>,
     /// The detail tab in force (`EventDetail.jsx`'s three views): 深度思考 only
     /// exists when the turn carries one, 友好展示 and 原始文本 always do.
     pub(crate) event_tab: EventTab,
@@ -301,14 +304,22 @@ pub(crate) struct Shell {
     /// The composer under the task list: the query being typed, the model, agent
     /// and confirmation mode it would run with, and the turn an edit filled it
     /// from (`Some(task_id)` puts it in "编辑任务" mode). `composer_error` is the
-    /// only outcome the send button can produce — this window has no executor
-    /// (ADR-041), so it explains instead of firing.
+    /// send button's outcome: a launch refusal, a task failure, or why an edited
+    /// turn cannot be replaced here (ADR-100 supersedes ADR-041 for sending: the
+    /// window now runs the turn through `agent-rs`).
     pub(crate) composer_query: Entity<TextareaState>,
     pub(crate) composer_model: Option<String>,
     pub(crate) composer_agent: Option<String>,
     pub(crate) composer_permission: Option<String>,
     pub(crate) composer_editing: Option<String>,
     pub(crate) composer_error: Option<String>,
+    /// 任务窗口的后台执行与运行中定时刷新（ADR-100）：见 `pages/tasks/runtime.rs`。
+    pub(crate) task_runtime: TaskRuntimeState,
+    /// The skills picked from the composer's 技能 button (the source's
+    /// `pickedSkills`): only a count for the badge and a dedupe set — the pick
+    /// itself appends a 「使用技能 …」 line to the query, which is what the model
+    /// actually sees.
+    pub(crate) composer_skills: Vec<String>,
     /// The memory page's open note. The list shows the one-line index; the body is
     /// the note, so expanding is how the page shows what the source's edit dialog
     /// showed.
@@ -444,9 +455,8 @@ pub(crate) struct Shell {
     pub(crate) schedule_permission_choice: Option<String>,
     /// Whether it fires more than once.
     pub(crate) schedule_recurring: bool,
-    /// The schedule whose delete button was clicked once. Deleting is not undoable
-    /// and the runs go with it, so the second click is the confirmation.
-    pub(crate) confirm_delete: Option<String>,
+    /// 待确认删除的定时任务 id；`None` 就是「没有确认层」。
+    pub(crate) schedule_delete_pending: Option<String>,
     /// The config page's three numeric fields. They live on the shell for the reason
     /// every other form does: the page is rebuilt on each notify, so a local would be
     /// erased on the first keystroke. Their initial text is what the loaders answered,
@@ -489,19 +499,29 @@ pub(crate) struct Shell {
 }
 
 impl Render for Shell {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // 颜色先取出来（`Hsla` 是 Copy）：下面 `sidebar` / `body` 要 `cx` 的可变借用，
         // 与 `cx.theme()` 借出的那一个不能同时活着。
         let background = cx.theme().background;
         let foreground = cx.theme().foreground;
+        // 这一层不是窗口根：真正的窗口根是 gpui-kit `Root`（gpui-base）包在外面的
+        // `div().size_full()`，`stretch_auto_size_to_fill` 只够得到那个根，够不到
+        // 这里。这一层留空（auto）会退化成「按内容」高度，下面 `h_flex().size_full()`
+        // 的 `height: 100%` 就没有确定的父尺寸可解析，整棵树的 `flex_1` / `h_full`
+        // 链条全部失效（任务台的 composer 就是这么被推出窗外的）。所以直接注入视口
+        // 像素尺寸，给这层一个确定的高度；窗口尺寸一变 `render` 会重跑（见
+        // `follow_window_width`），像素尺寸跟着视口一起更新。
+        let viewport = window.viewport_size();
         let mut frame = div()
             .relative()
-            .size_full()
+            .w(viewport.width)
+            .h(viewport.height)
             .bg(background)
             .text_color(foreground)
             .child(
                 h_flex()
                     .size_full()
+                    .items_stretch()
                     .child(self.sidebar(cx))
                     .child(self.body(cx)),
             );
@@ -515,14 +535,15 @@ impl Render for Shell {
             frame = frame.child(self.provider_delete_modal(cx));
         }
         // 黑名单的同一对层（ADR-075）：表单开着就不该有删除确认，所以两者互斥，
-        // 顺序只是与上面保持一致。
+        // 顺序只是与上面保持一致。遮罩可以点，卡片自己 `occlude`（ADR-091 同一形状）。
         if self.deny_form_open {
             frame = frame.child(self.deny_modal(cx));
         }
         if self.deny_delete_pending.is_some() {
             frame = frame.child(self.deny_delete_modal(cx));
         }
-        // 白名单的同一对层（ADR-077）。顺序与上面一致：表单在下、确认在上，两者互斥。
+        // 白名单的同一对层（ADR-077）。顺序与上面一致：表单在下、确认在上，两者互斥；
+        // 遮罩可以点，卡片自己 `occlude`（ADR-091 同一形状）。
         if self.permission_form_open {
             frame = frame.child(self.permission_modal(cx));
         }
@@ -575,6 +596,14 @@ impl Render for Shell {
         if self.event_fullscreen {
             frame = frame.child(self.event_fullscreen_modal(cx));
         }
+        // 定时任务页的两层：表单与删除确认，遮罩都可以点，卡片自己 `occlude`；
+        // 表单在下、确认在上，两者互斥。
+        if self.schedule_form_open {
+            frame = frame.child(self.schedule_modal(cx));
+        }
+        if self.schedule_delete_pending.is_some() {
+            frame = frame.child(self.schedule_delete_modal(cx));
+        }
         frame
     }
 }
@@ -610,6 +639,7 @@ impl Shell {
         // payload under a different task would read as if it belonged to it.
         self.open_event = None;
         self.event_data = None;
+        self.event_raw_editor = None;
     }
 
     /// Toggle one event's detail. Opening reads its payload through the store;
@@ -621,6 +651,7 @@ impl Shell {
             self.open_event = None;
             self.event_data = None;
             self.event_json = None;
+            self.event_raw_editor = None;
             return;
         }
         self.event_data = match &self.store {
@@ -638,6 +669,7 @@ impl Shell {
             .event_data
             .as_deref()
             .and_then(|data| serde_json::from_str(data).ok());
+        self.event_raw_editor = None;
         self.event_tab = if self.has_reasoning(&event_id) {
             EventTab::Reasoning
         } else {
@@ -688,12 +720,6 @@ impl Shell {
         self.composer_editing = None;
         self.composer_error = None;
         self.composer_query.update(cx, |state, cx| state.set_value("", window, cx));
-    }
-
-    /// The send button cannot run: there is no executor, so it says so instead of
-    /// inventing a task row that never fires (ADR-041's rule for tasks).
-    pub(crate) fn send_composer(&mut self) {
-        self.composer_error = Some(tr(self.lang, "guiNoExecutor").to_string());
     }
 
     /// Selecting a schedule reads its history. `None` closes it: the source keeps

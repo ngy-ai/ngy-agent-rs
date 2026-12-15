@@ -277,12 +277,14 @@ pub(crate) fn follow_appearance(
 pub(crate) fn follow_window_width(window: &mut Window, cx: &mut Context<Shell>) -> Subscription {
     cx.observe_window_bounds(window, move |this, window, cx| {
         let narrow = is_narrow(f32::from(window.viewport_size().width));
-        if narrow == this.narrow {
-            return;
+        if narrow != this.narrow {
+            this.narrow = narrow;
+            // 换了结构就把临时拉开的那一下收回去：宽窗里它是常驻的，窄窗里它是例外。
+            this.sidebar_open = false;
         }
-        this.narrow = narrow;
-        // 换了结构就把临时拉开的那一下收回去：宽窗里它是常驻的，窄窗里它是例外。
-        this.sidebar_open = false;
+        // 根 frame 的像素尺寸在 `render` 里按 `window.viewport_size()` 注入，任何一次
+        // 尺寸变化（宽或高）都必须重跑 `render` 才能拿到新视口，否则窗口已经变了，
+        // 根 frame 还停在旧像素尺寸上。所以这里无条件 notify，而不是只在断点变化时。
         cx.notify();
     })
 }

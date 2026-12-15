@@ -1,0 +1,274 @@
+{
+ "ids": {
+  "provider_a": "19bcf645-72fa-4ef3-b73a-20034ed5b962",
+  "provider_b": "4de9d4e2-d776-43e7-8c39-333414ef2df6",
+  "model_a": "93764548-fe8b-429f-bf39-6c93db7f1345",
+  "model_b": "d1093b32-b2d0-4447-ae0d-9d3c14f68ece",
+  "model_orphan": "c444ca7c-0348-4e63-b58c-da6eeb2af639",
+  "model_blank": "f6889285-0cd5-4ee5-b7b8-1bd95de11b3c",
+  "session_ws": "0bbef1e5-595c-492b-b651-e6d190c7be7b",
+  "session_plain": "d391cb8d-e72c-42e7-8056-359ece6f6475"
+ },
+ "dump_sql": "BEGIN TRANSACTION;\nCREATE TABLE agents (\n                    agent_id TEXT PRIMARY KEY,\n                    name TEXT NOT NULL,\n                    icon TEXT NOT NULL DEFAULT '',\n                    description TEXT NOT NULL DEFAULT '',\n                    system_prompt TEXT NOT NULL DEFAULT '',\n                    tool_names TEXT,\n                    skill_names TEXT NOT NULL DEFAULT '[]',\n                    mcp_servers TEXT NOT NULL DEFAULT '[]',\n                    is_builtin INTEGER NOT NULL DEFAULT 0,\n                    created_at TEXT NOT NULL,\n                    updated_at TEXT NOT NULL\n                );\nINSERT INTO \"agents\" VALUES('build','Build','wrench','Implement solutions end-to-end using all available tools.','You are a Build agent operating in a ReAct loop. Your job is to implement the user''s request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.',NULL,'[\"step_by_step\", \"self_reflect\"]','[]',1,'2026-12-15T03:44:14.598321+00:00','2026-12-15T03:44:14.598321+00:00');\nINSERT INTO \"agents\" VALUES('ask','Ask','message','Answer questions clearly using read-only tools when helpful.','You are an Ask agent. Answer the user''s question clearly and accurately. You may use read-only tools (such as the code interpreter) to verify facts, but do not perform side-effecting actions. If the question is ambiguous, state your assumptions before answering.','[\"code_interpreter\", \"glob\", \"grep\", \"read_file\", \"web_fetch\", \"web_browser\", \"web_search\", \"memory_search\", \"ask_user_question\"]','[\"cite_sources\"]','[]',1,'2026-12-15T03:44:14.598321+00:00','2026-12-15T03:44:14.598321+00:00');\nINSERT INTO \"agents\" VALUES('plan','Plan','clipboard','Produce a concrete plan without performing actions.','You are a Plan agent. Do NOT execute the task. Instead, produce a concrete, ordered plan that another agent could follow: goals, milestones, required tools or information, risks, and acceptance criteria. Reason carefully and avoid calling tools that change state.','[]','[\"step_by_step\"]','[]',1,'2026-12-15T03:44:14.598321+00:00','2026-12-15T03:44:14.598321+00:00');\nCREATE TABLE board_tasks (\n                    board_id TEXT NOT NULL,\n                    task_id TEXT NOT NULL,\n                    subject TEXT NOT NULL,\n                    description TEXT NOT NULL DEFAULT '',\n                    status TEXT NOT NULL,\n                    owner TEXT,\n                    blocked_by TEXT NOT NULL DEFAULT '[]',\n                    created_at TEXT NOT NULL,\n                    updated_at TEXT NOT NULL,\n                    PRIMARY KEY (board_id, task_id)\n                );\nCREATE TABLE event_translations (\n                    event_id TEXT NOT NULL REFERENCES events(event_id) ON DELETE CASCADE,\n                    locale TEXT NOT NULL,\n                    text TEXT NOT NULL,\n                    model_id TEXT NOT NULL DEFAULT '',\n                    created_at TEXT NOT NULL,\n                    PRIMARY KEY (event_id, locale)\n                );\nCREATE TABLE events (\n                    id INTEGER PRIMARY KEY AUTOINCREMENT,\n                    event_id TEXT UNIQUE NOT NULL,\n                    task_id TEXT NOT NULL REFERENCES tasks(task_id) ON DELETE CASCADE,\n                    timestamp TEXT NOT NULL,\n                    category TEXT NOT NULL,\n                    title TEXT NOT NULL,\n                    source TEXT NOT NULL,\n                    data TEXT NOT NULL,\n                    collapsed INTEGER NOT NULL DEFAULT 1\n                );\nCREATE TABLE memories (\n                    memory_id TEXT PRIMARY KEY,\n                    name TEXT NOT NULL UNIQUE,\n                    type TEXT NOT NULL,\n                    description TEXT NOT NULL,\n                    body TEXT NOT NULL,\n                    source_task_id TEXT NOT NULL DEFAULT '',\n                    created_at TEXT NOT NULL,\n                    updated_at TEXT NOT NULL\n                );\nCREATE TABLE models (\n    model_id TEXT PRIMARY KEY,\n    name TEXT NOT NULL,\n    provider_id TEXT NOT NULL,\n    supports_tool_calls INTEGER NOT NULL DEFAULT 1,\n    supports_image_input INTEGER NOT NULL DEFAULT 0,\n    thinking_mode INTEGER NOT NULL DEFAULT 0,\n    max_input_tokens INTEGER NOT NULL DEFAULT 0,\n    max_output_tokens INTEGER NOT NULL DEFAULT 0,\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL\n);\nINSERT INTO \"models\" VALUES('93764548-fe8b-429f-bf39-6c93db7f1345','Model A','19bcf645-72fa-4ef3-b73a-20034ed5b962',1,1,1,16000,2048,'2026-12-15T03:44:14.645692+00:00','2026-12-15T03:44:14.645692+00:00');\nINSERT INTO \"models\" VALUES('d1093b32-b2d0-4447-ae0d-9d3c14f68ece','Model B','4de9d4e2-d776-43e7-8c39-333414ef2df6',1,0,0,0,0,'2026-12-15T03:44:14.661845+00:00','2026-12-15T03:44:14.661845+00:00');\nINSERT INTO \"models\" VALUES('c444ca7c-0348-4e63-b58c-da6eeb2af639','Orphan','gone-provider',1,0,0,0,0,'2026-12-15T03:44:14.676844+00:00','2026-12-15T03:44:14.676844+00:00');\nINSERT INTO \"models\" VALUES('f6889285-0cd5-4ee5-b7b8-1bd95de11b3c','Blank','   ',1,0,0,0,0,'2026-12-15T03:44:14.691917+00:00','2026-12-15T03:44:14.691917+00:00');\nCREATE TABLE providers (\n    provider_id TEXT PRIMARY KEY,\n    name TEXT NOT NULL,\n    protocol TEXT NOT NULL,\n    base_url TEXT NOT NULL DEFAULT '',\n    api_key TEXT NOT NULL DEFAULT '',\n    rpm_limit INTEGER NOT NULL DEFAULT 0,\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL\n);\nINSERT INTO \"providers\" VALUES('19bcf645-72fa-4ef3-b73a-20034ed5b962','local','openai','http://127.0.0.1:9/v1','sk-test',0,'2026-12-15T03:44:14.613321+00:00','2026-12-15T03:44:14.613321+00:00');\nINSERT INTO \"providers\" VALUES('4de9d4e2-d776-43e7-8c39-333414ef2df6','cloud','anthropic','https://example.test','sk-b',0,'2026-12-15T03:44:14.633321+00:00','2026-12-15T03:44:14.633321+00:00');\nCREATE TABLE schedule_runs (\n                    run_id TEXT PRIMARY KEY,\n                    schedule_id TEXT NOT NULL,\n                    trigger TEXT NOT NULL,\n                    session_id TEXT NOT NULL DEFAULT '',\n                    task_id TEXT NOT NULL DEFAULT '',\n                    status TEXT NOT NULL,\n                    error TEXT NOT NULL DEFAULT '',\n                    created_at TEXT NOT NULL\n                );\nCREATE TABLE schedules (\n                    schedule_id TEXT PRIMARY KEY,\n                    name TEXT NOT NULL DEFAULT '',\n                    cron TEXT NOT NULL,\n                    prompt TEXT NOT NULL,\n                    agent_id TEXT NOT NULL DEFAULT 'build',\n                    model_id TEXT,\n                    workspace_id TEXT,\n                    -- Empty follows the global confirmation mode. A value pins this\n                    -- schedule's runs: nobody is present to answer a prompt.\n                    permission_mode TEXT NOT NULL DEFAULT '',\n                    enabled INTEGER NOT NULL DEFAULT 1,\n                    recurring INTEGER NOT NULL DEFAULT 1,\n                    last_fired TEXT,\n                    last_run_at TEXT,\n                    created_at TEXT NOT NULL,\n                    updated_at TEXT NOT NULL\n                );\nCREATE TABLE session_todos (\n                    session_id TEXT PRIMARY KEY,\n                    items TEXT NOT NULL,\n                    task_id TEXT NOT NULL DEFAULT '',\n                    updated_at TEXT NOT NULL\n                );\nINSERT INTO \"session_todos\" VALUES('0bbef1e5-595c-492b-b651-e6d190c7be7b','[{\"content\": \"seed step\", \"status\": \"pending\"}]','seed-task','2026-12-15T03:44:14.755385+00:00');\nCREATE TABLE sessions (\n                    session_id TEXT PRIMARY KEY,\n                    name TEXT NOT NULL,\n                    created_at TEXT NOT NULL,\n                    updated_at TEXT NOT NULL\n                , workspace_id TEXT);\nINSERT INTO \"sessions\" VALUES('8bf3a064-17bf-47f1-b0b9-72535f737c60','Default Session','2026-12-15T03:44:14.584234+00:00','2026-12-15T03:44:14.584234+00:00',NULL);\nINSERT INTO \"sessions\" VALUES('0bbef1e5-595c-492b-b651-e6d190c7be7b','With WS','2026-12-15T03:44:14.722117+00:00','2026-12-15T03:44:14.774227+00:00','3824852e-36a0-4b7b-af4d-8a2484990044');\nINSERT INTO \"sessions\" VALUES('d391cb8d-e72c-42e7-8056-359ece6f6475','Plain','2026-12-15T03:44:14.738352+00:00','2026-12-15T03:44:14.738352+00:00',NULL);\nCREATE TABLE settings (\n                    key TEXT PRIMARY KEY,\n                    value TEXT NOT NULL,\n                    updated_at TEXT NOT NULL\n                );\nINSERT INTO \"settings\" VALUES('agent_max_steps','12','2026-12-15T03:44:14.820917+00:00');\nINSERT INTO \"settings\" VALUES('agents_md_config','{\"enabled\": false, \"max_bytes\": 4096}','2026-12-15T03:44:14.842929+00:00');\nINSERT INTO \"settings\" VALUES('permission_mode','deny_all','2026-12-15T03:44:14.862347+00:00');\nCREATE TABLE tasks (\n                    task_id TEXT PRIMARY KEY,\n                    query TEXT NOT NULL,\n                    name TEXT NOT NULL DEFAULT '',\n                    provider TEXT NOT NULL,\n                    status TEXT NOT NULL,\n                    created_at TEXT NOT NULL,\n                    updated_at TEXT NOT NULL,\n                    session_id TEXT,\n                    model_id TEXT,\n                    agent_id TEXT NOT NULL DEFAULT 'build',\n                    resume_count INTEGER NOT NULL DEFAULT 0\n                , result TEXT);\nINSERT INTO \"tasks\" VALUES('a7fd7333-5284-4302-9ae9-d513d54d45a2','old question','','openai-compatible','success','2026-12-15T03:44:14.774227+00:00','2026-12-15T03:44:14.797801+00:00','0bbef1e5-595c-492b-b651-e6d190c7be7b','93764548-fe8b-429f-bf39-6c93db7f1345','build',0,'old answer');\nCREATE TABLE workspaces (\n                    workspace_id TEXT PRIMARY KEY,\n                    name TEXT NOT NULL,\n                    root_path TEXT NOT NULL,\n                    created_at TEXT NOT NULL,\n                    updated_at TEXT NOT NULL\n                );\nINSERT INTO \"workspaces\" VALUES('3824852e-36a0-4b7b-af4d-8a2484990044','WS','E:/ws/demo','2026-12-15T03:44:14.708031+00:00','2026-12-15T03:44:14.708031+00:00');\nCREATE INDEX idx_events_task_id_id ON events(task_id, id);\nCREATE INDEX idx_tasks_created_at ON tasks(created_at);\nCREATE INDEX idx_tasks_session_id ON tasks(session_id);\nCREATE INDEX idx_sessions_workspace_id ON sessions(workspace_id);\nCREATE INDEX idx_schedule_runs_schedule ON schedule_runs(schedule_id, created_at);\nCREATE INDEX idx_schedule_runs_task ON schedule_runs(task_id);\nDELETE FROM \"sqlite_sequence\";\nCOMMIT;",
+ "cases": [
+  {
+   "name": "too_long_query",
+   "input": {
+    "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "session_id": "0bbef1e5-595c-492b-b651-e6d190c7be7b",
+    "model_id": "93764548-fe8b-429f-bf39-6c93db7f1345",
+    "agent_id": "build"
+   },
+   "expect": {
+    "ok": false,
+    "status_code": 400,
+    "detail": "Query is too long: 8001 characters, the limit is 8000.",
+    "task_count": 0
+   }
+  },
+  {
+   "name": "blank_agent",
+   "input": {
+    "query": "do something",
+    "session_id": "0bbef1e5-595c-492b-b651-e6d190c7be7b",
+    "model_id": "93764548-fe8b-429f-bf39-6c93db7f1345",
+    "agent_id": "   "
+   },
+   "expect": {
+    "ok": false,
+    "status_code": 400,
+    "detail": "Agent id is required.",
+    "task_count": 0
+   }
+  },
+  {
+   "name": "unknown_agent",
+   "input": {
+    "query": "do something",
+    "session_id": "0bbef1e5-595c-492b-b651-e6d190c7be7b",
+    "model_id": "93764548-fe8b-429f-bf39-6c93db7f1345",
+    "agent_id": "no-such-agent"
+   },
+   "expect": {
+    "ok": false,
+    "status_code": 404,
+    "detail": "Agent not found.",
+    "task_count": 0
+   }
+  },
+  {
+   "name": "blank_model",
+   "input": {
+    "query": "do something",
+    "session_id": "0bbef1e5-595c-492b-b651-e6d190c7be7b",
+    "model_id": "   ",
+    "agent_id": "build"
+   },
+   "expect": {
+    "ok": false,
+    "status_code": 400,
+    "detail": "Model id is required.",
+    "task_count": 0
+   }
+  },
+  {
+   "name": "unknown_model",
+   "input": {
+    "query": "do something",
+    "session_id": "0bbef1e5-595c-492b-b651-e6d190c7be7b",
+    "model_id": "no-such-model",
+    "agent_id": "build"
+   },
+   "expect": {
+    "ok": false,
+    "status_code": 404,
+    "detail": "Model not found.",
+    "task_count": 0
+   }
+  },
+  {
+   "name": "model_no_provider",
+   "input": {
+    "query": "do something",
+    "session_id": "0bbef1e5-595c-492b-b651-e6d190c7be7b",
+    "model_id": "c444ca7c-0348-4e63-b58c-da6eeb2af639",
+    "agent_id": "build"
+   },
+   "expect": {
+    "ok": false,
+    "status_code": 404,
+    "detail": "Provider gone-provider not found.",
+    "task_count": 0
+   }
+  },
+  {
+   "name": "blank_session",
+   "input": {
+    "query": "do something",
+    "session_id": "",
+    "model_id": "93764548-fe8b-429f-bf39-6c93db7f1345",
+    "agent_id": "build"
+   },
+   "expect": {
+    "ok": false,
+    "status_code": 400,
+    "detail": "Session id is required.",
+    "task_count": 0
+   }
+  },
+  {
+   "name": "unknown_session",
+   "input": {
+    "query": "do something",
+    "session_id": "gone",
+    "model_id": "93764548-fe8b-429f-bf39-6c93db7f1345",
+    "agent_id": "build"
+   },
+   "expect": {
+    "ok": false,
+    "status_code": 404,
+    "detail": "Session not found.",
+    "task_count": 0
+   }
+  },
+  {
+   "name": "ok_defaults",
+   "input": {
+    "query": "first real question",
+    "session_id": "0bbef1e5-595c-492b-b651-e6d190c7be7b",
+    "model_id": "93764548-fe8b-429f-bf39-6c93db7f1345",
+    "agent_id": "build",
+    "permission_mode": null
+   },
+   "expect": {
+    "ok": true,
+    "status": "running",
+    "agent_id": "build",
+    "task_count": 1,
+    "prepared": {
+     "query": "first real question",
+     "model_id": "93764548-fe8b-429f-bf39-6c93db7f1345",
+     "session_id": "0bbef1e5-595c-492b-b651-e6d190c7be7b",
+     "max_steps": 12,
+     "agent_id": "build",
+     "permission_mode": "None",
+     "provider_protocol": "openai",
+     "config": {
+      "provider_protocol": "openai",
+      "model": "Model A",
+      "api_key": "sk-test",
+      "base_url": "http://127.0.0.1:9/v1",
+      "max_input_tokens": 16000,
+      "supports_image_input": true
+     },
+     "base_dir": "E:/ws/demo",
+     "history_messages": 2
+    }
+   }
+  },
+  {
+   "name": "ok_override_auto",
+   "input": {
+    "query": "do something",
+    "session_id": "0bbef1e5-595c-492b-b651-e6d190c7be7b",
+    "model_id": "93764548-fe8b-429f-bf39-6c93db7f1345",
+    "agent_id": "build",
+    "permission_mode": "auto_approve"
+   },
+   "expect": {
+    "ok": true,
+    "status": "running",
+    "agent_id": "build",
+    "task_count": 1,
+    "prepared": {
+     "query": "do something",
+     "model_id": "93764548-fe8b-429f-bf39-6c93db7f1345",
+     "session_id": "0bbef1e5-595c-492b-b651-e6d190c7be7b",
+     "max_steps": 12,
+     "agent_id": "build",
+     "permission_mode": "auto_approve",
+     "provider_protocol": "openai",
+     "config": {
+      "provider_protocol": "openai",
+      "model": "Model A",
+      "api_key": "sk-test",
+      "base_url": "http://127.0.0.1:9/v1",
+      "max_input_tokens": 16000,
+      "supports_image_input": true
+     },
+     "base_dir": "E:/ws/demo",
+     "history_messages": 2
+    }
+   }
+  },
+  {
+   "name": "ok_override_ask",
+   "input": {
+    "query": "do something",
+    "session_id": "0bbef1e5-595c-492b-b651-e6d190c7be7b",
+    "model_id": "93764548-fe8b-429f-bf39-6c93db7f1345",
+    "agent_id": "build",
+    "permission_mode": "ask"
+   },
+   "expect": {
+    "ok": true,
+    "status": "running",
+    "agent_id": "build",
+    "task_count": 1,
+    "prepared": {
+     "query": "do something",
+     "model_id": "93764548-fe8b-429f-bf39-6c93db7f1345",
+     "session_id": "0bbef1e5-595c-492b-b651-e6d190c7be7b",
+     "max_steps": 12,
+     "agent_id": "build",
+     "permission_mode": "ask",
+     "provider_protocol": "openai",
+     "config": {
+      "provider_protocol": "openai",
+      "model": "Model A",
+      "api_key": "sk-test",
+      "base_url": "http://127.0.0.1:9/v1",
+      "max_input_tokens": 16000,
+      "supports_image_input": true
+     },
+     "base_dir": "E:/ws/demo",
+     "history_messages": 2
+    }
+   }
+  },
+  {
+   "name": "ok_plain_session",
+   "input": {
+    "query": "do something",
+    "session_id": "d391cb8d-e72c-42e7-8056-359ece6f6475",
+    "model_id": "d1093b32-b2d0-4447-ae0d-9d3c14f68ece",
+    "agent_id": "build"
+   },
+   "expect": {
+    "ok": true,
+    "status": "running",
+    "agent_id": "build",
+    "task_count": 1,
+    "prepared": {
+     "query": "do something",
+     "model_id": "d1093b32-b2d0-4447-ae0d-9d3c14f68ece",
+     "session_id": "d391cb8d-e72c-42e7-8056-359ece6f6475",
+     "max_steps": 12,
+     "agent_id": "build",
+     "permission_mode": "None",
+     "provider_protocol": "anthropic",
+     "config": {
+      "provider_protocol": "anthropic",
+      "model": "Model B",
+      "api_key": "sk-b",
+      "base_url": "https://example.test",
+      "max_input_tokens": 0,
+      "supports_image_input": false
+     },
+     "base_dir": null,
+     "history_messages": 0
+    }
+   }
+  }
+ ]
+}

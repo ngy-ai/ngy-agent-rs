@@ -424,6 +424,8 @@
   "composerEditNotice": "傳送後會取代原任務，並刪除它之後的任務（不再作為上下文）。",
   "composerBlockRemove": "移除引用",
   "composerContextUsed": "上下文已使用",
+  "composerSkillLine": "使用技能 {}",
+  "composerSkillLineDesc": "使用技能 {}：{}",
   "composerContextInput": "輸入",
   "composerContextOutput": "輸出",
   "composerContextLimit": "上限",
@@ -1199,7 +1201,7 @@
   "guiPermissionTargetPlaceholder": "目標原文：路徑、命令列或一段程式碼（必填，不裁剪空白）",
   "guiPermissionTargetRequired": "目標不能為空。",
   "guiPermissionHint": "一筆核准只記住一個工具加一個精確目標；目標按原文寫入，首尾空白也算。",
-  "guiNoExecutor": "本視窗沒有任務執行器，傳送不會真正執行。任務視窗用於起草，以及編輯某一輪的提示詞、模型和智慧體。",
+  "guiComposerEditUnavailable": "編輯或重新執行會取代原來的那一輪，需要先截斷工作階段並復原它的檔案改動。這個視窗讀不到檢查點記錄，請取消編輯後作為新任務傳送。",
   "guiTaskFrozen": "任務仍在執行，等它結束後再執行這個操作。",
   "guiTaskForkDone": "已建立分支會話，複製了 {} 輪",
   "guiTaskRevertUnavailable": "這個視窗讀不到檢查點紀錄，無法在這裡復原改動。"

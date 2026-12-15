@@ -4884,3 +4884,116 @@ Consequences:
 - 根包 `cargo test` 73 通过（新增一条），`cargo build` 通过。
 - 以后再用 `IconName` 里的非默认图标，忘加进 `ExtraIcons` 或退回 `Assets` 都会在
   `cargo test` 红，而不再是界面上的一块空白。
+
+## ADR-099 — 事件「原始文本」页签用只读 JSON 编辑器，并修掉页签点击冒泡
+
+Status: Accepted (2026-12-15)
+
+Context:
+
+- 用户截图圈出任务台事件明细的「原始文本」按钮：点它本意是看原始 JSON，
+  但当前行为有两处不符：
+  1. 页签按钮在整张事件卡的点击区里，`Button` 不拦冒泡，点击会冒泡成
+     `toggle_event_detail`，把刚展开的事件收起（同排「友好展示」也受影响）。
+  2. 内容画成纯文本 `payload_block`，没有行号、折叠、语法着色，不是源
+     `EventDetail.jsx` 里 Monaco（`defaultLanguage="json"`、`readOnly`）那台编辑器。
+- 独立事件窗口的 raw 区也画 `payload_block`，且直接把整包 `data` 美化，
+  没有按 `getRawEventPayload` 选出事件载荷，与主窗口不一致。
+- `safeStringify` 对字符串值会再 `JSON.parse` 一次，当前 `event_payload`
+  漏了这分支：编码成字符串的 `raw_request` 会显示成转义文本。
+
+Decision:
+
+1. `Shell.event_raw_editor: Option<Entity<EditorState>>`：点「原始文本」时用
+   `EditorState::new(window, cx).language("json").folding(true).default_value(raw)`
+   建一次，`Editor::new(&state).readonly(true)` 画出来；收起/换事件时清空。
+   `Cargo.toml` 为 `gpui-kit` 打开 `tree-sitter` feature（JSON 高亮与折叠）。
+2. 页签按钮 `on_click` 调 `cx.stop_propagation()`；编辑器的外层容器
+   `on_mouse_down(Left, ...)` 也拦住冒泡，避免选中/折叠文本时把卡片收起。
+3. 高度照源常量：`llm_request`/`llm_response` 450，其余 150
+   （`layout.rs` 的 `EVENT_RAW_LLM_HEIGHT` / `EVENT_RAW_DEFAULT_HEIGHT`）。
+4. 独立事件窗口和主窗口共用 `raw_json_editor` / `raw_editor_height`，
+   `EventWindowPayload` 带 `raw_event_payload` 算出的原文。
+5. `dao_rs::event_payload` 补上字符串载荷的 `safeStringify` 语义：
+   JSON 字符串解析后美化，普通字符串原样返回。
+
+Consequences:
+
+- 「原始文本」是一个带行号、折叠与 JSON 着色的只读代码编辑器；
+  点页签、选文本都不会再把事件卡收起。
+- `cargo test -p dao-rs event_payload` 通过（新增一条字符串载荷用例）；
+  根包 `cargo test` 通过。
+
+## ADR-100 — 任务台创建任务的后端执行器：agent loop + 核心 tools 移植为 `agent-rs`
+
+Status: Accepted (2026-12-15)
+
+Context:
+
+- 原程序创建任务走后端：`POST /api/tasks` 先由 `agent/runtime/launcher.py`
+  逐层校验（query 长度 → agent → model → provider → session → 读会话记录）
+  再插任务行与初始事件，随后 `agent/runtime/runner.py` 起后台线程跑
+  `agent/agent_loop` 的 ReAct 循环（调 provider、解析流式回复与工具调用、
+  落事件、驱动工具、收尾状态），Web 前端靠 WebSocket/轮询刷新时间线。
+- GUI 还没有这条链路：任务台 composer 点「发送」只写红字 `guiNoExecutor`
+  （ADR-041/086），创建不出能跑的任务。
+- 本次子任务要求用 rust-anything 的方式把「任务台创建任务后端执行 agent loop
+  和 tools」重写到 Rust，GUI 任务台点发送后能真正创建、运行、停止任务并看到
+  事件落库与刷新。
+
+Decision:
+
+1. 新增独立 crate `crates/agent-rs`，按原模块边界分文件：
+   `launch`（任务启动校验与落库）、`runner`（单任务收尾与并发标志）、
+   `loop_run` + `provider` + `replay` + `streaming`（ReAct 循环与协议流解析）、
+   `prompt` + `modes` + `agents_md` + `messages` + `history`（提示词、模式白名单、
+   会话历史与事件消息构造）、`events`（事件写库）、`file_access` +
+   `tools/`（工作区约束与工具注册表/权限闸门）。
+2. 证据走 rust-anything 的 fixture 对照：`fixtures/gen_executor.py` 从真 Python
+   生成 `wire.json` / `prompts.json` / `launch.json` / `history.json` /
+   `loop.json`，`fixtures/gen_tools.py` 驱动真工具工厂生成 `tools.json`
+   （场景化：初始文件树 + 调用序列 + 模型可见文本 / 事件类别 / 标题 / details，
+   时间戳固定、路径归一）；`tests/*_test.rs` 重放同一批夹具逐字段比对。
+   `tool_schemas.json` 是从源工具注册表完整 dump 的 32 个 OpenAI 函数 schema。
+3. 工具实现 8 个（按源注册顺序）：`todo_write`、`glob`、`grep`、`read_file`、
+   `edit_file`、`write_file`、`delete_file`、`exec_command`。保留源的关键守卫：
+   `read_file` 全量读入台账后 `write_file`/`delete_file` 才允许改动且校验文件未变、
+   `edit_file` 三种拒绝、BOM/行尾原样保留与主导行尾重写、二进制嗅探、
+   `grep` 三种输出模式与跳过目录、`exec_command` 前台超时钳制与模型文本格式。
+   权限闸门 `auto_approve` / `deny_all` / `ask` 都发 `permission_decision` 事件；
+   只发布本 crate 实现的工具 schema，未移植的工具不会出现在模型工具表里。
+4. 运行链路：`Shell::send_composer` 调 `agent_rs::launch::prepare_launch` 在窗口
+   同一个 SQLite 里校验并创建任务行与初始事件，随后把 `runner::run_prepared_task`
+   交给 GPUI 后台执行器（后台线程自开一个 `Store` 连接写事件），并用 1 秒
+   `background_executor().timer` 轮询重读运行中的任务与日志（复刻源 WebSocket
+   之前的前端轮询），无运行时自动退出。停止按钮先置协作取消标志，再把任务标记
+   `stopped`；后台线程看到标志收尾且 `finish_task` 不覆盖已收尾状态。编辑模式
+   仍不执行（需先截断会话与撤销改动），提示 `guiComposerEditUnavailable`。
+
+Deviations / 明确未移植（相关源码注释同步标注）:
+
+- 工具只移了 8/32 个；未移植的工具不出现在模型工具表，依赖它们的 agent 在 GUI
+  中能力小于源。
+- 权限模式 `ask` 尚无确认对话框：写/执行工具会发 `permission_request` 后立即按
+  `timeout` 拒绝（沿用源的拒绝文案），读工具不被闸门拦。
+- `read_file` 不做编码自动探测，`token_budget` 用字节上界近似而非真分词器；
+  超大文件只保留 256 KiB 硬上限。
+- `write_file`/`edit_file` 的事件不生成 `gitDiff` 与 `structured_patch` 预览
+  （`original_file`、`content_changed` 保留）；`read_file` 的编码报错不带
+  候选项建议。
+- `exec_command` 只支持前台命令；后台会话/`write_stdin`/TTY/输出落盘与真正的
+  Job Object 进程树约束未移植，`containment` 字段是描述性占位，超时/停止只杀
+  直接子进程。
+- 循环未移植上下文压缩（`compaction`/`micro_compact`）、todo 提醒、截图附件
+  消息与限流等待；因此长对话到步数上限会直接收尾。
+- `Shell` 轮询间隔固定 1 秒（源前端轮询口径），不是 WebSocket 推送。
+
+Consequences:
+
+- 任务台点「发送」能真正创建任务并后台执行 agent loop，事件落库、日志随时间线
+  刷新，停止按钮可协作取消；模型回答与工具调用可在窗口中查看。
+- `cargo test -p agent-rs` 通过：文本/协议/启动/历史/循环夹具与全新
+  `tools_test`（9 个工具场景共 65 次调用对照）；根包 `cargo build` 无警告、
+  `cargo test` 通过。
+- 后续移植其余工具、diff 预览、上下文压缩和后台命令会话时，沿用同一夹具流程
+  扩展即可，不需改窗口协议。

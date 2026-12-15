@@ -424,6 +424,8 @@
   "composerEditNotice": "Beim Senden wird diese Aufgabe ersetzt und alle folgenden Aufgaben werden gelöscht (sie dienen nicht als Kontext).",
   "composerBlockRemove": "Referenz entfernen",
   "composerContextUsed": "Kontext belegt",
+  "composerSkillLine": "Skill verwenden: {}",
+  "composerSkillLineDesc": "Skill verwenden {}: {}",
   "composerContextInput": "Eingabe",
   "composerContextOutput": "Ausgabe",
   "composerContextLimit": "Limit",
@@ -1199,7 +1201,7 @@
   "guiPermissionTargetPlaceholder": "Genaues Ziel: ein Pfad, eine Befehlszeile oder ein Codeschnipsel (erforderlich, Leerzeichen bleiben)",
   "guiPermissionTargetRequired": "Das Ziel darf nicht leer sein.",
   "guiPermissionHint": "Eine Freigabe merkt sich ein Werkzeug und ein genaues Ziel; das Ziel wird unverändert geschrieben, samt Leerzeichen.",
-  "guiNoExecutor": "Dieses Fenster hat keine Aufgabenausführung, Senden führt also nichts aus. Das Aufgabenfenster dient zum Entwerfen und zum Bearbeiten von Prompt, Modell und Agent einer Runde.",
+  "guiComposerEditUnavailable": "Bearbeiten oder erneut Ausführen würde die Runde ersetzen: Dazu müsste die Sitzung gekürzt und ihre Dateiänderungen rückgängig gemacht werden. Dieses Fenster kann die Checkpoint-Datensätze nicht lesen; brich die Bearbeitung ab und sende es als neue Aufgabe.",
   "guiTaskFrozen": "Dieser Durchlauf läuft noch; warten Sie, bis er abgeschlossen ist.",
   "guiTaskForkDone": "Neue Sitzung mit {} kopierten Durchläufen erstellt",
   "guiTaskRevertUnavailable": "Dieses Fenster kann die Checkpoint-Daten nicht lesen; Änderungen lassen sich hier nicht zurücknehmen."

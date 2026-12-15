@@ -81,6 +81,7 @@ pub(crate) fn clear_task_selection(shell: &mut Shell) {
     shell.open_event = None;
     shell.event_data = None;
     shell.event_json = None;
+    shell.event_raw_editor = None;
     shell.event_tab = EventTab::default();
     shell.event_fullscreen = false;
 }

@@ -113,6 +113,10 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **资源源补 Sparkles / SendHorizontal 2026-12-15（ADR-098）**：`Assets` 只内嵌 `default-icons.txt` 的 106 枚图标，composer 技能与发送按钮实拍空白；新增 `src/assets.rs` 的 `AppAssets`（默认源 + `icon_assets!` 两枚）并在 `main.rs` 注册，新增 `src/tests/icons.rs` 扫描源码中所有 `IconName` 并钉住注册；`cargo test` 73 通过，实拍技能与发送图标显示。
 
+**事件原始文本页签改用只读 JSON 编辑器 2026-12-15（ADR-099）**：任务台事件明细与独立事件窗口的「原始文本」不再画 `payload_block`，改由 `EditorState`（`language("json")`、`folding(true)`）驱动的只读 `Editor` 渲染，`gpui-kit` 打开 `tree-sitter` feature；页签与编辑器容器拦住点击冒泡避免收起事件卡；`event_payload` 补 `safeStringify` 字符串载荷再解析；`cargo test -p dao-rs event_payload`、根包 `cargo test` 通过。
+
+**任务台创建任务后端执行器（agent-rs） 2026-12-15（ADR-100）**：新增 `crates/agent-rs` 移植 `agent/agent_loop`、`agent/runtime`（launch/runner）、`agent/history`、provider 协议与 8 个核心工具（todo_write/glob/grep/read_file/edit_file/write_file/delete_file/exec_command，含工作区约束、读台账守卫与权限闸门）；`gen_executor.py` / `gen_tools.py` 用真 Python 生成 wire/prompts/launch/history/loop/tools 六份夹具，Rust 测试逐字段对照；composer「发送」现在经 `prepare_launch` 落任务行和初始事件，再把 ReAct 循环交给后台执行器跑（独立 `Store` 连接写事件），任务台每秒轮询刷新，停止按钮协作取消；未移植项（其余 24 个工具、ask 确认框、diff 预览、上下文压缩、后台命令等）见 ADR-100；`cargo test -p agent-rs`、根包 `cargo test` 通过。
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |

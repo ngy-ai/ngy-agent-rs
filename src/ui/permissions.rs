@@ -5,6 +5,8 @@
 //! pager is here with the rows it pages; a `>1` page footer hides nothing but
 //! the buttons, which is what makes the clamping testable.
 
+use std::rc::Rc;
+
 use crate::*;
 
 /// One remembered approval: the target as the dialog showed it, the kind the gate
@@ -163,8 +165,11 @@ pub(crate) fn spec_chip(
     .into_any_element()
 }
 
+/// 精确 / 正则的匹配方式选择器：收起写当前档，点开两档（ADR-096）。
+///
+/// 与页面里另外几枚下拉同一个 `dropdown_button`；写回哪个槽仍由 `DenyMatchSlot`
+/// 决定，工具那一枚写 `deny_tool_match`，参数行写对应 `deny_args[index].match_kind`。
 pub(crate) fn deny_matcher_row(
-    theme: &Theme,
     current: &str,
     prefix: impl Into<SharedString>,
     slot: DenyMatchSlot,
@@ -175,33 +180,21 @@ pub(crate) fn deny_matcher_row(
         ("fixed", tr(lang, "denyListMatchFixed")),
         ("regex", tr(lang, "denyListMatchRegex")),
     ];
-    let prefix: SharedString = prefix.into();
-    let mut chips = h_flex().gap_1();
-    for (kind, label) in kinds {
-        let target = weak.clone();
-        let slot = match slot {
-            DenyMatchSlot::Tool => DenyMatchSlot::Tool,
-            DenyMatchSlot::Argument(index) => DenyMatchSlot::Argument(index),
-        };
-        let active = current == kind;
-        chips = chips.child(
-            div()
-                .id(SharedString::from(format!("{prefix}-{kind}")))
-                .px_2()
-                .py_1()
-                .rounded_md()
-                .border_1()
-                .border_color(if active { theme.primary } else { theme.border })
-                .text_color(if active {
-                    theme.primary
-                } else {
-                    theme.muted_foreground
-                })
-                .text_xs()
-                .cursor_pointer()
-                .child(label)
-                .click(theme, move |_, _, app| {
-                    let _ = target.update(app, |this, cx| {
+    let label = kinds
+        .iter()
+        .find(|(kind, _)| current == *kind)
+        .map(|(_, text)| (*text).to_string())
+        .unwrap_or_else(|| tr(lang, "denyListMatchFixed").to_string());
+    let items: Vec<SelectOption> = kinds
+        .iter()
+        .map(|(kind, text)| {
+            let target = weak.clone();
+            let kind = *kind;
+            SelectOption {
+                label: (*text).to_string(),
+                active: current == kind,
+                pick: Rc::new(move |_, _, cx| {
+                    let _ = target.update(cx, |this, cx| {
                         match slot {
                             DenyMatchSlot::Tool => this.deny_tool_match = kind.to_string(),
                             DenyMatchSlot::Argument(index) => {
@@ -213,55 +206,10 @@ pub(crate) fn deny_matcher_row(
                         cx.notify();
                     });
                 }),
-        );
-    }
-    chips.into_any_element()
-}
-
-/// One name the blacklist form offers, as a chip — the port's translation of a
-/// `<select>`'s `<option>`.
-///
-/// Only the argument-field picker uses these now: a tool declares two or three
-/// arguments, so the row stays one line and nothing has to be opened to see them.
-/// The tool picker went back to a dropdown on 2026-12-14 — 32 names wrap into five
-/// rows, and a control that tall pushes the rest of the form out of the card.
-///
-/// `name` is what gets written into the field, `label` what it reads as; they differ
-/// only for the empty choice, which the source spells as `<option value="">`.
-pub(crate) fn deny_name_chip(
-    theme: &Theme,
-    prefix: &str,
-    name: &str,
-    label: &str,
-    active: bool,
-    slot: DenyPickSlot,
-    weak: WeakEntity<Shell>,
-) -> AnyElement {
-    let target = weak;
-    let value = name.to_string();
-    let id = format!("{prefix}-{}", if name.is_empty() { "none" } else { name });
-    div()
-        .id(SharedString::from(id))
-        .px_2()
-        .py_1()
-        .rounded_md()
-        .border_1()
-        .border_color(if active { theme.primary } else { theme.border })
-        .text_color(if active {
-            theme.primary
-        } else {
-            theme.muted_foreground
+            }
         })
-        .text_xs()
-        .cursor_pointer()
-        .child(label.to_string())
-        .click(theme, move |_, window, app| {
-            let value = value.clone();
-            let _ = target.update(app, |this, cx| {
-                this.pick_deny_name(value, slot, window, cx);
-            });
-        })
-        .into_any_element()
+        .collect();
+    dropdown_button(prefix, label, items, Anchor::TopLeft)
 }
 
 /// One chip of the whitelist's tool filter. `tool: None` is the "all" chip, which is

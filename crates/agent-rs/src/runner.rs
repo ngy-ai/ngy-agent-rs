@@ -1,0 +1,253 @@
+//! Running one prepared task to completion, from `agent/runtime/runner.py`.
+//!
+//! The runner reports the start event, builds the provider and tool registry, runs
+//! the ReAct loop and settles the task row (`success` / `failed` / user `stopped`)
+//! with the closing debug event. Background task naming, memory extraction, MCP and
+//! the team/workflow runtimes are outside this slice; the task row still finishes
+//! with its answer.
+
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
+
+use dao_rs::{Store, TaskFinish};
+use serde_json::{Value, json};
+
+use crate::events::{EventEmitter, StoreSink};
+use crate::launch::PreparedTask;
+use crate::loop_run::{RunSpec, StopCheck, run_react_loop};
+use crate::modes::allowed_tool_names;
+use crate::provider::{ChatProvider, OpenAiProvider};
+use crate::tools::{ToolEnv, ToolRegistry};
+
+/// What the caller (the window) sees when the background run ends.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunReport {
+    pub status: String,
+    pub result: Option<String>,
+    pub error: Option<String>,
+    pub error_type: Option<String>,
+}
+
+/// Execute one prepared task. `provider_override` lets tests script the model.
+pub fn run_prepared_task(
+    store: Arc<Mutex<Store>>,
+    prepared: PreparedTask,
+    provider_override: Option<Arc<dyn ChatProvider>>,
+) -> RunReport {
+    let task_id = prepared.task_id.clone();
+    let cancel = prepared.cancel.clone();
+    let sink = Arc::new(StoreSink {
+        store: store.clone(),
+    });
+    let emitter = EventEmitter::new(Some(task_id.clone()), Some(sink));
+    report_start(&emitter, &prepared);
+
+    let provider: Arc<dyn ChatProvider> = match provider_override {
+        Some(provider) => provider,
+        None => match OpenAiProvider::new(prepared.provider_config.clone()) {
+            Ok(provider) => Arc::new(provider),
+            Err(failure) => {
+                return finish_failed(
+                    &store,
+                    &emitter,
+                    &task_id,
+                    &cancel,
+                    failure.message,
+                    failure.error_type,
+                );
+            }
+        },
+    };
+
+    let enable_tools = prepared.model.supports_tool_calls;
+    let agent_id = if prepared.task.agent_id.trim().is_empty() {
+        "build".to_string()
+    } else {
+        prepared.task.agent_id.clone()
+    };
+    let tool_names = allowed_tool_names(Some(&prepared.agent), &agent_id, enable_tools);
+    let mut env = ToolEnv::new(prepared.base_dir.as_deref(), prepared.permission_mode);
+    env.store = Some(store.clone());
+    env.session_id = prepared.task.session_id.clone();
+    env.task_id = task_id.clone();
+    env.should_stop = Some(cancel.clone());
+    let tools: Arc<dyn crate::tools::ToolExecutor> =
+        Arc::new(ToolRegistry::new(Arc::new(env), tool_names));
+
+    let max_output_tokens = if prepared.model.max_output_tokens > 0 {
+        Some(prepared.model.max_output_tokens)
+    } else {
+        None
+    };
+    let stop_check: StopCheck = {
+        let cancel = cancel.clone();
+        Arc::new(move || cancel.load(Ordering::SeqCst))
+    };
+    let spec = RunSpec {
+        user_query: prepared.task.query.clone(),
+        history_messages: Some(prepared.history_messages.clone()),
+        initial_messages: None,
+        append_user_query: true,
+        first_step: 1,
+        max_steps: prepared.task.max_steps,
+        stream: true,
+        enable_tools,
+        thinking_mode: prepared.model.thinking_mode,
+        max_output_tokens,
+        agent_id,
+        base_dir: prepared.base_dir.clone(),
+        agent: Some(prepared.agent.clone()),
+        agents_md_settings: Some(prepared.agents_md_settings),
+        session_todos: prepared.session_todos.clone(),
+        should_stop: Some(stop_check),
+        provider,
+        tools,
+        emitter: emitter.clone(),
+        warning: None,
+    };
+
+    match run_react_loop(spec) {
+        Ok(text) => {
+            if cancel.load(Ordering::SeqCst) {
+                finish_stopped(&store, &emitter, &task_id, text)
+            } else {
+                finish_succeeded(&store, &emitter, &task_id, text)
+            }
+        }
+        Err(error) => finish_failed(
+            &store,
+            &emitter,
+            &task_id,
+            &cancel,
+            error.message,
+            error.error_type,
+        ),
+    }
+}
+
+fn report_start(emitter: &EventEmitter, prepared: &PreparedTask) {
+    emitter.debug(
+        "Start task execution",
+        json!({
+            "provider": prepared.provider_protocol,
+            "provider_id": prepared.provider.provider_id,
+            "base_url": prepared.provider.base_url,
+            "model": prepared.model.name,
+            "model_id": prepared.model.model_id,
+            "session_id": prepared.task.session_id,
+            "base_dir": prepared.base_dir,
+            "agent_id": prepared.agent.agent_id,
+            "max_steps": prepared.task.max_steps,
+            "query": prepared.task.query,
+            "supports_tool_calls": prepared.model.supports_tool_calls,
+            "thinking_mode": prepared.model.thinking_mode,
+            "max_output_tokens": prepared.model.max_output_tokens,
+            "history_messages": prepared.history_messages.len(),
+            "resumed": false,
+            "first_step": 1,
+            "resume_messages": 0,
+        }),
+    );
+}
+
+fn finish_with(store: &Arc<Mutex<Store>>, task_id: &str, finish: TaskFinish) {
+    if let Ok(store) = store.lock() {
+        let _ = store.finish_task(task_id, &finish);
+    }
+}
+
+fn finish_succeeded(
+    store: &Arc<Mutex<Store>>,
+    emitter: &EventEmitter,
+    task_id: &str,
+    result: String,
+) -> RunReport {
+    emitter.debug("Task finished", json!({"result": result}));
+    finish_with(
+        store,
+        task_id,
+        TaskFinish {
+            success: true,
+            result: Some(result.clone()),
+            status: None,
+        },
+    );
+    RunReport {
+        status: "success".to_string(),
+        result: Some(result),
+        error: None,
+        error_type: None,
+    }
+}
+
+fn finish_stopped(
+    store: &Arc<Mutex<Store>>,
+    emitter: &EventEmitter,
+    task_id: &str,
+    result: String,
+) -> RunReport {
+    emitter.debug("Task stopped", json!({"result": result}));
+    finish_with(
+        store,
+        task_id,
+        TaskFinish {
+            success: false,
+            result: Some(result.clone()),
+            status: Some("stopped".to_string()),
+        },
+    );
+    RunReport {
+        status: "stopped".to_string(),
+        result: Some(result),
+        error: None,
+        error_type: None,
+    }
+}
+
+fn finish_failed(
+    store: &Arc<Mutex<Store>>,
+    emitter: &EventEmitter,
+    task_id: &str,
+    cancel: &Arc<std::sync::atomic::AtomicBool>,
+    error: String,
+    error_type: String,
+) -> RunReport {
+    let stopped = cancel.load(Ordering::SeqCst);
+    emitter.debug("Task failed", json!({"error": error, "type": error_type}));
+    finish_with(
+        store,
+        task_id,
+        TaskFinish {
+            success: false,
+            result: None,
+            status: if stopped {
+                Some("stopped".to_string())
+            } else {
+                None
+            },
+        },
+    );
+    RunReport {
+        status: if stopped { "stopped" } else { "failed" }.to_string(),
+        result: None,
+        error: Some(error),
+        error_type: Some(error_type),
+    }
+}
+
+/// Re-exported so callers can tell which JSON shape events carry.
+pub fn latest_result(events: &[Value]) -> Option<String> {
+    for event in events.iter().rev() {
+        if event.get("category").and_then(Value::as_str) != Some("debug") {
+            continue;
+        }
+        if let Some(result) = event
+            .get("data")
+            .and_then(|data| data.get("result"))
+            .and_then(Value::as_str)
+        {
+            return Some(result.to_string());
+        }
+    }
+    None
+}

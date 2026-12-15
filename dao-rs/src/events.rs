@@ -77,6 +77,15 @@ pub fn event_payload(category: &str, data: &str) -> String {
             value = inner;
         }
     }
+    // `safeStringify` parses a string value once more before formatting it:
+    // a provider payload stored as an encoded JSON string becomes readable JSON,
+    // while a plain string is shown as-is rather than quoted and escaped.
+    if let Value::String(text) = value {
+        return match serde_json::from_str::<Value>(&text) {
+            Ok(parsed) => serde_json::to_string_pretty(&parsed).unwrap_or(text),
+            Err(_) => text,
+        };
+    }
     serde_json::to_string_pretty(&value).unwrap_or_else(|_| data.to_string())
 }
 

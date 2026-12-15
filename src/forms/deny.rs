@@ -1,11 +1,13 @@
 //! The blacklist form: its two pickers, the argument rows, and the two-step
 //! checks it runs before a rule reaches the file.
 //!
-//! The tool picker is a dropdown and the argument picker is a chip row. Both were
-//! chips until 2026-12-14: 32 registered names wrap into five rows and push the
-//! rest of the form out of the card, while a tool's arguments are two or three
-//! names that read better open. The source's second picker changes with the
-//! first, which is why the choices are computed rather than typed (ADR-047).
+//! Both pickers and both matcher rows are dropdowns. The tool picker became one on
+//! 2026-12-14 (32 registered names wrap into five rows and push the rest of the
+//! form out of the card); the argument-field picker followed on 2026-12-15 (ADR-095),
+//! and the fixed/regex matcher chips became dropdowns the same day (ADR-096). The
+//! source's second picker changes with the first, which is why the choices are
+//! computed rather than typed (ADR-047); the dropdown's first item is still the
+//! empty placeholder, so a parsed field can be cleared mid-edit.
 
 use std::rc::Rc;
 
@@ -318,6 +320,13 @@ impl Shell {
         self.deny_delete_pending = Some((id, label));
     }
 
+    /// 取消 / 点遮罩（ADR-075）：只收表单层，什么都不写。
+    pub(crate) fn cancel_deny_form(&mut self) {
+        self.deny_form_open = false;
+        self.deny_editing = None;
+        self.deny_write_error = None;
+    }
+
     /// 取消：什么都不写，遮罩收起。
     pub(crate) fn cancel_deny_delete(&mut self) {
         self.deny_delete_pending = None;
@@ -354,8 +363,8 @@ impl Shell {
     /// registry never heard of makes a rule that can never match (ADR-047): the tool,
     /// in exact-match mode, and each argument's field, from the selected tool's
     /// schema. Both write into the same `InputState` the text box would, so
-    /// `submit_deny_rule` still reads one place per value. The tool is a dropdown and
-    /// the argument fields are chips, because 32 names wrap and two do not.
+    /// `submit_deny_rule` still reads one place per value. Both are dropdowns
+    /// (ADR-078 for the tool, ADR-095 for the argument field).
     pub(crate) fn deny_form(
         &self,
         theme: &Theme,
@@ -422,8 +431,10 @@ impl Shell {
 
         let mut rows = v_flex().gap_2();
         for (index, row) in self.deny_args.iter().enumerate() {
-            // The field: the declared names, or the text box when the tool has no
-            // schema (a pattern, or a tool that takes no arguments).
+            // The field: the declared names as a dropdown, or the text box when the
+            // tool has no schema (a pattern, or a tool that takes no arguments).
+            // The empty option stays at the head of the list — it is the only way
+            // back to "no argument picked", matching the source's `<option value="">`.
             let field: AnyElement = if declared.is_empty() {
                 div()
                     .w(px(220.))
@@ -431,27 +442,43 @@ impl Shell {
                     .into_any_element()
             } else {
                 let value = row.field.read(cx).value().to_string();
-                let mut chips = h_flex().flex_wrap().gap_1().child(deny_name_chip(
-                    theme,
-                    &format!("deny-field-{index}"),
-                    "",
-                    tr(self.lang, "guiPickArgument"),
-                    value.is_empty(),
-                    DenyPickSlot::Argument(index),
-                    weak.clone(),
-                ));
-                for name in deny_field_choices(&value, declared) {
-                    chips = chips.child(deny_name_chip(
-                        theme,
-                        &format!("deny-field-{index}"),
-                        &name,
-                        &name,
-                        value == name,
-                        DenyPickSlot::Argument(index),
-                        weak.clone(),
-                    ));
-                }
-                chips.into_any_element()
+                let label = if value.is_empty() {
+                    tr(self.lang, "guiPickArgument").to_string()
+                } else {
+                    value.clone()
+                };
+                let items: Vec<SelectOption> = std::iter::once(String::new())
+                    .chain(deny_field_choices(&value, declared))
+                    .map(|name| {
+                        let target = weak.clone();
+                        let active = value == name;
+                        SelectOption {
+                            label: if name.is_empty() {
+                                tr(self.lang, "guiPickArgument").to_string()
+                            } else {
+                                name.clone()
+                            },
+                            active,
+                            pick: Rc::new(move |_, window, cx| {
+                                let picked = name.clone();
+                                let _ = target.update(cx, |this, cx| {
+                                    this.pick_deny_name(
+                                        picked,
+                                        DenyPickSlot::Argument(index),
+                                        window,
+                                        cx,
+                                    );
+                                });
+                            }),
+                        }
+                    })
+                    .collect();
+                dropdown_button(
+                    SharedString::from(format!("deny-field-{index}")),
+                    label,
+                    items,
+                    Anchor::TopLeft,
+                )
             };
 
             let mut block = v_flex()
@@ -472,7 +499,6 @@ impl Shell {
                         .items_center()
                         .gap_2()
                         .child(deny_matcher_row(
-                            theme,
                             &row.match_kind,
                             format!("deny-arg-kind-{index}"),
                             DenyMatchSlot::Argument(index),
@@ -538,14 +564,13 @@ impl Shell {
         };
         let mut form = v_flex().gap_3().child(div().text_sm().child(title));
         // 工具匹配独占第一行（用户要求）：它决定下面那个格子是「选工具」还是「填模式」，
-        // 所以得先读它再读选择器。与理由并排时它被挤在左侧一小块，两枚 chip 像给
-        // 右边那个输入框加的前缀（ADR-076）。
+        // 所以得先读它再读选择器。与理由并排时它被挤在左侧一小块，后来两枚 chip 又
+        // 收成一枚下拉（ADR-096），但位置仍在标题下的第一行（ADR-076）。
         form = form.child(
             v_flex()
                 .gap_1()
                 .child(caption(tr(self.lang, "denyListToolMatch")))
                 .child(deny_matcher_row(
-                    theme,
                     &self.deny_tool_match,
                     "deny-tool-kind",
                     DenyMatchSlot::Tool,
@@ -600,9 +625,7 @@ impl Shell {
                         .id("cancel-deny-rule")
                         .click(theme, move |_, _, app| {
                             let _ = cancel_target.update(app, |this, cx| {
-                                this.deny_form_open = false;
-                                this.deny_editing = None;
-                                this.deny_write_error = None;
+                                this.cancel_deny_form();
                                 cx.notify();
                             });
                         }),

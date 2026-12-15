@@ -183,7 +183,7 @@ pub(crate) enum ScheduleTab {
 
 impl ScheduleTab {
     pub(crate) const ALL: [ScheduleTab; 3] =
-        [ScheduleTab::Running, ScheduleTab::Definitions, ScheduleTab::Runs];
+        [ScheduleTab::Definitions, ScheduleTab::Running, ScheduleTab::Runs];
 
     /// The same three keys the source's `TABS` array translates.
     pub(crate) fn label(self, lang: Lang) -> &'static str {
@@ -476,7 +476,7 @@ pub(crate) enum ConfigChoice {
     MemoryAutoExtract,
 }
 
-/// Which shell field a chip row writes. Four rows, one shape.
+/// Which shell field a schedule dropdown writes. Four rows, one shape.
 #[derive(Clone, Copy)]
 pub(crate) enum ScheduleChoice {
     Model,
@@ -509,4 +509,28 @@ pub(crate) struct McpProbeState {
     pub(crate) name: String,
     pub(crate) running: bool,
     pub(crate) result: Option<mcp_probe::McpProbeResult>,
+}
+
+/// 任务窗口的后台执行与定时刷新状态（ADR-100）。
+///
+/// 窗口自己发起的任务在 GPUI 后台执行器上跑 `agent_rs::runner::run_prepared_task`；
+/// 跑着的时候发送按钮换成停止按钮（源 `TaskComposer` 的 `composerRunning`），而任务行
+/// 与当前日志靠一条 `background_executor().timer` 循环每秒重读一次 —— 源是服务端经
+/// WebSocket 推帧，桌面窗口没有那条连接。
+#[derive(Default)]
+pub(crate) struct TaskRuntimeState {
+    /// 这个窗口发起、仍未收尾的任务。停止之后清空，但后台线程可能还会跑一会儿才看到
+    /// 取消标志。
+    pub(crate) active: Option<ActiveTaskRun>,
+    /// 运行中刷新循环是否在跑。只在有活着的工作（自己的后台任务或选中的任务还在跑）
+    /// 时开着；没活时循环自己把 `polling` 清掉，界面静止时不会每秒醒来一次。
+    pub(crate) polling: bool,
+    /// 每次启动刷新循环递增的代号；旧循环看到代号变了就退出，避免两次点击叠出两条循环。
+    pub(crate) poll_generation: u64,
+}
+
+/// 一次由本窗口发起、尚未收尾的后台任务：任务 id 与协作式停止标志。
+pub(crate) struct ActiveTaskRun {
+    pub(crate) task_id: String,
+    pub(crate) cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }

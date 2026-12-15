@@ -35,10 +35,15 @@
 | same-id replace | 编辑不另开写路径：把原 id 带回同一张表单，`POST` 的语义是「同 id 替换」，代价是改过的规则会挪到文件末尾 | `policy_rs::deny::add` + `deny_editing`（ADR-075） |
 | write mode | 窗口的唯一打开方式：读写连接 + 启动时 `VACUUM INTO` 备份；没有只读态 | `prefs::open_store` → `OpenedStore`（ADR-069） |
 | backup bar | 调度页顶部那一行，只说备份到哪（绿）或为什么没备成（红） | `ui::write_bar`（ADR-069） |
-| chip | 直接摊开的可点选项（ADR-044/061 用它替代过 `<select>`；脚部两项、配置页三行与黑名单工具 picker 已改下拉） | 无类型，`div().click(..)` |
+| chip | 直接摊开的可点选项（ADR-044/061 用它替代过 `<select>`；脚部两项、配置页三行、黑名单工具与参数名 picker 已改下拉） | 无类型，`div().click(..)` |
 | tool dropdown | 黑名单表单里选工具的那一枚：收起写当前工具名，空选项在第一行（回到「没选」） | `ui::select::dropdown_button` 的 `deny-tool-dropdown`（ADR-078） |
-| task window (composer) | 任务台任务列表底下的输入区：提示词 + 智能体 / 模型 / 权限模式三枚下拉；「编辑」预填进编辑态，发送只写红字（无执行器） | `Shell::composer_*`（ADR-086） |
+| argument field dropdown | 黑名单参数条件行里选参数名的那一枚：收起写当前参数名或「选择参数」，空选项在第一行 | `ui::select::dropdown_button` 的 `deny-field-{index}`（ADR-095） |
+| matcher dropdown | 黑名单表单里选「精确 / 正则」的那一枚（工具一行、每条参数条件一行），收起写当前档 | `ui::select::dropdown_button` 的 `deny-tool-kind` / `deny-arg-kind-{index}`（ADR-096） |
+| task window (composer) | 任务台任务列表底下的输入区：提示词 + 智能体 / 模型 / 权限模式三枚下拉；「编辑」预填进编辑态，发送经 `prepare_launch` 建任务并交后台执行器跑循环，编辑态不执行（ADR-100 后已有执行器） | `Shell::composer_*`（ADR-086/100） |
 | event payload | 一条事件的 `data` 列载荷，按需读、按类别挑子对象后 pretty JSON 展示；键「存在」即胜（`null` 也算） | `dao_rs::event_payload`（ADR-086） |
+| executor | 任务台创建任务后的后端执行器：校验落任务行 → 后台线程跑 ReAct 循环（provider 流式解析、工具调用、事件落库）→ 收尾状态 | `crates/agent-rs`：`launch::prepare_launch` + `runner::run_prepared_task` + `loop_run`（ADR-100） |
+| read ledger | 本任务内已完整读过的文件台账（mtime_ns + size），是覆盖写/删除前必须对得上的前置守卫 | `agent_rs::tools::ToolEnv::ledger`（ADR-100） |
+| tool outcome | 工具结果的两半：喂给模型的 `model_text`，以及需要另发事件的 `event_category` / `event_title` / `details` | `agent_rs::tools::ToolOutcome`（ADR-100） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 
