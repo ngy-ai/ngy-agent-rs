@@ -75,11 +75,11 @@ pub(crate) fn tool_test_field(
     }
 }
 
-/// The primary Test button heading the form. Running disables it in place and
-/// swaps the label for `toolTestRunning`; it is not clickable until the result
-/// comes back.
+/// The primary Test button heading the form. Running makes it inert in place
+/// (loading state) and swaps the label for `toolTestRunning`; it is not
+/// clickable until the result comes back. Uses the shared gpui-component Button
+/// so the filled primary style matches the reference's filled「测试」button.
 pub(crate) fn tool_test_run_button(
-    theme: &Theme,
     running: bool,
     weak: WeakEntity<Shell>,
     lang: Lang,
@@ -92,23 +92,14 @@ pub(crate) fn tool_test_run_button(
             "toolTest"
         },
     );
-    let mut button = div()
-        .id("tool-test-run")
-        .flex_shrink_0()
-        .px_3()
-        .py_1()
-        .rounded_md()
-        .border_1()
-        .border_color(if running { theme.border } else { theme.primary })
+    let mut button = Button::new("tool-test-run")
+        .primary()
+        .compact()
         .text_xs()
-        .text_color(if running {
-            theme.muted_foreground
-        } else {
-            theme.primary
-        })
-        .child(label);
+        .loading(running)
+        .label(label);
     if !running {
-        button = button.click(theme, move |_, _, app| {
+        button = button.on_click(move |_, _, app| {
             let _ = weak.update(app, |this, cx| {
                 this.open_tool_test(cx);
             });
@@ -117,11 +108,11 @@ pub(crate) fn tool_test_run_button(
     button.into_any_element()
 }
 
-/// One output block: bordered inset, lines split like `payload_block`, capped at
-/// the source's 240px with the box scrolling instead of stretching the page.
-fn output_block(theme: &Theme, text: &str, color: gpui_kit::Hsla, id: &'static str) -> AnyElement {
+/// One output block: bordered inset, lines split like `payload_block`. The
+/// surrounding result box scrolls as a whole, matching the source's single
+/// scrolling `.tool-test-result`.
+fn output_block(theme: &Theme, text: &str, color: gpui_kit::Hsla) -> Div {
     let mut block = v_flex()
-        .id(id)
         .w_full()
         .min_w(px(0.))
         .gap_0()
@@ -129,9 +120,7 @@ fn output_block(theme: &Theme, text: &str, color: gpui_kit::Hsla, id: &'static s
         .rounded_md()
         .border_1()
         .border_color(theme.border)
-        .bg(theme.background)
-        .max_h(px(220.))
-        .overflow_y_scroll();
+        .bg(theme.background);
     for line in text.split('\n') {
         let shown = if line.is_empty() { " " } else { line };
         block = block.child(
@@ -143,37 +132,18 @@ fn output_block(theme: &Theme, text: &str, color: gpui_kit::Hsla, id: &'static s
                 .child(shown.to_string()),
         );
     }
-    block.into_any_element()
+    block
 }
 
-/// The form error, result heading/badge/duration, and the result box. Sits under
-/// the parameter cards and uses the same `TestResultBody` rules as the source:
-/// no result -> hint, failure -> red error, success -> result (or `-`), details,
-/// and the truncation hint.
-pub(crate) fn tool_test_result_section(
-    theme: &Theme,
-    tool: &ToolSpec,
-    test: &ToolTestState,
-    lang: Lang,
-) -> AnyElement {
-    let mut section = v_flex().w_full().gap_2();
-
-    if tool.params.is_empty() {
-        section = section.child(
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(tr(lang, "toolTestNoParams")),
-        );
-    }
-    if let Some(error) = &test.input_error {
-        section = section.child(div().text_xs().text_color(theme.red).child(error.clone()));
-    }
-
+/// The right column's first block: result heading (with badge and duration when
+/// a result exists) over a fixed-height scrolling box using the source's
+/// `TestResultBody` rules — no result -> hint, failure -> red error, success ->
+/// result (or `-`), details, and the truncation hint.
+pub(crate) fn tool_test_result_cell(theme: &Theme, test: &ToolTestState, lang: Lang) -> AnyElement {
     let mut result_head = h_flex()
         .items_center()
         .gap_2()
-        .child(div().text_sm().child(tr(lang, "toolTestResult")));
+        .child(div().text_sm().font_weight(FontWeight::MEDIUM).child(tr(lang, "toolTestResult")));
     if let Some(result) = &test.result {
         result_head = result_head
             .child(status_badge(
@@ -199,7 +169,6 @@ pub(crate) fn tool_test_result_section(
                     .child(format!("{} ms", result.duration_ms)),
             );
     }
-    section = section.child(result_head);
 
     let mut body = v_flex().w_full().gap_2();
     if test.running {
@@ -211,31 +180,16 @@ pub(crate) fn tool_test_result_section(
         );
     } else if let Some(result) = &test.result {
         if !result.ok {
-            body = body.child(output_block(
-                theme,
-                &result.error,
-                theme.red,
-                "tool-test-error-output",
-            ));
+            body = body.child(output_block(theme, &result.error, theme.red));
         } else {
             let result_text = if result.result.is_empty() {
                 "-"
             } else {
                 result.result.as_str()
             };
-            body = body.child(output_block(
-                theme,
-                result_text,
-                theme.foreground,
-                "tool-test-result-output",
-            ));
+            body = body.child(output_block(theme, result_text, theme.foreground));
             if !result.details.is_empty() {
-                body = body.child(output_block(
-                    theme,
-                    &result.details,
-                    theme.foreground,
-                    "tool-test-details-output",
-                ));
+                body = body.child(output_block(theme, &result.details, theme.foreground));
             }
             if result.truncated {
                 body = body.child(
@@ -255,18 +209,23 @@ pub(crate) fn tool_test_result_section(
         );
     }
 
-    section
+    v_flex()
+        .w(px(TOOL_DETAIL_TEST_WIDTH))
+        .flex_shrink_0()
+        .gap_2()
+        .child(result_head)
         .child(
             v_flex()
                 .id("tool-test-result-box")
                 .w_full()
-                .min_h(px(84.))
+                .h(px(210.))
                 .gap_2()
                 .p_3()
                 .rounded_md()
                 .border_1()
                 .border_color(theme.border)
                 .bg(theme.muted)
+                .overflow_y_scroll()
                 .child(body),
         )
         .into_any_element()

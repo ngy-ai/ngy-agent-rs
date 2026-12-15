@@ -317,8 +317,9 @@ pub(crate) struct Shell {
     pub(crate) tool_search: Entity<InputState>,
     pub(crate) _tool_search_subscription: Subscription,
     pub(crate) show_english: bool,
-    /// 哪一条工具的详情是展开的（按名字，不按行对象：目录是常量，名字才是键）。
-    /// 源的详情是模态框并记 `detailName`，本端在行下方就地展开，理由见 ADR-048。
+    /// 哪一条工具的详情模态层是打开的（按名字，不按行对象：目录是常量，名字才是键）。
+    /// 源 `ToolDetailDialog` 记 `detailName`；本端照源做成带遮罩的模态层（ADR-110），
+    /// 行末「详情」按钮打开，遮罩或关闭按钮收起。
     pub(crate) tool_detail: Option<String>,
     /// 工具详情的测试表单与结果（ADR-101）。只在 `tool_detail` 指向已移植执行器的
     /// 工具时有字段；未移植的工具仍显示详情，但测试入口只留一句说明。

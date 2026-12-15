@@ -204,3 +204,14 @@ pub(crate) const WORKSPACE_CONFIRM_WIDTH: f32 = 480.;
 pub(crate) const SCHEDULE_MODAL_WIDTH: f32 = 640.;
 /// 定时任务删除确认层：与另外几处确认层同一个 480。
 pub(crate) const SCHEDULE_CONFIRM_WIDTH: f32 = 480.;
+
+/// 工具详情模态层（ADR-110）。源 `.modal-dialog-tool` 是 `min(1080px, 100%)`，
+/// 但桌面最小窗 1009 去掉遮罩留白只有 977：960 让默认 1280 窗留 160 边距、最小窗
+/// 两侧仍留得下 24，左右两栏（1.6fr / 1fr）也放得下 340 的测试列。
+pub(crate) const TOOL_DETAIL_WIDTH: f32 = 960.;
+/// 固定高度让左右两列在模态层内部滚动，而不是把卡片撑出窗口；560 连 600 高的
+/// 最小窗（去掉 `p_4` 的 32 留白只剩 568）也能完整露出上下边框。
+pub(crate) const TOOL_DETAIL_HEIGHT: f32 = 560.;
+/// 右侧测试列：结果框与测试输入共用的宽度（源网格 `minmax(280px, 1fr)` 在
+/// 960 卡片里取到的实际值）。
+pub(crate) const TOOL_DETAIL_TEST_WIDTH: f32 = 340.;

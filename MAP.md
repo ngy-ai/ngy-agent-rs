@@ -133,6 +133,8 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **智能体页新建/移除改模态层 2026-12-15（ADR-108）**：「新建智能体」挪到标题行右端（`agents_header_actions`）；表单进窗口根模态层（`agent_modal`，遮罩为兄弟节点、点遮罩 `cancel_agent_form` 收起、卡片 `occlude`），移除改成确认模态层（`agent_delete_pending: Option<(id, name)>` + `agent_delete_modal`，点遮罩 `cancel_agent_delete`）；新增 `AGENT_MODAL_WIDTH = 640` / `AGENT_CONFIRM_WIDTH = 480`，写失败红字移到模态表单内与页内首行；`cargo build`、`cargo test` 91 通过。
 
+**工具详情改模态层 2026-12-15（ADR-110）**：工具表补回行末「操作 / 详情」按钮（`TOOL_ACTIONS_WIDTH = 96`），点开窗口根带遮罩模态层（`pages/tool_detail_modal.rs`：遮罩 `.bg(theme.overlay)` 点即 `close_tool_detail`，卡片 `occlude`，标题栏圆点 + 工具名 +「工具详情」+「关闭」）；尺寸 `TOOL_DETAIL_WIDTH = 960` / `TOOL_DETAIL_HEIGHT = 560` / `TOOL_DETAIL_TEST_WIDTH = 340`（最小窗 1009×600 可完整容纳）；主体按参考图左右两栏——左栏元信息 / 描述 / 参数 schema，右栏固定 210 高可滚动测试结果 + `Button::new("tool-test-run").primary()` 测试按钮 + 输入卡片 + 校验错误，未移植的 24 个工具单列显示说明；测试确认层仍叠在模态层上；`ui/tools.rs` 删除行下展开块，`source::FILES` 纳入新绘制文件；根包 `cargo test` 101 通过，副本库实拍模态层/遮罩关闭/关闭按钮/校验/确认/结果/滚动/最小窗，原库未写。
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |

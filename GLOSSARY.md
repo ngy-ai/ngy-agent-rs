@@ -44,7 +44,8 @@
 | executor | 任务台创建任务后的后端执行器：校验落任务行 → 后台线程跑 ReAct 循环（provider 流式解析、工具调用、事件落库）→ 收尾状态 | `crates/agent-rs`：`launch::prepare_launch` + `runner::run_prepared_task` + `loop_run`（ADR-100） |
 | read ledger | 本任务内已完整读过的文件台账（mtime_ns + size），是覆盖写/删除前必须对得上的前置守卫 | `agent_rs::tools::ToolEnv::ledger`（ADR-100） |
 | tool outcome | 工具结果的两半：喂给模型的 `model_text`，以及需要另发事件的 `event_category` / `event_title` / `details` | `agent_rs::tools::ToolOutcome`（ADR-100） |
-| tool test | 工具页详情里的一次性试调：表单输入 → `build_tool_arguments` → （非 `none` 权限先确认）→ 后台调用 `/api/tools/{name}/test` 的 Rust 等价运行器 → `ok/result/details/error/truncated/duration_ms`；只对已移植的 8 个核心工具有控件 | `agent_rs::tool_test::run_tool_test` + `src/tool_test.rs` + `Shell::tool_test`（ADR-101） |
+| tool test | 工具详情模态层右侧的一次性试调：表单输入 → `build_tool_arguments` → （非 `none` 权限先确认）→ 后台调用 `/api/tools/{name}/test` 的 Rust 等价运行器 → `ok/result/details/error/truncated/duration_ms`；只对已移植的 8 个核心工具有控件 | `agent_rs::tool_test::run_tool_test` + `src/tool_test.rs` + `Shell::tool_test`（ADR-101/110） |
+| tool detail modal | 工具页行末「详情」按钮打开的窗口根模态层：标题栏圆点 + 工具名 +「工具详情」+「关闭」，960×560 居中卡片，左栏元信息 / 描述 / 参数 schema，右栏测试结果 + 测试输入；遮罩为兄弟节点、点遮罩 `close_tool_detail` 即收起、卡片 `occlude` | `Shell::tool_detail_modal` + `tool_detail` + `src/pages/tool_detail_modal.rs`（ADR-110） |
 | gated tool test confirmation | 工具测试遇到非 `none` 权限时的窗口根确认层：说明测试会跳过确认框，取消不执行、确定才启动后台运行 | `Shell::tool_test_confirm_modal` + `tool_test.confirm`（ADR-101） |
 | skill root | 技能扫描的根文件夹列表：每行等宽路径 + `默认` 徽标或 `设为默认` + `移除`；添加 / 移除 / 设为默认各自即时保存并重扫（首个根自动为默认，最后一个不可移除，空输入静默忽略） | `skill_rs::SkillRoot` / `data.skill_roots` + `added_skill_root` / `removed_skill_root` / `default_skill_root`（ADR-105） |
 | add-skill dialog | 标题行右端「添加技能」打开的模态层：`选择添加方式` 三张卡——使用 Agent 创建（需求写入 composer 并切任务台）、本地上传（原生选择文件夹或 ZIP）、GitHub URL 导入（后台抓取），成功重扫并关层 | `Shell::skill_add_modal` + `SkillAddStep` + `src/pages/skills_add.rs`（ADR-105） |

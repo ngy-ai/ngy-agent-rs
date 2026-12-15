@@ -1,9 +1,10 @@
-//! The tools page's test flow: opening a detail builds one input entity per
-//! argument, the Test button turns the form into arguments (with the source's
-//! confirmation for gated tools), and the run itself happens on the background
-//! executor so a slow command cannot freeze the window.
+//! The tools page's detail modal and its test flow: clicking a row's「详情」
+//! builds one input entity per argument and opens a masked modal layer (ADR-110),
+//! the Test button turns the form into arguments (with the source's confirmation
+//! for gated tools), and the run itself happens on the background executor so a
+//! slow command cannot freeze the window.
 //!
-//! Source: `ToolDetailDialog.jsx` (`runTest`, `gated`) and
+//! Source: `ToolDetailDialog.jsx` + `ToolDetailBody.jsx` + `Modal.jsx` and
 //! `POST /api/tools/{name}/test`. The route bypasses the permission broker, so a
 //! non-`none` tool is confirmed here, before the run starts — the same place the
 //! browser's `window.confirm` sits.
@@ -12,9 +13,9 @@ use crate::tool_test::*;
 use crate::*;
 
 impl Shell {
-    /// A row click: toggle this tool's detail block. Opening (or closing) starts a
-    /// fresh test state and advances the epoch, so a still-running test from the
-    /// previous opening cannot write into the new one.
+    /// The「详情」button: open this tool in a fresh modal state. A new opening
+    /// advances the epoch, so a still-running test from a previous opening cannot
+    /// write into the new modal.
     pub(crate) fn open_tool_detail(
         &mut self,
         name: &str,
@@ -26,10 +27,6 @@ impl Shell {
             epoch,
             ..Default::default()
         };
-        if self.tool_detail.as_deref() == Some(name) {
-            self.tool_detail = None;
-            return;
-        }
         self.tool_detail = Some(name.to_string());
         let Some(tool) = dao_rs::TOOLS.iter().find(|tool| tool.name == name) else {
             return;
@@ -74,6 +71,19 @@ impl Shell {
             })
             .collect();
         self.tool_test.fields = fields;
+    }
+
+    /// Close the detail modal from its backdrop, its「关闭」button, or any other
+    /// dismissal. Advancing the epoch drops an in-flight test result and clears
+    /// the confirmation prompt with the modal.
+    pub(crate) fn close_tool_detail(&mut self, cx: &mut Context<Self>) {
+        self.tool_detail = None;
+        let epoch = self.tool_test.epoch.wrapping_add(1);
+        self.tool_test = ToolTestState {
+            epoch,
+            ..Default::default()
+        };
+        cx.notify();
     }
 
     /// A dropdown choice in the test form. The three choices share one handler so

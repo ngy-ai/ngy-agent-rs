@@ -29,7 +29,12 @@ mod layout_budget {
     fn every_table_fits_the_default_window() {
         fits(
             "工具",
-            &[TOOL_NAME_WIDTH, TOOL_PERMISSION_WIDTH, TOOL_PARAMS_WIDTH],
+            &[
+                TOOL_NAME_WIDTH,
+                TOOL_PERMISSION_WIDTH,
+                TOOL_PARAMS_WIDTH,
+                TOOL_ACTIONS_WIDTH,
+            ],
             120.,
         );
         fits(
@@ -164,6 +169,16 @@ mod layout_budget {
         );
         // 1024 这个最常见的窄档还留有余量（992 ≥ 977），不是刚好卡在线上。
         assert!(1024. - NARROW_PAGE_PADDING * 2. >= CONTENT_MIN_WIDTH);
+    }
+
+    /// 工具详情模态层（ADR-110）要装进最小窗 1009×600：遮罩 `p_4` 两侧各留 16，
+    /// 卡片 960×560 正好还有余量，不能要求窗口比最小尺寸更大才看得到边框。
+    #[test]
+    fn tool_detail_modal_fits_the_narrowest_window() {
+        let overlay_padding = 16.;
+        assert!(TOOL_DETAIL_WIDTH + overlay_padding * 2. <= NARROW_MIN_WIDTH);
+        assert!(TOOL_DETAIL_HEIGHT + overlay_padding * 2. <= 600.);
+        assert!(TOOL_DETAIL_TEST_WIDTH < TOOL_DETAIL_WIDTH);
     }
 }
 

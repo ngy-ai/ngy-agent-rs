@@ -132,6 +132,11 @@ impl Render for Shell {
         if self.schedule_delete_pending.is_some() {
             frame = frame.child(self.schedule_delete_modal(cx));
         }
+        // 工具详情模态层（ADR-110）：遮罩 + 居中卡片，卡片内是元信息、参数、
+        // 测试输入与结果；点遮罩或关闭按钮收起。
+        if self.tool_detail.is_some() {
+            frame = frame.child(self.tool_detail_modal(cx));
+        }
         // 工具测试的门禁确认（ADR-101）：源用 `window.confirm`，桌面端用窗口根
         // 模态层问同一句，确认前不进入运行态。
         if self.tool_test.confirm.is_some() {

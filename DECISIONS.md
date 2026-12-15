@@ -5264,3 +5264,68 @@ Consequences:
 
 - 智能体页与提供商 / 模型 / 记忆 / 工作区页的交互一致：标题行右端新建、表单进模态层、移除要过确认层，点遮罩即关；行内不再有「移除 → 确认」两击错点风险。
 - 验证：`cargo build` 通过；根包 `cargo test` 91 通过（含渲染源码规则与六语键集校验）。
+
+## ADR-110 — 工具详情改为带遮罩的模态层，点遮罩或「关闭」即收起
+
+Status: Accepted (2026-12-15)
+
+Context:
+
+- 用户给出参考图：工具页每行末有「操作 / 详情」按钮，点「详情」打开居中模态窗口（标题栏
+  圆点 + 工具名 +「工具详情」+「关闭」，左侧元信息 / 描述 / 参数 schema，右侧「测试结果」
+  与「测试输入」），并要求模态窗口必须有遮罩层，点击遮罩层关闭模态窗口。
+- 此前 ADR-048 把 `ToolDetailDialog` 做成行下方就地展开（整行点击），没有遮罩；ADR-101
+  在该展开块内补了测试表单，但布局是单列纵向排下来的。参考图的模态形状与源
+  `Modal.jsx` / `ToolDetailBody.jsx` 一致，而行末「详情」按钮也回到了源 `ToolManager.jsx`
+  的操作列。
+
+Decision:
+
+1. **模态层与遮罩**：新增 `src/pages/tool_detail_modal.rs` 的
+   `Shell::tool_detail_modal`，在 `shell/render.rs` 窗口根挂载（在工具测试确认层之前，
+   保证确认层能盖在它上面）。层本身 `absolute().inset_0().occlude()`；遮罩是兄弟节点
+   `.id("tool-detail-backdrop").absolute().inset_0().bg(theme.overlay)`，`on_any_mouse_down`
+   调 `close_tool_detail`；居中容器 `p_4` 里的卡片 `.id("tool-detail-card").occlude()` 拦住
+   卡片内点击。`close_tool_detail` 清空 `tool_detail`、重置 `tool_test` 并递增 `epoch`，
+   关闭时仍在跑的后台测试结果不会再写回。标题栏「关闭」（`dialogClose`）是第二个入口。
+2. **尺寸**：`layout.rs` 新增 `TOOL_DETAIL_WIDTH = 960`、`TOOL_DETAIL_HEIGHT = 560`、
+   `TOOL_DETAIL_TEST_WIDTH = 340`。源 `.modal-dialog-tool` 是 `min(1080px, 100%)`，但
+   桌面最小窗 1009×600 去掉遮罩 `p_4` 只有 977×568，960×560 让默认窗与最小窗都能完整
+   露出卡片边框（`layout_budget::tool_detail_modal_fits_the_narrowest_window` 钉住）；
+   右侧测试列 340 按源 1.6fr / 1fr 在 960 宽下的实际比例取整。
+3. **模态卡片**：标题栏是主题色圆点 + 工具名（`text_base` 加粗）+「工具详情」小字 +
+   右端「关闭」按钮（`action_button` + `.click`）。主体是 `p_5` 的可滚动内容，按参考图
+   做左右两栏：左栏 `flex_1` 从上到下是元信息、带语言开关的工具描述、参数标题和每参数
+   schema 卡片（名称 / 类型 / 必填徽标 / 描述）；右栏固定 340，从上到下是固定 210 高
+   可滚动的「测试结果」框（标题行带成功/失败徽标与耗时）、「测试输入」标题 + 主按钮、
+   每参数输入卡片（参数头 + 输入控件）、校验错误红字。测试主按钮改用 gpui-component
+   `Button::new("tool-test-run").primary().compact().text_xs().loading(running)`，得到参考图
+   里实心主按钮（加载态自动禁用），不再手画描边按钮。
+4. **未移植工具**：24 个无执行器的工具保持单列布局：元信息 + 描述 + 参数 schema + 既有
+   `toolTestNotAvailable` 说明；不画右侧测试列。
+5. **列表操作列**：`ui/tools.rs` 新增 `TOOL_ACTIONS_WIDTH = 96`；表头末列
+   `modelListActions`（操作），每行 `action_button(toolDetail)`（`tool-detail-{name}`）打开
+   模态层。行本身不再可点、不再画行下详情块；`layout_budget::every_table_fits_the_default_window`
+   的工具条目把 96 计入（420+200+80+96+32+120 = 948 ≤ 977）。`ui/tools.rs` 删除旧
+   `tool_detail_block`（`detail_row` 等共享文本助手保留），`ui/tool_test.rs` 的结果区改成
+   `tool_test_result_cell`（结果框内部整体滚动，内部 `output_block` 不再各自限高）；
+   `pages/tool_test.rs` 保留打开/关闭、表单校验、确认层与后台执行，主体拆到
+   `pages/tool_detail_modal.rs`（483 行）。`src/tests/source.rs` 把
+   `ui/tool_test.rs`、`pages/tool_test.rs`、`pages/tool_detail_modal.rs`、`shell/render.rs`
+   纳入绘制源码规则扫描。
+6. **与源布局的取舍**：用户参考图里左栏长描述与右栏测试输入是并排可见的两条独立列流；
+   源 CSS grid 把结果格与左栏第一行等高，会把测试输入推到长描述下方。这里按参考图做
+   独立两栏（结果框固定高度、内部滚动），测试字段在打开模态时始终可见。
+7. **验证**：`cargo test --bin ngy-rust-agent` 101 通过（含 `layout_budget`、绘制源码扫描
+   与六语键校验），`cargo build` 通过。实拍（副本库 + 临时 `NGY_DB`/`NGY_UI`，`NGY_PAGE=tools`）：
+   工具页操作列「详情」→ 模态层与遮罩 → 点测试空必填显示红字 → 输入 `*.md` → 测试按钮弹出
+   窗口根确认层并盖在模态层上 → 点确定显示「执行成功 1 ms」与结果/`{}` details → 滚轮滚动
+   左栏 schema → 点遮罩关闭回工具页（页面未跳转）→ 点「关闭」同样收起；最小窗 1009×600
+   下模态卡片完整收进可视区。实拍用副本库，原库未写，进程已关闭。
+
+Consequences:
+
+- 取代 ADR-048 的「行下方就地展开」与整行点击：工具详情回到参考图 / 源 `ToolDetailDialog`
+  的带遮罩模态窗口，遮罩点击、关闭按钮、测试流程与确认层叠放均可用。
+- 与源差异：模态尺寸改为适配桌面最小窗的 960×560（源对浏览器按 `min(1080px, 100%)`）；
+  两栏按参考图独立流动而非源 grid 行对齐；测试列仍只对已移植的 8 个工具有控件。

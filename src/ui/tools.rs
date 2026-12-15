@@ -1,5 +1,6 @@
-//! The tools page's own drawing: its categories, its row, and the read-only
-//! detail block that opens under a row (ADR-048).
+//! The tools page's own drawing: its categories, its row, and the detail
+//! labels. The detail itself now opens in a modal layer (ADR-110); this module
+//! keeps the row and the pure text helpers that modal and list share.
 //!
 //! The descriptions are the one place two languages meet: `description` is the
 //! registry's English and `description_zh` its translation, and the toggle
@@ -55,6 +56,9 @@ pub(crate) fn category_title(label: &'static str, lang: Lang, count: usize) -> S
 pub(crate) const TOOL_NAME_WIDTH: f32 = 420.;
 pub(crate) const TOOL_PERMISSION_WIDTH: f32 = 200.;
 pub(crate) const TOOL_PARAMS_WIDTH: f32 = 80.;
+/// 行末「详情」按钮列（ADR-110）：照源 `ToolManager.jsx` 补回操作列，按钮才是
+/// 打开模态层的入口，整行不再是点击目标。
+pub(crate) const TOOL_ACTIONS_WIDTH: f32 = 96.;
 
 pub(crate) fn tool_header(theme: &Theme, lang: Lang) -> AnyElement {
     let mut head = h_flex()
@@ -67,6 +71,7 @@ pub(crate) fn tool_header(theme: &Theme, lang: Lang) -> AnyElement {
         (tr(lang, "toolListName"), TOOL_NAME_WIDTH),
         (tr(lang, "toolListPermission"), TOOL_PERMISSION_WIDTH),
         (tr(lang, "toolListParams"), TOOL_PARAMS_WIDTH),
+        (tr(lang, "modelListActions"), TOOL_ACTIONS_WIDTH),
     ] {
         head = head.child(
             div()
@@ -79,6 +84,7 @@ pub(crate) fn tool_header(theme: &Theme, lang: Lang) -> AnyElement {
     head.child(
         div()
             .flex_1()
+            .min_w(px(0.))
             .text_xs()
             .text_color(theme.muted_foreground)
             .child(tr(lang, "toolListAgents")),
@@ -86,40 +92,28 @@ pub(crate) fn tool_header(theme: &Theme, lang: Lang) -> AnyElement {
     .into_any_element()
 }
 
-/// One tool: name over its truncated description, the gate, the arity, and who
-/// may call it.
-///
-/// 整行可点：源的每行末尾有一个「详情」按钮，本端的表格（会话、记忆、定时运行）
-/// 一律点行，多开一列按钮只为重复这件事。展开的那一行带底色，理由见 ADR-048。
+/// One tool: name over its truncated description, the gate, the arity, who may
+/// call it, and the「详情」button that opens the modal layer (ADR-110).
 pub(crate) fn tool_row(
     theme: &Theme,
     tool: &ToolSpec,
     agents: &[&str],
     show_english: bool,
-    open: bool,
     weak: WeakEntity<Shell>,
     lang: Lang,
 ) -> AnyElement {
     let name = tool.name;
-    // 展开态不再靠整行底色：那一档灰和悬停底色是同一个 `secondary_hover`，两个都
-    // 要就没有一个看得清。开着的那一行写名字加粗，证据是紧贴在下面的详情块——它本身
-    // 有底色，行与块连在一起就说明这块是从哪一行开的（ADR-050）。
-    let mut name_cell = div().text_sm().child(tool.name);
-    if open {
-        name_cell = name_cell.font_weight(FontWeight::MEDIUM);
-    }
     h_flex()
         .id(SharedString::from(format!("tool-{}", tool.name)))
         .px_4()
         .py_2()
         .border_b_1()
         .border_color(theme.border)
-        .cursor_pointer()
         .child(
             v_flex()
                 .w(px(TOOL_NAME_WIDTH))
                 .gap_1()
-                .child(name_cell)
+                .child(div().text_sm().child(tool.name))
                 .child(
                     div()
                         .text_xs()
@@ -192,13 +186,22 @@ pub(crate) fn tool_row(
                     agents.join(", ")
                 }),
         )
-        .click(theme, move |_, window, app| {
-            let _ = weak.update(app, |this, cx| {
-                // 再点一次收起：源里关掉对话框是同一个意思；打开时顺手建测试表单。
-                this.open_tool_detail(name, window, cx);
-                cx.notify();
-            });
-        })
+        .child(
+            h_flex()
+                .w(px(TOOL_ACTIONS_WIDTH))
+                .flex_shrink_0()
+                .items_center()
+                .child(
+                    action_button(theme, tr(lang, "toolDetail"), false)
+                        .id(SharedString::from(format!("tool-detail-{}", tool.name)))
+                        .click(theme, move |_, window, app| {
+                            let _ = weak.update(app, |this, cx| {
+                                this.open_tool_detail(name, window, cx);
+                                cx.notify();
+                            });
+                        }),
+                ),
+        )
         .into_any_element()
 }
 
@@ -362,218 +365,5 @@ pub(crate) fn detail_row(theme: &Theme, label: &'static str, value: AnyElement) 
         // 值这一栏是行不是块：块会把里面那枚徽标拉到整行宽（走查所见：门禁标签
         // 变成一条横贯面板的胶囊）。
         .child(h_flex().flex_1().min_w(px(0.)).child(value))
-        .into_any_element()
-}
-
-/// The dialog's body, expanded under the row it belongs to.
-///
-/// `ToolDetailDialog` 上半截是 `ToolMeta` + `ToolDescription` + 参数表，下半截是测试
-/// 表单（`ParameterInput` + `buildArguments` + `POST /api/tools/{name}/test`）。
-/// 本端有执行器的 8 个核心工具（ADR-100）把参数与测试输入并排画在同一块里，并接上
-/// 测试按钮与结果框（ADR-101）；未移植执行器的工具仍显示只读详情和一句说明。
-pub(crate) fn tool_detail_block(
-    theme: &Theme,
-    tool: &ToolSpec,
-    agents: &[Agent],
-    show_english: bool,
-    test: &ToolTestState,
-    weak: WeakEntity<Shell>,
-    lang: Lang,
-) -> AnyElement {
-    let implemented = agent_rs::tools::is_implemented(tool.name);
-    let gate_color = if tool.permission == "none" {
-        theme.muted_foreground
-    } else {
-        theme.warning
-    };
-
-    // 使用该工具的智能体：一枚小标签一个名字，没有就是一句解释——空着会让人以为是
-    // 没查到，而这里查过了。
-    let names = agent_names(tool, agents);
-    let mut who = h_flex().flex_wrap().gap_1();
-    if names.is_empty() {
-        who = who.child(
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(tr(lang, "toolNoAgents")),
-        );
-    } else {
-        for name in names {
-            who = who.child(
-                div()
-                    .px_1()
-                    .rounded_sm()
-                    .border_1()
-                    .border_color(theme.border)
-                    .text_xs()
-                    .child(name.to_string()),
-            );
-        }
-    }
-
-    let meta = v_flex()
-        .gap_1()
-        .child(detail_row(
-            theme,
-            tr(lang, "toolListPermission"),
-            status_badge(theme, permission_label(tool.permission, lang), gate_color)
-                .into_any_element(),
-        ))
-        .child(detail_row(
-            theme,
-            tr(lang, "toolDetailScopes"),
-            div()
-                .text_sm()
-                .child(scope_summary(tool, lang))
-                .into_any_element(),
-        ))
-        .child(detail_row(
-            theme,
-            tr(lang, "toolDetailSource"),
-            div()
-                .text_xs()
-                .child(tool.source.to_string())
-                .into_any_element(),
-        ))
-        .child(detail_row(
-            theme,
-            tr(lang, "toolDetailPreview"),
-            div()
-                .text_sm()
-                .child(preview_label(tool.has_preview, lang))
-                .into_any_element(),
-        ))
-        .child(detail_row(
-            theme,
-            tr(lang, "toolDetailAgents"),
-            who.into_any_element(),
-        ));
-
-    // 语言开关照源重复一次：窗口顶部那个在滚动后看不见，而详情里换语言时读的就是
-    // 这一段。两个开关是同一个状态，源里的两个按钮也是这样（它那边还有一颗在参数
-    // 标题旁，那颗只改描述语言、自己那一栏什么都不动，所以本端只画一颗）。
-    let toggle = description_toggle(
-        theme,
-        lang,
-        show_english,
-        SharedString::from(format!("tool-detail-language-{}", tool.name)),
-        weak.clone(),
-    );
-
-    let description = v_flex()
-        .gap_1()
-        .child(
-            h_flex()
-                .items_center()
-                .justify_between()
-                .child(div().text_sm().child(tr(lang, "toolDetailDescription")))
-                .children(toggle),
-        )
-        .child(
-            div()
-                .text_sm()
-                .child(shown_tool_description(tool, show_english, lang)),
-        );
-
-    let mut params_head = h_flex()
-        .items_center()
-        .gap_2()
-        .child(div().text_sm().child(tr(lang, "agentToolParams")));
-    if implemented {
-        // 左栏标题仍是「参数」，右栏标题与按钮就是源里测试表单那一栏的表头；
-        // 每个输入框跟着自己的 schema 卡片走，不用再重复参数名。
-        params_head = params_head.child(div().flex_1()).child(
-            h_flex()
-                .items_center()
-                .gap_2()
-                .child(div().text_sm().child(tr(lang, "toolTestPanel")))
-                .child(tool_test_run_button(
-                    theme,
-                    test.running,
-                    weak.clone(),
-                    lang,
-                )),
-        );
-    }
-    let mut params = v_flex().gap_2().child(params_head);
-    if tool.params.is_empty() {
-        // `ToolDetailBody` 的两支：声明了 schema 但没有可填的属性时把原文贴出来，
-        // 连 schema 都没有时才说「没有参数」——后者是「不用填」，前者是「有声明但
-        // 没有东西可填」，混成一句会让读者以为注册表里什么都没写。
-        params = match tool.empty_schema_json {
-            Some(json) => params.child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(json.to_string()),
-            ),
-            None => params.child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(tr(lang, "toolNoParams")),
-            ),
-        };
-    } else {
-        for (index, param) in tool.params.iter().enumerate() {
-            let mut head = h_flex()
-                .items_center()
-                .gap_2()
-                .child(div().text_sm().child(param.name.to_string()))
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(param.ty.to_string()),
-                );
-            if param.required {
-                head = head.child(status_badge(theme, tr(lang, "agentToolRequired"), theme.primary));
-            }
-            let mut item = v_flex().gap_1().child(head).child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(param_description(param, lang).to_string()),
-            );
-            if implemented {
-                if let Some(field) = test
-                    .fields
-                    .get(index)
-                    .filter(|field| field.param.name == param.name)
-                {
-                    item = item.child(v_flex().w_full().pt_1().child(tool_test_field(
-                        field,
-                        index,
-                        weak.clone(),
-                        lang,
-                    )));
-                }
-            }
-            params = params.child(item);
-        }
-    }
-
-    let footer = if implemented {
-        tool_test_result_section(theme, tool, test, lang)
-    } else {
-        div()
-            .text_xs()
-            .text_color(theme.muted_foreground)
-            .child(tr(lang, "toolTestNotAvailable"))
-            .into_any_element()
-    };
-
-    v_flex()
-        .gap_3()
-        .px_4()
-        .py_3()
-        .border_b_1()
-        .border_color(theme.border)
-        .bg(theme.secondary_hover)
-        .child(meta)
-        .child(description)
-        .child(params)
-        .child(footer)
         .into_any_element()
 }

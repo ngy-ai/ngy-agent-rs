@@ -104,10 +104,10 @@ impl Shell {
     /// 组头数字是该组**命中**的行数——`groupTools` 只把有行的类别放进桶里，所以
     /// 源也不会留下空组标题。
     ///
-    /// Descriptions are cut at 140 characters, like the source row; the full text and
-    /// the parameter schema are a click away, in the row's detail block (ADR-048).
-    /// 一行一画、展开的那一行带底色：桌面端的表格都点行，源每行末尾那颗「详情」
-    /// 按钮在这里没有第二次必要。
+    /// Descriptions are cut at 140 characters, like the source row; the full text,
+    /// the parameter schema and the test form open in the modal layer from the
+    /// row's「详情」button (ADR-110).
+    /// 行内只画摘要；点击行末「详情」打开带遮罩的模态层，遮罩或关闭按钮收起。
     pub(crate) fn tool_catalog(
         &self,
         theme: &Theme,
@@ -136,27 +136,14 @@ impl Shell {
             let mut rows = v_flex();
             for tool in &tools {
                 let agents = agent_names(tool, &self.data.agents);
-                let open = self.tool_detail.as_deref() == Some(tool.name);
                 rows = rows.child(tool_row(
                     theme,
                     tool,
                     &agents,
                     english,
-                    open,
                     weak.clone(),
                     self.lang,
                 ));
-                if open {
-                    rows = rows.child(tool_detail_block(
-                        theme,
-                        tool,
-                        &self.data.agents,
-                        english,
-                        &self.tool_test,
-                        weak.clone(),
-                        self.lang,
-                    ));
-                }
             }
             content = content.child(
                 v_flex()

@@ -20,6 +20,7 @@ pub(crate) mod schedules;
 pub(crate) mod skills;
 pub(crate) mod skills_add;
 pub(crate) mod tasks;
+pub(crate) mod tool_detail_modal;
 pub(crate) mod tool_test;
 pub(crate) mod tools;
 pub(crate) mod workspaces;
