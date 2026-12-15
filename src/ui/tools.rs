@@ -125,7 +125,10 @@ pub(crate) fn tool_row(
                         // 没有译名的工具两种状态都显示英文——`shown_description`
                         // 就是这条规则，行里不再各写一遍。空串再退到「暂无描述」，
                         // 与源表达式末尾那半截 `|| translate("agentToolNoDescription")` 一致。
-                        .child(shorten(shown_tool_description(tool, show_english, lang), 140)),
+                        .child(shorten(
+                            shown_tool_description(tool, show_english, lang),
+                            140,
+                        )),
                 ),
         )
         .child(

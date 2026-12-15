@@ -140,10 +140,12 @@ fn output_block(theme: &Theme, text: &str, color: gpui_kit::Hsla) -> Div {
 /// `TestResultBody` rules — no result -> hint, failure -> red error, success ->
 /// result (or `-`), details, and the truncation hint.
 pub(crate) fn tool_test_result_cell(theme: &Theme, test: &ToolTestState, lang: Lang) -> AnyElement {
-    let mut result_head = h_flex()
-        .items_center()
-        .gap_2()
-        .child(div().text_sm().font_weight(FontWeight::MEDIUM).child(tr(lang, "toolTestResult")));
+    let mut result_head = h_flex().items_center().gap_2().child(
+        div()
+            .text_sm()
+            .font_weight(FontWeight::MEDIUM)
+            .child(tr(lang, "toolTestResult")),
+    );
     if let Some(result) = &test.result {
         result_head = result_head
             .child(status_badge(

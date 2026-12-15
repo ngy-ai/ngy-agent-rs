@@ -59,12 +59,7 @@ impl Shell {
                             .border_1()
                             .border_color(theme.border)
                             .bg(theme.background)
-                            .child(tool_detail_header(
-                                theme,
-                                tool,
-                                close_target,
-                                self.lang,
-                            ))
+                            .child(tool_detail_header(theme, tool, close_target, self.lang))
                             .child(tool_detail_body(
                                 theme,
                                 tool,
@@ -78,7 +73,6 @@ impl Shell {
             )
             .into_any_element()
     }
-
 }
 
 /// The modal's title bar: primary dot, tool name over the「工具详情」hint, and
@@ -216,11 +210,7 @@ fn tool_detail_body(
                             .font_weight(FontWeight::MEDIUM)
                             .child(tr(lang, "toolTestPanel")),
                     )
-                    .child(tool_test_run_button(
-                        test.running,
-                        weak.clone(),
-                        lang,
-                    )),
+                    .child(tool_test_run_button(test.running, weak.clone(), lang)),
             );
         if tool.params.is_empty() {
             right = right.child(
@@ -242,19 +232,14 @@ fn tool_detail_body(
                     .get(index)
                     .filter(|field| field.param.name == param.name)
                 {
-                    input_card = input_card
-                        .child(tool_test_field(field, index, weak.clone(), lang));
+                    input_card =
+                        input_card.child(tool_test_field(field, index, weak.clone(), lang));
                 }
                 right = right.child(input_card);
             }
         }
         if let Some(error) = &test.input_error {
-            right = right.child(
-                div()
-                    .text_xs()
-                    .text_color(theme.red)
-                    .child(error.clone()),
-            );
+            right = right.child(div().text_xs().text_color(theme.red).child(error.clone()));
         }
 
         scroll = scroll.child(
