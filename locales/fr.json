@@ -1005,7 +1005,7 @@
   "sessionRounds": "{} tours · {}",
   "toolNoAgents": "Aucun agent n'active cet outil",
   "toolNoParams": "Cet outil ne prend aucun paramètre.",
-  "toolTestNotAvailable": "Le test n'existe pas dans l'application bureau : il exécuterait vraiment l'outil, et il n'y a pas de runtime ici.",
+  "toolTestNotAvailable": "L'exécution de cet outil n'est pas encore portée dans l'application bureau ; il ne peut donc pas être testé ici.",
   "toolDescriptionLanguage": "Langue des descriptions : basculer entre la langue de l'interface et l'anglais",
   "guiBackendReadOnly": "Les réglages de cette page priment sur {} du .env. Vue en lecture seule : l'écriture se fait dans le panneau web.",
   "guiScheduleNamePlaceholder": "Nom (vide : première ligne du prompt, 40 caractères au plus)",

@@ -1005,7 +1005,7 @@
   "sessionRounds": "{} Runden · {}",
   "toolNoAgents": "Kein Agent aktiviert dieses Tool",
   "toolNoParams": "Dieses Tool hat keine Parameter.",
-  "toolTestNotAvailable": "Testeingaben gibt es im Desktop-Fenster nicht: sie würden das Tool wirklich ausführen, und hier läuft keine Tool-Runtime.",
+  "toolTestNotAvailable": "Die Ausführung dieses Tools ist noch nicht in die Desktop-App portiert; es kann hier daher nicht getestet werden.",
   "toolDescriptionLanguage": "Sprache der Beschreibungen: zwischen Oberflächensprache und Englisch wechseln",
   "guiBackendReadOnly": "Einstellungen dieser Seite überschreiben {} aus der .env. Schreibgeschützte Ansicht: Schreiben erfolgt im Web-Panel.",
   "guiScheduleNamePlaceholder": "Name (leer: erste Zeile des Prompts, höchstens 40 Zeichen)",

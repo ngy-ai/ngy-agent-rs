@@ -1,0 +1,1799 @@
+{
+ "_source": "fixtures/tools.json evaluated by AgentDetail.jsx's normalizeParameters and toolMeta.js's initialValues/buildArguments, plus ParameterInput.jsx's branch rules",
+ "tool_count": 32,
+ "param_total": 115,
+ "tools": [
+  {
+   "name": "todo_write",
+   "params": [
+    {
+     "name": "todos",
+     "type": "array",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "textarea",
+     "placeholder": "[\"value\"]"
+    }
+   ],
+   "initial_values": {
+    "todos": ""
+   }
+  },
+  {
+   "name": "memory_search",
+   "params": [
+    {
+     "name": "query",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "query"
+    },
+    {
+     "name": "limit",
+     "type": "integer",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "limit"
+    }
+   ],
+   "initial_values": {
+    "query": "",
+    "limit": ""
+   }
+  },
+  {
+   "name": "memory_save",
+   "params": [
+    {
+     "name": "name",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "name"
+    },
+    {
+     "name": "type",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [
+      "user",
+      "feedback",
+      "project",
+      "reference"
+     ],
+     "input": "select",
+     "placeholder": "type"
+    },
+    {
+     "name": "description",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "description"
+    },
+    {
+     "name": "body",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "body"
+    },
+    {
+     "name": "scope",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [
+      "persistent",
+      "current_task"
+     ],
+     "input": "select",
+     "placeholder": "scope"
+    }
+   ],
+   "initial_values": {
+    "name": "",
+    "type": "",
+    "description": "",
+    "body": "",
+    "scope": ""
+   }
+  },
+  {
+   "name": "task_create",
+   "params": [
+    {
+     "name": "subject",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "subject"
+    },
+    {
+     "name": "description",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "description"
+    }
+   ],
+   "initial_values": {
+    "subject": "",
+    "description": ""
+   }
+  },
+  {
+   "name": "task_update",
+   "params": [
+    {
+     "name": "task_id",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "task_id"
+    },
+    {
+     "name": "add_blocked_by",
+     "type": "array",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "textarea",
+     "placeholder": "[\"value\"]"
+    }
+   ],
+   "initial_values": {
+    "task_id": "",
+    "add_blocked_by": ""
+   }
+  },
+  {
+   "name": "task_list",
+   "params": [],
+   "initial_values": {}
+  },
+  {
+   "name": "task_get",
+   "params": [
+    {
+     "name": "task_id",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "task_id"
+    }
+   ],
+   "initial_values": {
+    "task_id": ""
+   }
+  },
+  {
+   "name": "task_claim",
+   "params": [
+    {
+     "name": "task_id",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "task_id"
+    }
+   ],
+   "initial_values": {
+    "task_id": ""
+   }
+  },
+  {
+   "name": "task_complete",
+   "params": [
+    {
+     "name": "task_id",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "task_id"
+    }
+   ],
+   "initial_values": {
+    "task_id": ""
+   }
+  },
+  {
+   "name": "subagent",
+   "params": [
+    {
+     "name": "prompt",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "prompt"
+    }
+   ],
+   "initial_values": {
+    "prompt": ""
+   }
+  },
+  {
+   "name": "workflow",
+   "params": [
+    {
+     "name": "name",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [
+      "review-changes"
+     ],
+     "input": "select",
+     "placeholder": "name"
+    },
+    {
+     "name": "args",
+     "type": "object",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "textarea",
+     "placeholder": "{\"key\": \"value\"}"
+    },
+    {
+     "name": "resume_from_run_id",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "resume_from_run_id"
+    }
+   ],
+   "initial_values": {
+    "name": "",
+    "args": "",
+    "resume_from_run_id": ""
+   }
+  },
+  {
+   "name": "team_spawn",
+   "params": [
+    {
+     "name": "name",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "name"
+    },
+    {
+     "name": "role",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "role"
+    },
+    {
+     "name": "prompt",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "prompt"
+    },
+    {
+     "name": "task_id",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "task_id"
+    }
+   ],
+   "initial_values": {
+    "name": "",
+    "role": "",
+    "prompt": "",
+    "task_id": ""
+   }
+  },
+  {
+   "name": "team_send",
+   "params": [
+    {
+     "name": "to",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "to"
+    },
+    {
+     "name": "content",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "content"
+    }
+   ],
+   "initial_values": {
+    "to": "",
+    "content": ""
+   }
+  },
+  {
+   "name": "team_status",
+   "params": [
+    {
+     "name": "wait_seconds",
+     "type": "number",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "wait_seconds"
+    }
+   ],
+   "initial_values": {
+    "wait_seconds": ""
+   }
+  },
+  {
+   "name": "team_shutdown",
+   "params": [
+    {
+     "name": "name",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "name"
+    }
+   ],
+   "initial_values": {
+    "name": ""
+   }
+  },
+  {
+   "name": "code_interpreter",
+   "params": [
+    {
+     "name": "code",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "code"
+    }
+   ],
+   "initial_values": {
+    "code": ""
+   }
+  },
+  {
+   "name": "glob",
+   "params": [
+    {
+     "name": "pattern",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "pattern"
+    },
+    {
+     "name": "path",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "path"
+    }
+   ],
+   "initial_values": {
+    "pattern": "",
+    "path": ""
+   }
+  },
+  {
+   "name": "grep",
+   "params": [
+    {
+     "name": "pattern",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "pattern"
+    },
+    {
+     "name": "path",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "path"
+    },
+    {
+     "name": "glob",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "glob"
+    },
+    {
+     "name": "type",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "type"
+    },
+    {
+     "name": "output_mode",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [
+      "content",
+      "files_with_matches",
+      "count"
+     ],
+     "input": "select",
+     "placeholder": "output_mode"
+    },
+    {
+     "name": "case_insensitive",
+     "type": "boolean",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "select",
+     "placeholder": "case_insensitive"
+    },
+    {
+     "name": "multiline",
+     "type": "boolean",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "select",
+     "placeholder": "multiline"
+    },
+    {
+     "name": "line_numbers",
+     "type": "boolean",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "select",
+     "placeholder": "line_numbers"
+    },
+    {
+     "name": "context",
+     "type": "integer",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "context"
+    },
+    {
+     "name": "before_context",
+     "type": "integer",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "before_context"
+    },
+    {
+     "name": "after_context",
+     "type": "integer",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "after_context"
+    },
+    {
+     "name": "head_limit",
+     "type": "integer",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "head_limit"
+    },
+    {
+     "name": "offset",
+     "type": "integer",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "offset"
+    }
+   ],
+   "initial_values": {
+    "pattern": "",
+    "path": "",
+    "glob": "",
+    "type": "",
+    "output_mode": "",
+    "case_insensitive": "",
+    "multiline": "",
+    "line_numbers": "",
+    "context": "",
+    "before_context": "",
+    "after_context": "",
+    "head_limit": "",
+    "offset": ""
+   }
+  },
+  {
+   "name": "web_search",
+   "params": [
+    {
+     "name": "query",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "query"
+    },
+    {
+     "name": "allowed_domains",
+     "type": "array",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "textarea",
+     "placeholder": "[\"value\"]"
+    },
+    {
+     "name": "blocked_domains",
+     "type": "array",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "textarea",
+     "placeholder": "[\"value\"]"
+    },
+    {
+     "name": "num_results",
+     "type": "integer",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "num_results"
+    },
+    {
+     "name": "search_type",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [
+      "auto",
+      "fast",
+      "deep"
+     ],
+     "input": "select",
+     "placeholder": "search_type"
+    },
+    {
+     "name": "context_max_characters",
+     "type": "integer",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "context_max_characters"
+    }
+   ],
+   "initial_values": {
+    "query": "",
+    "allowed_domains": "",
+    "blocked_domains": "",
+    "num_results": "",
+    "search_type": "",
+    "context_max_characters": ""
+   }
+  },
+  {
+   "name": "web_fetch",
+   "params": [
+    {
+     "name": "url",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "url"
+    }
+   ],
+   "initial_values": {
+    "url": ""
+   }
+  },
+  {
+   "name": "web_browser",
+   "params": [
+    {
+     "name": "url",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "url"
+    },
+    {
+     "name": "action",
+     "type": "string",
+     "required": false,
+     "default_value": "navigate",
+     "options": [
+      "navigate",
+      "screenshot"
+     ],
+     "input": "select",
+     "placeholder": "navigate"
+    }
+   ],
+   "initial_values": {
+    "url": "",
+    "action": "navigate"
+   }
+  },
+  {
+   "name": "vault_http",
+   "params": [
+    {
+     "name": "url",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "url"
+    },
+    {
+     "name": "vault_auth_key",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "vault_auth_key"
+    },
+    {
+     "name": "reason",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "reason"
+    },
+    {
+     "name": "method",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [
+      "GET",
+      "POST",
+      "PUT",
+      "PATCH",
+      "DELETE"
+     ],
+     "input": "select",
+     "placeholder": "method"
+    },
+    {
+     "name": "auth_scheme",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [
+      "bearer",
+      "basic",
+      "header_x_api_key",
+      "custom"
+     ],
+     "input": "select",
+     "placeholder": "auth_scheme"
+    },
+    {
+     "name": "auth_header_name",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "auth_header_name"
+    },
+    {
+     "name": "body",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "body"
+    },
+    {
+     "name": "body_content_type",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "body_content_type"
+    }
+   ],
+   "initial_values": {
+    "url": "",
+    "vault_auth_key": "",
+    "reason": "",
+    "method": "",
+    "auth_scheme": "",
+    "auth_header_name": "",
+    "body": "",
+    "body_content_type": ""
+   }
+  },
+  {
+   "name": "read_file",
+   "params": [
+    {
+     "name": "file_path",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "file_path"
+    },
+    {
+     "name": "offset",
+     "type": "integer",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "offset"
+    },
+    {
+     "name": "limit",
+     "type": "integer",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "limit"
+    },
+    {
+     "name": "encoding",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "encoding"
+    }
+   ],
+   "initial_values": {
+    "file_path": "",
+    "offset": "",
+    "limit": "",
+    "encoding": ""
+   }
+  },
+  {
+   "name": "edit_file",
+   "params": [
+    {
+     "name": "file_path",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "file_path"
+    },
+    {
+     "name": "old_string",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "old_string"
+    },
+    {
+     "name": "new_string",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "new_string"
+    },
+    {
+     "name": "replace_all",
+     "type": "boolean",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "select",
+     "placeholder": "replace_all"
+    },
+    {
+     "name": "encoding",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "encoding"
+    }
+   ],
+   "initial_values": {
+    "file_path": "",
+    "old_string": "",
+    "new_string": "",
+    "replace_all": "",
+    "encoding": ""
+   }
+  },
+  {
+   "name": "write_file",
+   "params": [
+    {
+     "name": "file_path",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "file_path"
+    },
+    {
+     "name": "content",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "content"
+    },
+    {
+     "name": "encoding",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "encoding"
+    }
+   ],
+   "initial_values": {
+    "file_path": "",
+    "content": "",
+    "encoding": ""
+   }
+  },
+  {
+   "name": "delete_file",
+   "params": [
+    {
+     "name": "file_path",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "file_path"
+    }
+   ],
+   "initial_values": {
+    "file_path": ""
+   }
+  },
+  {
+   "name": "exec_command",
+   "params": [
+    {
+     "name": "command",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "command"
+    },
+    {
+     "name": "timeout",
+     "type": "integer",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "timeout"
+    },
+    {
+     "name": "description",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "description"
+    },
+    {
+     "name": "run_in_background",
+     "type": "boolean",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "select",
+     "placeholder": "run_in_background"
+    },
+    {
+     "name": "tty",
+     "type": "boolean",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "select",
+     "placeholder": "tty"
+    },
+    {
+     "name": "dangerouslyDisableSandbox",
+     "type": "boolean",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "select",
+     "placeholder": "dangerouslyDisableSandbox"
+    }
+   ],
+   "initial_values": {
+    "command": "",
+    "timeout": "",
+    "description": "",
+    "run_in_background": "",
+    "tty": "",
+    "dangerouslyDisableSandbox": ""
+   }
+  },
+  {
+   "name": "write_stdin",
+   "params": [
+    {
+     "name": "session_id",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "session_id"
+    },
+    {
+     "name": "chars",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "chars"
+    },
+    {
+     "name": "yield_time_ms",
+     "type": "integer",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "yield_time_ms"
+    },
+    {
+     "name": "max_output_tokens",
+     "type": "integer",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "max_output_tokens"
+    }
+   ],
+   "initial_values": {
+    "session_id": "",
+    "chars": "",
+    "yield_time_ms": "",
+    "max_output_tokens": ""
+   }
+  },
+  {
+   "name": "computer_observe",
+   "params": [
+    {
+     "name": "action",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [
+      "list_apps",
+      "list_windows",
+      "get_window_state",
+      "get_desktop_state",
+      "get_browser_state"
+     ],
+     "input": "select",
+     "placeholder": "action"
+    },
+    {
+     "name": "pid",
+     "type": "integer",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "pid"
+    },
+    {
+     "name": "window_id",
+     "type": "integer",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "window_id"
+    },
+    {
+     "name": "screenshot",
+     "type": "boolean",
+     "required": false,
+     "default_value": "true",
+     "options": [],
+     "input": "select",
+     "placeholder": "true"
+    }
+   ],
+   "initial_values": {
+    "action": "",
+    "pid": "",
+    "window_id": "",
+    "screenshot": "true"
+   }
+  },
+  {
+   "name": "computer_control",
+   "params": [
+    {
+     "name": "action",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [
+      "launch_app",
+      "click",
+      "double_click",
+      "right_click",
+      "drag",
+      "scroll",
+      "press_key",
+      "hotkey",
+      "type_text",
+      "set_window_frame",
+      "invoke_menu",
+      "bring_to_front"
+     ],
+     "input": "select",
+     "placeholder": "action"
+    },
+    {
+     "name": "pid",
+     "type": "integer",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "pid"
+    },
+    {
+     "name": "window_id",
+     "type": "integer",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "window_id"
+    },
+    {
+     "name": "element_token",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "element_token"
+    },
+    {
+     "name": "x",
+     "type": "number",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "x"
+    },
+    {
+     "name": "y",
+     "type": "number",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "y"
+    },
+    {
+     "name": "from_x",
+     "type": "number",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "from_x"
+    },
+    {
+     "name": "from_y",
+     "type": "number",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "from_y"
+    },
+    {
+     "name": "to_x",
+     "type": "number",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "to_x"
+    },
+    {
+     "name": "to_y",
+     "type": "number",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "to_y"
+    },
+    {
+     "name": "delta_x",
+     "type": "number",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "delta_x"
+    },
+    {
+     "name": "delta_y",
+     "type": "number",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "delta_y"
+    },
+    {
+     "name": "direction",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "direction"
+    },
+    {
+     "name": "amount",
+     "type": "number",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "amount"
+    },
+    {
+     "name": "text",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "text"
+    },
+    {
+     "name": "key",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "key"
+    },
+    {
+     "name": "keys",
+     "type": "array",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "textarea",
+     "placeholder": "[\"value\"]"
+    },
+    {
+     "name": "path",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "path"
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "name"
+    },
+    {
+     "name": "aumid",
+     "type": "string",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "aumid"
+    },
+    {
+     "name": "urls",
+     "type": "array",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "textarea",
+     "placeholder": "[\"value\"]"
+    },
+    {
+     "name": "width",
+     "type": "number",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "width"
+    },
+    {
+     "name": "height",
+     "type": "number",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "height"
+    },
+    {
+     "name": "delivery_mode",
+     "type": "string",
+     "required": false,
+     "default_value": "background",
+     "options": [
+      "background",
+      "foreground"
+     ],
+     "input": "select",
+     "placeholder": "background"
+    },
+    {
+     "name": "params",
+     "type": "object",
+     "required": false,
+     "default_value": null,
+     "options": [],
+     "input": "textarea",
+     "placeholder": "{\"key\": \"value\"}"
+    }
+   ],
+   "initial_values": {
+    "action": "",
+    "pid": "",
+    "window_id": "",
+    "element_token": "",
+    "x": "",
+    "y": "",
+    "from_x": "",
+    "from_y": "",
+    "to_x": "",
+    "to_y": "",
+    "delta_x": "",
+    "delta_y": "",
+    "direction": "",
+    "amount": "",
+    "text": "",
+    "key": "",
+    "keys": "",
+    "path": "",
+    "name": "",
+    "aumid": "",
+    "urls": "",
+    "width": "",
+    "height": "",
+    "delivery_mode": "background",
+    "params": ""
+   }
+  },
+  {
+   "name": "ask_user_question",
+   "params": [
+    {
+     "name": "questions",
+     "type": "array",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "textarea",
+     "placeholder": "[\"value\"]"
+    }
+   ],
+   "initial_values": {
+    "questions": ""
+   }
+  },
+  {
+   "name": "skill_create",
+   "params": [
+    {
+     "name": "name",
+     "type": "string",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "input",
+     "placeholder": "name"
+    },
+    {
+     "name": "files",
+     "type": "array",
+     "required": true,
+     "default_value": null,
+     "options": [],
+     "input": "textarea",
+     "placeholder": "[\"value\"]"
+    }
+   ],
+   "initial_values": {
+    "name": "",
+    "files": ""
+   }
+  }
+ ],
+ "cases": [
+  {
+   "label": "read_file defaults and strings",
+   "tool": "read_file",
+   "values": {
+    "file_path": "  README.md  ",
+    "offset": "",
+    "limit": "",
+    "encoding": "utf-8"
+   },
+   "expected_arguments": {
+    "file_path": "README.md",
+    "encoding": "utf-8"
+   }
+  },
+  {
+   "label": "read_file missing required",
+   "tool": "read_file",
+   "values": {
+    "file_path": "   ",
+    "offset": "",
+    "limit": "",
+    "encoding": "utf-8"
+   },
+   "expected_error": {
+    "kind": "missing",
+    "name": "file_path"
+   }
+  },
+  {
+   "label": "read_file integer and optional",
+   "tool": "read_file",
+   "values": {
+    "file_path": "a.txt",
+    "offset": "42",
+    "limit": " 7 ",
+    "encoding": "utf-8"
+   },
+   "expected_arguments": {
+    "file_path": "a.txt",
+    "offset": 42,
+    "limit": 7,
+    "encoding": "utf-8"
+   }
+  },
+  {
+   "label": "read_file float number",
+   "tool": "read_file",
+   "values": {
+    "file_path": "a.txt",
+    "offset": "1.5",
+    "limit": "",
+    "encoding": "utf-8"
+   },
+   "expected_arguments": {
+    "file_path": "a.txt",
+    "offset": 1.5,
+    "encoding": "utf-8"
+   }
+  },
+  {
+   "label": "read_file hex integer",
+   "tool": "read_file",
+   "values": {
+    "file_path": "a.txt",
+    "offset": "0x10",
+    "limit": "",
+    "encoding": "utf-8"
+   },
+   "expected_arguments": {
+    "file_path": "a.txt",
+    "offset": 16,
+    "encoding": "utf-8"
+   }
+  },
+  {
+   "label": "read_file binary integer",
+   "tool": "read_file",
+   "values": {
+    "file_path": "a.txt",
+    "offset": "0b101",
+    "limit": "",
+    "encoding": "utf-8"
+   },
+   "expected_arguments": {
+    "file_path": "a.txt",
+    "offset": 5,
+    "encoding": "utf-8"
+   }
+  },
+  {
+   "label": "read_file exponent integer",
+   "tool": "read_file",
+   "values": {
+    "file_path": "a.txt",
+    "offset": "1e3",
+    "limit": "",
+    "encoding": "utf-8"
+   },
+   "expected_arguments": {
+    "file_path": "a.txt",
+    "offset": 1000,
+    "encoding": "utf-8"
+   }
+  },
+  {
+   "label": "read_file negative zero",
+   "tool": "read_file",
+   "values": {
+    "file_path": "a.txt",
+    "offset": "-0",
+    "limit": "",
+    "encoding": "utf-8"
+   },
+   "expected_arguments": {
+    "file_path": "a.txt",
+    "offset": 0,
+    "encoding": "utf-8"
+   }
+  },
+  {
+   "label": "read_file invalid number",
+   "tool": "read_file",
+   "values": {
+    "file_path": "a.txt",
+    "offset": "not-a-number",
+    "limit": "",
+    "encoding": "utf-8"
+   },
+   "expected_error": {
+    "kind": "number",
+    "name": "offset"
+   }
+  },
+  {
+   "label": "read_file infinity is not finite",
+   "tool": "read_file",
+   "values": {
+    "file_path": "a.txt",
+    "offset": "Infinity",
+    "limit": "",
+    "encoding": "utf-8"
+   },
+   "expected_error": {
+    "kind": "number",
+    "name": "offset"
+   }
+  },
+  {
+   "label": "read_file empty optional omitted",
+   "tool": "read_file",
+   "values": {
+    "file_path": "a.txt",
+    "offset": "",
+    "limit": "   ",
+    "encoding": "utf-8"
+   },
+   "expected_arguments": {
+    "file_path": "a.txt",
+    "encoding": "utf-8"
+   }
+  },
+  {
+   "label": "grep booleans",
+   "tool": "grep",
+   "values": {
+    "pattern": "needle",
+    "path": "",
+    "glob": "",
+    "type": "",
+    "output_mode": "",
+    "case_insensitive": "true",
+    "multiline": "false",
+    "line_numbers": "TRUE",
+    "context": "",
+    "before_context": "",
+    "after_context": "",
+    "head_limit": "",
+    "offset": ""
+   },
+   "expected_arguments": {
+    "pattern": "needle",
+    "case_insensitive": true,
+    "multiline": false,
+    "line_numbers": false
+   }
+  },
+  {
+   "label": "grep default select output mode",
+   "tool": "grep",
+   "values": {
+    "pattern": "needle",
+    "path": "",
+    "glob": "",
+    "type": "",
+    "output_mode": "content",
+    "case_insensitive": "",
+    "multiline": "",
+    "line_numbers": "",
+    "context": "2",
+    "before_context": "",
+    "after_context": "",
+    "head_limit": "",
+    "offset": ""
+   },
+   "expected_arguments": {
+    "pattern": "needle",
+    "output_mode": "content",
+    "context": 2
+   }
+  },
+  {
+   "label": "grep invalid enum-free optional value passes",
+   "tool": "grep",
+   "values": {
+    "pattern": "needle",
+    "path": "",
+    "glob": "",
+    "type": "",
+    "output_mode": "not-an-enum",
+    "case_insensitive": "",
+    "multiline": "",
+    "line_numbers": "",
+    "context": "",
+    "before_context": "",
+    "after_context": "",
+    "head_limit": "",
+    "offset": ""
+   },
+   "expected_arguments": {
+    "pattern": "needle",
+    "output_mode": "not-an-enum"
+   }
+  },
+  {
+   "label": "todo_write array",
+   "tool": "todo_write",
+   "values": {
+    "todos": " [{\"content\":\"do it\",\"status\":\"pending\"}] "
+   },
+   "expected_arguments": {
+    "todos": [
+     {
+      "content": "do it",
+      "status": "pending"
+     }
+    ]
+   }
+  },
+  {
+   "label": "todo_write invalid json",
+   "tool": "todo_write",
+   "values": {
+    "todos": "[not json"
+   },
+   "expected_error": {
+    "kind": "json",
+    "name": "todos"
+   }
+  },
+  {
+   "label": "workflow object",
+   "tool": "workflow",
+   "values": {
+    "name": "review-changes",
+    "args": "{\"base\":\"main\",\"strict\":true}",
+    "resume_from_run_id": ""
+   },
+   "expected_arguments": {
+    "name": "review-changes",
+    "args": {
+     "base": "main",
+     "strict": true
+    }
+   }
+  },
+  {
+   "label": "workflow invalid json",
+   "tool": "workflow",
+   "values": {
+    "name": "",
+    "args": "{\"base\":",
+    "resume_from_run_id": ""
+   },
+   "expected_error": {
+    "kind": "missing",
+    "name": "name"
+   }
+  },
+  {
+   "label": "web_browser default action",
+   "tool": "web_browser",
+   "values": {
+    "url": "https://example.com",
+    "action": "navigate"
+   },
+   "expected_arguments": {
+    "url": "https://example.com",
+    "action": "navigate"
+   }
+  },
+  {
+   "label": "computer_observe default boolean",
+   "tool": "computer_observe",
+   "values": {
+    "action": "list_apps",
+    "pid": "",
+    "window_id": "",
+    "screenshot": "true"
+   },
+   "expected_arguments": {
+    "action": "list_apps",
+    "screenshot": true
+   }
+  },
+  {
+   "label": "computer_observe false boolean override",
+   "tool": "computer_observe",
+   "values": {
+    "action": "list_apps",
+    "pid": "",
+    "window_id": "",
+    "screenshot": "false"
+   },
+   "expected_arguments": {
+    "action": "list_apps",
+    "screenshot": false
+   }
+  },
+  {
+   "label": "task_list takes no arguments",
+   "tool": "task_list",
+   "values": {},
+   "expected_arguments": {}
+  },
+  {
+   "label": "memory_save enum select and missing",
+   "tool": "memory_save",
+   "values": {
+    "name": "n",
+    "type": "project",
+    "description": "",
+    "body": "",
+    "scope": "current_task"
+   },
+   "expected_error": {
+    "kind": "missing",
+    "name": "description"
+   }
+  },
+  {
+   "label": "memory_save missing required type",
+   "tool": "memory_save",
+   "values": {
+    "name": "n",
+    "type": "",
+    "description": "",
+    "body": "",
+    "scope": ""
+   },
+   "expected_error": {
+    "kind": "missing",
+    "name": "type"
+   }
+  }
+ ]
+}

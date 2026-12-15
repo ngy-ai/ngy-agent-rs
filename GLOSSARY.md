@@ -44,6 +44,8 @@
 | executor | 任务台创建任务后的后端执行器：校验落任务行 → 后台线程跑 ReAct 循环（provider 流式解析、工具调用、事件落库）→ 收尾状态 | `crates/agent-rs`：`launch::prepare_launch` + `runner::run_prepared_task` + `loop_run`（ADR-100） |
 | read ledger | 本任务内已完整读过的文件台账（mtime_ns + size），是覆盖写/删除前必须对得上的前置守卫 | `agent_rs::tools::ToolEnv::ledger`（ADR-100） |
 | tool outcome | 工具结果的两半：喂给模型的 `model_text`，以及需要另发事件的 `event_category` / `event_title` / `details` | `agent_rs::tools::ToolOutcome`（ADR-100） |
+| tool test | 工具页详情里的一次性试调：表单输入 → `build_tool_arguments` → （非 `none` 权限先确认）→ 后台调用 `/api/tools/{name}/test` 的 Rust 等价运行器 → `ok/result/details/error/truncated/duration_ms`；只对已移植的 8 个核心工具有控件 | `agent_rs::tool_test::run_tool_test` + `src/tool_test.rs` + `Shell::tool_test`（ADR-101） |
+| gated tool test confirmation | 工具测试遇到非 `none` 权限时的窗口根确认层：说明测试会跳过确认框，取消不执行、确定才启动后台运行 | `Shell::tool_test_confirm_modal` + `tool_test.confirm`（ADR-101） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

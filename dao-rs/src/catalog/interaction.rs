@@ -16,6 +16,8 @@ pub(super) const ASK_USER_QUESTION: ToolSpec = ToolSpec {
         ty: "array",
         required: true,
         description: "Questions to show the user. Prefer 1 and do not exceed 3.",
+        default_value: None,
+        options: &[],
     }],
     empty_schema_json: None,
     agent_ids: &["build", "plan", "d21796d8-0c25-4c77-b296-81e3ce847b25"],

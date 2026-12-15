@@ -235,6 +235,13 @@ fn tool_arguments_match_the_normalized_schema() {
         .join("tool_detail.json");
     let text = std::fs::read_to_string(&path).expect("fixtures/tool_detail.json is readable");
     let fixture: serde_json::Value = serde_json::from_str(&text).expect("fixture is JSON");
+    let form_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("fixtures")
+        .join("tool_test_form.json");
+    let form_text = std::fs::read_to_string(&form_path).expect("tool_test_form.json is readable");
+    let form: serde_json::Value = serde_json::from_str(&form_text).expect("form fixture is JSON");
+    let form_tools = form["tools"].as_array().expect("form tools");
+    assert_eq!(form_tools.len(), TOOLS.len(), "form tool count");
     let cases = fixture["cases"].as_array().expect("cases");
     assert_eq!(cases.len(), TOOLS.len(), "tool count");
     let mut total = 0;
@@ -269,6 +276,43 @@ fn tool_arguments_match_the_normalized_schema() {
                 param.description,
                 expected["description"].as_str().expect("description"),
                 "{name}.{} description",
+                param.name
+            );
+        }
+        // Defaults/enums come from `tool_test_form.json`, evaluated by the source's
+        // own `normalizeParameters` / `initialValues`, so the catalog carries what
+        // the form starts with rather than a second guess at the schema.
+        let form_tool = form_tools
+            .iter()
+            .find(|tool| tool["name"] == name)
+            .unwrap_or_else(|| panic!("{name} is in tool_test_form.json"));
+        let form_params = form_tool["params"].as_array().expect("form params");
+        assert_eq!(form_params.len(), tool.params.len(), "{name} form params");
+        for (param, expected) in tool.params.iter().zip(form_params) {
+            assert_eq!(param.name, expected["name"].as_str().expect("name"));
+            match (&param.default_value, &expected["default_value"]) {
+                (None, serde_json::Value::Null) => {}
+                (Some(got), serde_json::Value::String(want)) => {
+                    assert_eq!(got, want, "{name}.{} default_value", param.name)
+                }
+                (got, want) => panic!(
+                    "{name}.{} default_value: catalog {got:?}, fixture {want:?}",
+                    param.name
+                ),
+            }
+            assert_eq!(
+                to_json(param.options),
+                expected["options"],
+                "{name}.{} options",
+                param.name
+            );
+            let initial = form_tool["initial_values"][param.name]
+                .as_str()
+                .unwrap_or_else(|| panic!("{name}.{} initial value", param.name));
+            assert_eq!(
+                param.default_value.unwrap_or(""),
+                initial,
+                "{name}.{} initial form value",
                 param.name
             );
         }

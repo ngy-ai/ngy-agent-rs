@@ -422,19 +422,39 @@ impl ToolRegistry {
         if let Some(denied) = self.check_permission(name, arguments, emitter) {
             return Ok(denied);
         }
-        let args = Value::Object(arguments.clone());
-        match name {
-            "todo_write" => todo_write::execute(&self.env, &args),
-            "glob" => Ok(glob::execute(&self.env, &args)),
-            "grep" => Ok(grep::execute(&self.env, &args)),
-            "read_file" => Ok(read_file::execute(&self.env, &args)),
-            "edit_file" => Ok(edit_file::execute(&self.env, &args)),
-            "write_file" => Ok(write_file::execute(&self.env, &args)),
-            "delete_file" => Ok(delete_file::execute(&self.env, &args)),
-            "exec_command" => Ok(exec_command::execute(&self.env, &args)),
-            _ => Ok(ToolOutcome::from_payload(
-                &json!({"error": format!("Tool '{name}' not found")}),
-            )),
+        if let Some(executed) = run_implemented(&self.env, name, arguments) {
+            return executed;
         }
+        Ok(ToolOutcome::from_payload(
+            &json!({"error": format!("Tool '{name}' not found")}),
+        ))
+    }
+}
+
+/// Whether this crate carries an executor for `name`.
+pub fn is_implemented(name: &str) -> bool {
+    IMPLEMENTED_TOOLS.contains(&name)
+}
+
+/// Dispatch an implemented tool without the registry's allow-list or permission
+/// gate. The tool-test route needs exactly this: it bypasses the broker by design
+/// (the window confirms gated tests before calling it), and every other name
+/// answers `None` so callers can keep "not ported" distinct from a tool failure.
+pub fn run_implemented(
+    env: &ToolEnv,
+    name: &str,
+    arguments: &Map<String, Value>,
+) -> Option<Result<ToolOutcome, ToolError>> {
+    let args = Value::Object(arguments.clone());
+    match name {
+        "todo_write" => Some(todo_write::execute(env, &args)),
+        "glob" => Some(Ok(glob::execute(env, &args))),
+        "grep" => Some(Ok(grep::execute(env, &args))),
+        "read_file" => Some(Ok(read_file::execute(env, &args))),
+        "edit_file" => Some(Ok(edit_file::execute(env, &args))),
+        "write_file" => Some(Ok(write_file::execute(env, &args))),
+        "delete_file" => Some(Ok(delete_file::execute(env, &args))),
+        "exec_command" => Some(Ok(exec_command::execute(env, &args))),
+        _ => None,
     }
 }

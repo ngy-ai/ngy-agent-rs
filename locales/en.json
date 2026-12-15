@@ -1005,7 +1005,7 @@
   "sessionRounds": "{} rounds · {}",
   "toolNoAgents": "No agent enables this tool",
   "toolNoParams": "This tool takes no parameters.",
-  "toolTestNotAvailable": "Test input is not available in the desktop app: it would really run the tool, and there is no tool runtime here.",
+  "toolTestNotAvailable": "This tool's runtime is not ported to the desktop app yet, so it cannot be tested here.",
   "toolDescriptionLanguage": "Description language: switch between the interface language and English",
   "guiBackendReadOnly": "Page settings override {} from .env. Read-only view: writing happens in the web panel.",
   "guiScheduleNamePlaceholder": "Name (blank takes the prompt's first line, up to 40 characters)",

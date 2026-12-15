@@ -138,6 +138,8 @@ mod deny_form {
             ty: "string",
             required: true,
             description: "",
+            default_value: None,
+            options: &[],
         }];
         assert_eq!(
             deny_prune_fields(&["todos".to_string()], &path_only),

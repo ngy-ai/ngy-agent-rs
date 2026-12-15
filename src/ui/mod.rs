@@ -10,6 +10,7 @@ pub(crate) mod pager;
 pub(crate) mod permissions;
 pub(crate) mod select;
 pub(crate) mod tables;
+pub(crate) mod tool_test;
 pub(crate) mod tools;
 
 pub(crate) use cards::*;
@@ -17,6 +18,7 @@ pub(crate) use pager::*;
 pub(crate) use permissions::*;
 pub(crate) use select::*;
 pub(crate) use tables::*;
+pub(crate) use tool_test::*;
 pub(crate) use tools::*;
 
 use crate::*;

@@ -192,14 +192,10 @@ pub(crate) fn tool_row(
                     agents.join(", ")
                 }),
         )
-        .click(theme, move |_, _, app| {
+        .click(theme, move |_, window, app| {
             let _ = weak.update(app, |this, cx| {
-                // 再点一次收起：源里关掉对话框是同一个意思。
-                this.tool_detail = if this.tool_detail.as_deref() == Some(name) {
-                    None
-                } else {
-                    Some(name.to_string())
-                };
+                // 再点一次收起：源里关掉对话框是同一个意思；打开时顺手建测试表单。
+                this.open_tool_detail(name, window, cx);
                 cx.notify();
             });
         })
@@ -369,19 +365,22 @@ pub(crate) fn detail_row(theme: &Theme, label: &'static str, value: AnyElement) 
         .into_any_element()
 }
 
-/// The dialog's read-only half, expanded under the row it belongs to.
+/// The dialog's body, expanded under the row it belongs to.
 ///
 /// `ToolDetailDialog` 上半截是 `ToolMeta` + `ToolDescription` + 参数表，下半截是测试
-/// 表单（`ParameterInput` + `buildArguments` + `POST /api/tools/{name}/test`）。下半
-/// 截要能执行工具，本端没有运行时，所以这一轮只做上半截（ADR-048）。
+/// 表单（`ParameterInput` + `buildArguments` + `POST /api/tools/{name}/test`）。
+/// 本端有执行器的 8 个核心工具（ADR-100）把参数与测试输入并排画在同一块里，并接上
+/// 测试按钮与结果框（ADR-101）；未移植执行器的工具仍显示只读详情和一句说明。
 pub(crate) fn tool_detail_block(
     theme: &Theme,
     tool: &ToolSpec,
     agents: &[Agent],
     show_english: bool,
+    test: &ToolTestState,
     weak: WeakEntity<Shell>,
     lang: Lang,
 ) -> AnyElement {
+    let implemented = agent_rs::tools::is_implemented(tool.name);
     let gate_color = if tool.permission == "none" {
         theme.muted_foreground
     } else {
@@ -459,7 +458,7 @@ pub(crate) fn tool_detail_block(
         lang,
         show_english,
         SharedString::from(format!("tool-detail-language-{}", tool.name)),
-        weak,
+        weak.clone(),
     );
 
     let description = v_flex()
@@ -477,12 +476,27 @@ pub(crate) fn tool_detail_block(
                 .child(shown_tool_description(tool, show_english, lang)),
         );
 
-    let mut params = v_flex().gap_2().child(
-        h_flex()
-            .items_center()
-            .gap_2()
-            .child(div().text_sm().child(tr(lang, "agentToolParams"))),
-    );
+    let mut params_head = h_flex()
+        .items_center()
+        .gap_2()
+        .child(div().text_sm().child(tr(lang, "agentToolParams")));
+    if implemented {
+        // 左栏标题仍是「参数」，右栏标题与按钮就是源里测试表单那一栏的表头；
+        // 每个输入框跟着自己的 schema 卡片走，不用再重复参数名。
+        params_head = params_head.child(div().flex_1()).child(
+            h_flex()
+                .items_center()
+                .gap_2()
+                .child(div().text_sm().child(tr(lang, "toolTestPanel")))
+                .child(tool_test_run_button(
+                    theme,
+                    test.running,
+                    weak.clone(),
+                    lang,
+                )),
+        );
+    }
+    let mut params = v_flex().gap_2().child(params_head);
     if tool.params.is_empty() {
         // `ToolDetailBody` 的两支：声明了 schema 但没有可填的属性时把原文贴出来，
         // 连 schema 都没有时才说「没有参数」——后者是「不用填」，前者是「有声明但
@@ -502,7 +516,7 @@ pub(crate) fn tool_detail_block(
             ),
         };
     } else {
-        for param in tool.params {
+        for (index, param) in tool.params.iter().enumerate() {
             let mut head = h_flex()
                 .items_center()
                 .gap_2()
@@ -516,16 +530,39 @@ pub(crate) fn tool_detail_block(
             if param.required {
                 head = head.child(status_badge(theme, tr(lang, "agentToolRequired"), theme.primary));
             }
-            params = params.child(
-                v_flex().gap_1().child(head).child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(param_description(param, lang).to_string()),
-                ),
+            let mut item = v_flex().gap_1().child(head).child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(param_description(param, lang).to_string()),
             );
+            if implemented {
+                if let Some(field) = test
+                    .fields
+                    .get(index)
+                    .filter(|field| field.param.name == param.name)
+                {
+                    item = item.child(v_flex().w_full().pt_1().child(tool_test_field(
+                        field,
+                        index,
+                        weak.clone(),
+                        lang,
+                    )));
+                }
+            }
+            params = params.child(item);
         }
     }
+
+    let footer = if implemented {
+        tool_test_result_section(theme, tool, test, lang)
+    } else {
+        div()
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            .child(tr(lang, "toolTestNotAvailable"))
+            .into_any_element()
+    };
 
     v_flex()
         .gap_3()
@@ -537,11 +574,6 @@ pub(crate) fn tool_detail_block(
         .child(meta)
         .child(description)
         .child(params)
-        .child(
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(tr(lang, "toolTestNotAvailable")),
-        )
+        .child(footer)
         .into_any_element()
 }

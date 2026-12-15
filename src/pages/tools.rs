@@ -152,6 +152,7 @@ impl Shell {
                         tool,
                         &self.data.agents,
                         english,
+                        &self.tool_test,
                         weak.clone(),
                         self.lang,
                     ));

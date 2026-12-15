@@ -4997,3 +4997,99 @@ Consequences:
   `cargo test` 通过。
 - 后续移植其余工具、diff 预览、上下文压缩和后台命令会话时，沿用同一夹具流程
   扩展即可，不需改窗口协议。
+
+## ADR-101 — 工具页的查看详情与测试：把 `/api/tools/{name}/test` 接到已移植的 8 个工具
+
+Status: Accepted (2026-12-15)
+
+Context:
+
+- 原 Web 端工具页的 `ToolDetailDialog` 在详情里带测试表单：参数按 schema 渲染成
+  `ParameterInput`（枚举/布尔下拉、对象/数组 JSON 多行框、其余单行框），点「测试」
+  经 `buildArguments` 校验/转换后 `POST /api/tools/{tool_name}/test`；非 `none`
+  权限门禁的工具先用 `window.confirm(toolTestGatedConfirm)` 提醒会跳过确认框，
+  结果显示 `ok / result / details / error / truncated / duration_ms`。
+- 本仓库 ADR-048 只做了只读详情半页并把「测试输入/执行」留作未做；ADR-100 已把
+  8 个核心工具（`todo_write`、`glob`、`grep`、`read_file`、`edit_file`、
+  `write_file`、`delete_file`、`exec_command`）的执行器搬进 `crates/agent-rs`，
+  现在有运行时可以真正测试这 8 个工具了。
+- 本次子任务要求用 rust-anything 方式重写工具页的查看详情与测试功能。
+
+Decision:
+
+1. **目录元数据**：`ToolParam` 增加 `default_value: Option<&'static str>`（已按
+   `initialValues` 的规则转成表单字符串，`None` 表示无默认或 `default: null`）与
+   `options: &'static [&'static str]`（schema `enum` 逐项经 JS `String` 后的值）。
+   `dao-rs/fixtures/gen_catalog.py` 从 `tools.json` 生成这两个字段；新增
+   `gen_tool_test_form.mjs` 用 node 求值源码的 `normalizeParameters`、
+   `initialValues`、`buildArguments` 与 `ParameterInput.jsx` 分支规则，对 32 个工具
+   115 个参数和 24 个边界用例产出 `tool_test_form.json`，`dao-rs` 与根包测试逐项
+   比对。
+2. **纯表单规则**（`src/tool_test.rs`）：`input_kind`（枚举/布尔→Select、object/
+   array→Textarea、其余→Input）、`input_options`（枚举非空用枚举，布尔无枚举报
+   `["true","false"]`）、`input_placeholder`（JSON 类型用源码固定示例，其余用默认值
+   或参数名）、`build_tool_arguments` 复刻 `toolMeta.js::buildArguments`：JS trim
+   （含 BOM）、空串必填报 `toolTestMissing` / 可选省略、布尔 `raw == "true"`、
+   数字按 JS `Number` 解析（支持 `0x`/`0b`/`0o` 前缀，拒绝 `NaN`/`Infinity`，整数值
+   输出 JSON 整数且 `-0` 写 `0`，非法报 `toolTestInvalidNumber`）、object/array 走
+   `JSON.parse`（失败报 `toolTestInvalidJson`），其余保留 trim 后字符串；错误文案
+   `"{翻译}: {参数名}"` 与源一致。
+3. **一次性测试运行器**（`crates/agent-rs/src/tool_test.rs`）：移植
+   `routes/tool_api.py` 的 `_split_outcome` / `_clip` / `_run_tool` /
+   `test_tool` 到库 API `run_tool_test` / `run_tool_test_with_env`：
+   - 返回 `ToolTestResult { ok, result, details, error, truncated, duration_ms }`；
+   - 上限 `MAX_RESULT_CHARS = 20_000` 按 Python `len` 的 Unicode 码点数计，
+     `clip` 追加源码同一句 `\n... ({omitted} more characters)`；结果与 details 任一
+     截断都置 `truncated`；异常文案同样截断但不置 `truncated`；
+   - details 为 null 显示 `{}`，其余 `serde_json::to_string_pretty`；
+   - 工具执行走 `tools::run_implemented`，**绕过**注册表 allow-list 与权限闸门
+     （源路由测试的设计就是如此，确认由界面在调用前完成）；只实现了 8 个工具，
+     其余工具名返回 `Err("Tool not found: ...")`，界面不会画测试表单；
+   - Rust 侧只有 `ToolError` 一个错误类，异常文本用 `ToolError: <message>`；
+     源里其它异常类名不可复现（已写入差异）；
+   - 夹具 `gen_tool_test.py` 从原仓导入真 `_clip` / `_split_outcome` / `_run_tool`
+     生成 `tool_test.json`（8 个裁剪边界 + 7 个运行/异常用例），Rust 单测逐字段
+     对照；集成测试在临时工作区用 `DenyAll` 环境证明注册表会拒绝而测试运行器直接
+     执行并读回写入内容。
+4. **界面接线**（`src/pages/tool_test.rs`、`src/ui/tool_test.rs`）：
+   - 保持 ADR-048 的详情就地展开；有执行器的工具在每个参数卡片下生成对应输入实体
+     （打开详情时按 `default_value` 初始化）；参数标题行右端是「测试输入」标题与
+     「测试」按钮；
+   - 点「测试」读取输入 → `build_tool_arguments`；校验失败在表单里画红字（源里
+     `inputError`）；通过后若 `permission` 非空且不是 `none`，打开窗口根确认模态层
+     `Shell::tool_test_confirm_modal`（遮罩兄弟节点可点即收、卡片 `occlude`，文案
+     `toolTestGatedConfirm`，按钮取消/确定）；确认后清空旧结果并进入 `running`，
+     在 GPUI 后台执行器里调用 `run_tool_test`，用递增 `epoch` 丢弃关掉详情/重开后的
+     迟到结果；
+   - 结果区按源显示：运行中提示、空结果提示、成功徽标/“失败”徽标与耗时、`result`
+     （空则 `-`）、`details`、截断提示；失败时红字显示 `error`；输出块限高 220px
+     内部滚动；
+   - 未移植的 24 个工具只显示只读详情和一句说明；六语文案
+     `toolTestNotAvailable` 改为「该工具的执行实现尚未移植到桌面端，暂时无法在这里
+     测试。」类意思；
+   - 为避免 `src/shell/mod.rs`（原已 771 行）继续超过 700 行上限，把
+     `impl Render for Shell` 整体拆到 `src/shell/render.rs`（`mod.rs` 现 666 行，
+     `render.rs` 120 行）。
+
+差异 / 未移植:
+
+- 只支持 8/32 个工具的测试；其余工具与源不同，显示「未移植」而不是测试控件。
+- 错误文案类名前缀统一为 `ToolError`（源为 Python 异常类名）。
+- 测试的默认工作目录走 `ToolEnv::new(None, PermissionMode::AutoApprove)` 的
+  `FileAccess` 默认工作区（`data/default_workspace`），与网页服务进程的 cwd
+  不保证相同。
+- 不发起 HTTP 请求：GUI 直接调用 `agent-rs` 运行器；没有 `/api/tools/{name}/test`
+  路由。
+
+Consequences:
+
+- 工具页现在能查看 32 个工具的详情，并对已移植的 8 个工具填写参数、通过确认层
+  后执行单次测试，看到成功/失败/截断/耗时结果；未移植工具明确说明原因。
+- 证据：`tool_test_form.json`（JS 规则）、`tool_test.json`（Python 路由 helper）、
+  根包 `tool_test` 2 条 + 全包 78 条通过、`cargo test -p agent-rs` 16 条通过、
+  `dao-rs` 两条工具目录/参数夹具测试通过（全量 dao 仍有一条既有 `sessions` 数据
+  漂移失败）；变异把布尔判定 `raw == "true"` 改成 `raw != "false"` 时
+  `argument_building_matches_the_source_cases` 立即变红；实拍（副本库 + 临时
+  `NGY_UI`/`NGY_DB`，`NGY_PAGE=tools`）：工具页首屏 → 展开 `glob` → 空必填点测试
+  显示「必填参数为空：pattern」→ 输入 `*.md` → 点测试弹出确认层 → 点确定后显示
+  「执行成功 0 ms」与结果/`{}` details；原库未写，进程已关闭。

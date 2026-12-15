@@ -7,6 +7,7 @@
 
 pub(crate) mod chrome;
 pub(crate) mod construct;
+mod render;
 
 use crate::*;
 
@@ -239,6 +240,9 @@ pub(crate) struct Shell {
     /// 哪一条工具的详情是展开的（按名字，不按行对象：目录是常量，名字才是键）。
     /// 源的详情是模态框并记 `detailName`，本端在行下方就地展开，理由见 ADR-048。
     pub(crate) tool_detail: Option<String>,
+    /// 工具详情的测试表单与结果（ADR-101）。只在 `tool_detail` 指向已移植执行器的
+    /// 工具时有字段；未移植的工具仍显示详情，但测试入口只留一句说明。
+    pub(crate) tool_test: ToolTestState,
     pub(crate) llm_form_inputs: LlmFormInputs,
     pub(crate) agents_scroll: ScrollHandle,
     /// Where the overview was scrolled to. The page is taller than the window
@@ -498,116 +502,6 @@ pub(crate) struct Shell {
     pub(crate) _bounds_subscription: Subscription,
 }
 
-impl Render for Shell {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // 颜色先取出来（`Hsla` 是 Copy）：下面 `sidebar` / `body` 要 `cx` 的可变借用，
-        // 与 `cx.theme()` 借出的那一个不能同时活着。
-        let background = cx.theme().background;
-        let foreground = cx.theme().foreground;
-        // 这一层不是窗口根：真正的窗口根是 gpui-kit `Root`（gpui-base）包在外面的
-        // `div().size_full()`，`stretch_auto_size_to_fill` 只够得到那个根，够不到
-        // 这里。这一层留空（auto）会退化成「按内容」高度，下面 `h_flex().size_full()`
-        // 的 `height: 100%` 就没有确定的父尺寸可解析，整棵树的 `flex_1` / `h_full`
-        // 链条全部失效（任务台的 composer 就是这么被推出窗外的）。所以直接注入视口
-        // 像素尺寸，给这层一个确定的高度；窗口尺寸一变 `render` 会重跑（见
-        // `follow_window_width`），像素尺寸跟着视口一起更新。
-        let viewport = window.viewport_size();
-        let mut frame = div()
-            .relative()
-            .w(viewport.width)
-            .h(viewport.height)
-            .bg(background)
-            .text_color(foreground)
-            .child(
-                h_flex()
-                    .size_full()
-                    .items_stretch()
-                    .child(self.sidebar(cx))
-                    .child(self.body(cx)),
-            );
-        // 模态层挂在窗口**根**上（ADR-068）：页面自己的 `overflow` 容器会把
-        // `absolute` 的子元素裁在自己那一块里，只有这一层是整扇窗。
-        if self.provider_form_open {
-            frame = frame.child(self.provider_modal(cx));
-        }
-        // 删除确认也是模态层，且挂在表单之后：两个都开时它在上层。
-        if self.provider_delete_pending.is_some() {
-            frame = frame.child(self.provider_delete_modal(cx));
-        }
-        // 黑名单的同一对层（ADR-075）：表单开着就不该有删除确认，所以两者互斥，
-        // 顺序只是与上面保持一致。遮罩可以点，卡片自己 `occlude`（ADR-091 同一形状）。
-        if self.deny_form_open {
-            frame = frame.child(self.deny_modal(cx));
-        }
-        if self.deny_delete_pending.is_some() {
-            frame = frame.child(self.deny_delete_modal(cx));
-        }
-        // 白名单的同一对层（ADR-077）。顺序与上面一致：表单在下、确认在上，两者互斥；
-        // 遮罩可以点，卡片自己 `occlude`（ADR-091 同一形状）。
-        if self.permission_form_open {
-            frame = frame.child(self.permission_modal(cx));
-        }
-        if self.permission_delete_pending.is_some() {
-            frame = frame.child(self.permission_delete_modal(cx));
-        }
-        // 模型页的同一对层（ADR-079）。顺序与上面一致：表单在下、确认在上，两者互斥。
-        // 这两层的遮罩可以点：点卡片以外的地方即收起（用户指定），卡片自己 `occlude`。
-        if self.model_form_open {
-            frame = frame.child(self.model_modal(cx));
-        }
-        if self.model_delete_pending.is_some() {
-            frame = frame.child(self.model_delete_modal(cx));
-        }
-        // MCP 页的同一对层（用户指定模态交互）：表单在下、确认在上，两者互斥；
-        // 遮罩可以点，卡片自己 `occlude`。连接测试的结果层画在最上面。
-        if self.mcp_form_open {
-            frame = frame.child(self.mcp_modal(cx));
-        }
-        if self.mcp_delete_pending.is_some() {
-            frame = frame.child(self.mcp_delete_modal(cx));
-        }
-        if self.mcp_probe.is_some() {
-            frame = frame.child(self.mcp_probe_modal(cx));
-        }
-        // 工作区页的同一对层（ADR-082）：表单在下、确认在上，两者互斥；遮罩可以点，
-        // 卡片自己 `occlude`（与模型页 ADR-079 同一形状）。
-        if self.workspace_form_open {
-            frame = frame.child(self.workspace_modal(cx));
-        }
-        if self.workspace_delete_pending.is_some() {
-            frame = frame.child(self.workspace_delete_modal(cx));
-        }
-        // 记忆页的三层（ADR-084）：表单、移除确认、记忆设置。遮罩都可以点，卡片自己
-        // `occlude`；三者互斥（开一个会收起另外两个），顺序只是与上面保持一致。
-        if self.memory_form_open {
-            frame = frame.child(self.memories_modal(cx));
-        }
-        if self.memory_delete_pending.is_some() || self.confirm_memory_batch {
-            frame = frame.child(self.memories_delete_modal(cx));
-        }
-        if self.memory_config_open {
-            frame = frame.child(self.memories_config_modal(cx));
-        }
-        // 任务台的两层：删除确认、事件明细的全屏查看。遮罩都可以点，卡片自己
-        // `occlude`；删除确认在上（全屏开着时先处理确认层）。
-        if self.task_delete_pending.is_some() {
-            frame = frame.child(self.task_delete_modal(cx));
-        }
-        if self.event_fullscreen {
-            frame = frame.child(self.event_fullscreen_modal(cx));
-        }
-        // 定时任务页的两层：表单与删除确认，遮罩都可以点，卡片自己 `occlude`；
-        // 表单在下、确认在上，两者互斥。
-        if self.schedule_form_open {
-            frame = frame.child(self.schedule_modal(cx));
-        }
-        if self.schedule_delete_pending.is_some() {
-            frame = frame.child(self.schedule_delete_modal(cx));
-        }
-        frame
-    }
-}
-
 impl Shell {
     pub(crate) fn session_tasks(&self) -> Vec<&Task> {
         let Some(session_id) = self.selected_session.as_deref() else {
@@ -687,27 +581,45 @@ impl Shell {
         let Some(event) = self.events.iter().find(|event| event.event_id == event_id) else {
             return false;
         };
-        crate::events::build_reasoning_view(&event.category, &event.title, data, self.lang).is_some()
+        crate::events::build_reasoning_view(&event.category, &event.title, data, self.lang)
+            .is_some()
     }
 
     /// Fill the composer from a task row (`buildTaskEditDraft` in `taskEditFlow.js`):
     /// the prompt comes back, and so do the agent and model, but only when they still
     /// exist — a removed one is left empty so the picker keeps its own default.
-    pub(crate) fn edit_composer_task(&mut self, task_id: String, window: &mut Window, cx: &mut Context<Self>) {
-        let task = self.data.tasks.iter().find(|task| task.task_id == task_id).cloned();
+    pub(crate) fn edit_composer_task(
+        &mut self,
+        task_id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let task = self
+            .data
+            .tasks
+            .iter()
+            .find(|task| task.task_id == task_id)
+            .cloned();
         let Some(task) = task else {
             self.composer_error = Some("Task not found.".to_string());
             return;
         };
-        let agent_known = self.data.agents.iter().any(|agent| agent.agent_id == task.agent_id);
+        let agent_known = self
+            .data
+            .agents
+            .iter()
+            .any(|agent| agent.agent_id == task.agent_id);
         let model_known = task
             .model_id
             .as_deref()
             .is_some_and(|id| self.data.models.iter().any(|model| model.model_id == id));
-        self.composer_query.update(cx, |state, cx| {
-            state.set_value(task.query, window, cx)
-        });
-        self.composer_agent = if agent_known { Some(task.agent_id) } else { None };
+        self.composer_query
+            .update(cx, |state, cx| state.set_value(task.query, window, cx));
+        self.composer_agent = if agent_known {
+            Some(task.agent_id)
+        } else {
+            None
+        };
         self.composer_model = if model_known { task.model_id } else { None };
         self.composer_permission = None;
         self.composer_editing = Some(task_id);
@@ -719,7 +631,8 @@ impl Shell {
     pub(crate) fn cancel_composer_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.composer_editing = None;
         self.composer_error = None;
-        self.composer_query.update(cx, |state, cx| state.set_value("", window, cx));
+        self.composer_query
+            .update(cx, |state, cx| state.set_value("", window, cx));
     }
 
     /// Selecting a schedule reads its history. `None` closes it: the source keeps
@@ -732,7 +645,11 @@ impl Shell {
                 Err(error) => {
                     // A history that failed to read is not the same as one that is
                     // empty, so it is reported instead of shown as "never ran".
-                    self.error = Some(trf(self.lang, "guiLoadScheduleRunsFailed", &[&error.to_string()]));
+                    self.error = Some(trf(
+                        self.lang,
+                        "guiLoadScheduleRunsFailed",
+                        &[&error.to_string()],
+                    ));
                     Vec::new()
                 }
             },

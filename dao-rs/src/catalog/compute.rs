@@ -16,6 +16,8 @@ pub(super) const CODE_INTERPRETER: ToolSpec = ToolSpec {
         ty: "string",
         required: true,
         description: "Python code to execute. Use Python operators: ** for exponentiation (2 ** 10), not ^. In Python, ^ is bitwise XOR.",
+        default_value: None,
+        options: &[],
     }],
     empty_schema_json: None,
     agent_ids: &["build", "d21796d8-0c25-4c77-b296-81e3ce847b25"],

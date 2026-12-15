@@ -117,6 +117,8 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **任务台创建任务后端执行器（agent-rs） 2026-12-15（ADR-100）**：新增 `crates/agent-rs` 移植 `agent/agent_loop`、`agent/runtime`（launch/runner）、`agent/history`、provider 协议与 8 个核心工具（todo_write/glob/grep/read_file/edit_file/write_file/delete_file/exec_command，含工作区约束、读台账守卫与权限闸门）；`gen_executor.py` / `gen_tools.py` 用真 Python 生成 wire/prompts/launch/history/loop/tools 六份夹具，Rust 测试逐字段对照；composer「发送」现在经 `prepare_launch` 落任务行和初始事件，再把 ReAct 循环交给后台执行器跑（独立 `Store` 连接写事件），任务台每秒轮询刷新，停止按钮协作取消；未移植项（其余 24 个工具、ask 确认框、diff 预览、上下文压缩、后台命令等）见 ADR-100；`cargo test -p agent-rs`、根包 `cargo test` 通过。
 
+**工具页测试功能完成 2026-12-15（ADR-101）**：`ToolParam` 新增 `default_value`/`options`（`gen_catalog.py` 从 `tools.json` 生成），新增 `gen_tool_test_form.mjs` → `tool_test_form.json` 对照源 `normalizeParameters`/`initialValues`/`buildArguments`/`ParameterInput` 的 32 工具 115 参数与 24 个边界例；纯函数 `src/tool_test.rs` 移植参数输入分类与 JS 风格参数构建；`agent-rs/src/tool_test.rs` 移植 `/api/tools/{name}/test` 的 `clip`（20000 字符）/details/异常包装并新增 `run_implemented` 绕过 allow-list 与权限闸门，`gen_tool_test.py` → `tool_test.json` 钉住路由 helper；界面在工具详情参数卡下生成输入（枚举/布尔下拉、JSON 多行、单行），点测试先校验，再对非 `none` 权限弹窗口根确认层，确认后后台执行并显示状态徽标/耗时/结果/details/截断，未移植的 24 个工具显示说明；`shell/render.rs` 从 `shell/mod.rs` 拆出以守住 700 行；根包 `tool_test`、`cargo test -p agent-rs`、副本库实拍（展开 `glob` → 必填校验 → 输入 `*.md` → 确认层 → 成功结果）通过。
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |

@@ -20,4 +20,5 @@ pub mod provider;
 pub mod replay;
 pub mod runner;
 pub mod streaming;
+pub mod tool_test;
 pub mod tools;

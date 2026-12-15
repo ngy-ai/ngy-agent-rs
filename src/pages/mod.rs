@@ -19,6 +19,7 @@ pub(crate) mod providers;
 pub(crate) mod schedules;
 pub(crate) mod skills;
 pub(crate) mod tasks;
+pub(crate) mod tool_test;
 pub(crate) mod tools;
 pub(crate) mod workspaces;
 

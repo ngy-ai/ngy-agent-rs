@@ -14,4 +14,5 @@ mod schedules;
 mod search;
 mod shell;
 mod tasks_runtime;
+mod tool_test;
 mod tools;

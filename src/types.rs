@@ -511,6 +511,39 @@ pub(crate) struct McpProbeState {
     pub(crate) result: Option<mcp_probe::McpProbeResult>,
 }
 
+/// 工具详情里的测试表单与结果（ADR-101）。
+///
+/// 每个参数一枚输入实体：`ParameterInput` 的三条分支（枚举/布尔下拉、对象/数组
+/// 多行、其余单行）在打开详情时按 schema 选一次，所以切回同一条工具会重新给默认值。
+/// `epoch` 与 MCP 探测同一用途：关掉详情或另开一轮后，迟到的后台结果按代号丢弃。
+#[derive(Default)]
+pub(crate) struct ToolTestState {
+    pub(crate) tool: Option<String>,
+    pub(crate) fields: Vec<ToolTestField>,
+    pub(crate) running: bool,
+    pub(crate) result: Option<agent_rs::tool_test::ToolTestResult>,
+    pub(crate) input_error: Option<String>,
+    pub(crate) confirm: Option<ToolTestPending>,
+    pub(crate) epoch: u64,
+}
+
+pub(crate) struct ToolTestField {
+    pub(crate) param: &'static ToolParam,
+    pub(crate) value: ToolTestFieldValue,
+}
+
+pub(crate) enum ToolTestFieldValue {
+    Input(Entity<InputState>),
+    Textarea(Entity<TextareaState>),
+    /// 下拉当前值；空串是源里的「（不设置）」选项。
+    Choice(String),
+}
+
+pub(crate) struct ToolTestPending {
+    pub(crate) tool: String,
+    pub(crate) arguments: serde_json::Map<String, serde_json::Value>,
+}
+
 /// 任务窗口的后台执行与定时刷新状态（ADR-100）。
 ///
 /// 窗口自己发起的任务在 GPUI 后台执行器上跑 `agent_rs::runner::run_prepared_task`；

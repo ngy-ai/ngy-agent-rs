@@ -143,6 +143,7 @@ impl Shell {
                 "tasks" => Some(Page::Tasks),
                 "workspaces" => Some(Page::Workspaces),
                 "schedules" => Some(Page::Schedules),
+                "tools" => Some(Page::Tools),
                 _ => None,
             })
             .flatten()
@@ -238,6 +239,7 @@ impl Shell {
             _tool_search_subscription: tool_search_sub,
             show_english: false,
             tool_detail: None,
+            tool_test: ToolTestState::default(),
             llm_form_inputs,
             agents_scroll: ScrollHandle::default(),
             overview_scroll: ScrollHandle::default(),
@@ -599,6 +601,7 @@ impl Shell {
             _tool_search_subscription: tool_search_sub,
             show_english: false,
             tool_detail: None,
+            tool_test: ToolTestState::default(),
             llm_form_inputs,
             agents_scroll: ScrollHandle::default(),
             selected_schedule: None,

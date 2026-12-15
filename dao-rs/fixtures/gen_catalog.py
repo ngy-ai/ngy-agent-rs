@@ -38,15 +38,20 @@ HEADER = '''//! The tool catalog, mirroring `agent/tools/catalog.py`.
 //! the registry's English text, `description_zh` its translation (ADR-046). The
 //! `agent_ids` list is `GET /api/tools`'s own join — ids, not names.
 //!
-//! Each argument carries its name, type, description and required flag: the detail
-//! view is read-only and has nothing else to ask the schema for (ADR-048). Defaults
-//! and enums are not here because the only reader of those is the test form, which
-//! executes tools this port cannot run.
+//! Each argument carries its name, type, description, required flag, starting
+//! value and allowed values: the detail view uses the first four, while the test
+//! form (`initialValues` / `ParameterInput`) uses the last two (ADR-101). The
+//! starting value is already the form string `initialValues` produces, not the
+//! raw schema value, so the window does not repeat JavaScript's coercion rules.
+//!
+//! `ToolSpec.permission` is also what the test route keys on: a non-`none` tool
+//! is confirmed by the window before its test runs, because a test bypasses the
+//! runtime's permission broker.
 
 use crate::Agent;
 
 /// One argument of a tool's schema, as `normalizeParameters` (`AgentDetail.jsx`)
-/// normalizes it — the shape the detail view prints.
+/// normalizes it — the shape the detail view prints and the test form edits.
 pub struct ToolParam {
     pub name: &'static str,
     /// The schema's `type`. A list is joined with `" | "`, a missing one is `"any"`:
@@ -55,11 +60,18 @@ pub struct ToolParam {
     /// row.
     pub ty: &'static str,
     /// Whether the schema lists this argument under `required`; the detail view
-    /// prints a badge for it.
+    /// prints a badge for it and `buildArguments` refuses an empty value.
     pub required: bool,
     /// The schema's own text, English. No argument in the registry has a `zh-CN`
     /// translation, so this is the only language there is to show.
     pub description: &'static str,
+    /// The schema's `default` as the form string `initialValues` starts from
+    /// (`"true"`, `"navigate"`, JSON for an object default), `None` when the schema
+    /// has no default or its default is `null`.
+    pub default_value: Option<&'static str>,
+    /// The schema's `enum` values as strings (`normalizeParameters` maps every
+    /// value through `String`); empty when the schema declares no `enum`.
+    pub options: &'static [&'static str],
 }
 
 /// One tool as the admin page shows it.
@@ -169,8 +181,39 @@ def param_type(schema: dict) -> str:
     return declared or "any"
 
 
+def js_string(value) -> str:
+    """JavaScript's ``String(value)`` for the JSON scalar/enum values a schema holds."""
+    if value is True:
+        return "true"
+    if value is False:
+        return "false"
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    return str(value)
+
+
+def param_default(schema: dict) -> str:
+    """`initialValues`' preset for one argument: `None` when absent or null."""
+    preset = schema.get("default")
+    if preset is None:
+        return "None"
+    return f"Some({rust_str(js_string(preset))})"
+
+
+def param_options(schema: dict) -> str:
+    """`normalizeParameters`' options: every `enum` value through `String`."""
+    declared = schema.get("enum")
+    if not isinstance(declared, list) or not declared:
+        return "&[]"
+    one = "&[" + ", ".join(rust_str(js_string(value)) for value in declared) + "]"
+    if len(one) <= 60:
+        return one
+    inner = "\n".join(f"                {rust_str(js_string(value))}," for value in declared)
+    return "&[\n" + inner + "\n            ]"
+
+
 def params(tool: dict) -> str:
-    """The schema's properties, in declaration order, with what the detail prints."""
+    """The schema's properties, in declaration order, with what the dialog reads."""
     parameters = tool.get("parameters") or {}
     properties = parameters.get("properties") or {}
     required = parameters.get("required") or []
@@ -179,7 +222,9 @@ def params(tool: dict) -> str:
     rows = "\n".join(
         f"            ToolParam {{ name: {rust_str(name)}, ty: {rust_str(param_type(schema))}, "
         f"required: {str(name in required).lower()}, "
-        f"description: {rust_str(schema.get('description') or '')} }},"
+        f"description: {rust_str(schema.get('description') or '')}, "
+        f"default_value: {param_default(schema)}, "
+        f"options: {param_options(schema)} }},"
         for name, schema in properties.items()
     )
     return "&[\n" + rows + "\n        ]"

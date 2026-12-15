@@ -1005,7 +1005,7 @@
   "sessionRounds": "{} 轮 · {}",
   "toolNoAgents": "没有智能体启用该工具",
   "toolNoParams": "该工具没有参数。",
-  "toolTestNotAvailable": "测试输入不在桌面端：它要真的执行工具，而这里没有工具运行时。",
+  "toolTestNotAvailable": "该工具的执行实现尚未移植到桌面端，暂时无法在这里测试。",
   "toolDescriptionLanguage": "描述语言：在界面语言与英文之间切换",
   "guiBackendReadOnly": "页面上的设置优先于 .env 里的 {}。只读视图：写入由 web 端的对应面板完成。",
   "guiScheduleNamePlaceholder": "名称（留空则取提示词首行，最多 40 字）",
