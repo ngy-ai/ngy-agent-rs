@@ -31,6 +31,10 @@ impl Shell {
                         .on_click(move |_, _, app| {
                             let _ = target.update(app, |this, cx| {
                                 this.page = page;
+                                // `handleNavigate` resets the console to 任务详情 on
+                                // every sidebar click; the log tab stays one click away.
+                                this.task_pane.tab = TaskTab::Detail;
+                                this.events_scroll = ScrollHandle::default();
                                 // Entering the console from the sidebar means "all
                                 // conversations"; a workspace scope is set only by
                                 // opening a workspace.
@@ -198,6 +202,7 @@ impl Shell {
             Page::Permissions => Some(self.permissions_header_actions(cx)),
             Page::Denylist => Some(self.denylist_header_actions(cx)),
             Page::Memories => Some(self.memories_header_actions(cx)),
+            Page::Agents => Some(self.agents_header_actions(cx)),
             Page::Workspaces => Some(self.workspaces_header_actions(cx)),
             Page::Skills => Some(self.skills_header_actions(cx)),
             Page::Schedules => self.schedules_header_actions(cx),

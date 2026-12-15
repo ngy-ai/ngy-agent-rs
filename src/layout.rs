@@ -106,6 +106,12 @@ pub(crate) const AGENT_NAME_WIDTH: f32 = 200.;
 pub(crate) const AGENT_MCP_WIDTH: f32 = 60.;
 pub(crate) const AGENT_ACTIONS_WIDTH: f32 = 160.;
 
+/// 智能体表单模态层的宽度（ADR-108）：与模型/工作区的 640 同宽，工具 chip 与
+/// MCP 勾选各占一屏宽度；最小窗口 1009 两侧仍留得下边距。
+pub(crate) const AGENT_MODAL_WIDTH: f32 = 640.;
+/// 智能体移除确认层：与另外几处确认层同一个 480（一句问句 + 两枚按钮）。
+pub(crate) const AGENT_CONFIRM_WIDTH: f32 = 480.;
+
 /// 提供商表的列宽：名称是稳定字段，Base URL 是弹性列（长得像 URL，允许被压缩），
 /// RPM 与模型数是两位数，操作列只在写模式出现。
 pub(crate) const PROVIDER_NAME_WIDTH: f32 = 200.;

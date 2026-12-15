@@ -36,6 +36,85 @@ impl Default for EventTab {
     }
 }
 
+/// 任务台右侧面板的两个页签（`TaskDetailPage`）：任务详情与任务日志。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum TaskTab {
+    #[default]
+    Detail,
+    Events,
+}
+
+/// 结果区的两个视图：渲染后的 Markdown，与它的源文本。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum TaskResultView {
+    #[default]
+    Rendered,
+    Source,
+}
+
+/// 任务详情页签的全部状态（`TaskDetailPage` + `TaskDetail` +
+/// `TaskPromptPanel` + `TaskResultPanel` + 计划面板与任务板）。
+///
+/// 与 `events` 同一条边界：选中任务时才读，切换任务或新任务送达时重置；
+/// 计划面板的折叠开关是窗口偏好，跨任务保留（源里存在 localStorage）。
+pub(crate) struct TaskPaneState {
+    pub(crate) tab: TaskTab,
+    pub(crate) usage: dao_rs::TaskUsage,
+    pub(crate) result: Option<String>,
+    pub(crate) todos: Vec<serde_json::Value>,
+    pub(crate) board: Vec<dao_rs::BoardTaskView>,
+    pub(crate) prompt_open: bool,
+    pub(crate) result_open: bool,
+    pub(crate) result_view: TaskResultView,
+    pub(crate) usage_open: bool,
+    pub(crate) result_fullscreen: bool,
+    pub(crate) result_copied: bool,
+    pub(crate) todo_panel_open: bool,
+}
+
+impl Default for TaskPaneState {
+    fn default() -> Self {
+        Self {
+            tab: TaskTab::Detail,
+            usage: dao_rs::TaskUsage::default(),
+            result: None,
+            todos: Vec::new(),
+            board: Vec::new(),
+            prompt_open: true,
+            result_open: true,
+            result_view: TaskResultView::Rendered,
+            usage_open: false,
+            result_fullscreen: false,
+            result_copied: false,
+            todo_panel_open: true,
+        }
+    }
+}
+
+impl TaskPaneState {
+    /// `selectTask` in `App.jsx`: another task opens on 任务详情 with both
+    /// sections expanded and the result back on its rendered view.
+    pub(crate) fn reset_for_task(&mut self) {
+        self.tab = TaskTab::Detail;
+        self.usage = dao_rs::TaskUsage::default();
+        self.result = None;
+        self.todos.clear();
+        self.board.clear();
+        self.prompt_open = true;
+        self.result_open = true;
+        self.result_view = TaskResultView::Rendered;
+        self.usage_open = false;
+        self.result_fullscreen = false;
+        self.result_copied = false;
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.reset_for_task();
+        self.todos.clear();
+        self.board.clear();
+    }
+}
+
 pub(crate) struct Shell {
     pub(crate) page: Page,
     pub(crate) data: OverviewData,
@@ -118,8 +197,9 @@ pub(crate) struct Shell {
     pub(crate) agent_mcp_selection: Vec<String>,
     pub(crate) agent_mcp_legacy: Vec<dao_rs::LegacyMcp>,
     pub(crate) agent_write_error: Option<String>,
-    /// The agent whose 删除 button was clicked once.
-    pub(crate) confirm_agent_delete: Option<String>,
+    /// 待确认删除的智能体：`(agent_id, name)`，与 `workspace_delete_pending`
+    /// 同形——移除走模态层而不是行内两击（ADR-108）。
+    pub(crate) agent_delete_pending: Option<(String, String)>,
     /// 工作区页。一个工作区是两个字段：名称与根路径。表单与移除确认都是**窗口级
     /// 模态层**（ADR-082，形状同 ADR-079）：`render` 按这两个标志决定挂不挂
     /// `workspace_modal` / `workspace_delete_modal`，遮罩点一下就收。
@@ -255,6 +335,8 @@ pub(crate) struct Shell {
     pub(crate) selected_session: Option<String>,
     pub(crate) selected_task: Option<String>,
     pub(crate) events: Vec<EventMeta>,
+    /// 右侧面板的详情状态（`TaskDetailPage`）。与 `events` 一起在选中时刷新。
+    pub(crate) task_pane: TaskPaneState,
     pub(crate) tasks_scroll: ScrollHandle,
     pub(crate) events_scroll: ScrollHandle,
     /// Set when the console was opened from a workspace: the session column then
@@ -522,6 +604,7 @@ impl Shell {
     /// Select a task and read its log. A failed read is reported, not swallowed:
     /// an empty transcript and a broken one look the same otherwise.
     pub(crate) fn select_task(&mut self, task_id: String) {
+        self.task_pane.reset_for_task();
         self.events = match &self.store {
             Some(store) => match store.list_events(&task_id) {
                 Ok(events) => events,
@@ -539,6 +622,7 @@ impl Shell {
         self.open_event = None;
         self.event_data = None;
         self.event_raw_editor = None;
+        self.refresh_task_detail();
     }
 
     /// Toggle one event's detail. Opening reads its payload through the store;

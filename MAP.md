@@ -131,6 +131,8 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **GitHub 多技能目录导入 2026-12-15（ADR-107）**：tree URL 指向含多个技能子目录的目录（如 `longbridge/gpui-kit/tree/main/skills/` 下的 `gpui-kit` 与 `gpui-kit-design-guides`）时，`github_url_to_skills` 取最浅候选逐个返回，`install_skills_into_roots` 全有或全无批量安装（校验 / 冲突失败回滚本次已写目录）；旧单技能 `github_url_to_files` 与 90 例夹具不变；`cargo test -p skill-rs` 17 通过、根包 91 通过。
 
+**智能体页新建/移除改模态层 2026-12-15（ADR-108）**：「新建智能体」挪到标题行右端（`agents_header_actions`）；表单进窗口根模态层（`agent_modal`，遮罩为兄弟节点、点遮罩 `cancel_agent_form` 收起、卡片 `occlude`），移除改成确认模态层（`agent_delete_pending: Option<(id, name)>` + `agent_delete_modal`，点遮罩 `cancel_agent_delete`）；新增 `AGENT_MODAL_WIDTH = 640` / `AGENT_CONFIRM_WIDTH = 480`，写失败红字移到模态表单内与页内首行；`cargo build`、`cargo test` 91 通过。
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |

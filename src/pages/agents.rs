@@ -3,14 +3,29 @@
 //! The form is in `forms/agent.rs`. A built-in agent has no delete button at
 //! all, which is the source's own rule and easier to see where the row is
 //! drawn than in a handler that refuses (ADR-036).
+//!
+//! 表单与移除确认都进窗口级模态层（ADR-108）：标题行右端是「新建智能体」，
+//! 遮罩点一下就收。页面本身只剩搜索行、表格，以及有话说时才出现的那条回执。
 
 use crate::*;
 
 impl Shell {
-    /// The pages whose rows are already in `dao-rs`: agents, models, providers,
-    /// MCP servers and workspaces. The source app renders these as CRUD managers;
-    /// these are the same tables without the edit/delete column, because a read
-    /// that cannot write is the honest first step — it cannot half-apply a change.
+    /// 标题行右端的「新建智能体」。位置照模型 / 记忆 / 工作区页（ADR-066/082），
+    /// 按钮挂在壳层画的标题行上，而不是页面内容的第一行。
+    pub(crate) fn agents_header_actions(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        action_button(theme, tr(self.lang, "agentFormCreate"), false)
+            .id("new-agent")
+            .click(theme, move |_, window, app| {
+                let _ = weak.update(app, |this, cx| {
+                    this.open_agent_create(window, cx);
+                    cx.notify();
+                });
+            })
+            .into_any_element()
+    }
+
     /// The agent presets: what each one runs with, and — in write mode — the form
     /// that creates and edits them.
     ///
@@ -25,22 +40,6 @@ impl Shell {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
         let data = &self.data;
-
-        let mut toolbar = h_flex().items_center().gap_3();
-        let target = weak.clone();
-        toolbar = toolbar.child(
-            action_button(theme, tr(self.lang, "agentFormCreate"), false)
-                .id("new-agent")
-                .click(theme, move |_, window, app| {
-                    let _ = target.update(app, |this, cx| {
-                        this.open_agent_create(window, cx);
-                        cx.notify();
-                    });
-                }),
-        );
-        if let Some(error) = &self.agent_write_error {
-            toolbar = toolbar.child(div().text_xs().text_color(theme.red).child(error.clone()));
-        }
 
         let keyword = self.agent_search.read(cx).value();
         // 与源一样：筛选只影响「画哪些行」，计数栏的分子分母都来自同一个列表。
@@ -128,7 +127,6 @@ impl Shell {
             let edit_id = agent.agent_id.clone();
             let edit_target = weak.clone();
             let delete_target = weak.clone();
-            let armed = self.confirm_agent_delete.as_deref() == Some(agent_id.as_str());
             let mut actions = h_flex()
                 .w(px(AGENT_ACTIONS_WIDTH))
                 .flex_shrink_0()
@@ -161,23 +159,15 @@ impl Shell {
                         .py_1()
                         .rounded_md()
                         .border_1()
-                        .border_color(if armed { theme.danger } else { theme.border })
+                        .border_color(theme.border)
                         .text_xs()
-                        .text_color(if armed {
-                            theme.red
-                        } else {
-                            theme.muted_foreground
-                        })
+                        .text_color(theme.muted_foreground)
                         .cursor_pointer()
-                        .child(if armed {
-                            tr(self.lang, "guiConfirmDelete")
-                        } else {
-                            tr(self.lang, "permissionRulesRemove")
-                        })
+                        .child(tr(self.lang, "permissionRulesRemove"))
                         .click(theme, move |_, _, app| {
                             let agent_id = agent_id.clone();
                             let _ = delete_target.update(app, |this, cx| {
-                                this.click_delete_agent(agent_id);
+                                this.open_agent_delete(agent_id);
                                 cx.notify();
                             });
                         }),
@@ -187,24 +177,25 @@ impl Shell {
             rows = rows.child(row);
         }
 
+        // 写失败的提示留在页内第一行：新建按钮已挪到标题行右侧（ADR-108），
+        // 红字跟着上去会把标题挤走。
         let mut page = v_flex()
             .id("agents-scroll")
             .flex_1()
             .gap_4()
             .overflow_y_scroll()
-            .track_scroll(&self.agents_scroll)
-            .child(toolbar)
-            .child(manager_search_bar(
-                theme,
-                &self.agent_search,
-                matched.len(),
-                total,
-                self.lang,
-            ));
-        if self.agent_form_open {
-            page = page.child(self.agent_form(theme, weak));
+            .track_scroll(&self.agents_scroll);
+        if let Some(error) = &self.agent_write_error {
+            page = page.child(div().text_xs().text_color(theme.red).child(error.clone()));
         }
-        page.child(
+        page.child(manager_search_bar(
+            theme,
+            &self.agent_search,
+            matched.len(),
+            total,
+            self.lang,
+        ))
+        .child(
             table_frame(theme)
                 .child(agent_header(theme, self.lang))
                 .child(rows),
@@ -212,32 +203,148 @@ impl Shell {
         .into_any_element()
     }
 
-    /// Delete on the second click. Arming another row re-arms that row instead of
-    /// deleting the first one by accident — the rule the other three pages use.
-    pub(crate) fn click_delete_agent(&mut self, agent_id: String) {
-        self.agent_write_error = None;
-        if self.confirm_agent_delete.as_deref() != Some(agent_id.as_str()) {
-            self.confirm_agent_delete = Some(agent_id);
-            return;
-        }
-        let result = self
-            .store
-            .as_ref()
-            .map(|store| store.delete_agent(&agent_id));
-        self.confirm_agent_delete = None;
-        match result {
-            None => {}
-            Some(Err(error)) => self.agent_write_error = Some(error.detail()),
-            Some(Ok(())) => {
-                if self.agent_editing.as_deref() == Some(agent_id.as_str()) {
-                    self.agent_form_open = false;
-                    self.agent_editing = None;
-                }
-                if let Err(error) = self.reload_agents() {
-                    self.agent_write_error = Some(error);
-                }
-            }
-        }
+    /// 新建 / 编辑智能体的模态层（ADR-108）。
+    ///
+    /// 形状照工作区页（ADR-083）：挂在窗口根上，页面自己的滚动容器会把 `absolute`
+    /// 的子元素裁在表格那一格里；卡片自己 `occlude`，遮罩是它的兄弟节点、画在下面，
+    /// 点遮罩即收起，点卡片则断在卡片那一层。
+    pub(crate) fn agent_modal(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let dismiss_target = weak.clone();
+        div()
+            .id("agent-modal")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .child(
+                div()
+                    .id("agent-modal-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .bg(theme.overlay)
+                    .on_any_mouse_down(move |_, _, app| {
+                        let _ = dismiss_target.update(app, |this, cx| {
+                            this.cancel_agent_form();
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        div()
+                            .id("agent-modal-card")
+                            .occlude()
+                            .w(px(AGENT_MODAL_WIDTH))
+                            .max_h_full()
+                            .overflow_y_scroll()
+                            .p_4()
+                            .rounded_lg()
+                            .border_1()
+                            .border_color(theme.border)
+                            .bg(theme.background)
+                            .child(self.agent_form(theme, weak)),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// 移除确认的模态层（ADR-108）。
+    ///
+    /// 源用 `window.confirm(`${agentDeleteConfirm} (${name})`)` 问一句带名字的话。
+    /// 取消什么都不做，确认才落库。
+    pub(crate) fn agent_delete_modal(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let Some((_, name)) = &self.agent_delete_pending else {
+            // `render` 只在 `Some` 时挂这一层；这里留一个空元素而不是 panic。
+            return div().into_any_element();
+        };
+        let dismiss_target = weak.clone();
+        let cancel_target = weak.clone();
+        let confirm_target = weak;
+        div()
+            .id("agent-delete-modal")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .child(
+                div()
+                    .id("agent-delete-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .bg(theme.overlay)
+                    .on_any_mouse_down(move |_, _, app| {
+                        let _ = dismiss_target.update(app, |this, cx| {
+                            this.cancel_agent_delete();
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        v_flex()
+                            .id("agent-delete-card")
+                            .occlude()
+                            .w(px(AGENT_CONFIRM_WIDTH))
+                            .gap_3()
+                            .p_4()
+                            .rounded_lg()
+                            .border_1()
+                            .border_color(theme.border)
+                            .bg(theme.background)
+                            .child(div().text_sm().child(format!(
+                                "{} ({name})",
+                                tr(self.lang, "agentDeleteConfirm")
+                            )))
+                            .child(
+                                h_flex()
+                                    .gap_2()
+                                    .justify_end()
+                                    .child(
+                                        action_button(
+                                            theme,
+                                            tr(self.lang, "modelFormCancel"),
+                                            false,
+                                        )
+                                        .id("cancel-agent-delete")
+                                        .click(theme, move |_, _, app| {
+                                            let _ = cancel_target.update(app, |this, cx| {
+                                                this.cancel_agent_delete();
+                                                cx.notify();
+                                            });
+                                        }),
+                                    )
+                                    .child(
+                                        action_button(
+                                            theme,
+                                            tr(self.lang, "guiConfirmDelete"),
+                                            true,
+                                        )
+                                        .id("confirm-agent-delete")
+                                        .click(theme, move |_, _, app| {
+                                            let _ = confirm_target.update(app, |this, cx| {
+                                                this.confirm_agent_delete();
+                                                cx.notify();
+                                            });
+                                        }),
+                                    ),
+                            ),
+                    ),
+            )
+            .into_any_element()
     }
 
     /// Re-read the presets after a write. Scoped like `reload_memories`: a failed

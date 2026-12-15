@@ -5242,3 +5242,25 @@ Consequences:
 - 与源的差异：源 `github_url_to_files` 对多候选报错，本端新的添加技能路径支持逐个导入；旧 API 仍与源一致。
 - 证据：`cargo test -p skill-rs` 17 通过（新增 5 例：gpui-kit 形状双技能、单技能 name 覆盖、无技能拒绝、
   批量冲突回滚、嵌套 SKILL.md 回滚）；根包 `cargo test` 91 通过（含六语键/文案校验）。
+
+## ADR-108 — 智能体页：新建按钮挪到标题行右端，表单与移除确认改窗口级模态层
+
+Status: Accepted (2026-12-15)
+
+Context:
+
+- 用户要求把智能体页的「新建智能体」按钮放到标题行右侧（与提供商 / 模型 / 记忆 / 工作区 / 技能页同一个动作位），新建改用模态窗口，移除确认改用模态窗口，模态层要有遮罩且点遮罩即关闭。
+- 此前智能体页的表单直接画在页面内容第一行（`if self.agent_form_open { page = page.child(self.agent_form(..)) }`），按钮也在页内 toolbar；移除是行内两击（`confirm_agent_delete: Option<String>`，点一次红框变成「确认」）。
+
+Decision:
+
+1. `chrome.rs::header_actions` 为 `Page::Agents` 派发 `agents_header_actions`，把「新建智能体」挂到标题行右端；页内 toolbar 删除，写失败红字移到页内第一行（同工作区页，ADR-083）。
+2. 新增 `pages/agents.rs` 的 `agent_modal` / `agent_delete_modal`，形状照工作区页（ADR-083）：层挂窗口根（`render.rs` 两个 `if`），遮罩是卡片的兄弟节点、画在下面，点遮罩调用 `cancel_agent_form` / `cancel_agent_delete` 收起；卡片自己 `occlude`。宽度新增 `AGENT_MODAL_WIDTH = 640`、`AGENT_CONFIRM_WIDTH = 480`。
+3. 删除状态改为 `agent_delete_pending: Option<(String, String)>`（id + 名字），与 `workspace_delete_pending` 同形；行内移除按钮只调 `open_agent_delete`，确认层问句为 `${agentDeleteConfirm} (${name})`，取消 / 确认各调 `cancel_agent_delete` / `confirm_agent_delete`。
+4. 表单去掉原来的卡片边框/底色/内边距（已由模态卡片给），错误行改在字段之后、按钮之前——遮罩会盖住页内那行红字。新增 `cancel_agent_form`，打开/取消/提交/删除都相应清掉 `agent_delete_pending`。
+5. 复用既有六语键，不新增键。
+
+Consequences:
+
+- 智能体页与提供商 / 模型 / 记忆 / 工作区页的交互一致：标题行右端新建、表单进模态层、移除要过确认层，点遮罩即关；行内不再有「移除 → 确认」两击错点风险。
+- 验证：`cargo build` 通过；根包 `cargo test` 91 通过（含渲染源码规则与六语键集校验）。

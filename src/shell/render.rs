@@ -75,6 +75,14 @@ impl Render for Shell {
         if self.mcp_probe.is_some() {
             frame = frame.child(self.mcp_probe_modal(cx));
         }
+        // 智能体页的同一对层（ADR-108）：表单在下、确认在上，两者互斥；遮罩可以点，
+        // 卡片自己 `occlude`（与工作区页 ADR-083 同一形状）。
+        if self.agent_form_open {
+            frame = frame.child(self.agent_modal(cx));
+        }
+        if self.agent_delete_pending.is_some() {
+            frame = frame.child(self.agent_delete_modal(cx));
+        }
         // 工作区页的同一对层（ADR-082）：表单在下、确认在上，两者互斥；遮罩可以点，
         // 卡片自己 `occlude`（与模型页 ADR-079 同一形状）。
         if self.workspace_form_open {
@@ -110,6 +118,11 @@ impl Render for Shell {
         }
         if self.event_fullscreen {
             frame = frame.child(self.event_fullscreen_modal(cx));
+        }
+        // 任务结果的全屏阅读层（`TaskResultPanel` 的 `ResultOverlay`）：挂在
+        // 窗口根上，盖住整条任务台；它的状态在切任务时复位，所以不会指向旧答案。
+        if self.task_pane.result_fullscreen {
+            frame = frame.child(self.task_result_fullscreen_modal(cx));
         }
         // 定时任务页的两层：表单与删除确认，遮罩都可以点，卡片自己 `occlude`；
         // 表单在下、确认在上，两者互斥。

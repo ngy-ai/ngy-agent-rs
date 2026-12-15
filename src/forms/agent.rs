@@ -260,13 +260,8 @@ impl Shell {
             );
         }
 
-        v_flex()
+        let mut form = v_flex()
             .gap_3()
-            .p_4()
-            .rounded_lg()
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.muted)
             .child(div().text_sm().child(title))
             .child(
                 h_flex()
@@ -318,34 +313,36 @@ impl Shell {
                         tr(self.lang, "guiAgentMcpHint"),
                     ))
                     .child(mcp_chips),
-            )
-            .child(
-                h_flex()
-                    .gap_2()
-                    .child(
-                        action_button(theme, submit_label, false)
-                            .id("submit-agent")
-                            .click(theme, move |_, _, app| {
-                                let _ = submit_target.update(app, |this, cx| {
-                                    this.submit_agent(cx);
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .child(
-                        action_button(theme, tr(self.lang, "modelFormCancel"), false)
-                            .id("cancel-agent")
-                            .click(theme, move |_, _, app| {
-                                let _ = cancel_target.update(app, |this, cx| {
-                                    this.agent_form_open = false;
-                                    this.agent_editing = None;
-                                    this.agent_write_error = None;
-                                    cx.notify();
-                                });
-                            }),
-                    ),
-            )
-            .into_any_element()
+            );
+        // 错误在字段之后、按钮之前：模态层盖住了页面，红字若只留在页内就会被遮住。
+        if let Some(error) = &self.agent_write_error {
+            form = form.child(div().text_xs().text_color(theme.red).child(error.clone()));
+        }
+        form.child(
+            h_flex()
+                .gap_2()
+                .child(
+                    action_button(theme, submit_label, false)
+                        .id("submit-agent")
+                        .click(theme, move |_, _, app| {
+                            let _ = submit_target.update(app, |this, cx| {
+                                this.submit_agent(cx);
+                                cx.notify();
+                            });
+                        }),
+                )
+                .child(
+                    action_button(theme, tr(self.lang, "modelFormCancel"), false)
+                        .id("cancel-agent")
+                        .click(theme, move |_, _, app| {
+                            let _ = cancel_target.update(app, |this, cx| {
+                                this.cancel_agent_form();
+                                cx.notify();
+                            });
+                        }),
+                ),
+        )
+        .into_any_element()
     }
 
     /// Open the editor on an empty draft: every tool on, no skills, no MCP.
@@ -353,7 +350,7 @@ impl Shell {
         self.agent_form_open = true;
         self.agent_editing = None;
         self.agent_write_error = None;
-        self.confirm_agent_delete = None;
+        self.agent_delete_pending = None;
         self.agent_all_tools = true;
         self.agent_tools.clear();
         self.agent_skills.clear();
@@ -390,7 +387,7 @@ impl Shell {
         self.agent_form_open = true;
         self.agent_editing = Some(agent.agent_id.clone());
         self.agent_write_error = None;
-        self.confirm_agent_delete = None;
+        self.agent_delete_pending = None;
         self.agent_all_tools = agent.tool_names.is_none();
         self.agent_tools = agent.tool_names.clone().unwrap_or_default();
         self.agent_skills = agent.skill_names.clone();
@@ -409,6 +406,60 @@ impl Shell {
         self.agent_prompt_input.update(cx, |state, cx| {
             state.set_value(agent.system_prompt.clone(), window, cx)
         });
+    }
+
+    /// 取消 / 点遮罩：只收层，什么都不写（ADR-108）。
+    pub(crate) fn cancel_agent_form(&mut self) {
+        self.agent_form_open = false;
+        self.agent_editing = None;
+        self.agent_write_error = None;
+    }
+
+    /// 点「移除」：不写库，只把这一行挂到确认层上（ADR-108）。
+    ///
+    /// 名字跟着存，是为了问句能指着用户点的那一行——列表被别的进程改过时也一样。
+    pub(crate) fn open_agent_delete(&mut self, agent_id: String) {
+        self.agent_write_error = None;
+        let name = self
+            .data
+            .agents
+            .iter()
+            .find(|agent| agent.agent_id == agent_id)
+            .map(|agent| agent.name.clone())
+            .unwrap_or_default();
+        self.agent_delete_pending = Some((agent_id, name));
+    }
+
+    /// 取消 / 点遮罩：确认层收起，什么都不做。
+    pub(crate) fn cancel_agent_delete(&mut self) {
+        self.agent_delete_pending = None;
+    }
+
+    /// 确认：按 `agent_delete_pending` 里那个 id 落库（ADR-108）。
+    ///
+    /// 失败时先收层、红字留在页内——遮罩还盖着的话那句话没人看得见（ADR-070）。
+    pub(crate) fn confirm_agent_delete(&mut self) {
+        let Some((agent_id, _)) = self.agent_delete_pending.take() else {
+            return;
+        };
+        self.agent_write_error = None;
+        let result = self
+            .store
+            .as_ref()
+            .map(|store| store.delete_agent(&agent_id));
+        match result {
+            None => {}
+            Some(Err(error)) => self.agent_write_error = Some(error.detail()),
+            Some(Ok(())) => {
+                if self.agent_editing.as_deref() == Some(agent_id.as_str()) {
+                    self.agent_form_open = false;
+                    self.agent_editing = None;
+                }
+                if let Err(error) = self.reload_agents() {
+                    self.agent_write_error = Some(error);
+                }
+            }
+        }
     }
 
     /// Save the form: create when it opened empty, patch when it opened on an agent.

@@ -50,6 +50,7 @@
 | add-skill dialog | 标题行右端「添加技能」打开的模态层：`选择添加方式` 三张卡——使用 Agent 创建（需求写入 composer 并切任务台）、本地上传（原生选择文件夹或 ZIP）、GitHub URL 导入（后台抓取），成功重扫并关层 | `Shell::skill_add_modal` + `SkillAddStep` + `src/pages/skills_add.rs`（ADR-105） |
 | skill install | 把一组 `SkillFile`（相对 POSIX 路径 + 字节）写进默认根文件夹：名字 / 路径 / 大小 / 不覆盖校验，写失败清理半成品；对应 `files.py` 的 `POST /api/skills/install` | `skill_rs::install_skill_files` / `install_into_roots` + `SourceError`（ADR-105） |
 | multi-skill GitHub directory | GitHub tree URL 指向一个目录、其下多个子目录各有顶层 SKILL.md；逐个目录各成一条技能（名字取目录名），批量安装全有或全无 | `skill_rs::github_url_to_skills` + `install_skills_into_roots`（ADR-107） |
+| agent modal | 智能体页新建/编辑与移除确认两个窗口级模态层：标题行右端「新建智能体」开表单层，行内「移除」开确认层（带名字问句）；遮罩为兄弟节点、点遮罩即收起、卡片 `occlude` | `Shell::agent_modal` / `agent_delete_modal` + `agent_delete_pending` + `src/pages/agents.rs`（ADR-108） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

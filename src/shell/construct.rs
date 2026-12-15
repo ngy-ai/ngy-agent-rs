@@ -145,7 +145,7 @@ impl Shell {
             })
             .flatten()
             .unwrap_or(Page::Overview);
-        Self {
+        let mut shell = Self {
             page: initial_page,
             data,
             store: Some(store),
@@ -182,7 +182,7 @@ impl Shell {
             agent_mcp_selection: Vec::new(),
             agent_mcp_legacy: Vec::new(),
             agent_write_error: None,
-            confirm_agent_delete: None,
+            agent_delete_pending: None,
             workspace_form_open: false,
             workspace_editing: None,
             workspace_name_input,
@@ -243,6 +243,7 @@ impl Shell {
             selected_session,
             selected_task: None,
             events: Vec::new(),
+            task_pane: TaskPaneState::default(),
             tasks_scroll: ScrollHandle::default(),
             events_scroll: ScrollHandle::default(),
             workspace_scope: None,
@@ -342,7 +343,22 @@ impl Shell {
             narrow,
             sidebar_open: false,
             _bounds_subscription: bounds_subscription,
+        };
+        if let Ok(task_id) = std::env::var("NGY_TASK") {
+            if let Some(task) = shell
+                .data
+                .tasks
+                .iter()
+                .find(|task| task.task_id == task_id)
+                .cloned()
+            {
+                shell.open_task(task.session_id.unwrap_or_default(), task_id);
+                if std::env::var("NGY_FULLSCREEN").is_ok() {
+                    shell.task_pane.result_fullscreen = true;
+                }
+            }
         }
+        shell
     }
 
     pub(crate) fn failed(window: &mut Window, cx: &mut Context<Self>, error: String) -> Self {
@@ -467,6 +483,7 @@ impl Shell {
             selected_session: None,
             selected_task: None,
             events: Vec::new(),
+            task_pane: TaskPaneState::default(),
             tasks_scroll: ScrollHandle::default(),
             events_scroll: ScrollHandle::default(),
             workspace_scope: None,
@@ -561,7 +578,7 @@ impl Shell {
             agent_mcp_selection: Vec::new(),
             agent_mcp_legacy: Vec::new(),
             agent_write_error: None,
-            confirm_agent_delete: None,
+            agent_delete_pending: None,
             workspace_form_open: false,
             workspace_editing: None,
             workspace_name_input,
