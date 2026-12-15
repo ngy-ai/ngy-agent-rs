@@ -184,6 +184,35 @@ fn split_url(input: &str) -> (String, String, String) {
     )
 }
 
+/// Download every GitHub skill a URL names into `{name, source_ref, files}`;
+/// nothing is written. A tree directory that holds several skill subdirectories
+/// answers one entry per subdirectory, named after the folder (the explicit
+/// `name` override only applies when there is exactly one skill).
+pub fn github_url_to_skills(
+    url: &str,
+    name: &str,
+    ref_: &str,
+    subdirectory: &str,
+) -> Result<Vec<GithubSkill>, SourceError> {
+    github_url_to_skills_with(url, name, ref_, subdirectory, &default_fetch)
+}
+
+/// The multi-skill walk with an injectable fetcher (offline tests swap the
+/// network).
+pub fn github_url_to_skills_with(
+    url: &str,
+    name: &str,
+    ref_: &str,
+    subdirectory: &str,
+    fetcher: &Fetcher<'_>,
+) -> Result<Vec<GithubSkill>, SourceError> {
+    let parsed = parse_github_url(url, ref_, subdirectory)?;
+    match parsed.kind {
+        GithubKind::File => files_from_blob(&parsed, name, fetcher).map(|skill| vec![skill]),
+        GithubKind::Tree => skills_from_tree(&parsed, name, fetcher),
+    }
+}
+
 /// Download one GitHub skill into `{name, source_ref, files}`; nothing is written.
 pub fn github_url_to_files(
     url: &str,
@@ -286,13 +315,77 @@ fn files_from_tree(
     name: &str,
     fetcher: &Fetcher<'_>,
 ) -> Result<GithubSkill, SourceError> {
-    let tree_ref = if parsed.ref_.is_empty() {
-        default_branch(&parsed.owner, &parsed.repo, fetcher)?
-    } else {
-        parsed.ref_.clone()
-    };
-    let directory = parsed.path.as_str();
+    let tree_ref = resolved_tree_ref(parsed, fetcher)?;
+    let blobs = tree_blobs(parsed, &tree_ref, fetcher)?;
+    let root = skill_root_of(&blobs, parsed.path.as_str())?;
+    let files = download_tree_files(parsed, &tree_ref, &root, &blobs, fetcher)?;
+    Ok(GithubSkill {
+        name: single_skill_name(parsed, name, &root),
+        source_ref: tree_ref,
+        files,
+    })
+}
 
+/// Walk a tree URL that may point at a directory holding several skill
+/// subdirectories: each top-level `SKILL.md` folder becomes one skill.
+fn skills_from_tree(
+    parsed: &ParsedGithubUrl,
+    name: &str,
+    fetcher: &Fetcher<'_>,
+) -> Result<Vec<GithubSkill>, SourceError> {
+    let tree_ref = resolved_tree_ref(parsed, fetcher)?;
+    let blobs = tree_blobs(parsed, &tree_ref, fetcher)?;
+    let candidates = skill_candidates(&blobs, parsed.path.as_str());
+    if candidates.is_empty() {
+        return Err(SourceError::Invalid(
+            "The directory does not resolve to exactly one skill; open the specific \
+             skill subdirectory (the one that contains its SKILL.md) and import that."
+                .to_string(),
+        ));
+    }
+    let roots = top_level_roots(&candidates);
+    let multiple = roots.len() > 1;
+    let mut skills = Vec::with_capacity(roots.len());
+    for root in roots {
+        let root = if root == "." { "" } else { root };
+        let files = download_tree_files(parsed, &tree_ref, root, &blobs, fetcher)?;
+        let skill_name = if multiple {
+            basename(root).to_string()
+        } else {
+            single_skill_name(parsed, name, root)
+        };
+        let skill_name = if skill_name.is_empty() {
+            parsed.repo.clone()
+        } else {
+            skill_name
+        };
+        skills.push(GithubSkill {
+            name: skill_name,
+            source_ref: tree_ref.clone(),
+            files,
+        });
+    }
+    Ok(skills)
+}
+
+fn resolved_tree_ref(
+    parsed: &ParsedGithubUrl,
+    fetcher: &Fetcher<'_>,
+) -> Result<String, SourceError> {
+    if parsed.ref_.is_empty() {
+        default_branch(&parsed.owner, &parsed.repo, fetcher)
+    } else {
+        Ok(parsed.ref_.clone())
+    }
+}
+
+/// The blob paths under the URL's directory, in the API tree's order.
+fn tree_blobs(
+    parsed: &ParsedGithubUrl,
+    tree_ref: &str,
+    fetcher: &Fetcher<'_>,
+) -> Result<Vec<String>, SourceError> {
+    let directory = parsed.path.as_str();
     let tree_url = format!(
         "https://api.github.com/repos/{}/{}/git/trees/{tree_ref}?recursive=1",
         parsed.owner, parsed.repo
@@ -305,10 +398,7 @@ fn files_from_tree(
         .into_iter()
         .filter(|entry| {
             entry.type_name == "blob"
-                && (directory.is_empty()
-                    || entry
-                        .path
-                        .starts_with(&format!("{directory}/")))
+                && (directory.is_empty() || entry.path.starts_with(&format!("{directory}/")))
         })
         .map(|entry| entry.path)
         .collect();
@@ -320,19 +410,27 @@ fn files_from_tree(
         };
         return Err(SourceError::Invalid(format!(
             "The directory {shown} holds no files at ref {}.",
-            string_repr(&tree_ref)
+            string_repr(tree_ref)
         )));
     }
+    Ok(blobs)
+}
 
-    let root = skill_root_of(&blobs, directory)?;
+fn download_tree_files(
+    parsed: &ParsedGithubUrl,
+    tree_ref: &str,
+    root: &str,
+    blobs: &[String],
+    fetcher: &Fetcher<'_>,
+) -> Result<Vec<SkillFile>, SourceError> {
     let prefix = if root.is_empty() {
         String::new()
     } else {
         format!("{root}/")
     };
     let mut files: Vec<SkillFile> = Vec::new();
-    for path in &blobs {
-        if !path.starts_with(&prefix) || path == &root {
+    for path in blobs {
+        if !path.starts_with(&prefix) || path == root {
             continue;
         }
         let relative = if root.is_empty() {
@@ -340,7 +438,7 @@ fn files_from_tree(
         } else {
             path[root.len() + 1..].to_string()
         };
-        let url = raw_url(&parsed.owner, &parsed.repo, &tree_ref, path);
+        let url = raw_url(&parsed.owner, &parsed.repo, tree_ref, path);
         let (status, body) = fetch(fetcher, &url)?;
         raise_for_status(status, path)?;
         files.push(SkillFile {
@@ -354,11 +452,14 @@ fn files_from_tree(
             )));
         }
     }
+    Ok(files)
+}
 
+fn single_skill_name(parsed: &ParsedGithubUrl, name: &str, root: &str) -> String {
     let trimmed_name = name.trim();
     let mut skill_name = if !root.is_empty() {
         if trimmed_name.is_empty() {
-            basename(&root).to_string()
+            basename(root).to_string()
         } else {
             trimmed_name.to_string()
         }
@@ -368,11 +469,7 @@ fn files_from_tree(
     if skill_name.is_empty() {
         skill_name = parsed.repo.clone();
     }
-    Ok(GithubSkill {
-        name: skill_name,
-        source_ref: tree_ref,
-        files,
-    })
+    skill_name
 }
 
 struct TreeEntry {
@@ -406,8 +503,8 @@ fn parse_entries(body: &[u8], error_message: &str) -> Result<Vec<TreeEntry>, Sou
         .collect())
 }
 
-/// The one directory (under `directory`) whose top level holds a SKILL.md.
-fn skill_root_of(blobs: &[String], directory: &str) -> Result<String, SourceError> {
+/// Every directory (under `directory`) whose top level holds a SKILL.md.
+fn skill_candidates<'a>(blobs: &'a [String], directory: &str) -> BTreeSet<&'a str> {
     let mut candidates: BTreeSet<&str> = BTreeSet::new();
     for path in blobs {
         if SKILL_FILE_NAMES.contains(&basename(path)) {
@@ -419,6 +516,34 @@ fn skill_root_of(blobs: &[String], directory: &str) -> Result<String, SourceErro
         let prefix = format!("{directory}/");
         candidates.retain(|path| path.starts_with(&prefix) || *path == directory);
     }
+    candidates
+}
+
+/// The candidate folders that are not nested inside another candidate folder;
+/// each becomes one skill of a multi-skill tree directory.
+fn top_level_roots<'a>(candidates: &BTreeSet<&'a str>) -> Vec<&'a str> {
+    candidates
+        .iter()
+        .copied()
+        .filter(|candidate| !candidates.iter().any(|other| is_ancestor(other, candidate)))
+        .collect()
+}
+
+fn is_ancestor(parent: &str, child: &str) -> bool {
+    if parent == child {
+        return false;
+    }
+    if parent == "." {
+        return true;
+    }
+    child
+        .strip_prefix(parent)
+        .is_some_and(|rest| rest.starts_with('/'))
+}
+
+/// The one directory (under `directory`) whose top level holds a SKILL.md.
+fn skill_root_of(blobs: &[String], directory: &str) -> Result<String, SourceError> {
+    let candidates = skill_candidates(blobs, directory);
     if candidates.len() != 1 {
         return Err(SourceError::Invalid(
             "The directory does not resolve to exactly one skill; open the specific \

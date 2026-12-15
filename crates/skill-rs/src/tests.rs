@@ -211,3 +211,229 @@ fn resolution_order() {
     );
     assert_eq!(resolve_root(&resolve_roots(None, None, "E:/default")), "E:/default");
 }
+
+fn tree_response(tree: &Value) -> (u16, Vec<u8>) {
+    (200, tree.to_string().into_bytes())
+}
+
+/// The real shape reported for `.../longbridge/gpui-kit/tree/main/skills/`:
+/// several skill folders under one directory, each with its own SKILL.md.
+#[test]
+fn github_directory_with_multiple_skills_imports_each() {
+    let tree = serde_json::json!({
+        "tree": [
+            {"path": "skills/gpui-kit/SKILL.md", "type": "blob"},
+            {"path": "skills/gpui-kit/assets/icon.txt", "type": "blob"},
+            {"path": "skills/gpui-kit-design-guides/SKILL.md", "type": "blob"},
+            {"path": "skills/gpui-kit-design-guides/guides/button.md", "type": "blob"},
+            {"path": "README.md", "type": "blob"}
+        ]
+    });
+    let fetcher = |url: &str| -> Result<(u16, Vec<u8>), String> {
+        Ok(match url {
+            "https://api.github.com/repos/longbridge/gpui-kit/git/trees/main?recursive=1" => {
+                tree_response(&tree)
+            }
+            "https://raw.githubusercontent.com/longbridge/gpui-kit/main/skills/gpui-kit/SKILL.md" => {
+                (200, b"kit".to_vec())
+            }
+            "https://raw.githubusercontent.com/longbridge/gpui-kit/main/skills/gpui-kit/assets/icon.txt" => {
+                (200, b"icon".to_vec())
+            }
+            "https://raw.githubusercontent.com/longbridge/gpui-kit/main/skills/gpui-kit-design-guides/SKILL.md" => {
+                (200, b"guides".to_vec())
+            }
+            "https://raw.githubusercontent.com/longbridge/gpui-kit/main/skills/gpui-kit-design-guides/guides/button.md" => {
+                (200, b"button".to_vec())
+            }
+            _ => (404, Vec::new()),
+        })
+    };
+    let skills = github_url_to_skills_with(
+        "https://github.com/longbridge/gpui-kit/tree/main/skills/",
+        "",
+        "",
+        "",
+        &fetcher,
+    )
+    .expect("both skills resolve");
+    assert_eq!(skills.len(), 2);
+    assert_eq!(skills[0].name, "gpui-kit");
+    assert_eq!(skills[0].source_ref, "main");
+    assert_eq!(
+        skills[0].files,
+        vec![
+            SkillFile {
+                path: "SKILL.md".to_string(),
+                content: "kit".to_string(),
+            },
+            SkillFile {
+                path: "assets/icon.txt".to_string(),
+                content: "icon".to_string(),
+            },
+        ]
+    );
+    assert_eq!(skills[1].name, "gpui-kit-design-guides");
+    assert_eq!(
+        skills[1].files,
+        vec![
+            SkillFile {
+                path: "SKILL.md".to_string(),
+                content: "guides".to_string(),
+            },
+            SkillFile {
+                path: "guides/button.md".to_string(),
+                content: "button".to_string(),
+            },
+        ]
+    );
+}
+
+#[test]
+fn github_directory_with_one_skill_keeps_the_name_override() {
+    let tree = serde_json::json!({
+        "tree": [
+            {"path": "skills/demo/SKILL.md", "type": "blob"},
+            {"path": "skills/demo/docs/a.md", "type": "blob"}
+        ]
+    });
+    let fetcher = |url: &str| -> Result<(u16, Vec<u8>), String> {
+        Ok(match url {
+            "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1" => {
+                tree_response(&tree)
+            }
+            "https://raw.githubusercontent.com/owner/repo/main/skills/demo/SKILL.md" => {
+                (200, b"demo".to_vec())
+            }
+            "https://raw.githubusercontent.com/owner/repo/main/skills/demo/docs/a.md" => {
+                (200, b"a".to_vec())
+            }
+            _ => (404, Vec::new()),
+        })
+    };
+    let skills = github_url_to_skills_with(
+        "https://github.com/owner/repo/tree/main/skills",
+        "chosen-name",
+        "",
+        "",
+        &fetcher,
+    )
+    .expect("one skill");
+    assert_eq!(skills.len(), 1);
+    assert_eq!(skills[0].name, "chosen-name");
+    assert_eq!(skills[0].files.len(), 2);
+}
+
+#[test]
+fn github_directory_without_a_skill_keeps_the_refusal() {
+    let tree = serde_json::json!({
+        "tree": [{"path": "skills/README.md", "type": "blob"}]
+    });
+    let fetcher = |url: &str| -> Result<(u16, Vec<u8>), String> {
+        Ok(match url {
+            "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1" => {
+                tree_response(&tree)
+            }
+            _ => (404, Vec::new()),
+        })
+    };
+    let error = github_url_to_skills_with(
+        "https://github.com/owner/repo/tree/main/skills",
+        "",
+        "",
+        "",
+        &fetcher,
+    )
+    .expect_err("no SKILL.md");
+    assert_eq!(
+        error.detail(),
+        "The directory does not resolve to exactly one skill; open the specific \
+         skill subdirectory (the one that contains its SKILL.md) and import that."
+    );
+}
+
+#[test]
+fn installing_several_skills_writes_all_or_rolls_back() {
+    let directory = tempfile::tempdir().expect("tempdir");
+    let root = directory.path().to_string_lossy().into_owned();
+    let roots = vec![SkillRoot {
+        path: root.clone(),
+        is_default: true,
+    }];
+    let skill = |text: &str| {
+        vec![SkillFile {
+            path: "SKILL.md".to_string(),
+            content: text.to_string(),
+        }]
+    };
+    let a = skill("a");
+    let b = skill("b");
+    let c = skill("c");
+
+    // A pre-existing b makes the second install conflict; the first a must not stay.
+    install_into_roots(&roots, "", "b", &b).expect("seed b");
+    let error = install_skills_into_roots(&roots, "", &[("a", &a), ("b", &b)])
+        .expect_err("b already exists");
+    assert_eq!(error.detail(), "Skill 'b' already exists.");
+    assert!(!Path::new(&root).join("a").exists(), "a was rolled back");
+    assert!(Path::new(&root).join("b").join("SKILL.md").is_file());
+
+    let installed =
+        install_skills_into_roots(&roots, "", &[("a", &a), ("c", &c)]).expect("no conflict");
+    assert_eq!(installed.len(), 2);
+    assert!(Path::new(&root).join("a").join("SKILL.md").is_file());
+    assert!(Path::new(&root).join("c").join("SKILL.md").is_file());
+}
+
+#[test]
+fn multi_skill_install_rolls_back_when_one_skill_holds_a_nested_skill_file() {
+    let tree = serde_json::json!({
+        "tree": [
+            {"path": "skills/a-ok/SKILL.md", "type": "blob"},
+            {"path": "skills/z-nested/SKILL.md", "type": "blob"},
+            {"path": "skills/z-nested/docs/SKILL.md", "type": "blob"}
+        ]
+    });
+    let fetcher = |url: &str| -> Result<(u16, Vec<u8>), String> {
+        Ok(match url {
+            "https://api.github.com/repos/owner/repo/git/trees/main?recursive=1" => {
+                tree_response(&tree)
+            }
+            "https://raw.githubusercontent.com/owner/repo/main/skills/a-ok/SKILL.md" => {
+                (200, b"a".to_vec())
+            }
+            "https://raw.githubusercontent.com/owner/repo/main/skills/z-nested/SKILL.md" => {
+                (200, b"z".to_vec())
+            }
+            "https://raw.githubusercontent.com/owner/repo/main/skills/z-nested/docs/SKILL.md" => {
+                (200, b"nested".to_vec())
+            }
+            _ => (404, Vec::new()),
+        })
+    };
+    let skills = github_url_to_skills_with(
+        "https://github.com/owner/repo/tree/main/skills",
+        "",
+        "",
+        "",
+        &fetcher,
+    )
+    .expect("two skill directories");
+    assert_eq!(skills.len(), 2);
+
+    let directory = tempfile::tempdir().expect("tempdir");
+    let root = directory.path().to_string_lossy().into_owned();
+    let roots = vec![SkillRoot {
+        path: root.clone(),
+        is_default: true,
+    }];
+    let entries: Vec<(&str, &[SkillFile])> = skills
+        .iter()
+        .map(|skill| (skill.name.as_str(), skill.files.as_slice()))
+        .collect();
+    let error =
+        install_skills_into_roots(&roots, "", &entries).expect_err("z-nested is invalid");
+    assert_eq!(error.status(), 400);
+    assert!(!Path::new(&root).join("a-ok").exists(), "a-ok was rolled back");
+    assert!(!Path::new(&root).join("z-nested").exists());
+}

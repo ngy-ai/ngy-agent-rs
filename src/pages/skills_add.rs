@@ -160,8 +160,12 @@ impl Shell {
             let result = cx
                 .background_executor()
                 .spawn(async move {
-                    let fetched = skill_rs::github_url_to_files(&url, "", "", "")?;
-                    skill_rs::install_into_roots(&roots, "", &fetched.name, &fetched.files)
+                    let fetched = skill_rs::github_url_to_skills(&url, "", "", "")?;
+                    let entries: Vec<(&str, &[skill_rs::SkillFile])> = fetched
+                        .iter()
+                        .map(|skill| (skill.name.as_str(), skill.files.as_slice()))
+                        .collect();
+                    skill_rs::install_skills_into_roots(&roots, "", &entries)
                 })
                 .await;
             if let Some(shell) = this.upgrade() {

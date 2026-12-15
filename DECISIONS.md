@@ -5212,3 +5212,33 @@ Consequences:
 - 对话框关闭或重开后完成的 GitHub 安装会出现在列表里；再导入同一技能得到的冲突提示与可见列表
   一致，不再出现「列表没有、磁盘已有」。
 - 范围只改 `src/pages/skills_add.rs` 的迟到成功分支；`cargo check`、根包 `cargo test` 91 通过。
+
+## ADR-107 — GitHub tree URL 指向含多个技能子目录的目录时逐个导入
+
+Status: Accepted (2026-12-15)
+
+Context:
+
+- 用户在「添加技能」GitHub URL 导入填 `https://github.com/longbridge/gpui-kit/tree/main/skills/`，
+  该目录下是 `gpui-kit/` 与 `gpui-kit-design-guides/` 两个技能子目录（各自的 SKILL.md 在其下），
+  源 `agent/skill_sources/github.py` 的 `_skill_root_of` 要求恰有一个候选目录，于是提示
+  「The directory does not resolve to exactly one skill; open the specific skill subdirectory...」。
+- 仓库中「一个目录装多个技能」很常见，单技能限制让用户只能逐个手工打开子目录导入。
+
+Decision:
+
+1. `crates/skill-rs/src/github.rs` 新增 `github_url_to_skills` / `github_url_to_skills_with`，返回
+   `Vec<GithubSkill>`：blob / 单技能树保持一条；tree 目标目录下有多个含顶层 SKILL.md 的候选子目录时，
+   只取最浅一层候选（嵌在候选目录内的不再单列），每个子目录一条技能，名字取目录名；显式 `name`
+   只在单技能时生效；无候选时保留原拒绝句。
+2. `install.rs` 新增 `install_skills_into_roots`：同一根下批量安装，任一技能校验失败 / 已存在 /
+   写失败则删除本次已写入的文件夹（全有或全无，重试从干净状态开始）。
+3. `submit_skill_add_github` 改走多技能抓取 + 批量安装；六语 `skillAddGithubHint` 补充
+   「目录可含多个技能子目录」。
+4. 旧 `github_url_to_files(_with)` 保留原单技能语义，`skills_install.json` 的 90 例夹具不变并继续对照。
+
+Consequences:
+
+- 与源的差异：源 `github_url_to_files` 对多候选报错，本端新的添加技能路径支持逐个导入；旧 API 仍与源一致。
+- 证据：`cargo test -p skill-rs` 17 通过（新增 5 例：gpui-kit 形状双技能、单技能 name 覆盖、无技能拒绝、
+  批量冲突回滚、嵌套 SKILL.md 回滚）；根包 `cargo test` 91 通过（含六语键/文案校验）。

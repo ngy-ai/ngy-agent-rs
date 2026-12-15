@@ -666,7 +666,7 @@
   "skillAddPickZip": "Выбрать ZIP-архив",
   "skillAddGithubTitle": "Импорт по URL GitHub",
   "skillAddGithubDesc": "Импортировать удалённый навык через GitHub Raw или ссылку на репозиторий.",
-  "skillAddGithubHint": "Поддерживаются ссылки blob (один SKILL.md) и tree (каталог); голая ссылка на репозиторий использует ветку по умолчанию.",
+  "skillAddGithubHint": "Поддерживаются ссылки blob (один SKILL.md) и tree (каталог, может содержать несколько подкаталогов навыков); голая ссылка на репозиторий использует ветку по умолчанию.",
   "skillAddGithubPlaceholder": "https://github.com/owner/repo/tree/main/skill-dir",
   "skillAddGithubImport": "Импортировать",
   "skillAddBack": "Назад",

@@ -266,3 +266,30 @@ pub fn install_into_roots(
     };
     install_skill_files(&resolved, name, files)
 }
+
+/// Install several skills under the same root, all or nothing: a later failure
+/// removes the folders this call already wrote, so a retry starts clean.
+pub fn install_skills_into_roots(
+    roots: &[SkillRoot],
+    root: &str,
+    skills: &[(&str, &[SkillFile])],
+) -> Result<Vec<InstalledSkill>, SourceError> {
+    let resolved = if root.is_empty() {
+        resolve_root(roots)
+    } else {
+        root.to_string()
+    };
+    let mut installed: Vec<InstalledSkill> = Vec::with_capacity(skills.len());
+    for (name, files) in skills {
+        match install_skill_files(&resolved, name, files) {
+            Ok(skill) => installed.push(skill),
+            Err(error) => {
+                for done in installed.iter().rev() {
+                    let _ = fs::remove_dir_all(&done.path);
+                }
+                return Err(error);
+            }
+        }
+    }
+    Ok(installed)
+}

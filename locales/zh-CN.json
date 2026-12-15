@@ -666,7 +666,7 @@
   "skillAddPickZip": "选择 ZIP 压缩包",
   "skillAddGithubTitle": "GitHub URL 导入",
   "skillAddGithubDesc": "通过 GitHub Raw 或仓库链接导入远程 Skill。",
-  "skillAddGithubHint": "支持 blob（单个 SKILL.md）与 tree（目录）链接；裸仓库链接使用默认分支根目录。",
+  "skillAddGithubHint": "支持 blob（单个 SKILL.md）与 tree（目录，可含多个技能子目录）链接；裸仓库链接使用默认分支根目录。",
   "skillAddGithubPlaceholder": "https://github.com/owner/repo/tree/main/skill-dir",
   "skillAddGithubImport": "导入",
   "skillAddBack": "返回",

@@ -666,7 +666,7 @@
   "skillAddPickZip": "ZIP-Archiv wählen",
   "skillAddGithubTitle": "Aus GitHub-URL importieren",
   "skillAddGithubDesc": "Entfernten Skill über GitHub Raw oder einen Repository-Link importieren.",
-  "skillAddGithubHint": "Blob-(einzelne SKILL.md) und Tree-(Verzeichnis-)Links werden unterstützt; ein bloßer Repo-Link nutzt den Standardzweig.",
+  "skillAddGithubHint": "Blob-(einzelne SKILL.md) und Tree-(Verzeichnis-, ggf. mit mehreren Skill-Unterverzeichnissen) Links werden unterstützt; ein bloßer Repo-Link nutzt den Standardzweig.",
   "skillAddGithubPlaceholder": "https://github.com/owner/repo/tree/main/skill-dir",
   "skillAddGithubImport": "Importieren",
   "skillAddBack": "Zurück",

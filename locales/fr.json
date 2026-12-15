@@ -666,7 +666,7 @@
   "skillAddPickZip": "Choisir une archive ZIP",
   "skillAddGithubTitle": "Importer depuis une URL GitHub",
   "skillAddGithubDesc": "Importer une compétence distante via GitHub Raw ou un lien de dépôt.",
-  "skillAddGithubHint": "Liens blob (un SKILL.md) et tree (répertoire) pris en charge ; un dépôt nu utilise la branche par défaut.",
+  "skillAddGithubHint": "Liens blob (un SKILL.md) et tree (répertoire, pouvant contenir plusieurs sous-répertoires de compétences) pris en charge ; un dépôt nu utilise la branche par défaut.",
   "skillAddGithubPlaceholder": "https://github.com/owner/repo/tree/main/skill-dir",
   "skillAddGithubImport": "Importer",
   "skillAddBack": "Retour",
