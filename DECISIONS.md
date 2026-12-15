@@ -5265,6 +5265,77 @@ Consequences:
 - 智能体页与提供商 / 模型 / 记忆 / 工作区页的交互一致：标题行右端新建、表单进模态层、移除要过确认层，点遮罩即关；行内不再有「移除 → 确认」两击错点风险。
 - 验证：`cargo build` 通过；根包 `cargo test` 91 通过（含渲染源码规则与六语键集校验）。
 
+## ADR-109 — 任务台右侧改成「任务详情 / 任务日志」双页签，补待办与任务板面板，结果按 Markdown 渲染
+
+Status: Accepted (2026-12-15)
+
+Context:
+
+- 任务台右侧此前只有单列事件日志；源 `TaskDetailPage.jsx` 把同一栏做成两个页签：任务详情（默认）
+  与任务日志，页签上方常显 `TodoPanel.jsx` 的待办进度和 `TaskBoardPanel.jsx` 的任务板。
+- 详情页签里是基础 / 运行时两组事实卡（`TaskDetail.jsx`）、可折叠的提示词（`TaskPromptPanel.jsx`）
+  与结果阅读器（`TaskResultPanel.jsx`）：用量胶囊、渲染 / 源码两个视图、复制、全屏、「查看变更」。
+  这些数据在库里都已有（`llm_response` 事件、`debug.result`、`session_todos`、`board_tasks`），
+  缺的是读取与绘制；Markdown 在源里用 `marked`，本端要带一个覆盖模型回答写法的最小子集。
+
+Decision:
+
+1. **dao-rs 读取**：
+   - 新增 `task_detail.rs`：`TaskUsage { input_tokens, output_tokens, total_tokens, duration_ms }`；
+     `Store::task_usage` 复刻 `task_usage_summary`（`LOWER(TRIM(category)) = 'llm_response'` 的事件按
+     `raw_response.usage` 求和 + `created_at`→`updated_at` 墙钟）；`Store::task_result` 复刻
+     `extract_task_result`（按 id 倒序取最新 `debug` 事件里非 null 的 `result`；字符串原样，其余值按
+     Python `json.dumps(..., ensure_ascii=False)` 的 `", "` / `": "` 分隔输出）；`elapsed_ms` /
+     `elapsed_since_now` 解析带偏移或空格分隔的 naive 时间（无偏移按 UTC，结果不为负）。
+   - `console.rs` 抽出 `usage_from_event_data`：事件顶层先取 `raw_response`，再把其中的 `usage` 交给
+     `extract_token_usage`（源 `(event.data or {}).get("raw_response")` 的位置）；`extract_token_usage`
+     改收 `&Value`，`fork_session` 的用量读取一并走它。
+   - 新增 `board.rs`：`BoardTaskView` + `Store::session_board(Option<&str>)` 复刻 `board_view`——
+     会话有工作区读 `workspace:<id>` 板、否则读 `session:<id>` 板；一次算出 `blocked_by_subjects` /
+     `incomplete_blockers` / `ready` 并解析 `owner_name`（同 id 多行按源字典语义取最后一条）。
+   - `todos.rs` 新增 `Store::clear_session_todos(&session_id) -> bool`（删 `session_todos` 行，返回是否删到）。
+2. **右侧双页签**：`TaskTab { Detail, Events }`（默认 Detail；`TaskPaneState::reset_for_task` 切任务时
+   回到详情、清空全屏与复制态，待办折叠偏好跨任务保留）；`events.rs::event_column` 顶部画
+   `task-tab-detail`（任务详情）/ `task-tab-events`（任务日志）两个 `console_tab`（激活态主色描边 + 淡底 + 加粗），
+   下面有 todo 时挂 `todo_panel`、有任务板时挂 `task_board_panel`，再画选中页签的可滚动主体；无选中任务只留
+   `guiPickConversationHint`。`runtime.rs` 提交任务后把页签切到 `TaskTab::Events`，每秒轮询里调
+   `refresh_task_detail` 重读派生数据。
+3. **任务详情页**（`pages/tasks/detail.rs`）：`refresh_task_detail` 一次读 usage / result / todos / board
+   写入 `TaskPaneState`；事实区是并排两张 `flex_1` 卡（基础：任务 ID / 提供商 / 智能体 / 模型 / 状态；
+   运行时：会话 / 创建 / 更新 / 事件数），智能体名按 `resolveAgentName`（内置 build/ask/plan 走六语
+   `modeBuild/modeAsk/modePlan`，未知回退 `modeBuild`）；下面是可折叠的提示词块与结果阅读器，
+   折叠按钮是带 chevron 的 ghost 小按钮（`collapsible_title`，tooltip `detailSectionCollapse/Expand`）。
+4. **结果阅读器**（拆为 `pages/tasks/result.rs`，守住 700 行）：标题行右端依次是用量胶囊（总 token 按
+   `formatTokenTotal`：≥1048576 为 `X.X M`、≥1024 为 `X.X K`，否则原数；耗时：运行中按
+   `elapsed_since_now(created_at)`，结束读 `usage.duration_ms`，格式 `formatDuration`：<10s 一位小数、
+   <60s 整秒、`Xm SSs`、`Xh YYm`；`toFixed(1)` 的半入进位用 `(x*10+0.5).floor()` 复刻而非 Rust 银行家舍入）、
+   渲染 / 源码两个小页签（`TaskResultView`）、复制按钮（`write_to_clipboard`，复制后图标变 Check、
+   tooltip 换 `detailResultCopyDone`）、全屏按钮、「查看变更」按钮（走 ADR-100 的 `revert_task_changes`
+   给出说明而不静默）。空结果时复制与全屏降不透明度并禁用；折叠时只剩标题行。全屏是窗口根遮罩层
+   （`.bg(theme.overlay)` 点遮罩 `close_task_result_fullscreen`，卡片 `occlude`，右上关闭）。
+5. **待办与任务板**（`pages/tasks/panels.rs`）：待办卡显示 `已完成/总数`、进度条与逐项状态图标
+   （`todo-panel-toggle` 折叠，标题行可点；全部完成时出现「清空待办」调 `clear_session_todos` 后重读）；
+   任务板显示 `已完成/总数`、进度条与按 `rankOf` 排序的条目（进行中、可执行、被阻塞、已完成），
+   未完成项带状态徽标（`taskBoardReady` / `taskBoardBlocked` + 阻塞项名 / `todoStatusInProgress`）与 `owner_name`。
+6. **Markdown**（`src/markdown.rs` 纯解析 + `src/ui/markdown.rs` 绘制）：照 `utils/markdown.js` /
+   `markdownInline.js` 移植块级（标题含尾部 `#`、段落、围栏代码、`$$` 显示公式、引用、有序/无序列表、表格、
+   分隔线）与行内（加粗、斜体、行内代码、链接、删除线、转义、`$...$` 数学；样式用布尔字段叠加，嵌套
+   加粗 + 行内代码可共存，`snake_case` 不误判斜体）；代码块走 `code_block` 等宽框，无语法高亮。
+7. **公共**：`ui/mod.rs` 新增 `code_block`；`clear_task_selection` 同时 `task_pane.clear()`；
+   `tests/source.rs` 把 `src/markdown.rs`、`src/ui/markdown.rs`、`pages/tasks/detail.rs` /
+   `result.rs` / `panels.rs` / `events.rs` 纳入绘制源码扫描；复用既有六语键（`taskDetail*` / `detail*` /
+   `taskChangesView` 等），不新增键。
+
+Consequences:
+
+- 任务台右侧与源 `TaskDetailPage` 对齐：两个页签可切，待办与任务板常显，结果可看渲染稿 / 源码、复制、全屏。
+- 与源差异：Markdown 是覆盖模型回答所需子集（HTML 原样当文本、无扩展插件）；「查看变更」沿用 ADR-100 的
+  未移植说明，不弹 diff 对话框；结果区所有数字都是读库派生，不新增列。
+- 验证：`cargo test -p dao-rs` 68 通过（含 `task_detail_fixture` 的用量求和 / 墙钟 / 最新非空 result /
+  Python JSON 分隔 / UTC 解析 / 任务板派生状态 / 清空待办）；根包 `cargo test` 101 通过（含 `tests/task_detail.rs`：
+  token 缩写、时长进位、运行中与结束耗时、切换任务保留待办折叠；`tests/markdown.rs`：块级、行内嵌套、
+  转义、表格、公式）。
+
 ## ADR-110 — 工具详情改为带遮罩的模态层，点遮罩或「关闭」即收起
 
 Status: Accepted (2026-12-15)
@@ -5329,3 +5400,4 @@ Consequences:
   的带遮罩模态窗口，遮罩点击、关闭按钮、测试流程与确认层叠放均可用。
 - 与源差异：模态尺寸改为适配桌面最小窗的 960×560（源对浏览器按 `min(1080px, 100%)`）；
   两栏按参考图独立流动而非源 grid 行对齐；测试列仍只对已移植的 8 个工具有控件。
+

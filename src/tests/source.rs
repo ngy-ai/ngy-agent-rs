@@ -12,11 +12,12 @@
 //! assertions, and scanning them would find the needle in the haystack that looks
 //! for it.
 
-pub(crate) const FILES: [(&str, &str); 53] = [
+pub(crate) const FILES: [(&str, &str); 58] = [
     ("main.rs", include_str!("../main.rs")),
     ("assets.rs", include_str!("../assets.rs")),
     ("dialogs.rs", include_str!("../dialogs.rs")),
     ("event_window.rs", include_str!("../event_window.rs")),
+    ("markdown.rs", include_str!("../markdown.rs")),
     ("prelude.rs", include_str!("../prelude.rs")),
     ("types.rs", include_str!("../types.rs")),
     ("prefs.rs", include_str!("../prefs.rs")),
@@ -26,6 +27,7 @@ pub(crate) const FILES: [(&str, &str); 53] = [
     ("events/dict.rs", include_str!("../events/dict.rs")),
     ("ui/mod.rs", include_str!("../ui/mod.rs")),
     ("ui/cards.rs", include_str!("../ui/cards.rs")),
+    ("ui/markdown.rs", include_str!("../ui/markdown.rs")),
     ("ui/tables.rs", include_str!("../ui/tables.rs")),
     ("ui/tools.rs", include_str!("../ui/tools.rs")),
     ("ui/tool_test.rs", include_str!("../ui/tool_test.rs")),
@@ -67,6 +69,18 @@ pub(crate) const FILES: [(&str, &str); 53] = [
     (
         "pages/tasks/event_detail.rs",
         include_str!("../pages/tasks/event_detail.rs"),
+    ),
+    (
+        "pages/tasks/detail.rs",
+        include_str!("../pages/tasks/detail.rs"),
+    ),
+    (
+        "pages/tasks/panels.rs",
+        include_str!("../pages/tasks/panels.rs"),
+    ),
+    (
+        "pages/tasks/result.rs",
+        include_str!("../pages/tasks/result.rs"),
     ),
     (
         "pages/tasks/actions.rs",

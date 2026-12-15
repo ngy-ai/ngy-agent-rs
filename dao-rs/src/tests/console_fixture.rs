@@ -104,7 +104,7 @@ fn seed_session(store: &Store) -> (String, String, String) {
         .execute(
             "INSERT INTO events (event_id, task_id, timestamp, category, title, source, data)
              VALUES ('e-1', 't-2', '2026-12-14T01:02:10+00:00', 'llm_response', 'answered', 'agent',
-                     '{\"usage\": {\"prompt_tokens\": 100, \"completion_tokens\": 50}}')",
+                     '{\"raw_response\": {\"usage\": {\"prompt_tokens\": 100, \"completion_tokens\": 50}}}')",
             [],
         )
         .expect("event row");

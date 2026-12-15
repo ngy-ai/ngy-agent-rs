@@ -135,6 +135,9 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **工具详情改模态层 2026-12-15（ADR-110）**：工具表补回行末「操作 / 详情」按钮（`TOOL_ACTIONS_WIDTH = 96`），点开窗口根带遮罩模态层（`pages/tool_detail_modal.rs`：遮罩 `.bg(theme.overlay)` 点即 `close_tool_detail`，卡片 `occlude`，标题栏圆点 + 工具名 +「工具详情」+「关闭」）；尺寸 `TOOL_DETAIL_WIDTH = 960` / `TOOL_DETAIL_HEIGHT = 560` / `TOOL_DETAIL_TEST_WIDTH = 340`（最小窗 1009×600 可完整容纳）；主体按参考图左右两栏——左栏元信息 / 描述 / 参数 schema，右栏固定 210 高可滚动测试结果 + `Button::new("tool-test-run").primary()` 测试按钮 + 输入卡片 + 校验错误，未移植的 24 个工具单列显示说明；测试确认层仍叠在模态层上；`ui/tools.rs` 删除行下展开块，`source::FILES` 纳入新绘制文件；根包 `cargo test` 101 通过，副本库实拍模态层/遮罩关闭/关闭按钮/校验/确认/结果/滚动/最小窗，原库未写。
 
+**任务台右侧双页签与任务详情 2026-12-15（ADR-109）**：右侧栏改成「任务详情 / 任务日志」两页签（`TaskTab`，默认详情；提交任务后切日志），上方常显待办与任务板；`dao-rs` 新增 `task_detail.rs`（`TaskUsage` / `task_usage` / `task_result` / `elapsed_*`，用量读 `raw_response.usage`）、`board.rs`（`BoardTaskView` + `session_board` 派生 ready / blocked 与 owner 名）、`clear_session_todos`；详情页有基础与运行时事实卡、折叠提示词与结果阅读器（用量胶囊、渲染 / 源码页签、复制、全屏遮罩层、查看变更），`src/markdown.rs` + `src/ui/markdown.rs` 复刻 `marked` 所需子集；`pages/tasks/result.rs` 从 `detail.rs` 拆出守住行数上限；`cargo test -p dao-rs` 68、根包 `cargo test` 101 通过。
+
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |

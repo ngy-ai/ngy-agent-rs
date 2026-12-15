@@ -344,7 +344,7 @@ impl Store {
         })?;
         for data in rows {
             let data = data?;
-            if let Some(counts) = extract_token_usage(&data) {
+            if let Some(counts) = usage_from_event_data(&data) {
                 return Ok(Some(counts));
             }
         }
@@ -450,12 +450,20 @@ fn fork_session_name(explicit: Option<&str>, task_name: &str, query: &str) -> St
     label.chars().take(MAX).collect()
 }
 
+/// The usage block of one `llm_response` event: the source reads
+/// `(event.data or {}).get("raw_response")` and hands that to
+/// `extract_token_usage` — the usage lives inside the provider's raw response,
+/// not at the event's top level.
+pub(crate) fn usage_from_event_data(data: &str) -> Option<(i64, i64)> {
+    let value: Value = serde_json::from_str(data).ok()?;
+    extract_token_usage(value.get("raw_response")?)
+}
+
 /// `extract_token_usage` (`agent/telemetry/usage.py`): map a response's usage
 /// block onto input/output tokens, accepting both providers' spellings.
 /// `None` when the payload carries no usage block at all — a compaction
 /// summary, most likely, which must not read as zero.
-fn extract_token_usage(data: &str) -> Option<(i64, i64)> {
-    let value: Value = serde_json::from_str(data).ok()?;
+fn extract_token_usage(value: &Value) -> Option<(i64, i64)> {
     let usage = value.get("usage")?;
     let usage = usage.as_object()?;
     let read = |keys: [&str; 2]| -> Option<i64> {

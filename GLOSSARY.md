@@ -52,6 +52,12 @@
 | skill install | 把一组 `SkillFile`（相对 POSIX 路径 + 字节）写进默认根文件夹：名字 / 路径 / 大小 / 不覆盖校验，写失败清理半成品；对应 `files.py` 的 `POST /api/skills/install` | `skill_rs::install_skill_files` / `install_into_roots` + `SourceError`（ADR-105） |
 | multi-skill GitHub directory | GitHub tree URL 指向一个目录、其下多个子目录各有顶层 SKILL.md；逐个目录各成一条技能（名字取目录名），批量安装全有或全无 | `skill_rs::github_url_to_skills` + `install_skills_into_roots`（ADR-107） |
 | agent modal | 智能体页新建/编辑与移除确认两个窗口级模态层：标题行右端「新建智能体」开表单层，行内「移除」开确认层（带名字问句）；遮罩为兄弟节点、点遮罩即收起、卡片 `occlude` | `Shell::agent_modal` / `agent_delete_modal` + `agent_delete_pending` + `src/pages/agents.rs`（ADR-108） |
+| task detail tab | 任务台右侧的「任务详情 / 任务日志」双页签（默认详情，提交任务切日志）：详情含基础 / 运行时事实卡、可折叠提示词与结果阅读器，上方常显待办与任务板 | `TaskTab` / `TaskPaneState` + `pages/tasks/detail.rs` / `result.rs` / `panels.rs`（ADR-109） |
+| task usage | 一条任务的用量与耗时：所有 `llm_response` 事件 `raw_response.usage` 求和 + `created_at`→`updated_at` 墙钟；运行中耗时按当前时钟计 | `dao_rs::TaskUsage` + `Store::task_usage` / `elapsed_since_now`（ADR-109） |
+| task result | 一条任务的结果文本：按 id 倒序最新非空 `debug.result`，非字符串按 Python `json.dumps(ensure_ascii=False)` 分隔输出 | `Store::task_result` + `pages/tasks/result.rs`（ADR-109） |
+| task board | 会话所见任务板：有工作区读 `workspace:<id>`、否则 `session:<id>`；`ready` / `blocked_by_subjects` / `incomplete_blockers` / `owner_name` 由 Rust 一次算出 | `dao_rs::BoardTaskView` + `Store::session_board` + `task_board_panel`（ADR-109） |
+| todo panel | 回合计划面板：完成数/总数、进度条、逐项状态；全部完成时可「清空待办」（删 `session_todos`） | `Shell::todo_panel` + `Store::clear_session_todos`（ADR-109） |
+| markdown renderer | 任务结果用的块级 / 行内 Markdown 子集解析与绘制（标题、段落、围栏代码、公式、引用、列表、表格、分隔线；加粗 / 斜体 / 行内代码 / 链接 / 删除线 / 转义） | `src/markdown.rs` + `src/ui/markdown.rs::markdown_view`（ADR-109） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

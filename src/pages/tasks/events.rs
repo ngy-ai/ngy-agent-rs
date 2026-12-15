@@ -10,7 +10,9 @@
 use crate::*;
 
 impl Shell {
-    /// The log of the selected turn, with each event expandable to its payload.
+    /// The right-hand panel (`TaskDetailPage`): 任务详情 / 任务日志 tabs over
+    /// the todo and task-board panels, then the selected tab's scrolling body.
+    /// With no turn selected there is only the pick-a-task hint.
     pub(crate) fn event_column(&self, theme: &Theme, weak: WeakEntity<Self>) -> Stateful<Div> {
         let selected_task = self
             .selected_task
@@ -20,7 +22,7 @@ impl Shell {
         let mut column = v_flex()
             .id("console-events")
             .flex_1()
-            // 日志栏是这一行里唯一的弹性列，而它的内容（整条 URL）没有可断的位置：
+            // 右侧栏是这一行里唯一的弹性列，而它的内容（整条 URL）没有可断的位置：
             // 不放开 min-width，`flex_1` 会被 min-content 顶宽，把整页撑出窗口（ADR-056）。
             // 高度必须写 `h_full`：本仓库的 `h_flex()` 是 `items_center`（gpui-base 0.13
             // 的不对称设计），不是 stretch——不写高度，这一列会退化成内容高并被垂直
@@ -28,31 +30,75 @@ impl Shell {
             .min_w(px(0.))
             .h_full()
             .gap_1()
-            .p_3()
+            .p_3();
+
+        let Some(task) = selected_task else {
+            return column.child(empty_note(theme, tr(self.lang, "guiPickConversationHint")));
+        };
+
+        column = column.child(self.task_console_tabs(theme, weak.clone()));
+        if !self.task_pane.todos.is_empty() {
+            column = column.child(self.todo_panel(theme, weak.clone()));
+        }
+        if !self.task_pane.board.is_empty() {
+            column = column.child(self.task_board_panel(theme));
+        }
+
+        let mut body = v_flex()
+            .id("console-events-body")
+            .flex_1()
+            .min_h(px(0.))
+            .min_w(px(0.))
+            .gap_1()
             .overflow_y_scroll()
             .track_scroll(&self.events_scroll);
 
-        match selected_task {
-            None => {
-                column = column.child(empty_note(theme, tr(self.lang, "guiPickConversationHint")));
+        match self.task_pane.tab {
+            TaskTab::Detail => {
+                body = body.child(self.task_detail_body(theme, weak, task));
             }
-            Some(task) => {
-                column = column
+            TaskTab::Events => {
+                body = body
                     .child(pane_title(
                         theme,
                         tr(self.lang, "guiExecutionLog"),
                         self.events.len(),
                     ))
-                    .child(div().pb_2().text_sm().child(shorten(&task.query, 120)));
+                    .child(div().pb_2().text_sm().min_w(px(0.)).child(shorten(&task.query, 120)));
                 if self.events.is_empty() {
-                    column = column.child(empty_note(theme, tr(self.lang, "guiRoundNoEvents")));
+                    body = body.child(empty_note(theme, tr(self.lang, "guiRoundNoEvents")));
                 }
                 for event in &self.events {
-                    column = column.child(self.event_card(theme, weak.clone(), event));
+                    body = body.child(self.event_card(theme, weak.clone(), event));
                 }
             }
         }
-        column
+        column.child(body)
+    }
+
+    fn task_console_tabs(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
+        let lang = self.lang;
+        h_flex()
+            .items_center()
+            .gap_1()
+            .flex_shrink_0()
+            .child(console_tab(
+                theme,
+                weak.clone(),
+                "task-tab-detail",
+                tr(lang, "taskDetailTitle"),
+                self.task_pane.tab == TaskTab::Detail,
+                TaskTab::Detail,
+            ))
+            .child(console_tab(
+                theme,
+                weak,
+                "task-tab-events",
+                tr(lang, "taskEventsTitle"),
+                self.task_pane.tab == TaskTab::Events,
+                TaskTab::Events,
+            ))
+            .into_any_element()
     }
 
     /// One log line, expandable. The header is the timeline row; expanding it
@@ -180,4 +226,45 @@ impl Shell {
             )
             .into_any_element()
     }
+}
+
+fn console_tab(
+    theme: &Theme,
+    weak: WeakEntity<Shell>,
+    id: &'static str,
+    label: &'static str,
+    active: bool,
+    tab: TaskTab,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .px_3()
+        .py_1()
+        .rounded_md()
+        .border_1()
+        .border_color(if active { theme.primary } else { theme.border })
+        .when(active, |this| this.bg(theme.primary.opacity(0.12)))
+        .text_xs()
+        .font_weight(if active {
+            FontWeight::SEMIBOLD
+        } else {
+            FontWeight::NORMAL
+        })
+        .text_color(if active {
+            theme.primary
+        } else {
+            theme.muted_foreground
+        })
+        .cursor_pointer()
+        .child(label)
+        .click(theme, move |_, _, app| {
+            let target = weak.clone();
+            let _ = target.update(app, |this, cx| {
+                if this.task_pane.tab != tab {
+                    this.task_pane.tab = tab;
+                    this.events_scroll = ScrollHandle::default();
+                }
+                cx.notify();
+            });
+        })
 }

@@ -11,13 +11,18 @@
 //!
 //! Split by column, mirroring the screen: `mod.rs` is the layout and the session
 //! column, `task_list.rs` the turn list and its row menu, `composer.rs` the task
-//! window underneath, `events.rs` the log on the right, `runtime.rs` the
-//! background run and the poll that keeps a running turn fresh.
+//! window underneath, `events.rs` the right-hand tabbed panel, `detail.rs` the
+//! 任务详情 tab, `result.rs` its result reader, `panels.rs` the todo and task
+//! boards above it, `runtime.rs` the background run and the poll that keeps a
+//! running turn fresh.
 
 mod actions;
 mod composer;
+pub(crate) mod detail;
 pub(crate) mod event_detail;
 mod events;
+mod panels;
+mod result;
 pub(crate) mod runtime;
 mod sessions;
 mod task_list;

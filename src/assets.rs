@@ -15,7 +15,10 @@ use std::borrow::Cow;
 use gpui_kit::assets::Assets;
 use gpui_kit::{AssetSource, Result, SharedString};
 
-gpui_kit::assets::icon_assets!(ExtraIcons, [Sparkles, SendHorizontal]);
+gpui_kit::assets::icon_assets!(
+    ExtraIcons,
+    [Sparkles, SendHorizontal, Copy, Check]
+);
 
 /// GPUI Kit's defaults with the extra icons on top.
 pub(crate) struct AppAssets;

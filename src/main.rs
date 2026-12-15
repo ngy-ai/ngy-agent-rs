@@ -32,6 +32,8 @@ mod ui;
 /// The friendly task-log view, `friendlyEvent.js` ported.
 pub(crate) mod events;
 
+mod markdown;
+
 use forms::*;
 use layout::*;
 use pages::*;

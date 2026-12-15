@@ -1,0 +1,122 @@
+//! The task-detail pane's display helpers and state reset, pinned against
+//! `utils/contextUsage.js`, `utils/format.js`, and `selectTask` in `App.jsx`.
+
+use crate::pages::tasks::detail::{detail_duration_ms, format_duration_ms, format_token_total};
+use crate::*;
+
+#[test]
+fn token_totals_follow_format_token_total() {
+    assert_eq!(format_token_total(0), "0");
+    assert_eq!(format_token_total(999), "999");
+    assert_eq!(format_token_total(1024), "1.0K");
+    assert_eq!(format_token_total(1536), "1.5K");
+    assert_eq!(format_token_total(1_048_576), "1.0M");
+    assert_eq!(format_token_total(1_572_864), "1.5M");
+    assert_eq!(format_token_total(-5), "0");
+}
+
+#[test]
+fn durations_follow_format_duration_including_js_tie_rounding() {
+    assert_eq!(format_duration_ms(0), "0.0s");
+    assert_eq!(format_duration_ms(1250), "1.3s");
+    assert_eq!(format_duration_ms(9999), "10.0s");
+    assert_eq!(format_duration_ms(10_000), "10s");
+    assert_eq!(format_duration_ms(59_999), "1m 00s");
+    assert_eq!(format_duration_ms(60_000), "1m 00s");
+    assert_eq!(format_duration_ms(125_000), "2m 05s");
+    assert_eq!(format_duration_ms(3_600_000), "1h 00m");
+    assert_eq!(format_duration_ms(5_400_000), "1h 30m");
+}
+
+#[test]
+fn a_finished_turn_reads_the_backend_duration_while_a_running_one_counts_from_creation() {
+    let task = Task {
+        task_id: "t-1".to_string(),
+        query: "q".to_string(),
+        name: "q".to_string(),
+        status: "success".to_string(),
+        provider: "openai".to_string(),
+        created_at: "2026-12-14T01:00:00+00:00".to_string(),
+        updated_at: "2026-12-14T01:00:01+00:00".to_string(),
+        session_id: Some("s-1".to_string()),
+        model_id: None,
+        agent_id: "build".to_string(),
+        model_name: None,
+        result: String::new(),
+        event_count: 2,
+    };
+    let usage = dao_rs::TaskUsage {
+        input_tokens: 1,
+        output_tokens: 2,
+        total_tokens: 3,
+        duration_ms: 4321,
+    };
+    assert_eq!(detail_duration_ms(&task, &usage), 4321);
+    let running = Task {
+        status: "running".to_string(),
+        ..task
+    };
+    // The stored duration is ignored; the missing-created_at case is 0.
+    let now = chrono::Utc::now().to_rfc3339();
+    let live = Task {
+        created_at: now,
+        ..running.clone()
+    };
+    assert!(detail_duration_ms(&live, &usage) < 1000);
+    let unknown = Task {
+        created_at: String::new(),
+        ..running
+    };
+    assert_eq!(detail_duration_ms(&unknown, &usage), 0);
+}
+
+#[test]
+fn switching_turns_resets_the_detail_view_but_keeps_the_todo_fold_preference() {
+    let mut pane = TaskPaneState {
+        tab: TaskTab::Events,
+        ..TaskPaneState::default()
+    };
+    pane.usage.total_tokens = 99;
+    pane.result = Some("answer".to_string());
+    pane.todos = vec![serde_json::json!({"content": "x", "status": "pending"})];
+    pane.board = vec![dao_rs::BoardTaskView {
+        board_id: "session:s-1".to_string(),
+        task_id: "a".to_string(),
+        subject: "a".to_string(),
+        description: String::new(),
+        status: "pending".to_string(),
+        owner: None,
+        blocked_by: Vec::new(),
+        created_at: String::new(),
+        updated_at: String::new(),
+        blocked_by_subjects: Vec::new(),
+        incomplete_blockers: Vec::new(),
+        ready: true,
+        owner_name: String::new(),
+    }];
+    pane.prompt_open = false;
+    pane.result_open = false;
+    pane.result_view = TaskResultView::Source;
+    pane.usage_open = true;
+    pane.result_fullscreen = true;
+    pane.result_copied = true;
+    pane.todo_panel_open = false;
+
+    pane.reset_for_task();
+    assert_eq!(pane.tab, TaskTab::Detail);
+    assert_eq!(pane.usage.total_tokens, 0);
+    assert!(pane.result.is_none());
+    assert!(pane.todos.is_empty());
+    assert!(pane.board.is_empty());
+    assert!(pane.prompt_open);
+    assert!(pane.result_open);
+    assert_eq!(pane.result_view, TaskResultView::Rendered);
+    assert!(!pane.usage_open);
+    assert!(!pane.result_fullscreen);
+    assert!(!pane.result_copied);
+    assert!(!pane.todo_panel_open);
+
+    pane.clear();
+    assert_eq!(pane.tab, TaskTab::Detail);
+    assert!(!pane.todo_panel_open);
+}

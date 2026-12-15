@@ -48,4 +48,16 @@ impl Store {
         )?;
         Ok(())
     }
+
+    /// `clear_session_todos`: drop the conversation's plan; `false` when there
+    /// was none (the route's `cleared: false`).
+    pub fn clear_session_todos(&self, session_id: &str) -> rusqlite::Result<bool> {
+        if session_id.is_empty() {
+            return Ok(false);
+        }
+        let removed = self
+            .conn
+            .execute("DELETE FROM session_todos WHERE session_id = ?1", [session_id])?;
+        Ok(removed > 0)
+    }
 }

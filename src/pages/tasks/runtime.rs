@@ -113,6 +113,8 @@ impl Shell {
             .div_ceil(TASK_PAGE_SIZE)
             .max(1);
         self.select_task(task_id);
+        // 源 `handleSubmit` 在新任务送达后把右侧切到任务日志（默认是任务详情）。
+        self.task_pane.tab = TaskTab::Events;
         self.ensure_task_poll(cx);
         self.spawn_task_run(prepared, cx);
     }
@@ -276,5 +278,6 @@ impl Shell {
         if let Ok(events) = store.list_events(&task_id) {
             self.events = events;
         }
+        self.refresh_task_detail();
     }
 }

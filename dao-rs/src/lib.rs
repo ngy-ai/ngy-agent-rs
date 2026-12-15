@@ -20,6 +20,7 @@ use serde::Serialize;
 use std::path::Path;
 
 mod agents;
+mod board;
 mod catalog;
 mod console;
 mod events;
@@ -29,6 +30,7 @@ mod memories;
 mod schedules;
 mod settings;
 mod skills;
+mod task_detail;
 mod tasks;
 mod todos;
 mod workspaces;
@@ -41,9 +43,11 @@ pub use agents::{
     MAX_MCP_ID_CHARS, MAX_MCP_NAME_CHARS, MAX_MCP_TARGET_CHARS, MAX_MCP_TRANSPORT_CHARS, McpEntry,
     McpSelection, legacy_mcp_id, resolve_mcp_servers, split_mcp_servers,
 };
+pub use board::BoardTaskView;
 pub use catalog::{TOOLS, ToolParam, ToolSpec, tool_count};
 pub use console::{ContextUsage, ForkResult};
 pub use events::{EventMeta, event_payload};
+pub use task_detail::{TaskUsage, elapsed_ms, elapsed_since_now};
 pub use llm::{
     LlmWriteError, MAX_MODEL_NAME_CHARS, MAX_PROVIDER_BASE_URL_CHARS, MAX_PROVIDER_NAME_CHARS,
     Model, ModelInput, ModelPatch, PROVIDER_PROTOCOL_OPTIONS, Provider, ProviderInput,

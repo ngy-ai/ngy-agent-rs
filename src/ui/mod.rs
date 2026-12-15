@@ -6,6 +6,7 @@
 //! visible rather than to file the code by theme.
 
 pub(crate) mod cards;
+pub(crate) mod markdown;
 pub(crate) mod pager;
 pub(crate) mod permissions;
 pub(crate) mod select;
@@ -14,6 +15,7 @@ pub(crate) mod tool_test;
 pub(crate) mod tools;
 
 pub(crate) use cards::*;
+pub(crate) use markdown::*;
 pub(crate) use pager::*;
 pub(crate) use permissions::*;
 pub(crate) use select::*;
@@ -79,6 +81,7 @@ pub(crate) fn table_frame(theme: &Theme) -> Div {
 pub(crate) fn clear_task_selection(shell: &mut Shell) {
     shell.selected_task = None;
     shell.events.clear();
+    shell.task_pane.clear();
     shell.events_scroll = ScrollHandle::default();
     shell.open_event = None;
     shell.event_data = None;
@@ -415,4 +418,24 @@ pub(crate) fn token_count(value: i64) -> String {
     } else {
         value.to_string()
     }
+}
+
+/// Read-only monospace box for prompts, result text and fenced Markdown code.
+pub(crate) fn code_block(theme: &Theme, text: &str, small: bool) -> Div {
+    let mut block = v_flex()
+        .w_full()
+        .min_w(px(0.))
+        .p_2()
+        .rounded_md()
+        .border_1()
+        .border_color(theme.border)
+        .bg(theme.muted)
+        .font_family(theme.mono_font_family.clone())
+        .text_color(theme.foreground);
+    for line in text.split('\n') {
+        let line = if line.is_empty() { " " } else { line };
+        let row = div().min_w(px(0.)).whitespace_normal().child(line.to_string());
+        block = block.child(if small { row.text_xs() } else { row.text_sm() });
+    }
+    block
 }
