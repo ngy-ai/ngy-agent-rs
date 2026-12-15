@@ -123,6 +123,8 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **白名单页补表头改表格 2026-12-15（ADR-103）**：`permission_header` 五列（工具 / 目标 / 类型 / 时间 / 操作）与 `permission_rule_row` 固定列对齐，新增 `PERMISSION_KIND_WIDTH = 120` 与 `layout_budget` 列宽；复用现有六语键，`cargo test` 78 通过。
 
+**技能页搜索范围改下拉、列表合并成一张表 2026-12-15（ADR-104）**：搜索范围 chip 换成输入框前的 `dropdown_button`（`skill-scope`）；按根文件夹分组的表合并成一张表，第三列由文件夹名改为绝对路径（`SKILL_PATH_WIDTH = 320`），末列「操作」仍是移除，删除改走窗口根确认层（`skill_delete_pending` + `skill_delete_modal`，点遮罩收起）；`cargo test` 86 通过、`cargo build` 零警告。
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |

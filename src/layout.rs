@@ -84,15 +84,19 @@ pub(crate) const PERMISSION_KIND_WIDTH: f32 = 120.;
 /// a flat table has to say on every row what the section header used to say once.
 pub(crate) const PERMISSION_TOOL_WIDTH: f32 = 160.;
 
-/// The skills table: the display name is what a person scans for, the folder name is
-/// the id and the only stable thing when two roots disagree about a display name, and
-/// the description takes whatever is left.
+/// The skills table: the display name is what a person scans for, the absolute path
+/// is the id and the only stable thing when two roots disagree about a display name,
+/// and the description takes whatever is left.
 pub(crate) const SKILL_NAME_WIDTH: f32 = 260.;
-pub(crate) const SKILL_DIR_WIDTH: f32 = 240.;
+/// 路径列（ADR-104）：合并成一张表后，「路径」是技能所在的绝对路径（根文件夹 + 文件夹名），
+/// 比原来的文件夹名长得多，320 能一眼看清大部分路径，超出由省略号收尾。
+pub(crate) const SKILL_PATH_WIDTH: f32 = 320.;
 /// The remove column, only in write mode. One button. 120 rather than 96, because the
 /// armed label is a word in the language, not two letters: 俄语的 `Подтвердить` 实测
 /// 88 加两侧内边距 16 = 104，96 装不下，按钮会溢出到左边一列上面去。
 pub(crate) const SKILL_ACTION_WIDTH: f32 = 120.;
+/// 技能删除确认层（ADR-104）：与另外几处确认层同一个 480（一句话 + 两枚按钮）。
+pub(crate) const SKILL_CONFIRM_WIDTH: f32 = 480.;
 
 /// The agents table: the name column carries the built-in badge, the two allow lists
 /// share what is left, the MCP count is a number, and 操作 only exists in write mode.

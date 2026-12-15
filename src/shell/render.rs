@@ -94,6 +94,10 @@ impl Render for Shell {
         if self.memory_config_open {
             frame = frame.child(self.memories_config_modal(cx));
         }
+        // 技能页的移除确认层（ADR-104）：遮罩可以点掉，卡片自己 `occlude`。
+        if self.skill_delete_pending.is_some() {
+            frame = frame.child(self.skill_delete_modal(cx));
+        }
         // 任务台的两层：删除确认、事件明细的全屏查看。遮罩都可以点，卡片自己
         // `occlude`；删除确认在上（全屏开着时先处理确认层）。
         if self.task_delete_pending.is_some() {

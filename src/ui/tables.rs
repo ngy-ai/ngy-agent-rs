@@ -271,6 +271,12 @@ pub(crate) fn agent_header(theme: &Theme, lang: Lang) -> Div {
 }
 
 pub(crate) fn skill_header(theme: &Theme, lang: Lang) -> Div {
+    let caption = |text: &'static str| {
+        div()
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            .child(text)
+    };
     h_flex()
         .flex_shrink_0()
         .px_4()
@@ -280,28 +286,23 @@ pub(crate) fn skill_header(theme: &Theme, lang: Lang) -> Div {
         .child(
             div()
                 .w(px(SKILL_NAME_WIDTH))
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(tr(lang, "skillListName")),
+                .child(caption(tr(lang, "skillListName"))),
+        )
+        .child(div().flex_1().child(caption(tr(lang, "skillListNote"))))
+        .child(
+            div()
+                .w(px(SKILL_PATH_WIDTH))
+                .child(caption(tr(lang, "skillListPath"))),
         )
         .child(
             div()
-                .flex_1()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(tr(lang, "skillListNote")),
-        )
-        .child(
-            div()
-                .w(px(SKILL_DIR_WIDTH))
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(tr(lang, "skillListFolder")),
+                .w(px(SKILL_ACTION_WIDTH))
+                .child(caption(tr(lang, "modelListActions"))),
         )
 }
 
 /// One skill. The action is passed in rather than built here: the skill table gives
-/// the two-step remove.
+/// the remove button that opens the confirmation modal (ADR-104).
 pub(crate) fn skill_row(theme: &Theme, skill: &Skill, action: Option<AnyElement>) -> Div {
     let mut row = h_flex()
         .px_4()
@@ -331,14 +332,14 @@ pub(crate) fn skill_row(theme: &Theme, skill: &Skill, action: Option<AnyElement>
         )
         .child(
             div()
-                .w(px(SKILL_DIR_WIDTH))
+                .w(px(SKILL_PATH_WIDTH))
                 .min_w(px(0.))
                 .text_xs()
                 .text_color(theme.muted_foreground)
                 .whitespace_nowrap()
                 .text_ellipsis()
                 .pr_4()
-                .child(skill.name.clone()),
+                .child(skill.path.clone()),
         );
     if let Some(action) = action {
         row = row.child(

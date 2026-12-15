@@ -5133,3 +5133,27 @@ Consequences:
 
 - 白名单与黑名单（ADR-102）同一表头 + 表格行形状；搜索、工具筛选、分页与两枚写按钮的语义不变。
 - 证据：`cargo test` 78 通过；未实拍（既有窗口占着旧 exe，未强杀）。
+
+## ADR-104 — 技能页：搜索范围改下拉、列表合并为一张表、删除改确认模态层
+
+Status: Accepted (2026-12-15)
+
+Context:
+
+- 技能页搜索行原本把四个范围 chip（全部 / 名称 / 描述 / 路径）摊在输入框**后面**，与记忆页 ADR-081 改造前一样挤在同一行，长语言下会折行。用户要求改成下拉列表并放到最前边。
+- 技能列表按根文件夹分成多张表，第三列表头是「文件夹名」只显示 `skill.name`，同一个文件夹名在两个根下各有一份时看起来重复；用户要求合并成一张表，把文件夹名改成技能所在的绝对路径，最后一列叫「操作」（仍是删除）。
+- 删除原先是行内两击（`confirm_skill_delete` 武装同 `(root, name)` 的按钮），与其余管理页的窗口根确认层不一致；用户要求删除用带遮罩的模态窗口确认，点击遮罩关闭。
+
+Decision:
+
+1. `pages/skills.rs` 搜索行改成「范围下拉（`dropdown_button("skill-scope", …)`）+ 输入框 + `matched/total` 计数」，下拉排在最前，选项来自 `SkillScope::OPTIONS`，选中只写 `skill_scope`；`SkillScope::id` 只剩 fixture 测试用，加 `cfg_attr(not(test), allow(dead_code))`。
+2. 技能列表合成一个 `table_frame`：表头四列「名称 / 说明 / 路径 / 操作」，行集合是 `visible`（已经过滤的跨根技能列表，按根顺序）；路径列显示 `skill.path`（根拼上文件夹名的完整路径）。空态：没有任何技能显示 `skillListEmpty`，过滤无命中显示 `guiSkillNoMatchFor`（表内显示，不再在表外重复一条）。
+3. `layout.rs`：`SKILL_DIR_WIDTH` 改名 `SKILL_PATH_WIDTH` 并改成 320；新增 `SKILL_CONFIRM_WIDTH = 480`；`tests/layout.rs` 的「技能」条目同步（260 + 320 + 120 + 32 + 200 = 932 ≤ 977）。
+4. 删除改走窗口根模态层（与模型页 ADR-079 / 工作区页 ADR-083 同形）：`Shell::confirm_skill_delete` 改名 `skill_delete_pending: Option<(String, String)>`，行按钮调 `open_skill_delete(root, name)` 只挂起，`skill_delete_modal` 画遮罩 + 480 宽卡片，点遮罩或取消调 `cancel_skill_delete`，确认调 `confirm_skill_delete` 后删文件夹并重扫；失败红字留在页内 `skill_delete_error`。`shell/render.rs` 在窗口根挂这一层。
+5. 复用现有六语键：`skillListPath`（路径）、`modelListActions`（操作）、`skillDeleteConfirm`（确认删除该技能文件夹？）、`modelFormCancel`、`guiConfirmDelete`、`skillListEmpty`；不新增键。
+
+Consequences:
+
+- 技能页与记忆页同一套搜索行形状；所有根文件夹的技能在一张表里按「名称 / 说明 / 路径 / 操作」对齐，根面板仍保留根列表、默认根与计数。
+- 删除前一定经过遮罩确认层，点遮罩即收起，不会误删；确认后行为与原 `DELETE /api/skills/{name}?root=…` 一致。
+- 证据：`cargo test` 86 通过（含 `layout_budget`、i18n 六语键集一致、主题/点击）与 `cargo build` 零警告；未实拍（既有窗口/进程未接管）。

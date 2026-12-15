@@ -54,7 +54,7 @@ mod layout_budget {
         // the wider of the two.
         fits(
             "技能",
-            &[SKILL_NAME_WIDTH, SKILL_DIR_WIDTH, SKILL_ACTION_WIDTH],
+            &[SKILL_NAME_WIDTH, SKILL_PATH_WIDTH, SKILL_ACTION_WIDTH],
             200.,
         );
         // The whitelist row in write mode: tool, target (elastic), kind badge,

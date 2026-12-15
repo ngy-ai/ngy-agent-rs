@@ -163,6 +163,8 @@ impl SkillScope {
         )
     }
 
+    /// 画面上的范围改下拉后不再用 id 拼控件 id（ADR-104），只剩 fixture 对照按它定位。
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn id(self) -> &'static str {
         match self {
             SkillScope::All => "all",

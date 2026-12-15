@@ -393,10 +393,10 @@ pub(crate) struct Shell {
     /// window can hand to a browser, and the route behind them takes a path anyway.
     pub(crate) skill_import_input: Entity<InputState>,
     pub(crate) skill_import_error: Option<String>,
-    /// Deleting a skill removes folders from disk, so the first click arms and the
-    /// second removes. Armed by **root and name**, not by row: the same folder name
-    /// can exist under two roots, and a rescan between the clicks renumbers the rows.
-    pub(crate) confirm_skill_delete: Option<(String, String)>,
+    /// 待确认删除的技能：`(root, name)`（ADR-104）。移除走窗口级模态层（与模型页
+    /// ADR-079 / 工作区页 ADR-083 同一形状），记住这一对而不是行号：同一个文件夹名
+    /// 可以在两个根文件夹下各有一份，重新扫描也会改行序。`None` 就是「没有确认层」。
+    pub(crate) skill_delete_pending: Option<(String, String)>,
     pub(crate) skill_delete_error: Option<String>,
     /// The skills page's search box and scope, the same arrangement as the memories
     /// one: the input state owns the text, the shell only remembers which scope reads
