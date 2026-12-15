@@ -103,6 +103,16 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 `cargo test --workspace` 中 `dao-rs` sessions fixture 失败是既有的数据漂移（真实库新增会话），
 与本次 8 个文件无关，待重跑 `dump_overview.py`
 
+**定时任务页模态与下拉 2026-12-15（ADR-094）**：新建/编辑表单改挂窗口根模态层、删除改确认层（遮罩可点即收，`schedule_delete_pending` 替换 `confirm_delete`）；模型/工作区/权限模式/重复四个 chip 行改走 `dropdown_button`（`apply_schedule_choice`）；Tab 顺序改为定时任务 → 运行中的任务 → 运行记录；`cargo test` 72 通过。
+
+**黑名单参数名选择器改下拉 2026-12-15（ADR-095）**：参数条件行的「选择参数 / name / args / resume_from_run_id」chip 收成一枚 `dropdown_button` 的 `deny-field-{index}`，空选项排第一，选中仍走 `pick_deny_name`；无 schema 仍为文本框；`dropdown_button` 的 id 放宽为 `impl Into<SharedString>`；`deny_name_chip` 删除；实拍展开与选中后收起态更新，`cargo test` 72 通过。
+
+**黑名单匹配方式改下拉 2026-12-15（ADR-096）**：`deny_matcher_row` 里的「精确 / 正则」chip 改成 `dropdown_button`（id 仍为 `deny-tool-kind` / `deny-arg-kind-{index}`），收起写当前档、展开两档；写回仍走 `DenyMatchSlot`；实拍工具匹配与参数匹配展开、选中「正则」后收起态改写，`cargo test` 72 通过。
+
+**AGENTS.md「不读取」时隐藏字节上限 2026-12-15（ADR-097）**：全局配置页 AGENTS.md 卡片仅在读取开启时画「单文件字节上限」输入框，关闭时保存沿用库中当前上限；`cargo build` / `cargo test` 通过。
+
+**资源源补 Sparkles / SendHorizontal 2026-12-15（ADR-098）**：`Assets` 只内嵌 `default-icons.txt` 的 106 枚图标，composer 技能与发送按钮实拍空白；新增 `src/assets.rs` 的 `AppAssets`（默认源 + `icon_assets!` 两枚）并在 `main.rs` 注册，新增 `src/tests/icons.rs` 扫描源码中所有 `IconName` 并钉住注册；`cargo test` 73 通过，实拍技能与发送图标显示。
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |

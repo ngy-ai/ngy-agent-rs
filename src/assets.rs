@@ -1,0 +1,40 @@
+//! The asset source the window registers: GPUI Kit's default icon bundle plus
+//! the icons this app draws that are outside `default-icons.txt`.
+//!
+//! `gpui_kit::assets::Assets` embeds only the ~106 icons named in that list
+//! (ADR-064). An `IconName` outside it still compiles and its `path()` exists,
+//! but `load` fails at runtime — the button draws a blank box and only a debug
+//! log line says why. The composer's 技能 (`Sparkles`) and send
+//! (`SendHorizontal`) buttons hit exactly that (ADR-098).
+//!
+//! Composing the two extra icons keeps the binary from carrying all 1830
+//! Lucide icons while making the ones the pages ask for load.
+
+use std::borrow::Cow;
+
+use gpui_kit::assets::Assets;
+use gpui_kit::{AssetSource, Result, SharedString};
+
+gpui_kit::assets::icon_assets!(ExtraIcons, [Sparkles, SendHorizontal]);
+
+/// GPUI Kit's defaults with the extra icons on top.
+pub(crate) struct AppAssets;
+
+impl AssetSource for AppAssets {
+    fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        match Assets.load(path) {
+            Ok(asset) => Ok(asset),
+            Err(_) => ExtraIcons.load(path),
+        }
+    }
+
+    fn list(&self, path: &str) -> Result<Vec<SharedString>> {
+        let mut names = Assets.list(path)?;
+        for name in ExtraIcons.list(path)? {
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        Ok(names)
+    }
+}

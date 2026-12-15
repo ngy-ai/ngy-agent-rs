@@ -11,6 +11,7 @@
 //! the crate root is the one place they are all visible. That is why the imports
 //! are a list of `mod`/`use` pairs rather than one `use super::*` per file.
 
+mod assets;
 mod i18n;
 #[cfg(test)]
 mod tests;
@@ -41,7 +42,7 @@ use ui::*;
 
 fn main() {
     gpui_kit::application()
-        .with_assets(gpui_kit::assets::Assets)
+        .with_assets(assets::AppAssets)
         .run(|cx| {
             gpui_kit::init(cx);
             let bounds = Bounds::centered(None, size(px(WINDOW_SIZE.0), px(WINDOW_SIZE.1)), cx);

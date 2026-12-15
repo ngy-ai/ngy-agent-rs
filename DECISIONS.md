@@ -4723,3 +4723,164 @@ Consequences:
   `guiScheduleRunningHint` / `guiLatest50Runs` 五个键失去读者但保留在语言包里；
   键集一致性测试不受影响。
 - 刷新按钮的文案用源自己的键 `sidebarQuickRefresh`（「刷新任务列表」）。
+
+## ADR-094 — 定时任务页：新建与删除进模态层，四个选项改下拉，Tab 顺序改为定时任务在前
+
+Status: Accepted (2026-12-15)
+
+Context:
+
+- 用户要求定时任务页：新建使用模态窗口、移除使用模态窗口确认，模态窗口带遮罩且点击遮罩关闭；
+  模型 / 工作区 / 权限模式 / 重复改用下拉列表；Tab 顺序改成 定时任务、运行中的任务、运行记录。
+- 本页的定时任务表单原本画在卡片区顶部（页内），删除是行内两击（`confirm_delete`），
+  与另外六页的模态层形状（ADR-068/070/079/082/083/084）不一致。
+- 四个可选绑定（模型 / 工作区 / 权限模式 / 重复）原本是 chip 行，与配置页（ADR-073）、
+  模型提供商（ADR-080）早已收成下拉的同一判断：选项一多就把卡片撑高。
+
+Decision:
+
+1. **新建 / 编辑进模态层** `Shell::schedule_modal`：挂在 `render` 窗口根，640 宽卡片
+   （`SCHEDULE_MODAL_WIDTH`），卡片 `occlude`，遮罩为卡片的**兄弟节点**、画在下面，
+   点遮罩走 `cancel_schedule_form`。`schedule_form` 只画内容，边框 / 底色交给卡片；
+   写错误在表单内与页顶各显示一处（表单开着时看得到）。
+2. **删除改确认层** `Shell::schedule_delete_modal`：`confirm_delete: Option<String>` 换成
+   `schedule_delete_pending: Option<String>`，问句 `scheduleDeleteConfirm`，480 宽
+   （`SCHEDULE_CONFIRM_WIDTH`），按钮「取消 / 确认」；`click_delete_schedule` 换成
+   `open_schedule_delete` / `cancel_schedule_delete` / `confirm_schedule_delete`。
+3. **四个选项改下拉**：`schedule_choice_row` 改走 `ui::select::dropdown_button`
+   （`schedule-model` / `schedule-workspace` / `schedule-permission` / `schedule-recurring`，
+   `Anchor::TopLeft`），写回字段统一走 `apply_schedule_choice`；收起态写当前选项文字。
+4. **Tab 顺序**：`ScheduleTab::ALL` 改为 `[Definitions, Running, Runs]`（定时任务 →
+   运行中的任务 → 运行记录），默认档仍是 `Definitions`；测试补钉 `ALL` 顺序。
+5. 没有新 i18n 键：`scheduleDeleteConfirm`、`guiConfirmDelete`、`modelFormCancel` 等六份
+   语言包里早就有。
+
+Consequences:
+
+- 定时任务页与另外几页同一形状：列表 → 标题行新建 → 模态表单 → 确认层 → 列表重读；
+  没有页内表单，没有行内两击。
+- 交互与排版改动，没有新增纯函数可测；根包 `cargo test` 72 通过、`cargo build` 通过
+  （既有三处 dead_code 警告与本次无关）。
+
+## ADR-095 — 黑名单表单的参数名选择器收成下拉
+
+Status: Accepted (2026-12-15)
+
+Context:
+
+- 用户截图圈出参数条件行里的「选择参数 / name / args / resume_from_run_id」chip 行，
+  要求改成下拉列表选择。
+- 这与 ADR-078（工具选择器改下拉）是同一个判断：源里的控件本来就是 `<select>`，
+  chip 只是 ADR-047 时期的翻译；参数名虽少，但行内 chip 与上方那枚下拉也不一致。
+- 源的 `<option value="">`（`guiPickArgument`）仍是列表第一项，参数名可以在编辑中清回「没选」。
+
+Decision:
+
+1. 参数行的字段选择器改走 `ui::select::dropdown_button`
+   （`deny-field-{index}`，`Anchor::TopLeft`），与工具下拉同一个组件与 `fill_menu`。
+   工具没有 schema 时仍退回文本框（`declared.is_empty()`），与 `deny_field_choices`
+   的空答案一致。
+2. 收起态写当前参数名；未选时写 `guiPickArgument`（「选择参数」）。空选项排第一，
+   其余按 `deny_field_choices` 的顺序（未声明的名字排在最前，不丢失）。
+3. 选中仍走 `pick_deny_name` 写回同一个 `InputState`，`submit_deny_rule` 与夹具未动。
+4. `ui::select::dropdown_button` 的 `id` 参数从 `&'static str` 放宽为
+   `impl Into<SharedString>`，因为每行一枚下拉的编号带行下标。
+5. `deny_name_chip` 就此没有调用点，删除；`src/forms/deny.rs` 顶部与注释同步更新。
+
+Consequences:
+
+- 参数条件行从一串 chip 变成一枚与工具同形的下拉；菜单展开后仍是同样的选项集。
+- 实拍（1280×800、库指向 `%TEMP%` 副本、临时钩子选 `workflow`、已撤回）：收起态
+  「选择参数 ▾」→ 展开三项（✓ 在选择参数，name / args / resume_from_run_id）→ 选
+  `name` 后收起态变成 `name ▾`。
+- 根包 `cargo test` 72 通过、`cargo check` 只剩既有三处 dead_code 警告。
+
+## ADR-096 — 黑名单表单的精确 / 正则匹配方式收成下拉
+
+Status: Accepted (2026-12-15)
+
+Context:
+
+- 用户在同一张截图里又圈出两处「精确 / 正则」chip（工具匹配与参数条件行的匹配方式），
+  要求改成下拉列表选择。
+- 两处原本共用一个 `ui::permissions::deny_matcher_row`；与 ADR-078/095 的另外两枚
+  选择器同一个判断——能选的值不多，但页面里不该同时存在三种形状的选择控件。
+
+Decision:
+
+1. `deny_matcher_row` 改为画一枚 `ui::select::dropdown_button`（id 仍用传入的
+   `deny-tool-kind` / `deny-arg-kind-{index}`，`Anchor::TopLeft`），收起态写当前档
+   的文字（`denyListMatchFixed` / `denyListMatchRegex`），展开两档当前项带 ✓。
+2. 写回逻辑不变：`DenyMatchSlot::Tool` 写 `deny_tool_match`，
+   `DenyMatchSlot::Argument(index)` 写对应 `deny_args[index].match_kind`。
+3. 函数不再需要 `theme` 参数，两个调用点同步收掉；没有新 i18n 键。
+
+Consequences:
+
+- 工具匹配与每条参数条件的匹配方式都变成下拉；表单里的全部选择控件统一为
+  `dropdown_button`。
+- 实拍（1280×800、库指向 `%TEMP%` 副本、临时钩子选 `workflow`、已撤回）：工具匹配
+  「精确 ▾」、参数匹配「精确 ▾」→ 展开两档（✓ 精确 / 正则）→ 选「正则」后收起态改写；
+  根包 `cargo test` 72 通过。
+
+## ADR-097 — 全局配置 AGENTS.md：「不读取」时隐藏单文件字节上限
+
+Status: Accepted (2026-12-15)
+
+Context:
+
+- 用户截图圈出 AGENTS.md 项目指令卡片的「是否读取」下拉与「单文件字节上限」输入框：
+  选「不读取」时隐藏上限框，选「读取」时才显示。
+- 源 `SettingsPanels.jsx` 的 `AgentsMdManager` 两个字段始终同屏（只改 `disabled`），
+  这是桌面端按用户要求做的界面偏离；上限值本身仍随保存写库，不丢。
+
+Decision:
+
+1. `config_editor` 的 `ConfigSection::AgentsMd` 分支：只有
+   `config_agents_md_enabled` 为真时才画上限的说明与 `Input`；下拉照画。
+   输入框控件本身常驻 `Shell`，隐藏期间已填的值保留，重新选「读取」时原样显示。
+2. `save_config` 的 `AgentsMd` 分支：`enabled` 为假时不再解析隐藏输入框的文本，
+   直接用库里当前的 `agents_md.max_bytes` 交给 `set_agents_md`；否则一个看不见的
+   输入框里残留的非法数字会挡住「不读取」的保存。
+3. 没有新 i18n 键；存储层 `set_agents_md` 与 fixture 不变。
+
+Consequences:
+
+- 「不读取」卡片里只剩下拉与保存按钮；「读取」恢复两列。写库内容不变：
+  关掉读取仍保留原字节上限。
+- 根包 `cargo build` / `cargo test` 通过。
+
+## ADR-098 — 注册的组合资源源补上 `Sparkles` 与 `SendHorizontal`
+
+Status: Accepted (2026-12-15)
+
+Context:
+
+- 任务台页 composer 工具条的技能按钮（`IconName::Sparkles`）与发送按钮
+  （`IconName::SendHorizontal`）实拍是空白框：图标 SVG 存在、枚举存在、`path()` 也返回
+  `icons/sparkles.svg` / `icons/send-horizontal.svg`，页面其他十枚图标正常。
+- 原因与 ADR-064 的 `Languages` 相同：`gpui_kit::assets::Assets` 只内嵌
+  `default-icons.txt` 里的 106 枚图标，`IconName` 却覆盖全部 1830 枚；不在表里的图标
+  编译通过、`load` 失败，只在 debug 打一行日志，界面什么都不显示。
+- 先例 ADR-064 的处理是换图标；这里按钮语义对应源页面的 sparkles 与 send，没有可替换的
+  默认图标，只能把资源源补齐。
+
+Decision:
+
+1. 新增 `src/assets.rs` 的 `AppAssets`：`gpui_kit::assets::Assets` 先查，缺失再落到
+   `icon_assets!(ExtraIcons, [Sparkles, SendHorizontal])`（只内嵌这两枚，不启用
+   `AllAssets` 把整份目录打进二进制）；`list` 合并两边的路径并去重。
+2. `src/main.rs` 的 `.with_assets(...)` 改为 `assets::AppAssets`，并把 `assets.rs` 加进
+   `src/tests/source.rs` 的 `FILES`。
+3. 新增 `src/tests/icons.rs`：扫描非测试源码里所有 `IconName::Variant`，逐个确认在
+   `IconName::ALL` 中、且 `AppAssets.load(icon.path())` 返回非空字节；并钉住
+   `main.rs` 注册的是 `assets::AppAssets`，防止测试只测自定义源、窗口却退回默认源。
+   故意把 `icon_assets!` 的清单改空跑一次，测试红在 `Sparkles` 不在资源源，恢复后绿。
+
+Consequences:
+
+- 实拍（1280×800、库指向 `%TEMP%` 副本）：任务台页 composer 工具条左侧出现技能图标按钮，
+  发送按钮从纯色方块变成带白色发送箭头；其余默认图标不变。
+- 根包 `cargo test` 73 通过（新增一条），`cargo build` 通过。
+- 以后再用 `IconName` 里的非默认图标，忘加进 `ExtraIcons` 或退回 `Assets` 都会在
+  `cargo test` 红，而不再是界面上的一块空白。
