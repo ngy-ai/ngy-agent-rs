@@ -74,8 +74,12 @@ pub(crate) const MEMORY_CONFIG_WIDTH: f32 = 640.;
 /// The whitelist row: the target is elastic, the timestamp is a fixed column so a
 /// long code snippet does not push it around, and the action column holds the
 /// 「编辑 / 移除」pair (ADR-077), so it is as wide as every other row's.
+///
+/// 白名单表格（ADR-103）：时间列与「编辑 / 移除」列同宽约定；类型徽标列固定 120，
+/// 让徽标与表头对齐，不被目标里那段多行代码挤去右边。
 pub(crate) const PERMISSION_TIME_WIDTH: f32 = 190.;
 pub(crate) const PERMISSION_ACTIONS_WIDTH: f32 = 160.;
+pub(crate) const PERMISSION_KIND_WIDTH: f32 = 120.;
 /// The whitelist's tool column. It exists because the page stopped grouping by tool:
 /// a flat table has to say on every row what the section header used to say once.
 pub(crate) const PERMISSION_TOOL_WIDTH: f32 = 160.;

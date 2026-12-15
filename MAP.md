@@ -121,6 +121,8 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **黑名单页规则卡片改表格 2026-12-15（ADR-102）**：`deny_rule_card` 换成 `deny_header` + `deny_rule_row` 五列（ID / 名称 / 参数 / 理由 / 操作），新增 `DENY_ID_WIDTH` / `DENY_TOOL_WIDTH` / `DENY_REASON_WIDTH` 与 `layout_budget` 黑名单条目、六语键 `guiDenyColId` / `guiDenyColReason`；`cargo test` 78 通过，实拍副本库两行规则五列对齐。
 
+**白名单页补表头改表格 2026-12-15（ADR-103）**：`permission_header` 五列（工具 / 目标 / 类型 / 时间 / 操作）与 `permission_rule_row` 固定列对齐，新增 `PERMISSION_KIND_WIDTH = 120` 与 `layout_budget` 列宽；复用现有六语键，`cargo test` 78 通过。
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |

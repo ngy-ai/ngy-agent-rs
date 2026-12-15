@@ -154,7 +154,11 @@ impl Shell {
                 ));
                 rows = rows.child(permission_rule_row(theme, rule, action));
             }
-            content = content.child(table_frame(theme).child(rows));
+            content = content.child(
+                table_frame(theme)
+                    .child(permission_header(theme, self.lang))
+                    .child(rows),
+            );
         }
 
         if view.total_pages > 1 {

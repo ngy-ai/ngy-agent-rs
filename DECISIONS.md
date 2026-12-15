@@ -5113,3 +5113,23 @@ Consequences:
 
 - 黑名单与提供商 / 模型 / MCP 等管理表同形；编辑 / 移除仍走模态层（ADR-075），行 id 与写行为不变。
 - 证据：`cargo test` 78 通过；实拍副本库黑名单页（1280 宽、zh-CN）两行规则在五列里对齐无溢出，截图临时目录与临时 `NGY_PAGE=denylist` 钩子随后已移除。
+
+## ADR-103 — 白名单页的规则列表补表头改表格
+
+Status: Accepted (2026-12-15)
+
+Context:
+
+- 白名单页在 ADR-044 之后是平表（工具 / 目标 / 类型徽标 / 时间 / 操作），但一直没画表头，类型徽标也不占固定列宽——长目标会把徽标推得左右不一，看起来仍是一行行自由排布的列表。用户要求红框中的内容改成表格格式列表（与 ADR-102 的黑名单表一致）。
+
+Decision:
+
+1. `ui/permissions.rs` 新增 `permission_header`：五列表头（工具 `permissionTool`、目标 `permissionTarget`（弹性列）、类型 `memoryListType`、时间 `taskListColumnCreated`、操作 `modelListActions`），并让 `permission_rule_row` 去掉 `gap_3`，改固定列 + `pr_4` 与表头对齐；类型徽标收进固定宽列（空值也占位，保持后续列对齐）。
+2. `layout.rs` 新增 `PERMISSION_KIND_WIDTH = 120`；`layout_budget` 白名单条目计入该列（160 + 120 + 190 + 160 + 32 + 200 = 862 ≤ 977）。
+3. `pages/policies.rs` 的 `permissions_page` 在 `table_frame` 里先画 `permission_header` 再画行；两处空态不画表头。
+4. 复用现有六语键，不新增 i18n 键。
+
+Consequences:
+
+- 白名单与黑名单（ADR-102）同一表头 + 表格行形状；搜索、工具筛选、分页与两枚写按钮的语义不变。
+- 证据：`cargo test` 78 通过；未实拍（既有窗口占着旧 exe，未强杀）。

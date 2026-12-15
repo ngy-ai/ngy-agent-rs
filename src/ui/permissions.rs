@@ -1,5 +1,5 @@
-//! The whitelist and blacklist drawing: their rows, the deny table header and
-//! row, the tool chips and the pager.
+//! The whitelist and blacklist drawing: their table headers and rows, the tool
+//! chips and the pager.
 //!
 //! The whitelist is the only panel in the source that pages (ADR-044), so its
 //! pager is here with the rows it pages; a `>1` page footer hides nothing but
@@ -9,10 +9,58 @@ use std::rc::Rc;
 
 use crate::*;
 
+/// 白名单表头（ADR-103）：工具、目标、类型、时间、操作五列，列宽与
+/// `permission_rule_row` 共用 `layout.rs` 的常数——表头与行对不上正是这种
+/// 布局看不出来的错，那一列只会看着错位一截。
+pub(crate) fn permission_header(theme: &Theme, lang: Lang) -> Div {
+    let caption = |key: &'static str| {
+        div()
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            .child(tr(lang, key))
+    };
+    h_flex()
+        .flex_shrink_0()
+        .px_4()
+        .py_2()
+        .border_b_1()
+        .border_color(theme.border)
+        .child(
+            div()
+                .w(px(PERMISSION_TOOL_WIDTH))
+                .pr_4()
+                .child(caption("permissionTool")),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.))
+                .pr_4()
+                .child(caption("permissionTarget")),
+        )
+        .child(
+            div()
+                .w(px(PERMISSION_KIND_WIDTH))
+                .pr_4()
+                .child(caption("memoryListType")),
+        )
+        .child(
+            div()
+                .w(px(PERMISSION_TIME_WIDTH))
+                .pr_4()
+                .child(caption("taskListColumnCreated")),
+        )
+        .child(
+            div()
+                .w(px(PERMISSION_ACTIONS_WIDTH))
+                .child(caption("modelListActions")),
+        )
+}
+
 /// One remembered approval: the target as the dialog showed it, the kind the gate
-/// recorded, and when. The target can be a snippet of code, so it is drawn line by
-/// line instead of being run through `whitespace_nowrap` — a rule the user cannot
-/// read is a rule they cannot judge.
+/// recorded, and when — one table row (ADR-103). The target can be a snippet of
+/// code, so it is drawn line by line instead of being run through
+/// `whitespace_nowrap` — a rule the user cannot read is a rule they cannot judge.
 ///
 /// The action is passed in rather than built here: the row draws what it is given.
 pub(crate) fn permission_rule_row(
@@ -20,7 +68,7 @@ pub(crate) fn permission_rule_row(
     rule: &PermissionRule,
     action: Option<AnyElement>,
 ) -> Div {
-    let mut target = v_flex().flex_1().gap_1();
+    let mut target = v_flex().flex_1().min_w(px(0.)).gap_1().pr_4();
     for line in rule.target.split('\n') {
         target = target.child(div().text_sm().child(if line.is_empty() {
             " ".to_string()
@@ -29,8 +77,13 @@ pub(crate) fn permission_rule_row(
         }));
     }
 
+    // The empty kind still occupies its column so every later column stays aligned.
+    let mut kind = div().w(px(PERMISSION_KIND_WIDTH)).flex_shrink_0().pr_4();
+    if !rule.kind.is_empty() {
+        kind = kind.child(status_badge(theme, &rule.kind, theme.muted_foreground).into_any_element());
+    }
+
     let mut line = h_flex()
-        .gap_3()
         .items_start()
         .px_4()
         .py_2()
@@ -49,15 +102,13 @@ pub(crate) fn permission_rule_row(
                 .pr_4()
                 .child(rule.tool.clone()),
         )
-        .child(target);
-    if !rule.kind.is_empty() {
-        line =
-            line.child(status_badge(theme, &rule.kind, theme.muted_foreground).into_any_element());
-    }
+        .child(target)
+        .child(kind);
     line = line.child(
         div()
             .w(px(PERMISSION_TIME_WIDTH))
             .flex_shrink_0()
+            .pr_4()
             .text_xs()
             .text_color(theme.muted_foreground)
             // Stored as UTC and shown unshifted, like the schedule timestamps; the

@@ -58,11 +58,12 @@ mod layout_budget {
             200.,
         );
         // The whitelist row in write mode: tool, target (elastic), kind badge,
-        // timestamp, and the 「编辑 / 移除」pair (ADR-077).
+        // timestamp, and the 「编辑 / 移除」pair (ADR-077/103).
         fits(
             "白名单",
             &[
                 PERMISSION_TOOL_WIDTH,
+                PERMISSION_KIND_WIDTH,
                 PERMISSION_TIME_WIDTH,
                 PERMISSION_ACTIONS_WIDTH,
             ],
