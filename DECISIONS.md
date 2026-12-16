@@ -5932,7 +5932,7 @@ Decision:
 Consequences:
 
 - 六张语言面板各多一行说明：简体中文显示「简体中文: 簡體中文 · Simplified Chinese · chinois simplifié · Vereinfachtes Chinesisch · упрощённый китайский」，English 显示「English: 英语 · 英語 · anglais · Englisch · английский」，其余四张同理；窄面板内自动换行。
-- 根包测试与构建待并发占用的 cargo 锁释放后复跑复核。
+- 根包 `cargo test --bin ngy-rust-agent` 130 通过，i18n 测试覆盖六张面板的整行文案。
 
 ## ADR-131 — 编辑器页签条固定单行：页签收缩省略而不换行
 
