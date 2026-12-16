@@ -1,12 +1,15 @@
 //! The session pane's title row and group headers: the sort menu, the
-//! collapse toggle, and the per-group 「添加会话」 buttons.
+//! collapse toggle, and the per-group 「⋯」 menu (fold, new session, code mode).
 //!
 //! The source's `SessionTabs.jsx` puts three controls on this column: a sort
 //! menu (created/updated, always newest first), a collapse button that hides
 //! the whole column, and a `+` button per group that creates a conversation in
-//! that workspace. The window keeps the sort and the per-group `+`; collapsing
-//! folds each group's rows behind its header instead of hiding the column,
-//! which a three-column layout cannot afford to lose.
+//! that workspace. The window keeps the sort and the per-group entry; the
+//! per-group fold, add and programming-mode actions that used to sit as three
+//! icon buttons on the header row now live in one 「⋯」 dropdown menu at the
+//! row's right edge. Collapsing still folds each group's rows behind its header
+//! instead of hiding the column, which a three-column layout cannot afford to
+//! lose.
 //!
 //! gpui 的按钮回调拿到的是 `&mut App`（或 `&mut Window, &mut App`），不是实体上
 //! 的 `&mut Context<Shell>`，所以每个闭包都得带一枚 `WeakEntity<Shell>` 自己
@@ -78,7 +81,11 @@ impl Shell {
         let lang = self.lang;
         let count = self.data.workspaces.len();
         let target: WeakEntity<Self> = cx.weak_entity();
+        // 与列顶「工作台」标题同一左边界（ADR-144）：`bare_row` 自带的左右内边距
+        // 会把分组头再往右推 8 px，悬停底色也停在标题左边以内；`px_0` 让组头、
+        // 工作区行、任务行和标题都从 `session_column` 的 `p_3` 起排。
         bare_row()
+            .px_0()
             .id("session-workspaces-head")
             .child(
                 h_flex()
@@ -169,9 +176,13 @@ impl Shell {
             .into_any_element()
     }
 
-    /// One group's header: name and count on the left, the 「添加会话」 button on
-    /// the right. Clicking the caret folds the group's rows (`collapsedWorkspaces`
-    /// in the source — component memory there, shell memory here).
+    /// One group's header: name and count on the left, and a 「⋯」 menu on the
+    /// right that carries the fold toggle, 「新建会话」 and (for workspaces only)
+    /// 编程模式. The three were separate icon buttons on this row; the row was
+    /// too crowded at the pane's minimum width, so they live behind the menu.
+    /// Clicking the caret folded the group's rows before (`collapsedWorkspaces`
+    /// in the source — component memory there, shell memory here); now the fold
+    /// entry in the menu does.
     ///
     /// 工作区组头还挂 `ContextMenu`（ADR-112）：源 `SessionTabs.jsx` 的
     /// `onContextMenu` 在同一处打开五项菜单；无工作区的「任务」组没有这层菜单。
@@ -188,29 +199,23 @@ impl Shell {
         let weak: WeakEntity<Self> = cx.weak_entity();
         let collapsed = self.group_collapsed(workspace_id);
         let owned = workspace_id.map(str::to_string);
-        let add_owned = owned.clone();
-        let toggle_target = weak.clone();
-        let add_target = weak.clone();
         let menu_weak = weak.clone();
-        let code_target = weak.clone();
+        let context_weak = weak.clone();
         let main_target = weak.clone();
-        let toggle_owned = owned.clone();
         let main_owned = owned.clone();
         let menu_owned = owned.clone();
+        let context_owned = owned.clone();
         let menu_lang = self.lang;
         let active = workspace_id.is_some()
             && self.session_menu.active_workspace_id.as_deref() == workspace_id;
-        let chevron = if collapsed {
-            gpui_kit::assets::IconName::ChevronRight
-        } else {
-            gpui_kit::assets::IconName::ChevronDown
-        };
         let folder = if collapsed {
             gpui_kit::assets::IconName::Folder
         } else {
             gpui_kit::assets::IconName::FolderOpen
         };
         let group_key = owned.as_deref().unwrap_or("-").to_string();
+        // 组头与列顶标题对齐从同一左边界开始（ADR-144）：行容器去掉 `bare_row` 的
+        // 左右 8 px 内边距，12 px 文件夹图标从列内边距就开始画，不再在左侧留出空白。
         let main = h_flex()
             .id(SharedString::from(format!("session-group-main-{group_key}")))
             .items_center()
@@ -219,11 +224,15 @@ impl Shell {
             .min_w(px(0.))
             .cursor_pointer()
             .rounded_md()
-            .child(
-                Icon::new(folder)
-                    .size(px(12.))
-                    .text_color(theme.muted_foreground),
-            )
+            // 工作区节点是文件夹；无工作区的「任务」组与「工作空间」标题并列，
+            // 不是工作区，不画文件夹图标（其余行样式与工作区行一致）。
+            .when(workspace_id.is_some(), |this| {
+                this.child(
+                    Icon::new(folder)
+                        .size(px(12.))
+                        .text_color(theme.muted_foreground),
+                )
+            })
             .child(
                 div()
                     .flex_1()
@@ -246,6 +255,7 @@ impl Shell {
                     .child(count.to_string()),
             );
         let row = bare_row()
+            .px_0()
             .id(SharedString::from(format!("session-group-{group_key}")))
             .when(active, |this| {
                 this.bg(theme.primary.opacity(0.08)).rounded_md()
@@ -256,21 +266,6 @@ impl Shell {
                     .gap_1()
                     .w_full()
                     .min_w(px(0.))
-                    .child(
-                        Button::new(SharedString::from(format!("session-fold-{group_key}")))
-                            .ghost()
-                            .compact()
-                            .icon(chevron)
-                            .on_click(move |_, _, cx| {
-                                cx.stop_propagation();
-                                let target = toggle_target.clone();
-                                let owned = toggle_owned.clone();
-                                let _ = target.update(cx, |this, cx| {
-                                    this.toggle_group(owned.as_deref());
-                                    cx.notify();
-                                });
-                            }),
-                    )
                     .child(main.click(theme, move |event, _, cx| {
                         cx.stop_propagation();
                         let target = main_target.clone();
@@ -294,49 +289,29 @@ impl Shell {
                         });
                     }))
                     .child(
-                        Button::new(SharedString::from(format!("session-add-{group_key}")))
+                        Button::new(SharedString::from(format!("session-menu-{group_key}")))
                             .ghost()
                             .compact()
-                            .icon(gpui_kit::assets::IconName::Plus)
-                            .tooltip(tr(self.lang, "sessionAdd"))
-                            .on_click(move |_, _, cx| {
-                                cx.stop_propagation();
-                                let target = add_target.clone();
-                                let owned = add_owned.clone();
-                                let _ = target.update(cx, |this, cx| {
-                                    this.add_session_to_group(owned.as_deref());
-                                    cx.notify();
-                                });
+                            .icon(gpui_kit::assets::IconName::Ellipsis)
+                            .tooltip(tr(self.lang, "taskMoreActions"))
+                            .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {
+                                fill_group_menu(
+                                    menu,
+                                    menu_weak.clone(),
+                                    menu_lang,
+                                    menu_owned.clone(),
+                                    collapsed,
+                                )
                             }),
-                    )
-                    .when_some(owned.clone(), |el, workspace_id| {
-                        let target = code_target.clone();
-                        el.child(
-                            Button::new(SharedString::from(format!(
-                                "session-code-{workspace_id}"
-                            )))
-                            .ghost()
-                            .compact()
-                            .icon(gpui_kit::assets::IconName::Code)
-                            .tooltip(tr(self.lang, "workspaceOpenCodeMode"))
-                            .on_click(move |_, window, cx| {
-                                cx.stop_propagation();
-                                let target = target.clone();
-                                let workspace_id = workspace_id.clone();
-                                let _ = target.update(cx, |this, cx| {
-                                    this.open_code_mode(&workspace_id, window, cx);
-                                });
-                            }),
-                        )
-                    }),
+                    ),
             );
-        match menu_owned {
+        match context_owned {
             Some(workspace_id) => {
                 let menu_workspace_id = Rc::new(workspace_id);
                 row.context_menu(move |menu, _, _| {
                     fill_workspace_menu(
                         menu,
-                        menu_weak.clone(),
+                        context_weak.clone(),
                         menu_lang,
                         menu_workspace_id.clone(),
                     )
@@ -382,6 +357,61 @@ fn sort_menu_options(weak: &WeakEntity<Shell>, cx: &App) -> Rc<Vec<SelectOption>
             })
             .collect::<Vec<_>>(),
     )
+}
+
+/// 分组头「⋯」菜单：折叠 / 展开该组、新建会话，以及工作区独有的一项编程模式。
+/// 原来这三件事是三枚独立图标按钮，挤在分组行右端；收进菜单后行里只剩名称、计数与这枚按钮。
+fn fill_group_menu(
+    menu: PopupMenu,
+    weak: WeakEntity<Shell>,
+    lang: Lang,
+    workspace_id: Option<String>,
+    collapsed: bool,
+) -> PopupMenu {
+    let fold_key: &'static str = if collapsed {
+        "detailSectionExpand"
+    } else {
+        "detailSectionCollapse"
+    };
+    let fold_target = weak.clone();
+    let fold_owned = workspace_id.clone();
+    let mut menu = menu.min_w(px(176.)).item(
+        PopupMenuItem::new(tr(lang, fold_key).to_string()).on_click(move |_, _, cx| {
+            let target = fold_target.clone();
+            let owned = fold_owned.clone();
+            let _ = target.update(cx, |this, cx| {
+                this.toggle_group(owned.as_deref());
+                cx.notify();
+            });
+        }),
+    );
+    let add_target = weak.clone();
+    let add_owned = workspace_id.clone();
+    menu = menu.item(
+        PopupMenuItem::new(tr(lang, "sessionAdd").to_string()).on_click(move |_, _, cx| {
+            let target = add_target.clone();
+            let owned = add_owned.clone();
+            let _ = target.update(cx, |this, cx| {
+                this.add_session_to_group(owned.as_deref());
+                cx.notify();
+            });
+        }),
+    );
+    if let Some(workspace_id) = workspace_id {
+        let code_target = weak;
+        menu = menu.item(
+            PopupMenuItem::new(tr(lang, "workspaceOpenCodeMode").to_string()).on_click(
+                move |_, window, cx| {
+                    let target = code_target.clone();
+                    let workspace_id = workspace_id.clone();
+                    let _ = target.update(cx, |this, cx| {
+                        this.open_code_mode(&workspace_id, window, cx);
+                    });
+                },
+            ),
+        );
+    }
+    menu
 }
 
 /// 菜单填充与 `ui::select::fill_menu` 同形（那一版是私有函数）：展开时重建全部项。
