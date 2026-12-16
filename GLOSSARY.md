@@ -63,7 +63,8 @@
 | code workspace sandbox | 编程模式所有文件路径的边界：展开 `~` / 环境变量求根目录，相对路径归一化并拒绝 `..` / 绝对路径 / 越界链接 | `code_rs::workspace_root` / `resolve_in_workspace`（ADR-111） |
 | workspace terminal | 编程模式终端：Windows ConPTY 起真实交互 shell，输出喂给小型 VT 屏幕，键盘经映射写回 | `crates/terminal-rs`：`Terminal` / `TerminalScreen` / `input_for_key`（ADR-111） |
 | workbench shell | 默认任务台工作台壳层：无左侧导航、底部状态栏、左侧工作台开关与右侧配置 / 工具按钮 | `WorkbenchState` + `src/shell/workbench.rs`（ADR-115） |
-| workbench dock | 工作台最右侧停靠面板区（固定 320px）：资源管理、搜索、版本控制、终端；点击状态栏对应图标展开或收起 | `WorkbenchPanel` + `Shell::workbench_dock` / `toggle_workbench_panel`（ADR-115） |
+| workbench dock | 工作台最右侧停靠面板区（默认 320px，分隔线可拖动调宽 240–448）：资源管理、搜索、版本控制、终端；点击状态栏对应图标展开或收起 | `WorkbenchPanel` + `Shell::workbench_dock` / `toggle_workbench_panel`（ADR-115/119） |
+| workbench dock handle | 停靠面板左边缘的拖动手柄：`resize_handle` + `HandleEdge::Leading`，画分隔线与悬停 / 拖动指示条，拖动宽度经 `clamp_dock_width` 写回 `WorkbenchState::dock_width` | `DockDrag` + `clamp_dock_width` + `render.rs::on_drag_move`（ADR-119） |
 | task home button | 状态栏最左侧的任务台（主页）图标按钮（`House`）：以提示语 `menuTasks` 标识，点击打开任务台首页并展开会话列 | `status-home` + `Shell::open_task_home` / `WorkbenchState::enter_task_home`（ADR-117） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）

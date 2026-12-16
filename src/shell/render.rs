@@ -41,9 +41,41 @@ impl Render for Shell {
         }
         // 工作台与任务台都画正文：左侧会话列的显隐由任务台内部按
         // `workbench.session_pane_visible` 决定，状态栏按钮不再收起整页。
-        content = content.child(self.body(cx));
         if show_dock {
-            content = content.child(self.workbench_dock(cx));
+            // 正文与停靠面板同在一个行容器里：拖分隔线时用容器的右边缘减指针，
+            // 就是停靠面板的新宽度（ADR-118）。行容器自己带 `on_drag_move`，
+            // 指针拖出窗口也照样收到后续移动。
+            let body = self.body(cx);
+            let dock = self.workbench_dock(cx, viewport.width.as_f32());
+            let weak: WeakEntity<Self> = cx.weak_entity();
+            content = content.child(
+                h_flex()
+                    .id("workbench-dock-row")
+                    .flex_grow(1.)
+                    .flex_basis(px(0.))
+                    .min_w(px(0.))
+                    .min_h(px(0.))
+                    .h_full()
+                    .items_stretch()
+                    .on_drag_move::<DockDrag>(move |event, window, cx| {
+                        let width = clamp_dock_width(
+                            (event.bounds.right() - event.event.position.x).as_f32(),
+                            event.bounds.size.width.as_f32(),
+                        );
+                        let target = weak.clone();
+                        let _ = target.update(cx, |this, cx| {
+                            if this.workbench.dock_width != width {
+                                this.workbench.dock_width = width;
+                                cx.notify();
+                            }
+                        });
+                        window.refresh();
+                    })
+                    .child(body)
+                    .child(dock),
+            );
+        } else {
+            content = content.child(self.body(cx));
         }
         let mut frame = div()
             .relative()

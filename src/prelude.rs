@@ -21,13 +21,14 @@ pub(crate) use gpui_kit::component::input::{
 pub(crate) use gpui_kit::component::menu::{
     ContextMenuExt as _, DropdownMenu as _, PopupMenu, PopupMenuItem,
 };
+pub(crate) use gpui_kit::component::resizable::{HandleEdge, resize_handle};
 pub(crate) use gpui_kit::component::scroll::{Scrollbar, ScrollbarMode};
 pub(crate) use gpui_kit::component::sidebar::{
     Sidebar, SidebarCollapsible, SidebarGroup, SidebarMenuItem, SidebarToggleButton,
 };
 pub(crate) use gpui_kit::component::{ActiveTheme as _, Theme, ThemeMode, h_flex, v_flex};
 pub(crate) use gpui_kit::{
-    Anchor, AnyElement, App, AppContext as _, Bounds, ClickEvent, ClipboardItem, Context, Div,
+    Anchor, AnyElement, App, AppContext as _, Axis, Bounds, ClickEvent, ClipboardItem, Context, Div,
     Entity, FontWeight, InteractiveElement, IntoElement, ParentElement as _, Render, ScrollHandle,
     SharedString, Stateful, StatefulInteractiveElement, Styled, Subscription, TaskExt as _,
     TitlebarOptions, WeakEntity, Window, WindowAppearance, WindowBounds, WindowOptions, div, px,

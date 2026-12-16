@@ -8,7 +8,39 @@ fn workbench_starts_on_the_task_pane_without_sidebar() {
     assert!(!state.management_view, "默认是任务台工作台而不是管理页");
     assert!(state.session_pane_visible, "默认显示任务台的会话列");
     assert_eq!(state.right_panel, None, "默认不展开右侧面板");
+    assert_eq!(state.dock_width, WORKBENCH_DOCK_WIDTH, "停靠面板默认 320");
     assert_eq!(state.dock_note, None);
+}
+
+/// 拖动分隔线的宽度夹取（ADR-118）：设计窗下两侧都留得下，最小窗下保面板下限。
+#[test]
+fn dock_width_clamps_between_panel_min_and_left_console_floor() {
+    assert_eq!(
+        clamp_dock_width(WORKBENCH_DOCK_WIDTH, WINDOW_SIZE.0),
+        WORKBENCH_DOCK_WIDTH,
+        "默认 320 左右都放得下，不该被夹"
+    );
+    assert_eq!(
+        clamp_dock_width(100., WINDOW_SIZE.0),
+        WORKBENCH_DOCK_MIN_WIDTH,
+        "往左拖到头停在面板最窄 240"
+    );
+    assert_eq!(
+        clamp_dock_width(900., WINDOW_SIZE.0),
+        WINDOW_SIZE.0 - WORKBENCH_DOCK_LEFT_MIN_WIDTH,
+        "往右拖到头给左侧任务台留出两列固定列 + 日志列下限 + 留白"
+    );
+    assert_eq!(
+        WORKBENCH_DOCK_LEFT_MIN_WIDTH,
+        SESSION_PANE_WIDTH + TASK_PANE_WIDTH + TASK_LOG_PANE_WIDTH_MIN + NARROW_PAGE_PADDING * 2.,
+        "左侧下限的组成部分不能被改掉一项"
+    );
+    assert_eq!(clamp_dock_width(360., WINDOW_SIZE.0), 360., "范围内的宽度原样保留");
+    assert_eq!(
+        clamp_dock_width(400., NARROW_MIN_WIDTH),
+        WORKBENCH_DOCK_MIN_WIDTH,
+        "最小窗 1009 下上限只剩 177，低于面板下限时保面板 240"
+    );
 }
 
 /// 状态栏配置按钮：工作台里点进管理概览，管理页里再点回任务台工作台。

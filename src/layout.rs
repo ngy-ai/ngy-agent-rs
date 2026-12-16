@@ -44,6 +44,9 @@ pub(crate) fn is_narrow(width: f32) -> bool {
 /// The task console's two fixed panes; the log pane takes the rest.
 pub(crate) const SESSION_PANE_WIDTH: f32 = 240.;
 pub(crate) const TASK_PANE_WIDTH: f32 = 320.;
+/// 任务台第三列（事件日志）在预算里保的下限（ADR-118 也拿它算右侧停靠面板最宽能到哪）：
+/// `layout_budget` 的 `fits("任务台", …)` 与拖动分隔线的夹取共用这一个数。
+pub(crate) const TASK_LOG_PANE_WIDTH_MIN: f32 = 240.;
 
 /// 事件明细「原始文本」页签里只读 JSON 编辑器的高度，照 `EventDetail.jsx` 的
 /// `LLM_EDITOR_HEIGHT` / `DEFAULT_EDITOR_HEIGHT`：模型请求/响应的载荷长，给 450；

@@ -95,7 +95,11 @@ mod layout_budget {
             120.,
         );
         // The console's two fixed panes and a floor for the log pane.
-        fits("任务台", &[SESSION_PANE_WIDTH, TASK_PANE_WIDTH], 240.);
+        fits(
+            "任务台",
+            &[SESSION_PANE_WIDTH, TASK_PANE_WIDTH],
+            TASK_LOG_PANE_WIDTH_MIN,
+        );
         // 提供商：Base URL 是唯一的弹性列，200 px 够放一个被省略的 URL。
         fits(
             "提供商",

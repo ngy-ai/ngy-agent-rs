@@ -13,7 +13,32 @@ use crate::pages::code::CodeView;
 use crate::*;
 
 pub(crate) const WORKBENCH_DOCK_WIDTH: f32 = 320.;
+/// 右侧停靠面板最窄宽度：面板标题栏（「终端 pwsh (…)」+ 三枚图标）放得下。
+pub(crate) const WORKBENCH_DOCK_MIN_WIDTH: f32 = 240.;
+/// 拖动停靠分隔线时，左侧任务台要保住的最小宽度：两列固定列 + 日志列下限 +
+/// 两侧窄留白（带停靠面板时页面按 `NARROW_PAGE_PADDING` 留白，见 `body`）。
+pub(crate) const WORKBENCH_DOCK_LEFT_MIN_WIDTH: f32 =
+    SESSION_PANE_WIDTH + TASK_PANE_WIDTH + TASK_LOG_PANE_WIDTH_MIN + NARROW_PAGE_PADDING * 2.;
 pub(crate) const WORKBENCH_STATUS_BAR_HEIGHT: f32 = 26.;
+
+/// 把拖动分隔线给出的停靠面板宽度夹在「面板最窄」与「左侧任务台保住最小宽度」之间。
+/// 窗口窄到这两条打架时（最小窗 1009 下上限只剩 177）保面板最窄，由窄窗自己的
+/// 策略承担左侧压缩。
+pub(crate) fn clamp_dock_width(width: f32, window_width: f32) -> f32 {
+    let max = (window_width - WORKBENCH_DOCK_LEFT_MIN_WIDTH).max(WORKBENCH_DOCK_MIN_WIDTH);
+    width.clamp(WORKBENCH_DOCK_MIN_WIDTH, max)
+}
+
+/// 拖动停靠分隔线时的拖拽载荷（`ResizeHandle::on_drag` 要一个 `T: Clone`），
+/// 同时也是它生成的拖拽预览实体（`Render` 什么都不画）。
+#[derive(Clone)]
+pub(crate) struct DockDrag;
+
+impl Render for DockDrag {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+    }
+}
 
 /// 状态栏右侧可打开的四个面板，图标与标题复用编程模式的同一套文案键。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -67,6 +92,9 @@ pub(crate) struct WorkbenchState {
     pub(crate) session_pane_visible: bool,
     /// 右侧挂载的面板；`None` 即收起。
     pub(crate) right_panel: Option<WorkbenchPanel>,
+    /// 右侧停靠面板的宽度（ADR-118）：拖动它左侧的分隔线改写，夹取见
+    /// `clamp_dock_width`；不写盘，关掉再开保留本次窗口里的宽度。
+    pub(crate) dock_width: f32,
     /// 打不开面板时的提示（例如没有工作区），显示在右侧面板区域。
     pub(crate) dock_note: Option<String>,
 }
@@ -77,6 +105,7 @@ impl Default for WorkbenchState {
             management_view: false,
             session_pane_visible: true,
             right_panel: None,
+            dock_width: WORKBENCH_DOCK_WIDTH,
             dock_note: None,
         }
     }
@@ -392,7 +421,12 @@ impl Shell {
     }
 
     /// 右侧停靠面板：资源管理 / 搜索 / 版本控制 / 终端。
-    pub(crate) fn workbench_dock(&self, cx: &mut Context<Self>) -> AnyElement {
+    ///
+    /// 宽度来自 `workbench.dock_width`，渲染时再按当前窗口宽夹一次（窗口缩小时
+    /// 停靠面板跟着让出空间，不必等下一次拖动）。左边缘挂着 `resize_handle`
+    /// （ADR-118）：分隔线由它画，悬停出可拖指示，拖动由 `render.rs` 的
+    /// `on_drag_move` 换算成宽度。
+    pub(crate) fn workbench_dock(&self, cx: &mut Context<Self>, viewport_width: f32) -> AnyElement {
         let theme = cx.theme().clone();
         let Some(panel) = self.workbench.right_panel else {
             return div().into_any_element();
@@ -415,16 +449,23 @@ impl Shell {
                 WorkbenchPanel::Terminal => self.code_terminal_pane(cx, &theme),
             }
         };
+        let width = clamp_dock_width(self.workbench.dock_width, viewport_width);
         v_flex()
             .id("workbench-dock")
-            .w(px(WORKBENCH_DOCK_WIDTH))
+            .relative()
+            .w(px(width))
             .h_full()
             .min_h(px(0.))
             .flex_shrink_0()
-            .border_l_1()
-            .border_color(theme.border)
             .bg(theme.background)
             .child(body)
+            // 手柄排在正文之后：面板正文自己铺 `bg(theme.background)`，先画的手柄
+            // 会被它的底色盖住（实拍里分隔线没出现）；绝对定位只管位置，不管层级。
+            .child(
+                resize_handle::<DockDrag, DockDrag>("workbench-dock-handle", Axis::Horizontal)
+                    .inside(HandleEdge::Leading)
+                    .on_drag(DockDrag, |drag, _, _, cx| cx.new(|_| drag.clone())),
+            )
             .into_any_element()
     }
 }
