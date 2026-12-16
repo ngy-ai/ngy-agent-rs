@@ -36,7 +36,12 @@ pub(crate) const NAV_GROUPS: [(&str, &[Page]); 4] = [
     ("navGroupModels", &[Page::Models, Page::Providers]),
     (
         "navGroupSystem",
-        &[Page::Config, Page::Permissions, Page::Denylist],
+        &[
+            Page::Config,
+            Page::Permissions,
+            Page::Denylist,
+            Page::Appearance,
+        ],
     ),
 ];
 
@@ -56,6 +61,7 @@ pub(crate) enum Page {
     Config,
     Permissions,
     Denylist,
+    Appearance,
 }
 
 impl Page {
@@ -83,6 +89,7 @@ impl Page {
             Page::Config => "menuConfig",
             Page::Permissions => "menuPermissionRules",
             Page::Denylist => "menuDenyList",
+            Page::Appearance => "guiAppearanceAndLanguage",
         }
     }
 
@@ -102,6 +109,7 @@ impl Page {
             Page::Config => "page-config",
             Page::Permissions => "page-permissions",
             Page::Denylist => "page-denylist",
+            Page::Appearance => "page-appearance",
         }
     }
 
@@ -128,6 +136,7 @@ impl Page {
             Page::Config => "guiSummaryConfig",
             Page::Permissions => "guiSummaryPermissions",
             Page::Denylist => "guiSummaryDenylist",
+            Page::Appearance => "guiSummaryAppearance",
         }
     }
 }

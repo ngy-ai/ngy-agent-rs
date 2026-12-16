@@ -5871,3 +5871,45 @@ Consequences:
 
 - 顶栏右端只剩页面自己的 `header_actions`；外观与语言回到侧栏底部系统区，切换行为与持久化不变。
 - 验证：根包 `cargo test` 125 通过；`cargo build` 成功（先停掉占用 exe 的旧实例再重新启动）。
+
+## ADR-128 — 启动进入工作台时默认展开最右侧资源管理面板
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 用户要求打开应用进入任务台工作台页面时，直接把最右侧的资源管理面板显示出来，不必先点状态栏右侧的文件夹图标。
+- 原 `WorkbenchState::default().right_panel` 为 `None`，启动时 `Shell::new` 也不准备代码上下文（`code.root` 为空）；只改 `right_panel` 会让资源管理面板显示空树，而不是当前工作区的文件列表。
+
+Decision:
+
+1. `WorkbenchState::default()` 的 `right_panel` 改为 `Some(WorkbenchPanel::Explorer)`；`Shell::new` 在初始页为任务台（非管理页）时沿用该默认值，若 `NGY_PAGE` 指向管理页则显式保持 `None`，`Shell::empty` 也无面板。
+2. 新增 `Shell::open_default_workbench_dock`：按 `workbench_workspace()` 选中的工作区调用 `prepare_code_context(workspace_id, false, false, …)` 备好文件树上下文；无工作区或根路径打不开时释放代码上下文并把原因写进 `workbench.dock_note`，与手动点开面板的提示一致。
+3. `Shell::new` 在构造完成并处理 `NGY_TASK` 初始任务后调用该方法，保证启动即显示文件树；`tests/workbench.rs` 的默认状态断言改为 `Some(WorkbenchPanel::Explorer)`。
+
+Consequences:
+
+- 应用启动进入默认工作台即可看到最右侧 320px 的资源管理面板与默认工作区文件树，状态栏文件夹按钮呈激活态；点击它仍可收起 / 重新展开。
+- 启动路径多读一次工作区根目录树；管理页/失败空壳不展开该面板，未写盘。
+- 验证：`cargo build` 成功、根包 `cargo test` 125 通过；临时副本库 + `NGY_UI` / `NGY_LANG=zh-CN` 实拍默认首屏显示「资源管理」面板与 `.ngy-agent` 等文件树。
+
+## ADR-129 — 外观与语言改成「系统」菜单下的 Tab，右栏用面板列出全部选项
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 用户截图标出侧栏系统区下方的外观 / 语言两枚下拉，要求改成 Tab，在右侧配置并用面板显示所有选项供选择（替代 ADR-127 的下拉控件）。
+- 外观三档与语言六档本来只有下拉收起后才看得见当前值；改成右侧独立页面后所有选项同时铺开，点一下即应用并写入 `ui.json`。
+
+Decision:
+
+1. `types.rs` 的 `NAV_GROUPS` 在 `navGroupSystem` 末尾追加 `Page::Appearance`（标题 / 菜单键 `guiAppearanceAndLanguage`，页面 id `page-appearance`，副标题 `guiSummaryAppearance`），六份语言包同步补这两个键。
+2. 新文件 `pages/appearance.rs::Shell::appearance_page`：右栏两节——「外观」三张选项面板（跟随系统 / 浅色 / 深色）与「语言」六张面板（各写本族语言名）；每张面板 `APPEARANCE_OPTION_WIDTH = 280`，977 内容宽内三列换行；选中项主色边框 + `accent` 底色 + `Check` 图标，点击走 `ClickTo::click`（ADR-050）。外观点击仍调 `apply_appearance` 并 `save_ui_prefs`，语言点击仅改 `lang` 并落盘。
+3. `shell/chrome.rs` 删除 ADR-127 的 `appearance_controls` 与侧栏脚部控件，脚部恢复为系统健康状态与系统时间；`body` 分派 `Page::Appearance => appearance_page`，顶栏恢复只留标题与页面动作。`shell/construct.rs` 的 `NGY_PAGE` 测试钩子加 `appearance`。
+
+Consequences:
+
+- 侧栏「系统」组末尾多出一个「外观与语言」页签，右栏一次列全三档外观与六种语言；切换立即生效并持久化，图标收起态不再需要容纳下拉。
+- `tests/shell.rs` 页面清单更新为 15 页，`i18n.rs` 的 GUI 键清单加入两枚新键；根包 `cargo test` 125 通过、`cargo build` 成功，`NGY_PAGE=appearance` 实拍确认两节六张语言面板与选中勾。
+

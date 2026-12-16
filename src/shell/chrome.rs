@@ -1,10 +1,10 @@
 //! The frame around the page: the sidebar, the title line, and the body that
 //! picks which page to draw.
 //!
-//! The sidebar is the source's `navigation.js` copied literally — four groups,
-//! fourteen items (ADR-017) — and it owns the only place a page is chosen.
+//! The sidebar is the source's `navigation.js` copied literally — four groups
+//! (ADR-017), plus the window's own 外观与语言 tab under 系统 (ADR-127/128) — and
+//! it owns the only place a page is chosen.
 
-use std::rc::Rc;
 use std::time::Duration;
 
 use gpui_kit::assets::IconName;
@@ -98,11 +98,6 @@ impl Shell {
             );
         }
 
-        let controls = if icon_collapsed {
-            None
-        } else {
-            Some(self.appearance_controls(cx))
-        };
         let theme = cx.theme();
         let brand = div()
             .size(px(28.))
@@ -181,15 +176,11 @@ impl Shell {
                 .child(dot)
                 .into_any_element()
         } else {
-            let mut footer_column = v_flex()
+            v_flex()
                 .w_full()
                 .gap_1()
                 .px_3()
-                .pb_3();
-            if let Some(controls) = controls {
-                footer_column = footer_column.child(controls);
-            }
-            footer_column
+                .pb_3()
                 .child(
                     h_flex()
                         .items_center()
@@ -239,75 +230,6 @@ impl Shell {
             sidebar = sidebar.child(group);
         }
         sidebar.footer(footer)
-    }
-
-    /// 侧栏脚部（导航「系统」分组下方）的两枚下拉：外观与语言。
-    /// ADR-113 曾把它们放到顶栏右端；按用户要求移回侧栏导航之下的「系统」区域，
-    /// 脚部的系统状态与系统时间继续留在最底。
-    fn appearance_controls(&self, cx: &mut Context<Self>) -> AnyElement {
-        let weak: WeakEntity<Self> = cx.weak_entity();
-        let choice = self.theme_choice;
-        let lang = self.lang;
-        let appearance = dropdown_button(
-            "theme-select",
-            choice.label(lang).to_string(),
-            [ThemeChoice::System, ThemeChoice::Light, ThemeChoice::Dark]
-                .into_iter()
-                .map(|option| {
-                    let target = weak.clone();
-                    SelectOption {
-                        label: option.label(lang).to_string(),
-                        active: option == choice,
-                        pick: Rc::new(move |_, window, cx| {
-                            let _ = target.update(cx, |this, cx| {
-                                this.theme_choice = option;
-                                apply_appearance(option, window, cx);
-                                save_ui_prefs(UiPrefs {
-                                    theme: this.theme_choice,
-                                    lang: this.lang,
-                                });
-                                cx.notify();
-                            });
-                        }),
-                    }
-                })
-                .collect(),
-            Anchor::BottomLeft,
-        );
-        let language = dropdown_button(
-            "lang-select",
-            lang.native().to_string(),
-            i18n::LOCALES
-                .into_iter()
-                .map(|option| {
-                    let target = weak.clone();
-                    SelectOption {
-                        label: option.native().to_string(),
-                        active: option == lang,
-                        pick: Rc::new(move |_, _, cx| {
-                            let _ = target.update(cx, |this, cx| {
-                                if this.lang == option {
-                                    return;
-                                }
-                                this.lang = option;
-                                save_ui_prefs(UiPrefs {
-                                    theme: this.theme_choice,
-                                    lang: this.lang,
-                                });
-                                cx.notify();
-                            });
-                        }),
-                    }
-                })
-                .collect(),
-            Anchor::BottomLeft,
-        );
-        v_flex()
-            .items_start()
-            .gap_1()
-            .child(appearance)
-            .child(language)
-            .into_any_element()
     }
 
     /// 页面标题那一行。窄窗里侧栏是收起的，必须留一个看得见的入口把它拉回来，
@@ -477,6 +399,7 @@ impl Shell {
             Page::Providers => self.providers_page(cx),
             Page::Mcp => self.mcp_page(cx),
             Page::Workspaces => self.workspaces_page(cx),
+            Page::Appearance => self.appearance_page(cx),
         };
         // 横向滚动在这里没有可见的滚动条：gpui 只为它预留布局宽度，不画它；会画的是
         // gpui-component 的 `overflow_x_scrollbar`，但它把内容改成 `w_auto`，1280 下

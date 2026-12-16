@@ -142,6 +142,7 @@ impl Shell {
                 "workspaces" => Some(Page::Workspaces),
                 "schedules" => Some(Page::Schedules),
                 "tools" => Some(Page::Tools),
+                "appearance" => Some(Page::Appearance),
                 _ => None,
             })
             .flatten()
@@ -151,6 +152,11 @@ impl Shell {
             page: initial_page,
             workbench: WorkbenchState {
                 management_view,
+                right_panel: if management_view {
+                    None
+                } else {
+                    Some(WorkbenchPanel::Explorer)
+                },
                 ..WorkbenchState::default()
             },
             data,
@@ -372,6 +378,9 @@ impl Shell {
                     shell.task_pane.result_fullscreen = true;
                 }
             }
+        }
+        if !shell.workbench.management_view && shell.workbench.right_panel.is_some() {
+            shell.open_default_workbench_dock(window, cx);
         }
         shell
     }

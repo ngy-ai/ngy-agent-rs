@@ -172,6 +172,10 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **外观与语言下拉移回侧栏系统菜单下 2026-12-16（ADR-127）**：`shell/chrome.rs` 的 `appearance_controls`（原 `chrome_controls`）从 `page_title` 右端移除并挂进侧栏脚部、导航分组与系统状态 / 时间之间，竖排两枚下拉且 `Anchor::BottomLeft` 向上展开；根包 `cargo test` 125 通过、`cargo build` 通过。
 
+**启动默认展开最右侧资源管理面板 2026-12-16（ADR-128）**：`WorkbenchState::default().right_panel = Some(WorkbenchPanel::Explorer)`；`Shell::new` 对默认任务台页调用 `open_default_workbench_dock` 按当前工作区准备文件树上下文，无工作区/根路径失败写 `dock_note`；管理页与 `Shell::empty` 不展开；根包 `cargo test` 125 通过、`cargo build` 成功，临时副本库实拍首屏显示资源管理面板文件树。
+
+**外观与语言改成「系统」菜单下 Tab，右栏面板列出全部选项 2026-12-16（ADR-129）**：`types.rs` 在 `navGroupSystem` 追加 `Page::Appearance`（`guiAppearanceAndLanguage` / `guiSummaryAppearance`），新页 `pages/appearance.rs` 用 280px 选项面板铺开三档外观与六种语言、点选即 `apply_appearance` / 落盘 `ui.json`，选中面板带主色边框与 `Check`；`chrome.rs` 删除侧栏脚部下拉并分派页面，六份语言包补两键；根包 `cargo test` 125 通过、`cargo build` 成功，`NGY_PAGE=appearance` 实拍确认。
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |

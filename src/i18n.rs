@@ -238,10 +238,11 @@ mod tests {
     /// 窗口自己加的那 18 个键，每一档都得有，而且不能是「抄了隔壁语言」的同义词。
     #[test]
     fn the_gui_only_keys_are_translated_everywhere() {
-        const GUI_KEYS: [&str; 19] = [
+        const GUI_KEYS: [&str; 21] = [
             "guiLocalRun",
             "guiFollowSystem",
             "guiAppearance",
+            "guiAppearanceAndLanguage",
             "guiSidebar",
             "guiSummaryOverview",
             "guiSummaryTasks",
@@ -257,6 +258,7 @@ mod tests {
             "guiSummaryConfig",
             "guiSummaryPermissions",
             "guiSummaryDenylist",
+            "guiSummaryAppearance",
             "guiComposerEditUnavailable",
         ];
         for key in GUI_KEYS {

@@ -63,7 +63,7 @@
 | code workspace sandbox | 编程模式所有文件路径的边界：展开 `~` / 环境变量求根目录，相对路径归一化并拒绝 `..` / 绝对路径 / 越界链接 | `code_rs::workspace_root` / `resolve_in_workspace`（ADR-111） |
 | workspace terminal | 编程模式终端：Windows ConPTY 起真实交互 shell，输出喂给小型 VT 屏幕，键盘经映射写回 | `crates/terminal-rs`：`Terminal` / `TerminalScreen` / `input_for_key`（ADR-111） |
 | workbench shell | 默认任务台工作台壳层：无左侧导航、底部状态栏、左侧工作台开关与右侧配置 / 工具按钮 | `WorkbenchState` + `src/shell/workbench.rs`（ADR-115） |
-| workbench dock | 工作台最右侧停靠面板区（默认 320px，分隔线可拖动调宽 240–448）：资源管理、搜索、版本控制、终端；点击状态栏对应图标展开或收起 | `WorkbenchPanel` + `Shell::workbench_dock` / `toggle_workbench_panel`（ADR-115/119） |
+| workbench dock | 工作台最右侧停靠面板区（默认 320px，分隔线可拖动调宽 240–448）：资源管理、搜索、版本控制、终端；启动默认展开资源管理，点击状态栏对应图标展开或收起 | `WorkbenchPanel` + `Shell::workbench_dock` / `toggle_workbench_panel` / `open_default_workbench_dock`（ADR-115/119/128） |
 | workbench dock handle | 停靠面板左边缘的拖动手柄：`resize_handle` + `HandleEdge::Leading`，画分隔线与悬停 / 拖动指示条，拖动宽度经 `clamp_dock_width` 写回 `WorkbenchState::dock_width` | `DockDrag` + `clamp_dock_width` + `render.rs::on_drag_move`（ADR-119） |
 | task home button | 状态栏最左侧的任务台（主页）图标按钮（`House`）：以提示语 `menuTasks` 标识，点击打开任务台首页并保留工作台区域显隐状态 | `status-home` + `Shell::open_task_home` / `WorkbenchState::enter_task_home`（ADR-117/120） |
 | workbench session pane | 任务台左侧会话列（工作区 / 会话列表）的显示状态，只由状态栏左侧工作台按钮切换；打开任务台页面时保留该状态不强制展开 | `WorkbenchState.session_pane_visible` + `Shell::toggle_workbench_session_pane`（ADR-116/120） |
@@ -76,7 +76,7 @@
 | media playback handoff | 音视频页签的播放方式：窗口内卡片显示文件事实与「播放」按钮，点击调用 `code_rs::open_in_default_app` 交给系统默认播放器（gpui 无内嵌解码管线） | `code_rs::open_in_default_app` + `open_command` + `Shell::play_code_media`（ADR-124） |
 | terminal cursor cell | 终端块状光标：当前字符或行尾占位空格上的反色高亮，仅在会话存活且屏幕 `?25h` 可见时出现 | `TerminalScreen::cursor_render_position` + `terminal_display`（ADR-126） |
 | terminal style run | 终端每行按 SGR 属性（前景 `AnsiColor`、粗体 / 暗色 / 斜体 / 下划线 / 反显）分段的文本；用来把 PSReadLine 预测提示与已输入文本区分开 | `StyledLine` / `StyledSpan` / `CellStyle` + `TerminalScreen::render_styled_lines`（ADR-126） |
-| appearance controls | 侧栏「系统」分组（导航）下方、系统状态与时间上方的两枚竖排下拉：外观三档与界面语言六档，收起写当前值、向上展开 | `Shell::appearance_controls` + `theme-select` / `lang-select`（ADR-127） |
+| appearance & language tab | 侧栏「系统」分组末尾的一页（`Page::Appearance`）：右栏用三张 / 六张选项面板铺开全部外观档位与语言，选中项主色边框、`accent` 底色与 `Check` 图标，点选立即应用并写 `ui.json` | `pages/appearance.rs::Shell::appearance_page` + `APPEARANCE_OPTION_WIDTH`（ADR-129，取代 ADR-127 的脚部下拉） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 
