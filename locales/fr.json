@@ -1210,5 +1210,11 @@
   "guiTaskForkDone": "Nouvelle session branchée avec {} tours copiés",
   "guiTaskRevertUnavailable": "Cette fenêtre n'a pas accès aux points de contrôle ; impossible d'annuler les modifications ici.",
   "guiDenyColId": "ID",
-  "guiDenyColReason": "Raison"
+  "guiDenyColReason": "Raison",
+  "guiLanguageNameZhCn": "chinois simplifié",
+  "guiLanguageNameZhTw": "chinois traditionnel",
+  "guiLanguageNameEn": "anglais",
+  "guiLanguageNameFr": "français",
+  "guiLanguageNameDe": "allemand",
+  "guiLanguageNameRu": "russe"
 }

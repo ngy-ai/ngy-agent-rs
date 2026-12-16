@@ -4,9 +4,9 @@
 //! 的六份（951 个键 × 6 种语言），译文与源项目逐字相同——同一个键在窗口里和网页里说的
 //! 是同一句话，改动也只改一处。
 //!
-//! 只在每份末尾补了 18 个 `gui*` 键：窗口独有的几行字（页脚、页面副标题、侧栏按钮）
-//! 在原包里没有对应项。原包按字母序排，补的这批在末尾，是为了让「哪些是这台窗口自己
-//! 加的」一眼看得出来，而不是散在 951 行里。
+//! 只在每份末尾补了 27 个 `gui*` 键：窗口独有的几行字（页脚、页面副标题、侧栏按钮、
+//! 各语言对其它语言名称的叫法）在原包里没有对应项。原包按字母序排，补的这批在末尾，
+//! 是为了让「哪些是这台窗口自己加的」一眼看得出来，而不是散在 951 行里。
 //!
 //! 查表规则和源项目的 `t()` 一样：本语言包 → 英文包 → 键名本身。最后那一档不是兜底
 //! 文案，是「看得见的缺翻译」：屏幕上出现 `guiFooBar` 比出现一句语言不对的英文更容易
@@ -64,6 +64,30 @@ impl Lang {
     /// 否则一个只读得懂俄语的人面对「Russian」也不知道该点哪个。
     pub fn native(self) -> &'static str {
         tr(self, "languageName")
+    }
+
+    /// 用本语言怎么称呼 `target` 那门语言（语言页选项面板下的说明用）。
+    pub fn language_name_of(self, target: Lang) -> &'static str {
+        let key = match target {
+            Lang::ZhCn => "guiLanguageNameZhCn",
+            Lang::ZhTw => "guiLanguageNameZhTw",
+            Lang::En => "guiLanguageNameEn",
+            Lang::Fr => "guiLanguageNameFr",
+            Lang::De => "guiLanguageNameDe",
+            Lang::Ru => "guiLanguageNameRu",
+        };
+        tr(self, key)
+    }
+
+    /// 语言页选项面板下的说明：用本语言列出的其它五种语言。
+    pub fn other_language_names(self) -> String {
+        LOCALES
+            .iter()
+            .copied()
+            .filter(|other| *other != self)
+            .map(|other| self.language_name_of(other))
+            .collect::<Vec<_>>()
+            .join(" · ")
     }
 
     /// 把任意 BCP 47 标签映射到这六档之一，认不出返回 `None`。
@@ -235,10 +259,16 @@ mod tests {
         }
     }
 
-    /// 窗口自己加的那 18 个键，每一档都得有，而且不能是「抄了隔壁语言」的同义词。
+    /// 窗口自己加的那批键，每一档都得有，而且不能是「抄了隔壁语言」的同义词。
     #[test]
     fn the_gui_only_keys_are_translated_everywhere() {
-        const GUI_KEYS: [&str; 21] = [
+        const GUI_KEYS: [&str; 27] = [
+            "guiLanguageNameZhCn",
+            "guiLanguageNameZhTw",
+            "guiLanguageNameEn",
+            "guiLanguageNameFr",
+            "guiLanguageNameDe",
+            "guiLanguageNameRu",
             "guiLocalRun",
             "guiFollowSystem",
             "guiAppearance",
@@ -301,6 +331,28 @@ mod tests {
                 "Русский"
             ]
         );
+    }
+
+    /// 语言页选项下的说明：用本语言列出其它五种，不含自己。
+    #[test]
+    fn other_language_names_list_the_five_in_this_language() {
+        assert_eq!(
+            Lang::ZhCn.other_language_names(),
+            "繁体中文 · 英语 · 法语 · 德语 · 俄语"
+        );
+        assert_eq!(
+            Lang::ZhTw.other_language_names(),
+            "簡體中文 · 英語 · 法語 · 德語 · 俄語"
+        );
+        assert_eq!(
+            Lang::En.other_language_names(),
+            "Simplified Chinese · Traditional Chinese · French · German · Russian"
+        );
+        for lang in LOCALES {
+            let list = lang.other_language_names();
+            assert!(!list.contains(lang.native()), "{} 的说明里混进了自己", lang.code());
+            assert_eq!(list.split(" · ").count(), 5, "{} 应当恰好列五项", lang.code());
+        }
     }
 
     /// BCP 47 的映射规则：`zh` 的四种写法、`fr-CA` 这种基础语言够用的、以及没包的。

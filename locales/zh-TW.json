@@ -1210,5 +1210,11 @@
   "guiTaskForkDone": "已建立分支會話，複製了 {} 輪",
   "guiTaskRevertUnavailable": "這個視窗讀不到檢查點紀錄，無法在這裡復原改動。",
   "guiDenyColId": "ID",
-  "guiDenyColReason": "理由"
+  "guiDenyColReason": "理由",
+  "guiLanguageNameZhCn": "簡體中文",
+  "guiLanguageNameZhTw": "繁體中文",
+  "guiLanguageNameEn": "英語",
+  "guiLanguageNameFr": "法語",
+  "guiLanguageNameDe": "德語",
+  "guiLanguageNameRu": "俄語"
 }

@@ -1210,5 +1210,11 @@
   "guiTaskForkDone": "Создана ветвь сеанса, скопировано ходов: {}",
   "guiTaskRevertUnavailable": "Это окно не читает записи контрольных точек, отменить изменения здесь нельзя.",
   "guiDenyColId": "ID",
-  "guiDenyColReason": "Причина"
+  "guiDenyColReason": "Причина",
+  "guiLanguageNameZhCn": "упрощённый китайский",
+  "guiLanguageNameZhTw": "традиционный китайский",
+  "guiLanguageNameEn": "английский",
+  "guiLanguageNameFr": "французский",
+  "guiLanguageNameDe": "немецкий",
+  "guiLanguageNameRu": "русский"
 }

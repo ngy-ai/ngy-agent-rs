@@ -22,6 +22,7 @@ impl Shell {
                 &theme,
                 SharedString::from(format!("appearance-theme-{}", option.saved())),
                 option.label(lang).to_string(),
+                None,
                 option == choice,
                 move |_, window, cx| {
                     let _ = target.update(cx, |this, cx| {
@@ -44,6 +45,7 @@ impl Shell {
                 &theme,
                 SharedString::from(format!("appearance-lang-{}", option.code())),
                 option.native().to_string(),
+                Some(option.other_language_names()),
                 option == lang,
                 move |_, _, cx| {
                     let _ = target.update(cx, |this, cx| {
@@ -87,9 +89,29 @@ fn option_panel(
     theme: &Theme,
     id: SharedString,
     label: String,
+    detail: Option<String>,
     selected: bool,
     pick: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
+    let mut body = v_flex()
+        .flex_1()
+        .min_w(px(0.))
+        .gap_1()
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.))
+                .when(selected, |this| this.font_weight(FontWeight::SEMIBOLD))
+                .child(label),
+        );
+    if let Some(detail) = detail {
+        body = body.child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(detail),
+        );
+    }
     let mut panel = h_flex()
         .id(id)
         .w(px(APPEARANCE_OPTION_WIDTH))
@@ -102,13 +124,7 @@ fn option_panel(
         .border_1()
         .border_color(if selected { theme.primary } else { theme.border })
         .text_sm()
-        .child(
-            div()
-                .flex_1()
-                .min_w(px(0.))
-                .when(selected, |this| this.font_weight(FontWeight::SEMIBOLD))
-                .child(label),
-        )
+        .child(body)
         .click(theme, pick);
     if selected {
         panel = panel.bg(theme.accent).child(

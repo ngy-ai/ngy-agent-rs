@@ -5913,3 +5913,23 @@ Consequences:
 - 侧栏「系统」组末尾多出一个「外观与语言」页签，右栏一次列全三档外观与六种语言；切换立即生效并持久化，图标收起态不再需要容纳下拉。
 - `tests/shell.rs` 页面清单更新为 15 页，`i18n.rs` 的 GUI 键清单加入两枚新键；根包 `cargo test` 125 通过、`cargo build` 成功，`NGY_PAGE=appearance` 实拍确认两节六张语言面板与选中勾。
 
+## ADR-130 — 语言选项面板下附「用该语言写的其它五种语言」说明
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 用户截图在外观与语言页的语言选项面板标题下画了红框，要求在每个语言项下补一行其它语言说明，例如「简体中文」下写出其它五种语言的简体中文列表。
+- 语言包原本只有 `languageName`（每门语言对自己的称呼），没有各语言对其他语言名称的译法。
+
+Decision:
+
+1. 六份 `locales/*.json` 末尾各补 6 个 `guiLanguageNameZhCn/ZhTw/En/Fr/De/Ru` 键，写本语言对六种语言的称呼；`i18n.rs` 的 GUI 键测试清单同步扩到 27 个。
+2. `Lang::language_name_of(target)` 查本语言对目标语言的称呼，`Lang::other_language_names()` 按时区顺序拼出除自己以外的五种（` · ` 分隔）；新增测试断言简体 / 繁体 / 英文三处列表内容、恰好五项且不含自身。
+3. `pages/appearance.rs::option_panel` 增加可选的 `detail` 行：标题下用 `text_xs` + `muted_foreground` 显示说明；外观选项传 `None`，语言选项传 `option.other_language_names()`。
+
+Consequences:
+
+- 语言六张面板各多一行说明：简体中文显示「繁体中文 · 英语 · 法语 · 德语 · 俄语」，繁體中文、English、Français、Deutsch、Русский 各自用本语言列其它五种；窄面板内自动换行，面板随内容增高。
+- 根包 `cargo test` 126 通过、`cargo build` 成功，`NGY_PAGE=appearance` + `NGY_LANG=zh-CN` 临时副本库实拍确认六张语言面板均显示说明行。
+

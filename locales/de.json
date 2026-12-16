@@ -1210,5 +1210,11 @@
   "guiTaskForkDone": "Neue Sitzung mit {} kopierten Durchläufen erstellt",
   "guiTaskRevertUnavailable": "Dieses Fenster kann die Checkpoint-Daten nicht lesen; Änderungen lassen sich hier nicht zurücknehmen.",
   "guiDenyColId": "ID",
-  "guiDenyColReason": "Grund"
+  "guiDenyColReason": "Grund",
+  "guiLanguageNameZhCn": "Vereinfachtes Chinesisch",
+  "guiLanguageNameZhTw": "Traditionelles Chinesisch",
+  "guiLanguageNameEn": "Englisch",
+  "guiLanguageNameFr": "Französisch",
+  "guiLanguageNameDe": "Deutsch",
+  "guiLanguageNameRu": "Russisch"
 }

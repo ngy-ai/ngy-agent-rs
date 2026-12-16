@@ -1210,5 +1210,11 @@
   "guiTaskForkDone": "已创建分支会话，复制了 {} 轮",
   "guiTaskRevertUnavailable": "这个窗口读不到检查点记录，无法在这里撤销改动。",
   "guiDenyColId": "ID",
-  "guiDenyColReason": "理由"
+  "guiDenyColReason": "理由",
+  "guiLanguageNameZhCn": "简体中文",
+  "guiLanguageNameZhTw": "繁体中文",
+  "guiLanguageNameEn": "英语",
+  "guiLanguageNameFr": "法语",
+  "guiLanguageNameDe": "德语",
+  "guiLanguageNameRu": "俄语"
 }
