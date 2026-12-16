@@ -176,7 +176,9 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **外观与语言改成「系统」菜单下 Tab，右栏面板列出全部选项 2026-12-16（ADR-129）**：`types.rs` 在 `navGroupSystem` 追加 `Page::Appearance`（`guiAppearanceAndLanguage` / `guiSummaryAppearance`），新页 `pages/appearance.rs` 用 280px 选项面板铺开三档外观与六种语言、点选即 `apply_appearance` / 落盘 `ui.json`，选中面板带主色边框与 `Check`；`chrome.rs` 删除侧栏脚部下拉并分派页面，六份语言包补两键；根包 `cargo test` 125 通过、`cargo build` 成功，`NGY_PAGE=appearance` 实拍确认。
 
-**语言选项面板下附本语言的其它五种语言名单 2026-12-16（ADR-130）**：六份 `locales/*.json` 各补 6 个 `guiLanguageName*` 键，`Lang::other_language_names()` 按本语言拼出除自身外的五种，`pages/appearance.rs::option_panel` 标题下用 `text_xs` 灰字显示；根包 `cargo test` 126 通过、`NGY_PAGE=appearance` 实拍确认简体面板显示「繁体中文 · 英语 · 法语 · 德语 · 俄语」及其余五张面板说明行。
+**语言选项面板下附六种语言各写一遍的其它五种语言名单 2026-12-16（ADR-130）**：六份 `locales/*.json` 各补 6 个 `guiLanguageName*` 键，`Lang::other_language_notes()` 为每种语言生成六行「`本语言名: 其它五种列表`」，`pages/appearance.rs::option_panel` 标题下用 `text_xs` 灰字逐行显示；根包 `cargo test` 129 通过、`NGY_PAGE=appearance` 实拍确认六张面板各六行说明。
+
+**编辑器页签条固定单行 2026-12-16（ADR-131）**：`pages/code/editor.rs::code_editor_pane` 去掉 `flex_wrap()`，页签收进 `flex_1 min_w(0) overflow_hidden` 容器、保存按钮固定右侧；`code_editor_tab` 可收缩并对文件名省略；根包 `cargo check` 与 `cargo test --bin ngy-rust-agent` 129 通过。
 
 ## 依赖替换对照
 

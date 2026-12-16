@@ -45,7 +45,7 @@ impl Shell {
                 &theme,
                 SharedString::from(format!("appearance-lang-{}", option.code())),
                 option.native().to_string(),
-                Some(option.other_language_names()),
+                Some(option.other_language_notes()),
                 option == lang,
                 move |_, _, cx| {
                     let _ = target.update(cx, |this, cx| {
@@ -89,7 +89,7 @@ fn option_panel(
     theme: &Theme,
     id: SharedString,
     label: String,
-    detail: Option<String>,
+    detail: Option<Vec<String>>,
     selected: bool,
     pick: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
@@ -104,13 +104,15 @@ fn option_panel(
                 .when(selected, |this| this.font_weight(FontWeight::SEMIBOLD))
                 .child(label),
         );
-    if let Some(detail) = detail {
-        body = body.child(
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(detail),
-        );
+    if let Some(lines) = detail {
+        for line in lines {
+            body = body.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(line),
+            );
+        }
     }
     let mut panel = h_flex()
         .id(id)

@@ -76,7 +76,7 @@
 | media playback handoff | 音视频页签的播放方式：窗口内卡片显示文件事实与「播放」按钮，点击调用 `code_rs::open_in_default_app` 交给系统默认播放器（gpui 无内嵌解码管线） | `code_rs::open_in_default_app` + `open_command` + `Shell::play_code_media`（ADR-124） |
 | terminal cursor cell | 终端块状光标：当前字符或行尾占位空格上的反色高亮，仅在会话存活且屏幕 `?25h` 可见时出现 | `TerminalScreen::cursor_render_position` + `terminal_display`（ADR-126） |
 | terminal style run | 终端每行按 SGR 属性（前景 `AnsiColor`、粗体 / 暗色 / 斜体 / 下划线 / 反显）分段的文本；用来把 PSReadLine 预测提示与已输入文本区分开 | `StyledLine` / `StyledSpan` / `CellStyle` + `TerminalScreen::render_styled_lines`（ADR-126） |
-| appearance & language tab | 侧栏「系统」分组末尾的一页（`Page::Appearance`）：右栏用三张 / 六张选项面板铺开全部外观档位与语言，选中项主色边框、`accent` 底色与 `Check` 图标，点选立即应用并写 `ui.json`；语言面板标题下附本语言写的其它五种语言名单 | `pages/appearance.rs::Shell::appearance_page` + `APPEARANCE_OPTION_WIDTH` + `Lang::other_language_names`（ADR-129 / ADR-130，取代 ADR-127 的脚部下拉） |
+| appearance & language tab | 侧栏「系统」分组末尾的一页（`Page::Appearance`）：右栏用三张 / 六张选项面板铺开全部外观档位与语言，选中项主色边框、`accent` 底色与 `Check` 图标，点选立即应用并写 `ui.json`；语言面板标题下附六行说明（六种语言各写一遍其它五种语言名单） | `pages/appearance.rs::Shell::appearance_page` + `APPEARANCE_OPTION_WIDTH` + `Lang::other_language_notes`（ADR-129 / ADR-130，取代 ADR-127 的脚部下拉） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

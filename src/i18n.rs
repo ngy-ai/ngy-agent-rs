@@ -79,15 +79,31 @@ impl Lang {
         tr(self, key)
     }
 
-    /// 语言页选项面板下的说明：用本语言列出的其它五种语言。
-    pub fn other_language_names(self) -> String {
+    /// 以 `render` 语言列出除 `self` 之外的其它五种语言。
+    pub fn other_language_names_in(self, render: Lang) -> String {
         LOCALES
             .iter()
             .copied()
             .filter(|other| *other != self)
-            .map(|other| self.language_name_of(other))
+            .map(|other| render.language_name_of(other))
             .collect::<Vec<_>>()
             .join(" · ")
+    }
+
+    /// 语言页选项面板下的说明：同一个「其它五种语言」名单分别用六种语言写一遍，
+    /// 这样只懂其中任何一种语言的读者都能读懂这张面板。
+    pub fn other_language_notes(self) -> Vec<String> {
+        LOCALES
+            .iter()
+            .copied()
+            .map(|render| {
+                format!(
+                    "{}: {}",
+                    render.native(),
+                    self.other_language_names_in(render)
+                )
+            })
+            .collect()
     }
 
     /// 把任意 BCP 47 标签映射到这六档之一，认不出返回 `None`。
@@ -333,25 +349,40 @@ mod tests {
         );
     }
 
-    /// 语言页选项下的说明：用本语言列出其它五种，不含自己。
+    /// 语言页选项下的说明：同一份「其它五种语言」名单用六种语言各写一行。
     #[test]
-    fn other_language_names_list_the_five_in_this_language() {
+    fn other_language_notes_render_the_list_in_all_six_languages() {
+        let notes = Lang::ZhCn.other_language_notes();
         assert_eq!(
-            Lang::ZhCn.other_language_names(),
-            "繁体中文 · 英语 · 法语 · 德语 · 俄语"
-        );
-        assert_eq!(
-            Lang::ZhTw.other_language_names(),
-            "簡體中文 · 英語 · 法語 · 德語 · 俄語"
-        );
-        assert_eq!(
-            Lang::En.other_language_names(),
-            "Simplified Chinese · Traditional Chinese · French · German · Russian"
+            notes,
+            [
+                "简体中文: 繁体中文 · 英语 · 法语 · 德语 · 俄语",
+                "繁體中文: 繁體中文 · 英語 · 法語 · 德語 · 俄語",
+                "English: Traditional Chinese · English · French · German · Russian",
+                "Français: chinois traditionnel · anglais · français · allemand · russe",
+                "Deutsch: Traditionelles Chinesisch · Englisch · Französisch · Deutsch · Russisch",
+                "Русский: традиционный китайский · английский · французский · немецкий · русский",
+            ]
         );
         for lang in LOCALES {
-            let list = lang.other_language_names();
-            assert!(!list.contains(lang.native()), "{} 的说明里混进了自己", lang.code());
-            assert_eq!(list.split(" · ").count(), 5, "{} 应当恰好列五项", lang.code());
+            let notes = lang.other_language_notes();
+            assert_eq!(notes.len(), 6, "{} 应当有六行", lang.code());
+            for render in LOCALES {
+                let list = lang.other_language_names_in(render);
+                assert_eq!(
+                    list.split(" · ").count(),
+                    5,
+                    "{}/{} 应当恰好列五项",
+                    lang.code(),
+                    render.code()
+                );
+                assert!(
+                    !list.contains(render.language_name_of(lang)),
+                    "{}/{} 的说明里混进了面板自己",
+                    lang.code(),
+                    render.code()
+                );
+            }
         }
     }
 
