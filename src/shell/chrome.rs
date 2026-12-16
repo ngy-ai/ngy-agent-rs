@@ -98,6 +98,11 @@ impl Shell {
             );
         }
 
+        let controls = if icon_collapsed {
+            None
+        } else {
+            Some(self.appearance_controls(cx))
+        };
         let theme = cx.theme();
         let brand = div()
             .size(px(28.))
@@ -176,11 +181,15 @@ impl Shell {
                 .child(dot)
                 .into_any_element()
         } else {
-            v_flex()
+            let mut footer_column = v_flex()
                 .w_full()
                 .gap_1()
                 .px_3()
-                .pb_3()
+                .pb_3();
+            if let Some(controls) = controls {
+                footer_column = footer_column.child(controls);
+            }
+            footer_column
                 .child(
                     h_flex()
                         .items_center()
@@ -232,9 +241,10 @@ impl Shell {
         sidebar.footer(footer)
     }
 
-    /// 顶栏右侧的两枚下拉：外观与语言。源 `AppTopbar.jsx` 把它们放在页头右端，
-    /// 不再占用侧栏脚部（脚部改回系统状态与系统时间）。
-    fn chrome_controls(&self, cx: &mut Context<Self>) -> AnyElement {
+    /// 侧栏脚部（导航「系统」分组下方）的两枚下拉：外观与语言。
+    /// ADR-113 曾把它们放到顶栏右端；按用户要求移回侧栏导航之下的「系统」区域，
+    /// 脚部的系统状态与系统时间继续留在最底。
+    fn appearance_controls(&self, cx: &mut Context<Self>) -> AnyElement {
         let weak: WeakEntity<Self> = cx.weak_entity();
         let choice = self.theme_choice;
         let lang = self.lang;
@@ -262,7 +272,7 @@ impl Shell {
                     }
                 })
                 .collect(),
-            Anchor::BottomRight,
+            Anchor::BottomLeft,
         );
         let language = dropdown_button(
             "lang-select",
@@ -290,12 +300,11 @@ impl Shell {
                     }
                 })
                 .collect(),
-            Anchor::BottomRight,
+            Anchor::BottomLeft,
         );
-        h_flex()
-            .flex_shrink_0()
-            .items_center()
-            .gap_2()
+        v_flex()
+            .items_start()
+            .gap_1()
             .child(appearance)
             .child(language)
             .into_any_element()
@@ -350,7 +359,6 @@ impl Shell {
         if let Some(actions) = self.header_actions(cx) {
             row = row.child(div().flex_shrink_0().child(actions));
         }
-        row = row.child(self.chrome_controls(cx));
         row.into_any_element()
     }
 
@@ -422,7 +430,7 @@ impl Shell {
             PAGE_PADDING
         };
         // 管理页仍按 977 的表格宽度保底；工作台（默认无侧栏、可能带右侧停靠面板）由
-        // 三列任务台自己分宽度，不设 977 下限，否则停靠 320 的面板时会把最右列挤出窗。
+        // 合并后的任务面板自己分宽度，不设 977 下限，否则停靠 320 的面板时会把任务面板挤出窗。
         let min_width = if management {
             CONTENT_MIN_WIDTH
         } else {

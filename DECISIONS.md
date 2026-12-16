@@ -5715,3 +5715,159 @@ Consequences:
 - 在任务台隐藏工作台区域后，切到管理页 / 右侧面板 / 其他入口再打开任务台，工作台区域保持隐藏；点击状态栏左侧工作台按钮才切换显示。
 - 取代 ADR-117 中「回到任务台首页即展开会话列」的那一步，ADR-117 的按钮、图标与落点其余部分不变。
 - 验证：`cargo test workbench` 5 项通过（含两态保持用例），`cargo clippy --all-targets` 对改动文件无新增警告。
+
+## ADR-121 — 任务列表、任务详情与任务日志合并成单面板
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 用户要求把任务台的三个部分合并成一个面板：（1）原右侧的任务详情 / 任务日志移到对应任务项下边，标题栏右侧加「全屏」与「在新窗口中打开」图标按钮；（2）任务列表标题右侧加折叠全部按钮；（3）任务项加展开 / 折叠箭头，展开一项时折叠其它所有项。
+- 现状是右侧第三列（`event_column`）独立滚动、任务列表与详情左右分看（ADR-109）；`TaskPaneState` 只有页签 / 折叠状态，没有「哪一项展开了」的槽位；任务详情没有整窗全屏层，也没有独立窗口（只有事件详情的 `event_window.rs`）。
+
+Decision:
+
+1. `pages/tasks/mod.rs` 去掉第三列，任务台变成两列：会话列（240）+ 合并面板（弹性吃剩余宽度）；合并面板内是任务列表滚动区与底部 composer。布局预算用 `TASK_CONSOLE_PANE_WIDTH_MIN`（= 原列表列 320 + 原日志列下限 240 = 560），下方停靠面板的左侧下限仍为 832，与原值一致。
+2. `TaskPaneState` 增 `expanded_task: Option<String>` 与 `panel_fullscreen: bool`，加 `expand_task` / `is_task_expanded` / `collapse_detail`；`reset_for_task` 一并清零。单槽位天然满足「展开一项折叠其它所有项」；`Shell::select_task` 选中即展开（点行与从别处打开任务都看得到详情）。`toggle_task_expanded` 在箭头点击时：已展开就折叠，否则先 `select_task` 加载该任务再展开。
+3. `pages/tasks/task_list.rs`：任务项左侧加展开 / 折叠箭头按钮（`task-expand-{id}`，图标 `ChevronRight` / `ChevronDown`，点击 `stop_propagation`）；列表标题右侧在刷新 / 批量删除前加折叠全部按钮（`task-collapse-all`，图标 `ChevronsDownUp` 加入 `ExtraIcons`），点击 `collapse_all_task_details` 清空展开项并收起全屏层。
+4. `pages/tasks/events.rs` 的 `event_column` 改为 `task_detail_panel`（展开在任务项正下方，随列表滚动，不再自己滚动）：标题栏左侧两页签，右侧「全屏」（`Maximize`）与「在新窗口中打开」（`ExternalLink`）；全屏走 `task_panel_fullscreen_modal`，由 `shell/render.rs` 挂在窗口根，标题栏保留页签 / 新窗口按钮并换成关闭（`Close`）。页签 id 按内联 / 全屏带前缀避免同屏重复。
+5. 新增 `src/task_window.rs`（`TaskWindow` / `TaskWindowPayload`）：`open_task_window` 抄当前任务、智能体名、用量、结果、日志元数据与当前页签，经 `gpui_kit::open_window` 开 760×640 独立窗口；窗口内可切「任务详情 / 任务日志」页签，与 `event_window.rs` 同为快照式窗口。
+6. `detail.rs` 抽出 `detail_section` / `detail_row` 供独立窗口复用；`tests/task_detail.rs` 断言展开单槽位与折叠清全屏；`tests/source.rs` 纳入 `task_window.rs`；布局 / 停靠最小宽度断言改用新常量。
+
+Consequences:
+
+- 任务台只留会话列与合并面板两列，不再有右侧独立日志列；任务详情 / 任务日志只在展开项下边（或全屏 / 独立窗口）出现，原右侧列的空态提示随选中即展开而不再出现。
+- 折叠按钮不改变已选任务，只折起面板；全屏层与独立窗口都是当前内容的快照，不随主窗刷新。
+- 验证：`cargo build` 零警告，根包 `cargo test` 118 通过；临时副本库（原库未写）实拍：任务项展开在标题下边、列表标题折叠按钮、全屏遮罩层、「在新窗口中打开」独立窗口及详情页签。
+
+## ADR-122 — 任务项压成单行，有限空间里多列几项
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 用户要求任务列表的任务项「尽可能占一行」：原任务项是两行（标题一行 + 元信息一行），在有限的任务面板高度里一行只放得下少数几项。
+- 元信息行含状态徽标、创建时间、模型（或提供商）、智能体徽标、事件数量与「⋯」菜单；这些字段都是定宽短文本，合并到标题同一行不会丢信息。
+
+Decision:
+
+1. `pages/tasks/task_list.rs` 的 `task_row` 改成单个 `h_flex().items_center().gap_1p5()`：依次是展开箭头、复选框、标题、元信息组（状态徽标 / 创建时间 / 模型 / 智能体徽标 / 事件数量 / 「⋯」菜单）。
+2. 标题是唯一的弹性成员（`flex_1().min_w(px(0.))` + `whitespace_nowrap` + `text_ellipsis`），窄窗只省略标题；元信息组 `flex_shrink_0` 右对齐，保持各行的徽标 / 时间 / 模型列纵向对齐。复选框去掉两行时的 `mt(px(2.))`，统一按 `items_center` 居中。
+3. 高度再收紧：`task_row` 的展开箭头与 `task_row_menu` 的「⋯」按钮加 `.small()`（图标按钮默认 Medium 32px，Small 24px，行高由它们撑着）；元信息组内间距 `gap_2 → gap_1p5`；`ui::row()` 的卡片内边距由 `p_2` 改为 `px_2().py_1()`（该函数只被任务行使用）。
+4. 元信息字段、文案与点击行为全部不变。
+
+Consequences:
+
+- 每个任务项从约 50 逻辑像素高（两行时约 62）降到约 34，同一面板高度能多显示近一半的项；标题很长时省略，不再折行。
+- 极窄宽度下（标题与元信息总宽超出面板）标题先被压到只剩省略号，元信息保持完整可读。
+- 验证：`cargo build` 零警告，根包 `cargo test` 123 通过；临时副本库实拍核对「hi」「有 AGENTS.md 文件吗?」两行任务项单行紧凑排布、徽标 / 时间 / 模型列对齐，展开与任务详情正常。
+
+## ADR-123 — 状态栏右侧加智能体图标按钮，开关任务台的任务面板
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 用户要求在状态栏右侧图标按钮之后加一枚智能体（星芒）图标按钮，点击显示 / 隐藏任务台上红框框住的整列面板（任务列表 + 任务窗口 / composer）。
+- ADR-116/120 后，任务台左侧会话列已由状态栏左侧工作台按钮独立开关；右侧合并面板（ADR-121）此前始终显示，任务台没有收起它的入口。`IconName::Sparkles` 已在 `assets.rs` 的 `ExtraIcons` 里（composer 技能按钮同图标），无需新图标资源。
+
+Decision:
+
+1. `WorkbenchState` 增 `console_pane_visible: bool`（默认 `true`）与纯方法 `toggle_console_pane()`；`enter_task_home` / `enter_task_workbench` 不重置它（与 ADR-120 的会话列同口径：切走再回任务台保留显隐）。
+2. `shell/workbench.rs` 状态栏右侧工具按钮与配置按钮之后追加 `status-agents` 按钮：`IconName::Sparkles`，tooltip 复用已有键 `menuAgents`（中文「智能体」，六份语言包都有，未新增文案键），激活态 `!management && console_pane_visible` 用 `theme.primary`。`Shell::toggle_workbench_console_pane`：在管理页点击先 `enter_task_workbench` 回任务台工作台（保留显隐），在工作台里翻转 `console_pane_visible`。
+3. `pages/tasks/mod.rs` 的 `tasks_page` 按 `console_pane_visible` 条件挂上合并面板（`console_pane`）；会话列仍由 `session_pane_visible` 单独控制，两个开关互不影响（两列都收时任务台正文为空）。
+4. `tests/workbench.rs`：默认态断言补 `console_pane_visible`，新增用例覆盖翻转与从管理页 / 任务台两种状态回任务台时保留显隐。
+
+Consequences:
+
+- 状态栏最右侧多一枚星芒按钮；隐藏后任务台只留会话列，会话列自己的开关不受影响。
+- 面板隐藏不卸载状态（composer 草稿、展开项等只藏在状态里，重新显示仍可用）；未写盘，只活在本次窗口。
+- 验证：`cargo build` 零警告、根包 `cargo test` 119 通过（新增用例在内）、`cargo clippy --all-targets` 对改动文件无新增警告；临时副本库（NGY_DB 指向 `monitor_tasks.db` 副本，原库未写）实拍：状态栏最右出现星芒按钮，点一次任务列表 / 任务窗口整列消失只剩会话列，再点一次恢复。
+
+## ADR-124 — 停靠面板左侧加文件列，按文件类型显示 / 编辑 / 播放
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 用户要求：状态栏右侧图标按钮（资源管理 / 搜索 / 版本控制）在内容区右侧打开面板后，从面板打开文件时要在对应面板左侧再开一列用于显示 / 编辑该文件——图片显示、文本编辑、音视频播放、二进制显示文件信息。
+- 现状：停靠态下 `open_code_file` 已把文件加入 `code.tabs`，但工作台正文只画任务台，停靠面板只画树，编辑区不渲染，点文件后界面没有变化；媒体文件还会被 `read_file` 的 NUL 检测拒绝。
+- gpui 有图片元素（`img`）可内嵌显示图片，但没有音视频解码 / 播放管线；源 React 页面用的是浏览器 `<image>` / `<audio>` / `<video>`。
+
+Decision:
+
+1. 停靠行渲染顺序改为「正文 | 文件列 | 停靠面板」：`render.rs` 通过 `workbench_file_column_visible` 判断是否插列（非管理页、停靠面板有内容、无 `dock_note`、有选中页签），列宽由 `clamp_file_column_width` 按 400 默认值夹取：窗口缩小或停靠面板拉宽时先窄文件列，左侧始终保住 `240 + 200 + 32` 的下限，文件列最窄 240。
+2. `CodeTab` 的 `editor` 改为 `content: CodeTabContent`，三态：`Text { editor }`、`Media(CodeMediaKind)`（图片 / 音频 / 视频）、`Blocked(CodeBlockedReason)`（二进制 / 过大）。`open_code_file` 先按 `utils/media.js` 的原扩展名表判媒体（不读文本；`.svg` 仍是文本，`.ts` 不是视频），否则 `read_file`；`413` / `415` 不再只写错误而是留下一个 `Blocked` 页签（与源 `useCodeFiles` 一致），其它错误仍写 `file_error`。媒体与被阻断页签 `saved` 记空串，只有文本页签参与未保存判断与保存。
+3. 文件列复用 `code_editor_pane`：页签栏改为可换行（`flex_wrap`）保证窄列里当前页签不被裁掉；非文本页签隐藏保存按钮。文件列容器自己挂 Ctrl+S / Ctrl+W，停靠态不依赖整页编程模式的根监听。
+4. 新文件 `pages/code/preview.rs`：图片用 `img(...).object_fit(ObjectFit::Contain)` 渲染并带路径 / MIME / 字节数脚注；音频 / 视频显示文件事实卡（路径、大小、类型、MIME）和「在文件资源管理器中打开」「播放」按钮，播放调用新 `code_rs::open_in_default_app`（Windows `cmd /C start "" "<path>"`，macOS `open`，其它 `xdg-open`）；被阻断页签显示原因、提示、三行事实与「在文件资源管理器中打开」。`model.rs` 新增媒体扩展名判定、MIME 映射与 `formatBytes` 的 Rust 版，`code-rs` 新增 `stat_file` 与默认程序打开命令。
+5. 与源实现的差异（记录在案）：源图片预览带缩放 / 旋转 / 翻转 / 删除工具栏、音视频在页面内用 `<audio>/<video>` 播放并带进度条；本窗口只做图片按比例显示与文件事实，音视频播放在列内卡片点「播放」后交给系统默认播放器。二进制信息卡的 MIME 用本地扩展名映射（常见类型覆盖，未知回退 `application/octet-stream`），不请求源服务。
+
+Consequences:
+
+- 停靠态点开文件即有独立的文件列，任务台仍保留在它左边；关闭停靠面板时列随面板隐藏，重开面板保留页签与列；管理页 / 空工作区提示不显示文件列。
+- 图片、文本、音视频与二进制在停靠文件和整页编程模式中走同一套 `CodeTabContent` 渲染；多页签在 400 宽列里换行显示，当前页签始终可见。
+- 验证：`cargo build` 零警告；根包 `cargo test` 123 通过（新增媒体分类 / MIME / 字节格式 / 文件列可见性与宽度用例），`code-rs` 10 通过（新增 `stat_file`、`open_in_default_app` 校验与打开命令用例）；临时副本库实拍资源管理打开文本（输入并保存写回 `readme.txt`）、图片预览、`data.bin` 二进制信息卡、`sound.wav` 信息卡且点「播放」拉起系统关联播放器、`clip.mp4` 视频卡片、5 个页签换行与 1009×600 窄窗夹取。
+
+## ADR-125 — 工作台列移出页面正文，独占窗口左侧一列
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 用户截图圈出任务台左侧的「工作台」列（工作区 / 会话树），要求把它改成类似右侧终端的独占一列。
+- 此前 `pages/tasks/mod.rs::tasks_page` 把会话列与合并任务面板画在同一个 `h_flex` 里，外层是带页面标题与留白的 `body`；会话列只占正文内部高度，顶部被页面标题 / 摘要占掉，分隔线也不贯通窗口。
+
+Decision:
+
+1. `pages/tasks/mod.rs` 新增 `Shell::workbench_session_column`，承接原 `tasks_page` 里的会话列构建（宽度 `SESSION_PANE_WIDTH = 240`、`p_3`、`h_full()`、`flex_shrink_0()`、`min_h(px(0.))`、背景 `theme.background`、`border_r_1` 与 `overflow_y_scroll`），标题 / 排序 / 折叠 / 会话行与右键菜单原样保留；`tasks_page` 只画中间合并任务面板（`console_pane_visible` 开关不变）。
+2. `shell/workbench.rs` 新增纯函数 `workbench_session_column_visible(management_view, page, session_pane_visible)`：只在非管理页、`Page::Tasks` 且状态栏左侧工作台按钮未收起时为真。
+3. `shell/render.rs` 把工作台列挂在 `content` 行最前面（与侧栏同一层，是正文之外的整高子列），右侧停靠行 / 正文吃剩余宽度；管理页仍画侧栏，不挂工作台列。
+4. `tests/workbench.rs` 新增 `session_column_shows_only_as_a_task_page_workbench_dock`，覆盖管理页 / 非任务台页 / 显隐四种组合。
+
+Consequences:
+
+- 任务台页面里「工作台」列从窗口顶部贯通到底部状态栏上方，与右侧终端面板同为整高独立列；页面标题与摘要只覆盖中间任务台区域。
+- 状态栏工作台按钮仍然只切换该列的显隐（ADR-120/123 的状态保持不变）；列宽仍固定 240，暂未加拖动分隔线。
+- 验证：根包 `cargo test` 125 通过（含新增可见性用例），`cargo clippy -p ngy-rust-agent --all-targets` 对改动文件无警告；当前有正在运行的 `target/debug/ngy-rust-agent.exe` 占用 exe，未重新链接二进制做实拍。
+
+## ADR-126 — 终端画块状光标、区分 SGR 样式，并让文本可选中复制
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 用户报告状态栏右侧终端三处问题：点击后没有光标；输入 `a` 自动出现 `avr-gcc`；文本无法选中。
+- 用真实 ConPTY 探针抓 PowerShell 7.5 / PSReadLine 2.4 输出：输入 `a` 后发的是 `ESC[93ma` + `ESC[97m ESC[2m ESC[3m vr-gcc` + `ESC[1;59H`，即 PowerShell 的 PATH 预测补全，在正常终端里是暗色斜体的「提示」。原 `TerminalScreen` 丢掉所有 SGR 参数、整行同一颜色渲染，也没有画光标，于是一个合法的预测提示看起来像「按 a 自动变成 avr-gcc」。
+- 原终端把每行画成纯文本 `div`，没有文本选择参与窗口的 `TextSelectionLayer`。
+
+Decision:
+
+1. `crates/terminal-rs/src/screen/style.rs` 新增 `CellStyle` / `AnsiColor::{Default, Indexed, Rgb}` / `StyledSpan` / `StyledLine`，解析 SGR 0、1、2、3、4、7、22、23、24、27、30–37、38;5 / 38;2、39、90–97（48 仅吞掉参数）；`screen.rs` 每格保存 `Cell`，新增 `render_styled_lines()` 与 `cursor_render_position()`（滚动历史计入行号，列按裁剪后的字符下标对齐）。`render_lines()` 保持纯文本不变。
+2. `src/pages/code/terminal.rs` 把整个可见终端合成一个带 `HighlightStyle` 的 `SelectableText`：前景色按主题语义色映射，dim 降低颜色 alpha，斜体 / 粗体 / 下划线 / 反显照常映射；光标画成当前字符或行尾占位空格的反色块，只在会话存活且 `?25h` 可见时出现。鼠标拖选跨行文本后按 `Ctrl+C` 走 Root 的 Copy action 复制；无选区时 `Ctrl+C` 继续作为 ^C 写给 shell。
+3. 测试：`terminal-rs/tests/behaviour_test.rs` 覆盖 PSReadLine 预测样式、SGR 重置与 256 / truecolor、滚动历史与裁剪行尾的光标定位；`src/tests/code.rs` 覆盖 `terminal_display` 的预测样式、光标单元格与会话结束后不显示光标。
+
+Consequences:
+
+- 输入 `a` 时的 `avr-gcc` 提示现在以暗色斜体显示、光标停在 `a` 之后，与正常终端一致；按 Enter 仍只执行 `a`。
+- 终端支持常规 ANSI 前景色与属性；背景色（40–47 / 48）暂不绘制。
+- 验证：`cargo test --workspace` 全绿（根包 125 通过、terminal-rs 13 通过），改动文件 clippy 无警告；运行中的 `target/debug/ngy-rust-agent.exe` 占用 exe，未重新链接做界面实拍。
+
+## ADR-127 — 外观与语言下拉从顶栏移回侧栏「系统」菜单下
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 用户截图标出顶栏右侧的「浅色 / 简体中文」两枚下拉与侧栏「黑名单」下方的空白区域，要求把主题 / 颜色选择移到系统菜单下。
+- ADR-113 曾把两枚下拉放到页头右端；ADR-063 原本就在侧栏脚部（导航之下、状态时间之上）。
+
+Decision:
+
+1. `shell/chrome.rs` 的 `chrome_controls` 改名 `appearance_controls`，从 `page_title` 右端移除，挂进 `sidebar()` 的非图标收起态脚部：导航分组（含「系统」组）之下、系统状态与系统时间之上；两枚下拉由横排改为竖排（`v_flex items_start gap_1`），展开方向改为 `Anchor::BottomLeft` 以贴近窗口底边而不掉出窗口。
+2. 图标收起态（`icon_collapsed`）仍只留健康圆点，不画导航文字也不画下拉；窄窗 offcanvas 拉开时随脚部显示。
+3. `shell/chrome.rs` 的页头注释与 `appearance_controls` 文档同步说明位置变更；不改 `ui.json` 存储与主题 / 语言切换语义。
+
+Consequences:
+
+- 顶栏右端只剩页面自己的 `header_actions`；外观与语言回到侧栏底部系统区，切换行为与持久化不变。
+- 验证：根包 `cargo test` 125 通过；`cargo build` 成功（先停掉占用 exe 的旧实例再重新启动）。

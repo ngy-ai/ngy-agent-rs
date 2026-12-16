@@ -67,6 +67,16 @@
 | workbench dock handle | 停靠面板左边缘的拖动手柄：`resize_handle` + `HandleEdge::Leading`，画分隔线与悬停 / 拖动指示条，拖动宽度经 `clamp_dock_width` 写回 `WorkbenchState::dock_width` | `DockDrag` + `clamp_dock_width` + `render.rs::on_drag_move`（ADR-119） |
 | task home button | 状态栏最左侧的任务台（主页）图标按钮（`House`）：以提示语 `menuTasks` 标识，点击打开任务台首页并保留工作台区域显隐状态 | `status-home` + `Shell::open_task_home` / `WorkbenchState::enter_task_home`（ADR-117/120） |
 | workbench session pane | 任务台左侧会话列（工作区 / 会话列表）的显示状态，只由状态栏左侧工作台按钮切换；打开任务台页面时保留该状态不强制展开 | `WorkbenchState.session_pane_visible` + `Shell::toggle_workbench_session_pane`（ADR-116/120） |
+| workbench session column | 任务台左侧「工作台」列：像右侧终端一样独占窗口左侧一整列（240px、整高、右侧边框、独立滚动），由非管理页任务台 + 工作台按钮显隐条件挂在正文之外 | `Shell::workbench_session_column` + `workbench_session_column_visible`（ADR-125） |
+| merged task panel | 任务台合并面板：会话列右侧的整块区域，上边是可滚动的任务列表，选中 / 展开的任务详情与任务日志直接插在该任务项下边，底部是 composer；同一时间只有一个任务项展开，列表标题右侧按钮可全部折叠 | `TaskPaneState.expanded_task` + `task_detail_panel` + `pages/tasks/mod.rs`（ADR-121） |
+| task detail window | 任务详情 / 任务日志标题栏「在新窗口中打开」开出的独立快照窗口（760×640），窗口内可切详情 / 日志页签；与全屏遮罩层同为当前内容的快照 | `src/task_window.rs::TaskWindow` + `Shell::open_task_window`（ADR-121） |
+| workbench agents button | 状态栏最右侧的智能体（星芒 `Sparkles`）图标按钮：点击显示 / 隐藏任务台的合并任务面板（任务列表 + 任务窗口），会话列开关不受影响；打开任务台页面保留显隐状态 | `status-agents` + `WorkbenchState.console_pane_visible` / `Shell::toggle_workbench_console_pane`（ADR-123） |
+| workbench file column | 停靠态打开文件时插在正文与右侧面板之间的文件列（默认 400、最窄 240）：复用编程模式编辑区，按页签类型显示文本编辑器、图片、音视频卡片或二进制信息卡 | `Shell::workbench_file_column` + `clamp_file_column_width` + `workbench_file_column_visible` + `pages/code/preview.rs`（ADR-124） |
+| code tab content | 一个文件页签的内容三态：`Text { editor }` 可编辑并参与未保存判断，`Media(CodeMediaKind)` 图片 / 音频 / 视频，`Blocked(CodeBlockedReason)` 二进制或过大而留下文件信息卡 | `CodeTabContent` + `CodeMediaKind` + `CodeBlockedReason`（ADR-124） |
+| media playback handoff | 音视频页签的播放方式：窗口内卡片显示文件事实与「播放」按钮，点击调用 `code_rs::open_in_default_app` 交给系统默认播放器（gpui 无内嵌解码管线） | `code_rs::open_in_default_app` + `open_command` + `Shell::play_code_media`（ADR-124） |
+| terminal cursor cell | 终端块状光标：当前字符或行尾占位空格上的反色高亮，仅在会话存活且屏幕 `?25h` 可见时出现 | `TerminalScreen::cursor_render_position` + `terminal_display`（ADR-126） |
+| terminal style run | 终端每行按 SGR 属性（前景 `AnsiColor`、粗体 / 暗色 / 斜体 / 下划线 / 反显）分段的文本；用来把 PSReadLine 预测提示与已输入文本区分开 | `StyledLine` / `StyledSpan` / `CellStyle` + `TerminalScreen::render_styled_lines`（ADR-126） |
+| appearance controls | 侧栏「系统」分组（导航）下方、系统状态与时间上方的两枚竖排下拉：外观三档与界面语言六档，收起写当前值、向上展开 | `Shell::appearance_controls` + `theme-select` / `lang-select`（ADR-127） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

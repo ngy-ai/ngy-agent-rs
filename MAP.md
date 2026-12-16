@@ -158,6 +158,20 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **打开任务台保留工作台区域显隐状态 2026-12-16（ADR-120）**：`enter_task_home`、`enter_task_workbench`、`open_task_home` 与侧栏点「任务台」都不再重置 `session_pane_visible`，隐藏后再次打开任务台不再强制展开；显隐仍只由状态栏左侧工作台按钮控制，`tests/workbench.rs` 两态保持用例通过。
 
+**任务列表、任务详情与任务日志合并成单面板 2026-12-16（ADR-121）**：去掉任务台第三列，变成会话列 + 合并面板（任务列表 + 内联任务详情 / 任务日志）；`TaskPaneState` 增单槽位 `expanded_task`（展开一项自动折叠其它项）与 `panel_fullscreen`，任务项左侧加展开 / 折叠箭头、列表标题右侧加折叠全部按钮（`ChevronsDownUp` 进 `ExtraIcons`）；详情 / 日志标题栏右侧加全屏（窗口根遮罩层）与在新窗口中打开（`src/task_window.rs` 独立快照窗口，可切详情 / 日志页签）；布局预算合并为 `TASK_CONSOLE_PANE_WIDTH_MIN`（320 + 240，停靠左下限仍 832）；`cargo test` 118 通过，临时副本库实拍展开行 / 折叠全部 / 全屏层 / 独立窗口。
+
+**任务项压成单行并收紧高度 2026-12-16（ADR-122）**：`pages/tasks/task_list.rs` 的 `task_row` 由标题 + 元信息两行改为单个 `h_flex` 单行（展开箭头、复选框、标题、状态 / 时间 / 模型 / 智能体 / 事件数 / 「⋯」元信息组）；标题 `flex_1 min_w(0)` 省略，元信息组 `flex_shrink_0` 右对齐；展开与菜单按钮改 `.small()`（24px）、间距 `gap_1p5`、`ui::row()` 内边距 `px_2 py_1`，行高约 34；根包 `cargo test` 123 通过，临时副本库实拍紧凑单行任务项与列对齐。
+
+**状态栏右侧加智能体图标按钮开关任务面板 2026-12-16（ADR-123）**：`WorkbenchState` 增 `console_pane_visible`（默认显示）与 `toggle_console_pane`，状态栏右侧工具 / 配置按钮后追加 `status-agents`（`Sparkles`，tooltip `menuAgents`，激活态 `theme.primary`），`tasks_page` 按它条件挂上合并面板（任务列表 + 任务窗口），会话列开关不受影响；根包 `cargo test` 119 通过，临时副本库实拍按钮显示与任务面板整列显隐切换。
+
+**停靠面板左侧加文件列并按类型显示 / 编辑 / 播放 2026-12-16（ADR-124）**：停靠行改成「正文 | 文件列 | 面板」，列宽 `clamp_file_column_width` 默认 400 / 最窄 240 且左侧留 472；`CodeTab` 拆成 `CodeTabContent::{Text, Media, Blocked}`，`open_code_file` 先按扩展名判图片 / 音频 / 视频（`svg` 仍文本、`ts` 非视频），`read_file` 的 413 / 415 留下文件信息页签；`preview.rs` 渲染图片（`img` + 脚注）、音视频卡片与二进制信息卡，「播放」交给系统默认播放器（`code_rs::open_in_default_app`），`code-rs` 增 `stat_file`；页签栏可换行；根包 `cargo test` 123 通过、`code-rs` 10 通过，临时副本库实拍文本编辑保存、图片、二进制、音频播放入口、视频卡片与窄窗。
+
+**工作台列移出页面正文独占窗口左侧一列 2026-12-16（ADR-125）**：`pages/tasks/mod.rs` 拆出 `Shell::workbench_session_column`（`h_full` + 右侧边框 + `bg`，会话树 / 排序 / 折叠 / 右键菜单不变），`tasks_page` 只留中间合并任务面板；`workbench_session_column_visible` 判定仅非管理页的 `Page::Tasks` 且 `session_pane_visible` 时挂列，`shell/render.rs` 把该列放在 `content` 行最前、与右侧终端同级整高；`tests/workbench.rs` 补可见性四组合，根包 `cargo test` 125 通过、改动文件 clippy 无警告。
+
+**终端加块状光标与 SGR 样式并把文本改成可选中 2026-12-16（ADR-126）**：`terminal-rs` 新增 `screen/style.rs`（`CellStyle` / `AnsiColor` / `StyledSpan` / `StyledLine` + SGR 解析），`TerminalScreen` 每格保存样式并新增 `render_styled_lines()` 与 `cursor_render_position()`；`pages/code/terminal.rs` 用单个带 `HighlightStyle` 的 `SelectableText` 渲染，预测补全显示为暗色斜体、光标为反色块、拖选后 `Ctrl+C` 复制；`terminal-rs` 13 通过、根包 125 通过、改动文件 clippy 无警告。
+
+**外观与语言下拉移回侧栏系统菜单下 2026-12-16（ADR-127）**：`shell/chrome.rs` 的 `appearance_controls`（原 `chrome_controls`）从 `page_title` 右端移除并挂进侧栏脚部、导航分组与系统状态 / 时间之间，竖排两枚下拉且 `Anchor::BottomLeft` 向上展开；根包 `cargo test` 125 通过、`cargo build` 通过。
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |
