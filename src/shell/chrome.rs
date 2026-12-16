@@ -255,7 +255,7 @@ impl Shell {
         }
         let agent_workbench = self.page == Page::Tasks && !self.workbench.management_view;
         if agent_workbench {
-            // 工作台的任务台页头只有一行产品名「智能体（AI Agent）」：没有小组名，
+            // 工作台的任务台页头只有一行产品名「智能体」：没有小组名，
             // 也没有副标题（用户指定）。
             row = row.child(
                 div()
@@ -371,39 +371,49 @@ impl Shell {
         } else {
             0.
         };
-        let mut page = v_flex()
-            .flex_grow(1.)
-            .flex_basis(px(0.))
-            .h_full()
-            .min_w(px(min_width))
-            .p(px(padding))
-            .gap_4()
-            .child(title);
         // 工作台任务台页的页头只有一行产品名，不再挂页面副标题（用户指定）。
         let agent_workbench = self.page == Page::Tasks && !management;
+        let mut heading = v_flex().gap_4().child(title);
         if !agent_workbench {
-            page = page.child(
+            heading = heading.child(
                 div()
                     .text_sm()
                     .text_color(theme.muted_foreground)
                     .child(self.page.summary(self.lang)),
             );
         }
+        // 任务台正文（任务列表 + 任务窗口）不套页面 padding：任务窗口贴内容区
+        // 左右与底边，红框里的左右下白边消失（用户要求 2026-12-16）；页头自己留白。
+        let tasks = self.page == Page::Tasks;
+        let mut page = v_flex()
+            .flex_grow(1.)
+            .flex_basis(px(0.))
+            .h_full()
+            .min_w(px(min_width))
+            .gap_4();
+        if tasks {
+            page = page.child(div().px(px(padding)).pt(px(padding)).child(heading));
+        } else {
+            page = page.p(px(padding)).child(heading);
+        }
         if let Some(error) = &self.error {
-            page = page.child(
-                div()
-                    .p_4()
-                    .rounded_lg()
-                    .border_1()
-                    .border_color(theme.danger)
-                    .text_sm()
-                    .child(error.clone()),
-            );
+            let banner = div()
+                .p_4()
+                .rounded_lg()
+                .border_1()
+                .border_color(theme.danger)
+                .text_sm()
+                .child(error.clone());
+            if tasks {
+                page = page.child(div().px(px(padding)).child(banner));
+            } else {
+                page = page.child(banner);
+            }
         }
 
         let content = match self.page {
             Page::Overview => self.overview(cx),
-            Page::Tasks => self.tasks_page(cx),
+            Page::Tasks => self.tasks_page(cx, padding),
             Page::Schedules => self.schedules_page(cx),
             Page::Tools => self.tools_page(cx),
             Page::Config => self.config_page(cx),

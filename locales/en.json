@@ -1228,5 +1228,10 @@
   "guiLanguageNameFr": "French",
   "guiLanguageNameDe": "German",
   "guiLanguageNameRu": "Russian",
-  "guiAgentWorkbenchTitle": "Agent (AI Agent)"
+  "guiAgentWorkbenchTitle": "AI Agent",
+  "guiGitDefaultView": "Version control default view",
+  "guiGitDefaultViewLabel": "Default view",
+  "guiGitDefaultViewCurrent": "Current default",
+  "guiGitDefaultViewHint": "View used when the version control panel opens; picking one saves to this window's ui.json immediately. Switching in the panel menu only affects the current panel and does not change this default.",
+  "guiPrefsSourceWindow": "Window preference"
 }

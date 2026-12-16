@@ -1228,5 +1228,10 @@
   "guiLanguageNameFr": "法語",
   "guiLanguageNameDe": "德語",
   "guiLanguageNameRu": "俄語",
-  "guiAgentWorkbenchTitle": "智慧體（AI Agent）"
+  "guiAgentWorkbenchTitle": "智慧體",
+  "guiGitDefaultView": "版本控制預設檢視",
+  "guiGitDefaultViewLabel": "預設檢視",
+  "guiGitDefaultViewCurrent": "目前預設",
+  "guiGitDefaultViewHint": "開啟版本控制面板時使用的檢視；選取即儲存到視窗的 ui.json。面板選單裡的切換只影響目前這次，不改這裡的預設值。",
+  "guiPrefsSourceWindow": "視窗偏好"
 }

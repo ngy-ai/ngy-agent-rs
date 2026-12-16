@@ -1228,5 +1228,10 @@
   "guiLanguageNameFr": "французский",
   "guiLanguageNameDe": "немецкий",
   "guiLanguageNameRu": "русский",
-  "guiAgentWorkbenchTitle": "Агент (AI-агент)"
+  "guiAgentWorkbenchTitle": "AI-агент",
+  "guiGitDefaultView": "Вид по умолчанию для контроля версий",
+  "guiGitDefaultViewLabel": "Вид по умолчанию",
+  "guiGitDefaultViewCurrent": "Текущее значение по умолчанию",
+  "guiGitDefaultViewHint": "Вид, открываемый в панели контроля версий; выбор сразу сохраняется в ui.json этого окна. Переключение в меню панели действует только на текущую панель и не меняет это значение по умолчанию.",
+  "guiPrefsSourceWindow": "Настройка окна"
 }

@@ -1228,5 +1228,10 @@
   "guiLanguageNameFr": "Französisch",
   "guiLanguageNameDe": "Deutsch",
   "guiLanguageNameRu": "Russisch",
-  "guiAgentWorkbenchTitle": "Agent (KI-Agent)"
+  "guiAgentWorkbenchTitle": "KI-Agent",
+  "guiGitDefaultView": "Standardansicht der Versionsverwaltung",
+  "guiGitDefaultViewLabel": "Standardansicht",
+  "guiGitDefaultViewCurrent": "Aktueller Standard",
+  "guiGitDefaultViewHint": "Ansicht, die beim Öffnen des Versionsverwaltungsbereichs verwendet wird; die Auswahl wird sofort in der ui.json dieses Fensters gespeichert. Ein Wechsel im Panelmenü gilt nur für das aktuelle Panel und ändert diesen Standard nicht.",
+  "guiPrefsSourceWindow": "Fenstereinstellung"
 }
