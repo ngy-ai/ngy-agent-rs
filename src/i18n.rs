@@ -4,7 +4,7 @@
 //! 的六份（951 个键 × 6 种语言），译文与源项目逐字相同——同一个键在窗口里和网页里说的
 //! 是同一句话，改动也只改一处。
 //!
-//! 只在每份末尾补了 27 个 `gui*` 键：窗口独有的几行字（页脚、页面副标题、侧栏按钮、
+//! 只在每份末尾补了 28 个 `gui*` 键：窗口独有的几行字（页脚、页面副标题、侧栏按钮、
 //! 各语言对其它语言名称的叫法）在原包里没有对应项。原包按字母序排，补的这批在末尾，
 //! 是为了让「哪些是这台窗口自己加的」一眼看得出来，而不是散在 951 行里。
 //!
@@ -264,7 +264,7 @@ mod tests {
     /// 窗口自己加的那批键，每一档都得有，而且不能是「抄了隔壁语言」的同义词。
     #[test]
     fn the_gui_only_keys_are_translated_everywhere() {
-        const GUI_KEYS: [&str; 27] = [
+        const GUI_KEYS: [&str; 28] = [
             "guiLanguageNameZhCn",
             "guiLanguageNameZhTw",
             "guiLanguageNameEn",
@@ -292,6 +292,7 @@ mod tests {
             "guiSummaryDenylist",
             "guiSummaryAppearance",
             "guiComposerEditUnavailable",
+            "guiAgentWorkbenchTitle",
         ];
         for key in GUI_KEYS {
             for lang in LOCALES {

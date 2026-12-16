@@ -253,31 +253,44 @@ impl Shell {
                     }),
             );
         }
-        // 源 `AppTopbar`：上面一行小组名（工作台 / 构建 / 模型服务 / 系统），
-        // 下面一行页面标题。`min_w_0` 是为长语言留的——标题再长也不该把右侧
-        // 按钮挤出窗口（ADR-064 的教训）。
-        let group = NAV_GROUPS
-            .iter()
-            .find(|(_, pages)| pages.contains(&self.page))
-            .map(|(group, _)| *group)
-            .unwrap_or("navGroupWorkspace");
-        row = row.child(
-            v_flex()
-                .flex_1()
-                .min_w_0()
-                .gap_0()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(tr(lang, group)),
-                )
-                .child(
-                    div()
-                        .text_2xl()
-                        .child(self.page.label(lang)),
-                ),
-        );
+        let agent_workbench = self.page == Page::Tasks && !self.workbench.management_view;
+        if agent_workbench {
+            // 工作台的任务台页头只有一行产品名「智能体（AI Agent）」：没有小组名，
+            // 也没有副标题（用户指定）。
+            row = row.child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_2xl()
+                    .child(tr(lang, "guiAgentWorkbenchTitle")),
+            );
+        } else {
+            // 源 `AppTopbar`：上面一行小组名（工作台 / 构建 / 模型服务 / 系统），
+            // 下面一行页面标题。`min_w_0` 是为长语言留的——标题再长也不该把右侧
+            // 按钮挤出窗口（ADR-064 的教训）。
+            let group = NAV_GROUPS
+                .iter()
+                .find(|(_, pages)| pages.contains(&self.page))
+                .map(|(group, _)| *group)
+                .unwrap_or("navGroupWorkspace");
+            row = row.child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .gap_0()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(tr(lang, group)),
+                    )
+                    .child(
+                        div()
+                            .text_2xl()
+                            .child(self.page.label(lang)),
+                    ),
+            );
+        }
         if let Some(actions) = self.header_actions(cx) {
             row = row.child(div().flex_shrink_0().child(actions));
         }
@@ -365,13 +378,17 @@ impl Shell {
             .min_w(px(min_width))
             .p(px(padding))
             .gap_4()
-            .child(title)
-            .child(
+            .child(title);
+        // 工作台任务台页的页头只有一行产品名，不再挂页面副标题（用户指定）。
+        let agent_workbench = self.page == Page::Tasks && !management;
+        if !agent_workbench {
+            page = page.child(
                 div()
                     .text_sm()
                     .text_color(theme.muted_foreground)
                     .child(self.page.summary(self.lang)),
             );
+        }
         if let Some(error) = &self.error {
             page = page.child(
                 div()

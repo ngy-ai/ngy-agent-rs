@@ -934,6 +934,17 @@
   "codeTabCloseOthers": "Fermer les autres",
   "codeTabCloseRight": "Fermer à droite",
   "codeTabCloseAll": "Tout fermer",
+  "codeTabCloseLeft": "Fermer à gauche",
+  "codeTabCopyPath": "Copier le chemin",
+  "codeTabCopyRelativePath": "Copier le chemin relatif",
+  "codeTabReopenWith": "Rouvrir l'éditeur avec",
+  "codeTabOpenWithText": "Éditeur de texte",
+  "codeTabOpenWithImage": "Visionneuse d'images",
+  "codeTabOpenWithMedia": "Lecteur multimédia",
+  "codeTabOpenWithSystem": "Application par défaut du système",
+  "codeTabPin": "Épingler",
+  "codeTabUnpin": "Désépingler",
+  "codeTabAddedToChat": "Ajouté au chat",
   "codeMenuRevealExplorer": "Révéler dans l'explorateur",
   "codeMenuRevealSystem": "Ouvrir dans l'explorateur de fichiers",
   "codeRevealFailed": "Impossible d'ouvrir l'explorateur de fichiers.",
@@ -1216,5 +1227,6 @@
   "guiLanguageNameEn": "anglais",
   "guiLanguageNameFr": "français",
   "guiLanguageNameDe": "allemand",
-  "guiLanguageNameRu": "russe"
+  "guiLanguageNameRu": "russe",
+  "guiAgentWorkbenchTitle": "Agent (IA)"
 }

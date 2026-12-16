@@ -934,6 +934,17 @@
   "codeTabCloseOthers": "關閉其他",
   "codeTabCloseRight": "關閉右側",
   "codeTabCloseAll": "全部關閉",
+  "codeTabCloseLeft": "關閉左側",
+  "codeTabCopyPath": "複製路徑",
+  "codeTabCopyRelativePath": "複製相對路徑",
+  "codeTabReopenWith": "重新開啟編輯器的方式",
+  "codeTabOpenWithText": "文字編輯器",
+  "codeTabOpenWithImage": "圖片檢視器",
+  "codeTabOpenWithMedia": "媒體播放器",
+  "codeTabOpenWithSystem": "系統預設應用程式",
+  "codeTabPin": "固定",
+  "codeTabUnpin": "取消固定",
+  "codeTabAddedToChat": "已加入聊天",
   "codeMenuRevealExplorer": "在資源管理員中定位",
   "codeMenuRevealSystem": "在檔案總管中開啟",
   "codeRevealFailed": "無法開啟檔案總管。",
@@ -1216,5 +1227,6 @@
   "guiLanguageNameEn": "英語",
   "guiLanguageNameFr": "法語",
   "guiLanguageNameDe": "德語",
-  "guiLanguageNameRu": "俄語"
+  "guiLanguageNameRu": "俄語",
+  "guiAgentWorkbenchTitle": "智慧體（AI Agent）"
 }

@@ -934,6 +934,17 @@
   "codeTabCloseOthers": "Andere schließen",
   "codeTabCloseRight": "Rechts schließen",
   "codeTabCloseAll": "Alle schließen",
+  "codeTabCloseLeft": "Links schließen",
+  "codeTabCopyPath": "Pfad kopieren",
+  "codeTabCopyRelativePath": "Relativen Pfad kopieren",
+  "codeTabReopenWith": "Editor erneut öffnen mit",
+  "codeTabOpenWithText": "Texteditor",
+  "codeTabOpenWithImage": "Bildbetrachter",
+  "codeTabOpenWithMedia": "Mediaplayer",
+  "codeTabOpenWithSystem": "System-Standard-App",
+  "codeTabPin": "Anheften",
+  "codeTabUnpin": "Lösen",
+  "codeTabAddedToChat": "Zum Chat hinzugefügt",
   "codeMenuRevealExplorer": "Im Explorer anzeigen",
   "codeMenuRevealSystem": "Im Datei-Explorer öffnen",
   "codeRevealFailed": "Der Datei-Explorer lässt sich nicht öffnen.",
@@ -1216,5 +1227,6 @@
   "guiLanguageNameEn": "Englisch",
   "guiLanguageNameFr": "Französisch",
   "guiLanguageNameDe": "Deutsch",
-  "guiLanguageNameRu": "Russisch"
+  "guiLanguageNameRu": "Russisch",
+  "guiAgentWorkbenchTitle": "Agent (KI-Agent)"
 }

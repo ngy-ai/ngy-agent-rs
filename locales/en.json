@@ -934,6 +934,17 @@
   "codeTabCloseOthers": "Close others",
   "codeTabCloseRight": "Close to the right",
   "codeTabCloseAll": "Close all",
+  "codeTabCloseLeft": "Close to the left",
+  "codeTabCopyPath": "Copy path",
+  "codeTabCopyRelativePath": "Copy relative path",
+  "codeTabReopenWith": "Reopen editor with",
+  "codeTabOpenWithText": "Text editor",
+  "codeTabOpenWithImage": "Image viewer",
+  "codeTabOpenWithMedia": "Media player",
+  "codeTabOpenWithSystem": "System default app",
+  "codeTabPin": "Pin",
+  "codeTabUnpin": "Unpin",
+  "codeTabAddedToChat": "Added to chat",
   "codeMenuRevealExplorer": "Reveal in explorer",
   "codeMenuRevealSystem": "Open in file explorer",
   "codeRevealFailed": "Cannot open the file explorer.",
@@ -1216,5 +1227,6 @@
   "guiLanguageNameEn": "English",
   "guiLanguageNameFr": "French",
   "guiLanguageNameDe": "German",
-  "guiLanguageNameRu": "Russian"
+  "guiLanguageNameRu": "Russian",
+  "guiAgentWorkbenchTitle": "Agent (AI Agent)"
 }

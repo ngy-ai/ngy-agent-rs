@@ -934,6 +934,17 @@
   "codeTabCloseOthers": "Закрыть остальные",
   "codeTabCloseRight": "Закрыть справа",
   "codeTabCloseAll": "Закрыть все",
+  "codeTabCloseLeft": "Закрыть слева",
+  "codeTabCopyPath": "Копировать путь",
+  "codeTabCopyRelativePath": "Копировать относительный путь",
+  "codeTabReopenWith": "Переоткрыть редактор с помощью",
+  "codeTabOpenWithText": "Текстовый редактор",
+  "codeTabOpenWithImage": "Просмотр изображений",
+  "codeTabOpenWithMedia": "Медиаплеер",
+  "codeTabOpenWithSystem": "Приложение по умолчанию",
+  "codeTabPin": "Закрепить",
+  "codeTabUnpin": "Открепить",
+  "codeTabAddedToChat": "Добавлено в чат",
   "codeMenuRevealExplorer": "Показать в проводнике",
   "codeMenuRevealSystem": "Открыть в проводнике",
   "codeRevealFailed": "Не удалось открыть проводник.",
@@ -1216,5 +1227,6 @@
   "guiLanguageNameEn": "английский",
   "guiLanguageNameFr": "французский",
   "guiLanguageNameDe": "немецкий",
-  "guiLanguageNameRu": "русский"
+  "guiLanguageNameRu": "русский",
+  "guiAgentWorkbenchTitle": "Агент (AI-агент)"
 }
