@@ -35,7 +35,7 @@ impl Shell {
                 .await;
             if let Some(shell) = this.upgrade() {
                 shell.update(cx, |this, cx| {
-                    if this.code.search_gen != generation || !this.code.open {
+                    if this.code.search_gen != generation || this.code.root.is_none() {
                         return;
                     }
                     this.code.search_busy = false;

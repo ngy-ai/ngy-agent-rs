@@ -68,7 +68,7 @@ impl Shell {
         }
         let prompt = skill_agent_prompt(tr(self.lang, "skillAddAgentPrompt"), &brief);
         self.close_skill_add();
-        self.page = Page::Tasks;
+        self.enter_task_workbench();
         self.workspace_scope = None;
         self.events_scroll = ScrollHandle::default();
         let current = self.composer_query.read(cx).value().to_string();

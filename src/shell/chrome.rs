@@ -50,9 +50,12 @@ impl Shell {
                                     this.events_scroll = ScrollHandle::default();
                                     // Entering the console from the sidebar means "all
                                     // conversations"; a workspace scope is set only by
-                                    // opening a workspace.
+                                    // opening a workspace. 任务台是工作台首页，从导航点它时
+                                    // 回到无侧栏的工作台视图。
                                     if page == Page::Tasks {
                                         this.workspace_scope = None;
+                                        this.workbench.management_view = false;
+                                        this.workbench.session_pane_visible = true;
                                     }
                                     // 窄窗里侧栏是临时拉开的：选完一页就该收回去，
                                     // 否则页面还没看，先被它占了 255（ADR-055）。
@@ -306,7 +309,7 @@ impl Shell {
         let theme = cx.theme();
         let lang = self.lang;
         let mut row = h_flex().items_center().gap_3();
-        if self.narrow {
+        if self.narrow && self.workbench.management_view {
             let weak: WeakEntity<Self> = cx.weak_entity();
             row = row.child(
                 SidebarToggleButton::new()
@@ -407,16 +410,30 @@ impl Shell {
         //
         // 窄窗（< 1280）先把侧栏让出去，页面拿回那 255（ADR-055）：从 1280 掉到 1024
         // 时，少的是侧栏而不是表格的右列。留白同时收到 16，多留一点给内容。
-        let padding = if self.narrow {
+        let management = self.workbench.management_view;
+        let padding = if management {
+            if self.narrow {
+                NARROW_PAGE_PADDING
+            } else {
+                PAGE_PADDING
+            }
+        } else if self.narrow || self.workbench.right_panel.is_some() {
             NARROW_PAGE_PADDING
         } else {
             PAGE_PADDING
+        };
+        // 管理页仍按 977 的表格宽度保底；工作台（默认无侧栏、可能带右侧停靠面板）由
+        // 三列任务台自己分宽度，不设 977 下限，否则停靠 320 的面板时会把最右列挤出窗。
+        let min_width = if management {
+            CONTENT_MIN_WIDTH
+        } else {
+            0.
         };
         let mut page = v_flex()
             .flex_grow(1.)
             .flex_basis(px(0.))
             .h_full()
-            .min_w(px(CONTENT_MIN_WIDTH))
+            .min_w(px(min_width))
             .p(px(padding))
             .gap_4()
             .child(title)

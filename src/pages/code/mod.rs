@@ -148,6 +148,28 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.workbench.right_panel = None;
+        self.workbench.dock_note = None;
+        if let Err(error) = self.prepare_code_context(workspace_id, true, true, window, cx) {
+            eprintln!("[code] open workspace {workspace_id} failed: {error}");
+            self.code.notice = Some(error);
+            cx.notify();
+            return;
+        }
+        cx.notify();
+    }
+
+    /// 解析工作区并备好代码面板上下文（文件树、搜索框、终端焦点句柄）。
+    /// `open` 为整页编程模式（含终端）；工作台右侧停靠面板传 `open=false`、
+    /// `with_terminal=false`，终端由点终端按钮时再启动。
+    pub(crate) fn prepare_code_context(
+        &mut self,
+        workspace_id: &str,
+        open: bool,
+        with_terminal: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
         let Some(workspace) = self
             .data
             .workspaces
@@ -155,34 +177,27 @@ impl Shell {
             .find(|workspace| workspace.workspace_id == workspace_id)
             .cloned()
         else {
-            return;
+            return Err(tr(self.lang, "workspaceListEmpty").to_string());
         };
         let lang = self.lang;
         let base = std::env::current_dir().unwrap_or_else(|_| self.policy_root.clone());
-        let root = match code_rs::workspace_root(&workspace.root_path, &base) {
-            Ok(root) => root,
-            Err(error) => {
-                eprintln!("[code] open workspace {workspace_id} failed: {}", error.detail);
-                self.code.notice = Some(error.detail);
-                cx.notify();
-                return;
-            }
-        };
+        let root = code_rs::workspace_root(&workspace.root_path, &base).map_err(|error| error.detail)?;
         eprintln!(
             "[code] open workspace={} name={} root={}",
             workspace.workspace_id,
             workspace.name,
             root.display()
         );
+        self.release_code_context();
         let mut code = CodeMode {
-            open: true,
+            open,
             workspace_id: workspace.workspace_id.clone(),
             workspace_name: workspace.name.clone(),
             root_path: workspace.root_path.clone(),
             root: Some(root.clone()),
             view: CodeView::Explorer,
-            side_open: true,
-            terminal_open: true,
+            side_open: open,
+            terminal_open: with_terminal,
             ..CodeMode::default()
         };
         match code_rs::read_tree(&root, "") {
@@ -205,11 +220,26 @@ impl Shell {
         code.terminal_focus = Some(cx.focus_handle());
         let terminal_focus = code.terminal_focus.clone();
         self.code = code;
-        if let Some(focus) = terminal_focus {
+        if open
+            && let Some(focus) = terminal_focus
+        {
             window.focus(&focus, cx);
         }
-        self.start_code_terminal(cx);
-        cx.notify();
+        if with_terminal {
+            self.start_code_terminal(cx);
+        }
+        Ok(())
+    }
+
+    /// 释放代码面板上下文：关终端、丢弃迟到回调并回到默认值。
+    pub(crate) fn release_code_context(&mut self) {
+        self.code.terminal_generation += 1;
+        self.code.search_gen += 1;
+        self.code.git_generation += 1;
+        if let Some(session) = self.code.terminal.as_mut() {
+            session.terminal.close();
+        }
+        self.code = CodeMode::default();
     }
 
     /// 离开编程模式前先看有没有未保存页签；有则弹确认层。
@@ -222,14 +252,8 @@ impl Shell {
     }
 
     pub(crate) fn close_code_mode(&mut self, cx: &mut Context<Self>) {
-        self.code.terminal_generation += 1;
-        self.code.search_gen += 1;
-        self.code.git_generation += 1;
-        if let Some(session) = self.code.terminal.as_mut() {
-            session.terminal.close();
-        }
         eprintln!("[code] close workspace={}", self.code.workspace_id);
-        self.code = CodeMode::default();
+        self.release_code_context();
         cx.notify();
     }
 

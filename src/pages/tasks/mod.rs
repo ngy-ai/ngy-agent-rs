@@ -257,12 +257,16 @@ impl Shell {
 
         let event_column = self.event_column(theme, weak.clone());
 
-        h_flex()
+        // 状态栏左侧的工作台按钮只收起会话列，中间与右侧两列保留（ADR-116）。
+        let mut console = h_flex()
             .flex_grow(1.)
             .flex_basis(px(0.))
             .min_h(px(0.))
-            .gap_0()
-            .child(session_column)
+            .gap_0();
+        if self.workbench.session_pane_visible {
+            console = console.child(session_column);
+        }
+        console
             .child(middle_column)
             .child(event_column)
             .into_any_element()

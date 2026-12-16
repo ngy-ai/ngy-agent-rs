@@ -106,6 +106,10 @@ impl Shell {
         let bounds_subscription = follow_window_width(window, cx);
         Self {
             page: Page::Overview,
+            workbench: WorkbenchState {
+                management_view: true,
+                ..WorkbenchState::default()
+            },
             data: OverviewData::default(),
             store: None,
             error: None,

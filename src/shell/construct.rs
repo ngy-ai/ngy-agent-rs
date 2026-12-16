@@ -145,9 +145,14 @@ impl Shell {
                 _ => None,
             })
             .flatten()
-            .unwrap_or(Page::Overview);
+            .unwrap_or(Page::Tasks);
+        let management_view = initial_page != Page::Tasks;
         let mut shell = Self {
             page: initial_page,
+            workbench: WorkbenchState {
+                management_view,
+                ..WorkbenchState::default()
+            },
             data,
             store: Some(store),
             error: None,

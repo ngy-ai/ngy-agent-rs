@@ -21,4 +21,5 @@ mod task_detail;
 mod tasks_runtime;
 mod tool_test;
 mod tools;
+mod workbench;
 mod workspace_menu;

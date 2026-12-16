@@ -10,12 +10,15 @@ pub(crate) mod construct;
 mod construct_empty;
 mod render;
 pub(crate) mod task_pane;
+pub(crate) mod workbench;
 
 use crate::*;
 pub(crate) use task_pane::*;
+pub(crate) use workbench::*;
 
 pub(crate) struct Shell {
     pub(crate) page: Page,
+    pub(crate) workbench: WorkbenchState,
     pub(crate) data: OverviewData,
     /// Kept open for the whole run: the console reads one task's log when it is
     /// selected, and reopening the database per click would re-run the file
@@ -670,7 +673,7 @@ impl Shell {
     /// created (`onOpenRun` does the same). The workspace scope is cleared, because
     /// the console would otherwise filter the session out and land on nothing.
     pub(crate) fn open_task(&mut self, session_id: String, task_id: String) {
-        self.page = Page::Tasks;
+        self.enter_task_workbench();
         self.workspace_scope = None;
         self.selected_session = Some(session_id);
         self.select_task(task_id);
@@ -690,7 +693,7 @@ impl Shell {
             .map(|session| session.session_id.clone());
         self.session_menu.active_workspace_id = Some(workspace_id.clone());
         self.workspace_scope = Some(workspace_id);
-        self.page = Page::Tasks;
+        self.enter_task_workbench();
         clear_task_selection(self);
     }
 }

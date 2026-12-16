@@ -22,7 +22,7 @@ impl Shell {
                 .await;
             if let Some(shell) = this.upgrade() {
                 shell.update(cx, |this, _cx| {
-                    if this.code.git_generation != generation || !this.code.open {
+                    if this.code.git_generation != generation || this.code.root.is_none() {
                         return;
                     }
                     this.code.git_busy = false;

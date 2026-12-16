@@ -29,6 +29,22 @@ impl Render for Shell {
                 .text_color(foreground)
                 .child(self.code_page(cx));
         }
+        let show_sidebar = self.workbench.management_view;
+        let show_dock = !self.workbench.management_view && self.workbench.right_panel.is_some();
+        let mut content = h_flex()
+            .flex_1()
+            .min_h(px(0.))
+            .w_full()
+            .items_stretch();
+        if show_sidebar {
+            content = content.child(self.sidebar(cx));
+        }
+        // 工作台与任务台都画正文：左侧会话列的显隐由任务台内部按
+        // `workbench.session_pane_visible` 决定，状态栏按钮不再收起整页。
+        content = content.child(self.body(cx));
+        if show_dock {
+            content = content.child(self.workbench_dock(cx));
+        }
         let mut frame = div()
             .relative()
             .w(viewport.width)
@@ -36,11 +52,11 @@ impl Render for Shell {
             .bg(background)
             .text_color(foreground)
             .child(
-                h_flex()
+                v_flex()
                     .size_full()
-                    .items_stretch()
-                    .child(self.sidebar(cx))
-                    .child(self.body(cx)),
+                    .min_h(px(0.))
+                    .child(content)
+                    .child(self.workbench_status_bar(cx)),
             );
         // 模态层挂在窗口**根**上（ADR-068）：页面自己的 `overflow` 容器会把
         // `absolute` 的子元素裁在自己那一块里，只有这一层是整扇窗。
@@ -171,6 +187,16 @@ impl Render for Shell {
         // 模态层问同一句，确认前不进入运行态。
         if self.tool_test.confirm.is_some() {
             frame = frame.child(self.tool_test_confirm_modal(cx));
+        }
+        // 工作台右侧停靠面板复用了代码页的面板，新建/重命名与删除确认层同样
+        // 挂在窗口根上（整页编程模式自己挂，这里只在停靠态补挂）。
+        if !self.code.open && self.workbench.right_panel.is_some() {
+            if self.code.prompt.is_some() {
+                frame = frame.child(self.code_prompt_modal(cx));
+            }
+            if self.code.delete_pending.is_some() {
+                frame = frame.child(self.code_delete_modal(cx));
+            }
         }
         frame
     }

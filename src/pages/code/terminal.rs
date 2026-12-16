@@ -94,7 +94,7 @@ impl Shell {
                 let mut running = false;
                 if let Some(shell) = this.upgrade() {
                     shell.update(cx, |this, cx| {
-                        if !this.code.open || this.code.terminal_generation != generation {
+                        if this.code.root.is_none() || this.code.terminal_generation != generation {
                             return;
                         }
                         if this.pump_code_terminal() {
@@ -259,7 +259,11 @@ impl Shell {
                     .on_click(move |_, _, cx| {
                         let target = hide_target.clone();
                         let _ = target.update(cx, |this, cx| {
-                            this.code.terminal_open = false;
+                            if this.code.open {
+                                this.code.terminal_open = false;
+                            } else {
+                                this.workbench.right_panel = None;
+                            }
                             cx.notify();
                         });
                     }),
@@ -337,11 +341,13 @@ impl Shell {
                 .into_any_element()
         };
         v_flex()
-            .h(px(CODE_TERMINAL_HEIGHT))
             .w_full()
-            .flex_shrink_0()
             .min_h(px(0.))
             .bg(theme.background)
+            .when(self.code.open, |pane| {
+                pane.h(px(CODE_TERMINAL_HEIGHT)).flex_shrink_0()
+            })
+            .when(!self.code.open, |pane| pane.flex_1().h_full())
             .child(header)
             .child(
                 div()

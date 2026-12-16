@@ -17,7 +17,7 @@ use gpui_kit::{AssetSource, Result, SharedString};
 
 gpui_kit::assets::icon_assets!(
     ExtraIcons,
-    [Sparkles, SendHorizontal, Copy, Check, GitBranch, X, Trash, Code, Save]
+    [Sparkles, SendHorizontal, Copy, Check, GitBranch, X, Trash, Code, Save, House]
 );
 
 /// GPUI Kit's defaults with the extra icons on top.

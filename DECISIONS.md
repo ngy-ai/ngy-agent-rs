@@ -5590,3 +5590,65 @@ Consequences:
 
 - 与源差异：会话重命名在源里是树下行内输入，桌面端收进窗口根模态层（与工作区重命名同形）；批量删除按钮没有原生禁用态（`gpui-component::Button` 无 `disabled` 构造），空选时点击无动作；会话行仍按 ADR-088 把日期放右端，数量徽标贴标题后。
 - 验证：`cargo check` / `cargo build` 零警告；`cargo test -p dao-rs` 通过（会话写 2 项）；根包 `cargo test` 111 通过（含 `tests/session_menu.rs` 3 项与 source 扫描）。
+
+## ADR-115 — 工作台壳层：默认任务台无侧栏、底部状态栏、右侧停靠面板与配置入口
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 本次交互调整要求：窗口底部加一条状态栏；默认进入任务台且不显示左侧导航（参考源任务台截图）；状态栏右下角放配置图标按钮，点击切到带左侧导航与概览的管理页；配置按钮旁放资源管理 / 搜索 / 版本控制 / 终端图标，点击在窗口最右侧打开对应面板或再次点击收起；状态栏左侧放工作台图标，点击显示或隐藏任务台。
+- 现有整页编程模式（ADR-111）已把四类面板做成可复用组件，但它们的异步回调都以 `code.open` 为准，无法直接挂到工作台的右侧停靠区。
+
+Decision:
+
+1. 新增 `src/shell/workbench.rs`：`WorkbenchState { management_view, task_pane_visible, right_panel, dock_note }`（默认工作台、任务台可见、无面板）与 `WorkbenchPanel { Explorer, Search, Source, Terminal }`（图标与标题复用 `FolderOpen` / `Search` / `GitBranch` / `SquareTerminal` 及 `codeView*` 文案键）；`Shell` 增 `workbench` 字段并接入 `construct.rs` / `construct_empty.rs`。默认页改为 `Page::Tasks`，`management_view` 仅在 `NGY_PAGE` 指向非任务台页时置真。
+2. `shell/render.rs`：非代码整页时，窗口根由 `v_flex` 分为内容行与底部状态栏；内容行在管理页渲染侧栏 + 当前页，在工作台渲染任务台（`task_pane_visible`）与最右侧停靠面板（仅当面板打开时）；任务台隐藏时用弹性占位保证面板仍贴最右。`shell/chrome.rs` 仅在管理页窄窗显示侧栏切换按钮，工作台不设 977 最小宽度并对带面板场景改用 16px 留白。
+3. `src/shell/workbench.rs` 状态栏：左侧「工作台」按钮在管理页点击回到任务台工作台、在工作台切换 `task_pane_visible`；右侧依次为资源管理 / 搜索 / 版本控制 / 终端按钮与最右配置按钮（`Settings`），配置按钮在工作台里点击调用 `suspend_workbench_dock` 并切到 `management_view` + `Page::Overview`，已在管理页时再次点击回到任务台工作台（`enter_task_workbench`）；面板按钮点击已激活项收起，否则取当前工作区并准备代码上下文后在右侧渲染对应面板，无工作区 / 根目录错误时在面板位置显示提示文案。
+4. 复用编程模式代码上下文：`pages/code/mod.rs` 抽出 `prepare_code_context` 与 `release_code_context`，停靠态传 `open=false, with_terminal=false`（点终端时再启动）；异步搜索 / git / 终端轮询的守卫从 `!code.open` 改为 `code.root.is_none()`，终端收起按钮在非整页时改为收起右侧面板；`code_terminal_pane` 在非整页模式改为 `flex_1` 撑满停靠高度；工作台停靠态把代码模态层（新建 / 重命名 / 删除确认）挂到窗口根，与其他模态层同形。
+5. `src/tests/workbench.rs` 覆盖默认工作台状态、配置按钮仅在管理页里再点回工作台、四个面板按钮 id 唯一、六种语言标签非空；`source::FILES` 纳入 `shell/workbench.rs`。
+
+Consequences:
+
+- 与源界面差异：源没有这层桌面状态栏与右侧停靠模型，四个面板在工作台以 320px 固定宽度停靠在最右，而不是整页编程模式；工作台停靠态的编辑页签不显示，文件打开仍复用代码模式页签但仅在整页可见。
+- 验证：`cargo check` / `cargo build` 通过；根包 `cargo test` 114 通过（新增 3 项）；临时副本库实拍确认默认无侧栏任务台 + 状态栏、配置按钮进入概览管理页、右侧搜索 / 终端面板展开与收起、工作台按钮隐藏 / 显示任务台；临时实例与截图/副本均已删除。
+
+## ADR-116 — 状态栏工作台按钮改为只开合任务台左侧会话列
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 用户要求：状态栏左侧「工作台」按钮点击时，显示或隐藏红框所示的左侧栏内容（任务台会话列：会话标题 / 工作空间与工作区分组 / 会话列表），而不是隐藏整个任务台页面。
+- 原有 `task_pane_visible` 在 `shell/render.rs` 里控制是否渲染整页正文；任务台中间的任务列表、composer 与右侧执行日志一并消失。
+
+Decision:
+
+1. `WorkbenchState::task_pane_visible` 更名为 `session_pane_visible`，默认仍为 `true`，语义改为任务台左侧会话列的显隐；`toggle_workbench_task_pane` 更名 `toggle_workbench_session_pane`，管理页点击仍回到任务台工作台并展开会话列。
+2. `shell/render.rs` 工作台与任务台始终渲染 `body`（配置按钮的弹性占位分支删除）；`pages/tasks/mod.rs` 的 `tasks_page` 按 `session_pane_visible` 决定是否把会话列加入三列横排，隐藏后中间任务列表与右侧事件列保留并占据窗口。
+3. `src/tests/workbench.rs` 默认状态断言改查 `session_pane_visible`；`shell/chrome.rs` 点导航「任务台」时重置 `session_pane_visible = true`。
+
+Consequences:
+
+- 状态栏工作台按钮不再隐藏任务列表 / composer / 执行日志；会话列隐藏时宽度交给右侧两列，不改变 `SESSION_PANE_WIDTH` / `TASK_PANE_WIDTH` 预算。
+- 验证：`cargo test --no-run`、根包 `cargo test` 114 通过。
+
+## ADR-117 — 状态栏最左侧加任务台（主页）图标按钮
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 用户要求：状态栏最左侧添加任务台图标按钮（主页），点击时打开任务台页面。
+- 现有状态栏左侧只有「工作台」按钮（`status-workbench`，只开合任务台左侧会话列，ADR-116），在管理页或其他视图里没有一枚直接回到任务台首页的入口。
+
+Decision:
+
+1. `shell/workbench.rs::workbench_status_bar` 在左侧工作台按钮之前加 `status-home` 按钮，图标 `IconName::House`、提示语 `menuTasks`（任务台），激活态为 `!management_view && page == Page::Tasks`，沿用状态栏 small 图标按钮规格。
+2. 新增 `WorkbenchState::enter_task_home`（`management_view = false`、`session_pane_visible = true`），`Shell::enter_task_workbench` 复用它；新增 `Shell::open_task_home` 在切回任务台时清 `workspace_scope`、`sidebar_open`、重置右侧页签为 `TaskTab::Detail` 并回顶事件滚动（与侧栏点「任务台」同一落点）。
+3. `src/assets.rs` 的 `ExtraIcons` 补 `House`（默认图标表不含它，否则按钮空白）；`src/tests/workbench.rs` 补 `home_button_returns_to_task_workbench_with_session_pane`。
+
+Consequences:
+
+- 点击主页按钮从管理页 / 带右侧面板视图回到无侧栏任务台首页并展开会话列；侧栏工作台按钮语义不变。
+- 验证：`cargo test` 115 通过（含 `tests/icons.rs` 扫描确认 `House` 可从 `AppAssets` 加载与新落点断言），`cargo clippy --all-targets` 对新增测试零警告；`cargo build` 因正在运行的 `target/debug/ngy-rust-agent.exe` 占用 exe 未能落盘，未实拍。

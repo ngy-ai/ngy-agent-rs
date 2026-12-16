@@ -1,0 +1,430 @@
+//! 工作台壳层（默认首页）：底部状态栏、左下「工作台」开关、右下工具面板与配置入口。
+//!
+//! 默认进入任务台且不显示左侧导航；状态栏左侧的工作台按钮显示或隐藏任务台的
+//! 左侧会话列（工作区 / 会话列表）；状态栏右侧的配置按钮切到管理页
+//! （左侧导航 + 概览），再次点击回到任务台工作台；工具按钮在窗口最右侧挂起对应面板，
+//! 再次点击隐藏。
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::Sizable as _;
+use gpui_kit::Hsla;
+
+use crate::pages::code::CodeView;
+use crate::*;
+
+pub(crate) const WORKBENCH_DOCK_WIDTH: f32 = 320.;
+pub(crate) const WORKBENCH_STATUS_BAR_HEIGHT: f32 = 26.;
+
+/// 状态栏右侧可打开的四个面板，图标与标题复用编程模式的同一套文案键。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum WorkbenchPanel {
+    #[default]
+    Explorer,
+    Search,
+    Source,
+    Terminal,
+}
+
+impl WorkbenchPanel {
+    pub(crate) fn id(self) -> &'static str {
+        match self {
+            WorkbenchPanel::Explorer => "status-panel-explorer",
+            WorkbenchPanel::Search => "status-panel-search",
+            WorkbenchPanel::Source => "status-panel-source",
+            WorkbenchPanel::Terminal => "status-panel-terminal",
+        }
+    }
+
+    pub(crate) fn icon(self) -> IconName {
+        match self {
+            WorkbenchPanel::Explorer => IconName::FolderOpen,
+            WorkbenchPanel::Search => IconName::Search,
+            WorkbenchPanel::Source => IconName::GitBranch,
+            WorkbenchPanel::Terminal => IconName::SquareTerminal,
+        }
+    }
+
+    pub(crate) fn label(self, lang: Lang) -> &'static str {
+        tr(
+            lang,
+            match self {
+                WorkbenchPanel::Explorer => "codeViewExplorer",
+                WorkbenchPanel::Search => "codeViewSearch",
+                WorkbenchPanel::Source => "codeViewSource",
+                WorkbenchPanel::Terminal => "codeViewTerminal",
+            },
+        )
+    }
+}
+
+/// 窗口壳层的视图状态：默认是工作台（任务台可见、右侧无面板），
+/// 配置入口切到管理页（左侧导航 + 当前页），工具入口在右侧挂面板。
+pub(crate) struct WorkbenchState {
+    /// 是否处于管理页（左侧导航 + 右侧页面）。默认 `false` 为任务台工作台。
+    pub(crate) management_view: bool,
+    /// 工作台里任务台左侧会话列（工作区 / 会话列表）是否显示；状态栏左侧工作台
+    /// 按钮切换。
+    pub(crate) session_pane_visible: bool,
+    /// 右侧挂载的面板；`None` 即收起。
+    pub(crate) right_panel: Option<WorkbenchPanel>,
+    /// 打不开面板时的提示（例如没有工作区），显示在右侧面板区域。
+    pub(crate) dock_note: Option<String>,
+}
+
+impl Default for WorkbenchState {
+    fn default() -> Self {
+        Self {
+            management_view: false,
+            session_pane_visible: true,
+            right_panel: None,
+            dock_note: None,
+        }
+    }
+}
+
+impl WorkbenchState {
+    /// 配置按钮再点一次是否回到任务台工作台：只在管理页里成立，
+    /// 工作台里点它是进入管理概览。
+    pub(crate) fn config_click_returns_to_workbench(&self) -> bool {
+        self.management_view
+    }
+
+    /// 任务台（主页）按钮落点：回到无侧栏的工作台视图并展开左侧会话列。
+    pub(crate) fn enter_task_home(&mut self) {
+        self.management_view = false;
+        self.session_pane_visible = true;
+    }
+}
+
+fn status_bar_button(
+    id: &'static str,
+    icon: IconName,
+    tooltip: &'static str,
+    active: bool,
+    active_color: Hsla,
+    listener: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Button {
+    // 26px 高的状态栏按工具栏用 small（24px）图标按钮；默认 medium 是 32px，
+    // 会撑出状态栏并被窗口底边裁掉。激活态只换图标颜色，不铺填充块。
+    let button = Button::new(id)
+        .small()
+        .compact()
+        .ghost()
+        .icon(icon)
+        .tooltip(tooltip);
+    let button = if active {
+        button.text_color(active_color)
+    } else {
+        button
+    };
+    button.on_click(listener)
+}
+
+impl Shell {
+    /// 进入任务台工作台：不显示左侧导航，并展开任务台的会话列。
+    pub(crate) fn enter_task_workbench(&mut self) {
+        self.page = Page::Tasks;
+        self.workbench.enter_task_home();
+    }
+
+    /// 状态栏最左侧任务台（主页）按钮：回到任务台首页，清掉工作区范围并
+    /// 展开会话列（与侧栏点「任务台」同一落点）。
+    pub(crate) fn open_task_home(&mut self, cx: &mut Context<Self>) {
+        self.page = Page::Tasks;
+        self.workbench.enter_task_home();
+        self.workspace_scope = None;
+        self.sidebar_open = false;
+        self.task_pane.tab = TaskTab::Detail;
+        self.events_scroll = ScrollHandle::default();
+        cx.notify();
+    }
+
+    /// 收起右侧面板并释放工作区代码上下文（只影响工作台停靠态，不碰整页编程模式）。
+    fn suspend_workbench_dock(&mut self) {
+        self.workbench.right_panel = None;
+        self.workbench.dock_note = None;
+        if !self.code.open {
+            self.release_code_context();
+        }
+    }
+
+    /// 状态栏右下角配置按钮：未进管理页时切到概览（左侧导航 + 右侧概览），
+    /// 已在管理页时再次点击回到任务台工作台。
+    pub(crate) fn toggle_management_overview(&mut self, cx: &mut Context<Self>) {
+        if self.workbench.config_click_returns_to_workbench() {
+            self.enter_task_workbench();
+            cx.notify();
+        } else {
+            self.show_management_overview(cx);
+        }
+    }
+
+    /// 切到管理页的概览（左侧导航 + 右侧概览）。
+    pub(crate) fn show_management_overview(&mut self, cx: &mut Context<Self>) {
+        self.suspend_workbench_dock();
+        self.workbench.management_view = true;
+        self.page = Page::Overview;
+        cx.notify();
+    }
+
+    /// 状态栏左侧工作台按钮：显示或隐藏任务台的左侧会话列。
+    pub(crate) fn toggle_workbench_session_pane(&mut self, cx: &mut Context<Self>) {
+        if self.workbench.management_view {
+            self.enter_task_workbench();
+        } else {
+            self.workbench.session_pane_visible = !self.workbench.session_pane_visible;
+        }
+        cx.notify();
+    }
+
+    /// 当前工作台面板应绑定的工作区：scope → 选中的分组 → 选中的会话 / 任务 → 第一个工作区。
+    fn workbench_workspace(&self) -> Option<Workspace> {
+        let by_id = |id: &str| {
+            self.data
+                .workspaces
+                .iter()
+                .find(|workspace| workspace.workspace_id == id)
+                .cloned()
+        };
+        if let Some(id) = self.workspace_scope.as_deref()
+            && let Some(workspace) = by_id(id)
+        {
+            return Some(workspace);
+        }
+        if let Some(id) = self.session_menu.active_workspace_id.as_deref()
+            && let Some(workspace) = by_id(id)
+        {
+            return Some(workspace);
+        }
+        if let Some(session_id) = self.selected_session.as_deref()
+            && let Some(workspace_id) = self
+                .data
+                .sessions
+                .iter()
+                .find(|session| session.session_id == session_id)
+                .and_then(|session| session.workspace_id.as_deref())
+            && let Some(workspace) = by_id(workspace_id)
+        {
+            return Some(workspace);
+        }
+        if let Some(task_id) = self.selected_task.as_deref()
+            && let Some(workspace_id) = self
+                .data
+                .tasks
+                .iter()
+                .find(|task| task.task_id == task_id)
+                .and_then(|task| task.session_id.as_deref())
+                .and_then(|session_id| {
+                    self.data
+                        .sessions
+                        .iter()
+                        .find(|session| session.session_id == session_id)
+                })
+                .and_then(|session| session.workspace_id.as_deref())
+            && let Some(workspace) = by_id(workspace_id)
+        {
+            return Some(workspace);
+        }
+        self.data.workspaces.first().cloned()
+    }
+
+    /// 状态栏右侧工具按钮：打开对应面板，或再次点击收起。
+    pub(crate) fn toggle_workbench_panel(
+        &mut self,
+        panel: WorkbenchPanel,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.workbench.management_view {
+            self.enter_task_workbench();
+        }
+        if self.workbench.right_panel == Some(panel) {
+            self.workbench.right_panel = None;
+            self.workbench.dock_note = None;
+            cx.notify();
+            return;
+        }
+        let Some(workspace) = self.workbench_workspace() else {
+            self.release_code_context();
+            self.workbench.right_panel = Some(panel);
+            self.workbench.dock_note = Some(tr(self.lang, "workspaceListEmpty").to_string());
+            cx.notify();
+            return;
+        };
+        let need_prepare = self.code.open
+            || self.code.root.is_none()
+            || self.code.workspace_id != workspace.workspace_id;
+        if need_prepare
+            && let Err(error) = self.prepare_code_context(
+                &workspace.workspace_id,
+                false,
+                false,
+                window,
+                cx,
+            )
+        {
+            self.workbench.right_panel = Some(panel);
+            self.workbench.dock_note = Some(error);
+            cx.notify();
+            return;
+        }
+        self.workbench.dock_note = None;
+        self.workbench.right_panel = Some(panel);
+        match panel {
+            WorkbenchPanel::Explorer => self.code.view = CodeView::Explorer,
+            WorkbenchPanel::Search => self.code.view = CodeView::Search,
+            WorkbenchPanel::Source => {
+                self.code.view = CodeView::Source;
+                self.refresh_code_git(cx);
+            }
+            WorkbenchPanel::Terminal => {
+                self.code.terminal_open = true;
+                if self.code.terminal.is_none() {
+                    self.start_code_terminal(cx);
+                }
+                if let Some(focus) = self.code.terminal_focus.clone() {
+                    window.focus(&focus, cx);
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// 窗口底部状态栏：左侧工作台开关，右侧工具面板按钮与配置入口。
+    pub(crate) fn workbench_status_bar(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme().clone();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let lang = self.lang;
+        let management = self.workbench.management_view;
+        let session_pane_active = !management && self.workbench.session_pane_visible;
+
+        let home_target = weak.clone();
+        let home_active = !management && self.page == Page::Tasks;
+        let home_button = status_bar_button(
+            "status-home",
+            IconName::House,
+            tr(lang, "menuTasks"),
+            home_active,
+            theme.primary,
+            move |_, _, cx| {
+                let target = home_target.clone();
+                let _ = target.update(cx, |this, cx| {
+                    this.open_task_home(cx);
+                });
+            },
+        );
+
+        let workbench_target = weak.clone();
+        let workbench_button = status_bar_button(
+            "status-workbench",
+            IconName::LayoutDashboard,
+            tr(lang, "navGroupWorkspace"),
+            session_pane_active,
+            theme.primary,
+            move |_, _, cx| {
+                let target = workbench_target.clone();
+                let _ = target.update(cx, |this, cx| {
+                    this.toggle_workbench_session_pane(cx);
+                });
+            },
+        );
+
+        let mut right = h_flex().items_center().gap_1();
+        for panel in [
+            WorkbenchPanel::Explorer,
+            WorkbenchPanel::Search,
+            WorkbenchPanel::Source,
+            WorkbenchPanel::Terminal,
+        ] {
+            let target = weak.clone();
+            let active = !management && self.workbench.right_panel == Some(panel);
+            right = right.child(status_bar_button(
+                panel.id(),
+                panel.icon(),
+                panel.label(lang),
+                active,
+                theme.primary,
+                move |_, window, cx| {
+                    let target = target.clone();
+                    let _ = target.update(cx, |this, cx| {
+                        this.toggle_workbench_panel(panel, window, cx);
+                    });
+                },
+            ));
+        }
+        let config_target = weak;
+        right = right.child(status_bar_button(
+            "status-config",
+            IconName::Settings,
+            tr(lang, "menuOverview"),
+            management,
+            theme.primary,
+            move |_, _, cx| {
+                let target = config_target.clone();
+                let _ = target.update(cx, |this, cx| {
+                    this.toggle_management_overview(cx);
+                });
+            },
+        ));
+
+        h_flex()
+            .w_full()
+            .h(px(WORKBENCH_STATUS_BAR_HEIGHT))
+            .flex_shrink_0()
+            .items_center()
+            .justify_between()
+            .gap_2()
+            .px_2()
+            .border_t_1()
+            .border_color(theme.status_bar_border)
+            .bg(theme.status_bar)
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            .child(
+                h_flex()
+                    .items_center()
+                    .gap_1()
+                    .child(home_button)
+                    .child(workbench_button),
+            )
+            .child(right)
+            .into_any_element()
+    }
+
+    /// 右侧停靠面板：资源管理 / 搜索 / 版本控制 / 终端。
+    pub(crate) fn workbench_dock(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme().clone();
+        let Some(panel) = self.workbench.right_panel else {
+            return div().into_any_element();
+        };
+        let body: AnyElement = if let Some(note) = &self.workbench.dock_note {
+            v_flex()
+                .p_3()
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(note.clone()),
+                )
+                .into_any_element()
+        } else {
+            match panel {
+                WorkbenchPanel::Explorer => self.code_explorer_panel(cx, &theme),
+                WorkbenchPanel::Search => self.code_search_panel(cx, &theme),
+                WorkbenchPanel::Source => self.code_source_panel(cx, &theme),
+                WorkbenchPanel::Terminal => self.code_terminal_pane(cx, &theme),
+            }
+        };
+        v_flex()
+            .id("workbench-dock")
+            .w(px(WORKBENCH_DOCK_WIDTH))
+            .h_full()
+            .min_h(px(0.))
+            .flex_shrink_0()
+            .border_l_1()
+            .border_color(theme.border)
+            .bg(theme.background)
+            .child(body)
+            .into_any_element()
+    }
+}
