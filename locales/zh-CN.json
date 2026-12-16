@@ -398,7 +398,7 @@
   "menuWebFetch": "网页抓取",
   "menuPermissionRules": "白名单",
   "menuDenyList": "黑名单",
-  "sessionTitle": "会话",
+  "sessionTitle": "工作台",
   "sessionAdd": "新建会话",
   "sessionNamePlaceholder": "输入会话名称",
   "sessionAddConfirm": "确定",

@@ -398,7 +398,7 @@
   "menuWebFetch": "網頁抓取",
   "menuPermissionRules": "白名單",
   "menuDenyList": "黑名單",
-  "sessionTitle": "工作階段",
+  "sessionTitle": "工作台",
   "sessionAdd": "新增工作階段",
   "sessionNamePlaceholder": "輸入工作階段名稱",
   "sessionAddConfirm": "確認",
