@@ -5913,26 +5913,26 @@ Consequences:
 - 侧栏「系统」组末尾多出一个「外观与语言」页签，右栏一次列全三档外观与六种语言；切换立即生效并持久化，图标收起态不再需要容纳下拉。
 - `tests/shell.rs` 页面清单更新为 15 页，`i18n.rs` 的 GUI 键清单加入两枚新键；根包 `cargo test` 125 通过、`cargo build` 成功，`NGY_PAGE=appearance` 实拍确认两节六张语言面板与选中勾。
 
-## ADR-130 — 语言选项面板下附「六种语言各写一遍的其它五种语言」说明
+## ADR-130 — 语言选项面板下附「该语言名在其它五种语言里的写法」说明
 
 Status: Accepted (2026-12-16)
 
 Context:
 
-- 用户截图在外观与语言页的语言选项面板标题下画了红框，要求在每个语言项下补其它语言说明，例如「简体中文」下写出其它五种语言的简体中文列表。
-- 随后用户指出只写面板自身那一种语言不够：一张简体中文面板要把这份名单用六种语言各写一遍，这样只懂其中任何一种语言的读者都能分析该面板。
+- 用户截图在外观与语言页的语言选项面板标题下画了红框，要求在每个语言项下补其它语言说明：面板标题用本语言写语言名，下面一行用其它五种语言各写一遍同一个语言名，例如简体中文面板「简体中文: 簡體中文 · Simplified Chinese · chinois simplifié · Vereinfachtes Chinesisch · упрощённый китайский」。
+- 这样懂其中任何一种语言的读者都能认出这张面板对应哪门语言。
 - 语言包原本只有 `languageName`（每门语言对自己的称呼），没有各语言对其他语言名称的译法。
 
 Decision:
 
 1. 六份 `locales/*.json` 末尾各补 6 个 `guiLanguageNameZhCn/ZhTw/En/Fr/De/Ru` 键，写本语言对六种语言的称呼；`i18n.rs` 的 GUI 键测试清单同步扩到 27 个。
-2. `Lang::language_name_of(self, target)` 查本语言对目标语言的称呼；`Lang::other_language_names_in(self, render)` 以 `render` 语言列出除 `self` 外的五种（` · ` 分隔）；`Lang::other_language_notes(self)` 为六种 `render` 各生成 `native(): list` 一行，共六行。测试断言简体面板的六行全文、每种组合恰好五项且不含面板自身。
-3. `pages/appearance.rs::option_panel` 的 `detail` 改为 `Option<Vec<String>>`：标题下逐行用 `text_xs` + `muted_foreground` 渲染；外观选项传 `None`，语言选项传 `option.other_language_notes()`。
+2. `Lang::language_name_of(self, target)` 查本语言对目标语言的称呼；`Lang::other_language_notes(self)` 生成一行 `self.native(): ` 加上其它五种语言各自对 `self` 的称呼（按 `LOCALES` 顺序、` · ` 分隔）。测试断言六张面板的整行文案，并断言前缀是本语言名、恰好列其它五种。
+3. `pages/appearance.rs::option_panel` 的 `detail: Option<String>` 在标题下用 `text_xs` + `muted_foreground` 显示；外观选项传 `None`，语言选项传 `option.other_language_notes()`。
 
 Consequences:
 
-- 六张语言面板每张列出六行说明（简体中文、繁體中文、English、Français、Deutsch、Русский 各一行），例如简体面板含「简体中文: 繁体中文 · 英语 · 法语 · 德语 · 俄语」与「English: Traditional Chinese · English · French · German · Russian」；面板随内容增高，页面可滚动。
-- 根包 `cargo test` 129 通过、`cargo build` 成功，`NGY_PAGE=appearance` + `NGY_LANG=zh-CN` 临时副本库实拍确认六张语言面板各有六行说明。
+- 六张语言面板各多一行说明：简体中文显示「简体中文: 簡體中文 · Simplified Chinese · chinois simplifié · Vereinfachtes Chinesisch · упрощённый китайский」，English 显示「English: 英语 · 英語 · anglais · Englisch · английский」，其余四张同理；窄面板内自动换行。
+- 根包测试与构建待并发占用的 cargo 锁释放后复跑复核。
 
 ## ADR-131 — 编辑器页签条固定单行：页签收缩省略而不换行
 

@@ -89,7 +89,7 @@ fn option_panel(
     theme: &Theme,
     id: SharedString,
     label: String,
-    detail: Option<Vec<String>>,
+    detail: Option<String>,
     selected: bool,
     pick: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
@@ -104,15 +104,13 @@ fn option_panel(
                 .when(selected, |this| this.font_weight(FontWeight::SEMIBOLD))
                 .child(label),
         );
-    if let Some(lines) = detail {
-        for line in lines {
-            body = body.child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(line),
-            );
-        }
+    if let Some(detail) = detail {
+        body = body.child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(detail),
+        );
     }
     let mut panel = h_flex()
         .id(id)

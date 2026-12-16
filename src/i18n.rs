@@ -79,31 +79,17 @@ impl Lang {
         tr(self, key)
     }
 
-    /// 以 `render` 语言列出除 `self` 之外的其它五种语言。
-    pub fn other_language_names_in(self, render: Lang) -> String {
-        LOCALES
+    /// 语言页选项面板下的说明：把面板这门语言的名字用其它五种语言各写一遍，
+    /// 连面板自己那种语言共六种写法；这样只懂其中任何一种语言的读者都能认出这张面板。
+    pub fn other_language_notes(self) -> String {
+        let names = LOCALES
             .iter()
             .copied()
             .filter(|other| *other != self)
-            .map(|other| render.language_name_of(other))
+            .map(|other| other.language_name_of(self))
             .collect::<Vec<_>>()
-            .join(" · ")
-    }
-
-    /// 语言页选项面板下的说明：同一个「其它五种语言」名单分别用六种语言写一遍，
-    /// 这样只懂其中任何一种语言的读者都能读懂这张面板。
-    pub fn other_language_notes(self) -> Vec<String> {
-        LOCALES
-            .iter()
-            .copied()
-            .map(|render| {
-                format!(
-                    "{}: {}",
-                    render.native(),
-                    self.other_language_names_in(render)
-                )
-            })
-            .collect()
+            .join(" · ");
+        format!("{}: {}", self.native(), names)
     }
 
     /// 把任意 BCP 47 标签映射到这六档之一，认不出返回 `None`。
@@ -349,40 +335,43 @@ mod tests {
         );
     }
 
-    /// 语言页选项下的说明：同一份「其它五种语言」名单用六种语言各写一行。
+    /// 语言页选项下的说明：把面板语言名用其它五种语言各写一遍（连标题共六种写法）。
     #[test]
-    fn other_language_notes_render_the_list_in_all_six_languages() {
-        let notes = Lang::ZhCn.other_language_notes();
-        assert_eq!(
-            notes,
-            [
-                "简体中文: 繁体中文 · 英语 · 法语 · 德语 · 俄语",
-                "繁體中文: 繁體中文 · 英語 · 法語 · 德語 · 俄語",
-                "English: Traditional Chinese · English · French · German · Russian",
-                "Français: chinois traditionnel · anglais · français · allemand · russe",
-                "Deutsch: Traditionelles Chinesisch · Englisch · Französisch · Deutsch · Russisch",
-                "Русский: традиционный китайский · английский · французский · немецкий · русский",
-            ]
-        );
+    fn other_language_notes_render_the_panel_name_in_all_six_languages() {
+        let cases = [
+            (
+                Lang::ZhCn,
+                "简体中文: 簡體中文 · Simplified Chinese · chinois simplifié · Vereinfachtes Chinesisch · упрощённый китайский",
+            ),
+            (
+                Lang::ZhTw,
+                "繁體中文: 繁体中文 · Traditional Chinese · chinois traditionnel · Traditionelles Chinesisch · традиционный китайский",
+            ),
+            (
+                Lang::En,
+                "English: 英语 · 英語 · anglais · Englisch · английский",
+            ),
+            (
+                Lang::Fr,
+                "Français: 法语 · 法語 · French · Französisch · французский",
+            ),
+            (
+                Lang::De,
+                "Deutsch: 德语 · 德語 · German · allemand · немецкий",
+            ),
+            (
+                Lang::Ru,
+                "Русский: 俄语 · 俄語 · Russian · russe · Russisch",
+            ),
+        ];
+        for (lang, expected) in cases {
+            assert_eq!(lang.other_language_notes(), expected, "{}", lang.code());
+        }
         for lang in LOCALES {
-            let notes = lang.other_language_notes();
-            assert_eq!(notes.len(), 6, "{} 应当有六行", lang.code());
-            for render in LOCALES {
-                let list = lang.other_language_names_in(render);
-                assert_eq!(
-                    list.split(" · ").count(),
-                    5,
-                    "{}/{} 应当恰好列五项",
-                    lang.code(),
-                    render.code()
-                );
-                assert!(
-                    !list.contains(render.language_name_of(lang)),
-                    "{}/{} 的说明里混进了面板自己",
-                    lang.code(),
-                    render.code()
-                );
-            }
+            let note = lang.other_language_notes();
+            let (prefix, names) = note.split_once(": ").expect("说明要有「本语言: 」前缀");
+            assert_eq!(prefix, lang.native());
+            assert_eq!(names.split(" · ").count(), 5, "{} 应当列其它五种", lang.code());
         }
     }
 
