@@ -110,7 +110,7 @@ impl Shell {
         theme: &Theme,
         depth: usize,
         entry: code_rs::CodeEntry,
-    ) -> Stateful<Div> {
+    ) -> impl IntoElement {
         let weak = cx.weak_entity();
         let expanded = entry.is_dir && self.code.explorer.expanded.contains(&entry.path);
         let active = self.code.explorer.active.as_deref() == Some(entry.path.as_str());
@@ -124,7 +124,11 @@ impl Shell {
         let click_target = weak.clone();
         let click_path = entry.path.clone();
         let is_dir = entry.is_dir;
-        let menu = self.code_explorer_menu(cx, theme, &entry, weak);
+        let menu_weak = weak.clone();
+        let menu_lang = self.lang;
+        let menu_path = entry.path.clone();
+        let menu_root = self.code.root_path.clone();
+        let menu_is_dir = entry.is_dir;
         h_flex()
             .id(SharedString::from(format!("code-explorer-{}", entry.path)))
             .items_center()
@@ -151,7 +155,6 @@ impl Shell {
                     .text_ellipsis()
                     .child(entry.name.clone()),
             )
-            .child(menu)
             .click(theme, move |_, window, app| {
                 let target = click_target.clone();
                 let path = click_path.clone();
@@ -164,149 +167,16 @@ impl Shell {
                     }
                 });
             })
-    }
-
-    fn code_explorer_menu(
-        &self,
-        _cx: &mut Context<Self>,
-        _theme: &Theme,
-        entry: &code_rs::CodeEntry,
-        weak: WeakEntity<Self>,
-    ) -> AnyElement {
-        let lang = self.lang;
-        let is_dir = entry.is_dir;
-        let path = entry.path.clone();
-        let menu_id = SharedString::from(format!("code-explorer-menu-{}", entry.path));
-        let root_text = self.code.root_path.clone();
-        Button::new(menu_id)
-            .ghost()
-            .compact()
-            .icon(IconName::Ellipsis)
-            .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {
-                let mut menu = menu.min_w(px(180.));
-                if is_dir {
-                    let w = weak.clone();
-                    let dir = path.clone();
-                    menu = menu.item(
-                        PopupMenuItem::new(tr(lang, "codeMenuNewFile").to_string()).on_click(
-                            move |_, window, cx| {
-                                let target = w.clone();
-                                let dir = dir.clone();
-                                let _ = target.update(cx, |this, cx| {
-                                    this.open_code_prompt(
-                                        CodePrompt::NewFile { parent: dir },
-                                        window,
-                                        cx,
-                                    );
-                                    cx.notify();
-                                });
-                            },
-                        ),
-                    );
-                    let w = weak.clone();
-                    let dir = path.clone();
-                    menu = menu.item(
-                        PopupMenuItem::new(tr(lang, "codeMenuNewFolder").to_string()).on_click(
-                            move |_, window, cx| {
-                                let target = w.clone();
-                                let dir = dir.clone();
-                                let _ = target.update(cx, |this, cx| {
-                                    this.open_code_prompt(
-                                        CodePrompt::NewFolder { parent: dir },
-                                        window,
-                                        cx,
-                                    );
-                                    cx.notify();
-                                });
-                            },
-                        ),
-                    );
-                } else {
-                    let w = weak.clone();
-                    let target_path = path.clone();
-                    menu = menu.item(
-                        PopupMenuItem::new(tr(lang, "codeMenuOpen").to_string()).on_click(
-                            move |_, window, cx| {
-                                let target = w.clone();
-                                let target_path = target_path.clone();
-                                let _ = target.update(cx, |this, cx| {
-                                    this.open_code_file(&target_path, window, cx);
-                                    cx.notify();
-                                });
-                            },
-                        ),
-                    );
-                }
-                let w = weak.clone();
-                let target_path = path.clone();
-                menu = menu.item(
-                    PopupMenuItem::new(tr(lang, "codeMenuRevealSystem").to_string()).on_click(
-                        move |_, _, cx| {
-                            let target = w.clone();
-                            let target_path = target_path.clone();
-                            let _ = target.update(cx, |this, cx| {
-                                this.reveal_code_path(&target_path);
-                                cx.notify();
-                            });
-                        },
-                    ),
-                );
-                let w = weak.clone();
-                let target_path = path.clone();
-                menu = menu.item(
-                    PopupMenuItem::new(tr(lang, "codeMenuCopyPath").to_string()).on_click(
-                        move |_, _, cx| {
-                            cx.write_to_clipboard(ClipboardItem::new_string(target_path.clone()));
-                            let target = w.clone();
-                            let _ = target.update(cx, |_, cx| cx.notify());
-                        },
-                    ),
-                );
-                let full = absolute_code_path(&root_text, &path);
-                menu = menu.item(
-                    PopupMenuItem::new(tr(lang, "codeMenuCopyFullPath").to_string()).on_click(
-                        move |_, _, cx| {
-                            cx.write_to_clipboard(ClipboardItem::new_string(full.clone()));
-                        },
-                    ),
-                );
-                let w = weak.clone();
-                let target_path = path.clone();
-                menu = menu.item(
-                    PopupMenuItem::new(tr(lang, "codeMenuRename").to_string()).on_click(
-                        move |_, window, cx| {
-                            let target = w.clone();
-                            let target_path = target_path.clone();
-                            let _ = target.update(cx, |this, cx| {
-                                this.open_code_prompt(
-                                    CodePrompt::Rename { path: target_path },
-                                    window,
-                                    cx,
-                                );
-                                cx.notify();
-                            });
-                        },
-                    ),
-                );
-                if !is_dir {
-                    let w = weak.clone();
-                    let target_path = path.clone();
-                    menu = menu.item(
-                        PopupMenuItem::new(tr(lang, "modelDelete").to_string()).on_click(
-                            move |_, _, cx| {
-                                let target = w.clone();
-                                let target_path = target_path.clone();
-                                let _ = target.update(cx, |this, cx| {
-                                    this.code.delete_pending = Some(target_path);
-                                    cx.notify();
-                                });
-                            },
-                        ),
-                    );
-                }
-                menu
+            .context_menu(move |menu, _, _| {
+                fill_code_explorer_menu(
+                    menu,
+                    menu_weak.clone(),
+                    menu_lang,
+                    menu_is_dir,
+                    &menu_path,
+                    &menu_root,
+                )
             })
-            .into_any_element()
     }
 
     pub(crate) fn refresh_code_tree(&mut self, cx: &mut Context<Self>) {
@@ -482,4 +352,125 @@ impl Shell {
         }
         cx.notify();
     }
+}
+
+/// 资源管理条目的右键菜单（展开时重建全部项）。
+fn fill_code_explorer_menu(
+    menu: PopupMenu,
+    weak: WeakEntity<Shell>,
+    lang: Lang,
+    is_dir: bool,
+    path: &str,
+    root_text: &str,
+) -> PopupMenu {
+    let mut menu = menu.min_w(px(180.));
+    if is_dir {
+        let w = weak.clone();
+        let dir = path.to_string();
+        menu = menu.item(
+            PopupMenuItem::new(tr(lang, "codeMenuNewFile").to_string()).on_click(
+                move |_, window, cx| {
+                    let target = w.clone();
+                    let dir = dir.clone();
+                    let _ = target.update(cx, |this, cx| {
+                        this.open_code_prompt(CodePrompt::NewFile { parent: dir }, window, cx);
+                        cx.notify();
+                    });
+                },
+            ),
+        );
+        let w = weak.clone();
+        let dir = path.to_string();
+        menu = menu.item(
+            PopupMenuItem::new(tr(lang, "codeMenuNewFolder").to_string()).on_click(
+                move |_, window, cx| {
+                    let target = w.clone();
+                    let dir = dir.clone();
+                    let _ = target.update(cx, |this, cx| {
+                        this.open_code_prompt(CodePrompt::NewFolder { parent: dir }, window, cx);
+                        cx.notify();
+                    });
+                },
+            ),
+        );
+    } else {
+        let w = weak.clone();
+        let target_path = path.to_string();
+        menu = menu.item(
+            PopupMenuItem::new(tr(lang, "codeMenuOpen").to_string()).on_click(
+                move |_, window, cx| {
+                    let target = w.clone();
+                    let target_path = target_path.clone();
+                    let _ = target.update(cx, |this, cx| {
+                        this.open_code_file(&target_path, window, cx);
+                        cx.notify();
+                    });
+                },
+            ),
+        );
+    }
+    let w = weak.clone();
+    let target_path = path.to_string();
+    menu = menu.item(
+        PopupMenuItem::new(tr(lang, "codeMenuRevealSystem").to_string()).on_click(
+            move |_, _, cx| {
+                let target = w.clone();
+                let target_path = target_path.clone();
+                let _ = target.update(cx, |this, cx| {
+                    this.reveal_code_path(&target_path);
+                    cx.notify();
+                });
+            },
+        ),
+    );
+    let w = weak.clone();
+    let target_path = path.to_string();
+    menu = menu.item(
+        PopupMenuItem::new(tr(lang, "codeMenuCopyPath").to_string()).on_click(
+            move |_, _, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(target_path.clone()));
+                let target = w.clone();
+                let _ = target.update(cx, |_, cx| cx.notify());
+            },
+        ),
+    );
+    let full = absolute_code_path(root_text, path);
+    menu = menu.item(
+        PopupMenuItem::new(tr(lang, "codeMenuCopyFullPath").to_string()).on_click(
+            move |_, _, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(full.clone()));
+            },
+        ),
+    );
+    let w = weak.clone();
+    let target_path = path.to_string();
+    menu = menu.item(
+        PopupMenuItem::new(tr(lang, "codeMenuRename").to_string()).on_click(
+            move |_, window, cx| {
+                let target = w.clone();
+                let target_path = target_path.clone();
+                let _ = target.update(cx, |this, cx| {
+                    this.open_code_prompt(CodePrompt::Rename { path: target_path }, window, cx);
+                    cx.notify();
+                });
+            },
+        ),
+    );
+    if !is_dir {
+        let w = weak.clone();
+        let target_path = path.to_string();
+        menu = menu.item(
+            PopupMenuItem::new(tr(lang, "modelDelete").to_string()).on_click(
+                move |_, _, cx| {
+                    let target = w.clone();
+                    let target_path = target_path.clone();
+                    let _ = target.update(cx, |this, cx| {
+                        this.code.delete_pending = Some(target_path);
+                        cx.notify();
+                    });
+                },
+            ),
+        );
+    }
+    menu
 }
