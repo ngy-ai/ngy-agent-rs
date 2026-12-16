@@ -5976,3 +5976,24 @@ Consequences:
 - 验证：根包 `cargo test` 129 通过、`cargo build` 成功、改动文件 clippy 无警告；临时副本库 + `NGY_UI` / `NGY_LANG=zh-CN` 实拍资源管理面板确认多色图标、展开态与通用回退。
 - 只改资源管理面板；搜索、版本控制、编辑器页签、状态栏按钮仍用原来的 `IconName`。
 
+
+## ADR-133 — 版本控制面板复用 Material 文件图标
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 用户要求版本控制的文件图标也使用 VS Code 的 Material Icon Theme，与资源管理面板一致。
+- 原网页 `web-admin/src/components/code/CodeSourceControl.jsx` 只有展开箭头、状态字母与路径文字，没有文件 / 文件夹图标；窗口侧树形视图的文件夹此前用 Lucide `FolderClosed` / `FolderOpen`，文件行只有状态字母。Material 图标表与 180 个嵌入 SVG 已由 ADR-132 落在 `src/assets/material_icons`，直接复用。
+
+Decision:
+
+1. `src/pages/code/source.rs::code_git_tree` 的文件夹行把 `Icon::new(FolderClosed / FolderOpen)` 换成 `gpui_kit::img(material_icons::icon_path(folder_icon_id(&name, !collapsed)))` 15px，按文件夹段名与展开态选图标，颜色由 SVG 自带（不挂 `text_color`）。
+2. `code_git_change_row`（树形里的文件与扁平列表共用）在状态字母与文件名之间插入 15px 的 `material_icons::file_icon_id(&name)` 图片；`name` 取路径末段，`web/package.json` 这类路径才能命中按完整文件名映射的 `npm` 图标。状态字母、颜色、点击与缩进不变。
+3. 不新增图标或映射：继续使用 ADR-132 的生成物与 `AppAssets`；`src/assets/material_icons` 与夹具零改动。
+
+Consequences:
+
+- 版本控制面板的树形与扁平两种排布都显示 Material 彩色文件图标，树形文件夹显示 Material 文件夹图标，与资源管理面板同一套观感；资源管理之外的搜索、编辑器页签、状态栏按钮仍用 Lucide。
+- 验证：根包 `cargo build` 成功、`cargo test` 129 通过、`cargo check` 后改动文件 clippy 无警告；临时副本库 + `NGY_UI` / `NGY_LANG=zh-CN` 实拍版本控制扁平列表（状态字母后紧跟 `.md` / `.py` 等彩色图标）与树形（`docs` / `transformer` 蓝色文件夹、`.ngy-agent` / `agent` 灰色文件夹、嵌套 `.md` / `.html` 文件图标），临时强制树形的开关已还原。
+

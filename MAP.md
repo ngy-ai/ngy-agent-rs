@@ -182,6 +182,8 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **资源管理使用 VS Code 的 Material 文件图标主题 2026-12-16（ADR-132）**：`dao-rs/fixtures/gen_material_icons.mjs` 用 node 求值原仓 `fileIcons.js` 生成 `dao-rs/fixtures/material_icons.json`（201 文件例 / 50 文件夹例），把映射引用的 180 个 SVG 从 `web-admin/public/material-icons` 复制到 `assets/material-icons/` 并生成 `src/assets/material_icons/{mapping,icons}.rs`；`src/assets/material_icons/mod.rs` 提供同名解析（文件名 → 最长扩展名 → 回退），`AppAssets::load` 服务 `material-icons/<id>.svg`；`pages/code/explorer.rs` 用 `gpui_kit::img` 15px 渲染多色 SVG（`svg()` 会把整图染成单色），`src/tests/material_icons.rs` 对照夹具与嵌入字节；根包 `cargo test` 129 通过、`cargo build` 成功，临时副本库实拍确认彩色图标与回退。
 
+**版本控制面板复用 Material 文件图标 2026-12-16（ADR-133）**：`pages/code/source.rs` 的树形文件夹行改用 `folder_icon_id(name, !collapsed)` 的 15px `gpui_kit::img`，`code_git_change_row` 在状态字母与文件名之间插入按路径末段解析的 `file_icon_id` 图标（`web/package.json` 命中 npm）；复用 ADR-132 的映射与嵌入 SVG，无新生成物；根包 `cargo test` 129 通过，临时副本库实拍确认扁平列表与树形面板里的彩色文件 / 文件夹图标。
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |

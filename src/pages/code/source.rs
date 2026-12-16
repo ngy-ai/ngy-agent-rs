@@ -253,9 +253,16 @@ impl Shell {
                                     .text_color(theme.muted_foreground),
                             )
                             .child(
-                                Icon::new(IconName::FolderClosed)
-                                    .size(px(12.))
-                                    .text_color(theme.muted_foreground),
+                                // 版本控制也走 Material Icon Theme（ADR-133）：文件夹按名字与
+                                // 展开态选图标，颜色由 SVG 自带（不挂 `text_color`）。
+                                gpui_kit::img(crate::assets::material_icons::icon_path(
+                                    crate::assets::material_icons::folder_icon_id(
+                                        folder.rsplit('/').next().unwrap_or(&folder),
+                                        !collapsed,
+                                    ),
+                                ))
+                                .size(px(15.))
+                                .into_any_element(),
                             )
                             .child(
                                 div()
@@ -331,6 +338,14 @@ impl Shell {
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(color)
                     .child(badge.to_string()),
+            )
+            .child(
+                // 文件名取路径末段再选图标，`web/package.json` 才能命中 npm 图标。
+                gpui_kit::img(crate::assets::material_icons::icon_path(
+                    crate::assets::material_icons::file_icon_id(&name),
+                ))
+                .size(px(15.))
+                .into_any_element(),
             )
             .child(
                 div()
