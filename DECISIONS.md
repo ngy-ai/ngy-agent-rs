@@ -5653,6 +5653,26 @@ Consequences:
 - 点击主页按钮从管理页 / 带右侧面板视图回到无侧栏任务台首页并展开会话列；侧栏工作台按钮语义不变。
 - 验证：`cargo test` 115 通过（含 `tests/icons.rs` 扫描确认 `House` 可从 `AppAssets` 加载与新落点断言），`cargo clippy --all-targets` 对新增测试零警告；`cargo build` 因正在运行的 `target/debug/ngy-rust-agent.exe` 占用 exe 未能落盘，未实拍。
 
+## ADR-118 — 版本控制的树形视图改成真正的嵌套目录树
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 用户截图圈出版本控制面板（右栏列表视图）并给出参考树形图：树形视图应按完整路径嵌套成可展开 / 折叠的目录层级，带缩进、折叠箭头与文件夹图标，而不是把 `src/pages/code/mod.rs` 只按最近一层目录平铺成 `src/pages` 下的一个文件。
+- 此前 `code_git_groups` 只按 `rsplit_once('/')` 把改动分成「根文件 + 每个父目录一组」，子树之间没有层级，也没有祖先折叠。
+
+Decision:
+
+1. `src/pages/code/model.rs` 删去 `code_git_groups`，新增 `GitTreeRow`（`Folder { path, name, depth, count, collapsed }` / `File { depth, change }`）与 `code_git_tree_rows(changes, collapsed)`：按 `/` 逐段建目录树，目录保持改动首次出现的顺序，同层先目录后文件，`count` 为该目录下改动文件总数；`collapsed` 命中的目录不展开子树（保留目录行本身）。
+2. `src/pages/code/source.rs` 的 `code_git_tree` 直接遍历行模型：目录行按 `8 + depth * 12` 缩进，画 ChevronRight / ChevronDown 与 FolderClosed / FolderOpen 图标、文件数，点击整行切换 `git_collapsed`（存完整相对路径）；文件行同样按深度缩进，保留状态字母与名称，点击打开文件。列表视图仍以深度 0 复用同一行绘制。
+3. `src/tests/code.rs` 用 `git_tree_rows_nest_folders_and_keep_folders_before_files` 与 `git_tree_rows_hide_children_of_collapsed_folders` 取代旧分组测试，钉住多级嵌套、深度、先目录后文件、目录计数与折叠隐藏子项。
+
+Consequences:
+
+- 版本控制树形视图呈现与参考图一致的多级目录树；列表视图不变。
+- 验证：根包 `cargo test code::` 10 通过（含两条新树形用例），`cargo clippy --all-targets` 对改动文件零警告。
+
 ## ADR-119 — 工作台右侧停靠面板的分隔线可拖动调宽
 
 Status: Accepted (2026-12-16)
@@ -5674,3 +5694,24 @@ Consequences:
 - 拖动分隔线时右侧停靠面板宽度直接跟随指针，左侧任务台占剩余宽度；最窄 240，1280 窗下最宽 448（给左侧保 832 = 240 + 320 + 240 + 32），最小窗 1009 下上限低于下限时优先保面板 240。
 - 宽度不跨重启持久化，重新打开窗口回到 320；只做停靠面板这条分隔线，任务台内部会话列 / 任务列表两条列边界不在本次要求里。
 - 验证：`cargo build` 零警告；根包 `cargo test` 117 通过、`cargo test --workspace` 通过。一次性探针（临时副本库 + 置顶窗口，跑完已删）：状态栏终端按钮打开停靠面板，分隔线 #e5e5e5 在逻辑 x=960；悬停该线只重绘 100 个像素（x 1208–1212、y 509–534，指示条）；左拖 100 逻辑像素后分隔线到 860.8；向左拖到头停在 832（面板 448），向右拖到头停在 1040（面板 240）。
+
+## ADR-120 — 打开任务台页面时保留工作台区域显隐状态
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 用户要求：打开任务台页面时，如果任务台页面的工作台区域被隐藏了，要记住这个状态，不要再打开；工作台区域的显示和隐藏由状态栏左侧工作台按钮控制。
+- ADR-117 的主页按钮落点与 `shell/chrome.rs` 侧栏点「任务台」都曾把 `session_pane_visible` 重置为 `true`，导致隐藏工作台区域后任何一次打开任务台都把它重新展开。
+
+Decision:
+
+1. `WorkbenchState::enter_task_home` 只清 `management_view`，不再写 `session_pane_visible`；`Shell::enter_task_workbench` 与 `Shell::open_task_home` 沿用同一落点，均保留当前显隐状态。
+2. `shell/chrome.rs` 侧栏点「任务台」同步删去 `session_pane_visible = true`，只清工作区范围并回无侧栏视图；显隐仍只由 `Shell::toggle_workbench_session_pane`（状态栏左侧工作台按钮）切换。
+3. `src/tests/workbench.rs` 把主页落点测试改成 `home_button_returns_to_task_workbench_and_keeps_session_pane_state`，对 `false` / `true` 两态断言进入任务台后原样保持。
+
+Consequences:
+
+- 在任务台隐藏工作台区域后，切到管理页 / 右侧面板 / 其他入口再打开任务台，工作台区域保持隐藏；点击状态栏左侧工作台按钮才切换显示。
+- 取代 ADR-117 中「回到任务台首页即展开会话列」的那一步，ADR-117 的按钮、图标与落点其余部分不变。
+- 验证：`cargo test workbench` 5 项通过（含两态保持用例），`cargo clippy --all-targets` 对改动文件无新增警告。

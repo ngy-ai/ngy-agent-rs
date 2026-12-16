@@ -59,18 +59,20 @@ fn config_button_returns_to_workbench_only_when_already_in_management() {
 }
 
 #[test]
-fn home_button_returns_to_task_workbench_with_session_pane() {
-    let mut state = WorkbenchState {
-        management_view: true,
-        session_pane_visible: false,
-        ..WorkbenchState::default()
-    };
-    state.enter_task_home();
-    assert!(!state.management_view, "主页按钮应从管理页回到任务台工作台");
-    assert!(
-        state.session_pane_visible,
-        "主页按钮打开任务台时应展开左侧会话列"
-    );
+fn home_button_returns_to_task_workbench_and_keeps_session_pane_state() {
+    for visible in [false, true] {
+        let mut state = WorkbenchState {
+            management_view: true,
+            session_pane_visible: visible,
+            ..WorkbenchState::default()
+        };
+        state.enter_task_home();
+        assert!(!state.management_view, "主页按钮应从管理页回到任务台工作台");
+        assert_eq!(
+            state.session_pane_visible, visible,
+            "主页按钮打开任务台时应保留工作台区域的显隐状态"
+        );
+    }
 }
 
 #[test]

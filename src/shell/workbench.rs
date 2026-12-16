@@ -118,10 +118,10 @@ impl WorkbenchState {
         self.management_view
     }
 
-    /// 任务台（主页）按钮落点：回到无侧栏的工作台视图并展开左侧会话列。
+    /// 任务台（主页）按钮落点：回到无侧栏的工作台视图，工作台区域的显隐
+    /// 保留状态栏左侧工作台按钮当前的状态（隐藏后再次打开任务台不强制展开）。
     pub(crate) fn enter_task_home(&mut self) {
         self.management_view = false;
-        self.session_pane_visible = true;
     }
 }
 
@@ -150,14 +150,14 @@ fn status_bar_button(
 }
 
 impl Shell {
-    /// 进入任务台工作台：不显示左侧导航，并展开任务台的会话列。
+    /// 进入任务台工作台：不显示左侧导航，保留工作台区域的显隐状态。
     pub(crate) fn enter_task_workbench(&mut self) {
         self.page = Page::Tasks;
         self.workbench.enter_task_home();
     }
 
     /// 状态栏最左侧任务台（主页）按钮：回到任务台首页，清掉工作区范围并
-    /// 展开会话列（与侧栏点「任务台」同一落点）。
+    /// 保留工作台区域显隐状态（与侧栏点「任务台」同一落点）。
     pub(crate) fn open_task_home(&mut self, cx: &mut Context<Self>) {
         self.page = Page::Tasks;
         self.workbench.enter_task_home();

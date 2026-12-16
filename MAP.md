@@ -152,7 +152,11 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **状态栏最左侧加任务台（主页）图标按钮 2026-12-16（ADR-117）**：`status-home` 用 `IconName::House`（`ExtraIcons` 补图标）排在工作台按钮之前，点击经 `Shell::open_task_home` 回到无侧栏任务台首页并展开会话列、清工作区范围；`tests/workbench.rs` 补落点断言。
 
+**版本控制树形视图改为嵌套目录树 2026-12-16（ADR-118）**：`code_git_groups` 换成 `GitTreeRow` + `code_git_tree_rows`（按 `/` 逐段建树、同层目录先于文件、目录带子树文件数、`git_collapsed` 存完整目录路径）；面板按深度缩进并画折叠箭头 / 文件夹图标与计数；`tests/code.rs` 两条新用例钉住嵌套与折叠；根包 `cargo test code::` 10 通过。
+
 **工作台停靠面板分隔线可拖动调宽 2026-12-16（ADR-119）**：`WorkbenchState` 增 `dock_width`（默认 320）与 `clamp_dock_width`（240 ≤ 宽 ≤ 窗口宽 − 832，下限 240；`TASK_LOG_PANE_WIDTH_MIN` 与任务台预算共用）；`workbench_dock` 去掉 `border_l_1`，在正文之后挂 `resize_handle(…, Axis::Horizontal).inside(HandleEdge::Leading)` + `DockDrag`，`render.rs` 在 `workbench-dock-row` 的 `on_drag_move` 里用容器右边缘减指针回声宽度；实拍拖到 420 / 448 / 240 三档与悬停指示条均命中，根包 `cargo test` 117 通过、`cargo test --workspace` 通过。
+
+**打开任务台保留工作台区域显隐状态 2026-12-16（ADR-120）**：`enter_task_home`、`enter_task_workbench`、`open_task_home` 与侧栏点「任务台」都不再重置 `session_pane_visible`，隐藏后再次打开任务台不再强制展开；显隐仍只由状态栏左侧工作台按钮控制，`tests/workbench.rs` 两态保持用例通过。
 
 ## 依赖替换对照
 

@@ -55,7 +55,6 @@ impl Shell {
                                     if page == Page::Tasks {
                                         this.workspace_scope = None;
                                         this.workbench.management_view = false;
-                                        this.workbench.session_pane_visible = true;
                                     }
                                     // 窄窗里侧栏是临时拉开的：选完一页就该收回去，
                                     // 否则页面还没看，先被它占了 255（ADR-055）。

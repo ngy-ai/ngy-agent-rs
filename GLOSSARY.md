@@ -65,7 +65,8 @@
 | workbench shell | 默认任务台工作台壳层：无左侧导航、底部状态栏、左侧工作台开关与右侧配置 / 工具按钮 | `WorkbenchState` + `src/shell/workbench.rs`（ADR-115） |
 | workbench dock | 工作台最右侧停靠面板区（默认 320px，分隔线可拖动调宽 240–448）：资源管理、搜索、版本控制、终端；点击状态栏对应图标展开或收起 | `WorkbenchPanel` + `Shell::workbench_dock` / `toggle_workbench_panel`（ADR-115/119） |
 | workbench dock handle | 停靠面板左边缘的拖动手柄：`resize_handle` + `HandleEdge::Leading`，画分隔线与悬停 / 拖动指示条，拖动宽度经 `clamp_dock_width` 写回 `WorkbenchState::dock_width` | `DockDrag` + `clamp_dock_width` + `render.rs::on_drag_move`（ADR-119） |
-| task home button | 状态栏最左侧的任务台（主页）图标按钮（`House`）：以提示语 `menuTasks` 标识，点击打开任务台首页并展开会话列 | `status-home` + `Shell::open_task_home` / `WorkbenchState::enter_task_home`（ADR-117） |
+| task home button | 状态栏最左侧的任务台（主页）图标按钮（`House`）：以提示语 `menuTasks` 标识，点击打开任务台首页并保留工作台区域显隐状态 | `status-home` + `Shell::open_task_home` / `WorkbenchState::enter_task_home`（ADR-117/120） |
+| workbench session pane | 任务台左侧会话列（工作区 / 会话列表）的显示状态，只由状态栏左侧工作台按钮切换；打开任务台页面时保留该状态不强制展开 | `WorkbenchState.session_pane_visible` + `Shell::toggle_workbench_session_pane`（ADR-116/120） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 
