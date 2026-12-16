@@ -180,6 +180,8 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **编辑器页签条固定单行 2026-12-16（ADR-131）**：`pages/code/editor.rs::code_editor_pane` 去掉 `flex_wrap()`，页签收进 `flex_1 min_w(0) overflow_hidden` 容器、保存按钮固定右侧；`code_editor_tab` 可收缩并对文件名省略；根包 `cargo check` 与 `cargo test --bin ngy-rust-agent` 129 通过。
 
+**资源管理使用 VS Code 的 Material 文件图标主题 2026-12-16（ADR-132）**：`dao-rs/fixtures/gen_material_icons.mjs` 用 node 求值原仓 `fileIcons.js` 生成 `dao-rs/fixtures/material_icons.json`（201 文件例 / 50 文件夹例），把映射引用的 180 个 SVG 从 `web-admin/public/material-icons` 复制到 `assets/material-icons/` 并生成 `src/assets/material_icons/{mapping,icons}.rs`；`src/assets/material_icons/mod.rs` 提供同名解析（文件名 → 最长扩展名 → 回退），`AppAssets::load` 服务 `material-icons/<id>.svg`；`pages/code/explorer.rs` 用 `gpui_kit::img` 15px 渲染多色 SVG（`svg()` 会把整图染成单色），`src/tests/material_icons.rs` 对照夹具与嵌入字节；根包 `cargo test` 129 通过、`cargo build` 成功，临时副本库实拍确认彩色图标与回退。
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |

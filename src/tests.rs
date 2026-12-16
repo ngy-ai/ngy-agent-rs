@@ -12,6 +12,7 @@ mod deny_and_paging;
 mod icons;
 mod layout;
 mod markdown;
+mod material_icons;
 mod schedules;
 mod search;
 mod session_menu;

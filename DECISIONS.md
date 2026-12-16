@@ -5953,3 +5953,26 @@ Consequences:
 - 页签条始终单行，编辑器高度不再随打开页签数量下降；打开很多页签时名字变短但仍可点选与关闭。
 - 根包 `cargo check` 与 `cargo test --bin ngy-rust-agent`（129 通过）确认；实拍需重启替换被占用 exe 后复核。
 
+## ADR-132 — 资源管理使用 VS Code 的 Material 文件图标主题
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 用户截图指出资源管理面板的文件夹 / 文件前面全是同一套通用图标（`FolderOpen` / `FolderClosed` / `FileText`），要求换成 VS Code 的 Material Icon Theme。
+- 原网页已经把这件事做了：`web-admin/src/components/code/CodeExplorer.jsx` 通过 `utils/fileIcons.js` 选择图标，表在 `utils/materialIcons.json`，SVG 在 `public/material-icons/`（`scripts/sync-material-icons.js` 从 `material-icon-theme@5.41.0` 精选 180 个，合计约 104 KB）。只有资源管理器用它，搜索 / 版本控制 / 编辑器页签仍走原来的 Lucide。
+
+Decision:
+
+1. 生成器 `dao-rs/fixtures/gen_material_icons.mjs` 从原仓根运行：用 node 求值真的 `fileIcons.js`（把 JSON import 换成字面量）跑映射表的每个键加边界名（多段扩展名、大写、点文件、空名、未知名），写 `dao-rs/fixtures/material_icons.json`（201 个文件例、50 个文件夹例、180 个图标 id）；把映射引用到的 180 个 SVG 原样复制到 `assets/material-icons/`；同时生成 `src/assets/material_icons/mapping.rs`（四张按键排序的表 + 三个回退 id）与 `icons.rs`（按 id 排序的 `include_bytes!` 表）。源图标集合与映射引用集合不等时生成器直接失败。
+2. `src/assets/material_icons/mod.rs` 提供 `file_icon_id` / `folder_icon_id` / `icon_path` / `load`，顺序照 `fileIcons.js`：小写 → 完整文件名 → 最长扩展名候选 → 回退 `file` / `folder` / `folder-open`；图标在资源源里的路径是 `material-icons/<id>.svg`，由 `assets.rs::AppAssets::load` 在 Lucide 之前直接返回嵌入字节。
+3. `pages/code/explorer.rs::code_explorer_row` 改用 `gpui_kit::img(icon_path(id)).size(px(15.))`，尺寸照原网页 `.code-tree-icon` 的 15px；不用 `Icon`/`svg()` 是因为 GPUI 的 `svg()` 会把整张 SVG 涂成单一字色，Material 图标的多色填充会全部变黑。去掉原来的 `text_color` 染色。
+4. 测试 `src/tests/material_icons.rs`：逐例对照夹具的文件 / 文件夹 / URL（去掉前导 `/`），核对嵌入 id 集合并逐个经 `AppAssets` 读取非空 `<svg` 字节；变异验证过把扩展名循环去掉后文件用例在 `sample.js` 变红。
+
+Consequences:
+
+- 资源管理面板按 Material Icon Theme 显示彩色文件 / 文件夹图标（`.py` 蓝黄、`.rs` 橙、`README.md` 蓝 info、`docs` / `tests` 等命名文件夹各有专属图标与展开态）；原映射没列的 `.python-version` 仍显示通用文件图标，与原网页一致。
+- 180 个 SVG 以字节数组嵌入二进制（源码体积约 104 KB）；增删主题图标必须改原仓映射 / `material-icon-theme` 后重跑生成器，不手改 `mapping.rs` / `icons.rs`。
+- 验证：根包 `cargo test` 129 通过、`cargo build` 成功、改动文件 clippy 无警告；临时副本库 + `NGY_UI` / `NGY_LANG=zh-CN` 实拍资源管理面板确认多色图标、展开态与通用回退。
+- 只改资源管理面板；搜索、版本控制、编辑器页签、状态栏按钮仍用原来的 `IconName`。
+

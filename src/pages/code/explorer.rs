@@ -114,14 +114,12 @@ impl Shell {
         let weak = cx.weak_entity();
         let expanded = entry.is_dir && self.code.explorer.expanded.contains(&entry.path);
         let active = self.code.explorer.active.as_deref() == Some(entry.path.as_str());
-        let icon = if entry.is_dir {
-            if expanded {
-                IconName::FolderOpen
-            } else {
-                IconName::FolderClosed
-            }
+        // Material Icon Theme（ADR-132）：文件与文件夹各自按名字选 SVG，颜色写在
+        // SVG 里，所以不挂 `text_color`；尺寸照原网页的 15px。
+        let icon_id = if entry.is_dir {
+            crate::assets::material_icons::folder_icon_id(&entry.name, expanded)
         } else {
-            IconName::FileText
+            crate::assets::material_icons::file_icon_id(&entry.name)
         };
         let click_target = weak.clone();
         let click_path = entry.path.clone();
@@ -138,9 +136,11 @@ impl Shell {
             .rounded_md()
             .when(active, |el| el.bg(theme.accent))
             .child(
-                Icon::new(icon)
-                    .size(px(14.))
-                    .text_color(theme.muted_foreground),
+                // 走 `img` 而不是 `Icon`/`svg()`：GPUI 的 `svg()` 把整张图涂成单一字色，
+                // Material 图标的多色填充（Python 蓝黄、Rust 橙、文件夹灰）会全黑。
+                gpui_kit::img(crate::assets::material_icons::icon_path(icon_id))
+                    .size(px(15.))
+                    .into_any_element(),
             )
             .child(
                 div()

@@ -15,6 +15,9 @@ use std::borrow::Cow;
 use gpui_kit::assets::Assets;
 use gpui_kit::{AssetSource, Result, SharedString};
 
+/// 资源管理的 Material 文件图标（ADR-132），路径前缀 `material-icons/`。
+pub(crate) mod material_icons;
+
 gpui_kit::assets::icon_assets!(
     ExtraIcons,
     [Sparkles, SendHorizontal, Copy, Check, GitBranch, X, Trash, Code, Save, House]
@@ -25,6 +28,9 @@ pub(crate) struct AppAssets;
 
 impl AssetSource for AppAssets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        if let Some(bytes) = material_icons::load(path) {
+            return Ok(Some(Cow::Borrowed(bytes)));
+        }
         match Assets.load(path) {
             Ok(asset) => Ok(asset),
             Err(_) => ExtraIcons.load(path),
