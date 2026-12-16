@@ -1233,5 +1233,7 @@
   "guiGitDefaultViewLabel": "默认视图",
   "guiGitDefaultViewCurrent": "当前默认",
   "guiGitDefaultViewHint": "打开版本控制面板时使用的视图；选中即保存到窗口的 ui.json。面板菜单里的切换只影响当前这次，不改这里的默认值。",
-  "guiPrefsSourceWindow": "窗口偏好"
+  "guiPrefsSourceWindow": "窗口偏好",
+  "guiEventField": "字段",
+  "guiEventValue": "值"
 }

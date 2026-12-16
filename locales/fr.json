@@ -1233,5 +1233,7 @@
   "guiGitDefaultViewLabel": "Vue par défaut",
   "guiGitDefaultViewCurrent": "Valeur par défaut actuelle",
   "guiGitDefaultViewHint": "Vue utilisée à l'ouverture du panneau de contrôle de version ; le choix est enregistré immédiatement dans ui.json de cette fenêtre. Le basculement dans le menu du panneau ne concerne que le panneau courant et ne modifie pas cette valeur par défaut.",
-  "guiPrefsSourceWindow": "Préférence de fenêtre"
+  "guiPrefsSourceWindow": "Préférence de fenêtre",
+  "guiEventField": "Champ",
+  "guiEventValue": "Valeur"
 }

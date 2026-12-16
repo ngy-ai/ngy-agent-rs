@@ -30,9 +30,10 @@ impl Shell {
         weak: WeakEntity<Self>,
         theme: &Theme,
         event: &EventMeta,
+        fullscreen: bool,
     ) -> AnyElement {
         let tabs = tab_items(self, event);
-        let mut row = h_flex().gap_1().flex_wrap().min_w(px(0.));
+        let mut row = h_flex().gap_1().flex_wrap().min_w(px(0.)).flex_shrink_0();
         for (tab, label, offered) in tabs {
             if !offered {
                 continue;
@@ -63,33 +64,40 @@ impl Shell {
         let content = match self.event_tab {
             EventTab::Reasoning => match self.reasoning_section(event) {
                 Some(section) => {
-                    render_sections(theme, std::slice::from_ref(&section), false).into_any_element()
+                    render_sections(theme, std::slice::from_ref(&section), false, self.lang)
+                        .into_any_element()
                 }
                 None => empty_note(theme, tr(self.lang, "eventReasoningOriginal")).into_any_element(),
             },
             EventTab::Friendly => match self.friendly_view(event) {
-                Some(view) => render_friendly(theme, &view).into_any_element(),
+                Some(view) => render_friendly(theme, &view, self.lang).into_any_element(),
                 None => payload_block(theme, &self.event_data.clone().unwrap_or_default())
                     .into_any_element(),
             },
             EventTab::Raw => match self.event_raw_editor.as_ref() {
-                Some(editor) => raw_json_editor(
-                    editor,
-                    raw_editor_height(&event.category),
-                    tr(self.lang, "eventViewRaw"),
-                ),
+                Some(editor) => {
+                    if fullscreen {
+                        // 全屏层的编辑器吃掉页签行以下的全部高度，随窗口缩放
+                        // 一起变；内联卡片仍按内容定高（150 / 450），不撑列表。
+                        raw_json_editor_filling(editor, tr(self.lang, "eventViewRaw"))
+                    } else {
+                        raw_json_editor(
+                            editor,
+                            raw_editor_height(&event.category),
+                            tr(self.lang, "eventViewRaw"),
+                        )
+                    }
+                }
                 // Defensive: a Raw tab always creates the editor on click; before
                 // that (or if the event vanished) the old text block still shows.
                 None => payload_block(theme, &self.raw_event_payload(event)).into_any_element(),
             },
         };
-        v_flex()
-            .w_full()
-            .min_w(px(0.))
-            .gap_1()
-            .child(row)
-            .child(content)
-            .into_any_element()
+        let mut root = v_flex().w_full().min_w(px(0.)).gap_1();
+        if fullscreen {
+            root = root.h_full().min_h(px(0.));
+        }
+        root.child(row).child(content).into_any_element()
     }
 
     /// Switch the detail tab. Picking 原始文本 also builds its JSON editor once:
@@ -156,12 +164,13 @@ impl Shell {
         crate::events::build_reasoning_view(&event.category, &event.title, data, self.lang)
     }
 
-    /// The 全屏 overlay: the same detail, the whole window, an × in the corner
-    /// and a click-away backdrop (ADR-084's shape).
+    /// The 全屏 overlay: the same detail filling the whole window, an × in the
+    /// corner. The card-in-backdrop shape (ADR-084) left the sidebar and the
+    /// docked panel visible, which read as "没全屏"; here the layer itself is
+    /// opaque and laid out like ADR-121's panel overlay (header + scroll body).
     pub(crate) fn event_fullscreen_modal(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
-        let dismiss_target = weak.clone();
         let close_target = weak.clone();
         let Some(event) = self
             .open_event
@@ -176,42 +185,20 @@ impl Shell {
             .absolute()
             .inset_0()
             .occlude()
+            .bg(theme.background)
             .child(
-                div()
-                    .id("event-fullscreen-backdrop")
-                    .absolute()
-                    .inset_0()
-                    .bg(theme.overlay)
-                    .on_any_mouse_down(move |_, _, cx| {
-                        let target = dismiss_target.clone();
-                        let _ = target.update(cx, |this, cx| {
-                            this.close_event_fullscreen();
-                            cx.notify();
-                        });
-                    }),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
+                v_flex()
+                    .size_full()
+                    .min_w(px(0.))
+                    .min_h(px(0.))
                     .child(
-                        v_flex()
-                            .id("event-fullscreen-card")
-                            .occlude()
+                        div()
                             .w_full()
-                            .max_w(px(920.))
-                            .max_h_full()
-                            .overflow_y_scroll()
-                            .gap_2()
-                            .p_4()
-                            .m_4()
-                            .rounded_lg()
-                            .border_1()
+                            .min_w(px(0.))
+                            .px_4()
+                            .py_2()
+                            .border_b_1()
                             .border_color(theme.border)
-                            .bg(theme.background)
                             .child(
                                 h_flex()
                                     .items_center()
@@ -239,8 +226,17 @@ impl Shell {
                                                 });
                                             }),
                                     ),
-                            )
-                            .child(self.event_detail(weak.clone(), theme, &event)),
+                            ),
+                    )
+                    .child(
+                        v_flex()
+                            .id("event-fullscreen-body")
+                            .flex_1()
+                            .min_h(px(0.))
+                            .min_w(px(0.))
+                            .w_full()
+                            .p_4()
+                            .child(self.event_detail(weak, theme, &event, true)),
                     ),
             )
             .into_any_element()
@@ -374,10 +370,37 @@ pub(crate) fn raw_json_editor(
         .into_any_element()
 }
 
+/// 全屏层的只读 JSON 编辑器：高度不写死，`flex_1` 吃掉页签行以下的全部
+/// 剩余空间，窗口尺寸变化时随根布局重算（gpui 每次 resize 都重跑 render）。
+/// 与 `raw_json_editor` 共用同一份 `EditorState`，折叠 / 滚动 / 选中都在。
+pub(crate) fn raw_json_editor_filling(
+    editor: &Entity<EditorState>,
+    label: &'static str,
+) -> AnyElement {
+    div()
+        .w_full()
+        .min_w(px(0.))
+        .flex_1()
+        .min_h(px(0.))
+        .on_mouse_down(gpui_kit::MouseButton::Left, |_, _, cx| {
+            cx.stop_propagation();
+        })
+        .child(
+            Editor::new(editor)
+                .readonly(true)
+                .aria_label(label)
+                .w_full()
+                .min_w(px(0.))
+                .h_full()
+                .min_h(px(0.)),
+        )
+        .into_any_element()
+}
+
 /// The friendly view, laid out: a headline, a short table of facts, then the
 /// sections. Plain text throughout — the source renders Markdown for prose,
 /// which this window's renderer does not carry yet; the words are the same.
-pub(crate) fn render_friendly(theme: &Theme, view: &FriendlyEvent) -> Div {
+pub(crate) fn render_friendly(theme: &Theme, view: &FriendlyEvent, lang: Lang) -> Div {
     let mut block = v_flex().w_full().min_w(px(0.)).gap_2();
     if !view.headline.is_empty() {
         let color = match view.tone {
@@ -396,42 +419,86 @@ pub(crate) fn render_friendly(theme: &Theme, view: &FriendlyEvent) -> Div {
         );
     }
     if !view.fields.is_empty() {
-        block = block.child(render_rows(theme, &view.fields));
+        block = block.child(render_rows(theme, &view.fields, lang));
     }
-    block.child(render_sections(theme, &view.sections, true))
+    block.child(render_sections(theme, &view.sections, true, lang))
 }
 
-fn render_rows(theme: &Theme, rows: &[crate::events::Field]) -> Div {
-    let mut table = v_flex().w_full().min_w(px(0.)).gap_0().px_2();
-    for row in rows {
-        table = table.child(
-            h_flex()
-                .gap_2()
-                .min_w(px(0.))
-                .child(
-                    div()
-                        .flex_shrink_0()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(format!("{}：", row.label)),
-                )
-                .child(if row.mono {
-                    // Ids、路径、命令这类值没有可断的词，正常折行而不是省略——
-                    // 省略会把路径里最有信息量的中段藏掉。
-                    div()
-                        .text_xs()
-                        .min_w(px(0.))
-                        .whitespace_normal()
-                        .child(row.value.clone())
-                } else {
-                    div()
-                        .text_xs()
-                        .min_w(px(0.))
-                        .whitespace_nowrap()
-                        .text_ellipsis()
-                        .child(row.value.clone())
-                }),
-        );
+fn render_rows(theme: &Theme, rows: &[crate::events::Field], lang: Lang) -> Div {
+    let caption = |text: &'static str| {
+        div()
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            .child(text)
+    };
+    let mut table = table_frame(theme).w_full().min_w(px(0.));
+    // 两列表头让这一块读作字段表，而不是一串 `Key：Value` 文本。列宽与数据行
+    // 共用 EVENT_FIELD_LABEL_WIDTH，标签与值不会在表头/行之间错开。
+    table = table.child(
+        h_flex()
+            .flex_shrink_0()
+            .px_3()
+            .py_1()
+            .border_b_1()
+            .border_color(theme.border)
+            .child(
+                div()
+                    .w(px(EVENT_FIELD_LABEL_WIDTH))
+                    .flex_shrink_0()
+                    .border_r_1()
+                    .border_color(theme.border)
+                    .pr_3()
+                    .child(caption(tr(lang, "guiEventField"))),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.))
+                    .child(caption(tr(lang, "guiEventValue"))),
+            ),
+    );
+    for (index, row) in rows.iter().enumerate() {
+        let mut line = h_flex()
+            .w_full()
+            .min_w(px(0.))
+            .px_3()
+            .py_1()
+            .gap_3();
+        if index > 0 {
+            line = line.border_t_1().border_color(theme.border);
+        }
+        line = line
+            .child(
+                div()
+                    .w(px(EVENT_FIELD_LABEL_WIDTH))
+                    .flex_shrink_0()
+                    .border_r_1()
+                    .border_color(theme.border)
+                    .pr_3()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .whitespace_normal()
+                    .child(row.label.clone()),
+            )
+            .child(if row.mono {
+                // Ids、路径、命令这类值没有可断的词，正常折行而不是省略——
+                // 省略会把路径里最有信息量的中段藏掉。
+                div()
+                    .flex_1()
+                    .text_xs()
+                    .min_w(px(0.))
+                    .whitespace_normal()
+                    .child(row.value.clone())
+            } else {
+                div()
+                    .flex_1()
+                    .text_xs()
+                    .min_w(px(0.))
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(row.value.clone())
+            });
+        table = table.child(line);
     }
     table
 }
@@ -442,11 +509,17 @@ pub(crate) fn render_friendly_sections(
     theme: &Theme,
     sections: &[crate::events::Section],
     skip_thinking: bool,
+    lang: Lang,
 ) -> Div {
-    render_sections(theme, sections, skip_thinking)
+    render_sections(theme, sections, skip_thinking, lang)
 }
 
-fn render_sections(theme: &Theme, sections: &[crate::events::Section], skip_thinking: bool) -> Div {
+fn render_sections(
+    theme: &Theme,
+    sections: &[crate::events::Section],
+    skip_thinking: bool,
+    lang: Lang,
+) -> Div {
     let mut block = v_flex().w_full().min_w(px(0.)).gap_2();
     for section in sections {
         if skip_thinking && section.kind == SectionKind::Thinking {
@@ -474,7 +547,7 @@ fn render_sections(theme: &Theme, sections: &[crate::events::Section], skip_thin
                     ),
             )
             .child(match section.kind {
-                SectionKind::Entries => render_rows(theme, &section.rows),
+                SectionKind::Entries => render_rows(theme, &section.rows, lang),
                 SectionKind::Blocks => {
                     let mut items = v_flex().w_full().min_w(px(0.)).gap_1();
                     for item in &section.items {

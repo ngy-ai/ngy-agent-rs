@@ -176,13 +176,39 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **外观与语言改成「系统」菜单下 Tab，右栏面板列出全部选项 2026-12-16（ADR-129）**：`types.rs` 在 `navGroupSystem` 追加 `Page::Appearance`（`guiAppearanceAndLanguage` / `guiSummaryAppearance`），新页 `pages/appearance.rs` 用 280px 选项面板铺开三档外观与六种语言、点选即 `apply_appearance` / 落盘 `ui.json`，选中面板带主色边框与 `Check`；`chrome.rs` 删除侧栏脚部下拉并分派页面，六份语言包补两键；根包 `cargo test` 125 通过、`cargo build` 成功，`NGY_PAGE=appearance` 实拍确认。
 
-**语言选项面板下附该语言名在其它五种语言里的写法 2026-12-16（ADR-130）**：六份 `locales/*.json` 各补 6 个 `guiLanguageName*` 键，`Lang::other_language_notes()` 生成一行「`本语言名: 其它五种语言各自对本语言的称呼`」，`pages/appearance.rs::option_panel` 标题下用 `text_xs` 灰字显示；根包 `cargo test --bin ngy-rust-agent` 130 通过。
+**语言选项面板下附该语言名在其它五种语言里的写法 2026-12-16（ADR-130）**：六份 `locales/*.json` 各补 6 个 `guiLanguageName*` 键，`Lang::other_language_notes()` 生成一行「`本语言名: 其它五种语言各自对本语言的称呼`」，`pages/appearance.rs::option_panel` 标题下用 `text_xs` 灰字显示；根包 `cargo test --bin ngy-rust-agent` 130 通过。**2026-12-16（ADR-138）**：去掉说明开头的本语言名前缀（与标题重复），只列其它五种语言名，六张语言面板同样处理。
 
 **编辑器页签条固定单行 2026-12-16（ADR-131）**：`pages/code/editor.rs::code_editor_pane` 去掉 `flex_wrap()`，页签收进 `flex_1 min_w(0) overflow_hidden` 容器、保存按钮固定右侧；`code_editor_tab` 可收缩并对文件名省略；根包 `cargo check` 与 `cargo test --bin ngy-rust-agent` 129 通过。
+
+**保存按钮改图标按钮并加其它页签三点菜单 2026-12-16（ADR-132）**：`pages/code/editor.rs` 保存按钮去掉文字只留 `IconName::Save`，右侧按需挂 `IconName::Ellipsis` 下拉（tooltip `codeEditorTabs`、`Anchor::TopRight`、可滚 320 高），菜单列出除当前页签外的其它文件页签并在点选时切换，无其它页签时隐藏；根包 `cargo check` / `cargo test --bin ngy-rust-agent` 129 通过、改动文件 clippy 无警告。
+
+**页签文件名保持完整宽度 2026-12-16（ADR-133）**：`pages/code/editor.rs::code_editor_tab` 恢复 `flex_shrink_0()` 并加 `max_w(gpui_kit::relative(1.))`，文件名按自然宽度显示，仅当整行放不下时由页签容器 `overflow_hidden` 裁掉行尾、单个超长页签走省略号；根包 `cargo check` / `cargo test --bin ngy-rust-agent` 130 通过。
 
 **资源管理使用 VS Code 的 Material 文件图标主题 2026-12-16（ADR-132）**：`dao-rs/fixtures/gen_material_icons.mjs` 用 node 求值原仓 `fileIcons.js` 生成 `dao-rs/fixtures/material_icons.json`（201 文件例 / 50 文件夹例），把映射引用的 180 个 SVG 从 `web-admin/public/material-icons` 复制到 `assets/material-icons/` 并生成 `src/assets/material_icons/{mapping,icons}.rs`；`src/assets/material_icons/mod.rs` 提供同名解析（文件名 → 最长扩展名 → 回退），`AppAssets::load` 服务 `material-icons/<id>.svg`；`pages/code/explorer.rs` 用 `gpui_kit::img` 15px 渲染多色 SVG（`svg()` 会把整图染成单色），`src/tests/material_icons.rs` 对照夹具与嵌入字节；根包 `cargo test` 129 通过、`cargo build` 成功，临时副本库实拍确认彩色图标与回退。
 
 **版本控制面板复用 Material 文件图标 2026-12-16（ADR-133）**：`pages/code/source.rs` 的树形文件夹行改用 `folder_icon_id(name, !collapsed)` 的 15px `gpui_kit::img`，`code_git_change_row` 在状态字母与文件名之间插入按路径末段解析的 `file_icon_id` 图标（`web/package.json` 命中 npm）；复用 ADR-132 的映射与嵌入 SVG，无新生成物；根包 `cargo test` 129 通过，临时副本库实拍确认扁平列表与树形面板里的彩色文件 / 文件夹图标。
+
+**任务台左侧会话列分隔线可拖动调宽 2026-12-16（ADR-136）**：`WorkbenchState` 增 `session_pane_width`（默认 240，不写盘）；`shell/workbench.rs` 增 `WORKBENCH_SESSION_PANE_MIN_WIDTH = 200`、`WORKBENCH_SESSION_PANE_RIGHT_MIN = 592`、`WORKBENCH_SESSION_PANE_RIGHT_MIN_WITH_FILE = 232`、`clamp_session_pane_width` 与 `Shell::session_pane_right_budget`；`workbench_session_column` 拆成外层固定宽列 + 内层滚动列，外层去掉 `border_r_1`、挂 `resize_handle`（`SessionPaneDrag`，`HandleEdge::Trailing`）与 `on_drag_move` 改写宽度；右侧任务台正文弹性吸收；`tests/workbench.rs` 补默认值与夹取边界用例，根包 `cargo test --bin ngy-rust-agent workbench` 10 通过。
+
+**编辑区按扩展名启用全部 tree-sitter 语法高亮 2026-12-16（ADR-134）**：根 `Cargo.toml` 的 gpui-kit 由 `tree-sitter` 改为 `tree-sitter-languages`（带入约 34 个 `tree-sitter-*` 语法 crate）；`pages/code/model.rs` 扩展 Monaco→gpui 语法映射 `GRAMMAR_BY_LANGUAGE` + `code_grammar_for_path`（shell→bash、ini/toml→toml、xml/svg→html、ps1→bash、dockerfile→bash、`.tsx`→tsx，并补 jsonl / diff / patch / proto / scala / svelte / zig / astro / elixir / erb / ejs / graphql 扩展名）；`pages/code/editor.rs::open_code_file` 改传该语法 id；`tests/code.rs` 新增 `editor_grammars_are_registered_with_a_real_parser` 经 `LanguageRegistry` 逐条确认 parser 存在；根包 `cargo test --bin ngy-rust-agent editor_grammars` 通过（1 passed / 129 filtered out）。
+
+**文件列左侧分隔线可拖动调宽 2026-12-16（ADR-135）**：`WorkbenchState` 增 `file_column_width`（默认 400，夹取复用 `clamp_file_column_width`）；`workbench_file_column` 去掉 `border_l_1`，改挂 `resize_handle(…, Axis::Horizontal).inside(HandleEdge::Leading)` + `FileColumnDrag`，容器 `on_drag_move::<FileColumnDrag>` 用右边缘减指针写回宽度，左侧任务台正文弹性让位；`tests/workbench.rs` 补默认值断言；根包 `cargo test --bin ngy-rust-agent workbench` 9 通过。
+
+**编辑器页签右键菜单 2026-12-16（ADR-137）**：`pages/code/editor.rs::code_editor_tab` 经 `ContextMenuExt::context_menu` 新挂 `pages/code/tab_menu.rs`（`CodeTabMenuState` 快照 + `fill_code_tab_menu`，动作走 `WeakEntity<Shell>`），菜单含关闭 / 其它 / 左侧 / 右侧 / 全部、复制路径 / 相对路径、重新打开编辑器的方式子菜单（文本 / 图片 / 媒体 / 系统默认应用）、添加到聊天（源 `composerBlocks` 引用块格式写入 `composer_query`）、系统文件管理器 / 资源管理器定位、固定 / 取消固定；`CodeTab` 增 `pinned` 并显示 `Pin` 图标、排序靠左、批量关闭跳过；`model.rs` 新增 `CodeTabCloseScope` / `code_tab_close_targets` / `CodeOpenWith` / `code_chat_reference` 与单测，六份语言包补 12 键；根包 `cargo test` 135 通过、`cargo build` 成功。
+
+**拖动分隔线时中间任务台最小宽度改为 350 2026-12-16（ADR-140）**：`shell/workbench.rs` 新增 `WORKBENCH_CONSOLE_PANE_MIN_WIDTH = 350`，停靠面板 / 文件列 / 会话列三处拖动夹取共用（1280 窗默认停靠 320 下停靠面板上限 690、会话列上限 610、文件列最多 370）；`session_pane_right_budget` 只返回右侧已占宽；`TASK_CONSOLE_PANE_WIDTH_MIN`（560）只留给 `layout_budget`；`tests/workbench.rs` 更新夹取边界断言，根包 `cargo test --bin ngy-rust-agent workbench` 10 通过、`layout` 13 通过。
+
+**停靠分隔线拖动改用整窗宽度夹取 2026-12-16（ADR-142）**：`shell/render.rs::on_drag_move::<DockDrag>` 原把行容器宽（整窗宽 − 会话列 240）当窗口宽传给 `clamp_dock_width`，会话列被扣两次导致中间任务台停在 590；改用 `viewport_width`，1280 窗下停靠面板上限 690、智能体任务台最窄 350；`layout.rs` 三个设计预算常量加 `#[cfg(test)]` 消掉 dead_code 警告；`cargo check` 无警告、`cargo test --bin ngy-rust-agent workbench` 10 通过。
+
+**350 最小宽度按屏幕物理像素折算 2026-12-16（ADR-143）**：用户实测 125% 缩放下任务台仍约 450 物理像素（= 350 逻辑像素 × 1.25）；`WORKBENCH_CONSOLE_PANE_MIN_WIDTH = 350` 明确为物理像素，新增 `console_pane_min_logical(scale_factor) = 350 / scale`，`shell/render.rs` 用 `window.scale_factor()` 算出逻辑下限并传入三处拖动夹取（新增 `console_min` 参数）与会话列 / 文件列 / 停靠面板渲染；`tests/workbench.rs` 按 125% 缩放（280 逻辑像素）更新边界断言，`cargo check` 无警告、`cargo test --bin ngy-rust-agent workbench` 10 通过（未实拍）。
+
+**中间任务台最小宽度改为 300 像素 2026-12-16（ADR-145）**：`WORKBENCH_CONSOLE_PANE_MIN_WIDTH` 350 → 300（物理像素，125% 下逻辑 240）；1280 窗停靠面板上限 800、最小窗 1009 上限 529；文件列在停靠 448 / 最小窗下收到 352 / 289；会话列最多 720（带文件列 320）；`tests/workbench.rs` 同步边界断言，`cargo check` 无警告、`cargo test --bin ngy-rust-agent workbench` 10 通过。
+
+**停靠分隔线夹取扣掉文件列宽度 2026-12-16（ADR-146）**：文件列打开时拖「文件列 | 资源管理」分隔线，`clamp_dock_width` 原先没扣文件列宽度导致智能体任务台被压到 0；新增 `Shell::workbench_file_column_reserved` 并在渲染、拖动闭包、`workbench_dock`、`session_pane_right_budget` 里把文件列占宽传入 `clamp_dock_width(…, file_reserved)`（1280 窗 + 文件列 400 时停靠上限 400，任务台仍守 240 逻辑像素 = 300 物理像素）；`tests/workbench.rs` 补文件列用例，`cargo check` 无警告、`cargo test --bin ngy-rust-agent workbench` 10 通过。
+
+**文件列与停靠面板最小宽度也按 300 物理像素 2026-12-16（ADR-147）**：`WORKBENCH_DOCK_MIN_WIDTH` / `WORKBENCH_FILE_MIN_WIDTH` 改为物理像素 300（原逻辑 240），新增 `physical_min_logical` / `WorkbenchMins` / `workbench_mins(scale_factor)` 统一折算三处下限；三处 clamp 与 `workbench_*` 方法改为传 `mins`；`tests/workbench.rs` 断言 100% 下 300 逻辑像素、125% 下 240 逻辑像素，并补 100% 下停靠 / 文件列最窄断言；`cargo check` 无警告、`cargo test --bin ngy-rust-agent workbench` 10 通过。
+
+**会话列分组头对齐「工作台」标题与「任务」组去文件夹图标 2026-12-16（ADR-144）**：`pages/tasks/sessions.rs` 的 `session_workspaces_header` 与 `session_group_header` 在 `bare_row()` 后覆写 `.px_0()`，折叠按钮覆写 `.w(px(16.))`，让「工作空间」标题、工作区行和任务行与列顶「工作台」标题同从 `p_3` 12px 起排；`session_group_header` 仅在 `workspace_id.is_some()` 时画文件夹图标，无工作区的「任务」组保留折叠箭头 / 名称 / 计数 / `+` 且行高样式一致；`cargo test --bin ngy-rust-agent` 136 通过，125% DPI 临时副本库实拍确认左缘对齐。
 
 ## 依赖替换对照
 
@@ -232,3 +258,46 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 `learn-claude-code/`、`test/`、`web-admin/`、`data/` 下的模型资源、`scripts/`、`.githooks/`。
 详见 ADR-005。
+
+**版本控制默认树形视图、全局配置可设置默认值 2026-12-16（ADR-139）**：`UiPrefs` 增 `GitViewChoice`（`ui.json` 的 `gitView`，默认 `tree`），`prepare_code_context` 取默认值初始化 `code.git_tree_view`；全局配置页顶部新增窗口偏好卡（来源徽标「窗口偏好」、下拉选树形 / 列表、选中即写 `ui.json`），六份语言包补 5 个 `gui*` 键；根包 `cargo test` 136 通过。
+
+**编辑器页签条横向滚动到当前文件、VS Code 式激活样式 2026-12-16（ADR-141）**：`CodeMode` 增 `tabs_scroll: ScrollHandle`，页签条改 `overflow_x_scroll` + `track_scroll` + 横向细 `Scrollbar`（`ScrollbarMode::Always`，仅溢出时画）；`Shell::reveal_active_code_tab` 在打开 / 切换 / 关闭 / 固定 / 右键重开后 `scroll_to_item(active)`；激活页签用 `tab_active` / `tab_active_foreground` / 半粗体 / 顶部 2px `primary` 线，页签条底色 `tab_bar`，`ClickTo::click_with` 让未激活悬停用 `secondary_hover`；根包 `cargo test --bin ngy-rust-agent` 136 通过（未实拍）。
+**任务列表行去掉事件数量 2026-12-16（ADR-148）**：用户截图圈出任务列表元信息行的「事件数量 N」，`pages/tasks/task_list.rs::task_row` 删掉该项渲染；详情面板「运行信息」里的事件数量保留；`cargo build` 通过，`cargo test` 143 通过 1 失败（无关的 AI 列宽夹取用例）。
+
+**编程模式右侧智能体列 2026-12-16（ADR-149）**：`pages/code/agent_pane.rs` 新增可拖动列（默认 340 / 280–640 / 编辑器保底 320），复用任务台 `task_column`（`compact` 两行排布）+ `composer`；顶栏「AI 面板 关闭/展开」、进编程模式绑定工作区最新会话、补挂任务模态层；`cargo test --bin ngy-rust-agent` 144 通过，临时库副本实拍编程模式右侧显示任务列表与任务窗口。
+
+**会话列分组头去掉会话数 2026-12-16（ADR-150）**：`pages/tasks/sessions.rs::session_group_header` 去掉 `count` 参数与右侧计数渲染，`pages/tasks/mod.rs` 两处调用同步；列顶「工作空间 N」保留；`cargo test --bin ngy-rust-agent` 144 通过。
+
+**任务台变窄收起元信息、展开后下一行显示 2026-12-16（ADR-151）**：`layout.rs` 增 `task_row_inline_meta`（内容宽 < 500 判窄），`render.rs` 算中间任务台宽度经 `body` / `tasks_page` 传入，`task_list.rs` 改 `TaskRowLayout { Inline, Narrow, Compact }`——窄态第一行只留展开 / 勾选 / 标题 / 「⋯」，展开后下一行显示状态 / 时间 / 模型 / 智能体；`cargo check` 通过，`cargo test --bin ngy-rust-agent` 145 通过。
+
+**分组头「⋯」菜单默认向下、下方放不下才翻上 2026-12-16（ADR-152）**：`layout.rs` 增 `group_menu_opens_upward`（按 PopupMenu 项高 26 / 间距 2 / 内边距 8 估算高度，加按钮半高 16、间隙 4、窗口边距 8），`SessionUiState` 增 `group_menu_upward`，`pages/tasks/sessions.rs::session_group_header` 按状态选 `TopRight` / `BottomRight` 并在 `on_open_change` 用鼠标与视口高度更新；`cargo build` 通过，`cargo test --bin ngy-rust-agent` 146 通过。
+
+**HTML 预览里的链接点击能跳转 2026-12-16（ADR-153）**：`pages/code/doc_preview.rs::ensure_code_html_preview` 记下 `window.window_handle()`，IPC 循环改为经该窗口 + `this.upgrade()` 更新 `Shell`（`gpui_kit::open_window` 把视图包在 `base::Root` 里，原来的 `downcast::<Shell>()` 恒不命中导致链接静默丢失）；临时副本库 + CDP/真实鼠标实拍点击页脚链接打开 `docs/transformer/02-multi-head-and-shapes.html` 新页签预览，`cargo test --bin ngy-rust-agent` 146 通过。
+
+**任务日志事件卡合并单行、去掉 source 2026-12-16（ADR-154）**：`pages/tasks/events.rs::event_card` 与 `task_window.rs::events_body` 去掉恒为 `agent` 的 `event.source`，把时间 / 分类 / 标题（及展开按钮）并入同一行；数据侧 `source` 字段不动；`cargo test --bin ngy-rust-agent` 验证通过（未实拍）。
+
+**HTML 预览让开文件列左侧手柄带 2026-12-16（ADR-155）**：`layout.rs` 增 `FILE_COLUMN_HANDLE_BAND_WIDTH = 5.`，`pages/code/doc_preview.rs::code_html_preview_body` 在停靠态给预览容器加左内边距，WebView2 子窗口不再盖住文件列左缘 `resize_handle` 的 5px 命中带；`cargo check` 与 `cargo test --bin ngy-rust-agent`（146 通过）验证，未实拍。
+
+**HTML 预览在模态层 / 全屏覆盖层期间让位 2026-12-16（ADR-156）**：`pages/code/doc_preview.rs::code_html_preview_shown` 改由 `window_modal_open()` 判断所有窗口根模态层（含任务台事件全屏、结果全屏、任务面板全屏、删除确认等），且 `code_html_preview_body` 在弹层期间不再挂 `CodeHtmlPreviewElement`（避免 `prepaint` 每帧把 WebView2 重新显示）；`cargo check` 无警告、`cargo test --bin ngy-rust-agent` 146 通过（未实拍）。
+
+**事件卡「全屏」改成盖满整窗 2026-12-16（ADR-157）**：`pages/tasks/event_detail.rs::event_fullscreen_modal` 去掉 ADR-084 的遮罩 + 居中卡片（`max_w(920)` / `m_4` / `rounded_lg`），改成 `absolute().inset_0().occlude().bg(theme.background)` 的不透明铺满层，层内「标题栏 + 可滚动详情」两段式同 ADR-121；右上角关闭保留、点空白关闭移除；`cargo build` 通过、`cargo test` 146 通过，实拍确认点全屏按钮后侧栏与停靠面板不再露出。
+
+**全屏原始文本编辑器铺满窗口高度 2026-12-16（ADR-158）**：`pages/tasks/event_detail.rs` 的 `event_detail` 增 `fullscreen` 标志，全屏时 Raw 分支改走 `raw_json_editor_filling`（`flex_1 + h_full`，内联仍固定 150/450）；全屏层 body 从 `div().overflow_y_scroll()` 改成 `v_flex()`、根容器用 `h_full()` 贯通高度链，编辑器自身滚动长 JSON；`cargo build` 通过、`cargo test` 148 通过，实拍 1050×650 / 1280×800 两档确认编辑器高度随窗口缩放自适应。
+
+**独立事件窗口「原始文本」编辑框按内容定高并收紧窗口 2026-12-16（ADR-158）**：`layout.rs` 新增 `raw_editor_fitted_height` / `EVENT_WINDOW_RAW_CHROME_HEIGHT` / `event_window_raw_viewport_height`，`event_window.rs::EventWindow::select_tab` 在切到 Raw 时按行数定编辑器高度并 `window.resize` 收紧窗口（切走恢复原高度），短 JSON 底部只留 `p_4` 一点空白；`tests/event_window.rs` 2 条新用例，`cargo test` 148 通过、`cargo check` 通过。
+
+**独立事件详情窗口去掉「任务日志」副标题 2026-12-16（ADR-158）**：`event_window.rs::render` 删掉 `eventStandaloneSubtitle` 那一行，`layout.rs::EVENT_WINDOW_RAW_CHROME_HEIGHT` 与 `tests/event_window.rs` 同步去掉副标题行高与一个 `gap_2`；`cargo test --bin ngy-rust-agent` 148 通过（未实拍）。
+
+**任务台切换会话 / 工作区时右侧资源管理面板跟着换根目录 2026-12-16（ADR-159）**：`shell/workbench.rs` 新增 `Shell::sync_workbench_workspace`（`code.open` 或无停靠面板时跳过，`code.workspace_id` 与 `workbench_workspace()` 不同才重建上下文，并按 Source / Terminal 面板补刷新，失败清上下文写 `dock_note`），`select_console_session` / `open_workspace` / `add_session_to_group` / `confirm_session_delete` 加 `window` / `cx` 参数并调用它，各点击入口（会话行、分组头双击、添加会话菜单、删除确认、工作区页行、概览卡片、编码列）同步传参；`cargo check --workspace` 无警告、`cargo test` 148 通过（未实拍）。
+**独立事件窗口原始文本编辑器随窗口自适应 2026-12-16（ADR-160）**：event_window.rs 的 Raw 分支改走 
+aw_json_editor_filling（lex_1 + h_full，编辑器自身滚动长内容），body 在 Raw 下不再 overflow_y_scroll()、时间行与页签行加 lex_shrink_0()；切到 Raw 时按内容缩窗的初始定高不变；cargo build 通过、cargo test 148 通过，实拍 760×640 / 520×420 两档确认编辑器高度随窗口变化。
+
+**任务台页头随智能体按钮一起隐藏 2026-12-16（ADR-161）**：`shell/workbench.rs` 新增纯函数 `workbench_task_heading_visible`（仅任务台工作台在面板收起时返回 false，管理页与其它页面不受影响），`shell/chrome.rs::body` 用它闸住 `heading` 挂载——点智能体按钮收起面板时页头「智能体」一起消失、再点一起恢复；`tests/workbench.rs` 补三组合用例，`cargo build` 通过、`cargo test` 149 通过，临时副本库实拍确认收起时标题与面板一起消失、再点恢复。
+
+**点会话时自动展开智能体面板 2026-12-16（ADR-162）**：`WorkbenchState` 新增 `show_console_pane()`（置 `console_pane_visible = true`，幂等），`pages/tasks/actions.rs::select_console_session` 选中会话后调用它并 `cx.notify()`，覆盖会话行 / 右键菜单 / 添加会话 / 编程模式 AI 列全部入口；`tests/workbench.rs` 补用例，`cargo check` / `cargo build` 通过、`cargo test` 150 通过，临时副本库实拍确认收起后点会话行面板与标题一起出现。
+
+**Token 用量明细改用 Popover 绘制 2026-12-16（ADR-163）**：`pages/tasks/result.rs::result_usage_chip` 把手写的 `absolute` 浮层换成 `gpui_kit::component::popover::Popover`，触发器改为同款 Button，`open` / `on_open_change` 仍接 `TaskPaneState::usage_open`；浮层由框架延迟 Popup 层绘制，贴在 Tokens 徽标下方且盖住正文，`cargo check` / `cargo build` 通过、`cargo test` 150 通过，实拍确认输入 / 输出 / 总计三行不再与结果正文叠字。
+
+**事件字段列表改成两列表格 2026-12-16（ADR-164）**：`pages/tasks/event_detail.rs::render_rows` 把友好展示里的 `标签：值` 文本块换成 `table_frame` + 表头「字段 / 值」的两列表格（列宽常量 `EVENT_FIELD_LABEL_WIDTH` 进 `layout.rs`，值列的折行/省略策略不变）；六语补 `guiEventField` / `guiEventValue`，渲染函数透传 `lang`；`cargo build` 通过、`cargo test` 150 通过，实拍确认表头、列分隔与长标识显示。
+
+**任务详情重排成一条阅读脊柱 2026-12-16（ADR-165）**：`pages/tasks/result.rs` 把结果区拆成标题行 / 灰字元信息行 / 独立阅读面，渲染·源码改用 `ButtonGroup` 分段控件；事实、提示词、待办、看板与结果统一由上边缘发丝线分组，`task_window.rs` 同步；`cargo check` / `cargo build` 通过、`cargo test` 150 通过，副本库实拍确认源码切换、Tokens 浮层与深浅两套主题。

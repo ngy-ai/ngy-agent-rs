@@ -12,9 +12,8 @@ pub(crate) const WINDOW_SIZE: (f32, f32) = (1280., 800.);
 
 /// `SidebarCollapsible::None`, so the sidebar is always at its default 255 px
 /// (`gpui-component/src/sidebar/mod.rs::DEFAULT_WIDTH`, private to that crate).
-/// Test-only: the sidebar has no public width setter, so this is a number read out
-/// of the component, not a knob the app turns.
-#[cfg(test)]
+/// `render` also subtracts it when computing the width left for the middle
+/// task console.
 pub(crate) const SIDEBAR_WIDTH: f32 = 255.;
 
 /// `p_6` on the page body. Both sides, hence two of them in the budget.
@@ -41,18 +40,85 @@ pub(crate) fn is_narrow(width: f32) -> bool {
     width < NARROW_BELOW
 }
 
-/// The task console's two fixed panes; the log pane takes the rest.
+/// 工作台「智能体」任务行在单行里放下标题 + 整组元信息（状态 / 时间 / 模型 /
+/// 智能体徽标 + 「⋯」菜单）所需的最小内容宽度。低于它时元信息组先收起，
+/// 点行首的展开箭头后在标题下方一行显示（ADR-151）。
+pub(crate) const TASK_ROW_INLINE_META_MIN_WIDTH: f32 = 500.;
+
+/// 任务行内容区可用宽度：任务台列左右留白 `page_padding + 12`、行卡片
+/// `px_2` 与 1 px 边框两侧都扣掉。`console_width` 是中间「智能体」面板的
+/// 实际宽度（逻辑像素）。
+pub(crate) fn task_row_content_width(console_width: f32, page_padding: f32) -> f32 {
+    (console_width - (page_padding + 12. + 8.) * 2. - 2.).max(0.)
+}
+
+/// 任务行能不能把元信息组并排放在标题右边：宽度够就保持单行（ADR-122），
+/// 不够就收起，只在展开后在标题下一行显示（ADR-151）。
+pub(crate) fn task_row_inline_meta(console_width: f32, page_padding: f32) -> bool {
+    task_row_content_width(console_width, page_padding) >= TASK_ROW_INLINE_META_MIN_WIDTH
+}
+
+/// The task console's left session pane; the merged list + detail pane takes the rest.
 pub(crate) const SESSION_PANE_WIDTH: f32 = 240.;
+/// 工作台文件列左缘拖动带宽度（逻辑像素）：gpui-base 的 `resize_handle` 贴边
+/// 摆放（`inside(HandleEdge::Leading)`）时是 1px 发丝线 + 4px 内边距。停靠态里的
+/// HTML 预览是压在 GPUI 上的原生 WebView2 子窗口，必须从这条带子右侧开始摆，
+/// 文件列手柄才收得到鼠标（ADR-155）。
+pub(crate) const FILE_COLUMN_HANDLE_BAND_WIDTH: f32 = 5.;
+/// 任务台合并面板里原任务列表列的基准宽度（ADR-121 把详情/日志折进任务项下边，
+/// 面板不再拆成两列）。只在设计预算测试里用，所以标 `cfg(test)`。
+#[cfg(test)]
 pub(crate) const TASK_PANE_WIDTH: f32 = 320.;
-/// 任务台第三列（事件日志）在预算里保的下限（ADR-118 也拿它算右侧停靠面板最宽能到哪）：
-/// `layout_budget` 的 `fits("任务台", …)` 与拖动分隔线的夹取共用这一个数。
+/// 原任务台日志列在预算里保的下限（ADR-121）。
+#[cfg(test)]
 pub(crate) const TASK_LOG_PANE_WIDTH_MIN: f32 = 240.;
+/// 合并后的任务面板（任务列表 + 内联任务详情 / 任务日志）在设计预算里保的下限：
+/// 原列表列 320 + 日志列下限 240（ADR-121），只由 `layout_budget` 的
+/// `fits("任务台", …)` 使用；拖动分隔线的夹取下限另见
+/// `WORKBENCH_CONSOLE_PANE_MIN_WIDTH`（300，ADR-140/144）。
+#[cfg(test)]
+pub(crate) const TASK_CONSOLE_PANE_WIDTH_MIN: f32 =
+    TASK_PANE_WIDTH + TASK_LOG_PANE_WIDTH_MIN;
 
 /// 事件明细「原始文本」页签里只读 JSON 编辑器的高度，照 `EventDetail.jsx` 的
 /// `LLM_EDITOR_HEIGHT` / `DEFAULT_EDITOR_HEIGHT`：模型请求/响应的载荷长，给 450；
 /// 其余事件通常只有几行，150 够读。编辑器自己滚动，不撑高整张事件卡。
 pub(crate) const EVENT_RAW_LLM_HEIGHT: f32 = 450.;
 pub(crate) const EVENT_RAW_DEFAULT_HEIGHT: f32 = 150.;
+
+/// 事件详情「友好展示」里字段表的标签列宽：最长的中文标签（输出长度上限）和
+/// 英文标签（Supports tool calls）都放得下，长值交给右侧列折行或省略。
+pub(crate) const EVENT_FIELD_LABEL_WIDTH: f32 = 140.;
+
+/// gpui-component `Editor` 的行高比例（`EDITOR_LINE_HEIGHT = 1.5`）与 Medium 输入框
+/// 的上下内边距 / 边框（`input_py` 8 + 1px border，每侧共 9）。
+const EVENT_RAW_LINE_HEIGHT_RATIO: f32 = 1.5;
+const EVENT_RAW_EDITOR_VERTICAL_CHROME: f32 = 18.;
+
+/// 独立事件窗口里「原始文本」编辑框按实际行数定高：行 × 等宽字号 × 1.5，加上
+/// 上下内边距与边框；封顶沿用 `EVENT_RAW_LLM_HEIGHT`，超出仍由编辑器自己滚动。
+/// 这样短 JSON 的编辑框只比内容多一小段底部留白，而不是固定占满 150/450。
+pub(crate) fn raw_editor_fitted_height(raw: &str, mono_font_size: f32, max_height: f32) -> f32 {
+    let lines = raw.split('\n').count().max(1) as f32;
+    (lines * mono_font_size * EVENT_RAW_LINE_HEIGHT_RATIO + EVENT_RAW_EDITOR_VERTICAL_CHROME)
+        .min(max_height)
+}
+
+/// 独立事件窗口里「原始文本」编辑框之外的高度：`p_4` 上下留白 32、时间/标题行
+/// `text_xs`（0.75rem × 1.618 行高）、页签按钮 32、两处 `gap_2` 共 16，再加 1px
+/// 取整余量；底部只留这一点空白。
+pub(crate) const EVENT_WINDOW_RAW_CHROME_HEIGHT: f32 =
+    32. + 0.75 * 16. * std::f32::consts::GOLDEN_RATIO
+        + 8.
+        + 32.
+        + 8.
+        + 1.;
+
+/// 独立事件窗口切到「原始文本」时，窗口视口高度按「边框外固定部分 + 编辑框」收缩，
+/// 只保留一点底部留白；高度由窗口 `window.resize` 应用到内容区。
+pub(crate) fn event_window_raw_viewport_height(editor_height: f32) -> f32 {
+    EVENT_WINDOW_RAW_CHROME_HEIGHT + editor_height
+}
 
 /// Column widths for the memory table, shared by header and rows: the note name is
 /// the longest stable field, `description` absorbs the rest because it is prose.
@@ -205,6 +271,38 @@ pub(crate) const WORKSPACE_CONFIRM_WIDTH: f32 = 480.;
 /// 会话列工作区的右键菜单最小宽度（ADR-112）：与任务行菜单同 220，俄语那几项
 /// 最长的词也放得下。
 pub(crate) const WORKSPACE_MENU_WIDTH: f32 = 220.;
+
+/// 分组头「⋯」菜单的估算高度（逻辑像素），与 gpui-component `PopupMenu` 的几何对齐：
+/// 每项 26（默认尺寸 `rems(1.625)`）、项间距 2（`gap_y_0p5`）、上下内边距 4+4（`p_1`）。
+/// 工作区组比「任务」组多一项「编程模式」。
+fn group_menu_height(has_workspace: bool) -> f32 {
+    const ITEM_HEIGHT: f32 = 26.;
+    const ITEM_GAP: f32 = 2.;
+    const VERTICAL_PADDING: f32 = 8.;
+    let items = if has_workspace { 3. } else { 2. };
+    items * ITEM_HEIGHT + (items - 1.) * ITEM_GAP + VERTICAL_PADDING
+}
+
+/// 分组头「⋯」菜单默认在触发按钮下方展开；只有下方放不下（会被窗口底边裁掉）时才翻到
+/// 上方。gpui-component 的 `Popover` 只按固定锚点摆放、不会自动翻转（ADR-152）。
+///
+/// `click_y` 是按下点在窗口内的 y；触发按钮是 32 高的图标按钮，取按下点往下 16 作为按钮
+/// 下沿的估计。下方还要留出弹层间隙 4 与 `Popup` 的窗口边距 8。
+pub(crate) fn group_menu_opens_upward(
+    click_y: f32,
+    viewport_height: f32,
+    has_workspace: bool,
+) -> bool {
+    const TRIGGER_BOTTOM_ESTIMATE: f32 = 16.;
+    const TRIGGER_GAP: f32 = 4.;
+    const WINDOW_MARGIN: f32 = 8.;
+    click_y
+        + TRIGGER_BOTTOM_ESTIMATE
+        + TRIGGER_GAP
+        + group_menu_height(has_workspace)
+        + WINDOW_MARGIN
+        > viewport_height
+}
 /// 工作区重命名输入层（ADR-112）：与编程模式的单输入层同 420。
 pub(crate) const WORKSPACE_RENAME_WIDTH: f32 = 420.;
 /// 查看根路径层（ADR-112）：路径要整行读，560 让长路径少折一行。

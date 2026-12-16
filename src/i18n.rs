@@ -79,17 +79,16 @@ impl Lang {
         tr(self, key)
     }
 
-    /// 语言页选项面板下的说明：把面板这门语言的名字用其它五种语言各写一遍，
-    /// 连面板自己那种语言共六种写法；这样只懂其中任何一种语言的读者都能认出这张面板。
+    /// 语言页选项面板下的说明：把面板这门语言的名字用其它五种语言各写一遍。
+    /// 标题已经用本语言写了一次，这里不再重复本语言名，避免「简体中文」出现两遍。
     pub fn other_language_notes(self) -> String {
-        let names = LOCALES
+        LOCALES
             .iter()
             .copied()
             .filter(|other| *other != self)
             .map(|other| other.language_name_of(self))
             .collect::<Vec<_>>()
-            .join(" · ");
-        format!("{}: {}", self.native(), names)
+            .join(" · ")
     }
 
     /// 把任意 BCP 47 标签映射到这六档之一，认不出返回 `None`。
@@ -264,7 +263,7 @@ mod tests {
     /// 窗口自己加的那批键，每一档都得有，而且不能是「抄了隔壁语言」的同义词。
     #[test]
     fn the_gui_only_keys_are_translated_everywhere() {
-        const GUI_KEYS: [&str; 28] = [
+        const GUI_KEYS: [&str; 30] = [
             "guiLanguageNameZhCn",
             "guiLanguageNameZhTw",
             "guiLanguageNameEn",
@@ -293,6 +292,8 @@ mod tests {
             "guiSummaryAppearance",
             "guiComposerEditUnavailable",
             "guiAgentWorkbenchTitle",
+            "guiEventField",
+            "guiEventValue",
         ];
         for key in GUI_KEYS {
             for lang in LOCALES {
@@ -336,33 +337,33 @@ mod tests {
         );
     }
 
-    /// 语言页选项下的说明：把面板语言名用其它五种语言各写一遍（连标题共六种写法）。
+    /// 语言页选项下的说明：只用其它五种语言各写一遍面板语言名，不重复标题里的本语言名。
     #[test]
-    fn other_language_notes_render_the_panel_name_in_all_six_languages() {
+    fn other_language_notes_render_the_panel_name_in_the_other_five_languages() {
         let cases = [
             (
                 Lang::ZhCn,
-                "简体中文: 簡體中文 · Simplified Chinese · chinois simplifié · Vereinfachtes Chinesisch · упрощённый китайский",
+                "簡體中文 · Simplified Chinese · chinois simplifié · Vereinfachtes Chinesisch · упрощённый китайский",
             ),
             (
                 Lang::ZhTw,
-                "繁體中文: 繁体中文 · Traditional Chinese · chinois traditionnel · Traditionelles Chinesisch · традиционный китайский",
+                "繁体中文 · Traditional Chinese · chinois traditionnel · Traditionelles Chinesisch · традиционный китайский",
             ),
             (
                 Lang::En,
-                "English: 英语 · 英語 · anglais · Englisch · английский",
+                "英语 · 英語 · anglais · Englisch · английский",
             ),
             (
                 Lang::Fr,
-                "Français: 法语 · 法語 · French · Französisch · французский",
+                "法语 · 法語 · French · Französisch · французский",
             ),
             (
                 Lang::De,
-                "Deutsch: 德语 · 德語 · German · allemand · немецкий",
+                "德语 · 德語 · German · allemand · немецкий",
             ),
             (
                 Lang::Ru,
-                "Русский: 俄语 · 俄語 · Russian · russe · Russisch",
+                "俄语 · 俄語 · Russian · russe · Russisch",
             ),
         ];
         for (lang, expected) in cases {
@@ -370,9 +371,8 @@ mod tests {
         }
         for lang in LOCALES {
             let note = lang.other_language_notes();
-            let (prefix, names) = note.split_once(": ").expect("说明要有「本语言: 」前缀");
-            assert_eq!(prefix, lang.native());
-            assert_eq!(names.split(" · ").count(), 5, "{} 应当列其它五种", lang.code());
+            assert_eq!(note.split(" · ").count(), 5, "{} 应当列其它五种", lang.code());
+            assert!(!note.starts_with(lang.native()), "{} 不该重复标题", lang.code());
         }
     }
 

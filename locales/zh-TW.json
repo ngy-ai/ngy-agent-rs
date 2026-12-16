@@ -1233,5 +1233,7 @@
   "guiGitDefaultViewLabel": "預設檢視",
   "guiGitDefaultViewCurrent": "目前預設",
   "guiGitDefaultViewHint": "開啟版本控制面板時使用的檢視；選取即儲存到視窗的 ui.json。面板選單裡的切換只影響目前這次，不改這裡的預設值。",
-  "guiPrefsSourceWindow": "視窗偏好"
+  "guiPrefsSourceWindow": "視窗偏好",
+  "guiEventField": "欄位",
+  "guiEventValue": "值"
 }
