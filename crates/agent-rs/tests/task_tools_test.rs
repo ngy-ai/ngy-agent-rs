@@ -48,17 +48,33 @@ fn args(value: &Value) -> Map<String, Value> {
         .expect("fixture arguments are an object")
 }
 
+/// Replace every key once, scanning left to right, so a real id such as
+/// `task_2f...` cannot be rewritten again by the `task_2` entry.
+fn replace_once_sorted(text: &str, pairs: &HashMap<String, String>) -> String {
+    let mut ordered: Vec<(&String, &String)> = pairs.iter().collect();
+    ordered.sort_by(|left, right| right.0.len().cmp(&left.0.len()));
+    let mut out = String::new();
+    let mut index = 0;
+    while index < text.len() {
+        let rest = &text[index..];
+        if let Some((from, to)) = ordered
+            .iter()
+            .find(|(from, _)| rest.starts_with(from.as_str()))
+        {
+            out.push_str(to);
+            index += from.len();
+        } else {
+            let character = rest.chars().next().expect("non-empty rest");
+            out.push(character);
+            index += character.len_utf8();
+        }
+    }
+    out
+}
+
 fn substitute(value: &Value, placeholder_to_real: &HashMap<String, String>) -> Value {
     match value {
-        Value::String(text) => {
-            let mut result = text.clone();
-            let mut pairs: Vec<(&String, &String)> = placeholder_to_real.iter().collect();
-            pairs.sort_by(|left, right| right.0.len().cmp(&left.0.len()));
-            for (placeholder, real) in pairs {
-                result = result.replace(placeholder, real);
-            }
-            Value::String(result)
-        }
+        Value::String(text) => Value::String(replace_once_sorted(text, placeholder_to_real)),
         Value::Array(items) => Value::Array(
             items
                 .iter()
@@ -92,15 +108,7 @@ fn normalize(value: &Value, real_to_placeholder: &HashMap<String, String>) -> Va
         Value::Array(items) => {
             Value::Array(items.iter().map(|item| normalize(item, real_to_placeholder)).collect())
         }
-        Value::String(text) => {
-            let mut result = text.clone();
-            let mut pairs: Vec<(&String, &String)> = real_to_placeholder.iter().collect();
-            pairs.sort_by(|left, right| right.0.len().cmp(&left.0.len()));
-            for (real, placeholder) in pairs {
-                result = result.replace(real, placeholder);
-            }
-            Value::String(result)
-        }
+        Value::String(text) => Value::String(replace_once_sorted(text, real_to_placeholder)),
         other => other.clone(),
     }
 }
