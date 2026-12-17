@@ -3,7 +3,7 @@ name = "policy-rs"
 version = "0.1.0"
 edition = "2024"
 publish = false
-description = "The two policy files the admin's whitelist and blacklist pages read: `data/permission_rules.json` and `data/tool_denylist.json`, ported from agent/tools/permission_rules.py and agent/tools/denylist.py"
+description = "The whitelist and blacklist rule shapes, validation and legacy JSON readers, ported from agent/tools/permission_rules.py and agent/tools/denylist.py; storage moved to SQLite in dao-rs (ADR-205)"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

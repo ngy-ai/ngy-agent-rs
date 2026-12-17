@@ -28,15 +28,15 @@ pub(crate) struct Shell {
     pub(crate) error: Option<String>,
     /// 编程模式（ADR-111）：整页盖住侧栏与任务台的状态。关闭时 `open = false`。
     pub(crate) code: CodeMode,
-    /// Where the two policy files are resolved from: the database's folder, i.e. the
-    /// source's `ROOT_DIR`. Both stores honour their own environment override, so the
-    /// path is resolved again on every write instead of being remembered as a string.
+    /// The database's folder, i.e. the source's `ROOT_DIR`. The policy tables live in
+    /// the database since ADR-205; the legacy JSON files are resolved from here only
+    /// during the one-time import. The code pages still use it as a fallback folder.
     pub(crate) policy_root: PathBuf,
     /// The last refusal on the whitelist page.
     pub(crate) permission_write_error: Option<String>,
     /// 白名单的写表单（ADR-077）：表单开着、正在编辑哪一对、两个字段、以及待确认删除的
-    /// 那一对。`permission_editing` 存的是 `(tool, target)` 而不是 id——这个文件没有
-    /// id，这一对就是身份（`policy_rs::permission::update` 按它找行）。
+    /// 那一对。`permission_editing` 存的是 `(tool, target)` 而不是 id——这张表没有
+    /// id，这一对就是身份（`Store::update_permission_rule` 按它找行）。
     ///
     /// 表单与删除确认都是窗口级模态层（ADR-075 的形状），`render` 按这两个标志决定
     /// 挂不挂 `permission_modal` / `permission_delete_modal`。
@@ -66,7 +66,7 @@ pub(crate) struct Shell {
     /// 表单与删除确认都是**窗口级模态层**（ADR-075）：`render` 按这两个标志决定
     /// 要不要挂 `deny_modal` / `deny_delete_modal`。
     pub(crate) deny_form_open: bool,
-    /// 正在编辑的规则 id，`None` 是新建。`policy_rs::deny::add` 本来就是「同 id
+    /// 正在编辑的规则 id，`None` 是新建。`Store::add_deny_rule` 本来就是「同 id
     /// 替换」，所以编辑不需要第二条写路径，只需要把 id 带上（ADR-075）。
     pub(crate) deny_editing: Option<String>,
     pub(crate) deny_tool_input: Entity<InputState>,

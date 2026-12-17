@@ -24,7 +24,7 @@ junction，两边看到的是同一批文件（ADR-002）。
 | `crates/pycompat/` | Python 运行时语义：`str()`/`repr()`、float repr、`json.dumps`、key 归一 |
 | `crates/cron-rs/` | 五字段 cron 的解析、匹配与下次运行时间 |
 | `crates/skill-rs/` | 技能目录——第一条**读文件系统而不是库**的数据线 |
-| `crates/policy-rs/` | 白名单 / 黑名单两份 JSON 策略文件 |
+| `crates/policy-rs/` | 白名单 / 黑名单的规则形状、解析校验与旧 JSON 读取（存储已迁到 `dao-rs` 的表，ADR-205） |
 | `usage-rs/` | 移植单元 3 的 pyo3 扩展，不参与 GUI 构建，只作等价性证据；**不在 workspace 里** |
 | `tools/shot.py` | Windows 截图 / 点击 / 取色，ctypes 手写，不依赖 Pillow 或 `Add-Type` |
 | `MAP.md` · `DECISIONS.md` · `GLOSSARY.md` | 单元进度 · ADR · 术语与命名硬约束 |

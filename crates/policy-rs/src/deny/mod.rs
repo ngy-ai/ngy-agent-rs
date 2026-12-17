@@ -1,6 +1,7 @@
-//! The hard deny-list: tool calls that never run and never ask, read the way
-//! `agent/tools/denylist.py` reads `data/tool_denylist.json`
-//! (`TOOL_DENYLIST_CONFIG` moves it).
+//! The hard deny-list: tool calls that never run and never ask. The rule shape,
+//! parser and validation come from `agent/tools/denylist.py`; the rules used to
+//! live in `data/tool_denylist.json` (`TOOL_DENYLIST_CONFIG` moved it) and, since
+//! ADR-205, live in the `deny_rules` table owned by `dao-rs`.
 //!
 //! A rule is a **tool matcher** plus zero or more **argument matchers**, all of
 //! which must hold. Both sides are either `fixed` (the whole value equals the text)
@@ -15,10 +16,9 @@
 //!   [`DenyList::problems`], because a malformed rule that kept matching would
 //!   deny calls the user never wrote down.
 //!
-//! Two endpoints write this file, and both rewrite it whole. One consequence is
-//! deliberate and copied: `add()` writes back the **parsed** rules, so a rule that
-//! the reader had dropped also disappears from the file. Keeping it would keep
-//! reporting the same problem forever, for a rule nothing enforces.
+//! This module still reads the legacy file because the first launch after the move
+//! imports it once; the parsed rules are what the database receives, so a rule the
+//! reader drops is not imported.
 
 use std::path::{Path, PathBuf};
 
@@ -448,7 +448,7 @@ impl DenyRuleError {
             DenyRuleError::Invalid(field) => format!("字段 {field} 不能为空（422）"),
             DenyRuleError::Rejected(text) => text.clone(),
             DenyRuleError::NotFound => "No such deny rule.".to_string(),
-            DenyRuleError::Store => "Could not write the deny-list file.".to_string(),
+            DenyRuleError::Store => "Could not write the deny-list rule.".to_string(),
         }
     }
 }
@@ -472,7 +472,7 @@ pub fn build_rule(draft: &DenyRuleDraft) -> Result<DenyRule, DenyRuleError> {
     let id = {
         let text = draft.id.trim();
         if text.is_empty() {
-            format!("ui-{}", crate::write::rule_token())
+            format!("ui-{}", crate::rule_token())
         } else {
             text.to_string()
         }
@@ -553,46 +553,6 @@ fn build_spec(kind: &str, text: &str, place: &str) -> Result<MatchSpec, DenyRule
     } else {
         MatchSpec::Fixed(text.to_string())
     })
-}
-
-/// `POST /api/admin/denylist`: replace the entry with this id, or append it.
-pub fn add(path: impl AsRef<Path>, rule: &DenyRule) -> Result<(), DenyRuleError> {
-    let path = path.as_ref();
-    let mut rules = load(path).rules;
-    rules.retain(|item| item.id != rule.id);
-    rules.push(rule.clone());
-    write_rules(path, &rules)
-}
-
-/// `DELETE /api/admin/denylist?id=…`.
-///
-/// `id` is `Query(min_length=1)`, so an empty one is a 422 and never reaches the
-/// store; it is then stripped, and a rule is removed only by its exact id.
-pub fn remove(path: impl AsRef<Path>, id: &str) -> Result<(), DenyRuleError> {
-    if id.is_empty() {
-        return Err(DenyRuleError::Invalid("id"));
-    }
-    let target = id.trim();
-    if target.is_empty() {
-        return Err(DenyRuleError::NotFound);
-    }
-    let path = path.as_ref();
-    let rules = load(path).rules;
-    let kept: Vec<DenyRule> = rules
-        .iter()
-        .filter(|rule| rule.id != target)
-        .cloned()
-        .collect();
-    if kept.len() == rules.len() {
-        return Err(DenyRuleError::NotFound);
-    }
-    write_rules(path, &kept)
-}
-
-fn write_rules(path: &Path, rules: &[DenyRule]) -> Result<(), DenyRuleError> {
-    let payload: Vec<Value> = rules.iter().map(DenyRule::to_value).collect();
-    crate::write::replace_file(path, &crate::write::rules_body(&payload))
-        .map_err(|_| DenyRuleError::Store)
 }
 
 #[cfg(test)]

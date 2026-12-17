@@ -8,7 +8,6 @@ use crate::*;
 
 pub(crate) fn load_overview(
     store: &dao_rs::Store,
-    database: &Path,
     lang: Lang,
 ) -> Result<OverviewData, String> {
     let workspaces = store
@@ -114,14 +113,13 @@ pub(crate) fn load_overview(
     // The skills library: rows decide the roots, the file system answers the rest.
     let skills_view = load_skills(store, lang)?;
 
-    // The two policy files sit in `data/` beside the database: the source reads
-    // them from `ROOT_DIR`, which is where `monitor_tasks.db` lives. Each has its
-    // own override variable, so the paths are resolved rather than joined here.
-    let root_dir = database.parent().unwrap_or_else(|| Path::new("."));
-    let permission = policy_rs::permission::load(policy_rs::permission::resolve_path(root_dir));
-    let permission_rules_path = permission.posix_path();
-    let deny = policy_rs::deny::load(policy_rs::deny::resolve_path(root_dir));
-    let deny_path = deny.posix_path();
+    // The whitelist and blacklist live in the database since ADR-205.
+    let permission_rules = store
+        .list_permission_rules()
+        .map_err(|error| trf(lang, "guiLoadPoliciesFailed", &[&error.to_string()]))?;
+    let (deny_rules, deny_problems) = store
+        .list_deny_rules()
+        .map_err(|error| trf(lang, "guiLoadPoliciesFailed", &[&error.to_string()]))?;
 
     let mut previews: HashMap<String, Previews> = HashMap::new();
     for task in &tasks {
@@ -156,13 +154,9 @@ pub(crate) fn load_overview(
         skills: skills_view.skills,
         skill_default_root: skills_view.default_root,
         skill_root_source: skills_view.source,
-        permission_rules: permission.rules,
-        permission_rules_path,
-        permission_rules_present: permission.present,
-        deny_rules: deny.rules,
-        deny_problems: deny.problems,
-        deny_path,
-        deny_present: deny.present,
+        permission_rules,
+        deny_rules,
+        deny_problems,
         previews,
         health: Health::Ok,
     })

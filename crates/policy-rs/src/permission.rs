@@ -1,15 +1,15 @@
-//! The "always allow" approvals the permission gate remembers, read the way
-//! `agent/tools/permission_rules.py` reads them.
+//! The "always allow" approvals the permission gate remembers: the shape, the
+//! legacy JSON reader and the validation rules from `agent/tools/permission_rules.py`.
 //!
-//! A rule is one tool plus one **exact** target, and the file is the whole state:
-//! `data/permission_rules.json` (`PERMISSION_RULES_CONFIG` moves it). A missing or
-//! unparseable file means "no rules" — the gate asks again rather than allowing —
-//! so this reader degrades to an empty list on purpose, not by accident.
+//! A rule is one tool plus one **exact** target. The rules used to live in
+//! `data/permission_rules.json` (`PERMISSION_RULES_CONFIG` moved it); since ADR-205
+//! they live in the `permission_rules` table and `dao-rs` owns the writes. This
+//! module keeps the JSON reader because the first launch after the move imports
+//! that file once.
 //!
-//! Only two endpoints write this file, and both rewrite it whole: no rule is ever
-//! edited in place, because the pair `(tool, target)` is the identity. Adding a pair
-//! that is already there is not an error — it answers with the entry that is already
-//! in the file, timestamp included.
+//! A missing or unparseable legacy file means "no rules" — the gate asks again
+//! rather than allowing — so this reader degrades to an empty list on purpose, not
+//! by accident.
 
 use std::path::{Path, PathBuf};
 
@@ -135,7 +135,7 @@ pub enum PermissionRuleError {
     Invalid(&'static str),
     /// `No such permission rule.` — the remove targeted nothing.
     NotFound,
-    /// `Could not write the permission rule file.` — the file refused the write.
+    /// The database refused the write.
     Store,
 }
 
@@ -155,152 +155,9 @@ impl PermissionRuleError {
         match self {
             PermissionRuleError::Invalid(field) => format!("字段 {field} 不能为空（422）"),
             PermissionRuleError::NotFound => "No such permission rule.".to_string(),
-            PermissionRuleError::Store => "Could not write the permission rule file.".to_string(),
+            PermissionRuleError::Store => "Could not write the permission rule.".to_string(),
         }
     }
-}
-
-/// `POST /api/admin/permission-rules`: one tool plus one exact target.
-///
-/// `tool` is stripped by the store, `target` is not — the target is the string the
-/// dialog showed, and a leading space is part of it. A `tool` of spaces passes the
-/// schema (`min_length=1`) and then fails `add()`, which is why that case is a 500
-/// and not a 422; the fixture records it.
-pub fn add(
-    path: impl AsRef<Path>,
-    tool: &str,
-    target: &str,
-) -> Result<PermissionRule, PermissionRuleError> {
-    if tool.is_empty() {
-        return Err(PermissionRuleError::Invalid("tool"));
-    }
-    if target.is_empty() {
-        return Err(PermissionRuleError::Invalid("target"));
-    }
-
-    let path = path.as_ref();
-    let tool = tool.trim();
-    if tool.is_empty() || target.is_empty() {
-        return Err(PermissionRuleError::Store);
-    }
-
-    let mut rules = load(path).rules;
-    if let Some(existing) = rules
-        .iter()
-        .find(|rule| rule.tool == tool && rule.target == target)
-    {
-        // Already remembered: no write, and the entry keeps its first timestamp.
-        return Ok(existing.clone());
-    }
-    let rule = PermissionRule {
-        tool: tool.to_string(),
-        target: target.to_string(),
-        kind: String::new(),
-        created_at: crate::write::now_utc_iso(),
-    };
-    rules.push(rule.clone());
-    write_rules(path, &rules)?;
-    Ok(rule)
-}
-
-/// `DELETE /api/admin/permission-rules?tool=…&target=…`.
-///
-/// The query parameters are `min_length=1` and are **not** stripped, so a rule is
-/// removed only by the exact pair it was stored under.
-pub fn remove(path: impl AsRef<Path>, tool: &str, target: &str) -> Result<(), PermissionRuleError> {
-    if tool.is_empty() {
-        return Err(PermissionRuleError::Invalid("tool"));
-    }
-    if target.is_empty() {
-        return Err(PermissionRuleError::Invalid("target"));
-    }
-
-    let path = path.as_ref();
-    let rules = load(path).rules;
-    let kept: Vec<PermissionRule> = rules
-        .iter()
-        .filter(|rule| !(rule.tool == tool && rule.target == target))
-        .cloned()
-        .collect();
-    if kept.len() == rules.len() {
-        return Err(PermissionRuleError::NotFound);
-    }
-    write_rules(path, &kept)
-}
-
-/// 编辑一条已有的批准：把 `(old_tool, old_target)` 换成 `(new_tool, new_target)`。
-///
-/// 源里没有这条路径（只有 `POST` / `DELETE`）。它存在是因为窗口的编辑表单需要一个
-/// 写：一个批准的身份就是这一对，所以「改工具或改目标」不能落成 `add()`——那是把
-/// 新的一条追加到末尾，旧的一条还在，而 `created_at` 也会变成此刻。这里原地替换：
-/// 位置不变，`created_at` 与 `kind` 跟着这条批准走（改的是它匹配的字符串，不是重新
-/// 批准一次）。
-///
-/// 新旧两对相同等于什么都没改：不写盘，直接答那一条。
-pub fn update(
-    path: impl AsRef<Path>,
-    old_tool: &str,
-    old_target: &str,
-    new_tool: &str,
-    new_target: &str,
-) -> Result<PermissionRule, PermissionRuleError> {
-    if new_tool.is_empty() {
-        return Err(PermissionRuleError::Invalid("tool"));
-    }
-    if new_target.is_empty() {
-        return Err(PermissionRuleError::Invalid("target"));
-    }
-
-    let path = path.as_ref();
-    let new_tool = new_tool.trim();
-    if new_tool.is_empty() {
-        return Err(PermissionRuleError::Store);
-    }
-
-    let mut rules = load(path).rules;
-    let Some(index) = rules
-        .iter()
-        .position(|rule| rule.tool == old_tool && rule.target == old_target)
-    else {
-        return Err(PermissionRuleError::NotFound);
-    };
-    // 目标那一对已经存在（改成了另一条已有的批准）：文件里不留两份相同的批准。
-    // `add()` 对「已经在那」同样是成功而不是冲突，所以这里也合并——被编辑的那条让位，
-    // 留下的那一条保留它自己的时间戳。
-    if let Some(existing) = rules
-        .iter()
-        .position(|rule| rule.tool == new_tool && rule.target == new_target)
-    {
-        if existing == index {
-            return Ok(rules[index].clone());
-        }
-        // 保留已在文件里的那一条，去掉被编辑的这一条。
-        rules.remove(index);
-        let kept = if existing > index { existing - 1 } else { existing };
-        let kept = rules[kept].clone();
-        write_rules(path, &rules)?;
-        return Ok(kept);
-    }
-    let rule = PermissionRule {
-        tool: new_tool.to_string(),
-        target: new_target.to_string(),
-        kind: rules[index].kind.clone(),
-        created_at: rules[index].created_at.clone(),
-    };
-    rules[index] = rule.clone();
-    write_rules(path, &rules)?;
-    Ok(rule)
-}
-
-/// Rewrite the whole file from the rules in hand. Losing the write is a 500 and not
-/// a silent success: the page asked for a standing approval it would not get.
-fn write_rules(path: &Path, rules: &[PermissionRule]) -> Result<(), PermissionRuleError> {
-    let payload: Vec<serde_json::Value> = rules
-        .iter()
-        .map(|rule| serde_json::to_value(rule).expect("a permission rule serialises"))
-        .collect();
-    crate::write::replace_file(path, &crate::write::rules_body(&payload))
-        .map_err(|_| PermissionRuleError::Store)
 }
 
 #[cfg(test)]
@@ -383,111 +240,4 @@ mod tests {
         );
     }
 
-    /// 编辑用的那份文件：两条规则，第二条带 `kind` 与时间戳，位置和字段都要能验。
-    fn two_rules(dir: &tempfile::TempDir) -> PathBuf {
-        let path = dir.path().join("permission_rules.json");
-        std::fs::write(
-            &path,
-            r#"[
-  {
-    "tool": "exec_command",
-    "target": "ls -la",
-    "kind": "exec",
-    "created_at": "2026-12-01T00:00:00+00:00"
-  },
-  {
-    "tool": "write_file",
-    "target": "a.txt",
-    "kind": "write",
-    "created_at": "2026-12-02T00:00:00+00:00"
-  }
-]
-"#,
-        )
-        .expect("write the rule file");
-        path
-    }
-
-    /// 原地替换：位置不变，`created_at` 与 `kind` 跟着这条批准走。
-    #[test]
-    fn an_edit_replaces_in_place_and_keeps_the_timestamp() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let path = two_rules(&dir);
-        let got = update(&path, "write_file", "a.txt", "write_file", "b.txt").expect("update");
-        assert_eq!(
-            got,
-            PermissionRule {
-                tool: "write_file".into(),
-                target: "b.txt".into(),
-                kind: "write".into(),
-                created_at: "2026-12-02T00:00:00+00:00".into(),
-            }
-        );
-        // 位置不变：被编辑的那一条仍在第二条，第一条一字未动。
-        let rules = load(&path).rules;
-        assert_eq!(rules.len(), 2);
-        assert_eq!(rules[0].target, "ls -la");
-        assert_eq!(rules[1].target, "b.txt");
-        assert_eq!(rules[1].created_at, "2026-12-02T00:00:00+00:00");
-        assert_eq!(rules[1].kind, "write");
-    }
-
-    /// 工具名的首尾空白与 `add()` 同一套规则：`tool` 去空白，`target` 原样。
-    #[test]
-    fn an_edit_trims_the_tool_but_not_the_target() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let path = two_rules(&dir);
-        update(&path, "exec_command", "ls -la", "  exec_command  ", "  ls  -la  ").expect("update");
-        let rules = load(&path).rules;
-        assert_eq!(rules[0].tool, "exec_command");
-        assert_eq!(rules[0].target, "  ls  -la  ");
-    }
-
-    /// 改成另一条已经在文件里的批准：不留两份，留下的那一条保留自己的时间戳。
-    #[test]
-    fn an_edit_onto_an_existing_pair_collapses_into_one() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let path = two_rules(&dir);
-        let got = update(&path, "exec_command", "ls -la", "write_file", "a.txt").expect("update");
-        assert_eq!(got.created_at, "2026-12-02T00:00:00+00:00", "留下的是已经在文件里的那条");
-        let rules = load(&path).rules;
-        assert_eq!(rules.len(), 1, "两份相同的批准没有意义");
-        assert_eq!(rules[0].target, "a.txt");
-    }
-
-    /// 改回自己等于什么都没改：文件一个字节都不动。
-    #[test]
-    fn an_edit_to_itself_writes_nothing() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let path = two_rules(&dir);
-        let before = std::fs::read_to_string(&path).expect("read");
-        let got = update(&path, "write_file", "a.txt", "write_file", "a.txt").expect("update");
-        assert_eq!(got.created_at, "2026-12-02T00:00:00+00:00");
-        assert_eq!(std::fs::read_to_string(&path).expect("read"), before);
-    }
-
-    /// 三层拒绝：不存在的对是 404，空字段是 422，纯空白的工具名是 500（`add()` 那一支）。
-    #[test]
-    fn an_edit_is_refused_the_same_three_ways() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let path = two_rules(&dir);
-        assert_eq!(
-            update(&path, "ghost", "nothing", "write_file", "b.txt"),
-            Err(PermissionRuleError::NotFound)
-        );
-        assert_eq!(
-            update(&path, "write_file", "a.txt", "", "b.txt"),
-            Err(PermissionRuleError::Invalid("tool"))
-        );
-        assert_eq!(
-            update(&path, "write_file", "a.txt", "write_file", ""),
-            Err(PermissionRuleError::Invalid("target"))
-        );
-        assert_eq!(
-            update(&path, "write_file", "a.txt", "   ", "b.txt"),
-            Err(PermissionRuleError::Store)
-        );
-        // 拒绝之后文件还是原来那两条。
-        assert_eq!(load(&path).rules.len(), 2);
-    }
 }

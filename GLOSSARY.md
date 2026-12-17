@@ -32,7 +32,8 @@
 | pager | 表格底下的「上一页 / 页码 p / n / 下一页」，两端禁用而不隐藏 | `ui::pager::pager`（ADR-044/068） |
 | modal layer | 挂在窗口根上的绝对定位遮罩 + 居中卡片；页面内的 `absolute` 会被滚动容器裁掉。遮罩是卡片**兄弟节点**、可点掉（卡片自己 `occlude`，否则点击冒泡会自己关窗） | `Shell::provider_modal`（ADR-068，可点遮罩见 ADR-079/091） |
 | delete confirmation layer | 删除前的确认层：遮罩挡整页、问句带行名（`providerDeleteConfirm (名字)`），按钮「取消 / 确认」；点行上的「移除」只开层不落库 | `Shell::provider_delete_modal`（ADR-071，黑名单同形见 ADR-075） |
-| same-id replace | 编辑不另开写路径：把原 id 带回同一张表单，`POST` 的语义是「同 id 替换」，代价是改过的规则会挪到文件末尾 | `policy_rs::deny::add` + `deny_editing`（ADR-075） |
+| same-id replace | 编辑不另开写路径：把原 id 带回同一张表单，`POST` 的语义是「同 id 替换」，代价是改过的规则会挪到表末尾 | `Store::add_deny_rule` + `deny_editing`（ADR-075/205） |
+| policy tables | 白名单 `permission_rules`（`(tool, target)` 主键，保留 `kind` / `created_at`）与黑名单 `deny_rules`（`id` 主键，`args` 存 JSON）两张表；首次启动从旧 `data/*.json` 一次性导入（`settings.policy_legacy_imported` 与规则同事务写入），之后页面只读写数据库 | `dao_rs::policies` / `Store::prepare_policy_storage`（ADR-205） |
 | write mode | 窗口的唯一打开方式：读写连接 + 启动时 `VACUUM INTO` 备份；没有只读态 | `prefs::open_store` → `OpenedStore`（ADR-069） |
 | backup bar | 调度页顶部那一行，只说备份到哪（绿）或为什么没备成（红） | `ui::write_bar`（ADR-069） |
 | chip | 直接摊开的可点选项（ADR-044/061 用它替代过 `<select>`；脚部两项、配置页三行、黑名单工具与参数名 picker 已改下拉） | 无类型，`div().click(..)` |

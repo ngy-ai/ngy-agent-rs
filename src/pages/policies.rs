@@ -1,9 +1,10 @@
-//! The whitelist and blacklist pages, and the buttons that rewrite the two policy
-//! files.
+//! The whitelist and blacklist pages, and the buttons that write the two policy
+//! tables (ADR-205).
 //!
-//! Both files are rewritten whole, pretty-printed exactly as the source does, which
-//! is why a removal asks first: there is no undo beyond the backup (ADR-034), and
-//! since ADR-077 the question is a modal layer rather than a second click on the row.
+//! Both rule lists live in `monitor_tasks.db` now, so the launch-time database
+//! backup covers them; a removal still asks first because there is no undo beyond
+//! that backup (ADR-034), and since ADR-077 the question is a modal layer rather
+//! than a second click on the row.
 
 use crate::*;
 
@@ -37,7 +38,7 @@ impl Shell {
             self.permission_page,
         );
 
-        let mut panel = v_flex()
+        let panel = v_flex()
             .flex_shrink_0()
             .gap_2()
             .p_4()
@@ -57,18 +58,8 @@ impl Shell {
                         theme,
                         tr(self.lang, "overviewStatTools"),
                         trf(self.lang, "guiToolCount", &[&view.options.len().to_string()]),
-                    ))
-                    .child(fact(
-                        theme,
-                        tr(self.lang, "permissionRulesPath"),
-                        data.permission_rules_path.clone(),
                     )),
             );
-        if !data.permission_rules_present {
-            panel = panel.child(div().text_xs().text_color(theme.muted_foreground).child(
-                tr(self.lang, "guiPermissionRulesNoFile"),
-            ));
-        }
 
         let mut content = v_flex().gap_4().child(panel);
         if let Some(error) = &self.permission_write_error {
@@ -349,28 +340,37 @@ impl Shell {
             .into_any_element()
     }
 
-    /// Re-read both policy files after a write.
+    /// Re-read both policy tables after a write.
     ///
-    /// Both, not just the one that changed: they are two files read by one page pair,
-    /// and a reload that touched only one would leave the other page showing rules a
-    /// write had just removed from disk.
+    /// Both, not just the one that changed: they are two tables read by one page
+    /// pair, and a reload that touched only one would leave the other page showing
+    /// rules a write had just removed from the database.
     pub(crate) fn reload_policies(&mut self) -> Result<(), String> {
-        let root = self.policy_root.clone();
-        let permission = policy_rs::permission::load(policy_rs::permission::resolve_path(&root));
-        self.data.permission_rules_path = permission.posix_path();
-        self.data.permission_rules_present = permission.present;
-        self.data.permission_rules = permission.rules;
+        let (permission_rules, deny_rules, deny_problems) = {
+            let Some(store) = self.store.as_ref() else {
+                return Err(trf(
+                    self.lang,
+                    "guiLoadPoliciesFailed",
+                    &["database is not open"],
+                ));
+            };
+            let permission_rules = store
+                .list_permission_rules()
+                .map_err(|error| trf(self.lang, "guiLoadPoliciesFailed", &[&error.to_string()]))?;
+            let (deny_rules, deny_problems) = store
+                .list_deny_rules()
+                .map_err(|error| trf(self.lang, "guiLoadPoliciesFailed", &[&error.to_string()]))?;
+            (permission_rules, deny_rules, deny_problems)
+        };
+        self.data.permission_rules = permission_rules;
         // A filter that names a tool with no rules left is dropped here rather than
         // kept: the source keeps it and its `<select>` then *displays* "all" while
         // still filtering by the vanished tool (see `prune_permission_tool`).
         self.permission_tool =
             prune_permission_tool(self.permission_tool.as_ref(), &self.data.permission_rules);
 
-        let deny = policy_rs::deny::load(policy_rs::deny::resolve_path(&root));
-        self.data.deny_path = deny.posix_path();
-        self.data.deny_present = deny.present;
-        self.data.deny_rules = deny.rules;
-        self.data.deny_problems = deny.problems;
+        self.data.deny_rules = deny_rules;
+        self.data.deny_problems = deny_problems;
         Ok(())
     }
 
@@ -435,19 +435,12 @@ impl Shell {
                             theme,
                             tr(self.lang, "guiUnparsable"),
                             trf(self.lang, "guiItemCount", &[&data.deny_problems.len().to_string()]),
-                        ))
-                        .child(fact(theme, tr(self.lang, "permissionRulesPath"), data.deny_path.clone())),
+                        )),
                 )
                 .child(div().text_xs().text_color(theme.muted_foreground).child(
                     tr(self.lang, "denyListHint"),
                 )),
         );
-
-        if !data.deny_present {
-            content = content.child(div().text_xs().text_color(theme.muted_foreground).child(
-                tr(self.lang, "guiDenyListNoFile"),
-            ));
-        }
 
         if !data.deny_problems.is_empty() {
             let mut list = v_flex().gap_1();

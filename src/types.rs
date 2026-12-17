@@ -273,20 +273,13 @@ pub(crate) struct OverviewData {
     /// ones" look identical otherwise.
     pub(crate) skill_root_source: &'static str,
     /// The whitelist: approvals the permission gate remembers, one tool plus one
-    /// exact target each. It is a JSON file beside the database, not a table, so it
-    /// is read next to the store rather than through it. `present` separates "no
-    /// approvals yet" from "no file at all" — the source's `_read()` treats both as
-    /// "no rules", but only one of them means the gate has never been answered.
+    /// exact target each, read from the `permission_rules` table (ADR-205).
     pub(crate) permission_rules: Vec<PermissionRule>,
-    pub(crate) permission_rules_path: String,
-    pub(crate) permission_rules_present: bool,
-    /// The blacklist, plus the entries the file's own parser dropped. The problems
-    /// are shown on the page: a rule the user believes is enforced, but which the
+    /// The blacklist, plus the stored rows that no longer parse. The problems are
+    /// shown on the page: a rule the user believes is enforced, but which the
     /// running tasks silently ignore, is worse than no rule.
     pub(crate) deny_rules: Vec<DenyRule>,
     pub(crate) deny_problems: Vec<String>,
-    pub(crate) deny_path: String,
-    pub(crate) deny_present: bool,
     pub(crate) previews: HashMap<String, Previews>,
     pub(crate) health: Health,
 }

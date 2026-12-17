@@ -1,5 +1,5 @@
 //! The blacklist form: its two pickers, the argument rows, and the two-step
-//! checks it runs before a rule reaches the file.
+//! checks it runs before a rule reaches the database.
 //!
 //! Both pickers and both matcher rows are dropdowns. The tool picker became one on
 //! 2026-12-14 (32 registered names wrap into five rows and push the rest of the
@@ -23,7 +23,7 @@ use crate::*;
 /// ```
 ///
 /// A value the registry does not know — typed as a pattern and then switched to exact,
-/// or left behind by a hand-edited file — is kept at the head of the list instead of
+/// or left behind by a hand-edited rule — is kept at the head of the list instead of
 /// being dropped, so switching the matcher never silently rewrites what the operator
 /// wrote. The list itself is the same in both match kinds; only the control differs
 /// (`deny_pick_tool`).
@@ -123,7 +123,7 @@ impl Shell {
 
     /// 打开表单并填入一条已有规则（ADR-075）。
     ///
-    /// 编辑不需要第二条写路径：`policy_rs::deny::add` 的语义本来就是「同 id 替换」，
+    /// 编辑不需要第二条写路径：`Store::add_deny_rule` 的语义本来就是「同 id 替换」，
     /// 所以这里只把 id 记进 `deny_editing`，提交时带回草稿里。源面板没有编辑入口
     /// （`onCreate` / `onDelete` 两条路由），能这么做是因为**路由的语义**允许。
     ///
@@ -142,7 +142,7 @@ impl Shell {
             .find(|rule| rule.id == id)
             .cloned()
         else {
-            // 行在点击与重读之间消失了（别的进程改了文件）：不打开一张空表单假装
+            // 行在点击与重读之间消失了（别的进程改了库）：不打开一张空表单假装
             // 正在编辑，页面上那条也没了，留一个红字指向刷新也没有意义。
             return;
         };
@@ -291,8 +291,15 @@ impl Shell {
                 return;
             }
         };
-        let path = policy_rs::deny::resolve_path(&self.policy_root);
-        match policy_rs::deny::add(&path, &rule) {
+        let Some(store) = self.store.as_ref() else {
+            self.deny_write_error = Some(trf(
+                self.lang,
+                "guiLoadPoliciesFailed",
+                &["database is not open"],
+            ));
+            return;
+        };
+        match store.add_deny_rule(&rule) {
             Ok(()) => {
                 self.deny_form_open = false;
                 self.deny_editing = None;
@@ -304,10 +311,10 @@ impl Shell {
         }
     }
 
-    /// 行上的「移除」：不落盘，只把确认层打开（ADR-075）。
+    /// 行上的「移除」：不写库，只把确认层打开（ADR-075）。
     ///
     /// 工具匹配器的文字在这里一起取：确认层要写「确认删除这条规则？ (`exec_command`)」，
-    /// 而文件可能在对话框开着的时候被别的进程改掉——存下文字，问句至少指着用户点的那一行。
+    /// 而表可能在对话框开着的时候被别的进程改掉——存下文字，问句至少指着用户点的那一行。
     pub(crate) fn open_deny_delete(&mut self, id: String) {
         self.deny_write_error = None;
         let label = self
@@ -332,7 +339,7 @@ impl Shell {
         self.deny_delete_pending = None;
     }
 
-    /// 确认：按 `deny_delete_pending` 里那个 id 落盘。
+    /// 确认：按 `deny_delete_pending` 里那个 id 写库。
     ///
     /// 失败时对话框先收起、红字留在页内——遮罩还盖着的话那句话没人看得见
     /// （与 ADR-070 同一处理）。
@@ -341,8 +348,15 @@ impl Shell {
             return;
         };
         self.deny_write_error = None;
-        let path = policy_rs::deny::resolve_path(&self.policy_root);
-        match policy_rs::deny::remove(&path, &id) {
+        let Some(store) = self.store.as_ref() else {
+            self.deny_write_error = Some(trf(
+                self.lang,
+                "guiLoadPoliciesFailed",
+                &["database is not open"],
+            ));
+            return;
+        };
+        match store.remove_deny_rule(&id) {
             Ok(()) => {
                 if let Err(error) = self.reload_policies() {
                     self.deny_write_error = Some(error);

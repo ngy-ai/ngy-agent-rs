@@ -20,8 +20,8 @@ impl Shell {
 
     /// 打开表单并填回一条已有批准。
     ///
-    /// 键是 `(tool, target)` 这一对：文件里没有 id，这对就是身份，也是 `DELETE` 的全部
-    /// 参数。编辑不先删后加——那会把 `created_at` 换成现在、把这条批准挪到文件末尾，
+    /// 键是 `(tool, target)` 这一对：表里没有 id，这对就是身份，也是 `DELETE` 的全部
+    /// 参数。编辑不先删后加——那会把 `created_at` 换成现在、把这条批准挪到表末尾，
     /// 而 `update` 是原地替换（位置、时间戳、`kind` 都留着）。
     pub(crate) fn open_permission_editor(
         &mut self,
@@ -36,7 +36,7 @@ impl Shell {
             .iter()
             .any(|rule| rule.tool == tool && rule.target == target);
         if !found {
-            // 行在点击与重读之间消失了（别的进程改了文件）：不打开一张空表单假装在
+            // 行在点击与重读之间消失了（别的进程改了库）：不打开一张空表单假装在
             // 编辑，页面上那条也已经没了。
             return;
         }
@@ -69,12 +69,19 @@ impl Shell {
             return;
         }
 
-        let path = policy_rs::permission::resolve_path(&self.policy_root);
+        let Some(store) = self.store.as_ref() else {
+            self.permission_write_error = Some(trf(
+                self.lang,
+                "guiLoadPoliciesFailed",
+                &["database is not open"],
+            ));
+            return;
+        };
         let written = match &self.permission_editing {
             Some((old_tool, old_target)) => {
-                policy_rs::permission::update(&path, old_tool, old_target, &tool, &target)
+                store.update_permission_rule(old_tool, old_target, &tool, &target)
             }
-            None => policy_rs::permission::add(&path, &tool, &target),
+            None => store.add_permission_rule(&tool, &target),
         };
         match written {
             Ok(_) => {
@@ -88,10 +95,10 @@ impl Shell {
         }
     }
 
-    /// 行上的「移除」：不落盘，只把确认层打开（ADR-077）。
+    /// 行上的「移除」：不写库，只把确认层打开（ADR-077）。
     ///
     /// 存下一整对而不是一个下标：这一对是 `remove()` 的参数。问句里的那半句在
-    /// `permission_label` 里拼，且是**点击时**拼的——文件可能在对话框开着的时候被
+    /// `permission_label` 里拼，且是**点击时**拼的——表可能在对话框开着的时候被
     /// 别的进程改掉，问句至少指着用户点的那一行。
     pub(crate) fn open_permission_delete(&mut self, tool: String, target: String) {
         self.permission_write_error = None;
@@ -110,7 +117,7 @@ impl Shell {
         self.permission_delete_pending = None;
     }
 
-    /// 确认：按 `permission_delete_pending` 那一对落盘。
+    /// 确认：按 `permission_delete_pending` 那一对写库。
     ///
     /// 失败时对话框先收起、红字留页内——遮罩还盖着的话那句话没人看得见
     /// （与 ADR-070 同一处理）。
@@ -119,8 +126,15 @@ impl Shell {
             return;
         };
         self.permission_write_error = None;
-        let path = policy_rs::permission::resolve_path(&self.policy_root);
-        match policy_rs::permission::remove(&path, &tool, &target) {
+        let Some(store) = self.store.as_ref() else {
+            self.permission_write_error = Some(trf(
+                self.lang,
+                "guiLoadPoliciesFailed",
+                &["database is not open"],
+            ));
+            return;
+        };
+        match store.remove_permission_rule(&tool, &target) {
             Ok(()) => {
                 if let Err(error) = self.reload_policies() {
                     self.permission_write_error = Some(error);

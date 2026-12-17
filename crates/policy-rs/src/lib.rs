@@ -1,28 +1,25 @@
-//! The two policy files behind the admin's whitelist and blacklist pages.
+//! The whitelist and blacklist rule shapes, their validation, and the two legacy
+//! JSON files they used to live in.
 //!
-//! Both are JSON files rather than tables, and both are read the way their Python
-//! modules read them:
+//! Storage moved from those files into SQLite (ADR-205): `dao-rs/src/policies.rs`
+//! reads and writes the tables, and this crate owns the types and the rules about
+//! them:
 //!
 //! * [`permission`] — `agent/tools/permission_rules.py`: "this tool + this exact
-//!   target was approved", `data/permission_rules.json`.
+//!   target was approved". [`permission::load`] / [`permission::parse`] read the old
+//!   `data/permission_rules.json` once, during the first-launch import.
 //! * [`deny`] — `agent/tools/denylist.py`: "this tool with these arguments never
-//!   runs", `data/tool_denylist.json`.
+//!   runs". [`deny::load`] / [`deny::parse_rules`] read `data/tool_denylist.json`
+//!   the same way, and [`deny::build_rule`] turns the form draft into a rule.
 //!
-//! A missing file means "no rules" on both sides. That direction is deliberate in
-//! the source — neither store can widen access by failing — and it is why these
-//! readers never fall back to a default policy.
-//!
-//! Writing is the other half of this crate. Both endpoints rewrite the whole file
-//! (there is no row to patch), so [`permission::add`] / [`permission::remove`] and
-//! [`deny::add`] / [`deny::remove`] reproduce the source's read-modify-write,
-//! including the part where a rule that no longer parses is dropped from the file
-//! it rewrites.
+//! A missing or unparsable legacy file means "no rules" on both sides. That
+//! direction is deliberate in the source — neither store can widen access by
+//! failing — and it is why the import never falls back to a default policy.
 
 #![forbid(unsafe_code)]
 
 pub mod deny;
 pub mod permission;
-pub mod write;
 
 use std::path::PathBuf;
 
@@ -76,4 +73,22 @@ pub fn expand_user(text: &str) -> PathBuf {
 /// slashes on every platform, and the page shows that string.
 pub fn posix(path: &std::path::Path) -> String {
     path.to_string_lossy().replace('\\', "/")
+}
+
+/// `datetime.now(timezone.utc).isoformat()`: microseconds are printed only when
+/// they are not zero, which is when Python omits the `.000000` entirely.
+pub fn now_utc_iso() -> String {
+    let now = chrono::Utc::now();
+    let base = now.format("%Y-%m-%dT%H:%M:%S").to_string();
+    let micros = now.timestamp_subsec_micros();
+    if micros == 0 {
+        format!("{base}+00:00")
+    } else {
+        format!("{base}.{micros:06}+00:00")
+    }
+}
+
+/// `uuid4().hex[:8]`, the id the admin route gives a rule posted without one.
+pub fn rule_token() -> String {
+    uuid::Uuid::new_v4().simple().to_string()[..8].to_string()
 }

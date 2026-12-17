@@ -27,6 +27,7 @@ mod events;
 mod llm;
 mod mcp;
 mod memories;
+mod policies;
 mod schedules;
 mod session_write;
 mod settings;
