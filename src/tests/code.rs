@@ -552,10 +552,11 @@ fn archive_tabs_are_probed_before_text_and_rendered_as_a_list() {
     assert!(probe < text, "归档探测必须先于文本读取");
 
     let archive = include_str!("../pages/code/archive.rs");
+    let preview = include_str!("../pages/code/archive/preview.rs");
     let rows = include_str!("../pages/code/archive_rows.rs");
     assert!(archive.contains("uniform_list("), "条目列表必须只画可见行");
     assert!(archive.contains("archive_rs::read_entry"), "预览按偏移读取条目");
-    assert!(archive.contains("codeArchivePreviewBinary"), "二进制条目有十六进制提示");
+    assert!(preview.contains("codeArchivePreviewBinary"), "二进制条目有十六进制提示");
     assert!(rows.contains("code_archive_hex_dump"), "二进制预览有本地十六进制渲染");
 }
 
@@ -577,15 +578,20 @@ fn archive_preview_split_height_clamps_between_both_panels() {
 #[test]
 fn archive_split_wires_a_vertical_drag_handle_into_tab_state() {
     let archive = include_str!("../pages/code/archive.rs");
+    let preview = include_str!("../pages/code/archive/preview.rs");
     for needle in [
         "preview_height: ARCHIVE_PREVIEW_HEIGHT",
         "on_drag_move::<CodeArchiveDrag>",
         "event.bounds.bottom() - event.event.position.y",
+    ] {
+        assert!(archive.contains(needle), "归档上下分栏缺少 {needle}");
+    }
+    for needle in [
         "resize_handle::<CodeArchiveDrag, CodeArchiveDrag>",
         "Axis::Vertical",
         "view.preview_height.max(ARCHIVE_PREVIEW_MIN_HEIGHT)",
     ] {
-        assert!(archive.contains(needle), "归档上下分栏缺少 {needle}");
+        assert!(preview.contains(needle), "归档上下分栏缺少 {needle}");
     }
     assert!(
         !archive.contains(".h(px(ARCHIVE_PREVIEW_HEIGHT))"),
