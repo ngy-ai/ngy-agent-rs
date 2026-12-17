@@ -222,15 +222,30 @@ impl Shell {
                             .child(self.task_panel_header(theme, weak.clone(), "fullscreen")),
                     )
                     .child(
-                        div()
-                            .id("task-panel-fullscreen-body")
+                        // 外面必须是 flex 盒：`div()` 是 block，`flex_1` 在 block 里不
+                        // 生效，内容会按高度撑开、`overflow_y_scroll` 永不触发。
+                        v_flex()
+                            .relative()
                             .flex_1()
                             .min_h(px(0.))
-                            .min_w(px(0.))
-                            .w_full()
-                            .overflow_y_scroll()
-                            .p_4()
-                            .child(self.task_console_body(theme, weak, task)),
+                            .child(
+                                div()
+                                    .id("task-panel-fullscreen-body")
+                                    .flex_1()
+                                    .min_h(px(0.))
+                                    .min_w(px(0.))
+                                    .w_full()
+                                    .overflow_y_scroll()
+                                    .track_scroll(&self.task_panel_scroll)
+                                    .p_4()
+                                    .child(self.task_console_body(theme, weak, task)),
+                            )
+                            // `overflow_y_scroll` 只裁不画，常显的滚动条作为兄弟节点
+                            // 叠在这个视口右沿，位置由 handle 的 bounds 决定。
+                            .child(
+                                Scrollbar::vertical(&self.task_panel_scroll)
+                                    .mode(ScrollbarMode::Always),
+                            ),
                     ),
             )
             .into_any_element()
@@ -391,6 +406,7 @@ fn console_tab(
                 if this.task_pane.tab != tab {
                     this.task_pane.tab = tab;
                     this.events_scroll = ScrollHandle::default();
+                    this.task_panel_scroll = ScrollHandle::default();
                 }
                 cx.notify();
             });

@@ -1,5 +1,6 @@
 //! The session pane's title row and group headers: the sort menu, the
-//! collapse toggle, and the per-group 「⋯」 menu (fold, new session, code mode).
+//! collapse toggle, and the per-group 「⋯」 menu (fold, new session, and the
+//! workspace actions shared with the right-click menu).
 //!
 //! The source's `SessionTabs.jsx` puts three controls on this column: a sort
 //! menu (created/updated, always newest first), a collapse button that hides
@@ -177,15 +178,17 @@ impl Shell {
     }
 
     /// One group's header: the name on the left, and a 「⋯」 menu on the
-    /// right that carries the fold toggle, 「新建会话」 and (for workspaces only)
-    /// 编程模式. The three were separate icon buttons on this row; the row was
-    /// too crowded at the pane's minimum width, so they live behind the menu.
-    /// Clicking the caret folded the group's rows before (`collapsedWorkspaces`
-    /// in the source — component memory there, shell memory here); now the fold
-    /// entry in the menu does.
+    /// right that carries the fold toggle, 「新建会话」 and, for workspaces, the
+    /// five context-menu actions. The three were separate icon buttons on this
+    /// row; the row was too crowded at the pane's minimum width, so they live
+    /// behind the menu. Clicking the caret folded the group's rows before
+    /// (`collapsedWorkspaces` in the source — component memory there, shell
+    /// memory here); now the fold entry in the menu does.
     ///
     /// 工作区组头还挂 `ContextMenu`（ADR-112）：源 `SessionTabs.jsx` 的
-    /// `onContextMenu` 在同一处打开五项菜单；无工作区的「任务」组没有这层菜单。
+    /// `onContextMenu` 在同一处打开右键菜单；自 ADR-177 起「⋯」下拉与右键
+    /// 共用 `fill_group_menu` 的同一份菜单项，只是触发方式不同。无工作区的
+    /// 「任务」组没有右键菜单，只有组操作两项。
     /// 主区域单击高亮当前工作区（源 `onSelectWorkspace` + 展开分组），双击进入该
     /// 工作区的 scoped 任务台（源 `onDoubleClick={onOpenWorkspace}`）。
     /// 组头不显示会话数（用户要求）：只保留名称与右侧菜单；列顶「工作空间」标题
@@ -222,6 +225,10 @@ impl Shell {
             gpui_kit::assets::IconName::FolderOpen
         };
         let group_key = owned.as_deref().unwrap_or("-").to_string();
+        // 工作区行右侧的「⋯」只在鼠标指向这一行时显示（用户要求）：整行是一个
+        // 悬停组，按钮默认 `invisible()`（保留占位，标题宽度不跳动），组内悬停时
+        // 切回 `visible()`。组名带 `group_key`，避免多组共用同一悬停状态。
+        let hover_group = SharedString::from(format!("session-row-hover-{group_key}"));
         // 组头与列顶标题对齐从同一左边界开始（ADR-144）：行容器去掉 `bare_row` 的
         // 左右 8 px 内边距，12 px 文件夹图标从列内边距就开始画，不再在左侧留出空白。
         let main = h_flex()
@@ -258,6 +265,7 @@ impl Shell {
         let row = bare_row()
             .px_0()
             .id(SharedString::from(format!("session-group-{group_key}")))
+            .group(hover_group.clone())
             .when(active, |this| {
                 this.bg(theme.primary.opacity(0.08)).rounded_md()
             })
@@ -290,48 +298,60 @@ impl Shell {
                         });
                     }))
                     .child(
-                        Button::new(SharedString::from(format!("session-menu-{group_key}")))
-                            .ghost()
-                            .compact()
-                            .icon(gpui_kit::assets::IconName::Ellipsis)
-                            .tooltip(tr(self.lang, "taskMoreActions"))
-                            .dropdown_menu_with_anchor(group_menu_anchor, move |menu, _, _| {
-                                fill_group_menu(
-                                    menu,
-                                    menu_weak.clone(),
-                                    menu_lang,
-                                    menu_owned.clone(),
-                                    collapsed,
+                        div()
+                            .flex_none()
+                            .invisible()
+                            .group_hover(hover_group, |style| style.visible())
+                            .child(
+                                Button::new(SharedString::from(format!(
+                                    "session-menu-{group_key}"
+                                )))
+                                .ghost()
+                                .compact()
+                                .icon(gpui_kit::assets::IconName::Ellipsis)
+                                .tooltip(tr(self.lang, "taskMoreActions"))
+                                .dropdown_menu_with_anchor(
+                                    group_menu_anchor,
+                                    move |menu, _, _| {
+                                        fill_group_menu(
+                                            menu,
+                                            menu_weak.clone(),
+                                            menu_lang,
+                                            menu_owned.clone(),
+                                            collapsed,
+                                        )
+                                    },
                                 )
-                            })
-                            .on_open_change(move |open, window, cx| {
-                                if !*open {
-                                    return;
-                                }
-                                let upward = group_menu_opens_upward(
-                                    window.mouse_position().y.as_f32(),
-                                    window.viewport_size().height.as_f32(),
-                                    menu_has_workspace,
-                                );
-                                let target = direction_weak.clone();
-                                let _ = target.update(cx, |this, cx| {
-                                    if this.session_menu.group_menu_upward != upward {
-                                        this.session_menu.group_menu_upward = upward;
-                                        cx.notify();
+                                .on_open_change(move |open, window, cx| {
+                                    if !*open {
+                                        return;
                                     }
-                                });
-                            }),
+                                    let upward = group_menu_opens_upward(
+                                        window.mouse_position().y.as_f32(),
+                                        window.viewport_size().height.as_f32(),
+                                        menu_has_workspace,
+                                    );
+                                    let target = direction_weak.clone();
+                                    let _ = target.update(cx, |this, cx| {
+                                        if this.session_menu.group_menu_upward != upward {
+                                            this.session_menu.group_menu_upward = upward;
+                                            cx.notify();
+                                        }
+                                    });
+                                }),
+                            ),
                     ),
             );
         match context_owned {
             Some(workspace_id) => {
                 let menu_workspace_id = Rc::new(workspace_id);
                 row.context_menu(move |menu, _, _| {
-                    fill_workspace_menu(
+                    fill_group_menu(
                         menu,
                         context_weak.clone(),
                         menu_lang,
-                        menu_workspace_id.clone(),
+                        Some(menu_workspace_id.as_str().to_string()),
+                        collapsed,
                     )
                 })
                 .into_any_element()
@@ -375,61 +395,6 @@ fn sort_menu_options(weak: &WeakEntity<Shell>, cx: &App) -> Rc<Vec<SelectOption>
             })
             .collect::<Vec<_>>(),
     )
-}
-
-/// 分组头「⋯」菜单：折叠 / 展开该组、新建会话，以及工作区独有的一项编程模式。
-/// 原来这三件事是三枚独立图标按钮，挤在分组行右端；收进菜单后行里只剩名称、计数与这枚按钮。
-fn fill_group_menu(
-    menu: PopupMenu,
-    weak: WeakEntity<Shell>,
-    lang: Lang,
-    workspace_id: Option<String>,
-    collapsed: bool,
-) -> PopupMenu {
-    let fold_key: &'static str = if collapsed {
-        "detailSectionExpand"
-    } else {
-        "detailSectionCollapse"
-    };
-    let fold_target = weak.clone();
-    let fold_owned = workspace_id.clone();
-    let mut menu = menu.min_w(px(176.)).item(
-        PopupMenuItem::new(tr(lang, fold_key).to_string()).on_click(move |_, _, cx| {
-            let target = fold_target.clone();
-            let owned = fold_owned.clone();
-            let _ = target.update(cx, |this, cx| {
-                this.toggle_group(owned.as_deref());
-                cx.notify();
-            });
-        }),
-    );
-    let add_target = weak.clone();
-    let add_owned = workspace_id.clone();
-    menu = menu.item(
-        PopupMenuItem::new(tr(lang, "sessionAdd").to_string()).on_click(move |_, window, cx| {
-            let target = add_target.clone();
-            let owned = add_owned.clone();
-            let _ = target.update(cx, |this, cx| {
-                this.add_session_to_group(owned.as_deref(), window, cx);
-                cx.notify();
-            });
-        }),
-    );
-    if let Some(workspace_id) = workspace_id {
-        let code_target = weak;
-        menu = menu.item(
-            PopupMenuItem::new(tr(lang, "workspaceOpenCodeMode").to_string()).on_click(
-                move |_, window, cx| {
-                    let target = code_target.clone();
-                    let workspace_id = workspace_id.clone();
-                    let _ = target.update(cx, |this, cx| {
-                        this.open_code_mode(&workspace_id, window, cx);
-                    });
-                },
-            ),
-        );
-    }
-    menu
 }
 
 /// 菜单填充与 `ui::select::fill_menu` 同形（那一版是私有函数）：展开时重建全部项。

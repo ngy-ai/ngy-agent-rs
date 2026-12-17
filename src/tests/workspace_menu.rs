@@ -34,6 +34,29 @@ fn workspaces_from(value: &serde_json::Value) -> Vec<Workspace> {
 }
 
 #[test]
+fn group_menu_merges_context_and_dropdown_entries() {
+    use crate::pages::tasks::workspace_menu::{GroupMenuEntry, group_menu_entries};
+    let workspace = group_menu_entries(true);
+    assert_eq!(
+        workspace,
+        vec![
+            GroupMenuEntry::Fold,
+            GroupMenuEntry::NewSession,
+            GroupMenuEntry::Workspace(WorkspaceMenuEntry::CodeMode),
+            GroupMenuEntry::Workspace(WorkspaceMenuEntry::Rename),
+            GroupMenuEntry::Workspace(WorkspaceMenuEntry::ViewRoot),
+            GroupMenuEntry::Workspace(WorkspaceMenuEntry::CopyRoot),
+            GroupMenuEntry::Workspace(WorkspaceMenuEntry::Delete),
+        ]
+    );
+    // 「任务」组没有工作区：右键菜单不挂，下拉只有两条组操作。
+    assert_eq!(
+        group_menu_entries(false),
+        vec![GroupMenuEntry::Fold, GroupMenuEntry::NewSession]
+    );
+}
+
+#[test]
 fn menu_entries_match_the_source_order_labels_and_danger_class() {
     let fixture = menu_fixture();
     let expected = fixture["menu"].as_array().expect("menu");

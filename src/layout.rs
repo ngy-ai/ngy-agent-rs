@@ -274,12 +274,13 @@ pub(crate) const WORKSPACE_MENU_WIDTH: f32 = 220.;
 
 /// 分组头「⋯」菜单的估算高度（逻辑像素），与 gpui-component `PopupMenu` 的几何对齐：
 /// 每项 26（默认尺寸 `rems(1.625)`）、项间距 2（`gap_y_0p5`）、上下内边距 4+4（`p_1`）。
-/// 工作区组比「任务」组多一项「编程模式」。
+/// 工作区组与右键菜单合并（ADR-177）：折叠 / 新建会话 / 编程模式 / 重命名 /
+/// 查看根路径 / 复制根路径 / 删除工作空间共 7 项；无工作区的「任务」组只有前 2 项。
 fn group_menu_height(has_workspace: bool) -> f32 {
     const ITEM_HEIGHT: f32 = 26.;
     const ITEM_GAP: f32 = 2.;
     const VERTICAL_PADDING: f32 = 8.;
-    let items = if has_workspace { 3. } else { 2. };
+    let items = if has_workspace { 7. } else { 2. };
     items * ITEM_HEIGHT + (items - 1.) * ITEM_GAP + VERTICAL_PADDING
 }
 

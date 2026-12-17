@@ -1,13 +1,18 @@
-//! 任务台会话列的工作区右键菜单（ADR-112）：菜单五项的纯规则、菜单填充、
-//! 重命名 / 查看根路径两层窗口级模态层，以及复制根路径的回执。
+//! 任务台会话列的分组头菜单（ADR-112/177）：工作区右键与「⋯」下拉共用同一份
+//! 菜单项——组操作（折叠/展开、新建会话）加源 `SessionTabs.jsx` 右键菜单的五项
+//! （编程模式 / 重命名 / 查看根路径 / 复制根路径 / 删除工作空间）。
 //!
-//! 源 `SessionTabs.jsx` 的工作区节点 `onContextMenu` 打开 `wsMenu`。桌面端弹层
+//! 源 `SessionTabs.jsx` 的工作区节点 `onContextMenu` 打开 `wsMenu`；桌面端弹层
 //! 由 gpui-component 的 `ContextMenu` 挂在 `session_group_header` 上，点哪项就在
 //! 对应闭包里调这里的方法；弹层点完即收，所以复制结果不在菜单项上写「已复制」，
 //! 改在会话列标题下亮 1600ms（与源同一时长）。
+//!
+//! 菜单项的纯规则、菜单填充、重命名 / 查看根路径两层窗口级模态层，以及复制根
+//! 路径的回执都在本文件。
 
-use std::rc::Rc;
 use std::time::Duration;
+
+use gpui_kit::assets::IconName;
 
 use crate::*;
 
@@ -47,6 +52,16 @@ impl WorkspaceMenuEntry {
 
     pub(crate) fn is_danger(self) -> bool {
         matches!(self, Self::Delete)
+    }
+
+    pub(crate) fn icon(self) -> IconName {
+        match self {
+            Self::CodeMode => IconName::Code,
+            Self::Rename => IconName::Pencil,
+            Self::ViewRoot => IconName::FolderSearch,
+            Self::CopyRoot => IconName::Copy,
+            Self::Delete => IconName::Trash,
+        }
     }
 }
 
@@ -108,40 +123,101 @@ pub(crate) fn workspace_copy_notice(lang: Lang) -> String {
     tr(lang, "workspaceCopyRootDone").to_string()
 }
 
-/// 把五项填进 `ContextMenu` 的 `PopupMenu`。builder 是 `Fn`：每次展开重跑，
-/// 所以面板和 id 在每次调用里现取再 clone 进各点击闭包（`task_row_menu` 同形）。
-pub(crate) fn fill_workspace_menu(
+/// 分组头菜单的项：两种触发（「⋯」下拉与工作区右键）共用这同一份顺序。
+/// 组操作对所有组都有；工作区组再接源右键菜单五项。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum GroupMenuEntry {
+    Fold,
+    NewSession,
+    Workspace(WorkspaceMenuEntry),
+}
+
+/// 按分组类型列出菜单项（ADR-177）：工作区组 = 折叠/展开、新建会话，再接源右键
+/// 菜单五项；无工作区的「任务」组只有前两项。
+pub(crate) fn group_menu_entries(has_workspace: bool) -> Vec<GroupMenuEntry> {
+    let mut entries = vec![GroupMenuEntry::Fold, GroupMenuEntry::NewSession];
+    if has_workspace {
+        entries.extend(WorkspaceMenuEntry::ALL.map(GroupMenuEntry::Workspace));
+    }
+    entries
+}
+
+/// 把分组头菜单填进 `PopupMenu`：工作区右键与「⋯」下拉都走这里，两者只是触发方式
+/// 不同，项与顺序必须一致（ADR-177）。builder 是 `Fn`：每次展开重跑，所以面板与 id
+/// 在每次调用里现取再 clone 进各点击闭包（`task_row_menu` 同形）。
+pub(crate) fn fill_group_menu(
     menu: PopupMenu,
     weak: WeakEntity<Shell>,
     lang: Lang,
-    workspace_id: Rc<String>,
+    workspace_id: Option<String>,
+    collapsed: bool,
 ) -> PopupMenu {
-    let mut menu = menu.min_w(px(WORKSPACE_MENU_WIDTH));
-    for entry in WorkspaceMenuEntry::ALL {
-        let mut item = PopupMenuItem::new(tr(lang, entry.locale_key()).to_string());
-        if entry.is_danger() {
-            item = item.danger();
+    let has_workspace = workspace_id.is_some();
+    let width = if has_workspace {
+        WORKSPACE_MENU_WIDTH
+    } else {
+        176.
+    };
+    let mut menu = menu.min_w(px(width));
+    for entry in group_menu_entries(has_workspace) {
+        let (label, icon) = match entry {
+            GroupMenuEntry::Fold => (
+                tr(
+                    lang,
+                    if collapsed {
+                        "detailSectionExpand"
+                    } else {
+                        "detailSectionCollapse"
+                    },
+                ),
+                if collapsed {
+                    IconName::ChevronsUpDown
+                } else {
+                    IconName::ChevronsDownUp
+                },
+            ),
+            GroupMenuEntry::NewSession => (tr(lang, "sessionAdd"), IconName::MessageSquarePlus),
+            GroupMenuEntry::Workspace(workspace_entry) => {
+                (tr(lang, workspace_entry.locale_key()), workspace_entry.icon())
+            }
+        };
+        let mut item = PopupMenuItem::new(label.to_string()).icon(Icon::new(icon));
+        if let GroupMenuEntry::Workspace(workspace_entry) = entry {
+            if workspace_entry.is_danger() {
+                item = item.danger();
+            }
         }
         let target = weak.clone();
-        let id = workspace_id.clone();
+        let owned = workspace_id.clone();
         let item = item.on_click(move |_, window, cx| {
-            let workspace_id = id.as_str().to_string();
+            let target = target.clone();
+            let owned = owned.clone();
             let _ = target.update(cx, |this, cx| {
                 match entry {
-                    WorkspaceMenuEntry::CodeMode => {
-                        this.open_code_mode(&workspace_id, window, cx);
+                    GroupMenuEntry::Fold => this.toggle_group(owned.as_deref()),
+                    GroupMenuEntry::NewSession => {
+                        this.add_session_to_group(owned.as_deref(), window, cx);
                     }
-                    WorkspaceMenuEntry::Rename => {
-                        this.open_workspace_rename(workspace_id, window, cx);
-                    }
-                    WorkspaceMenuEntry::ViewRoot => {
-                        this.open_workspace_root_view(&workspace_id, window, cx);
-                    }
-                    WorkspaceMenuEntry::CopyRoot => {
-                        this.copy_workspace_root(&workspace_id, cx);
-                    }
-                    WorkspaceMenuEntry::Delete => {
-                        this.open_workspace_delete_from_console(workspace_id);
+                    GroupMenuEntry::Workspace(workspace_entry) => {
+                        if let Some(workspace_id) = owned.as_deref() {
+                            match workspace_entry {
+                                WorkspaceMenuEntry::CodeMode => {
+                                    this.open_code_mode(workspace_id, window, cx);
+                                }
+                                WorkspaceMenuEntry::Rename => {
+                                    this.open_workspace_rename(workspace_id.to_string(), window, cx);
+                                }
+                                WorkspaceMenuEntry::ViewRoot => {
+                                    this.open_workspace_root_view(workspace_id, window, cx);
+                                }
+                                WorkspaceMenuEntry::CopyRoot => {
+                                    this.copy_workspace_root(workspace_id, cx);
+                                }
+                                WorkspaceMenuEntry::Delete => {
+                                    this.open_workspace_delete_from_console(workspace_id.to_string());
+                                }
+                            }
+                        }
                     }
                 }
                 cx.notify();

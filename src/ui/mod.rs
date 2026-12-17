@@ -101,6 +101,7 @@ pub(crate) fn clear_task_selection(shell: &mut Shell) {
     shell.events.clear();
     shell.task_pane.clear();
     shell.events_scroll = ScrollHandle::default();
+    shell.task_panel_scroll = ScrollHandle::default();
     shell.open_event = None;
     shell.event_data = None;
     shell.event_json = None;
