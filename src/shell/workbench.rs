@@ -299,6 +299,16 @@ fn status_bar_button(
     button.on_click(listener)
 }
 
+/// 工作区的显示名：名字为空时退回 id（会话列的 scoped 条也用同一约定）。页头要
+/// 在会话列被收起时仍能说清「现在在哪个工作区」，两处不能各写一套回退规则。
+pub(crate) fn workspace_display_name(workspace: &Workspace) -> &str {
+    if workspace.name.is_empty() {
+        &workspace.workspace_id
+    } else {
+        &workspace.name
+    }
+}
+
 impl Shell {
     /// 进入任务台工作台：不显示左侧导航，保留工作台区域的显隐状态。
     pub(crate) fn enter_task_workbench(&mut self) {
@@ -416,6 +426,14 @@ impl Shell {
             return Some(workspace);
         }
         self.data.workspaces.first().cloned()
+    }
+
+    /// 页头用的当前工作区名（ADR-172）：与右侧资源管理面板共用
+    /// `workbench_workspace` 的优先级，保证两处说的始终是同一个工作区。
+    /// 会话列可能被状态栏按钮收起，那时页头是唯一还能看到工作区的地方。
+    pub(crate) fn current_workspace_name(&self) -> Option<String> {
+        self.workbench_workspace()
+            .map(|workspace| workspace_display_name(&workspace).to_string())
     }
 
     /// 打开窗口时默认展开的右侧资源管理面板（ADR-128）：按当前任务台选中的工作区

@@ -255,15 +255,25 @@ impl Shell {
         }
         let agent_workbench = self.page == Page::Tasks && !self.workbench.management_view;
         if agent_workbench {
-            // 工作台的任务台页头只有一行产品名「智能体」：没有小组名，
-            // 也没有副标题（用户指定）。
-            row = row.child(
+            // 页头仍是产品名「智能体」一行大字，下面补一行当前工作区（ADR-172）：
+            // 左侧会话列会被状态栏按钮收起，收起后这里是唯一还标着工作区的地方。
+            // 名字与右侧资源管理面板共用同一优先级，不会出现两处指不同目录。
+            let mut header = v_flex().flex_1().min_w_0().child(
                 div()
-                    .flex_1()
-                    .min_w_0()
                     .text_2xl()
                     .child(tr(lang, "guiAgentWorkbenchTitle")),
             );
+            if let Some(name) = self.current_workspace_name() {
+                header = header.child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(format!("{} · {}", tr(lang, "workspaceScopeLabel"), name)),
+                );
+            }
+            row = row.child(header);
         } else {
             // 源 `AppTopbar`：上面一行小组名（工作台 / 构建 / 模型服务 / 系统），
             // 下面一行页面标题。`min_w_0` 是为长语言留的——标题再长也不该把右侧

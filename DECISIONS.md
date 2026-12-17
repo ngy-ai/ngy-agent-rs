@@ -6856,3 +6856,23 @@ Consequences:
 - 点击路径未能实拍：`LockApp.exe` 占着前台，`shot.py` 拒绝把点击落给被截窗口（与既往锁屏走查一致）。写盘路径由 `ui_prefs_state` / `ui_prefs_from_state` 的单测与真磁盘往返覆盖。
 - `cargo check --workspace` 通过；`cargo test --bin ngy-rust-agent` 158 通过（原 156）。把 `folded_workspaces_for` 的过滤临时改成恒真后，新测试红一条，恢复后绿——新测试确实能红。
 
+## ADR-172 — 智能体页头带上当前工作区名
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户截图圈出任务台的「智能体」页头与左侧会话列里高亮的 `ngy-llm-audit`：状态栏的「工作台」按钮可以把整个会话列收起，收起后就没有任何地方说明当前在哪个工作区。ADR-161 让页头跟着任务面板显隐，但页头自身此前只有一行产品名（用户早先指定「没有小组名，也没有副标题」）。
+- 工作区名与右侧资源管理面板的根目录必须指同一个工作区，否则一个标题两个答案比没有标题更糟。
+
+Decision:
+
+1. `shell/chrome.rs::page_title` 的 `agent_workbench` 分支仍是「智能体」一行大字，下面补一行 `当前工作区 · <名字>`。名字为空时该行不画，不留空行。
+2. 名字由 `Shell::current_workspace_name` 给出，它复用 `workbench_workspace` 的优先级链（scope → 选中的分组 → 选中的会话 / 任务 → 第一个工作区），与右侧停靠面板选根目录的代码同一条链。
+3. 显示名抽成纯函数 `workspace_display_name`（名字为空退回 id），会话列的 scoped 条（`pages/tasks/sessions.rs::session_scope_bar`）也改用它，两处不再各写一份回退规则。复用了已有的 `workspaceScopeLabel` 文案键，六语包不用新增键。
+
+Consequences:
+
+- 会话列收起后，页头仍报得出当前工作区：实拍（副本库 + `NGY_UI` 隔离，125% DPI）先用 `智能体 / 当前工作区 · ngy-lab-python` 确认展开态，再点状态栏「工作台」收起会话列，页头变成 `当前工作区 · ngy-llm-audit` 且仍在，1:1 裁图读得出这行小字。
+- `cargo check --bin ngy-rust-agent` 通过；`cargo test --bin ngy-rust-agent` 160 通过（原 158）。`tests/workbench.rs` 新增显示名纯函数用例，覆盖空名退回 id。
+

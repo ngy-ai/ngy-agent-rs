@@ -220,6 +220,8 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **会话列分组头对齐「工作台」标题与「任务」组去文件夹图标 2026-12-16（ADR-144）**：`pages/tasks/sessions.rs` 的 `session_workspaces_header` 与 `session_group_header` 在 `bare_row()` 后覆写 `.px_0()`，折叠按钮覆写 `.w(px(16.))`，让「工作空间」标题、工作区行和任务行与列顶「工作台」标题同从 `p_3` 12px 起排；`session_group_header` 仅在 `workspace_id.is_some()` 时画文件夹图标，无工作区的「任务」组保留折叠箭头 / 名称 / 计数 / `+` 且行高样式一致；`cargo test --bin ngy-rust-agent` 136 通过，125% DPI 临时副本库实拍确认左缘对齐。
 
+**智能体页头带上当前工作区名 2026-12-17（ADR-172）**：`shell/chrome.rs::page_title` 在「智能体」大字下补一行 `当前工作区 · <名字>`；`shell/workbench.rs` 新增 `current_workspace_name`，复用 `workbench_workspace` 的优先级链保证与右侧资源管理面板指同一工作区，纯函数 `workspace_display_name` 统一空名退回 id，会话列 scoped 条同步改用它；`tests/workbench.rs` 补显示名用例，`cargo check` 通过、`cargo test --bin ngy-rust-agent` 160 通过；副本库 + `NGY_UI` 隔离实拍：会话列展开时页头报 `ngy-lab-python`，点状态栏「工作台」收起会话列后变成 `ngy-llm-audit` 且仍在，1:1 裁图确认这行小字清晰。
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |

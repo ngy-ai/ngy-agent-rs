@@ -222,6 +222,26 @@ fn task_heading_hides_only_with_the_workbench_console_pane() {
     ));
 }
 
+/// 工作区在页头 / scoped 条里的显示名（ADR-172）：空名字退回 id，非空取名字。
+/// 两处共用同一个纯函数，会话列收起后页头仍能报出当前工作区。
+#[test]
+fn workspace_display_name_falls_back_to_the_id_only_when_empty() {
+    let workspace = |name: &str| dao_rs::Workspace {
+        workspace_id: "ngy-llm-audit".to_string(),
+        name: name.to_string(),
+        root_path: String::new(),
+        created_at: String::new(),
+        updated_at: String::new(),
+        session_count: 0,
+    };
+    assert_eq!(workspace_display_name(&workspace("llm audit")), "llm audit");
+    assert_eq!(
+        workspace_display_name(&workspace("")),
+        "ngy-llm-audit",
+        "名字为空时退回 id，不能让页头出现一行空白"
+    );
+}
+
 /// 点会话选中入口会确保任务面板展开（ADR-162），重复调用保持原样。
 #[test]
 fn selecting_a_session_reveals_the_console_pane() {

@@ -134,14 +134,9 @@ impl Shell {
             .workspaces
             .iter()
             .find(|workspace| workspace.workspace_id == scope)
-            .map(|workspace| {
-                if workspace.name.is_empty() {
-                    workspace.workspace_id.clone()
-                } else {
-                    workspace.name.clone()
-                }
-            })
-            .unwrap_or_else(|| scope.to_string());
+            .map(workspace_display_name)
+            .unwrap_or(scope)
+            .to_string();
         let target: WeakEntity<Self> = cx.weak_entity();
         h_flex()
             .items_center()
