@@ -6,6 +6,7 @@
 //! 能当 UTF-8 读的进只读编辑器，二进制的只画前 8 KB 十六进制。
 
 mod preview;
+mod window;
 
 use std::rc::Rc;
 
@@ -15,6 +16,8 @@ use super::archive_rows::code_archive_row;
 use crate::*;
 
 pub(crate) use super::archive_rows::code_archive_hex_dump;
+#[cfg(test)]
+pub(crate) use window::CodeArchiveWindowPayload;
 
 const ARCHIVE_PREVIEW_BYTES: usize = 256 * 1024;
 const ARCHIVE_HEX_BYTES: usize = 8 * 1024;
@@ -110,6 +113,8 @@ impl Shell {
             size,
             read_only: false,
             pinned: false,
+            open_mode: CodeOpenMode::Text,
+            editor_subscription: None,
         });
         self.code.active_tab = Some(path.to_string());
         self.code.file_error = None;

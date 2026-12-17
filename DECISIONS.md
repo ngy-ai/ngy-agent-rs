@@ -7521,3 +7521,25 @@ Consequences:
 - HTML、Markdown、SVG 的菜单项严格按用户清单出现，当前方式带勾；普通源码文件不出现空下拉。HTML 的浏览器预览入口仍可从菜单底部使用。
 - 与 VS Code 图 2 的差异：没有「为 *.md 设置默认值」；用户未要求持久化默认打开方式，本版也不伪造该能力。MD 混合固定 50/50，分隔线不可拖动。
 - 验证：`cargo test --bin ngy-rust-agent --offline code_open_with` 5 项通过；全量根包 219/220，唯一失败是既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`（来自未提交的页签条改动，与本条无关）。临时库副本 + `NGY_UI` 隔离、125% DPI 实拍：`page.html` 文本 → 菜单 → HTML 预览 → 菜单展开时预览让位、关闭后恢复；`guide.md` MD 预览 → 菜单 → MD 混合，左侧输入 `XYZ` 后右侧标题同步变为 `清单XYZ`；`icon.svg` 文本 → 菜单 → 图片查看器显示缓冲区图形，编辑后视图随之变化；`notes.txt` 仍只显示语言模式。
+
+## ADR-200 — 归档条目预览可在独立窗口中打开
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 归档页签（ADR-193）在列表下方显示选中条目的只读预览，分隔线可拖动（ADR-197）。用户截图红框圈出预览标题栏右端的关闭按钮，要求在这个位置加「在新窗口中打开」。
+- 任务详情与事件详情已有「在新窗口打开」的第二扇窗口（ADR-121）：打开时抄一份快照，不跟随主窗刷新。归档条目是页签里的只读预览，比照同一形状即可。
+
+Decision:
+
+1. `pages/code/archive/preview.rs` 的预览标题栏在关闭按钮左侧加 `IconName::ExternalLink` 图标按钮，tooltip 沿用 `eventOpenInNewTab`（「在新窗口打开」）；只在 `CodeArchivePreview::Editor`（文件内容预览）出现，目录 / 链接说明与读取错误不开窗。
+2. 新增 `pages/code/archive/window.rs`：`CodeArchiveWindowPayload` 在打开时抄下条目标题（asar 路径 / pak `#id`）、归档文件名、存储 / 大小 / 偏移明细、截断与二进制标志、字节数、预览文本与语法（二进制为 `plaintext`）；`CodeArchiveWindow` 以 900×660 独立窗口展示只读 `Editor`，窗口标题为「条目标题 — 归档文件名」。标题与明细抽成 `code_archive_entry_heading`，预览标题栏与独立窗口共用。
+3. 快照沿用预览上限（256 KB 文本 / 8 KB 十六进制），不在新窗口重读、不跟随主窗切换、不写回归档；`archive.rs` 在功能提交前先拆出 `archive/preview.rs`（d60a73f），保持单文件在 700 行以内。
+4. 顺手补齐 ADR-199 提交漏掉的 `CodeTab` 两处字段（`open_mode` / `editor_subscription`），恢复归档页签的编译。
+
+Consequences:
+
+- 文件内容预览可以在独立窗口放大查看 / 并排查看；目录、链接与读取错误的提示没有新窗口按钮。
+- 独立窗口是快照：主窗之后切换条目或关闭页签不影响它；二进制条目展示同一份十六进制与「二进制，以十六进制显示」提示。
+- 验证：`cargo test --bin ngy-rust-agent --offline tests::code_archive` 3 项、`tests::code::archive` 4 项通过；临时库副本 + `NGY_UI` 隔离、125% DPI 实拍：`resources/app.asar` 选中 `dist-electron/electron/collection/accountResults.js` 后标题栏出现外链按钮，悬停显示「在新窗口打开」，点击打开 `dist-electron/electron/collection/accountResults.js — app.asar` 独立窗口（头部 `app.asar` / `原始 · 1.7 KB · 375670324`、只读编辑器与 `1.7 KB` 页脚）；选中 PNG 二进制条目再开窗显示十六进制与「二进制，以十六进制显示」；选中目录条目时标题栏只有关闭按钮。

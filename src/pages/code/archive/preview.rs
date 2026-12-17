@@ -8,6 +8,44 @@ use gpui_kit::component::Sizable as _;
 use super::{ARCHIVE_PREVIEW_MIN_HEIGHT, CodeArchiveDrag, CodeArchivePreview, CodeArchiveTab};
 use crate::*;
 
+/// 条目在预览标题栏与独立窗口里共用的抬头：标题（asar 路径或 pak 的 `#id`）
+/// 与「存储 · 大小 · 偏移」明细，两处必须说同一句话。
+pub(super) fn code_archive_entry_heading(
+    lang: Lang,
+    entry: &archive_rs::ArchiveEntry,
+) -> (String, String) {
+    let title = if let Some(id) = entry.id {
+        format!("#{id}")
+    } else {
+        entry.path.clone()
+    };
+    let storage = match entry.kind {
+        archive_rs::ArchiveEntryKind::Directory => tr(lang, "codeArchiveDirectory").to_string(),
+        archive_rs::ArchiveEntryKind::Link => tr(lang, "codeArchiveLink").to_string(),
+        archive_rs::ArchiveEntryKind::File => match entry.storage {
+            archive_rs::ArchiveStorage::Gzip => tr(lang, "codeArchiveStorageGzip").to_string(),
+            archive_rs::ArchiveStorage::Png => "PNG".to_string(),
+            archive_rs::ArchiveStorage::Jpeg => "JPEG".to_string(),
+            archive_rs::ArchiveStorage::External => {
+                tr(lang, "codeArchiveStorageExternal").to_string()
+            }
+            archive_rs::ArchiveStorage::Raw => tr(lang, "codeArchiveStorageRaw").to_string(),
+        },
+    };
+    let detail = match entry.kind {
+        archive_rs::ArchiveEntryKind::File => match entry.offset {
+            Some(offset) => format!(
+                "{} \u{00b7} {} \u{00b7} {offset}",
+                storage,
+                code_format_bytes(entry.size)
+            ),
+            None => format!("{} \u{00b7} {}", storage, code_format_bytes(entry.size)),
+        },
+        _ => storage,
+    };
+    (title, detail)
+}
+
 impl Shell {
     pub(super) fn code_archive_preview_pane(
         &self,
@@ -17,38 +55,13 @@ impl Shell {
         view: &CodeArchiveTab,
     ) -> AnyElement {
         let lang = self.lang;
-        let Some(entry) = view.selected.and_then(|index| view.listing.entries.get(index)) else {
+        let Some(entry) = view
+            .selected
+            .and_then(|index| view.listing.entries.get(index))
+        else {
             return div().into_any_element();
         };
-        let title = if let Some(id) = entry.id {
-            format!("#{id}")
-        } else {
-            entry.path.clone()
-        };
-        let storage = match entry.kind {
-            archive_rs::ArchiveEntryKind::Directory => tr(lang, "codeArchiveDirectory").to_string(),
-            archive_rs::ArchiveEntryKind::Link => tr(lang, "codeArchiveLink").to_string(),
-            archive_rs::ArchiveEntryKind::File => match entry.storage {
-                archive_rs::ArchiveStorage::Gzip => tr(lang, "codeArchiveStorageGzip").to_string(),
-                archive_rs::ArchiveStorage::Png => "PNG".to_string(),
-                archive_rs::ArchiveStorage::Jpeg => "JPEG".to_string(),
-                archive_rs::ArchiveStorage::External => {
-                    tr(lang, "codeArchiveStorageExternal").to_string()
-                }
-                archive_rs::ArchiveStorage::Raw => tr(lang, "codeArchiveStorageRaw").to_string(),
-            },
-        };
-        let detail = match entry.kind {
-            archive_rs::ArchiveEntryKind::File => match entry.offset {
-                Some(offset) => format!(
-                    "{} \u{00b7} {} \u{00b7} {offset}",
-                    storage,
-                    code_format_bytes(entry.size)
-                ),
-                None => format!("{} \u{00b7} {}", storage, code_format_bytes(entry.size)),
-            },
-            _ => storage.clone(),
-        };
+        let (title, detail) = code_archive_entry_heading(lang, entry);
         let mut header = h_flex()
             .flex_shrink_0()
             .w_full()
@@ -95,6 +108,26 @@ impl Shell {
                     .text_xs()
                     .text_color(theme.muted_foreground)
                     .child(tr(lang, "codeArchivePreviewBinary")),
+            );
+        }
+        // 只有带内容的文件预览才开得了独立窗口：目录 / 链接说明与错误提示
+        // 本身就是一句短话，没有第二扇窗要展示的东西。
+        if matches!(view.preview, Some(CodeArchivePreview::Editor { .. })) {
+            let window_target = cx.weak_entity();
+            let window_path = tab.path.clone();
+            header = header.child(
+                Button::new("code-archive-preview-window")
+                    .ghost()
+                    .small()
+                    .icon(IconName::ExternalLink)
+                    .tooltip(tr(lang, "eventOpenInNewTab"))
+                    .on_click(move |_, _, cx| {
+                        let target = window_target.clone();
+                        let path = window_path.clone();
+                        let _ = target.update(cx, |this, cx| {
+                            this.open_code_archive_window(&path, cx);
+                        });
+                    }),
             );
         }
         let close_target = cx.weak_entity();
