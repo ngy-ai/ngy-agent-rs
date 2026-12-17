@@ -142,6 +142,7 @@ impl Shell {
                                     .child(session_subtitle(tab, session)),
                             ),
                     )
+                    .child(self.code_audio_info_button(cx, session))
                     .child(self.code_media_reveal_button(cx, tab)),
             )
             .child(

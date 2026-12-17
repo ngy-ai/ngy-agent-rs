@@ -1303,5 +1303,6 @@
   "codeMediaInfoAudioTrack": "Piste audio",
   "codeMediaInfoSubtitleTrack": "Piste de sous-titres",
   "codeMediaInfoAttachment": "Pièce jointe",
-  "codeMediaInfoDataStream": "Flux de données"
+  "codeMediaInfoDataStream": "Flux de données",
+  "codeAudioDetailsTitle": "Détails de l'audio"
 }

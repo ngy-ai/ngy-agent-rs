@@ -7,7 +7,7 @@
 use crate::i18n::{self, Lang};
 use crate::pages::code::CodeMediaInfoTab;
 use crate::pages::code::media_control::code_media_render_image;
-use crate::pages::code::media_player::code_media_info_tabs;
+use crate::pages::code::media_player::{code_media_info_tabs, code_media_info_title_key};
 use crate::pages::code::model::{
     CodeMediaKind, code_effective_media_kind, code_media_kind_for_path,
 };
@@ -121,7 +121,9 @@ fn media_surfaces_use_native_gpui_controls_without_webview() {
     assert!(controls.contains("IconName::Volume2"));
     assert!(controls.contains("IconName::VolumeX"));
     assert!(player.contains("code_video_info_button"));
-    assert!(info.contains("Button::new(\"code-video-info\")"));
+    assert!(audio.contains("code_audio_info_button"));
+    assert!(info.contains("\"code-video-info\""));
+    assert!(info.contains("\"code-audio-info\""));
     assert!(info.contains("IconName::Info"));
     assert!(info.contains("TabBar::new(\"code-media-info-tabs\")"));
     assert!(info.contains(".segmented()"));
@@ -130,6 +132,18 @@ fn media_surfaces_use_native_gpui_controls_without_webview() {
     assert!(control.contains("media_rs::probe"));
     assert!(control.contains("media_rs::MediaPlayer::new"));
     assert!(control.contains("RenderImage::new"));
+}
+
+#[test]
+fn media_info_title_matches_the_media_kind() {
+    assert_eq!(
+        code_media_info_title_key(CodeMediaKind::Audio),
+        "codeAudioDetailsTitle"
+    );
+    assert_eq!(
+        code_media_info_title_key(CodeMediaKind::Video),
+        "codeVideoInfoTitle"
+    );
 }
 
 #[test]
@@ -214,6 +228,7 @@ fn media_info_keys_exist_in_every_language() {
         "codeMediaUnmute",
         "codeMediaProbing",
         "codeMenuRevealSystem",
+        "codeAudioDetailsTitle",
         "codeVideoInfoTitle",
         "codeMediaInfoTabGeneral",
         "codeMediaInfoTabVideo",

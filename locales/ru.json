@@ -1303,5 +1303,6 @@
   "codeMediaInfoAudioTrack": "Аудиодорожка",
   "codeMediaInfoSubtitleTrack": "Дорожка субтитров",
   "codeMediaInfoAttachment": "Вложение",
-  "codeMediaInfoDataStream": "Поток данных"
+  "codeMediaInfoDataStream": "Поток данных",
+  "codeAudioDetailsTitle": "Подробные сведения об аудио"
 }

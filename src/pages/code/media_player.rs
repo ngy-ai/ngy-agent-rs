@@ -17,7 +17,7 @@ use crate::*;
 use controls::video_summary;
 
 #[cfg(test)]
-pub(crate) use info::code_media_info_tabs;
+pub(crate) use info::{code_media_info_tabs, code_media_info_title_key};
 
 impl Shell {
     pub(crate) fn code_audio_view(

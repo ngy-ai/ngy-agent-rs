@@ -315,7 +315,7 @@ impl Render for Shell {
             if self.code.outside_prompt.is_some() {
                 frame = frame.child(self.code_outside_modal(cx));
             }
-            // 视频详情层同样属于停靠态编辑区；它画在窗口根上，不随窄列裁切。
+            // 音视频详情层同样属于停靠态编辑区；它画在窗口根上，不随窄列裁切。
             if self
                 .code
                 .media

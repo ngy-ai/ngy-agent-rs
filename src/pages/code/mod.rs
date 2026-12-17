@@ -121,7 +121,7 @@ pub(crate) enum CodeMediaPhase {
     Failed,
 }
 
-/// 视频详细信息层的页签：只列出当前文件真实存在的轨道类型。
+/// 媒体详细信息层的页签：只列出当前文件真实存在的轨道类型。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum CodeMediaInfoTab {
     #[default]
@@ -146,7 +146,7 @@ pub(crate) struct CodeMediaSession {
     pub(crate) error: Option<String>,
     /// 探测成功但既没有音频也没有视频（例如把图片改名成音频后缀）。
     pub(crate) unsupported: bool,
-    /// 视频详情层状态；关闭后焦点回到打开它的按钮。
+    /// 音视频详情层状态；关闭后焦点回到打开它的按钮。
     pub(crate) info_open: bool,
     pub(crate) info_tab: CodeMediaInfoTab,
     pub(crate) info_focus: Option<FocusHandle>,

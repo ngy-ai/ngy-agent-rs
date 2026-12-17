@@ -1,4 +1,4 @@
-//! 视频详细信息按钮与详情层（ADR-185）。
+//! 音视频详细信息按钮与详情层（ADR-186 / ADR-187）。
 //!
 //! 详情层挂在窗口根上，不受编辑区宽度限制；页签只列出当前文件真实存在的
 //! 轨道类型，所有流按 ffprobe 原始顺序展开，缺失字段不占位、存在的字段
@@ -47,21 +47,47 @@ pub(crate) fn code_media_info_tabs(metadata: Option<&MediaMetadata>) -> Vec<Code
     tabs
 }
 
+/// 详情层标题跟媒体类型对应：音频页签说「音频详细信息」，视频页签说「视频详细信息」。
+pub(crate) fn code_media_info_title_key(kind: CodeMediaKind) -> &'static str {
+    match kind {
+        CodeMediaKind::Audio => "codeAudioDetailsTitle",
+        _ => "codeVideoInfoTitle",
+    }
+}
+
 impl Shell {
     pub(super) fn code_video_info_button(
         &self,
         cx: &mut Context<Self>,
         session: &CodeMediaSession,
     ) -> AnyElement {
+        self.code_media_info_button(cx, session, "code-video-info", "codeVideoInfoTitle")
+    }
+
+    pub(super) fn code_audio_info_button(
+        &self,
+        cx: &mut Context<Self>,
+        session: &CodeMediaSession,
+    ) -> AnyElement {
+        self.code_media_info_button(cx, session, "code-audio-info", "codeAudioDetailsTitle")
+    }
+
+    fn code_media_info_button(
+        &self,
+        cx: &mut Context<Self>,
+        session: &CodeMediaSession,
+        id: &'static str,
+        title_key: &'static str,
+    ) -> AnyElement {
         let lang = self.lang;
         let open = session.info_open;
         let weak = cx.weak_entity();
-        Button::new("code-video-info")
+        Button::new(id)
             .ghost()
             .small()
             .icon(IconName::Info)
             .tooltip(tr(lang, "codeMediaInfo"))
-            .accessibility_label(tr(lang, "codeVideoInfoTitle"))
+            .accessibility_label(tr(lang, title_key))
             .selected(open)
             .aria_expanded(open)
             .toggled(open)
@@ -149,6 +175,7 @@ impl Shell {
             .unwrap_or(0);
         let weak = cx.weak_entity();
         let name = tab.path.rsplit('/').next().unwrap_or(&tab.path).to_string();
+        let title_key = code_media_info_title_key(session.effective_kind());
 
         let close_target = weak.clone();
         let close_button = Button::new("code-media-info-close")
@@ -182,7 +209,7 @@ impl Shell {
                         div()
                             .text_sm()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child(tr(lang, "codeVideoInfoTitle")),
+                            .child(tr(lang, title_key)),
                     )
                     .child(
                         div()
