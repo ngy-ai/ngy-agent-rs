@@ -102,6 +102,7 @@ impl ToolExecutor for ScriptedTools {
             event_category: None,
             event_title: String::new(),
             details: Value::Null,
+            images: Vec::new(),
         })
     }
 }
@@ -417,6 +418,7 @@ fn loop_cases_match_the_source() {
             session_todos: Vec::new(),
             recalled_memories: Vec::new(),
             memory_max_chars: 4000,
+            mcp_status: Vec::new(),
             should_stop: stop_check,
             provider: provider.clone(),
             tools: tools.clone() as Arc<dyn ToolExecutor>,

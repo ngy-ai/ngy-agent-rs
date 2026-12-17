@@ -1,372 +1,482 @@
-//! The two URL transports: Streamable HTTP (`http`) and the older HTTP+SSE
-//! (`sse`). Ports the halves of `agent/mcp/http_transport.py` the probe needs.
-//!
-//! Streamable HTTP is one URL for everything: each POST carries the JSON-RPC
-//! message, the answer comes back in the same response — either as JSON or as an
-//! SSE stream, which servers pick with the `Content-Type` they answer with. A
-//! `mcp-session-id` header on the first answer has to ride along on every later
-//! request.
-//!
-//! HTTP+SSE is the split transport the 2024-11-05 spec deprecated but servers
-//! still serve: GET opens the event stream, the server announces the POST
-//! endpoint with an `endpoint` event, and **all replies travel on the GET
-//! stream** — the POSTs only send. That inversion is why this side needs a
-//! reader thread feeding a channel while the posts go out on their own.
+//! MCP over HTTP in both shapes, from `agent/mcp/http_transport.py`:
+//! Streamable HTTP posts every message to one URL, while the older SSE
+//! transport keeps a GET stream open and posts messages to an announced URL.
 
-use crate::{
-    McpProbeTool, ServerInfo,
-    jsonrpc_notification, jsonrpc_request, initialize_params, remaining, rpc_result, server_info,
-    tools_from,
-};
-use serde_json::Value;
 use std::io::{BufRead, BufReader};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use gpui_pre_reqwest::blocking::{Client, RequestBuilder, Response};
+use gpui_pre_reqwest::blocking::{Client, Response};
+use gpui_pre_reqwest::header::{HeaderMap, HeaderName, HeaderValue};
+use serde_json::{Map, Value};
 
-/// One client for the whole probe. Timeouts are set per request against the
-/// shared deadline, so the budget is per call, not per probe — the source's rule.
-fn client() -> Result<Client, String> {
+use crate::jsonrpc::{describe_error, encode_message, notification_message, request_message};
+use crate::polling::{self, PollingTransport};
+use crate::sse::SseParser;
+use crate::{McpError, McpSession};
+
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+const NOTIFY_TIMEOUT: Duration = Duration::from_secs(30);
+const ERROR_BODY_CHARS: usize = 300;
+const SESSION_HEADER: &str = "Mcp-Session-Id";
+
+fn client() -> Result<Client, McpError> {
     Client::builder()
-        .connect_timeout(Duration::from_secs(10))
+        .connect_timeout(CONNECT_TIMEOUT)
         .build()
-        .map_err(|error| format!("Cannot build an HTTP client: {error}"))
+        .map_err(|error| McpError::session(format!("Cannot build an HTTP client: {error}")))
 }
 
-fn http_error(stage: &str, error: impl std::fmt::Display) -> String {
-    format!("Cannot {stage}: {error}")
-}
-
-/// Status >= 400 reads as a failure, with the body quoted: a proxy's HTML error
-/// page is the whole answer to "why does this URL not work". The quote is short.
-/// The response comes back on success — `text()` and `json()` both consume it.
-fn check_status(response: Response) -> Result<Response, String> {
-    let status = response.status();
-    if status.is_success() {
-        return Ok(response);
-    }
-    let body = response
-        .text()
-        .unwrap_or_default()
-        .trim()
-        .chars()
-        .take(200)
-        .collect::<String>();
-    Err(format!("The MCP server answered HTTP {status}: {body}"))
-}
-
-fn session_header(response: &Response) -> Option<String> {
-    response
-        .headers()
-        .get("mcp-session-id")
-        .and_then(|value| value.to_str().ok())
-        .map(str::to_string)
-}
-
-fn content_type(response: &Response) -> String {
-    response
-        .headers()
-        .get("content-type")
-        .and_then(|value| value.to_str().ok())
-        .unwrap_or_default()
-        .to_lowercase()
-}
-
-fn json_body(response: Response) -> Result<Value, String> {
-    response
-        .json()
-        .map_err(|error| format!("The MCP server sent a body that is not JSON: {error}"))
-}
-
-fn with_session(request: RequestBuilder, session: &Option<String>) -> RequestBuilder {
-    match session {
-        Some(id) => request.header("mcp-session-id", id),
-        None => request,
-    }
-}
-
-/// Streamable HTTP: initialize on the URL, then ask for the tools on it too.
-pub(crate) fn probe_http(
-    target: &str,
-    timeout: Duration,
-) -> Result<(ServerInfo, Vec<McpProbeTool>), String> {
-    let client = client()?;
-    let deadline = Instant::now() + timeout;
-
-    let reply = client
-        .post(target)
-        .header("Accept", "application/json, text/event-stream")
-        .timeout(remaining(deadline))
-        .json(&jsonrpc_request(1, "initialize", Some(initialize_params())))
-        .send()
-        .map_err(|error| http_error("reach the MCP server", error))?;
-    let session = session_header(&reply);
-    let reply = check_status(reply)?;
-    let result = if content_type(&reply).contains("text/event-stream") {
-        let body = reply.text().map_err(|error| http_error("read the reply", error))?;
-        sse_frames(&body)
-            .into_iter()
-            .find(|message| message.get("id").and_then(Value::as_u64) == Some(1))
-            .ok_or_else(|| {
-                "The MCP server answered the handshake on an event stream without a reply.".to_string()
-            })?
-    } else {
-        json_body(reply)?
-    };
-    let server = server_info(&rpc_result(&result, 1)?)?;
-
-    // The session only speaks fully after the initialized notification. Nothing
-    // replies, so the status is the whole answer; a refusal is not fatal for the
-    // probe but is reported rather than swallowed.
-    let notification = client
-        .post(target)
-        .timeout(remaining(deadline))
-        .json(&jsonrpc_notification("notifications/initialized", None));
-    let reply = with_session(notification, &session)
-        .send()
-        .map_err(|error| http_error("report the handshake complete", error))?;
-    check_status(reply)?;
-
-    let request = client
-        .post(target)
-        .header("Accept", "application/json, text/event-stream")
-        .timeout(remaining(deadline))
-        .json(&jsonrpc_request(2, "tools/list", Some(serde_json::json!({}))));
-    let reply = with_session(request, &session)
-        .send()
-        .map_err(|error| http_error("ask for the tools", error))?;
-    let reply = check_status(reply)?;
-    let result = if content_type(&reply).contains("text/event-stream") {
-        let body = reply.text().map_err(|error| http_error("read the reply", error))?;
-        sse_frames(&body)
-            .into_iter()
-            .find(|message| message.get("id").and_then(Value::as_u64) == Some(2))
-            .ok_or_else(|| "The MCP server answered the tools request without a reply.".to_string())?
-    } else {
-        json_body(reply)?
-    };
-    Ok((server, tools_from(&rpc_result(&result, 2)?)))
-}
-
-/// What the GET stream hands over: where to POST, or one JSON-RPC message.
-enum Message {
-    Endpoint(String),
-    Reply(Value),
-}
-
-/// HTTP+SSE: open the stream, wait for the endpoint event, then POST the three
-/// messages and read every reply off the stream.
-pub(crate) fn probe_sse(
-    target: &str,
-    timeout: Duration,
-) -> Result<(ServerInfo, Vec<McpProbeTool>), String> {
-    let client = client()?;
-    let deadline = Instant::now() + timeout;
-
-    let response = client
-        .get(target)
-        .header("Accept", "text/event-stream")
-        .header("Cache-Control", "no-store")
-        .timeout(remaining(deadline))
-        .send()
-        .map_err(|error| http_error("open the event stream", error))?;
-    let response = check_status(response)?;
-
-    // The reader owns the response body; the channel hands over what it finds.
-    let (sender, inbox) = std::sync::mpsc::channel::<Message>();
-    thread::spawn(move || read_events(response, sender));
-
-    let endpoint = inbox
-        .recv_timeout(remaining(deadline))
-        .map_err(|_| {
-            "The MCP server did not announce a message endpoint; check that this is an \
-             SSE endpoint and not a Streamable HTTP one."
-                .to_string()
+fn header_map(preset: &[(String, String)]) -> Result<HeaderMap, McpError> {
+    let mut headers = HeaderMap::new();
+    for (name, value) in preset {
+        let name = HeaderName::from_bytes(name.as_bytes()).map_err(|error| {
+            McpError::session(format!("Cannot use HTTP header '{name}': {error}"))
         })?;
-    let Message::Endpoint(endpoint) = endpoint else {
-        return Err("The MCP server sent a message before announcing the endpoint.".to_string());
-    };
-    let message_url = resolve_endpoint(target, &endpoint)?;
+        let value = HeaderValue::from_str(value).map_err(|error| {
+            McpError::session(format!("Cannot use HTTP header '{name}': {error}"))
+        })?;
+        headers.insert(name, value);
+    }
+    Ok(headers)
+}
 
-    // Old-spec POSTs answer 202 with an empty body; the reply itself arrives on
-    // the stream. A body that *is* the JSON-RPC reply (a server bending either
-    // way of the transport) is accepted instead of reading the stream for it.
-    let post = |message: &Value, timeout_for_this: Duration| -> Result<Option<Value>, String> {
-        let reply = client
-            .post(&message_url)
-            .header("Content-Type", "application/json")
-            .timeout(timeout_for_this)
-            .json(message)
+fn insert(map: &mut HeaderMap, name: &'static str, value: &str) {
+    if let (Ok(name), Ok(value)) = (
+        HeaderName::from_bytes(name.as_bytes()),
+        HeaderValue::from_str(value),
+    ) {
+        map.insert(name, value);
+    }
+}
+
+fn transport_error(error: &gpui_pre_reqwest::Error) -> McpError {
+    if error.is_timeout() {
+        McpError::session(format!("The MCP server did not answer in time: {error}"))
+    } else {
+        McpError::session(format!("The MCP server could not be reached: {error}"))
+    }
+}
+
+fn decode_messages(text: &str) -> Result<Vec<Value>, McpError> {
+    if text.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let payload: Value = serde_json::from_str(text).map_err(|_| {
+        McpError::protocol(format!(
+            "The MCP server sent a body that is not JSON: {}",
+            text.chars().take(200).collect::<String>()
+        ))
+    })?;
+    match payload {
+        Value::Object(_) => Ok(vec![payload]),
+        Value::Array(items) => Ok(items.into_iter().filter(|item| item.is_object()).collect()),
+        _ => Err(McpError::protocol(format!(
+            "The MCP server sent JSON that is not a message: {}",
+            text.chars().take(200).collect::<String>()
+        ))),
+    }
+}
+
+fn streamable_result_of(message: &Value) -> Result<Value, McpError> {
+    if let Some(error @ Value::Object(_)) = message.get("error") {
+        return Err(McpError::session(format!(
+            "The MCP server rejected the request: {}",
+            describe_error(error)
+        )));
+    }
+    Ok(match message.get("result") {
+        Some(value) if value.is_object() => value.clone(),
+        _ => Value::Object(Map::new()),
+    })
+}
+
+/// One URL: POST each message, read the answer from the same response.
+pub struct StreamableHttpSession {
+    url: String,
+    preset_headers: Vec<(String, String)>,
+    session_id: String,
+    next_id: u64,
+    client: Client,
+}
+
+impl StreamableHttpSession {
+    pub fn new(url: String, preset_headers: Vec<(String, String)>) -> Result<Self, McpError> {
+        Ok(Self {
+            url,
+            preset_headers,
+            session_id: String::new(),
+            next_id: 0,
+            client: client()?,
+        })
+    }
+
+    fn request_headers(&self) -> Result<HeaderMap, McpError> {
+        let mut headers = header_map(&self.preset_headers)?;
+        insert(
+            &mut headers,
+            "Accept",
+            "application/json, text/event-stream",
+        );
+        insert(&mut headers, "Content-Type", "application/json");
+        insert(
+            &mut headers,
+            "MCP-Protocol-Version",
+            crate::PROTOCOL_VERSION,
+        );
+        if !self.session_id.is_empty() {
+            insert(&mut headers, SESSION_HEADER, &self.session_id);
+        }
+        Ok(headers)
+    }
+
+    fn post(
+        &mut self,
+        payload: &Value,
+        timeout: Duration,
+        request_id: Option<u64>,
+    ) -> Result<Value, McpError> {
+        let body = encode_message(payload);
+        let headers = self.request_headers()?;
+        let response = self
+            .client
+            .post(&self.url)
+            .headers(headers)
+            .timeout(timeout)
+            .body(body)
             .send()
-            .map_err(|error| http_error("deliver a message", error))?;
-        let reply = check_status(reply)?;
-        let body = reply.text().unwrap_or_default();
-        match serde_json::from_str::<Value>(&body) {
-            Ok(value) if value.get("id").is_some() => Ok(Some(value)),
-            _ => Ok(None),
+            .map_err(|error| transport_error(&error))?;
+        if let Some(session_id) = response
+            .headers()
+            .get(SESSION_HEADER)
+            .and_then(|value| value.to_str().ok())
+        {
+            if !session_id.is_empty() {
+                self.session_id = session_id.to_string();
+            }
         }
-    };
-
-    let reply = post(&jsonrpc_request(1, "initialize", Some(initialize_params())), remaining(deadline))?
-        .map(Ok)
-        .unwrap_or_else(|| await_reply(&inbox, 1, deadline))?;
-    let server = server_info(&rpc_result(&reply, 1)?)?;
-
-    post(&jsonrpc_notification("notifications/initialized", None), remaining(deadline))?;
-
-    let reply = post(&jsonrpc_request(2, "tools/list", Some(serde_json::json!({}))), remaining(deadline))?
-        .map(Ok)
-        .unwrap_or_else(|| await_reply(&inbox, 2, deadline))?;
-    Ok((server, tools_from(&rpc_result(&reply, 2)?)))
+        let status = response.status();
+        if status.as_u16() >= 400 {
+            let text = response.text().unwrap_or_default();
+            let short = text
+                .trim()
+                .chars()
+                .take(ERROR_BODY_CHARS)
+                .collect::<String>();
+            return Err(McpError::session(format!(
+                "The MCP server answered HTTP {}: {short}",
+                status.as_u16()
+            )));
+        }
+        let content_type = response
+            .headers()
+            .get("Content-Type")
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default()
+            .to_lowercase();
+        let is_event_stream =
+            content_type.split(';').next().unwrap_or_default().trim() == "text/event-stream";
+        let Some(request_id) = request_id else {
+            if !is_event_stream {
+                let text = response.text().map_err(|error| transport_error(&error))?;
+                let _ = decode_messages(&text)?;
+            }
+            return Ok(Value::Object(Map::new()));
+        };
+        if is_event_stream {
+            return read_stream_answer(response, request_id);
+        }
+        let text = response.text().map_err(|error| transport_error(&error))?;
+        for message in decode_messages(&text)? {
+            if message.get("id").and_then(Value::as_u64) == Some(request_id) {
+                return streamable_result_of(&message);
+            }
+        }
+        Err(McpError::protocol(format!(
+            "The MCP server answered without a message for request {request_id}."
+        )))
+    }
 }
 
-/// Wait for the JSON-RPC reply with this id on the GET stream. Other messages
-/// (requests from the server, notifications) are skipped; the budget cuts the
-/// wait short.
-fn await_reply(
-    inbox: &std::sync::mpsc::Receiver<Message>,
-    id: u64,
-    deadline: Instant,
-) -> Result<Value, String> {
+fn read_stream_answer(response: Response, request_id: u64) -> Result<Value, McpError> {
+    let mut reader = BufReader::new(response);
+    let mut parser = SseParser::default();
+    let mut buffer = Vec::new();
     loop {
-        let wait = remaining(deadline);
-        if wait.is_zero() {
-            return Err(format!(
-                "The MCP server did not answer request {id} within the budget."
-            ));
+        buffer.clear();
+        match reader.read_until(b'\n', &mut buffer) {
+            Ok(0) | Err(_) => break,
+            Ok(_) => {}
         }
-        let message = inbox
-            .recv_timeout(wait)
-            .map_err(|_| format!("The MCP server did not answer request {id} within the budget."))?;
-        match message {
-            Message::Reply(value) if value.get("id").and_then(Value::as_u64) == Some(id) => {
-                return Ok(value);
-            }
-            _ => continue,
-        }
-    }
-}
-
-/// The endpoint event can be absolute or relative to the SSE URL; `Url::join`
-/// does the RFC 3986 arithmetic either way.
-fn resolve_endpoint(target: &str, endpoint: &str) -> Result<String, String> {
-    let base = gpui_pre_reqwest::Url::parse(target)
-        .map_err(|error| format!("The MCP target is not a URL: {error}"))?;
-    base.join(endpoint.trim())
-        .map(|url| url.to_string())
-        .map_err(|error| format!("The endpoint event is not a URL: {error}"))
-}
-
-/// Consume one event stream, forwarding endpoint announcements and JSON-RPC
-/// messages. The thread dies with the response when the probe gives up.
-fn read_events(response: Response, sender: std::sync::mpsc::Sender<Message>) {
-    let reader = BufReader::new(response);
-    let mut event: Option<String> = None;
-    let mut data = String::new();
-    for line in reader.lines().map_while(Result::ok) {
-        let line = line.trim_end_matches('\r');
-        if line.is_empty() {
-            flush_event(&mut event, &mut data, &sender);
-            continue;
-        }
-        if let Some(name) = line.strip_prefix("event:") {
-            event = Some(name.trim().to_string());
-        } else if let Some(chunk) = line.strip_prefix("data:") {
-            if !data.is_empty() {
-                data.push('\n');
-            }
-            data.push_str(chunk.trim_start());
-        }
-    }
-    flush_event(&mut event, &mut data, &sender);
-}
-
-fn flush_event(
-    event: &mut Option<String>,
-    data: &mut String,
-    sender: &std::sync::mpsc::Sender<Message>,
-) {
-    if !data.is_empty() {
-        match event.as_deref() {
-            Some("endpoint") => {
-                let _ = sender.send(Message::Endpoint(data.trim().to_string()));
-            }
-            _ => {
-                if let Ok(value) = serde_json::from_str::<Value>(data) {
-                    let _ = sender.send(Message::Reply(value));
+        let line = String::from_utf8_lossy(&buffer);
+        if let Some(event) = parser.feed_line(&line) {
+            for message in decode_messages(&event.data)? {
+                if message.get("id").and_then(Value::as_u64) == Some(request_id) {
+                    return streamable_result_of(&message);
                 }
             }
         }
     }
-    event.take();
-    data.clear();
-}
-
-/// Every JSON-RPC message in one SSE text body, in order. A reply wrapped in
-/// `data:` lines comes out whole; frames that are not JSON are skipped — this
-/// parser only feeds the find-an-id lookups of the Streamable HTTP path, and
-/// the endpoint event is not a message there.
-pub(crate) fn sse_frames(body: &str) -> Vec<Value> {
-    let mut frames = Vec::new();
-    let mut data = String::new();
-    for line in body.lines() {
-        let line = line.trim_end_matches('\r');
-        if line.is_empty() {
-            push_frame(&data, &mut frames);
-            data.clear();
-            continue;
-        }
-        if let Some(chunk) = line.strip_prefix("data:") {
-            if !data.is_empty() {
-                data.push('\n');
+    if let Some(event) = parser.finish() {
+        for message in decode_messages(&event.data)? {
+            if message.get("id").and_then(Value::as_u64) == Some(request_id) {
+                return streamable_result_of(&message);
             }
-            data.push_str(chunk.trim_start());
         }
     }
-    push_frame(&data, &mut frames);
-    frames
+    Err(McpError::session(
+        "The MCP server closed the event stream without answering.",
+    ))
 }
 
-fn push_frame(data: &str, frames: &mut Vec<Value>) {
-    if !data.is_empty()
-        && let Ok(value) = serde_json::from_str::<Value>(data)
-    {
-        frames.push(value);
+impl McpSession for StreamableHttpSession {
+    fn start(&mut self) -> Result<(), McpError> {
+        Ok(())
+    }
+
+    fn request(
+        &mut self,
+        method: &str,
+        params: Option<Value>,
+        timeout: Duration,
+    ) -> Result<Value, McpError> {
+        self.next_id += 1;
+        let request_id = self.next_id;
+        let payload = request_message(request_id, method, params);
+        self.post(&payload, timeout, Some(request_id))
+    }
+
+    fn notify(&mut self, method: &str, params: Option<Value>) -> Result<(), McpError> {
+        let payload = notification_message(method, params);
+        self.post(&payload, NOTIFY_TIMEOUT, None).map(|_| ())
+    }
+
+    fn close(&mut self) {}
+}
+
+/// Two endpoints: a GET stream for answers, an announced endpoint for messages.
+pub struct SseSession {
+    url: String,
+    preset_headers: Vec<(String, String)>,
+    client: Client,
+    inbox_tx: Sender<Option<Value>>,
+    inbox: Receiver<Option<Value>>,
+    endpoint: Arc<(Mutex<Option<String>>, Condvar)>,
+    started: bool,
+    next_id: u64,
+}
+
+impl SseSession {
+    pub fn new(url: String, preset_headers: Vec<(String, String)>) -> Result<Self, McpError> {
+        let (inbox_tx, inbox) = mpsc::channel();
+        Ok(Self {
+            url,
+            preset_headers,
+            client: client()?,
+            inbox_tx,
+            inbox,
+            endpoint: Arc::new((Mutex::new(None), Condvar::new())),
+            started: false,
+            next_id: 0,
+        })
+    }
+
+    fn wait_endpoint(&self, timeout: Duration) -> Result<String, McpError> {
+        let deadline = Instant::now() + timeout;
+        let (lock, ready) = &*self.endpoint;
+        let mut guard = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        loop {
+            if let Some(url) = guard.as_ref() {
+                return Ok(url.clone());
+            }
+            let remaining = crate::remaining(deadline);
+            if remaining.is_zero() {
+                return Err(McpError::session(
+                    "The MCP server did not announce a message endpoint; check that this \
+                     is an SSE endpoint and not a Streamable HTTP one.",
+                ));
+            }
+            let (next, result) = ready
+                .wait_timeout(guard, remaining)
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            guard = next;
+            if result.timed_out() && guard.is_none() {
+                return Err(McpError::session(
+                    "The MCP server did not announce a message endpoint; check that this \
+                     is an SSE endpoint and not a Streamable HTTP one.",
+                ));
+            }
+        }
     }
 }
 
-#[cfg(test)]
-mod remote_tests {
-    use super::*;
-
-    #[test]
-    fn sse_frames_extract_json_messages_in_order() {
-        let body = "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}\n\n\
-                    data: not json\n\ndata: {\"jsonrpc\":\"2.0\",\"id\":2}\n\n";
-        let frames = sse_frames(body);
-        assert_eq!(frames.len(), 2);
-        assert_eq!(frames[0]["id"], 1);
-        assert_eq!(frames[1]["id"], 2);
+impl McpSession for SseSession {
+    fn start(&mut self) -> Result<(), McpError> {
+        if self.started {
+            return Ok(());
+        }
+        let mut headers = header_map(&self.preset_headers)?;
+        insert(&mut headers, "Accept", "text/event-stream");
+        insert(&mut headers, "Cache-Control", "no-store");
+        let response = self
+            .client
+            .get(&self.url)
+            .headers(headers)
+            .send()
+            .map_err(|error| transport_error(&error))?;
+        let status = response.status();
+        if status.as_u16() >= 400 {
+            let text = response.text().unwrap_or_default();
+            let short = text
+                .trim()
+                .chars()
+                .take(ERROR_BODY_CHARS)
+                .collect::<String>();
+            return Err(McpError::session(format!(
+                "The MCP server answered HTTP {}: {short}",
+                status.as_u16()
+            )));
+        }
+        self.started = true;
+        let sender = self.inbox_tx.clone();
+        let endpoint = Arc::clone(&self.endpoint);
+        let base_url = self.url.clone();
+        thread::spawn(move || read_sse_stream(response, sender, endpoint, base_url));
+        Ok(())
     }
 
-    #[test]
-    fn multi_line_data_rejoins_into_one_message() {
-        let body = "data: {\"jsonrpc\":\"2.0\",\ndata: \"id\":3}\n\n";
-        let frames = sse_frames(body);
-        assert_eq!(frames.len(), 1);
-        assert_eq!(frames[0]["id"], 3);
+    fn request(
+        &mut self,
+        method: &str,
+        params: Option<Value>,
+        timeout: Duration,
+    ) -> Result<Value, McpError> {
+        polling::request(self, method, params, timeout)
     }
 
-    #[test]
-    fn endpoint_event_resolves_relative_urls() {
-        let url = resolve_endpoint("https://mcp.example.com/sse", "/message?session=abc").unwrap();
-        assert_eq!(url, "https://mcp.example.com/message?session=abc");
+    fn notify(&mut self, method: &str, params: Option<Value>) -> Result<(), McpError> {
+        polling::notify(self, method, params)
     }
 
-    #[test]
-    fn endpoint_event_accepts_absolute_urls() {
-        let url = resolve_endpoint("https://mcp.example.com/sse", "https://other.example.com/m").unwrap();
-        assert_eq!(url, "https://other.example.com/m");
+    fn close(&mut self) {
+        let _ = self.inbox_tx.send(None);
     }
+}
+
+impl PollingTransport for SseSession {
+    fn next_id(&mut self) -> u64 {
+        self.next_id += 1;
+        self.next_id
+    }
+
+    fn deliver(&mut self, message: &Value, timeout: Option<Duration>) -> Result<(), McpError> {
+        let wait = timeout.unwrap_or(NOTIFY_TIMEOUT);
+        let url = self.wait_endpoint(wait)?;
+        let mut headers = header_map(&self.preset_headers)?;
+        insert(&mut headers, "Content-Type", "application/json");
+        let response = self
+            .client
+            .post(&url)
+            .headers(headers)
+            .timeout(timeout.unwrap_or(NOTIFY_TIMEOUT))
+            .body(encode_message(message))
+            .send()
+            .map_err(|error| transport_error(&error))?;
+        let status = response.status();
+        if status.as_u16() >= 400 {
+            let text = response.text().unwrap_or_default();
+            let short = text
+                .trim()
+                .chars()
+                .take(ERROR_BODY_CHARS)
+                .collect::<String>();
+            return Err(McpError::session(format!(
+                "The MCP server answered HTTP {}: {short}",
+                status.as_u16()
+            )));
+        }
+        Ok(())
+    }
+
+    fn next_message(&mut self, deadline: Instant, method: &str) -> Result<Value, McpError> {
+        let remaining = crate::remaining(deadline);
+        if remaining.is_zero() {
+            return Err(McpError::session(format!(
+                "The MCP server did not answer '{method}' in time."
+            )));
+        }
+        match self.inbox.recv_timeout(remaining) {
+            Ok(Some(message)) => Ok(message),
+            Ok(None) | Err(RecvTimeoutError::Disconnected) => Err(McpError::session(format!(
+                "The MCP server closed the event stream before answering '{method}'."
+            ))),
+            Err(RecvTimeoutError::Timeout) => Err(McpError::session(format!(
+                "The MCP server did not answer '{method}' in time."
+            ))),
+        }
+    }
+}
+
+fn read_sse_stream(
+    response: Response,
+    sender: Sender<Option<Value>>,
+    endpoint: Arc<(Mutex<Option<String>>, Condvar)>,
+    base_url: String,
+) {
+    let mut reader = BufReader::new(response);
+    let mut parser = SseParser::default();
+    let mut buffer = Vec::new();
+    let mut keep_going = true;
+    loop {
+        buffer.clear();
+        match reader.read_until(b'\n', &mut buffer) {
+            Ok(0) | Err(_) => break,
+            Ok(_) => {}
+        }
+        let line = String::from_utf8_lossy(&buffer);
+        if let Some(event) = parser.feed_line(&line) {
+            keep_going = handle_sse_event(&event.event, &event.data, &sender, &endpoint, &base_url);
+            if !keep_going {
+                break;
+            }
+        }
+    }
+    if keep_going {
+        if let Some(event) = parser.finish() {
+            let _ = handle_sse_event(&event.event, &event.data, &sender, &endpoint, &base_url);
+        }
+    }
+    let _ = sender.send(None);
+}
+
+fn handle_sse_event(
+    event: &str,
+    data: &str,
+    sender: &Sender<Option<Value>>,
+    endpoint: &Arc<(Mutex<Option<String>>, Condvar)>,
+    base_url: &str,
+) -> bool {
+    if event == "endpoint" {
+        let resolved = gpui_pre_reqwest::Url::parse(base_url)
+            .ok()
+            .and_then(|base| base.join(data.trim()).ok())
+            .map(|url| url.to_string())
+            .unwrap_or_else(|| data.trim().to_string());
+        let (lock, ready) = &**endpoint;
+        let mut guard = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        *guard = Some(resolved);
+        ready.notify_all();
+        return true;
+    }
+    let Ok(messages) = decode_messages(data) else {
+        return false;
+    };
+    for message in messages {
+        if sender.send(Some(message)).is_err() {
+            return false;
+        }
+    }
+    true
 }

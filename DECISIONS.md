@@ -8031,3 +8031,39 @@ Consequences:
 - 提供商页可为 `openai` / `anthropic` / `anthropic_compatible` / `gemini` / `bedrock` 建模型并真正运行；`rpm_limit` 从配置变成每端点滑动窗口预算，超限的请求在写上限内等待、超过 60 秒等待上限时任务失败并带源文案，等待会留下 `LLM rate limit wait` 调试事件。
 - 工具表按协议输出正确形状：Anthropic 收到 `input_schema`，Gemini 收到 `parameters` + `functionDeclarations`，Bedrock 收到 `toolSpec`（该协议调用仍按源占位报错）。
 - 验证：新增 `crates/agent-rs/tests/provider_wire_test.rs` 11 项、`provider_network_test.rs` 5 项（本地 mock HTTP：OpenAI 规范 `/v1` 端点与 SSE、Anthropic `/v1/messages` + 请求头 + SSE、Anthropic-compatible Bearer 与 400 错误、Gemini `:generateContent?key=` 与 429 错误、RPM 请求前扣桶），`cargo test -p agent-rs --offline` 75 项全部通过；`cargo test -p dao-rs --offline` 94 通过 / 4 失败（既有 `overview_fixture` 真库漂移）；根包 `cargo test --bin ngy-rust-agent --offline` 245 通过 / 1 失败（既有 `tab_weight` 用例）；`cargo check --bin ngy-rust-agent --offline` 与 `cargo build --offline` 通过。变红验证：把 `normalize_tool_choice` 的 `required` 分支改成 `auto` 时 `tool_choice_and_usage_match_the_source` 失败，复原后通过。
+
+## ADR-221 — MCP 运行期：三种传输、工具桥接与截图附件
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- ADR-085 的 `crates/mcp-probe` 只做「测试连接」：握手、列工具后退出，任务运行时从不打开 agent 选中的 `mcp_servers`，模型看不到也没有 `mcp__<server>__<tool>` 工具。`runner.rs`、`prompt.rs` 和 `loop_run.rs` 的注释都把 MCP 列为未移植。
+- 源 `agent/mcp/` 约 2,000 行：三种传输（stdio、Streamable HTTP、旧式 HTTP+SSE）、JSON-RPC 2.0 轮询与服务器主动请求拒绝、20 页工具分页、调用结果文本 / structuredContent 展平、base64 图片块落盘、动态工具命名与去重、提示词状态段，以及任务级 `McpBridge`。ADR-100 slice 的 32 个工具中 13 个未实现，MCP 远程工具是其中唯一按 agent 配置动态注入的一组。
+- 源权限层把远程工具归为独立的 `mcp` 类别（目标为 server slug，而不是命令或路径），并把结果里的 `ToolImage` 作为下一轮用户消息回传；Rust 的 `ToolOutcome` 还没有图片字段，模型侧的截图附件也一并缺失。
+
+Decision:
+
+- **共享客户端**：保留 `crates/mcp-probe` 名称与原有 `probe(transport, target)` 入口（MCP 页继续用它），把 crate 扩成任务运行期也用的完整 MCP 客户端；新增 `jsonrpc`、`sse`、`names`、`prompt`、`session`、`images`、`transport`、`bridge` 模块，重写 `stdio` 与 `remote`。协议版本、`clientInfo`（`ngy-py-agent` / `0.1.0`）和错误句子按 `agent/mcp/*.py` 对齐；普通工具探测也改走同一套 `open_session`。
+- **传输**：
+  - stdio：Windows `cmd.exe /c` 整行 + `CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP`，命令所在目录置于子进程 `PATH` 首位，记录 stderr 尾 40 行；按请求 id 匹配响应，服务器主动请求回 `-32601`，退出 / 超时错误带 stderr；关闭用 `taskkill /F /T`（非 Windows 杀直接子进程）。
+  - Streamable HTTP：每次 POST 携带预设头 + `MCP-Protocol-Version: 2025-06-18` + 捕获到的 `Mcp-Session-Id`，按响应 `Content-Type` 接受 JSON 或同连接 SSE 流，状态 >=400 引用响应体前 300 字；通知请求读 JSON 体但不要求 id。
+  - 旧式 SSE：GET 长流等待 `endpoint` 事件并解析相对地址，POST 只发送，响应从 GET 流按 id 回到轮询 inbox；断流、超时、端点未公布各有源文案。
+- **会话与桥接**：`initialize` 后发 `notifications/initialized`；`list_tools` 最多 20 页；`call_tool` 展平 text / resource / image / audio / 未知块，空内容回退到 `structuredContent` 的 2 空格 JSON，全部为空回源句；`isError` 作为 `McpErrorKind::Tool` 让工具步骤变成错误。`McpBridge::open` 逐个打开 presets，单个失败只记一条 `{name, ok:false, tool_count:0, error}` 状态并跳过，不失败任务；`register` 生成 `mcp__<slug>__<tool>`（长度 <=64、重名加 `_2`、不覆盖已启用内置工具），描述在原文后附 `Provided by MCP server ...`，参数 schema 补齐 `type: object` / `properties: {}`。图片块按 SHA-1 前 16 位写入系统临时目录 `ngy-mcp-images/`，过大的、坏 base64 或非 PNG/JPEG/WEBP/GIF 只保留文本标记。
+- **运行期接线**：`runner` 仅在 `enable_tools` 且 agent 选中的 presets 非空时打开 bridge，先注册动态工具再生成 schema；循环结束（成功、失败、用户停止或 Drop）同步 `close`。`Starting ReAct loop` 的 `mcp_status` 写真实状态；`prompt.rs` 在 working directory 之后、`AGENTS.md` 之前追加 `## MCP servers` 状态段。动态工具按当前协议生成 OpenAI / Anthropic / Gemini / Bedrock / MCP 形状（OpenAI 形状带 `strict: false`）；内置 19 个工具的 `tool_schemas.json` 不变。
+- **权限**：动态工具 `permission_kind = "mcp"`，target 为注册名里的 server slug；`ask` / `auto_approve` / `deny_all`、黑名单、会话规则、常驻规则和确认弹窗全部沿用同一道 `gate`。确认载荷与源一致：summary `Run <remote> on MCP server <server>`，details 含 `kind/server/tool/arguments`（arguments 用 `ensure_ascii=False` JSON、按 8192 字截断）。确认弹窗仍用现有通用详情布局，不需要新界面。
+- **截图附件**：`ToolOutcome` 增加 `images: Vec<ToolImage>`，`ToolRegistry::execute_mcp` 把 MCP 图片转成 `ToolImage`；循环在一批工具调用结束后，仅当模型 `supports_image_input` 且 provider 与 OpenAI 兼容时追加一条 `user` 消息（`Screenshots captured by the tool calls above.` + 每张图的标签 / 路径 / `image_url` data URL / `detail:auto`），并发布 `Attached screenshots`；否则发布 `Screenshots not attached` 并写明原因。`TOOL_IMAGE_MAX_BYTES` 控制单图上限。
+- **偏离（有意，不默默改）**：
+  1. `vault:<key>` 形式的 MCP header 在源里经 `VaultStore` 读取；`vault.json` / `vault_store` 尚未移植，Rust 返回明确的 `Header '...' could not be filled from the vault: The vault is not available in this runtime.` 状态错误，不读取其他存储。
+  2. 源 `requests` 的 `(connect, read)` 双超时在阻塞 `gpui-pre-reqwest` 上只有 connect timeout / 总超时；Streamable HTTP 使用单请求总超时，旧式 SSE GET 只设 10 秒 connect timeout、不设 read timeout，以免长流被总超时切断。
+  3. 旧式 SSE 的 reader 线程持有响应体；`close` 立即向 inbox 写入结束标记，但若服务端长时间不发送，阻塞读线程要等连接关闭或下次写入失败才退出（源可直接 `response.close()` 打断）。
+  4. Windows 上 stderr 用 UTF-8 lossy 解码（源按控制台代码页解码）；非 Windows 关闭只杀子进程，不创造新进程组。
+  5. `live` 的全局 task->bridge 表未复制：bridge 由 runner / ToolRegistry 持有并在循环后同步关闭，外部看到的“运行结束即关闭”不变。MCP 工具的一次性「工具试调」界面仍按 ADR-085 留待后续（本轮只做任务运行期）。
+  6. 与源一致，截图只发给支持图片且 OpenAI 兼容的 provider；Anthropic / Gemini 仍只拿到文本标记。
+- **夹具与测试**：`crates/mcp-probe/fixtures/gen_mcp.py`（606 行）从真源生成 `mcp.json`：10 传输拼写、13 header 形状、6 open_session 拒绝、8 命名与 7 解析、5 提示词段、9 SSE 帧、JSON-RPC messages/describe/decode、初始化 / 分页 / 6 个调用结果、3 组工具元数据、6 协议 schema、5 组 MCP 权限载荷。新增 `src/bin/mcp_fixture_server.rs` 仅作测试用 stdio 服务；集成测试覆盖本地 HTTP（JSON / SSE 响应、session 头、自定义头、500、超时）、旧式 SSE、stdio 桥接（注册 / 调用 / 失败 / 图片 / 关闭 / 重名 / stderr）与探测。
+
+Consequences:
+
+- 选中 MCP 的 agent 启动任务时会真正连上服务器，模型收到远程工具 schema 并能调用；服务器失败不拖垮任务，状态同时出现在提示词和 `Starting ReAct loop` 事件中。MCP 调用和内置工具共用黑名单、确认弹窗与规则存储。
+- 带截图的 MCP 工具结果会在下一轮模型请求中作为图片消息到达（限 OpenAI 兼容且模型开启图片输入），文本仍保留 `[image ...]` 标记与文件路径。
+- 验证：`cargo test -p mcp-probe --offline` 15 项通过（9 单测 + 6 集成）；`cargo test -p agent-rs --offline` 82 项全部通过（新增 `mcp_tools_test` 4、`mcp_runtime_test` 2、`vision` 单测 1）；`cargo test -p pycompat --offline` 7 通过；`cargo check --workspace --all-targets --offline` 通过；`cargo build --offline` 通过；根包 `cargo test --bin ngy-rust-agent --offline` 245/246（唯一失败为既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`）；`dao-rs` 94/98（4 项既有 `overview_fixture` 真库漂移）。变红验证：把状态段的 `connected,` 改成 `connected!` 时 `prompt_section_matches_the_source` 失败；把 MCP 权限 summary 的 `on MCP server` 改成 `via MCP server` 时 `mcp_permission_request_details_match_python` 失败；均复原后通过。

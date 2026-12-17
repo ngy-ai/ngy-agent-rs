@@ -27,6 +27,7 @@ use crate::file_access::FileAccess;
 use crate::jsonutil::dumps_ascii;
 
 mod gate;
+pub mod mcp;
 pub mod delete_file;
 pub mod edit_file;
 pub mod exec_command;
@@ -76,6 +77,7 @@ pub struct ToolOutcome {
     pub event_category: Option<String>,
     pub event_title: String,
     pub details: Value,
+    pub images: Vec<crate::vision::ToolImage>,
 }
 
 impl ToolOutcome {
@@ -86,6 +88,7 @@ impl ToolOutcome {
             event_category: None,
             event_title: String::new(),
             details: Value::Null,
+            images: Vec::new(),
         }
     }
 
@@ -95,6 +98,7 @@ impl ToolOutcome {
             event_category: Some(category.to_string()),
             event_title: title,
             details,
+            images: Vec::new(),
         }
     }
 }
@@ -301,6 +305,9 @@ pub struct ToolRegistry {
     pub env: Arc<ToolEnv>,
     pub enabled: Vec<String>,
     schemas: HashMap<String, Value>,
+    schema_key: &'static str,
+    mcp: Option<Arc<mcp_probe::McpBridge>>,
+    mcp_tools: Vec<String>,
 }
 
 /// The schema shape a configured provider protocol asks for
@@ -319,7 +326,7 @@ pub fn schema_key_for(protocol: &str) -> Option<&'static str> {
     }
 }
 
-fn reshape_schema(openai_entry: &Value, key: &str) -> Value {
+pub(crate) fn reshape_schema(openai_entry: &Value, key: &str) -> Value {
     let function = openai_entry.get("function").unwrap_or(&Value::Null);
     let name = function.get("name").cloned().unwrap_or(Value::Null);
     let description = function.get("description").cloned().unwrap_or(Value::Null);
@@ -380,13 +387,72 @@ impl ToolRegistry {
             env,
             enabled,
             schemas,
+            schema_key,
+            mcp: None,
+            mcp_tools: Vec::new(),
         }
+    }
+
+    /// Register the tools a run's MCP bridge connected. Their names are unique
+    /// against the enabled built-ins, and their schemas use this registry's
+    /// provider protocol shape.
+    pub fn register_mcp(&mut self, bridge: Arc<mcp_probe::McpBridge>) {
+        let registered = bridge.register(&self.enabled);
+        for tool in registered {
+            let schema = mcp::schema_entry(&tool, self.schema_key);
+            self.schemas.insert(tool.name.clone(), schema);
+            self.mcp_tools.push(tool.name);
+        }
+        self.mcp = Some(bridge);
+    }
+
+    pub fn has_tool(&self, name: &str) -> bool {
+        self.enabled.iter().any(|enabled| enabled == name)
+            || self.mcp_tools.iter().any(|tool| tool == name)
+    }
+
+    pub fn is_mcp_tool(&self, name: &str) -> bool {
+        self.mcp_tools.iter().any(|tool| tool == name)
+    }
+
+    pub fn mcp_statuses(&self) -> Vec<Value> {
+        self.mcp
+            .as_ref()
+            .map(|bridge| bridge.statuses_json())
+            .unwrap_or_default()
+    }
+
+    /// Forward one dynamic MCP tool call and translate its decoded image files
+    /// into the same attachment type the vision layer uses for user images.
+    pub fn execute_mcp(
+        &self,
+        name: &str,
+        arguments: &Map<String, Value>,
+    ) -> Result<ToolOutcome, ToolError> {
+        let Some(bridge) = self.mcp.as_ref() else {
+            return Err(ToolError::new(format!("Tool '{name}' not found")));
+        };
+        let outcome = bridge
+            .call(name, arguments)
+            .map_err(|error| ToolError::new(error.message))?;
+        Ok(ToolOutcome {
+            model_text: outcome.model_text,
+            event_category: None,
+            event_title: String::new(),
+            details: Value::Null,
+            images: outcome
+                .images
+                .into_iter()
+                .map(|image| crate::vision::ToolImage::new(image.path, image.mime_type))
+                .collect(),
+        })
     }
 
     /// The provider-shaped `tools` array in the configured order.
     pub fn schemas(&self) -> Vec<Value> {
         self.enabled
             .iter()
+            .chain(self.mcp_tools.iter())
             .filter_map(|name| self.schemas.get(name).cloned())
             .collect()
     }

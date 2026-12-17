@@ -1,62 +1,267 @@
-//! The stdio transport: spawn the command, speak newline-delimited JSON-RPC over
-//! its pipes, then kill it. Mirrors `agent/mcp/stdio.py`.
-//!
-//! The source's one Windows shortcut matters here too: on `nt` the whole command
-//! line goes through `cmd.exe` instead of being split, because Windows paths
-//! (`E:\ai\...`) read as escape sequences to a POSIX splitter and a quoted
-//! program path needs the shell's own quoting rules. `.cmd` shims (`npx.cmd`)
-//! also refuse to run any other way. Elsewhere the line is split and run
-//! directly, which keeps the server a child this process can signal.
-//!
-//! A spawned server must not flash a console window, so the child gets the same
-//! creation flags the source sets (`CREATE_NO_WINDOW` plus a new process group),
-//! and the command's own folder goes first on `PATH`: a full-path `npx.cmd` shim
-//! calls `node` by name and fails like a broken preset when that folder is not
-//! on the search path.
+//! One MCP server process, spoken to over stdio, from `agent/mcp/stdio.py`.
+//! The process is kept out of the user's face, its stderr tail explains startup
+//! failures, and closing ends the whole process tree.
 
-use crate::{
-    McpProbeTool,
-    jsonrpc_notification, jsonrpc_request, initialize_params, remaining, rpc_result, server_info,
-    tools_from,
-};
-use serde_json::{Value, json};
 use std::collections::VecDeque;
+use std::env;
 use std::io::{BufRead, BufReader, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
-use std::env;
-use std::sync::mpsc;
 
-/// End of the stderr tail kept for diagnostics: an `npx` shim that cannot find
-/// its package says so on stderr, and that text is the whole answer to "why did
-/// it fail". Same bound as the source.
+use serde_json::Value;
+
+use crate::jsonrpc::{decode_message, encode_message};
+use crate::polling::{self, PollingTransport};
+use crate::{McpError, McpSession};
+
 const STDERR_LINES: usize = 40;
+const TERMINATE_GRACE_SECONDS: u64 = 1;
+const STDERR_DRAIN_MILLIS: u64 = 50;
 
-pub(crate) fn probe(target: &str, timeout: Duration) -> Result<(crate::ServerInfo, Vec<McpProbeTool>), String> {
-    let deadline = Instant::now() + timeout;
-    let mut command = build_command(target.trim());
-    configure_pipes(&mut command);
-    prepend_command_dir(&mut command, target.trim());
-    let mut child = command
-        .spawn()
-        .map_err(|error| format!("Cannot run '{}': {error}", first_word(target)))?;
-
-    let outcome = run_session(&mut child, deadline);
-    let _ = child.kill();
-    let _ = child.wait();
-    outcome
+pub struct StdioSession {
+    command: String,
+    process: Option<Child>,
+    stdin: Option<ChildStdin>,
+    inbox: Option<Receiver<Option<String>>>,
+    stderr_tail: Arc<Mutex<VecDeque<String>>>,
+    next_id: u64,
 }
 
-/// `cmd.exe /c <line>` on Windows (the line verbatim, quoting and all);
-/// the split argv everywhere else.
+impl StdioSession {
+    pub fn new(command: String) -> Self {
+        Self {
+            command,
+            process: None,
+            stdin: None,
+            inbox: None,
+            stderr_tail: Arc::new(Mutex::new(VecDeque::with_capacity(STDERR_LINES))),
+            next_id: 0,
+        }
+    }
+
+    fn stderr_text(&self) -> String {
+        let tail = self
+            .stderr_tail
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let text = tail
+            .iter()
+            .filter(|line| !line.trim().is_empty())
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n");
+        if text.is_empty() {
+            String::new()
+        } else {
+            format!("\nstderr:\n{text}")
+        }
+    }
+
+    fn send_line(&mut self, line: &str) -> Result<(), McpError> {
+        let outcome = {
+            let Some(stdin) = self.stdin.as_mut() else {
+                return Err(McpError::session("The MCP server is not running."));
+            };
+            stdin
+                .write_all(line.as_bytes())
+                .and_then(|()| stdin.write_all(b"\n"))
+                .and_then(|()| stdin.flush())
+        };
+        if let Err(error) = outcome {
+            return Err(McpError::session(format!(
+                "The MCP server stopped accepting input: {error}{}",
+                self.stderr_text()
+            )));
+        }
+        Ok(())
+    }
+}
+
+impl McpSession for StdioSession {
+    fn start(&mut self) -> Result<(), McpError> {
+        if self.process.is_some() {
+            return Ok(());
+        }
+        let command_line = self.command.trim().to_string();
+        if command_line.is_empty() {
+            return Err(McpError::session(
+                "The MCP target is empty, so there is no command to run.",
+            ));
+        }
+        let mut command = build_command(&command_line);
+        command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        prepend_command_dir(&mut command, &command_line);
+        let mut child = command.spawn().map_err(|error| {
+            McpError::session(format!("The MCP command could not be started: {error}"))
+        })?;
+        let Some(stdin) = child.stdin.take() else {
+            let _ = child.kill();
+            return Err(McpError::session(
+                "The MCP server's pipes could not be opened.",
+            ));
+        };
+        let Some(stdout) = child.stdout.take() else {
+            let _ = child.kill();
+            return Err(McpError::session(
+                "The MCP server's pipes could not be opened.",
+            ));
+        };
+        let stderr = child.stderr.take();
+        self.process = Some(child);
+        self.stdin = Some(stdin);
+
+        let (sender, receiver) = mpsc::channel::<Option<String>>();
+        self.inbox = Some(receiver);
+        thread::spawn(move || {
+            let mut reader = BufReader::new(stdout);
+            let mut buffer = Vec::new();
+            loop {
+                buffer.clear();
+                match reader.read_until(b'\n', &mut buffer) {
+                    Ok(0) | Err(_) => break,
+                    Ok(_) => {
+                        let line = String::from_utf8_lossy(&buffer).to_string();
+                        if sender.send(Some(line)).is_err() {
+                            return;
+                        }
+                    }
+                }
+            }
+            let _ = sender.send(None);
+        });
+        if let Some(stderr) = stderr {
+            let tail = Arc::clone(&self.stderr_tail);
+            thread::spawn(move || {
+                let mut reader = BufReader::new(stderr);
+                let mut buffer = Vec::new();
+                loop {
+                    buffer.clear();
+                    match reader.read_until(b'\n', &mut buffer) {
+                        Ok(0) | Err(_) => break,
+                        Ok(_) => {
+                            let line = String::from_utf8_lossy(&buffer).trim_end().to_string();
+                            let mut kept =
+                                tail.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+                            if kept.len() == STDERR_LINES {
+                                kept.pop_front();
+                            }
+                            kept.push_back(line);
+                        }
+                    }
+                }
+            });
+        }
+        Ok(())
+    }
+
+    fn request(
+        &mut self,
+        method: &str,
+        params: Option<Value>,
+        timeout: Duration,
+    ) -> Result<Value, McpError> {
+        polling::request(self, method, params, timeout)
+    }
+
+    fn notify(&mut self, method: &str, params: Option<Value>) -> Result<(), McpError> {
+        polling::notify(self, method, params)
+    }
+
+    fn close(&mut self) {
+        self.stdin.take();
+        let Some(mut child) = self.process.take() else {
+            return;
+        };
+        terminate_tree(&mut child);
+    }
+}
+
+impl Drop for StdioSession {
+    fn drop(&mut self) {
+        self.close();
+    }
+}
+
+impl PollingTransport for StdioSession {
+    fn next_id(&mut self) -> u64 {
+        self.next_id += 1;
+        self.next_id
+    }
+
+    fn deliver(&mut self, message: &Value, _timeout: Option<Duration>) -> Result<(), McpError> {
+        self.send_line(&encode_message(message))
+    }
+
+    fn next_message(&mut self, deadline: Instant, method: &str) -> Result<Value, McpError> {
+        let remaining = crate::remaining(deadline);
+        if remaining.is_zero() {
+            return Err(McpError::session(format!(
+                "The MCP server did not answer '{method}' in time.{}",
+                self.stderr_text()
+            )));
+        }
+        let Some(inbox) = self.inbox.as_ref() else {
+            return Err(McpError::session("The MCP server is not running."));
+        };
+        match inbox.recv_timeout(remaining) {
+            Ok(Some(line)) => decode_message(&line),
+            Ok(None) | Err(RecvTimeoutError::Disconnected) => {
+                thread::sleep(Duration::from_millis(STDERR_DRAIN_MILLIS));
+                Err(McpError::session(format!(
+                    "The MCP server exited before answering '{method}'.{}",
+                    self.stderr_text()
+                )))
+            }
+            Err(RecvTimeoutError::Timeout) => Err(McpError::session(format!(
+                "The MCP server did not answer '{method}' in time.{}",
+                self.stderr_text()
+            ))),
+        }
+    }
+}
+
+fn first_word(command: &str) -> String {
+    let text = command.trim_start();
+    if text.is_empty() {
+        return String::new();
+    }
+    if let Some(rest) = text.strip_prefix('"') {
+        return match rest.find('"') {
+            Some(end) => rest[..end].to_string(),
+            None => rest.to_string(),
+        };
+    }
+    text.split_whitespace()
+        .next()
+        .unwrap_or_default()
+        .to_string()
+}
+
+fn prepend_command_dir(command: &mut Command, target: &str) {
+    let first = first_word(target);
+    let Some(directory) = std::path::Path::new(&first)
+        .parent()
+        .filter(|directory| !directory.as_os_str().is_empty())
+    else {
+        return;
+    };
+    let mut parts: Vec<PathBuf> = vec![directory.to_path_buf()];
+    parts.extend(env::split_paths(&env::var_os("PATH").unwrap_or_default()));
+    if let Ok(joined) = env::join_paths(parts) {
+        command.env("PATH", joined);
+    }
+}
+
 #[cfg(windows)]
 fn build_command(target: &str) -> Command {
     use std::os::windows::process::CommandExt;
-    // Same flags the source sets: keep the server out of the user's face and
-    // killable as a group.
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     const CREATE_NEW_PROCESS_GROUP: u32 = 0x0200;
     let mut command = Command::new("cmd.exe");
@@ -67,8 +272,6 @@ fn build_command(target: &str) -> Command {
 
 #[cfg(not(windows))]
 fn build_command(target: &str) -> Command {
-    // An empty target is refused before this runs; anything that still splits
-    // into nothing fails at spawn with the usual "cannot run" wording.
     let mut parts = split_command(target).into_iter();
     let program = parts.next().unwrap_or_default();
     let mut command = Command::new(program);
@@ -76,43 +279,40 @@ fn build_command(target: &str) -> Command {
     command
 }
 
-fn configure_pipes(command: &mut Command) {
-    command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-}
-
-/// The command's own folder first on `PATH`, so a full-path shim finds its
-/// runtime. `join_paths` picks the separator per platform.
-fn prepend_command_dir(command: &mut Command, target: &str) {
-    let first = first_word(target);
-    let Some(directory) = Path::new(&first).parent().filter(|dir| !dir.as_os_str().is_empty())
-    else {
-        return;
-    };
-    let mut parts: Vec<PathBuf> = vec![directory.to_path_buf()];
-    parts.extend(env::split_paths(&env::var_os("PATH").unwrap_or_default()));
-    if let Ok(joined) = env::join_paths(&parts) {
-        command.env("PATH", joined);
+#[cfg(windows)]
+fn terminate_tree(child: &mut Child) {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    if child.try_wait().ok().flatten().is_none() {
+        let mut killer = Command::new("taskkill");
+        killer
+            .args(["/F", "/T", "/PID", &child.id().to_string()])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW);
+        let _ = killer.status();
     }
+    let deadline = Instant::now() + Duration::from_secs(TERMINATE_GRACE_SECONDS);
+    while Instant::now() < deadline {
+        if child.try_wait().ok().flatten().is_some() {
+            return;
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
-/// The first whitespace-delimited word, with its quotes stripped — good enough
-/// to name the program in an error and to find the folder for `PATH`.
-fn first_word(target: &str) -> String {
-    target
-        .split_whitespace()
-        .next()
-        .unwrap_or_default()
-        .trim_matches('"')
-        .to_string()
+#[cfg(not(windows))]
+fn terminate_tree(child: &mut Child) {
+    if child.try_wait().ok().flatten().is_none() {
+        let _ = child.kill();
+    }
+    let _ = child.wait();
 }
 
-/// A POSIX-style split: double and single quotes group, a backslash outside
-/// quotes escapes the next character. Only the non-Windows build command calls
-/// it, but the tests run everywhere, so it is not cfg-gated itself.
-#[cfg_attr(windows, allow(dead_code))] // the Windows build hands the whole line to cmd.exe
+/// A POSIX-style split: quotes group, backslash escapes the next character.
+#[cfg_attr(windows, allow(dead_code))]
 fn split_command(target: &str) -> Vec<String> {
     let mut parts = Vec::new();
     let mut current = String::new();
@@ -142,8 +342,7 @@ fn split_command(target: &str) -> Vec<String> {
                         '"' => break,
                         '\\' => {
                             if let Some(escaped) = chars.next() {
-                                // Inside double quotes only `\"` and `\\` escape.
-                                if escaped == '"' || escaped == '\\' || escaped == '$' || escaped == '`' {
+                                if matches!(escaped, '"' | '\\' | '$' | '`') {
                                     current.push(escaped);
                                 } else {
                                     current.push('\\');
@@ -171,166 +370,4 @@ fn split_command(target: &str) -> Vec<String> {
         parts.push(current);
     }
     parts
-}
-
-/// One conversation over the pipes: id-carrying requests out, replies in from
-/// the reader thread, everything else skipped.
-struct Rpc<'a> {
-    stdin: ChildStdin,
-    inbox: &'a mpsc::Receiver<String>,
-    next_id: u64,
-}
-
-impl Rpc<'_> {
-    fn send(&mut self, message: &Value) -> Result<(), String> {
-        let mut line = serde_json::to_string(message)
-            .map_err(|error| format!("Cannot encode the MCP request: {error}"))?;
-        line.push('\n');
-        self.stdin
-            .write_all(line.as_bytes())
-            .and_then(|()| self.stdin.flush())
-            .map_err(|error| format!("The MCP server closed before the request was sent: {error}"))
-    }
-
-    fn notify(&mut self, method: &str) -> Result<(), String> {
-        self.send(&jsonrpc_notification(method, None))
-    }
-
-    /// Send one request and wait for the reply with its id. Lines that are not
-    /// JSON (server logs on stdout) and replies to nobody are skipped; only the
-    /// budget cuts the wait short.
-    fn call(&mut self, method: &str, params: Value, deadline: Instant) -> Result<Value, String> {
-        self.next_id += 1;
-        let id = self.next_id;
-        let params = if params.is_null() { None } else { Some(params) };
-        self.send(&jsonrpc_request(id, method, params))?;
-        loop {
-            let wait = remaining(deadline);
-            if wait.is_zero() {
-                return Err(format!(
-                    "The MCP server did not answer '{method}' within the budget."
-                ));
-            }
-            let line = self
-                .inbox
-                .recv_timeout(wait)
-                .map_err(|_| format!("The MCP server did not answer '{method}' within the budget."))?;
-            let Ok(message) = serde_json::from_str::<Value>(&line) else {
-                continue;
-            };
-            if message.get("id").and_then(Value::as_u64) != Some(id) {
-                continue;
-            }
-            return rpc_result(&message, id);
-        }
-    }
-}
-
-/// Spawn the readers, run the handshake, ask for the tools, tear the process
-/// down either way. The child is killed after `run_session` returns, success or
-/// not — a probe leaves nothing running.
-fn run_session(child: &mut Child, deadline: Instant) -> Result<(crate::ServerInfo, Vec<McpProbeTool>), String> {
-    let stdin = child
-        .stdin
-        .take()
-        .ok_or_else(|| "The MCP server's stdin could not be captured.".to_string())?;
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| "The MCP server's stdout could not be captured.".to_string())?;
-    let stderr = child.stderr.take();
-
-    let (sender, inbox) = mpsc::channel::<String>();
-    thread::spawn(move || {
-        let reader = BufReader::new(stdout);
-        for line in reader.lines().map_while(Result::ok) {
-            if sender.send(line).is_err() {
-                break;
-            }
-        }
-    });
-
-    let tail: Arc<Mutex<VecDeque<String>>> = Arc::new(Mutex::new(VecDeque::with_capacity(STDERR_LINES)));
-    if let Some(stderr) = stderr {
-        let tail = Arc::clone(&tail);
-        thread::spawn(move || {
-            let reader = BufReader::new(stderr);
-            for line in reader.lines().map_while(Result::ok) {
-                let mut kept = tail.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-                if kept.len() == STDERR_LINES {
-                    kept.pop_front();
-                }
-                kept.push_back(line);
-                // The guard drops at the end of the iteration; the tail is only
-                // read once, when the probe is already over.
-            }
-        });
-    }
-
-    let mut rpc = Rpc {
-        stdin,
-        inbox: &inbox,
-        next_id: 0,
-    };
-    handshake_and_list_tools(&mut rpc, deadline, &tail)
-}
-
-fn handshake_and_list_tools(
-    rpc: &mut Rpc,
-    deadline: Instant,
-    stderr_tail: &Arc<Mutex<VecDeque<String>>>,
-) -> Result<(crate::ServerInfo, Vec<McpProbeTool>), String> {
-    let result = rpc
-        .call("initialize", initialize_params(), deadline)
-        .map_err(|error| with_stderr_tail(error, stderr_tail))?;
-    let server = server_info(&result)?;
-    // The server only speaks fully after this notification (the spec's own
-    // sequencing); nothing replies to it, so nothing is awaited.
-    rpc.notify("notifications/initialized")?;
-    let result = rpc
-        .call("tools/list", json!({}), deadline)
-        .map_err(|error| with_stderr_tail(error, stderr_tail))?;
-    Ok((server, tools_from(&result)))
-}
-
-/// A failed handshake quotes the server's stderr tail when there is one: an
-/// `npx` shim that cannot find its package says so there, and that line is the
-/// actual answer to "why".
-fn with_stderr_tail(error: String, tail: &Arc<Mutex<VecDeque<String>>>) -> String {
-    let kept = tail.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    if kept.is_empty() {
-        return error;
-    }
-    format!("{error}\n{}", kept.iter().cloned().collect::<Vec<_>>().join("\n"))
-}
-
-#[cfg(test)]
-mod split_tests {
-    use super::split_command;
-
-    #[test]
-    fn quoted_program_and_arguments() {
-        assert_eq!(
-            split_command(r#""a b/c d" -y pkg"#),
-            vec!["a b/c d", "-y", "pkg"]
-        );
-    }
-
-    #[test]
-    fn backslash_escapes_outside_quotes() {
-        assert_eq!(split_command(r"echo a\\b"), vec!["echo", r"a\b"]);
-    }
-
-    #[test]
-    fn single_quotes_group_without_escapes() {
-        assert_eq!(split_command("sh -c 'echo one two'"), vec!["sh", "-c", "echo one two"]);
-    }
-
-    #[test]
-    fn plain_words_split_on_any_whitespace() {
-        assert_eq!(
-            split_command("  npx\t-y  @modelcontextprotocol/server-everything "),
-            vec!["npx", "-y", "@modelcontextprotocol/server-everything"]
-        );
-    }
 }

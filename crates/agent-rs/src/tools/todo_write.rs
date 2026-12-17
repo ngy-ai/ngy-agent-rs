@@ -14,6 +14,7 @@ fn error(message: &str, reason: &str) -> ToolOutcome {
         event_category: None,
         event_title: String::new(),
         details: json!({"success": false, "reason": reason, "error": message}),
+        images: Vec::new(),
     }
 }
 
@@ -171,5 +172,6 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> Result<ToolOutcome, crate::t
         event_category: None,
         event_title: String::new(),
         details,
+        images: Vec::new(),
     })
 }

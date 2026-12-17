@@ -208,6 +208,7 @@ fn memory_prompt_cases_match_the_source() {
             agent_id: "build",
             enable_tools: true,
             base_dir: None,
+            mcp_status: &[],
             agents_md_settings: Some(AgentsMdSettings {
                 enabled: false,
                 max_bytes: 32768,

@@ -2,12 +2,13 @@
 //!
 //! The runner reports the start event, builds the provider and tool registry, runs
 //! the ReAct loop and settles the task row (`success` / `failed` / user `stopped`)
-//! with the closing debug event. Background task naming, memory extraction, MCP and
-//! the team/workflow runtimes are outside this slice; the task row still finishes
-//! with its answer.
+//! with the closing debug event. MCP servers selected by the agent are opened for
+//! the run and closed before settling; background task naming, memory extraction
+//! and the team/workflow runtimes remain outside this slice.
 
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use dao_rs::{Store, TaskFinish};
 use serde_json::{Value, json};
@@ -113,6 +114,26 @@ pub fn run_prepared_task_with_broker(
         prepared.task.agent_id.clone()
     };
     let tool_names = allowed_tool_names(Some(&prepared.agent), &agent_id, enable_tools);
+    let mut mcp_bridge: Option<Arc<mcp_probe::McpBridge>> = None;
+    let mut mcp_status: Vec<Value> = Vec::new();
+    if enable_tools {
+        let presets: Vec<Value> = prepared
+            .agent
+            .mcp_servers
+            .iter()
+            .filter(|preset| preset.is_object())
+            .cloned()
+            .collect();
+        if !presets.is_empty() {
+            let bridge = Arc::new(mcp_probe::McpBridge::open(
+                &presets,
+                Duration::from_secs_f64(mcp_probe::DEFAULT_START_TIMEOUT_SECONDS),
+                Duration::from_secs_f64(mcp_probe::DEFAULT_CALL_TIMEOUT_SECONDS),
+            ));
+            mcp_status = bridge.statuses_json();
+            mcp_bridge = Some(bridge);
+        }
+    }
     let access_policy = store
         .lock()
         .ok()
@@ -158,9 +179,12 @@ pub fn run_prepared_task_with_broker(
     env.session_id = prepared.task.session_id.clone();
     env.task_id = task_id.clone();
     env.should_stop = Some(cancel.clone());
-    let tools: Arc<dyn crate::tools::ToolExecutor> = Arc::new(
-        ToolRegistry::with_schema_protocol(Arc::new(env), tool_names, &schema_protocol),
-    );
+    let mut registry =
+        ToolRegistry::with_schema_protocol(Arc::new(env), tool_names, &schema_protocol);
+    if let Some(bridge) = &mcp_bridge {
+        registry.register_mcp(bridge.clone());
+    }
+    let tools: Arc<dyn crate::tools::ToolExecutor> = Arc::new(registry);
 
     let max_output_tokens = if prepared.model.max_output_tokens > 0 {
         Some(prepared.model.max_output_tokens)
@@ -190,6 +214,7 @@ pub fn run_prepared_task_with_broker(
         session_todos: prepared.session_todos.clone(),
         recalled_memories,
         memory_max_chars,
+        mcp_status,
         should_stop: Some(stop_check),
         provider,
         tools,
@@ -197,7 +222,11 @@ pub fn run_prepared_task_with_broker(
         warning: None,
     };
 
-    match run_react_loop(spec) {
+    let outcome = run_react_loop(spec);
+    if let Some(bridge) = &mcp_bridge {
+        bridge.close();
+    }
+    match outcome {
         Ok(text) => {
             if cancel.load(Ordering::SeqCst) {
                 finish_stopped(&store, &emitter, &task_id, text)

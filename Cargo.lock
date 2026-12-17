@@ -200,6 +200,7 @@ dependencies = [
  "encoding_rs",
  "glob",
  "html5ever 0.27.0",
+ "mcp-probe",
  "mime_guess",
  "policy-rs",
  "pycompat",
@@ -4990,8 +4991,11 @@ dependencies = [
 name = "mcp-probe"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "gpui-pre-reqwest",
+ "pycompat",
  "serde_json",
+ "sha1",
 ]
 
 [[package]]
@@ -7559,6 +7563,17 @@ checksum = "d52aa42f8fdf0fed91e5ce7f23d8138441002fa31dca008acf47e6fd4721f741"
 dependencies = [
  "nodrop",
  "stable_deref_trait",
+]
+
+[[package]]
+name = "sha1"
+version = "0.10.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a978451301f4db1d02937a4ab3ccce137717b81826e79b7d49ffe3244a13c3b8"
+dependencies = [
+ "cfg-if",
+ "cpufeatures 0.2.17",
+ "digest 0.10.7",
 ]
 
 [[package]]

@@ -92,6 +92,7 @@ fn run_tool(env: &ToolEnv, tool: &str, args: &Value) -> ToolOutcome {
             event_category: None,
             event_title: String::new(),
             details: Value::Null,
+            images: Vec::new(),
         }),
         "exec_command" => exec_command::execute(env, args),
         other => panic!("no runner for {other}"),

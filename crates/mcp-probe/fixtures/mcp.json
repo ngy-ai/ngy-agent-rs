@@ -1,0 +1,1412 @@
+{
+ "_source": "agent/mcp/*.py, agent/tools/permissions.py, agent/tools/registry.py",
+ "transports": [
+  {
+   "input": "stdio",
+   "expected": "stdio"
+  },
+  {
+   "input": " SSE ",
+   "expected": "sse"
+  },
+  {
+   "input": "http",
+   "expected": "http"
+  },
+  {
+   "input": "HTTP",
+   "expected": "http"
+  },
+  {
+   "input": "streamable",
+   "expected": "http"
+  },
+  {
+   "input": "streamable-http",
+   "expected": "http"
+  },
+  {
+   "input": "streamable_http",
+   "expected": "http"
+  },
+  {
+   "input": "websocket",
+   "expected": "websocket"
+  },
+  {
+   "input": "",
+   "expected": "stdio"
+  }
+ ],
+ "headers": [
+  {
+   "raw": {
+    "Authorization": "Bearer token",
+    "X-Empty": "",
+    "": "ignored"
+   },
+   "expected": {
+    "Authorization": "Bearer token"
+   }
+  },
+  {
+   "raw": [
+    {
+     "name": "X-A",
+     "value": " 1 "
+    },
+    {
+     "name": "X-B",
+     "value": "2"
+    }
+   ],
+   "expected": {
+    "X-A": "1",
+    "X-B": "2"
+   }
+  },
+  {
+   "raw": [
+    [
+     "X-A",
+     "1"
+    ],
+    [
+     "X-B",
+     "2"
+    ]
+   ],
+   "expected": {
+    "X-A": "1",
+    "X-B": "2"
+   }
+  },
+  {
+   "raw": [
+    {
+     "name": "X-A",
+     "value": "1"
+    },
+    {
+     "name": "X-A",
+     "value": "2"
+    }
+   ],
+   "expected": {
+    "X-A": "2"
+   }
+  },
+  {
+   "raw": [],
+   "expected": {}
+  },
+  {
+   "raw": null,
+   "expected": {}
+  },
+  {
+   "raw": false,
+   "expected": {}
+  },
+  {
+   "raw": {
+    "X-Empty": "   "
+   },
+   "expected": {}
+  },
+  {
+   "raw": "Bearer token",
+   "expected": {
+    "error": "MCP headers must be a list of name/value pairs."
+   }
+  },
+  {
+   "raw": [
+    {
+     "name": "Bad Name",
+     "value": "1"
+    }
+   ],
+   "expected": {
+    "error": "'Bad Name' is not a usable HTTP header name."
+   }
+  },
+  {
+   "raw": [
+    {
+     "name": "OnlyName"
+    }
+   ],
+   "expected": {}
+  },
+  {
+   "raw": [
+    {
+     "name": "X",
+     "value": "1",
+     "extra": "ignored"
+    }
+   ],
+   "expected": {
+    "X": "1"
+   }
+  },
+  {
+   "raw": "not-a-list",
+   "expected": {
+    "error": "MCP headers must be a list of name/value pairs."
+   }
+  }
+ ],
+ "open_session": [
+  {
+   "preset": {
+    "transport": "websocket",
+    "target": "ws://example.com"
+   },
+   "expected": {
+    "error": "The 'websocket' transport is not supported; use stdio, sse or http."
+   }
+  },
+  {
+   "preset": {
+    "transport": "stdio",
+    "target": "   "
+   },
+   "expected": {
+    "error": "The MCP target is empty, so there is nothing to connect to."
+   }
+  },
+  {
+   "preset": {
+    "transport": "stdio",
+    "target": "x",
+    "headers": {
+     "A": "b"
+    }
+   },
+   "expected": {
+    "error": "Headers only apply to the sse and http transports, not to a stdio command."
+   }
+  },
+  {
+   "preset": {
+    "transport": "stdio",
+    "target": "x",
+    "headers": "oops"
+   },
+   "expected": {
+    "error": "MCP headers must be a list of name/value pairs."
+   }
+  },
+  {
+   "preset": {
+    "transport": "http",
+    "target": ""
+   },
+   "expected": {
+    "error": "The MCP target is empty, so there is nothing to connect to."
+   }
+  },
+  {
+   "preset": {
+    "transport": "sse",
+    "target": "   "
+   },
+   "expected": {
+    "error": "The MCP target is empty, so there is nothing to connect to."
+   }
+  }
+ ],
+ "names": [
+  {
+   "server": "filesystem",
+   "tool": "read_file",
+   "taken": [],
+   "expected": "mcp__filesystem__read_file"
+  },
+  {
+   "server": "@org/filesystem server!",
+   "tool": "read file (recursive)",
+   "taken": [],
+   "expected": "mcp__org_filesystem_server__read_file_recursive"
+  },
+  {
+   "server": "filesystem",
+   "tool": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "taken": [],
+   "expected": "mcp__filesystem__xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "server": "filesystem",
+   "tool": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "taken": [
+    "mcp__filesystem__xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   "expected": "mcp__filesystem__xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "server": "filesystem",
+   "tool": "read_file",
+   "taken": [
+    "mcp__filesystem__read_file"
+   ],
+   "expected": "mcp__filesystem__read_file_2"
+  },
+  {
+   "server": "filesystem",
+   "tool": "read_file",
+   "taken": [
+    "mcp__filesystem__read_file",
+    "mcp__filesystem__read_file_2"
+   ],
+   "expected": "mcp__filesystem__read_file_3"
+  },
+  {
+   "server": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "tool": "tool",
+   "taken": [],
+   "expected": "mcp__aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaat"
+  },
+  {
+   "server": "",
+   "tool": "",
+   "taken": [],
+   "expected": "mcp__server__tool"
+  }
+ ],
+ "name_parse": [
+  {
+   "name": "mcp__filesystem__read_file",
+   "server": "filesystem",
+   "remote": "read_file"
+  },
+  {
+   "name": "mcp__filesystem",
+   "server": "filesystem",
+   "remote": null
+  },
+  {
+   "name": "mcp__",
+   "server": null,
+   "remote": null
+  },
+  {
+   "name": "mcp__s__",
+   "server": "s",
+   "remote": ""
+  },
+  {
+   "name": "read_file",
+   "server": null,
+   "remote": null
+  },
+  {
+   "name": "",
+   "server": null,
+   "remote": null
+  },
+  {
+   "name": "mcp__a__b__c",
+   "server": "a",
+   "remote": "b__c"
+  }
+ ],
+ "prompts": [
+  {
+   "prompt": "base prompt",
+   "statuses": [],
+   "expected": "base prompt"
+  },
+  {
+   "prompt": "base",
+   "statuses": [
+    {
+     "name": "filesystem",
+     "ok": true,
+     "tool_count": 2,
+     "error": ""
+    }
+   ],
+   "expected": "base\n\n## MCP servers\nRemote tools from the servers below are available as `mcp__<server>__<tool>`; each call needs the user's confirmation.\n- filesystem: connected, 2 tools available."
+  },
+  {
+   "prompt": "base",
+   "statuses": [
+    {
+     "name": "filesystem",
+     "ok": false,
+     "tool_count": 0,
+     "error": "npm 404"
+    }
+   ],
+   "expected": "base\n\n## MCP servers\nRemote tools from the servers below are available as `mcp__<server>__<tool>`; each call needs the user's confirmation.\n- filesystem: not connected, its tools are unavailable (npm 404)"
+  },
+  {
+   "prompt": "base",
+   "statuses": [
+    {
+     "name": "fs",
+     "ok": true,
+     "tool_count": 1
+    }
+   ],
+   "expected": "base\n\n## MCP servers\nRemote tools from the servers below are available as `mcp__<server>__<tool>`; each call needs the user's confirmation.\n- fs: connected, 1 tool available."
+  },
+  {
+   "prompt": "base",
+   "statuses": [
+    {
+     "name": "fs",
+     "ok": false,
+     "error": "first line\nstderr:\nsecond"
+    }
+   ],
+   "expected": "base\n\n## MCP servers\nRemote tools from the servers below are available as `mcp__<server>__<tool>`; each call needs the user's confirmation.\n- fs: not connected, its tools are unavailable (first line stderr: second)"
+  }
+ ],
+ "sse": [
+  {
+   "lines": [
+    "event: message",
+    "data: {\"id\": 1}",
+    ""
+   ],
+   "expected": [
+    {
+     "event": "message",
+     "data": "{\"id\": 1}"
+    }
+   ]
+  },
+  {
+   "lines": [
+    "data: first",
+    "data: second",
+    ""
+   ],
+   "expected": [
+    {
+     "event": "message",
+     "data": "first\nsecond"
+    }
+   ]
+  },
+  {
+   "lines": [
+    "data: payload",
+    ""
+   ],
+   "expected": [
+    {
+     "event": "message",
+     "data": "payload"
+    }
+   ]
+  },
+  {
+   "lines": [
+    ": keep-alive",
+    "",
+    "data: payload",
+    ""
+   ],
+   "expected": [
+    {
+     "event": "message",
+     "data": "payload"
+    }
+   ]
+  },
+  {
+   "lines": [
+    "event: endpoint\r\n",
+    "data: /messages\r\n",
+    "\r\n"
+   ],
+   "expected": [
+    {
+     "event": "endpoint",
+     "data": "/messages"
+    }
+   ]
+  },
+  {
+   "lines": [
+    "data: last"
+   ],
+   "expected": [
+    {
+     "event": "message",
+     "data": "last"
+    }
+   ]
+  },
+  {
+   "lines": [
+    "data:ok",
+    "nonsense",
+    ""
+   ],
+   "expected": [
+    {
+     "event": "message",
+     "data": "ok"
+    }
+   ]
+  },
+  {
+   "lines": [
+    "id: 42",
+    "retry: 1000",
+    "data: payload",
+    ""
+   ],
+   "expected": [
+    {
+     "event": "message",
+     "data": "payload"
+    }
+   ]
+  },
+  {
+   "lines": [
+    "event: endpoint",
+    "data: ",
+    ""
+   ],
+   "expected": [
+    {
+     "event": "endpoint",
+     "data": ""
+    }
+   ]
+  }
+ ],
+ "jsonrpc": {
+  "messages": [
+   {
+    "kind": "request",
+    "expected": {
+     "jsonrpc": "2.0",
+     "id": 7,
+     "method": "tools/list"
+    }
+   },
+   {
+    "kind": "request_params",
+    "expected": {
+     "jsonrpc": "2.0",
+     "id": 8,
+     "method": "tools/call",
+     "params": {
+      "name": "x",
+      "arguments": {}
+     }
+    }
+   },
+   {
+    "kind": "notification",
+    "expected": {
+     "jsonrpc": "2.0",
+     "method": "notifications/initialized"
+    }
+   },
+   {
+    "kind": "error",
+    "expected": {
+     "jsonrpc": "2.0",
+     "id": "abc",
+     "error": {
+      "code": -32601,
+      "message": "not supported"
+     }
+    }
+   },
+   {
+    "kind": "encoded",
+    "input": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "x",
+     "params": {
+      "q": "中文",
+      "items": [
+       1,
+       2
+      ]
+     }
+    },
+    "expected": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"x\", \"params\": {\"q\": \"中文\", \"items\": [1, 2]}}"
+   }
+  ],
+  "describe": [
+   {
+    "input": {
+     "code": -32601,
+     "message": "no such method"
+    },
+    "expected": "no such method (code -32601)"
+   },
+   {
+    "input": {
+     "message": "  plain  "
+    },
+    "expected": "plain"
+   },
+   {
+    "input": {
+     "code": 0,
+     "message": ""
+    },
+    "expected": "no message (code 0)"
+   },
+   {
+    "input": {
+     "code": "E",
+     "message": "bad"
+    },
+    "expected": "bad (code E)"
+   },
+   {
+    "input": "not a mapping",
+    "expected": "not a mapping"
+   },
+   {
+    "input": {
+     "code": null,
+     "message": "Only code missing"
+    },
+    "expected": "Only code missing"
+   }
+  ],
+  "decode": [
+   {
+    "line": " { \"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {} } ",
+    "expected": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "result": {}
+    }
+   },
+   {
+    "line": "",
+    "expected": {
+     "error": "The MCP server sent an empty line."
+    }
+   },
+   {
+    "line": "not json",
+    "expected": {
+     "error": "The MCP server sent a line that is not JSON: not json"
+    }
+   },
+   {
+    "line": "[\"array\"]",
+    "expected": {
+     "error": "The MCP server sent JSON that is not an object: [\"array\"]"
+    }
+   },
+   {
+    "line": "{\"jsonrpc\": \"1.0\", \"id\": 1}",
+    "expected": {
+     "error": "The MCP server sent JSON-RPC that is not version 2.0: {\"jsonrpc\": \"1.0\", \"id\": 1}"
+    }
+   },
+   {
+    "line": "{bad xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "expected": {
+     "error": "The MCP server sent a line that is not JSON: {bad xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+    }
+   }
+  ]
+ },
+ "sessions": [
+  {
+   "label": "initialize",
+   "operation": "initialize",
+   "results": [
+    {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {
+      "tools": {}
+     },
+     "serverInfo": {
+      "name": "fake",
+      "version": "1.0"
+     }
+    }
+   ],
+   "expected": {
+    "info": {
+     "name": "fake",
+     "version": "1.0",
+     "protocol_version": "2025-06-18"
+    },
+    "requests": [
+     {
+      "method": "initialize",
+      "params": {
+       "protocolVersion": "2025-06-18",
+       "capabilities": {},
+       "clientInfo": {
+        "name": "ngy-py-agent",
+        "version": "0.1.0"
+       }
+      },
+      "timeout": 60.0
+     }
+    ],
+    "notifications": [
+     {
+      "method": "notifications/initialized",
+      "params": null
+     }
+    ]
+   }
+  },
+  {
+   "label": "initialize_missing_server_info",
+   "operation": "initialize",
+   "results": [
+    {
+     "protocolVersion": "2024-11-05"
+    }
+   ],
+   "expected": {
+    "info": {
+     "name": "",
+     "version": "",
+     "protocol_version": "2024-11-05"
+    },
+    "requests": [
+     {
+      "method": "initialize",
+      "params": {
+       "protocolVersion": "2025-06-18",
+       "capabilities": {},
+       "clientInfo": {
+        "name": "ngy-py-agent",
+        "version": "0.1.0"
+       }
+      },
+      "timeout": 10.0
+     }
+    ],
+    "notifications": [
+     {
+      "method": "notifications/initialized",
+      "params": null
+     }
+    ]
+   }
+  },
+  {
+   "label": "list_pages",
+   "operation": "list_tools",
+   "results": [
+    {
+     "tools": [
+      {
+       "name": " a ",
+       "description": 123,
+       "inputSchema": {
+        "type": "object",
+        "properties": {}
+       }
+      },
+      {
+       "name": "   "
+      },
+      {
+       "name": 5
+      },
+      {
+       "name": "b",
+       "description": null,
+       "inputSchema": "not-a-dict"
+      }
+     ],
+     "nextCursor": "c2"
+    },
+    {
+     "tools": [
+      {
+       "name": "c"
+      }
+     ],
+     "nextCursor": ""
+    }
+   ],
+   "expected": {
+    "tools": [
+     {
+      "name": "a",
+      "description": "123",
+      "input_schema": {
+       "type": "object",
+       "properties": {}
+      }
+     },
+     {
+      "name": "5",
+      "description": "",
+      "input_schema": {}
+     },
+     {
+      "name": "b",
+      "description": "",
+      "input_schema": {}
+     },
+     {
+      "name": "c",
+      "description": "",
+      "input_schema": {}
+     }
+    ],
+    "requests": [
+     {
+      "method": "tools/list",
+      "params": {},
+      "timeout": 5.0
+     },
+     {
+      "method": "tools/list",
+      "params": {
+       "cursor": "c2"
+      },
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "label": "list_stops_after_twenty_pages",
+   "operation": "list_tools",
+   "results": [
+    {
+     "tools": [
+      {
+       "name": "t0"
+      }
+     ],
+     "nextCursor": "again"
+    },
+    {
+     "tools": [
+      {
+       "name": "t1"
+      }
+     ],
+     "nextCursor": "again"
+    },
+    {
+     "tools": [
+      {
+       "name": "t2"
+      }
+     ],
+     "nextCursor": "again"
+    },
+    {
+     "tools": [
+      {
+       "name": "t3"
+      }
+     ],
+     "nextCursor": "again"
+    },
+    {
+     "tools": [
+      {
+       "name": "t4"
+      }
+     ],
+     "nextCursor": "again"
+    },
+    {
+     "tools": [
+      {
+       "name": "t5"
+      }
+     ],
+     "nextCursor": "again"
+    },
+    {
+     "tools": [
+      {
+       "name": "t6"
+      }
+     ],
+     "nextCursor": "again"
+    },
+    {
+     "tools": [
+      {
+       "name": "t7"
+      }
+     ],
+     "nextCursor": "again"
+    },
+    {
+     "tools": [
+      {
+       "name": "t8"
+      }
+     ],
+     "nextCursor": "again"
+    },
+    {
+     "tools": [
+      {
+       "name": "t9"
+      }
+     ],
+     "nextCursor": "again"
+    },
+    {
+     "tools": [
+      {
+       "name": "t10"
+      }
+     ],
+     "nextCursor": "again"
+    },
+    {
+     "tools": [
+      {
+       "name": "t11"
+      }
+     ],
+     "nextCursor": "again"
+    },
+    {
+     "tools": [
+      {
+       "name": "t12"
+      }
+     ],
+     "nextCursor": "again"
+    },
+    {
+     "tools": [
+      {
+       "name": "t13"
+      }
+     ],
+     "nextCursor": "again"
+    },
+    {
+     "tools": [
+      {
+       "name": "t14"
+      }
+     ],
+     "nextCursor": "again"
+    },
+    {
+     "tools": [
+      {
+       "name": "t15"
+      }
+     ],
+     "nextCursor": "again"
+    },
+    {
+     "tools": [
+      {
+       "name": "t16"
+      }
+     ],
+     "nextCursor": "again"
+    },
+    {
+     "tools": [
+      {
+       "name": "t17"
+      }
+     ],
+     "nextCursor": "again"
+    },
+    {
+     "tools": [
+      {
+       "name": "t18"
+      }
+     ],
+     "nextCursor": "again"
+    },
+    {
+     "tools": [
+      {
+       "name": "t19"
+      }
+     ],
+     "nextCursor": "again"
+    }
+   ],
+   "expected": {
+    "count": 20,
+    "request_count": 20,
+    "last_params": {
+     "cursor": "again"
+    }
+   }
+  },
+  {
+   "label": "call_text",
+   "operation": "call_tool",
+   "results": [
+    {
+     "content": [
+      {
+       "type": "text",
+       "text": "hello"
+      },
+      {
+       "type": "text",
+       "text": "world"
+      }
+     ]
+    }
+   ],
+   "expected": {
+    "ok": true,
+    "text": "hello\nworld",
+    "images": [],
+    "requests": [
+     {
+      "method": "tools/call",
+      "params": {
+       "name": "echo",
+       "arguments": {
+        "text": "hi"
+       }
+      },
+      "timeout": 120.0
+     }
+    ]
+   }
+  },
+  {
+   "label": "call_structured",
+   "operation": "call_tool",
+   "results": [
+    {
+     "content": [],
+     "structuredContent": {
+      "a": 1,
+      "b": [
+       "x",
+       2
+      ],
+      "中": "文"
+     }
+    }
+   ],
+   "expected": {
+    "ok": true,
+    "text": "{\n  \"a\": 1,\n  \"b\": [\n    \"x\",\n    2\n  ],\n  \"中\": \"文\"\n}",
+    "images": [],
+    "requests": [
+     {
+      "method": "tools/call",
+      "params": {
+       "name": "echo",
+       "arguments": {
+        "text": "hi"
+       }
+      },
+      "timeout": 120.0
+     }
+    ]
+   }
+  },
+  {
+   "label": "call_blocks",
+   "operation": "call_tool",
+   "results": [
+    {
+     "content": [
+      {
+       "type": "resource",
+       "resource": {
+        "uri": "file://x",
+        "text": "body"
+       }
+      },
+      {
+       "type": "resource",
+       "resource": "raw-resource"
+      },
+      {
+       "type": "image",
+       "data": "iVBORw0KGgo=",
+       "mimeType": "image/png"
+      },
+      {
+       "type": "image",
+       "data": "!!!!",
+       "mimeType": "image/png"
+      },
+      {
+       "type": "audio",
+       "mimeType": "audio/wav"
+      },
+      {
+       "type": "custom",
+       "x": 1
+      }
+     ]
+    }
+   ],
+   "expected": {
+    "ok": true,
+    "text": "file://x\nbody\nraw-resource\n[image image/png]\n[image image/png]\n[audio audio/wav]\n{\"type\": \"custom\", \"x\": 1}",
+    "images": [
+     {
+      "name": "4caece539b039b16.png",
+      "mime_type": "image/png",
+      "hex": "89504e470d0a1a0a"
+     }
+    ],
+    "requests": [
+     {
+      "method": "tools/call",
+      "params": {
+       "name": "echo",
+       "arguments": {
+        "text": "hi"
+       }
+      },
+      "timeout": 120.0
+     }
+    ]
+   }
+  },
+  {
+   "label": "call_empty",
+   "operation": "call_tool",
+   "results": [
+    {
+     "content": []
+    }
+   ],
+   "expected": {
+    "ok": true,
+    "text": "(the MCP tool returned no content)",
+    "images": [],
+    "requests": [
+     {
+      "method": "tools/call",
+      "params": {
+       "name": "echo",
+       "arguments": {
+        "text": "hi"
+       }
+      },
+      "timeout": 120.0
+     }
+    ]
+   }
+  },
+  {
+   "label": "call_is_error",
+   "operation": "call_tool",
+   "results": [
+    {
+     "content": [
+      {
+       "type": "text",
+       "text": "it broke"
+      }
+     ],
+     "isError": true
+    }
+   ],
+   "expected": {
+    "ok": false,
+    "error": "it broke",
+    "error_type": "McpToolError",
+    "requests": [
+     {
+      "method": "tools/call",
+      "params": {
+       "name": "echo",
+       "arguments": {
+        "text": "hi"
+       }
+      },
+      "timeout": 120.0
+     }
+    ]
+   }
+  }
+ ],
+ "tool_metadata": [
+  {
+   "label": "filesystem",
+   "server_name": "fake-tools",
+   "tool": {
+    "name": "echo",
+    "description": "Echo the text back",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "text": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "expected": {
+    "description": "Echo the text back\n\nProvided by MCP server filesystem (fake-tools).",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "text": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  {
+   "label": "filesystem",
+   "server_name": "filesystem",
+   "tool": {
+    "name": "no-schema",
+    "description": "",
+    "input_schema": {}
+   },
+   "expected": {
+    "description": "Run no-schema on the MCP server filesystem.\n\nProvided by MCP server filesystem.",
+    "parameters": {
+     "type": "object",
+     "properties": {}
+    }
+   }
+  },
+  {
+   "label": "alias",
+   "server_name": "real-name",
+   "tool": {
+    "name": "odd",
+    "description": "  spaced  ",
+    "input_schema": {
+     "properties": [],
+     "title": "custom"
+    }
+   },
+   "expected": {
+    "description": "spaced\n\nProvided by MCP server alias (real-name).",
+    "parameters": {
+     "properties": {},
+     "title": "custom",
+     "type": "object"
+    }
+   }
+  }
+ ],
+ "schemas": {
+  "openai": [
+   {
+    "type": "function",
+    "function": {
+     "name": "mcp__filesystem__echo",
+     "description": "Echo the text back\n\nProvided by MCP server filesystem.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "text": {
+        "type": "string"
+       }
+      }
+     },
+     "strict": false
+    }
+   }
+  ],
+  "anthropic": [
+   {
+    "name": "mcp__filesystem__echo",
+    "description": "Echo the text back\n\nProvided by MCP server filesystem.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "text": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  ],
+  "anthropic_compatible": [
+   {
+    "name": "mcp__filesystem__echo",
+    "description": "Echo the text back\n\nProvided by MCP server filesystem.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "text": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  ],
+  "gemini": [
+   {
+    "name": "mcp__filesystem__echo",
+    "description": "Echo the text back\n\nProvided by MCP server filesystem.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "text": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  ],
+  "bedrock": [
+   {
+    "toolSpec": {
+     "name": "mcp__filesystem__echo",
+     "description": "Echo the text back\n\nProvided by MCP server filesystem.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "text": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   }
+  ],
+  "mcp": [
+   {
+    "name": "mcp__filesystem__echo",
+    "description": "Echo the text back\n\nProvided by MCP server filesystem.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {
+      "text": {
+       "type": "string"
+      }
+     }
+    },
+    "annotations": {}
+   }
+  ]
+ },
+ "permissions": [
+  {
+   "tool": "mcp__filesystem__echo",
+   "arguments": {
+    "text": "hello"
+   },
+   "expected": {
+    "target": "filesystem",
+    "summary": "Run echo on MCP server filesystem",
+    "details": {
+     "kind": "mcp",
+     "server": "filesystem",
+     "tool": "echo",
+     "arguments": "{\"text\": \"hello\"}"
+    },
+    "scopes": [
+     "once",
+     "session",
+     "always"
+    ]
+   }
+  },
+  {
+   "tool": "mcp__filesystem__read_file",
+   "arguments": {
+    "file_path": "a.txt",
+    "中": "文"
+   },
+   "expected": {
+    "target": "filesystem",
+    "summary": "Run read_file on MCP server filesystem",
+    "details": {
+     "kind": "mcp",
+     "server": "filesystem",
+     "tool": "read_file",
+     "arguments": "{\"file_path\": \"a.txt\", \"中\": \"文\"}"
+    },
+    "scopes": [
+     "once",
+     "session",
+     "always"
+    ]
+   }
+  },
+  {
+   "tool": "mcp__filesystem__read_file",
+   "arguments": {
+    "x": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   },
+   "expected": {
+    "target": "filesystem",
+    "summary": "Run read_file on MCP server filesystem",
+    "details": {
+     "kind": "mcp",
+     "server": "filesystem",
+     "tool": "read_file",
+     "arguments": "{\"x\": \"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\n... [truncated, 9009 characters total]"
+    },
+    "scopes": [
+     "once",
+     "session",
+     "always"
+    ]
+   }
+  },
+  {
+   "tool": "mcp__odd",
+   "arguments": {
+    "x": 1
+   },
+   "expected": {
+    "target": "odd",
+    "summary": "Run mcp__odd on MCP server odd",
+    "details": {
+     "kind": "mcp",
+     "server": "odd",
+     "tool": "mcp__odd",
+     "arguments": "{\"x\": 1}"
+    },
+    "scopes": [
+     "once",
+     "session",
+     "always"
+    ]
+   }
+  },
+  {
+   "tool": "not_mcp",
+   "arguments": {},
+   "expected": {
+    "target": null,
+    "summary": "Run not_mcp on MCP server unknown server",
+    "details": {
+     "kind": "mcp",
+     "server": "unknown server",
+     "tool": "not_mcp",
+     "arguments": "{}"
+    },
+    "scopes": [
+     "once",
+     "session",
+     "always"
+    ]
+   }
+  }
+ ]
+}

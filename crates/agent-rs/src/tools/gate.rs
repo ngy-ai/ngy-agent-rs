@@ -16,8 +16,12 @@ use crate::web_urls::host_of;
 const NETWORK_READ_TOOLS: [&str; 2] = ["web_fetch", "web_search"];
 
 impl ToolRegistry {
-    /// `_tool_permission`: `none`, `read`, `write` or `exec`.
-    fn permission_kind(name: &str) -> &'static str {
+    /// `_tool_permission`: `none`, `read`, `write`, `exec` or the dynamic `mcp`
+    /// kind a connected server's tool carries.
+    fn permission_kind(&self, name: &str) -> &'static str {
+        if self.is_mcp_tool(name) {
+            return "mcp";
+        }
         match name {
             "todo_write"
             | "memory_search"
@@ -37,6 +41,9 @@ impl ToolRegistry {
     }
 
     fn permission_target(&self, name: &str, arguments: &Map<String, Value>) -> Option<String> {
+        if self.is_mcp_tool(name) {
+            return mcp_probe::server_of(name);
+        }
         let raw = arguments
             .get("file_path")
             .or_else(|| arguments.get("path"))
@@ -160,7 +167,7 @@ impl ToolRegistry {
         arguments: &Map<String, Value>,
         emitter: &EventEmitter,
     ) -> Option<ToolOutcome> {
-        let kind = Self::permission_kind(name);
+        let kind = self.permission_kind(name);
         if kind == "none" {
             return None;
         }
@@ -180,7 +187,7 @@ impl ToolRegistry {
                     }),
                     true,
                 );
-                Some(Self::denial(
+                Some(self.denial(
                     name,
                     &target,
                     "deny_all",
@@ -346,12 +353,12 @@ impl ToolRegistry {
                     }
                     _ => "The call was not approved.",
                 };
-                Some(Self::denial(name, &target, &reason, explanation))
+                Some(self.denial(name, &target, &reason, explanation))
             }
         }
     }
 
-    fn denial(name: &str, target: &str, reason: &str, explanation: &str) -> ToolOutcome {
+    fn denial(&self, name: &str, target: &str, reason: &str, explanation: &str) -> ToolOutcome {
         let target_repr = pycompat::repr(&Value::String(target.to_string()));
         let text = format!(
             "Permission denied for {name} ({target_repr}).\nreason: {reason}\n{explanation}"
@@ -359,7 +366,7 @@ impl ToolRegistry {
         let details = json!({
             "reason": reason,
             "tool": name,
-            "kind": Self::permission_kind(name),
+            "kind": self.permission_kind(name),
             "target": target,
             "allowed": false,
         });
@@ -379,7 +386,7 @@ impl ToolRegistry {
         arguments: &Map<String, Value>,
         emitter: &EventEmitter,
     ) -> Result<ToolOutcome, ToolError> {
-        if !self.enabled.iter().any(|enabled| enabled == name) {
+        if !self.has_tool(name) {
             return Ok(ToolOutcome::from_payload(
                 &json!({"error": format!("Tool '{name}' not found")}),
             ));
@@ -389,6 +396,9 @@ impl ToolRegistry {
         }
         if let Some(denied) = self.check_permission(name, arguments, emitter) {
             return Ok(denied);
+        }
+        if self.is_mcp_tool(name) {
+            return self.execute_mcp(name, arguments);
         }
         if name == "ask_user_question" {
             return Ok(super::ask_user_question::execute(

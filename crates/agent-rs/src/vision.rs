@@ -19,6 +19,37 @@ use serde_json::{Value, json};
 /// One attached image may not exceed this. The composer already refuses larger
 /// pastes, but a file picked from disk can be any size.
 pub const DEFAULT_IMAGE_MAX_BYTES: u64 = 8 * 1024 * 1024;
+/// Text that introduces a follow-up message carrying screenshots from tools.
+pub const IMAGE_MESSAGE_TEXT: &str = "Screenshots captured by the tool calls above.";
+
+/// A screenshot a tool wants the model to see, not just the UI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToolImage {
+    pub path: String,
+    pub mime_type: String,
+    pub detail: String,
+}
+
+impl ToolImage {
+    pub fn new(path: impl Into<String>, mime_type: impl Into<String>) -> Self {
+        Self {
+            path: path.into(),
+            mime_type: mime_type.into(),
+            detail: "auto".to_string(),
+        }
+    }
+}
+
+/// `agent.vision.max_image_bytes`: tests and constrained hosts can lower the
+/// per-image ceiling through the environment.
+pub fn max_image_bytes() -> u64 {
+    std::env::var("TOOL_IMAGE_MAX_BYTES")
+        .ok()
+        .and_then(|raw| raw.trim().parse::<i64>().ok())
+        .filter(|value| *value > 0)
+        .map(|value| value as u64)
+        .unwrap_or(DEFAULT_IMAGE_MAX_BYTES)
+}
 
 /// The image/jpeg-style MIME type for an extension, or `None` when the extension
 /// is not one an OpenAI-compatible endpoint accepts.
@@ -45,6 +76,63 @@ pub fn image_data_url(path: &Path) -> Option<String> {
     let bytes = fs::read(path).ok()?;
     let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
     Some(format!("data:{mime};base64,{encoded}"))
+}
+
+fn tool_image_data_url(image: &ToolImage) -> Option<String> {
+    let path = Path::new(&image.path);
+    let metadata = fs::metadata(path).ok()?;
+    if !metadata.is_file() || metadata.len() > max_image_bytes() {
+        return None;
+    }
+    let bytes = fs::read(path).ok()?;
+    let mime = if image.mime_type.is_empty() {
+        mime_for_path(path).unwrap_or("image/png")
+    } else {
+        image.mime_type.as_str()
+    };
+    let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
+    Some(format!("data:{mime};base64,{encoded}"))
+}
+
+/// `build_image_message`: a follow-up user message carrying tool screenshots,
+/// or `None` when images are unusable or the model/wire cannot accept them.
+pub fn build_tool_image_message(
+    images: &[(String, ToolImage)],
+    supports_images: bool,
+) -> Option<Value> {
+    if images.is_empty() || !supports_images {
+        return None;
+    }
+    let mut parts = vec![json!({"type": "text", "text": IMAGE_MESSAGE_TEXT})];
+    let mut attached = 0usize;
+    for (label, image) in images {
+        match tool_image_data_url(image) {
+            Some(url) => {
+                parts.push(json!({"type": "text", "text": format!("{label}: {}", image.path)}));
+                let mut image_url = serde_json::Map::new();
+                image_url.insert("url".to_string(), json!(url));
+                if !image.detail.is_empty() {
+                    image_url.insert("detail".to_string(), json!(image.detail));
+                }
+                parts.push(json!({
+                    "type": "image_url",
+                    "image_url": Value::Object(image_url),
+                }));
+                attached += 1;
+            }
+            None => parts.push(json!({
+                "type": "text",
+                "text": format!(
+                    "{label}: screenshot at {} could not be attached.",
+                    image.path
+                ),
+            })),
+        }
+    }
+    if attached == 0 {
+        return None;
+    }
+    Some(json!({"role": "user", "content": Value::Array(parts)}))
 }
 
 /// `user` message content for one turn: a plain string when images are not
@@ -185,5 +273,31 @@ mod tests {
             .unwrap();
         assert_eq!(url, "data:image/png;base64,<image data omitted>");
         assert_eq!(payload["messages"][0]["content"][0]["text"], "hi");
+    }
+
+    #[test]
+    fn tool_image_message_attaches_or_explains_missing_files() {
+        let path = scratch("tool", "png", b"\x89PNG\r\n\x1a\n");
+        let image = ToolImage::new(path.to_string_lossy(), "image/png");
+        let message = build_tool_image_message(
+            &[("shot".to_string(), image.clone())],
+            true,
+        )
+        .expect("image message");
+        assert_eq!(message["role"], "user");
+        let parts = message["content"].as_array().unwrap();
+        assert_eq!(parts[0]["text"], IMAGE_MESSAGE_TEXT);
+        assert_eq!(parts[1]["text"], format!("shot: {}", path.to_string_lossy()));
+        assert_eq!(parts[2]["image_url"]["detail"], "auto");
+        assert!(
+            parts[2]["image_url"]["url"]
+                .as_str()
+                .unwrap()
+                .starts_with("data:image/png;base64,")
+        );
+        assert!(build_tool_image_message(&[("shot".to_string(), image)], false).is_none());
+        let missing = ToolImage::new("C:/definitely/missing.png", "image/png");
+        assert!(build_tool_image_message(&[("shot".to_string(), missing)], true).is_none());
+        fs::remove_dir_all(path.parent().unwrap()).ok();
     }
 }

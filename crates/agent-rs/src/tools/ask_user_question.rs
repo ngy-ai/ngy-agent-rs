@@ -56,6 +56,7 @@ pub fn execute(
         event_category: None,
         event_title: String::new(),
         details,
+        images: Vec::new(),
     }
 }
 
@@ -70,5 +71,6 @@ fn invalid_argument(message: String) -> ToolOutcome {
             "reason": "invalid_argument",
             "argument": "questions",
         }),
+        images: Vec::new(),
     }
 }

@@ -137,6 +137,17 @@ pub fn permission_request_details(
         let code = py_text_or_empty(arguments.get("code"));
         summary = "Run Python code".to_string();
         details.insert("code".to_string(), json!(truncate_preview(&code)));
+    } else if kind == "mcp" {
+        let server = mcp_probe::server_of(tool).unwrap_or_else(|| "unknown server".to_string());
+        let remote = mcp_probe::remote_of(tool).unwrap_or_else(|| tool.to_string());
+        summary = format!("Run {remote} on MCP server {server}");
+        details.insert("server".to_string(), json!(server));
+        details.insert("tool".to_string(), json!(remote));
+        let arguments_text = crate::jsonutil::dumps(&Value::Object(arguments.clone()));
+        details.insert(
+            "arguments".to_string(),
+            json!(truncate_preview(&arguments_text)),
+        );
     } else if kind == "write" && tool == "delete_file" {
         summary = format!("Delete {target}");
         details.insert("operation".to_string(), json!("delete"));

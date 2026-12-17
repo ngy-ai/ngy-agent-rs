@@ -7,9 +7,9 @@
 //! pairs plus the tool's rich event) and continues until the model answers, the user
 //! stops the task, or the step budget runs out.
 //!
-//! Not ported in this slice: context compaction (`compaction.py` / `micro_compact.py`),
-//! the todo reminder nudge, and attached screenshot messages. Each has a matching
-//! note in `DECISIONS.md`; none of them is faked here.
+//! Not ported in this slice: context compaction (`compaction.py` / `micro_compact.py`)
+//! and the todo reminder nudge. Tool screenshots are attached as a follow-up user
+//! message when the model and wire format accept images (ADR-221).
 
 use std::sync::Arc;
 
@@ -72,6 +72,7 @@ pub struct RunSpec {
     pub session_todos: Vec<Value>,
     pub recalled_memories: Vec<Memory>,
     pub memory_max_chars: usize,
+    pub mcp_status: Vec<Value>,
     pub should_stop: Option<StopCheck>,
     pub provider: Arc<dyn ChatProvider>,
     pub tools: Arc<dyn ToolExecutor>,
@@ -113,6 +114,7 @@ pub fn run_react_loop(spec: RunSpec) -> Result<String, LoopError> {
             agent_id: &spec.agent_id,
             enable_tools: spec.enable_tools,
             base_dir: spec.base_dir.as_deref(),
+            mcp_status: &spec.mcp_status,
             agents_md_settings: spec.agents_md_settings,
             session_todos: &spec.session_todos,
             recalled_memories: &spec.recalled_memories,
@@ -144,7 +146,7 @@ pub fn run_react_loop(spec: RunSpec) -> Result<String, LoopError> {
             "base_dir": spec.base_dir,
             "agent_id": spec.agent.as_ref().map(|agent| agent.agent_id.clone()),
             "mcp_servers": spec.agent.as_ref().map(|agent| agent.mcp_servers.clone()),
-            "mcp_status": Vec::<Value>::new(),
+            "mcp_status": spec.mcp_status,
             "history_messages": spec.history_messages.as_ref().map(Vec::len).unwrap_or(0),
             "first_step": spec.first_step,
             "initial_messages": crate::vision::redact_image_payload(&Value::Array(messages.clone())),
@@ -299,18 +301,47 @@ fn advance(
     }
 
     let mut stopped = false;
+    let mut images: Vec<(String, crate::vision::ToolImage)> = Vec::new();
     for call in &tool_calls {
         if stop_requested(&spec.should_stop) {
             stopped = true;
             break;
         }
-        execute_call(spec, call, messages, step);
+        images.extend(execute_call(spec, call, messages, step));
     }
     if stopped {
         return Ok(Some(LoopResult {
             outcome: RunOutcome::Stopped,
             text: STOPPED_MESSAGE.to_string(),
         }));
+    }
+    if !images.is_empty() {
+        let supports = spec.provider.config().supports_image_input
+            && spec.provider.wire_compatible_with_openai();
+        let files: Vec<String> = images
+            .iter()
+            .map(|(_, image)| image.path.clone())
+            .collect();
+        match crate::vision::build_tool_image_message(&images, supports) {
+            Some(message) => {
+                messages.push(message);
+                emitter.debug(
+                    "Attached screenshots",
+                    json!({"step": step, "count": images.len(), "files": files}),
+                );
+            }
+            None => {
+                let reason = if !supports {
+                    "model image input is disabled or the provider wire format is not OpenAI-compatible"
+                } else {
+                    "screenshot files were missing or exceeded the size limit"
+                };
+                emitter.debug(
+                    "Screenshots not attached",
+                    json!({"step": step, "files": files, "reason": reason}),
+                );
+            }
+        }
     }
     Ok(None)
 }
@@ -362,7 +393,7 @@ fn execute_call(
     call: &crate::messages::ParsedToolCall,
     messages: &mut Vec<Value>,
     step: usize,
-) {
+) -> Vec<(String, crate::vision::ToolImage)> {
     let emitter = &spec.emitter;
     let title = tool_title(&call.name, &call.arguments);
     let mut call_data = Map::new();
@@ -409,6 +440,7 @@ fn execute_call(
         }),
         true,
     );
+    let mut images = Vec::new();
     if let Some(outcome) = &outcome {
         if let Some(category) = &outcome.event_category {
             let event_title = if outcome.event_title.is_empty() {
@@ -418,8 +450,12 @@ fn execute_call(
             };
             emitter.publish(category, &event_title, outcome.details.clone(), true);
         }
+        for image in &outcome.images {
+            images.push((call.name.clone(), image.clone()));
+        }
     }
     messages.push(tool_result_message(&call.id, &call.name, &result));
+    images
 }
 
 fn content_text_of(message: &Value) -> String {

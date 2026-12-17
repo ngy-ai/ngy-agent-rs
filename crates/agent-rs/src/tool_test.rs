@@ -147,6 +147,7 @@ mod tests {
             event_category: None,
             event_title: String::new(),
             details,
+            images: Vec::new(),
         }
     }
 

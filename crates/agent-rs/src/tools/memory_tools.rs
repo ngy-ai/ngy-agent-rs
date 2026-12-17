@@ -64,6 +64,7 @@ fn outcome(model_text: String, details: Value) -> ToolOutcome {
         event_category: None,
         event_title: String::new(),
         details,
+        images: Vec::new(),
     }
 }
 

@@ -4,7 +4,10 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-serde_json = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+pycompat = { path = "../pycompat" }
+base64 = "0.22"
+sha1 = "0.10"
 # The two URL transports speak HTTP(S). gpui-pre-reqwest is reqwest 0.12.15
 # republished (the source's own fork) and is already in the dependency tree with
 # rustls-tls enabled, so only the blocking client adds anything to compile.

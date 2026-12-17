@@ -2,7 +2,7 @@
 //! stays the size of what it implements.
 
 use pycompat::{
-    float_repr, json_dumps_sorted, normalize_key, str_of, string_repr, truncate_slice,
+    float_repr, json_dumps, json_dumps_sorted, normalize_key, str_of, string_repr, truncate_slice,
 };
 use serde_json::json;
 
@@ -47,6 +47,18 @@ fn json_dumps_sorted_matches_python() {
         r#"{"a": "x", "b": 1}"#
     );
     assert_eq!(json_dumps_sorted(&json!([1, 1.5, null])), "[1, 1.5, null]");
+}
+
+#[test]
+fn json_dumps_keeps_the_value_order_like_python() {
+    assert_eq!(
+        json_dumps(&json!({"b": 1, "a": "x"})),
+        r#"{"b": 1, "a": "x"}"#
+    );
+    assert_eq!(
+        json_dumps(&json!([true, "中", null])),
+        "[true, \"中\", null]"
+    );
 }
 
 #[test]

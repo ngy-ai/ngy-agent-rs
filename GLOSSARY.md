@@ -130,6 +130,9 @@
 | provider protocol | 模型端点的线协议：`openai`（含 openai-compatible / ollama 别名）、`anthropic`、`anthropic_compatible`、`gemini`、`bedrock`（源占位，仅报未实现）；`build_provider_for` 按规范协议选适配器，未知协议报 `Unsupported provider: ...` | `agent_rs::provider::{build_provider, build_provider_for, anthropic, gemini, bedrock}`（ADR-220） |
 | provider tool schema shape | 同一批工具参数按协议换形状的 `tools` 数组：OpenAI 函数形状、Anthropic `input_schema`、Gemini `parameters`、Bedrock `toolSpec`（以及 MCP 形状）；OpenAI 之外都不含 `strict` | `agent_rs::tools::{ToolRegistry::with_schema_protocol, schema_key_for}`（ADR-220） |
 | RPM throttle | 进程级每端点请求预算：键为规范协议 + 适配器实际 URL（`dao_rs::bucket_key`），60 秒滑动窗口，等待超过 60 秒报 `RpmLimitError`；等待会以 `LLM rate limit wait Step N` debug 事件上报 | `agent_rs::rate_limit::{ProviderThrottle, provider_throttle, RpmLimitError}`（ADR-220） |
+| MCP runtime | 任务运行期的 MCP 客户端与桥接：按 agent 选中的 presets 依次握手（2025-06-18、`clientInfo` 为 `ngy-py-agent`）、列工具（最多 20 页）、转发 `tools/call`，失败 preset 只记状态不失败任务；支持 stdio / Streamable HTTP / 旧式 SSE 与 `mcp__<server>__<tool>` 动态工具 | `mcp_probe::{McpBridge, McpSession, session, transport, bridge}` + `agent_rs::tools::mcp`（ADR-221） |
+| MCP remote tool name | 远程工具在注册表里的唯一名称：`mcp__<server slug>__<tool slug>`，只含字母数字 / `_` / `-`、总长 <=64，冲突追加 `_2` 等后缀；权限类别为 `mcp`，target 取第一个分隔段（server slug），黑名单仍按完整工具名匹配 | `mcp_probe::names::{tool_name, server_of, remote_of}` + `tools::gate`（ADR-221） |
+| tool screenshot attachment | 工具结果里的 `ToolImage`：仅当模型 `supports_image_input` 且 provider 与 OpenAI 兼容时，在工具批次后追加一条 `user` 消息（文本标签、图片路径与 data URL `image_url`），并发布 `Attached screenshots`；否则发布 `Screenshots not attached` 与原因 | `agent_rs::vision::{ToolImage, build_tool_image_message}` + `loop_run.rs` + `ToolOutcome.images`（ADR-221） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

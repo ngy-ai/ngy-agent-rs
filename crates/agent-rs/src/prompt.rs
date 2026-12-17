@@ -1,10 +1,9 @@
 //! Prompt composition, from `agent/agent_loop/prompt.py`.
 //!
 //! Order matters and is kept: the mode or stored preset prompt, the working
-//! directory block, the workspace's `AGENTS.md`, the plan an earlier task left,
-//! the index of remembered notes, then earlier turns and this task's query.
-//! Blocks this slice has no runtime for (MCP server status) are absent because
-//! their subsystems are not ported yet; nothing here invents an empty section.
+//! directory block, the run's MCP server status, the workspace's `AGENTS.md`,
+//! the plan an earlier task left, the index of remembered notes, then earlier
+//! turns and this task's query.
 
 use dao_rs::{Agent, Memory};
 use serde_json::{Value, json};
@@ -36,6 +35,7 @@ pub struct PromptInputs<'a> {
     pub agent_id: &'a str,
     pub enable_tools: bool,
     pub base_dir: Option<&'a str>,
+    pub mcp_status: &'a [Value],
     pub agents_md_settings: Option<AgentsMdSettings>,
     pub session_todos: &'a [Value],
     /// The memory library snapshot read once at run start; empty when memory
@@ -77,6 +77,7 @@ pub fn compose_prompt(inputs: &PromptInputs<'_>, emitter: &EventEmitter) -> Comp
             inputs.enable_tools,
         );
         prompt = with_base_dir(&prompt, inputs.base_dir);
+        prompt = mcp_probe::append_server_status(&prompt, inputs.mcp_status);
         if let Some(found) = &instructions {
             prompt = crate::agents_md::append_project_instructions(&prompt, found);
         }

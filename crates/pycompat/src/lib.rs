@@ -60,14 +60,22 @@ pub fn float_repr(value: f64) -> String {
     } else if decpt >= len {
         format!("{}{}.0", digits, "0".repeat((decpt - len) as usize))
     } else {
-        format!("{}.{}", &digits[..decpt as usize], &digits[decpt as usize..])
+        format!(
+            "{}.{}",
+            &digits[..decpt as usize],
+            &digits[decpt as usize..]
+        )
     };
     format!("{sign}{fixed}")
 }
 
 /// CPython's `repr(str)`: single quotes unless it holds a single quote and no double.
 pub fn string_repr(text: &str) -> String {
-    let quote = if text.contains('\'') && !text.contains('"') { '"' } else { '\'' };
+    let quote = if text.contains('\'') && !text.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
     let mut out = String::with_capacity(text.len() + 2);
     out.push(quote);
     for c in text.chars() {
@@ -148,7 +156,11 @@ pub fn truncate_slice(text: &str, limit: i64) -> String {
     if len <= limit {
         return text.to_string();
     }
-    let take = if limit >= 0 { limit } else { (len + limit).max(0) };
+    let take = if limit >= 0 {
+        limit
+    } else {
+        (len + limit).max(0)
+    };
     let kept: String = text.chars().take(take as usize).collect();
     format!("{kept}…")
 }
@@ -175,25 +187,45 @@ pub fn json_escape(text: &str) -> String {
     out
 }
 
-/// `json.dumps(value, sort_keys=True, ensure_ascii=False)`.
-pub fn json_dumps_sorted(value: &Value) -> String {
+fn json_dumps_with(value: &Value, sort_keys: bool) -> String {
     match value {
         Value::Null => "null".to_string(),
         Value::Bool(b) => b.to_string(),
         Value::Number(n) => str_of(&Value::Number(n.clone())),
         Value::String(s) => json_escape(s),
         Value::Array(items) => {
-            let rendered: Vec<String> = items.iter().map(json_dumps_sorted).collect();
+            let rendered: Vec<String> = items
+                .iter()
+                .map(|item| json_dumps_with(item, sort_keys))
+                .collect();
             format!("[{}]", rendered.join(", "))
         }
         Value::Object(entries) => {
             let mut keys: Vec<&String> = entries.keys().collect();
-            keys.sort();
+            if sort_keys {
+                keys.sort();
+            }
             let rendered: Vec<String> = keys
                 .into_iter()
-                .map(|k| format!("{}: {}", json_escape(k), json_dumps_sorted(&entries[k])))
+                .map(|k| {
+                    format!(
+                        "{}: {}",
+                        json_escape(k),
+                        json_dumps_with(&entries[k], sort_keys)
+                    )
+                })
                 .collect();
             format!("{{{}}}", rendered.join(", "))
         }
     }
+}
+
+/// `json.dumps(value, ensure_ascii=False)` with the value's own key order.
+pub fn json_dumps(value: &Value) -> String {
+    json_dumps_with(value, false)
+}
+
+/// `json.dumps(value, sort_keys=True, ensure_ascii=False)`.
+pub fn json_dumps_sorted(value: &Value) -> String {
+    json_dumps_with(value, true)
 }
