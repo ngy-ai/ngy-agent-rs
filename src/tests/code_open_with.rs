@@ -14,11 +14,19 @@ use std::collections::BTreeMap;
 fn open_modes_match_the_requested_file_types() {
     assert_eq!(
         code_open_modes_for_path("docs/page.html"),
-        [CodeOpenMode::Text, CodeOpenMode::HtmlPreview]
+        [
+            CodeOpenMode::Text,
+            CodeOpenMode::HtmlPreview,
+            CodeOpenMode::LivePreview
+        ]
     );
     assert_eq!(
         code_open_modes_for_path("docs/page.HTM"),
-        [CodeOpenMode::Text, CodeOpenMode::HtmlPreview]
+        [
+            CodeOpenMode::Text,
+            CodeOpenMode::HtmlPreview,
+            CodeOpenMode::LivePreview
+        ]
     );
     assert_eq!(
         code_open_modes_for_path("README.md"),
@@ -173,6 +181,10 @@ fn default_open_with_preferences_survive_ui_json_and_drop_bad_entries() {
 fn only_full_preview_modes_map_to_a_document_preview_kind() {
     assert_eq!(
         CodeOpenMode::HtmlPreview.preview_kind(),
+        Some(CodePreviewKind::Html)
+    );
+    assert_eq!(
+        CodeOpenMode::LivePreview.preview_kind(),
         Some(CodePreviewKind::Html)
     );
     assert_eq!(

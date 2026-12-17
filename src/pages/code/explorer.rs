@@ -30,15 +30,11 @@ impl Shell {
         )
     }
 
-    pub(crate) fn code_explorer_panel(
-        &self,
-        cx: &mut Context<Self>,
-        theme: &Theme,
-    ) -> AnyElement {
+    pub(crate) fn code_explorer_panel(&self, cx: &mut Context<Self>, theme: &Theme) -> AnyElement {
         let lang = self.lang;
         let weak = cx.weak_entity();
         let panel_drop_target = weak.clone();
-        let refresh_target = weak;
+        let menu_weak = weak;
         let drop_highlight = theme.primary.opacity(0.08);
         let header = h_flex()
             .items_center()
@@ -53,16 +49,36 @@ impl Shell {
                     .child(tr(lang, "codeViewExplorer")),
             )
             .child(
-                Button::new("code-explorer-refresh")
+                Button::new("code-explorer-more")
                     .ghost()
                     .compact()
-                    .icon(IconName::RefreshCw)
-                    .tooltip(tr(lang, "codeRefresh"))
-                    .on_click(move |_, _, cx| {
-                        let target = refresh_target.clone();
-                        let _ = target.update(cx, |this, cx| {
-                            this.refresh_code_tree(cx);
-                        });
+                    .icon(IconName::Ellipsis)
+                    .tooltip(tr(lang, "codeExplorerMore"))
+                    .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+                        let mut menu = menu.min_w(px(180.));
+                        let refresh_target = menu_weak.clone();
+                        menu = menu.item(
+                            PopupMenuItem::new(tr(lang, "codeRefresh").to_string())
+                                .icon(Icon::new(IconName::RefreshCw))
+                                .on_click(move |_, _, cx| {
+                                    let target = refresh_target.clone();
+                                    let _ = target.update(cx, |this, cx| {
+                                        this.refresh_code_tree(cx);
+                                    });
+                                }),
+                        );
+                        let live_target = menu_weak.clone();
+                        menu = menu.item(
+                            PopupMenuItem::new(tr(lang, "codeLivePreview").to_string())
+                                .icon(Icon::new(IconName::Globe))
+                                .on_click(move |_, window, cx| {
+                                    let target = live_target.clone();
+                                    let _ = target.update(cx, |this, cx| {
+                                        this.start_code_live_preview(window, cx);
+                                    });
+                                }),
+                        );
+                        menu
                     }),
             );
         let rows = self.code_tree_rows_now();
@@ -80,10 +96,7 @@ impl Shell {
             }
             list
         };
-        let mut panel = v_flex()
-            .size_full()
-            .min_h(px(0.))
-            .child(header);
+        let mut panel = v_flex().size_full().min_h(px(0.)).child(header);
         if let Some(error) = &self.code.explorer.error {
             panel = panel.child(
                 div()
@@ -259,7 +272,10 @@ impl Shell {
         };
         match code_rs::read_tree(&root, "") {
             Ok(listing) => {
-                self.code.explorer.children.insert(String::new(), listing.entries);
+                self.code
+                    .explorer
+                    .children
+                    .insert(String::new(), listing.entries);
                 self.code.explorer.error = None;
             }
             Err(error) => {
@@ -300,7 +316,10 @@ impl Shell {
         };
         match code_rs::read_tree(&root, dir) {
             Ok(listing) => {
-                self.code.explorer.children.insert(dir.to_string(), listing.entries);
+                self.code
+                    .explorer
+                    .children
+                    .insert(dir.to_string(), listing.entries);
                 self.code.explorer.error = None;
             }
             Err(error) => {
@@ -331,7 +350,8 @@ impl Shell {
         }
     }
 
-    pub(crate) fn reveal_code_path(&mut self, path: &str) {        let Some(root) = self.code.root.clone() else {
+    pub(crate) fn reveal_code_path(&mut self, path: &str) {
+        let Some(root) = self.code.root.clone() else {
             return;
         };
         if let Err(error) = code_reveal(&root, path) {

@@ -357,6 +357,7 @@ impl Shell {
                 self.load_code_tab_as_archive(path, window, cx);
             }
         }
+        self.stop_code_live_preview_if_unused();
         cx.notify();
     }
 

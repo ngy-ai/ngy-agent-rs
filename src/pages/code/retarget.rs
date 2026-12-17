@@ -54,6 +54,15 @@ impl Shell {
         if let Some(old_root) = self.code.root.clone() {
             self.code.retarget_tab_paths(&old_root);
         }
+        // 实时预览只服务工作区内的相对路径（ADR-219）：换根后旧页签变成
+        // 工作区外绝对路径，停掉旧监视器并退回缓冲区 HTML 预览。
+        self.code.live_preview = None;
+        self.code.live_preview_reload_gen = self.code.live_preview_reload_gen.wrapping_add(1);
+        for tab in &mut self.code.tabs {
+            if tab.open_mode == CodeOpenMode::LivePreview {
+                tab.open_mode = CodeOpenMode::HtmlPreview;
+            }
+        }
 
         // 旧根的搜索、git 与终端结果一律作废；编辑区与媒体会话留下。
         self.code.search_gen += 1;

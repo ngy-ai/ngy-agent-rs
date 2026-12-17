@@ -126,6 +126,7 @@
 | web fetch tool | 网页读取工具（`permission: read`）：仅接受无内嵌凭据的 http/https URL，手写同 host 最多 5 跳重定向（跨 host 返回 `redirect_to`），HTML 转 Markdown、文本按 BOM/charset 解码、二进制原样落盘；可切内置或 DeepSeek Fetch 后端 | `agent_rs::tools::web_fetch` + `web_urls` + `web_encoding` + `web_config::fetch_backend`（ADR-215） |
 | web output store | 两个联网工具共享的结果预算与落盘：超过 `max_input_tokens`（缺省 25k）或字节边界时写入临时 scratch 目录并返回预览、`persisted_path`、`original_tokens`，runner 把目录登记为只读根 | `agent_rs::output_store` + `token_budget` + `ToolEnv::{max_tokens, scratch_dir}`（ADR-215） |
 | editor default open mode | 编辑器按文件类别记住的默认读法：`UiPrefs.open_with` 存进 `ui.json` 的 `openWith`（键 `html` / `markdown` / `svg`，缺省文本编辑器），在面包屑「打开方式」菜单底部的子菜单修改；新建文本页签按它选初始 `CodeTab.open_mode`，已打开页签保持各自读法 | `CodeOpenFamily` + `code_default_open_mode_for` + `UiPrefs.open_with` + `Shell::set_code_default_open_mode`（ADR-218） |
+| live preview | 资源管理器「⋯」菜单 / 打开方式里的实时预览：WebView2 通过 `ngylive` 自定义协议加载工作区 HTML 及其相对资源，`notify` 监视工作区变化后每 400ms 轮询 `revision` 并用带 `live=<rev>` 的 URL 重载（保留子页面）；不监听端口 | `crates/code-rs/src/live_preview.rs` + `pages/code/live_preview.rs` + `CodeOpenMode::LivePreview`（ADR-219） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

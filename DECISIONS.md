@@ -7967,3 +7967,29 @@ Consequences:
 - 三类文件可分别记住默认编辑器（HTML：文本 / HTML 预览，Markdown：文本 / MD 预览 / MD 混合，SVG：文本 / 图片查看器）；之后从资源管理器、搜索、拖拽、聊天 chip 等任意入口打开该类文件都会直接采用默认读法。
 - 同一类别的后缀一起设置（`html` / `htm`、`md` / `markdown` 共享），与 VS Code 的分组一致；只有一种读法的普通源码文件不出现打开方式下拉，也不会出现无意义的默认设置项。
 - 验证：`cargo test --bin ngy-rust-agent --offline code_open_with` 8 项通过、`tests::shell::ui_state` 7 项通过；`cargo build --offline` 通过；根包 `cargo test --bin ngy-rust-agent --offline` 244 通过 / 1 失败（唯一失败为既有 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`，与本条无关）。临时副本库（`NGY_DB` / `NGY_UI` 隔离、`NGY_LANG=zh-CN`、125% DPI）实拍 `ngy-lab-python/test.svg`：打开方式菜单出现「为「*.svg」设置默认编辑器」子菜单，初始勾选文本编辑器；选图片查看器后当前页签立即切到图片查看器且 `ui.json` 写入 `"openWith":{"svg":"image-viewer"}`；重开菜单顶层与子菜单均勾图片查看器；临时切回文本编辑器后顶层勾文本编辑器而子菜单仍勾图片查看器；关闭页签再开 `test.svg` 直接以图片查看器打开。真实库未被写入，临时库与截图已删。
+
+## ADR-219 — 资源管理器页头改「⋯」菜单并补 Live Preview
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户截图圈出资源管理器页头右上角的刷新按钮，要求改成三点（⋯）图标按钮并弹出下拉菜单：第一项「刷新」（原来的刷新动作），第二项「Live Preview」（类似 VS Code 的 Live Preview 插件）。
+- 桌面端已有 HTML 预览（WebView2 子窗口 + `ngypreview` 自定义协议，ADR-147 / ADR-198），但预览的是编辑器缓冲区里的一份静态 HTML，不加载相对资源、也不随磁盘文件变化自动刷新；实时预览需要按工作区路径提供文件（HTML / CSS / JS / 图片），并在文件变化时重载。
+- ADR-001 规定产品是纯 GUI 二进制、不监听端口，因此实时预览不能起本地 HTTP 服务器。
+
+Decision:
+
+1. 资源管理器页头把原来的 `RefreshCw` 图标按钮换成 `Button::new("code-explorer-more")` + `IconName::Ellipsis`，挂 `dropdown_menu_with_anchor(Anchor::TopRight, ...)`：第一项「刷新」（`codeRefresh` + `IconName::RefreshCw`，调用原来的 `refresh_code_tree`），第二项「实时预览」（`codeLivePreview` + `IconName::Globe`，调用 `start_code_live_preview`）。
+2. `crates/code-rs/src/live_preview.rs`：工作区根目录内的文件映射为 `http://ngylive.localhost/<相对路径>`（自定义协议 `ngylive`），路径经 `resolve_in_workspace` 越界检查；目录请求 302 到带 `/` 的地址并返回 index.html 或目录列表；文件按扩展名给 MIME、`Cache-Control: no-store`；`LivePreviewWatch` 用 `notify` 递归监视工作区（忽略 `target` / `node_modules` / `.git` 等目录），变化时递增 `LivePreviewState::revision`。
+3. 编辑器 `CodeOpenMode` 新增 `LivePreview`（落盘词 `live-preview`），HTML 的打开方式列表变成 文本编辑器 / HTML 预览 / 实时预览；`CodeTab.open_mode == LivePreview` 时编辑区正文走 `code_live_preview_body`（WebView2 加载 `ngylive` 地址）。
+4. WebView2 的 `ngylive` 协议处理器复用 `CodeHtmlPreview` 子窗口；实时预览会话由 `CodeMode.live_preview`（根目录 + 监视器）与 `live_preview_shared: Arc<LivePreviewState>` 持有，窗口每 400ms 查一次 revision，活动页签是实时预览且有变化就重载（保留用户已经点到的子页面）。首次加载和重载都给 URL 加 `live=<rev>` 查询参数（同 `preview_document_url` 的 `rev=`），绕过 WebView2 对自定义协议的缓存；实测 `webview.reload()` 会复用旧导航结果，不能用。
+5. 关闭最后一个实时预览页签 / 切换工作区时停掉监视器（`stop_code_live_preview_if_unused` / `retarget` 清理）；资源管理器菜单的 Live Preview 优先用当前活动的 HTML 页签，否则选工作区根的 `index.html` 或第一个 HTML 文件（`live_preview_entry`），没有 HTML 时在资源管理器面板报 `codeLivePreviewNoHtml`；工作区外的文件拒绝实时预览（`codeLivePreviewWorkspaceOnly`）。
+6. 六份语言包补 5 键（`codeExplorerMore` / `codeLivePreview` / `codeLivePreviewNoHtml` / `codeLivePreviewFailed` / `codeLivePreviewWorkspaceOnly`）；`crates/code-rs/tests/live_preview_test.rs` 覆盖路径映射、目录列表、越界拒绝、MIME 与监视器版本递增；`src/tests/code_live_preview.rs` 覆盖菜单接线、打开方式、协议响应、重载 URL 与六语键。
+
+Consequences:
+
+- 资源管理器页头只留一个「⋯」按钮，刷新和实时预览都收进下拉菜单；原来的刷新功能不变。
+- 实时预览直接服务工作区磁盘文件（相对 CSS / JS / 图片都能加载），文件保存后约 0.4–0.8 秒自动重载，并保留用户在预览里点到的子页面；不监听端口（ADR-001）。
+- 实时预览是 HTML 的第三种打开方式，可在面包屑「打开方式」菜单切换，也能按 ADR-218 设为 HTML 的默认编辑器（默认设为实时预览时打开 HTML 会启动监视器；工作区外文件退回文本）。
+- 验证：`cargo test -p code-rs --offline` 5 项通过；`cargo test --bin ngy-rust-agent --offline code_live_preview` 7 项通过；`cargo test --bin ngy-rust-agent --offline` 245 通过 / 1 失败（唯一失败为既有 `tab_weight_never_sits_on_the_context_menu_trigger`，与本条无关）；`cargo build --offline` 通过。临时副本库（`NGY_DB` / `NGY_UI` 隔离、`NGY_LANG=zh-CN`）实拍：资源管理器页头为「⋯」，下拉显示「刷新」「实时预览」；点「实时预览」打开 `index.html` 并渲染 CSS / JS，改 `index.html` 标题 v4→v5 自动刷新，点链接到 `second.html` 后改该文件仍在 `second.html` 重载；点「刷新」后新建的 `extra.html` 出现在树里；「打开方式」菜单显示「实时预览」并带勾选（菜单展开时 WebView2 按 ADR-156 让位隐藏）。真实库未被写入，临时库与截图已删。

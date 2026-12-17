@@ -8,6 +8,7 @@ use crate::pages::code::doc_preview::{
     preview_document_url, preview_navigate_href, preview_navigation_allowed,
     preview_protocol_response,
 };
+use crate::pages::code::live_preview::is_live_preview_url;
 use crate::pages::code::archive::{clamp_code_archive_preview_height, code_archive_hex_dump};
 use crate::pages::code::model::{
     CodeMediaKind, CodeOpenWith, CodePreviewKind, CodeTabCloseScope, GitChangeTone, GitTreeRow,
@@ -722,6 +723,15 @@ fn preview_uses_custom_protocol_instead_of_navigate_to_string() {
     assert_ne!(preview_document_url(1), preview_document_url(2));
     assert!(preview_navigation_allowed(&preview_document_url(0)));
     assert!(preview_navigation_allowed("about:blank"));
+    assert!(preview_navigation_allowed(
+        "http://ngylive.localhost/index.html"
+    ));
+    assert!(is_live_preview_url(
+        "http://ngylive.localhost/docs/index.html"
+    ));
+    assert!(!is_live_preview_url(
+        "http://ngylive.localhost.evil/index.html"
+    ));
 }
 
 #[test]

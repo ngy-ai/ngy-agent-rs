@@ -24,6 +24,7 @@ pub(crate) mod editor;
 pub(crate) mod doc_preview;
 pub(crate) mod explorer;
 pub(crate) mod file_kind;
+pub(crate) mod live_preview;
 pub(crate) mod media_control;
 pub(crate) mod media_player;
 pub(crate) mod modals;
@@ -31,6 +32,7 @@ pub(crate) mod model;
 pub(crate) mod open_with;
 pub(crate) mod outside;
 pub(crate) mod preview;
+pub(crate) mod preview_protocol;
 pub(crate) mod retarget;
 pub(crate) mod search;
 pub(crate) mod source;
@@ -265,6 +267,13 @@ pub(crate) struct CodeMode {
     /// 面包屑右端「打开方式」菜单是否展开。HTML 预览是原生 WebView2 子窗口，
     /// 会盖住 GPUI 弹层，所以菜单开着时先让位（同 ADR-156）。
     pub(crate) open_with_menu_open: bool,
+    /// 实时预览的文件监视器（ADR-219）：当前工作区根目录与 `notify` 句柄；
+    /// 最后一个实时预览页签关闭 / 切回其它方式时停止。
+    pub(crate) live_preview: Option<live_preview::CodeLivePreview>,
+    /// `ngylive` 协议处理器与窗口重载循环共享的状态：根目录 + 文件变化版本号。
+    pub(crate) live_preview_shared: Arc<code_rs::LivePreviewState>,
+    /// 每次启动监视器递增；旧的 400ms 重载循环看到代号变了就退出。
+    pub(crate) live_preview_reload_gen: u64,
     /// 当前媒体页签的原生播放会话（ADR-184）。
     pub(crate) media: Option<CodeMediaSession>,
     /// 迟到回调的代号：切工作区 / 换文件时丢弃旧一轮的探测与转码结果。

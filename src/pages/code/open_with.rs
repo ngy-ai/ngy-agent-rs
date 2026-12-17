@@ -1,7 +1,7 @@
 //! 编辑区面包屑右端的「打开方式」：每个文本页签记住自己当前的读法，并按文件
 //! 类型列出真实可用的方式（ADR-199）。
 //!
-//! - HTML：文本编辑器、HTML 预览；
+//! - HTML：文本编辑器、HTML 预览、实时预览；
 //! - Markdown：文本编辑器、MD 预览、MD 混合（左侧编辑器、右侧预览）；
 //! - SVG：文本编辑器、图片查看器。
 //!
@@ -23,6 +23,7 @@ pub(crate) enum CodeOpenMode {
     #[default]
     Text,
     HtmlPreview,
+    LivePreview,
     MarkdownPreview,
     MarkdownSplit,
     ImageViewer,
@@ -33,6 +34,7 @@ impl CodeOpenMode {
         match self {
             CodeOpenMode::Text => "codeTabOpenWithText",
             CodeOpenMode::HtmlPreview => "codeOpenWithHtmlPreview",
+            CodeOpenMode::LivePreview => "codeLivePreview",
             CodeOpenMode::MarkdownPreview => "codeOpenWithMarkdownPreview",
             CodeOpenMode::MarkdownSplit => "codeOpenWithMarkdownSplit",
             CodeOpenMode::ImageViewer => "codeTabOpenWithImage",
@@ -42,7 +44,7 @@ impl CodeOpenMode {
     /// 整块预览的文档种类；MD 混合与图片查看器不算整块文档预览。
     pub(crate) fn preview_kind(self) -> Option<CodePreviewKind> {
         match self {
-            CodeOpenMode::HtmlPreview => Some(CodePreviewKind::Html),
+            CodeOpenMode::HtmlPreview | CodeOpenMode::LivePreview => Some(CodePreviewKind::Html),
             CodeOpenMode::MarkdownPreview => Some(CodePreviewKind::Markdown),
             _ => None,
         }
@@ -53,6 +55,7 @@ impl CodeOpenMode {
         match self {
             CodeOpenMode::Text => "text",
             CodeOpenMode::HtmlPreview => "html-preview",
+            CodeOpenMode::LivePreview => "live-preview",
             CodeOpenMode::MarkdownPreview => "markdown-preview",
             CodeOpenMode::MarkdownSplit => "markdown-split",
             CodeOpenMode::ImageViewer => "image-viewer",
@@ -63,6 +66,7 @@ impl CodeOpenMode {
         match text {
             "text" => Some(CodeOpenMode::Text),
             "html-preview" => Some(CodeOpenMode::HtmlPreview),
+            "live-preview" => Some(CodeOpenMode::LivePreview),
             "markdown-preview" => Some(CodeOpenMode::MarkdownPreview),
             "markdown-split" => Some(CodeOpenMode::MarkdownSplit),
             "image-viewer" => Some(CodeOpenMode::ImageViewer),
@@ -126,7 +130,11 @@ impl CodeOpenFamily {
 }
 
 const TEXT_ONLY: [CodeOpenMode; 1] = [CodeOpenMode::Text];
-const HTML_MODES: [CodeOpenMode; 2] = [CodeOpenMode::Text, CodeOpenMode::HtmlPreview];
+const HTML_MODES: [CodeOpenMode; 3] = [
+    CodeOpenMode::Text,
+    CodeOpenMode::HtmlPreview,
+    CodeOpenMode::LivePreview,
+];
 const MARKDOWN_MODES: [CodeOpenMode; 3] = [
     CodeOpenMode::Text,
     CodeOpenMode::MarkdownPreview,
@@ -263,7 +271,7 @@ impl Shell {
                                     let _ = target.update(cx, |this, cx| {
                                         this.open_code_html_preview_tab(&item_path, cx);
                                     });
-                                }),
+                            }),
                         );
                     }
                     let submenu_target = set_default_target.clone();
@@ -321,17 +329,44 @@ impl Shell {
         if !code_open_mode_available(path, mode) {
             return;
         }
-        let Some(tab) = self.code.tabs.iter_mut().find(|tab| tab.path == path) else {
+        let Some(tab) = self.code.tabs.iter().find(|tab| tab.path == path) else {
             return;
         };
         if !matches!(tab.content, CodeTabContent::Text { .. }) {
             return;
         }
+        if mode == CodeOpenMode::LivePreview {
+            if code_path_is_outside(path) {
+                self.code.file_error =
+                    Some(tr(self.lang, "codeLivePreviewWorkspaceOnly").to_string());
+                cx.notify();
+                return;
+            }
+            let Some(root) = self.code.root.clone() else {
+                return;
+            };
+            if let Err(error) = self.ensure_code_live_preview_watch(&root, cx) {
+                self.code.file_error =
+                    Some(trf(self.lang, "codeLivePreviewFailed", &[&error]));
+                cx.notify();
+                return;
+            }
+        }
+        let Some(tab) = self.code.tabs.iter_mut().find(|tab| tab.path == path) else {
+            return;
+        };
         tab.open_mode = mode;
         self.code.active_tab = Some(path.to_string());
-        if mode == CodeOpenMode::HtmlPreview {
+        self.code.file_error = None;
+        if mode == CodeOpenMode::HtmlPreview || mode == CodeOpenMode::LivePreview {
             self.ensure_code_html_preview(window, cx);
         }
+        if mode == CodeOpenMode::LivePreview
+            && let Some(preview) = &self.code.html_preview
+        {
+            preview.clear_loaded_url();
+        }
+        self.stop_code_live_preview_if_unused();
         cx.notify();
     }
 
@@ -361,7 +396,9 @@ impl Shell {
     ) -> AnyElement {
         match tab.open_mode {
             CodeOpenMode::Text => code_editor_widget(editor),
-            CodeOpenMode::HtmlPreview | CodeOpenMode::MarkdownPreview => self
+            CodeOpenMode::HtmlPreview
+            | CodeOpenMode::LivePreview
+            | CodeOpenMode::MarkdownPreview => self
                 .code_doc_preview_body(cx, theme, tab)
                 .unwrap_or_else(|| code_editor_widget(editor)),
             CodeOpenMode::MarkdownSplit => self.code_markdown_split_body(cx, theme, editor),

@@ -143,7 +143,18 @@ impl Shell {
                                 cx.notify();
                             }
                         });
-                    let open_mode = self.default_code_open_mode(path);
+                    let mut open_mode = self.default_code_open_mode(path);
+                    if open_mode == CodeOpenMode::LivePreview {
+                        if code_path_is_outside(path) {
+                            open_mode = CodeOpenMode::Text;
+                        } else if let Some(root) = self.code.root.clone() {
+                            if self.ensure_code_live_preview_watch(&root, cx).is_err() {
+                                open_mode = CodeOpenMode::HtmlPreview;
+                            }
+                        } else {
+                            open_mode = CodeOpenMode::Text;
+                        }
+                    }
                     self.code.tabs.push(CodeTab {
                         path: path.to_string(),
                         saved: file.content,
@@ -157,11 +168,17 @@ impl Shell {
                 self.code.active_tab = Some(path.to_string());
                 self.code.file_error = None;
                 self.code.notice = None;
-                if self
-                    .active_tab_ref()
-                    .is_some_and(|tab| tab.open_mode == CodeOpenMode::HtmlPreview)
-                {
+                let active_mode = self.active_tab_ref().map(|tab| tab.open_mode);
+                if matches!(
+                    active_mode,
+                    Some(CodeOpenMode::HtmlPreview | CodeOpenMode::LivePreview)
+                ) {
                     self.ensure_code_html_preview(window, cx);
+                }
+                if active_mode == Some(CodeOpenMode::LivePreview)
+                    && let Some(preview) = &self.code.html_preview
+                {
+                    preview.clear_loaded_url();
                 }
                 self.reveal_active_code_tab();
                 self.sync_code_media_for_active_tab(cx);
@@ -225,6 +242,7 @@ impl Shell {
         self.code.file_error = None;
         self.reveal_active_code_tab();
         self.sync_code_media_for_active_tab(cx);
+        self.stop_code_live_preview_if_unused();
         eprintln!("[code] close tab {path}");
     }
 
@@ -286,6 +304,7 @@ impl Shell {
         }
         self.reveal_active_code_tab();
         self.sync_code_media_for_active_tab(cx);
+        self.stop_code_live_preview_if_unused();
         eprintln!(
             "[code] close tabs scope={scope:?} by={path} remaining={}",
             self.code.tabs.len()
@@ -305,6 +324,7 @@ impl Shell {
         if self.code.active_tab.as_deref() == Some(old) {
             self.code.active_tab = Some(new.to_string());
         }
+        self.stop_code_live_preview_if_unused();
         let new_abs = self.code_media_abs_path(new);
         if let Some(session) = self.code.media.as_mut()
             && session.path == old
