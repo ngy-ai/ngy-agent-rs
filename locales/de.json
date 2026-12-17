@@ -1305,5 +1305,6 @@
   "codeMediaInfoAttachment": "Anhang",
   "codeMediaInfoDataStream": "Datenstream",
   "codeAudioDetailsTitle": "Audiodetails",
-  "codeEditorPlainText": "Nur Text"
+  "codeEditorPlainText": "Nur Text",
+  "codeFileArchive": "Archiv"
 }

@@ -1305,5 +1305,6 @@
   "codeMediaInfoAttachment": "附件",
   "codeMediaInfoDataStream": "資料流",
   "codeAudioDetailsTitle": "音訊詳細資訊",
-  "codeEditorPlainText": "純文字"
+  "codeEditorPlainText": "純文字",
+  "codeFileArchive": "封存檔"
 }

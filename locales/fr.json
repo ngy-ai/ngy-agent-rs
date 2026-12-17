@@ -1305,5 +1305,6 @@
   "codeMediaInfoAttachment": "Pièce jointe",
   "codeMediaInfoDataStream": "Flux de données",
   "codeAudioDetailsTitle": "Détails de l'audio",
-  "codeEditorPlainText": "Texte brut"
+  "codeEditorPlainText": "Texte brut",
+  "codeFileArchive": "Archive"
 }

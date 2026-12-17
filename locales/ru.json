@@ -1305,5 +1305,6 @@
   "codeMediaInfoAttachment": "Вложение",
   "codeMediaInfoDataStream": "Поток данных",
   "codeAudioDetailsTitle": "Подробные сведения об аудио",
-  "codeEditorPlainText": "Обычный текст"
+  "codeEditorPlainText": "Обычный текст",
+  "codeFileArchive": "Архив"
 }
