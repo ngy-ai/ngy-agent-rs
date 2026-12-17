@@ -6,23 +6,40 @@
 //! `modals`，纯逻辑在 `model.rs` 里便于测试。
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 use gpui_kit::FocusHandle;
 use gpui_kit::assets::IconName;
 
 use crate::*;
 
+pub(crate) mod agent_pane;
 pub(crate) mod editor;
+pub(crate) mod doc_preview;
 pub(crate) mod explorer;
 pub(crate) mod modals;
 pub(crate) mod model;
+pub(crate) mod preview;
 pub(crate) mod search;
 pub(crate) mod source;
+pub(crate) mod tab_menu;
 pub(crate) mod terminal;
+
+use agent_pane::{CodeAiDrag, clamp_code_ai_width};
 
 pub(crate) use model::*;
 
 pub(crate) const CODE_SIDE_WIDTH: f32 = 280.;
+/// 编程模式活动栏宽度（源 `CodeModePage.jsx` 的 `RAIL_WIDTH` 42，桌面沿用 44）。
+pub(crate) const CODE_ACTIVITY_WIDTH: f32 = 44.;
+/// 最右侧智能体列（源 `AI_COLUMN_DEFAULT_WIDTH`）。
+pub(crate) const CODE_AI_WIDTH: f32 = 340.;
+/// 智能体列最窄（源 `AI_COLUMN_MIN_WIDTH`）。
+pub(crate) const CODE_AI_MIN_WIDTH: f32 = 280.;
+/// 智能体列最宽（源 `AI_COLUMN_MAX_WIDTH`）。
+pub(crate) const CODE_AI_MAX_WIDTH: f32 = 640.;
+/// 编辑器保底宽度（源 `MIN_EDITOR_WIDTH`）：拉宽智能体列不压到它下面。
+pub(crate) const CODE_EDITOR_MIN_WIDTH: f32 = 320.;
 pub(crate) const CODE_TERMINAL_HEIGHT: f32 = 200.;
 pub(crate) const CODE_TERMINAL_ROWS: usize = 20;
 pub(crate) const CODE_TERMINAL_COLS: usize = 96;
@@ -79,12 +96,33 @@ pub(crate) struct CodeExplorer {
     pub(crate) error: Option<String>,
 }
 
+/// 打开文件被拒绝的两种原因（源 `useCodeFiles` 的 `413` / `415`）：二进制不能
+/// 当文本编辑，过大的文件读不完整；两者都仍然留下一个显示文件信息的页签。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CodeBlockedReason {
+    Binary,
+    TooLarge,
+}
+
+/// 一个页签的内容：文本可编辑，图片/音视频是媒体预览，被拒绝的文件是文件信息卡。
+pub(crate) enum CodeTabContent {
+    Text { editor: Entity<EditorState> },
+    Media(CodeMediaKind),
+    Blocked(CodeBlockedReason),
+}
+
 /// 编辑器里的一个文件页签。
 pub(crate) struct CodeTab {
     pub(crate) path: String,
-    /// 最近一次从磁盘读到 / 写回磁盘的内容，用来判断「未保存」。
+    /// 最近一次从磁盘读到 / 写回磁盘的内容，用来判断「未保存」；媒体与
+    /// 被拒绝的页签没有文本，记空串。
     pub(crate) saved: String,
-    pub(crate) editor: Entity<EditorState>,
+    pub(crate) content: CodeTabContent,
+    /// 打开时记下的文件字节数，供媒体 / 阻断卡片显示（`stat_file` 失败记 0）。
+    pub(crate) size: u64,
+    /// 右键菜单「固定」后为真（ADR-136）：页签显示图钉、稳定排到页签条左侧，
+    /// 并且不被「关闭其他 / 左侧 / 右侧 / 全部」批量关掉。
+    pub(crate) pinned: bool,
 }
 
 /// 终端面板的会话：子进程、VT 屏幕、解码器与自动滚动句柄。
@@ -109,6 +147,10 @@ pub(crate) struct CodeMode {
     pub(crate) root: Option<PathBuf>,
     pub(crate) view: CodeView,
     pub(crate) side_open: bool,
+    /// 最右侧「智能体」列是否展开（源 `aiOpen`，默认展开）。
+    pub(crate) ai_open: bool,
+    /// 智能体列宽度（源 `aiWidth`，默认 340，不写盘）。
+    pub(crate) ai_width: f32,
     pub(crate) terminal_open: bool,
     pub(crate) notice: Option<String>,
     pub(crate) confirm_leave: bool,
@@ -126,7 +168,21 @@ pub(crate) struct CodeMode {
     pub(crate) git_tree_view: bool,
     pub(crate) git_collapsed: BTreeSet<String>,
     pub(crate) tabs: Vec<CodeTab>,
+    /// 当前按「预览」读的页签路径（源 `CodeEditorPane.jsx` 的 `previewPath`）：
+    /// 预览是某一份文件的一种读法，不是全局开关——切到别的页签显示源码，切
+    /// 回来仍显示预览（ADR-147）。
+    pub(crate) preview_path: Option<String>,
+    /// HTML 预览的 WebView2 子窗口：第一次把 HTML 页签切到预览时异步创建，
+    /// 之后在这个代码上下文里复用；切走只隐藏（ADR-147）。
+    pub(crate) html_preview: Option<Rc<doc_preview::CodeHtmlPreview>>,
+    pub(crate) html_preview_loading: bool,
+    pub(crate) html_preview_error: Option<String>,
+    /// 创建 / 释放代号：释放代码上下文后迟到的创建回调按代号丢弃。
+    pub(crate) html_preview_generation: u64,
     pub(crate) active_tab: Option<String>,
+    /// 编辑器页签条的横向滚动位置；切到视口外的页签时由
+    /// `reveal_active_code_tab` 把当前页签滚进可见区域。
+    pub(crate) tabs_scroll: ScrollHandle,
     pub(crate) file_error: Option<String>,
     pub(crate) prompt: Option<CodePrompt>,
     pub(crate) prompt_input: Option<Entity<InputState>>,
@@ -156,6 +212,9 @@ impl Shell {
             cx.notify();
             return;
         }
+        // 源 `bindCodeWorkspace`：进入编程模式时把智能体列绑到该工作区的最新会话
+        // （没有就建一个），清空任务搜索、回任务详情页签，任务列表才显示当前工作区。
+        self.bind_code_workspace_session(workspace_id, window, cx);
         cx.notify();
     }
 
@@ -197,7 +256,12 @@ impl Shell {
             root: Some(root.clone()),
             view: CodeView::Explorer,
             side_open: open,
+            ai_open: open,
+            ai_width: CODE_AI_WIDTH,
             terminal_open: with_terminal,
+            // 新建代码上下文时取窗口偏好里的默认视图（ADR-139）；面板菜单里的
+            // 切换只改本次的 `git_tree_view`，不回写 `ui.json`。
+            git_tree_view: self.git_view_default.tree(),
             ..CodeMode::default()
         };
         match code_rs::read_tree(&root, "") {
@@ -236,8 +300,12 @@ impl Shell {
         self.code.terminal_generation += 1;
         self.code.search_gen += 1;
         self.code.git_generation += 1;
+        self.code.html_preview_generation += 1;
         if let Some(session) = self.code.terminal.as_mut() {
             session.terminal.close();
+        }
+        if let Some(preview) = &self.code.html_preview {
+            preview.hide();
         }
         self.code = CodeMode::default();
     }
@@ -258,10 +326,12 @@ impl Shell {
     }
 
     pub(crate) fn code_has_dirty_tabs(&self, cx: &Context<Self>) -> bool {
-        self.code
-            .tabs
-            .iter()
-            .any(|tab| code_tab_dirty(tab.editor.read(cx).value().as_ref(), &tab.saved))
+        self.code.tabs.iter().any(|tab| match &tab.content {
+            CodeTabContent::Text { editor } => {
+                code_tab_dirty(editor.read(cx).value().as_ref(), &tab.saved)
+            }
+            CodeTabContent::Media(_) | CodeTabContent::Blocked(_) => false,
+        })
     }
 
     pub(crate) fn select_code_view(&mut self, view: CodeView, cx: &mut Context<Self>) {
@@ -273,10 +343,16 @@ impl Shell {
         cx.notify();
     }
 
-    /// 编程模式的整页：顶栏、活动栏 / 侧栏 / 编辑区（含终端）、状态栏与模态层。
-    pub(crate) fn code_page(&self, cx: &mut Context<Self>) -> AnyElement {
+    /// 编程模式的整页：顶栏、活动栏 / 侧栏 / 编辑区（含终端）/ 智能体列、状态栏与模态层。
+    pub(crate) fn code_page(&self, viewport_width: f32, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
         let key_target = cx.weak_entity();
+        let ai_side_width = if self.code.side_open {
+            CODE_SIDE_WIDTH
+        } else {
+            0.
+        };
+        let ai_drag_target: WeakEntity<Self> = cx.weak_entity();
         let mut root = v_flex()
             .id("code-mode-root")
             .relative()
@@ -307,6 +383,23 @@ impl Shell {
                     .min_h(px(0.))
                     .w_full()
                     .items_stretch()
+                    .on_drag_move::<CodeAiDrag>(move |event, window, cx| {
+                        // 智能体列在最右：行容器右边缘减指针就是新宽度；编辑器由
+                        // 同一行的弹性列吸收变化（与工作台停靠面板同形）。
+                        let width = clamp_code_ai_width(
+                            (event.bounds.right() - event.event.position.x).as_f32(),
+                            viewport_width,
+                            ai_side_width,
+                        );
+                        let target = ai_drag_target.clone();
+                        let _ = target.update(cx, |this, cx| {
+                            if this.code.ai_width != width {
+                                this.code.ai_width = width;
+                                cx.notify();
+                            }
+                        });
+                        window.refresh();
+                    })
                     .child(self.code_activity_bar(cx, &theme))
                     .when(self.code.side_open, |el| {
                         el.child(
@@ -319,7 +412,10 @@ impl Shell {
                                 .child(self.code_side_panel(cx, &theme)),
                         )
                     })
-                    .child(self.code_work_area(cx, &theme)),
+                    .child(self.code_work_area(cx, &theme))
+                    .when(self.code.ai_open, |el| {
+                        el.child(self.code_agent_pane(cx, &theme, viewport_width))
+                    }),
             )
             .child(self.code_status_bar(cx, &theme));
         if self.code.prompt.is_some() {
@@ -330,6 +426,24 @@ impl Shell {
         }
         if self.code.confirm_leave {
             root = root.child(self.code_leave_modal(cx));
+        }
+        // 智能体列里的任务列表 / 详情 / 日志复用任务台的面板，它们打开的模态层
+        // （删除确认、批量删除、全屏日志 / 结果）同样挂在编程模式根上：整页模式
+        // 不再经过 `render.rs` 的窗口级模态层。
+        if self.task_delete_pending.is_some() {
+            root = root.child(self.task_delete_modal(cx));
+        }
+        if self.event_fullscreen {
+            root = root.child(self.event_fullscreen_modal(cx));
+        }
+        if self.task_pane.result_fullscreen {
+            root = root.child(self.task_result_fullscreen_modal(cx));
+        }
+        if self.task_pane.panel_fullscreen {
+            root = root.child(self.task_panel_fullscreen_modal(cx));
+        }
+        if self.task_batch_delete_pending {
+            root = root.child(self.task_batch_delete_modal(cx));
         }
         root.into_any_element()
     }
@@ -350,6 +464,7 @@ impl Shell {
     fn code_top_bar(&self, cx: &mut Context<Self>, theme: &Theme) -> AnyElement {
         let lang = self.lang;
         let weak = cx.weak_entity();
+        let ai_target = weak.clone();
         let back_target = weak.clone();
         let terminal_target = weak;
         h_flex()
@@ -398,6 +513,35 @@ impl Shell {
                             .child(self.code.root_path.clone()),
                     ),
             )
+            // 顶栏右端按源 `CodeModePage.jsx`：「AI 面板」标签 + 关闭 / 展开开关，
+            // 分隔线之后是终端开关。
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(tr(lang, "codeAiPanelLabel")),
+            )
+            .child(
+                Button::new("code-ai-toggle")
+                    .ghost()
+                    .compact()
+                    .label(tr(
+                        lang,
+                        if self.code.ai_open {
+                            "codeAiPanelClose"
+                        } else {
+                            "codeAiPanelExpand"
+                        },
+                    ))
+                    .on_click(move |_, _, cx| {
+                        let target = ai_target.clone();
+                        let _ = target.update(cx, |this, cx| {
+                            this.code.ai_open = !this.code.ai_open;
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(div().w(px(1.)).h(px(16.)).bg(theme.border))
             .child(
                 Button::new("code-terminal-toggle")
                     .ghost()
@@ -445,7 +589,7 @@ impl Shell {
         let terminal_target = weak;
         let terminal_active = self.code.terminal_open;
         let mut rail = v_flex()
-            .w(px(44.))
+            .w(px(CODE_ACTIVITY_WIDTH))
             .h_full()
             .flex_shrink_0()
             .items_center()
@@ -520,23 +664,25 @@ impl Shell {
                     .child(self.code.workspace_name.clone()),
             );
         if let Some(tab) = self.active_tab_ref() {
-            let dirty = code_tab_dirty(tab.editor.read(cx).value().as_ref(), &tab.saved);
-            let state = if dirty {
-                tr(lang, "codeFileUnsaved")
-            } else {
-                tr(lang, "codeFileSaved")
+            let detail = match &tab.content {
+                CodeTabContent::Text { editor } => {
+                    let dirty = code_tab_dirty(editor.read(cx).value().as_ref(), &tab.saved);
+                    let state = if dirty {
+                        tr(lang, "codeFileUnsaved")
+                    } else {
+                        tr(lang, "codeFileSaved")
+                    };
+                    format!("{} \u{00b7} {}", code_language_for_path(&tab.path), state)
+                }
+                CodeTabContent::Media(_) => tr(lang, "codeFileMedia").to_string(),
+                CodeTabContent::Blocked(_) => tr(lang, "codeFileBlocked").to_string(),
             };
             bar = bar.child(
                 div()
                     .min_w(px(0.))
                     .whitespace_nowrap()
                     .text_ellipsis()
-                    .child(format!(
-                        "{} \u{00b7} {} \u{00b7} {}",
-                        tab.path,
-                        code_language_for_path(&tab.path),
-                        state
-                    )),
+                    .child(format!("{} \u{00b7} {}", tab.path, detail)),
             );
         }
         if let Some(notice) = &self.code.notice {

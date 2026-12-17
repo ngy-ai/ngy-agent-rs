@@ -7,6 +7,8 @@ use crate::*;
 
 /// 每个选项面板的宽度：977 的内容宽里三枚一排（3×280 + 2×12 = 864）。
 pub(crate) const APPEARANCE_OPTION_WIDTH: f32 = 280.;
+/// 带说明文字的语言面板统一高度，避免说明折行数不同导致面板高矮不一。
+const APPEARANCE_OPTION_HEIGHT: f32 = 100.;
 
 impl Shell {
     pub(crate) fn appearance_page(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -28,10 +30,7 @@ impl Shell {
                     let _ = target.update(cx, |this, cx| {
                         this.theme_choice = option;
                         apply_appearance(option, window, cx);
-                        save_ui_prefs(UiPrefs {
-                            theme: this.theme_choice,
-                            lang: this.lang,
-                        });
+                        save_ui_prefs(&this.ui_prefs());
                         cx.notify();
                     });
                 },
@@ -53,10 +52,7 @@ impl Shell {
                             return;
                         }
                         this.lang = option;
-                        save_ui_prefs(UiPrefs {
-                            theme: this.theme_choice,
-                            lang: this.lang,
-                        });
+                        save_ui_prefs(&this.ui_prefs());
                         cx.notify();
                     });
                 },
@@ -93,13 +89,13 @@ fn option_panel(
     selected: bool,
     pick: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
+    let fixed_height = detail.is_some();
     let mut body = v_flex()
         .flex_1()
         .min_w(px(0.))
         .gap_1()
         .child(
             div()
-                .flex_1()
                 .min_w(px(0.))
                 .when(selected, |this| this.font_weight(FontWeight::SEMIBOLD))
                 .child(label),
@@ -115,6 +111,7 @@ fn option_panel(
     let mut panel = h_flex()
         .id(id)
         .w(px(APPEARANCE_OPTION_WIDTH))
+        .when(fixed_height, |this| this.h(px(APPEARANCE_OPTION_HEIGHT)))
         .items_center()
         .justify_between()
         .gap_2()

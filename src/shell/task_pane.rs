@@ -1,4 +1,4 @@
-//! 任务台窗口与右侧面板的状态类型（`TaskPaneState` 与它用的四个枚举）。
+//! 任务台合并面板的状态类型（`TaskPaneState`、它用的枚举，以及展开项 / 全屏层）。
 //!
 //! 从 `shell/mod.rs` 拆出（ADR-112）：状态类型与导航方法各自独占一块，
 //! `shell/mod.rs` 回到七百行以内。
@@ -23,7 +23,7 @@ pub(crate) enum EventTab {
     Raw,
 }
 
-/// 任务台右侧面板的两个页签（`TaskDetailPage`）：任务详情与任务日志。
+/// 任务面板的两个页签（展开在任务项下边，ADR-121）：任务详情与任务日志。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum TaskTab {
     #[default]
@@ -39,8 +39,8 @@ pub(crate) enum TaskResultView {
     Source,
 }
 
-/// 任务详情页签的全部状态（`TaskDetailPage` + `TaskDetail` +
-/// `TaskPromptPanel` + `TaskResultPanel` + 计划面板与任务板）。
+/// 任务面板的全部状态（`TaskDetailPage` + `TaskDetail` + `TaskPromptPanel` +
+/// `TaskResultPanel` + 计划面板与任务板，加上展开项与全屏层）。
 ///
 /// 与 `events` 同一条边界：选中任务时才读，切换任务或新任务送达时重置；
 /// 计划面板的折叠开关是窗口偏好，跨任务保留（源里存在 localStorage）。
@@ -57,6 +57,11 @@ pub(crate) struct TaskPaneState {
     pub(crate) result_fullscreen: bool,
     pub(crate) result_copied: bool,
     pub(crate) todo_panel_open: bool,
+    /// 合并任务台里当前展开的任务项（任务详情 / 任务日志直接挂在它下边）。只有一个
+    /// 槽位，所以展开一项天然会折叠其它所有项（用户要求 2026-12-16）。
+    pub(crate) expanded_task: Option<String>,
+    /// 任务详情 / 任务日志标题栏上「全屏」按钮打开的窗口根遮罩层。
+    pub(crate) panel_fullscreen: bool,
 }
 
 impl Default for TaskPaneState {
@@ -74,6 +79,8 @@ impl Default for TaskPaneState {
             result_fullscreen: false,
             result_copied: false,
             todo_panel_open: true,
+            expanded_task: None,
+            panel_fullscreen: false,
         }
     }
 }
@@ -93,11 +100,28 @@ impl TaskPaneState {
         self.usage_open = false;
         self.result_fullscreen = false;
         self.result_copied = false;
+        self.expanded_task = None;
+        self.panel_fullscreen = false;
     }
 
     pub(crate) fn clear(&mut self) {
         self.reset_for_task();
         self.todos.clear();
         self.board.clear();
+    }
+
+    /// 展开某一项任务（其它任务项随单槽位自动折叠）。
+    pub(crate) fn expand_task(&mut self, task_id: &str) {
+        self.expanded_task = Some(task_id.to_string());
+    }
+
+    pub(crate) fn is_task_expanded(&self, task_id: &str) -> bool {
+        self.expanded_task.as_deref() == Some(task_id)
+    }
+
+    /// 折叠当前展开的任务项；同时收起全屏层，免得留一个没有来源的遮罩。
+    pub(crate) fn collapse_detail(&mut self) {
+        self.expanded_task = None;
+        self.panel_fullscreen = false;
     }
 }

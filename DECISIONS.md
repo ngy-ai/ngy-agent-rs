@@ -6750,3 +6750,109 @@ Consequences:
 - 标题行只剩阅读方式切换与两个图标命令，用量与次级动作退到第二行；浅色与深色主题下发丝线、分段控件和阅读面都清晰。
 - 视图状态没变：折叠、复制、全屏、Token 明细、查看变更与源码切换照旧；分段控件现在可被键盘聚焦。
 - 验证：`cargo check` / `cargo build` 通过；`cargo test --bin ngy-rust-agent` 150 通过；临时副本库 + `NGY_TASK` 实拍确认三段渲染，点「源码」正文切为等宽文本且选中态生效，点 Tokens 三行明细浮层照常，深浅两套主题均正常。
+
+## ADR-166 — 工作空间标题行改为新建入口
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 用户截图反馈：任务台会话列列顶的「工作空间 4」标题是源 `session-group-head` 的可点标题，点它会跳到工作区管理页；数字也只是工作区总数，不是当前任务里要做的决定。用户要求：标题不链接、数量不显示、右侧要有新增工作空间图标按钮，点击打开新建工作空间模态。
+- 工作区页已有 `WorkspaceManager.jsx` 同形的新建表单（ADR-082），模态层挂在窗口根上（`shell/render.rs`），不依赖当前页；从会话列打开同一张表单不需要新状态。
+
+Decision:
+
+1. `pages/tasks/sessions.rs::session_workspaces_header` 去掉整行的 `.click(...)`（不再写 `page = Page::Workspaces`），`bare_row` 上补 `.cursor_default()` 收回手型，标题只作分组标签。
+2. 删掉标题行的 `count` 与右端数字；右端改成 `Button::new("session-workspace-add").ghost().compact().icon(IconName::Plus)`，tooltip 用 `workspaceFormCreate`，`on_click` 调 `open_workspace_create(window, cx)` 打开同一张新建表单。`IconName::Plus` 是 gpui-kit 默认图标（ADR-098），无需加进 `ExtraIcons`。
+
+Consequences:
+
+- 会话列不再提供「点标题去工作区页」这条跳转；要去工作区管理页仍可走配置入口与左侧导航。工作区总数从这一列消失，列表本身照旧全量列出。
+- 新增入口是标准 `Button`（ghost / compact），有 tooltip、悬停与按下态，键盘可聚焦；图标加载由 `tests::icons` 扫描钉住。写后 `reload_workspaces` 同步刷新会话列，新建的工作区立刻出现在列表里。
+- 验证：`cargo build` / `cargo test` 通过（150 passed，含图标与语言包键检查）；实拍确认标题不显示数字、右端 `+` 按钮点开「新建工作空间」模态，点标题文字停留任务台不跳转。
+
+## ADR-167 — 新建工作空间的根路径可点选文件夹
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 用户截图圈出「新建工作空间」表单的「空间根路径」输入框，要求在这里能选文件夹。桌面窗口没有浏览器的 `<input type="file" webkitdirectory>`，但 `dialogs.rs` 已有 Windows 原生 `IFileOpenDialog` 的 `pick_folder()`，技能安装页（ADR-105）已经在用；新建工作空间此前只能手打绝对路径。
+
+Decision:
+
+1. `forms/workspace.rs::workspace_form` 把根路径字段改成一行：可伸缩的单行输入框 + `action_button`（`ClickTo::click`，ADR-050）「选择文件夹」按钮。输入框保留，手贴路径与选完再改都不受影响。
+2. 按钮点击先在 `app.spawn` 的前台任务里调 `crate::dialogs::pick_folder()`（与技能安装页同一条原生路径，非 Windows 平台返回 `None`）；只在拿到路径时经 `window_handle.update` 写回 `workspace_root_input` 并清掉上一次的 `workspace_write_error`，取消对话框则表单原样不动，`cx.notify()` 照常发出。不能直接在 `on_click` 里开对话框：`IFileOpenDialog::Show` 自己泵 Windows 消息，侧栏秒级时钟（`chrome.rs::start_clock`）趁机 `shell.update`，撞上事件分发还在持有的 `App` 借用，进程直接 panic（`RefCell already borrowed`）；`window.defer` 也在同一借用周期内，同样会崩，只有前台 executor 的任务在借用还回去之后跑。
+3. 六份语言包各加一个 `workspaceFormPickRoot` 键（`Choose folder` / `选择文件夹` / …），不复用 `skillAddPickFolder`：两个入口将来的措辞可以各自调整，键集一致性由 `i18n::tests::every_bundle_carries_the_same_keys` 钉住。提交、编辑、取消的写库逻辑一行没动。
+
+Consequences:
+
+- 红框位置现在既能手输也能点选；选出来的是系统绝对路径，不再需要用户自己拼 `E:/projects/...`。原生对话框是模态的，点它期间窗口不响应。
+- 实拍踩到并修掉一个会让进程退出的问题：第一版在 `on_click` 里直接开原生对话框，点击后侧栏时钟的重入更新 panic；改成前台任务后可正常打开、取消、选中并回填。技能安装页的同类点击仍是直接调用，若之后实测触发同样的重入，需要照这一条改。
+- 验证：`cargo check --bin ngy-rust-agent` 通过；`cargo test --bin ngy-rust-agent` 152 通过（含六语言键集一致；期间仓库另有一路测试加入）；临时库 + `NGY_PAGE=workspaces` 实拍：按钮出现在「空间根路径」输入框右侧，点击弹出 Windows 选择文件夹对话框，选中 `E:\projects\ngy-py-agent` 后路径回填输入框（输入框的本机 `×` 清除按钮也随即出现），进程未退出。截图与临时库走完即删，不提交。
+
+## ADR-168 — 工作台新建工作空间后落一条空会话并切过去
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 用户截图圈出工作台会话列列顶的 `+`（ADR-166 新建入口）与「暂无会话」：填完新建表单保存后，新工作区下面没有会话，任务窗口没有可提问的会话。用户要求「新建工作空间后，要创建一个空会话，然后切换到这个会话」；随后又收窄范围——**只有工作台页面**新建时才这样，工作区管理页的同名表单保持原行为。
+- 源 `App.jsx::createWorkspaceHandler` 在工作区管理页只 `refreshWorkspaces`，注释写明 "the manager ignores it"；只有编程模式的 `+` 经 `onSwitchWorkspace` → `bindCodeWorkspace` → `ensureWorkspaceSession` 建会话并选中。桌面端工作台的 `+` 是 ADR-166 新增的入口，把源编程模式那一套绑定动作接到它上面，管理页仍对齐源。
+
+Decision:
+
+1. `Shell` 增 `workspace_create_binds_session` 标志：工作台会话列的 `+` 调新入口 `open_workspace_create_from_workbench`（先走 `open_workspace_create` 再置位），工作区管理页的「新建工作区」仍调 `open_workspace_create`（清位）；打开编辑表单、取消表单、保存完成都清位。`bind_session_after_workspace_create(editing, from_workbench)` 把「只有新建、且只有工作台」写成一条可测的纯规则。
+2. `submit_workspace` 把写路径的返回值从 `()` 改成工作区 id（编辑仍是原 id），写后照旧 `reload_workspaces`；仅当纯规则成立时调 `ensure_workspace_session(&id, window, cx)`：取该工作区 `updated_at` 最新的会话，一条都没有就用 `Store::create_session(None, Some(id))` 写一条空会话，`reload_console` 后用 `select_console_session` 选中，分组高亮与面板上下文跟着选中态走。失败只写 `task_notice`，不回滚已经写好的工作区。
+3. 不设 `workspace_scope`：用户要的是切到这条会话，不是把会话列缩到单个工作区；新会话在工作区分组里作为加粗的当前行出现，会话列仍列全部工作区。
+
+Consequences:
+
+- 工作台建完工作区即可在任务窗口提问；工作区管理页建工作区仍只刷新列表，不产生空会话、不改当前选中会话，与源的管理器一致。
+- `newest_workspace_session` 与 `bind_session_after_workspace_create` 两条纯规则各有单测：最新更新时间、无归属会话不串组、四种入口 / 编辑组合；`cargo build` 与 `cargo test --bin ngy-rust-agent` 通过（152 passed）。
+- 端到端实拍未完成：验收进程在点击入口前后异常退出（Application Error 1000），副本库上的点击路径尚未拍到；以上验证只到编译与单测。
+
+## ADR-169 — 根路径带出工作空间名称
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 用户截图圈出「新建工作空间」表单：在「空间根路径」里输入 / 选到 `E:\projects\just-study` 后，「名称」还空着，要求自动带出末段文件夹名 `just-study`。ADR-167 只把路径填进去了。
+- `InputState::set_value` 不发 `InputEvent::Change`，而打字会发；两条路径要显式汇到同一个方法，不能只靠订阅。
+
+Decision:
+
+1. `forms/workspace.rs` 加纯函数 `workspace_name_from_root`：两种斜杠都认，取最后一个非空段，盘符根（`E:\`）与空串没有名字；`workspace_auto_name(root, current, last_auto)` 只在名字为空或仍是上次自动填的值时才给新名字。
+2. `Shell` 增 `workspace_auto_name: Option<String>` 与根路径输入订阅（`window.subscribe`，两个构造器都挂上）。`InputEvent::Change` 调 `fill_workspace_name_from_root`；选文件夹那条路径在写回根路径后显式调同一个方法。编辑态、工作区管理页的编辑、取消、保存完成都清掉记录。
+3. 用户手写的名字不覆盖：一旦名字不等于上次自动填的值，后续路径再变也保留手写内容。不新增语言键，不碰提交 / 会话绑定逻辑。
+
+Consequences:
+
+- 打字时名称跟着最后一段走（`E:\a\b` → `b`），选文件夹同样带出目录名；想用自己的名字直接改「名称」即可，之后改路径不会被冲掉。
+- `tests/workspace_form.rs` 四个用例钉住路径解析与「不覆盖手写名」；`cargo check --bin ngy-rust-agent` 通过，`cargo test --bin ngy-rust-agent` 156 通过。
+- 实拍（副本库 + `NGY_PAGE=workspaces`）：输入 `E:\projects\just-study` 后名称显示 `just-study`；手改成 `custom name` 再把路径换成 `E:/projects/other`，名称保持 `custom name`；清空名称后点「选择文件夹」选 `E:\projects\ngy-rust-agent`，名称变成 `ngy-rust-agent`。截图与临时库已删。
+
+## ADR-170 — 关闭时记住任务台会话，启动时恢复并折叠其它工作区
+
+Status: Accepted (2026-12-16)
+
+Context:
+
+- 用户截图圈出侧栏的会话行与工作区组：关闭窗口时要记住任务台当前打开的会话，下次启动直接回到它，同时折叠其它工作区；若这条会话在「任务」组（无归属工作区），则折叠所有工作区。
+- ADR-092 明说折叠状态是组件记忆、存 Shell 不落库；现在要跨启动记住，得有个落点。ADR-054 的 `ui.json` 正是窗口自己的偏好文件，它对「上次停在那一页」早有预言。
+- gpui 的 `App::on_window_closed` 触发时窗口已不可访问（源码里的原话），读不到当时的 `selected_session`；走查截图还经常强杀进程，根本没有关闭事件可等。
+
+Decision:
+
+1. `UiPrefs` 增 `openSession`（会话 id，交给 `serde_json` 转义），`UiPrefs` 不再 `Copy`——字符串复制不了，写盘必须显式取当前值。缺键、空串、坏类型、整份坏 JSON 都落回「没记住」，启动仍取 `updated_at` 最新的一条，与旧版一致。旧文件不用迁移。
+2. 选中态一变就整份写盘（`Shell::remember_open_session`），不挂关闭事件。覆盖会话行 / 右键菜单 / 添加会话 / 删到最后一条 / 打开工作区 / 从任务打开 / 分支出新会话 / 编程模式智能体列；外观页与全局配置页原本就整份写，现在天然也带着会话。写失败静默，与 ADR-054 同规矩。
+3. 启动时 `restore_open_session` 用记住的 id 覆盖默认选择，再由纯函数 `folded_workspaces_for` 定折叠：会话属于工作区 W 就只展开 W、其余工作区折起；会话在「任务」组就把所有工作区折起。「任务」组自身不折，否则刚恢复的会话看不见。id 不在库里就什么都不改，保留默认选择。
+4. 不恢复 `workspace_scope`（那是双击组头才有的窄视图）；恢复的是「打开哪条会话 + 树里展开哪一组」，不把整个会话列缩成一个文件夹。
+
+Consequences:
+
+- 实拍（副本库 + `NGY_UI` 隔离，`theme/lang/gitView` 相同）：`openSession` 指向 `ngy-audio-player` 下的会话 → 只有该组展开并高亮，其余六个工作区折起；指向「任务」组的 `2026-12-14 21…` → 七个工作区全折起、任务组展开且任务列表显示它的两条任务。首幅截图因 PowerShell `Set-Content -Encoding UTF8` 写了 BOM，JSON 解析回退、恢复没生效；改用无 BOM 写入后正常——手工预置偏好不能带 BOM。
+- 点击路径未能实拍：`LockApp.exe` 占着前台，`shot.py` 拒绝把点击落给被截窗口（与既往锁屏走查一致）。写盘路径由 `ui_prefs_state` / `ui_prefs_from_state` 的单测与真磁盘往返覆盖。
+- `cargo check --workspace` 通过；`cargo test --bin ngy-rust-agent` 158 通过（原 156）。把 `folded_workspaces_for` 的过滤临时改成恒真后，新测试红一条，恢复后绿——新测试确实能红。
+

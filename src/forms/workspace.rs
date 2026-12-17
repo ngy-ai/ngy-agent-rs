@@ -8,10 +8,51 @@
 
 use crate::*;
 
+/// 保存工作区表单后是否要绑一条空会话：只有工作台会话列的「+」新建时成立。
+/// 工作区管理页的同名表单与任何编辑都不碰会话与选中态（ADR-168）。
+pub(crate) fn bind_session_after_workspace_create(
+    editing: Option<&str>,
+    from_workbench: bool,
+) -> bool {
+    editing.is_none() && from_workbench
+}
+
+/// 从根路径取末段目录名：`E:\a\b\` 与 `E:/a/b` 都得到 `b`，盘符根 / UNC 共享根
+/// 没有可当名字的末段。两种斜杠都收，首尾空白丢掉。
+pub(crate) fn workspace_name_from_root(root: &str) -> Option<String> {
+    let part = root
+        .trim()
+        .split(['\\', '/'])
+        .filter(|part| !part.trim().is_empty())
+        .next_back()?
+        .trim();
+    if part.is_empty() || part.ends_with(':') {
+        return None;
+    }
+    Some(part.to_string())
+}
+
+/// 路径变了要不要改名字：名字还是空的，或者仍是上一次从路径自动填出来的那个，
+/// 才跟着路径走；用户自己写过的名字不覆盖（ADR-169）。
+pub(crate) fn workspace_auto_name(
+    root: &str,
+    current_name: &str,
+    last_auto_name: Option<&str>,
+) -> Option<String> {
+    let folder = workspace_name_from_root(root)?;
+    let current = current_name.trim();
+    if current.is_empty() || last_auto_name == Some(current) {
+        Some(folder)
+    } else {
+        None
+    }
+}
+
 impl Shell {
     pub(crate) fn workspace_form(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
         let submit_target = weak.clone();
-        let cancel_target = weak;
+        let cancel_target = weak.clone();
+        let pick_target = weak;
         // 源的标题栏只有两个词，不带名字：这一张表很短，点错行的机会不大；编辑哪一行
         // 由字段里的值说清。
         let title = match &self.workspace_editing {
@@ -29,6 +70,34 @@ impl Shell {
                 .text_color(theme.muted_foreground)
                 .child(text)
         };
+        // 原生文件夹对话框与技能安装页共用同一个（ADR-105 / ADR-167）；取消时不动输入框，
+        // 选到路径才写回，并且顺手清掉上一次的「根路径必填」红字。
+        //
+        // 对话框要等这次点击的事件分发出去再开：`IFileOpenDialog::Show` 自己会泵
+        // Windows 消息，侧栏秒级时钟在泵里再次 `shell.update`，直接在 on_click（或
+        // 同一轮还在借用里的 `defer`）里阻塞会拿到 `RefCell already borrowed` 并让
+        // 整个进程 panic（ADR-167）。前台 executor 的任务在借用还回去后才跑。
+        let pick_root = action_button(theme, tr(self.lang, "workspaceFormPickRoot"), false)
+            .id("pick-workspace-root")
+            .click(theme, move |_, window, app| {
+                let target = pick_target.clone();
+                let handle = window.window_handle();
+                app.spawn(async move |cx| {
+                    let Some(root) = crate::dialogs::pick_folder() else {
+                        return;
+                    };
+                    let _ = handle.update(cx, |_, window, app| {
+                        let _ = target.update(app, |this, cx| {
+                            this.workspace_root_input
+                                .update(cx, |state, cx| state.set_value(root, window, cx));
+                            this.workspace_write_error = None;
+                            this.fill_workspace_name_from_root(window, cx);
+                            cx.notify();
+                        });
+                    });
+                })
+                .detach();
+            });
 
         let mut form = v_flex()
             .gap_3()
@@ -43,7 +112,18 @@ impl Shell {
                 v_flex()
                     .gap_1()
                     .child(caption(tr(self.lang, "workspaceFormRoot")))
-                    .child(Input::new(&self.workspace_root_input).cleanable(true)),
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .items_center()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w(px(0.))
+                                    .child(Input::new(&self.workspace_root_input).cleanable(true)),
+                            )
+                            .child(pick_root),
+                    ),
             );
         // 错误在两个字段之后、按钮之前：源表单里就是这一格，读的人先看到自己填的
         // 值，再看为什么没存下。
@@ -56,9 +136,9 @@ impl Shell {
                 .child(
                     action_button(theme, submit_label, false)
                         .id("submit-workspace")
-                        .click(theme, move |_, _, app| {
+                        .click(theme, move |_, window, app| {
                             let _ = submit_target.update(app, |this, cx| {
-                                this.submit_workspace(cx);
+                                this.submit_workspace(window, cx);
                                 cx.notify();
                             });
                         }),
@@ -77,15 +157,53 @@ impl Shell {
         .into_any_element()
     }
 
-    /// 打开空表单：两个字段清空，编辑态清掉，确认层一并收起。
+    /// 根路径变了：新建态下把末段目录名带进「名称」。手写的名字不覆盖；一路
+    /// 输入时持续跟着最后一段走，选文件夹走同一条。`set_value` 不发音事件，
+    /// 所以按钮那条路径也要显式调它。
+    pub(crate) fn fill_workspace_name_from_root(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.workspace_editing.is_some() {
+            return;
+        }
+        let root = self.workspace_root_input.read(cx).value().to_string();
+        let current = self.workspace_name_input.read(cx).value().to_string();
+        let Some(next) =
+            workspace_auto_name(&root, &current, self.workspace_auto_name.as_deref())
+        else {
+            return;
+        };
+        self.workspace_name_input
+            .update(cx, |state, cx| state.set_value(next.clone(), window, cx));
+        self.workspace_auto_name = Some(next);
+        cx.notify();
+    }
+
+    /// 打开空表单：两个字段清空，编辑态清掉，确认层一并收起。工作区管理页走这一条，
+    /// 保存后只刷新列表，不建会话、不改选中态。
     pub(crate) fn open_workspace_create(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.workspace_form_open = true;
         self.workspace_editing = None;
         self.workspace_write_error = None;
         self.workspace_delete_pending = None;
+        self.workspace_create_binds_session = false;
+        self.workspace_auto_name = None;
         for input in [&self.workspace_name_input, &self.workspace_root_input] {
             input.update(cx, |state, cx| state.set_value("", window, cx));
         }
+    }
+
+    /// 工作台会话列「工作空间」右端的「+」：同一张表单，但保存后要落一条空会话并
+    /// 切过去，用户建完就能在任务窗口里直接提问（用户要求 2026-12-16，ADR-168）。
+    pub(crate) fn open_workspace_create_from_workbench(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_workspace_create(window, cx);
+        self.workspace_create_binds_session = true;
     }
 
     /// 打开同一张表单，填上某一行的值。列表是源：一次重读可能与点击的那一行不一致。
@@ -110,6 +228,8 @@ impl Shell {
         self.workspace_editing = Some(workspace.workspace_id.clone());
         self.workspace_write_error = None;
         self.workspace_delete_pending = None;
+        self.workspace_create_binds_session = false;
+        self.workspace_auto_name = None;
         self.workspace_name_input.update(cx, |state, cx| {
             state.set_value(workspace.name.clone(), window, cx)
         });
@@ -122,7 +242,7 @@ impl Shell {
     ///
     /// trim 与源 `submit` 一致；`WorkspacePatch` 里两个字段都是 `Some`，因为这张表
     /// 单总是把两列都显示出来——「没改」与「没看」在这里没有区别。
-    pub(crate) fn submit_workspace(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn submit_workspace(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.workspace_write_error = None;
         let name = self.workspace_name_input.read(cx).value().trim().to_string();
         let root_path = self.workspace_root_input.read(cx).value().trim().to_string();
@@ -138,7 +258,7 @@ impl Shell {
         let written = self.store.as_ref().map(|store| match &editing {
             None => store
                 .create_workspace(dao_rs::WorkspaceInput { name, root_path })
-                .map(|_| ()),
+                .map(|workspace| workspace.workspace_id),
             Some(workspace_id) => store
                 .update_workspace(
                     workspace_id,
@@ -147,16 +267,29 @@ impl Shell {
                         root_path: Some(root_path),
                     },
                 )
-                .map(|_| ()),
+                .map(|_| workspace_id.clone()),
         });
         match written {
             None => {}
             Some(Err(error)) => self.workspace_write_error = Some(error.detail()),
-            Some(Ok(())) => {
+            Some(Ok(workspace_id)) => {
                 self.workspace_form_open = false;
                 self.workspace_editing = None;
                 if let Err(error) = self.reload_workspaces() {
                     self.workspace_write_error = Some(error);
+                    return;
+                }
+                // 只有工作台会话列的「+」才绑会话：新目录还没有会话，先写一条
+                // 空会话再选中，任务窗口才有发送目标（用户要求 2026-12-16，ADR-168）。
+                // 工作区管理页的同名表单、编辑已有工作区都不动会话与选中态。
+                let bind_session = bind_session_after_workspace_create(
+                    editing.as_deref(),
+                    self.workspace_create_binds_session,
+                );
+                self.workspace_create_binds_session = false;
+                self.workspace_auto_name = None;
+                if bind_session {
+                    self.ensure_workspace_session(&workspace_id, window, cx);
                 }
             }
         }
@@ -167,6 +300,8 @@ impl Shell {
         self.workspace_form_open = false;
         self.workspace_editing = None;
         self.workspace_write_error = None;
+        self.workspace_create_binds_session = false;
+        self.workspace_auto_name = None;
     }
 
     /// 点「移除」：不写库，只把这一行挂到确认层上（ADR-082）。

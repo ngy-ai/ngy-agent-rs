@@ -117,6 +117,22 @@ impl Shell {
             agent_inputs(window, cx, prefs.lang);
         let (workspace_name_input, workspace_root_input) =
             workspace_inputs(window, cx, prefs.lang);
+        // 根路径打字 / 选文件夹都走 `InputEvent::Change`；`set_value` 不发事件，
+        // 选文件夹那条路径在 forms/workspace.rs 里显式调同一个方法（ADR-169）。
+        let workspace_weak = cx.weak_entity();
+        let workspace_root_subscription = window.subscribe(
+            &workspace_root_input,
+            cx,
+            move |_, event: &InputEvent, window, app| {
+                if matches!(event, InputEvent::Change) {
+                    if let Some(shell) = workspace_weak.upgrade() {
+                        shell.update(app, |this, cx| {
+                            this.fill_workspace_name_from_root(window, cx)
+                        });
+                    }
+                }
+            },
+        );
         let llm_form_inputs = llm_form_inputs(window, cx, prefs.lang);
         let (
             provider_search,
@@ -201,6 +217,9 @@ impl Shell {
             workspace_name_input,
             workspace_root_input,
             workspace_write_error: None,
+            workspace_create_binds_session: false,
+            workspace_auto_name: None,
+            _workspace_root_input_subscription: workspace_root_subscription,
             workspace_delete_pending: None,
             provider_form_open: false,
             provider_editing: None,
@@ -356,6 +375,7 @@ impl Shell {
             config_write_error: None,
             theme_choice,
             lang: prefs.lang,
+            git_view_default: prefs.git_view,
             _appearance_subscription: appearance_subscription,
             narrow,
             sidebar_open: false,
@@ -364,6 +384,10 @@ impl Shell {
             now_text: system_time_text(),
             _bounds_subscription: bounds_subscription,
         };
+        // 记住的会话压过默认的「最近更新的一条」：它带的不只是选中态，还有会话列里
+        // 该展开哪一组工作区（ADR-170）。放在构造之后是为了让这条恢复路径和点击会话
+        // 走同一批字段，不会多出第二套只启动时生效的逻辑。
+        shell.restore_open_session(prefs.open_session.as_deref());
         Self::start_clock(cx);
         if let Ok(task_id) = std::env::var("NGY_TASK") {
             if let Some(task) = shell

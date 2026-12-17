@@ -530,6 +530,7 @@
   "workspaceFormNamePlaceholder": "工作區名稱，例如 my-project",
   "workspaceFormRoot": "根目錄路徑",
   "workspaceFormRootPlaceholder": "本機資料夾的絕對路徑，例如 E:/projects/my-project",
+  "workspaceFormPickRoot": "選擇資料夾",
   "workspaceNameRequired": "工作區名稱為必填。",
   "workspaceRootRequired": "工作區根目錄路徑為必填。",
   "workspaceListEmpty": "尚未設定工作區",

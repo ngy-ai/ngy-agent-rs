@@ -94,12 +94,9 @@ mod layout_budget {
             ],
             120.,
         );
-        // The console's two fixed panes and a floor for the log pane.
-        fits(
-            "任务台",
-            &[SESSION_PANE_WIDTH, TASK_PANE_WIDTH],
-            TASK_LOG_PANE_WIDTH_MIN,
-        );
+        // 合并任务面板（ADR-121）：会话列是固定列，任务列表 + 内联详情 / 日志面板
+        // 是剩下的弹性列，下限是原列表列与日志列下限之和。
+        fits("任务台", &[SESSION_PANE_WIDTH], TASK_CONSOLE_PANE_WIDTH_MIN);
         // 提供商：Base URL 是唯一的弹性列，200 px 够放一个被省略的 URL。
         fits(
             "提供商",
@@ -296,6 +293,28 @@ mod theme_tokens {
                 }
             }
         }
+    }
+
+    /// 右键菜单挂在触发元素的子树上，菜单 prepaint 时继承触发元素的文字样式。
+    /// 激活页签的字重只能挂在标题本身：挂到挂着 `context_menu` 的行上，整张
+    /// 页签右键菜单都会变成加粗（2026-12-16 走查）。
+    #[test]
+    fn tab_weight_never_sits_on_the_context_menu_trigger() {
+        let (file, text) = source::FILES
+            .iter()
+            .find(|(name, _)| *name == "pages/code/editor.rs")
+            .expect("pages/code/editor.rs 在扫的清单里");
+        let start = text
+            .find(".when(active, |el| {")
+            .expect("激活页签的强调线与底色块");
+        let end = text[start..]
+            .find(".click_with(theme, hover_bg")
+            .map(|offset| start + offset)
+            .expect("激活页签之后就是 click_with");
+        assert!(
+            !text[start..end].contains("font_weight"),
+            "{file}: 激活页签的字重挂在挂着 context_menu 的行上，会让整张右键菜单继承成加粗"
+        );
     }
 }
 

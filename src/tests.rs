@@ -8,7 +8,9 @@ mod source;
 
 mod agents_workspaces;
 mod code;
+mod code_ai_column;
 mod deny_and_paging;
+mod event_window;
 mod icons;
 mod layout;
 mod markdown;
@@ -23,4 +25,5 @@ mod tasks_runtime;
 mod tool_test;
 mod tools;
 mod workbench;
+mod workspace_form;
 mod workspace_menu;

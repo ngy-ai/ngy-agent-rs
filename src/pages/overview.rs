@@ -197,10 +197,10 @@ impl Shell {
                     workspace_card(theme, workspace, self.lang)
                         .id(SharedString::from(format!("card-{workspace_id}")))
                         .cursor_pointer()
-                        .click(theme, move |_, _, app| {
+                        .click(theme, move |_, window, app| {
                             let workspace_id = workspace_id.clone();
                             let _ = target.update(app, |this, cx| {
-                                this.open_workspace(workspace_id);
+                                this.open_workspace(workspace_id, window, cx);
                                 cx.notify();
                             });
                         }),

@@ -2,17 +2,21 @@
 //!
 //! 从 `detail.rs` 拆出（ADR-109，守住单文件上限）：状态仍住在 `TaskPaneState`，
 //! 这里只画结果面板本身与它自己的全屏窗口层。
+//!
+//! 面板按「标题行 / 元信息行 / 阅读面」三段排，渲染 / 源码由 `ButtonGroup` 分段控件承担（ADR-165）。
 
 use super::detail::{
     collapsible_title, detail_duration_ms, format_duration_ms, format_token_total,
 };
 use crate::*;
+use gpui_kit::component::button::ButtonGroup;
+use gpui_kit::component::popover::Popover;
+use gpui_kit::component::Selectable as _;
 
 impl Shell {
     pub(crate) fn task_result_panel(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
         let lang = self.lang;
         let open = self.task_pane.result_open;
-        let fullscreen = self.task_pane.result_fullscreen;
         let result = self
             .task_pane
             .result
@@ -32,17 +36,26 @@ impl Shell {
         let input = self.task_pane.usage.input_tokens;
         let output = self.task_pane.usage.output_tokens;
 
-        let mut actions = h_flex().items_center().flex_wrap().gap_1().min_w(px(0.));
-        actions = actions.child(self.result_usage_chip(
-            theme,
-            weak.clone(),
-            total,
-            duration_ms,
-            input,
-            output,
-        ));
+        // 标题行只放「结果」与改变阅读方式的控件：渲染 / 源码合成一个分段选择，
+        // 复制与全屏是结果自己的图标命令。用量与「查看变更」退到下一行元信息，
+        // 不再和标题挤在同一条脊柱上（ADR-165）。
+        let mut header = h_flex()
+            .w_full()
+            .min_w(px(0.))
+            .items_center()
+            .gap_2()
+            .child(collapsible_title(
+                theme,
+                weak.clone(),
+                "result",
+                tr(lang, "detailResult"),
+                open,
+                lang,
+                |shell| shell.toggle_task_result(),
+            ))
+            .child(div().flex_1());
         if open && !empty {
-            actions = actions.child(self.result_view_tabs(theme, weak.clone(), "panel"));
+            header = header.child(self.result_view_tabs(theme, weak.clone(), "panel"));
         }
         if open {
             let is_empty = empty;
@@ -77,7 +90,7 @@ impl Shell {
                     });
                 });
             }
-            actions = actions.child(copy);
+            header = header.child(copy);
 
             let fullscreen_target = weak.clone();
             let mut expand = Button::new("task-result-fullscreen")
@@ -97,69 +110,78 @@ impl Shell {
                     });
                 });
             }
-            actions = actions.child(expand);
+            header = header.child(expand);
         }
+
+        // 用量是元信息，不是徽章：token 数仍点得开明细，但读起来只是一行灰字。
+        // 「查看变更」是对这条结果的次级动作，落在元信息行右端，跟标题分开。
         let changes_target = weak.clone();
-        actions = actions.child(
-            Button::new("task-result-changes")
-                .outline()
-                .compact()
-                .text_xs()
-                .label(tr(lang, "taskChangesView"))
-                .on_click(move |_, _, cx| {
-                    cx.stop_propagation();
-                    let target = changes_target.clone();
-                    let _ = target.update(cx, |this, cx| {
-                        this.task_changes_unavailable();
-                        cx.notify();
-                    });
-                }),
-        );
+        let usage_target = weak;
+        let meta = h_flex()
+            .w_full()
+            .min_w(px(0.))
+            .items_center()
+            .gap_2()
+            .child(self.result_usage_chip(theme, usage_target, total, input, output))
+            .child(div().text_xs().text_color(theme.muted_foreground).child("·"))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(format!(
+                        "{}{}",
+                        tr(lang, "detailDuration"),
+                        format_duration_ms(duration_ms)
+                    )),
+            )
+            .child(div().flex_1())
+            .child(
+                Button::new("task-result-changes")
+                    .ghost()
+                    .compact()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .label(tr(lang, "taskChangesView"))
+                    .on_click(move |_, _, cx| {
+                        cx.stop_propagation();
+                        let target = changes_target.clone();
+                        let _ = target.update(cx, |this, cx| {
+                            this.task_changes_unavailable();
+                            cx.notify();
+                        });
+                    }),
+            );
 
         let mut panel = v_flex()
             .w_full()
             .min_w(px(0.))
             .gap_2()
-            .p_3()
-            .rounded_lg()
-            .border_1()
+            .pt_3()
+            .border_t_1()
             .border_color(theme.border)
-            .bg(theme.muted.opacity(0.25))
-            .child(
-                h_flex()
+            .child(header)
+            .child(meta);
+        if open {
+            let body = if let Some(text) = result {
+                self.result_body(theme, &text, false)
+            } else {
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(tr(lang, "detailNoResult"))
+                    .into_any_element()
+            };
+            panel = panel.child(
+                div()
                     .w_full()
                     .min_w(px(0.))
-                    .items_center()
-                    .justify_between()
-                    .gap_2()
-                    .flex_wrap()
-                    .child(collapsible_title(
-                        theme,
-                        weak,
-                        "result",
-                        tr(lang, "detailResult"),
-                        open,
-                        lang,
-                        |shell| shell.toggle_task_result(),
-                    ))
-                    .child(actions),
+                    .rounded_md()
+                    .border_1()
+                    .border_color(theme.border)
+                    .bg(theme.muted.opacity(0.25))
+                    .p_3()
+                    .child(body),
             );
-
-        if open {
-            panel = if let Some(text) = result {
-                if fullscreen {
-                    panel
-                } else {
-                    panel.child(self.result_body(theme, &text, false))
-                }
-            } else {
-                panel.child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(tr(lang, "detailNoResult")),
-                )
-            };
         }
         panel.into_any_element()
     }
@@ -169,120 +191,100 @@ impl Shell {
         theme: &Theme,
         weak: WeakEntity<Self>,
         total: i64,
-        duration_ms: i64,
         input: i64,
         output: i64,
     ) -> AnyElement {
         let lang = self.lang;
         let open = self.task_pane.usage_open;
         let toggle_target = weak;
-        let mut chip = h_flex()
-            .items_center()
-            .gap_1()
-            .child(
-                div()
-                    .id("task-result-usage-toggle")
-                    .px_2()
-                    .py(px(2.))
-                    .rounded_full()
-                    .border_1()
-                    .border_color(theme.border)
-                    .bg(theme.muted)
+        // 明细仍由 Popover 画在延迟浮层里：滚动容器会裁掉 absolute 子元素，
+        // 框架的 Popup 有独立绘制优先级（ADR-163）。触发器改成一行灰字按钮，
+        // 用量与耗时因此是同一条元信息，而不是两枚抢眼的药丸徽章（ADR-165）。
+        Popover::new("task-result-usage-popover")
+            .open(open)
+            .on_open_change(move |next, _, app| {
+                let next = *next;
+                let _ = toggle_target.update(app, |this, cx| {
+                    if this.task_pane.usage_open != next {
+                        this.toggle_task_usage();
+                        cx.notify();
+                    }
+                });
+            })
+            .offset(px(4.))
+            .w(px(190.))
+            .p_2()
+            .trigger(
+                Button::new("task-result-usage-toggle")
+                    .ghost()
+                    .compact()
                     .text_xs()
                     .text_color(theme.muted_foreground)
-                    .cursor_pointer()
-                    .child(format!(
+                    .tooltip(tr(lang, "detailTokensHint"))
+                    .label(format!(
                         "{}{}",
                         tr(lang, "detailTokens"),
                         format_token_total(total)
-                    ))
-                    .when(open, |this| {
-                        this.border_color(theme.primary).text_color(theme.primary)
-                    })
-                    .click(theme, move |_, _, app| {
-                        let target = toggle_target.clone();
-                        let _ = target.update(app, |this, cx| {
-                            this.toggle_task_usage();
-                            cx.notify();
-                        });
-                    }),
-            )
-            .child(
-                div()
-                    .px_2()
-                    .py(px(2.))
-                    .rounded_full()
-                    .border_1()
-                    .border_color(theme.border)
-                    .bg(theme.muted)
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(format!(
-                        "{}{}",
-                        tr(lang, "detailDuration"),
-                        format_duration_ms(duration_ms)
                     )),
-            );
-        if open {
-            let tip = v_flex()
-                .absolute()
-                .top_full()
-                .right_0()
-                .mt_1()
-                .w(px(190.))
-                .gap_1()
-                .p_2()
-                .rounded_md()
-                .border_1()
-                .border_color(theme.border)
-                .bg(theme.background)
-                .occlude()
-                .child(usage_tip_row(
-                    theme,
-                    tr(lang, "composerContextInput"),
-                    input,
-                    false,
-                ))
-                .child(usage_tip_row(
-                    theme,
-                    tr(lang, "composerContextOutput"),
-                    output,
-                    false,
-                ))
-                .child(usage_tip_row(
-                    theme,
-                    tr(lang, "detailTokensTotal"),
-                    total,
-                    true,
-                ));
-            chip = chip.child(tip);
-        }
-        chip.relative().into_any_element()
+            )
+            .child(usage_tip_row(
+                theme,
+                tr(lang, "composerContextInput"),
+                input,
+                false,
+            ))
+            .child(usage_tip_row(
+                theme,
+                tr(lang, "composerContextOutput"),
+                output,
+                false,
+            ))
+            .child(usage_tip_row(
+                theme,
+                tr(lang, "detailTokensTotal"),
+                total,
+                true,
+            ))
+            .into_any_element()
     }
 
-    fn result_view_tabs(&self, theme: &Theme, weak: WeakEntity<Self>, scope: &'static str) -> AnyElement {
+    fn result_view_tabs(
+        &self,
+        _theme: &Theme,
+        weak: WeakEntity<Self>,
+        scope: &'static str,
+    ) -> AnyElement {
         let lang = self.lang;
-        h_flex()
-            .items_center()
-            .gap_1()
-            .child(result_view_tab(
-                theme,
-                weak.clone(),
-                scope,
-                "rendered",
-                tr(lang, "detailResultRendered"),
-                self.task_pane.result_view == TaskResultView::Rendered,
-                TaskResultView::Rendered,
-            ))
-            .child(result_view_tab(
-                theme,
-                weak,
-                scope,
-                "source",
-                tr(lang, "detailResultSource"),
-                self.task_pane.result_view == TaskResultView::Source,
-                TaskResultView::Source,
-            ))
+        let target = weak;
+        // 一个 ButtonGroup 就是一个分段控件：首尾贴容器圆角、中间只有一条分隔线，
+        // 选中态由组件自己画，键盘也能在两个选项间走（ADR-165）。
+        ButtonGroup::new(SharedString::from(format!("task-result-view-{scope}")))
+            .outline()
+            .compact()
+            .child(
+                Button::new(SharedString::from(format!("task-result-tab-{scope}-rendered")))
+                    .text_xs()
+                    .label(tr(lang, "detailResultRendered"))
+                    .selected(self.task_pane.result_view == TaskResultView::Rendered),
+            )
+            .child(
+                Button::new(SharedString::from(format!("task-result-tab-{scope}-source")))
+                    .text_xs()
+                    .label(tr(lang, "detailResultSource"))
+                    .selected(self.task_pane.result_view == TaskResultView::Source),
+            )
+            .on_click(move |selected, _, app| {
+                let view = if selected.first() == Some(&0) {
+                    TaskResultView::Rendered
+                } else {
+                    TaskResultView::Source
+                };
+                let target = target.clone();
+                let _ = target.update(app, |this, cx| {
+                    this.set_task_result_view(view);
+                    cx.notify();
+                });
+            })
             .into_any_element()
     }
 
@@ -376,40 +378,6 @@ impl Shell {
             )
             .into_any_element()
     }
-}
-
-fn result_view_tab(
-    theme: &Theme,
-    weak: WeakEntity<Shell>,
-    scope: &'static str,
-    key: &'static str,
-    label: &'static str,
-    active: bool,
-    view: TaskResultView,
-) -> Stateful<Div> {
-    div()
-        .id(SharedString::from(format!("task-result-tab-{scope}-{key}")))
-        .px_2()
-        .py(px(2.))
-        .rounded_sm()
-        .border_1()
-        .border_color(if active { theme.primary } else { theme.border })
-        .when(active, |this| this.bg(theme.primary.opacity(0.12)))
-        .text_xs()
-        .text_color(if active {
-            theme.primary
-        } else {
-            theme.muted_foreground
-        })
-        .cursor_pointer()
-        .child(label)
-        .click(theme, move |_, _, app| {
-            let target = weak.clone();
-            let _ = target.update(app, |this, cx| {
-                this.set_task_result_view(view);
-                cx.notify();
-            });
-        })
 }
 
 fn usage_tip_row(theme: &Theme, label: &'static str, value: i64, total: bool) -> Div {

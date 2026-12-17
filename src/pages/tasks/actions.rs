@@ -10,6 +10,32 @@
 
 use crate::*;
 
+/// 工作区要绑定的会话：源 `ensureWorkspaceSession` 取该工作区 `updated_at`
+/// 最新的那条；一条都没有时返回 `None`，由调用方写一条空会话。时间戳照库里的
+/// 原文比（ADR-014），不经过时间解析。
+pub(crate) fn newest_workspace_session<'a>(
+    sessions: &'a [Session],
+    workspace_id: &str,
+) -> Option<&'a Session> {
+    sessions
+        .iter()
+        .filter(|session| session.workspace_id.as_deref() == Some(workspace_id))
+        .max_by(|left, right| left.updated_at.cmp(&right.updated_at))
+}
+
+/// 恢复会话时该折起哪些工作区组（ADR-170）：`keep` 是会话所属工作区，只有它留着展开；
+/// `None` 表示会话在「任务」组（无归属），那就一个工作区也不留。纯函数，边界可单测。
+pub(crate) fn folded_workspaces_for(
+    workspaces: &[Workspace],
+    keep: Option<&str>,
+) -> Vec<String> {
+    workspaces
+        .iter()
+        .filter(|workspace| Some(workspace.workspace_id.as_str()) != keep)
+        .map(|workspace| workspace.workspace_id.clone())
+        .collect()
+}
+
 impl Shell {
     /// Fold one group's rows behind its header, or unfold it.
     pub(crate) fn toggle_group(&mut self, workspace_id: Option<&str>) {
@@ -64,10 +90,36 @@ impl Shell {
         }
     }
 
+    /// 回到上次打开的会话（ADR-170）：只展开它所在的工作区组，其余工作区折起；
+    /// 「任务」组里的会话没有工作区，就把所有工作区都折起。会话 id 已经不在库里
+    /// （换库或会话被删）时什么都不改，让启动路径保留自己的默认选择。
+    pub(crate) fn restore_open_session(&mut self, session_id: Option<&str>) {
+        let Some(id) = session_id else { return };
+        let Some(session) = self
+            .data
+            .sessions
+            .iter()
+            .find(|session| session.session_id == id)
+            .cloned()
+        else {
+            return;
+        };
+        self.selected_session = Some(id.to_string());
+        self.session_menu.active_workspace_id = session.workspace_id.clone();
+        self.collapsed_workspaces =
+            folded_workspaces_for(&self.data.workspaces, session.workspace_id.as_deref());
+        self.collapsed_orphans = false;
+    }
+
     /// The group's 「添加会话」 button (`createNewSession` in `App.jsx`): reuse
     /// the group's newest still-empty conversation instead of stacking another
     /// empty one, and create one when there is nothing to reuse.
-    pub(crate) fn add_session_to_group(&mut self, workspace_id: Option<&str>) {
+    pub(crate) fn add_session_to_group(
+        &mut self,
+        workspace_id: Option<&str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let empty = self
             .data
             .sessions
@@ -76,7 +128,7 @@ impl Shell {
             .max_by(|left, right| left.created_at.cmp(&right.created_at))
             .filter(|session| session.task_count == 0);
         if let Some(session) = empty {
-            self.select_console_session(session.session_id.clone());
+            self.select_console_session(session.session_id.clone(), window, cx);
             return;
         }
         let Some(store) = &self.store else {
@@ -87,14 +139,57 @@ impl Shell {
             Ok(session) => {
                 let session_id = session.session_id.clone();
                 if self.reload_console().is_ok() {
-                    self.select_console_session(session_id);
+                    self.select_console_session(session_id, window, cx);
                 }
             }
             Err(error) => self.task_notice = Some(error.to_string()),
         }
     }
 
-    pub(crate) fn select_console_session(&mut self, session_id: String) {
+    /// 新建工作区后的第一条会话（源 `bindCodeWorkspace` → `ensureWorkspaceSession`）：
+    /// 已有会话就取最新更新的那条，一条都没有就写一条空会话，再选中它。不进
+    /// scoped——会话列仍列全部工作区，只把分组高亮与当前会话带过去（ADR-168）。
+    pub(crate) fn ensure_workspace_session(
+        &mut self,
+        workspace_id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let session_id = match newest_workspace_session(&self.data.sessions, workspace_id) {
+            Some(session) => Some(session.session_id.clone()),
+            None => {
+                let created = self
+                    .store
+                    .as_ref()
+                    .map(|store| store.create_session(None, Some(workspace_id)));
+                match created {
+                    Some(Ok(session)) => {
+                        let session_id = session.session_id.clone();
+                        if let Err(error) = self.reload_console() {
+                            self.task_notice = Some(error);
+                            return;
+                        }
+                        Some(session_id)
+                    }
+                    Some(Err(error)) => {
+                        self.task_notice = Some(error.to_string());
+                        return;
+                    }
+                    None => return,
+                }
+            }
+        };
+        if let Some(session_id) = session_id {
+            self.select_console_session(session_id, window, cx);
+        }
+    }
+
+    pub(crate) fn select_console_session(
+        &mut self,
+        session_id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.session_menu.active_workspace_id = self
             .data
             .sessions
@@ -105,6 +200,12 @@ impl Shell {
         self.task_page = 1;
         clear_task_selection(self);
         self.refresh_context_usage();
+        // 点会话就是要在智能体栏里看它的任务（ADR-162）：面板收起时自动展开。
+        self.workbench.show_console_pane();
+        // 右侧停靠面板（资源管理等）跟着会话所属的工作区走。
+        self.sync_workbench_workspace(window, cx);
+        self.remember_open_session();
+        cx.notify();
     }
 
     /// Re-read what a console write changed: the sessions (task counts, the
@@ -148,6 +249,22 @@ impl Shell {
         if let Err(error) = self.reload_console() {
             self.task_notice = Some(error);
         }
+    }
+
+    /// 任务项上的折叠 / 展开箭头：展开一项要先选中它（详情和日志读的是选中任务），
+    /// 单槽位保证其它任务项一起折叠。
+    pub(crate) fn toggle_task_expanded(&mut self, task_id: String, cx: &mut Context<Self>) {
+        if self.task_pane.is_task_expanded(&task_id) {
+            self.task_pane.collapse_detail();
+        } else {
+            self.select_task(task_id);
+            self.watch_selected_task(cx);
+        }
+    }
+
+    /// 任务列表标题栏的折叠按钮：把任务项里的详情与日志全部折起。
+    pub(crate) fn collapse_all_task_details(&mut self) {
+        self.task_pane.collapse_detail();
     }
 
     /// 行首复选框（源 `selectTaskForBatch`）：点一下加入，再点一下移出。
@@ -301,6 +418,7 @@ impl Shell {
                     self.selected_session = Some(new_session);
                     self.task_page = 1;
                     self.select_task(new_task);
+                    self.remember_open_session();
                 }
                 self.task_notice = Some(notice);
             }
@@ -352,6 +470,61 @@ impl Shell {
         if let Ok(Some(usage)) = store.session_context_usage(&session_id, self.composer_model.as_deref()) {
             self.context_usage = Some(usage);
         }
+    }
+
+    /// 退出任务详情 / 任务日志的全屏层（ADR-121）。
+    pub(crate) fn close_task_panel_fullscreen(&mut self) {
+        self.task_pane.panel_fullscreen = false;
+    }
+
+    /// 在新窗口中打开任务详情 / 任务日志：第二个独立窗口装一份当前快照（任务行、
+    /// 用量、结果与日志元数据），像事件详情的独立窗口一样不跟随主窗后续变化。
+    pub(crate) fn open_task_window(&mut self, cx: &mut Context<Self>) {
+        let Some(task_id) = self.selected_task.clone() else {
+            return;
+        };
+        let Some(task) = self
+            .data
+            .tasks
+            .iter()
+            .find(|task| task.task_id == task_id)
+            .cloned()
+        else {
+            return;
+        };
+        let agent_name = self.task_agent_name(&task.agent_id);
+        let title = if task.name.is_empty() {
+            shorten(&task.query, 60)
+        } else {
+            task.name.clone()
+        };
+        let title = if title.is_empty() {
+            tr(self.lang, "taskDetailTitle").to_string()
+        } else {
+            title
+        };
+        let payload = crate::task_window::TaskWindowPayload {
+            task,
+            agent_name,
+            usage: self.task_pane.usage.clone(),
+            result: self.task_pane.result.clone(),
+            events: self.events.clone(),
+            tab: self.task_pane.tab,
+            lang: self.lang,
+        };
+        let bounds = Bounds::centered(None, size(px(760.), px(640.)), cx);
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            titlebar: Some(TitlebarOptions {
+                title: Some(title.into()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        gpui_kit::open_window(options, cx, move |_window, cx| {
+            cx.new(move |_| crate::task_window::TaskWindow::new(payload))
+        })
+        .detach_and_log_err(cx);
     }
 
     /// 全屏查看: the same detail, as a window-level overlay. Opening reads the

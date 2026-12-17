@@ -1,45 +1,141 @@
 //! 工作台壳层：默认首页、状态栏按钮与右侧面板的纯状态约定。
 
 use crate::*;
+use crate::pages::tasks::folded_workspaces_for;
 
 #[test]
 fn workbench_starts_on_the_task_pane_without_sidebar() {
     let state = WorkbenchState::default();
     assert!(!state.management_view, "默认是任务台工作台而不是管理页");
     assert!(state.session_pane_visible, "默认显示任务台的会话列");
-    assert_eq!(state.right_panel, None, "默认不展开右侧面板");
+    assert!(state.console_pane_visible, "默认显示任务台的任务面板");
+    assert_eq!(
+        state.right_panel,
+        Some(WorkbenchPanel::Explorer),
+        "默认展开最右侧的资源管理面板"
+    );
+    assert_eq!(
+        state.session_pane_width, SESSION_PANE_WIDTH,
+        "会话列默认 240（ADR-136）"
+    );
     assert_eq!(state.dock_width, WORKBENCH_DOCK_WIDTH, "停靠面板默认 320");
+    assert_eq!(
+        state.file_column_width, WORKBENCH_FILE_WIDTH,
+        "文件列默认 400（ADR-135）"
+    );
     assert_eq!(state.dock_note, None);
 }
 
-/// 拖动分隔线的宽度夹取（ADR-118）：设计窗下两侧都留得下，最小窗下保面板下限。
+/// 拖动分隔线的宽度夹取（ADR-118/140/143/144/147）：设计窗下两侧都留得下，最小窗下保
+/// 面板下限；任务台 / 文件列 / 停靠面板三个下限都按屏幕物理像素 300 经窗口缩放因子折成
+/// 逻辑像素（125% 下 240）。
 #[test]
 fn dock_width_clamps_between_panel_min_and_left_console_floor() {
     assert_eq!(
-        clamp_dock_width(WORKBENCH_DOCK_WIDTH, WINDOW_SIZE.0),
+        WORKBENCH_CONSOLE_PANE_MIN_WIDTH,
+        300.,
+        "中间任务台拖动时的最小宽度是用户指定的 300 物理像素（ADR-144）"
+    );
+    assert_eq!(
+        WORKBENCH_DOCK_MIN_WIDTH,
+        300.,
+        "停靠面板最窄宽度是用户指定的 300 物理像素（ADR-147）"
+    );
+    assert_eq!(
+        WORKBENCH_FILE_MIN_WIDTH,
+        300.,
+        "文件编辑列最窄宽度是用户指定的 300 物理像素（ADR-147）"
+    );
+    let hundred = workbench_mins(1.);
+    assert_eq!(
+        (hundred.console, hundred.dock, hundred.file),
+        (300., 300., 300.),
+        "100% 缩放下 300 物理像素就是 300 逻辑像素"
+    );
+    let mins = workbench_mins(1.25);
+    assert_eq!(
+        (mins.console, mins.dock, mins.file),
+        (240., 240., 240.),
+        "125% 缩放下 300 物理像素折成 240 逻辑像素"
+    );
+    assert_eq!(
+        clamp_dock_width(WORKBENCH_DOCK_WIDTH, WINDOW_SIZE.0, mins, 0.),
         WORKBENCH_DOCK_WIDTH,
         "默认 320 左右都放得下，不该被夹"
     );
     assert_eq!(
-        clamp_dock_width(100., WINDOW_SIZE.0),
-        WORKBENCH_DOCK_MIN_WIDTH,
-        "往左拖到头停在面板最窄 240"
+        clamp_dock_width(100., WINDOW_SIZE.0, mins, 0.),
+        mins.dock,
+        "125% 下往左拖到头停在停靠面板最窄 240 逻辑像素（300 物理像素）"
     );
     assert_eq!(
-        clamp_dock_width(900., WINDOW_SIZE.0),
-        WINDOW_SIZE.0 - WORKBENCH_DOCK_LEFT_MIN_WIDTH,
-        "往右拖到头给左侧任务台留出两列固定列 + 日志列下限 + 留白"
+        clamp_dock_width(100., WINDOW_SIZE.0, hundred, 0.),
+        300.,
+        "100% 下往左拖到头停在停靠面板最窄 300 逻辑像素"
     );
     assert_eq!(
-        WORKBENCH_DOCK_LEFT_MIN_WIDTH,
-        SESSION_PANE_WIDTH + TASK_PANE_WIDTH + TASK_LOG_PANE_WIDTH_MIN + NARROW_PAGE_PADDING * 2.,
-        "左侧下限的组成部分不能被改掉一项"
+        clamp_dock_width(900., WINDOW_SIZE.0, mins, 0.),
+        WINDOW_SIZE.0 - workbench_dock_left_min(mins.console),
+        "往右拖到头给左侧会话列与中间任务台最小宽度留出空间"
     );
-    assert_eq!(clamp_dock_width(360., WINDOW_SIZE.0), 360., "范围内的宽度原样保留");
     assert_eq!(
-        clamp_dock_width(400., NARROW_MIN_WIDTH),
-        WORKBENCH_DOCK_MIN_WIDTH,
-        "最小窗 1009 下上限只剩 177，低于面板下限时保面板 240"
+        clamp_dock_width(900., WINDOW_SIZE.0, mins, WORKBENCH_FILE_WIDTH),
+        WINDOW_SIZE.0 - workbench_dock_left_min(mins.console) - WORKBENCH_FILE_WIDTH,
+        "文件列打开时停靠上限还要扣掉文件列宽度"
+    );
+    assert_eq!(
+        WINDOW_SIZE.0 - workbench_dock_left_min(mins.console) - WORKBENCH_FILE_WIDTH,
+        400.,
+        "1280 窗带 400 文件列时停靠最多 400，中间任务台仍保住 240 逻辑像素（300 物理像素）"
+    );
+    assert_eq!(
+        workbench_dock_left_min(mins.console),
+        SESSION_PANE_WIDTH + 240.,
+        "左侧下限是会话列 + 240 逻辑下限，不能被改掉一项"
+    );
+    assert_eq!(
+        clamp_dock_width(360., WINDOW_SIZE.0, mins, 0.),
+        360.,
+        "范围内的宽度原样保留"
+    );
+    assert_eq!(
+        clamp_dock_width(560., NARROW_MIN_WIDTH, mins, 0.),
+        NARROW_MIN_WIDTH - workbench_dock_left_min(mins.console),
+        "最小窗 1009 下上限 529，拖过头时停在 529"
+    );
+}
+
+/// 任务行在「智能体」面板变窄时收起元信息组（状态 / 时间 / 模型 / 智能体），
+/// 只留标题与「⋯」；点开行首展开箭头后再在标题下一行显示（ADR-151）。
+#[test]
+fn task_row_hides_meta_only_when_the_console_is_too_narrow() {
+    let padding = NARROW_PAGE_PADDING;
+    let chrome = (padding + 12. + 8.) * 2. + 2.;
+    // 默认 1280 窗：会话列 240 + 停靠面板 320 后中间任务台 720，标题与元信息同行。
+    let console = WINDOW_SIZE.0 - SESSION_PANE_WIDTH - WORKBENCH_DOCK_WIDTH;
+    assert!(
+        task_row_inline_meta(console, padding),
+        "720 宽的任务台要能单行放下标题与整组元信息"
+    );
+    // 文件列 400 打开后只剩 320：放不下，元信息收起。
+    let console_with_file = console - WORKBENCH_FILE_WIDTH;
+    assert!(
+        !task_row_inline_meta(console_with_file, padding),
+        "320 宽的任务台必须收起元信息组，不能把标题挤没"
+    );
+    assert!(
+        !task_row_inline_meta(520., padding),
+        "接近截图的中等宽度（内容区 446）也要收起"
+    );
+    // 边界：内容区刚好 500 是内联的最后一档。
+    let boundary = TASK_ROW_INLINE_META_MIN_WIDTH + chrome;
+    assert_eq!(task_row_content_width(boundary, padding), TASK_ROW_INLINE_META_MIN_WIDTH);
+    assert!(task_row_inline_meta(boundary, padding));
+    assert!(!task_row_inline_meta(boundary - 1., padding));
+    assert_eq!(
+        task_row_content_width(50., padding),
+        0.,
+        "窄到扣完留白是负数时夹到 0"
     );
 }
 
@@ -75,6 +171,220 @@ fn home_button_returns_to_task_workbench_and_keeps_session_pane_state() {
     }
 }
 
+/// 状态栏左侧智能体按钮（ADR-122）：切换任务台的任务面板显隐，切走再回任务台保留状态。
+#[test]
+fn agents_button_toggles_console_pane_and_keeps_state_across_task_entries() {
+    let mut state = WorkbenchState::default();
+    state.toggle_console_pane();
+    assert!(!state.console_pane_visible, "点一次收起任务面板");
+    state.toggle_console_pane();
+    assert!(state.console_pane_visible, "再点一次重新打开任务面板");
+    state.toggle_console_pane();
+    for management in [false, true] {
+        let mut state = WorkbenchState {
+            management_view: management,
+            console_pane_visible: false,
+            ..WorkbenchState::default()
+        };
+        state.enter_task_home();
+        assert!(!state.management_view, "回到任务台工作台");
+        assert!(
+            !state.console_pane_visible,
+            "打开任务台页面时保留任务面板的显隐状态"
+        );
+        assert!(state.session_pane_visible, "任务面板的开关不碰会话列");
+    }
+}
+
+/// 任务台页头随智能体按钮的面板开关一起显隐（ADR-161）：只在任务台工作台里
+/// 跟着收起，管理页与其它页面的页头不受影响。
+#[test]
+fn task_heading_hides_only_with_the_workbench_console_pane() {
+    assert!(workbench_task_heading_visible(
+        false,
+        Page::Tasks,
+        true
+    ));
+    assert!(!workbench_task_heading_visible(
+        false,
+        Page::Tasks,
+        false
+    ));
+    assert!(workbench_task_heading_visible(
+        true,
+        Page::Tasks,
+        false
+    ));
+    assert!(workbench_task_heading_visible(
+        false,
+        Page::Workspaces,
+        false
+    ));
+}
+
+/// 点会话选中入口会确保任务面板展开（ADR-162），重复调用保持原样。
+#[test]
+fn selecting_a_session_reveals_the_console_pane() {
+    let mut state = WorkbenchState {
+        console_pane_visible: false,
+        ..WorkbenchState::default()
+    };
+    state.show_console_pane();
+    assert!(state.console_pane_visible);
+    state.show_console_pane();
+    assert!(state.console_pane_visible, "已展开时重复调用不应又收起");
+}
+
+/// 工作台列（ADR-125）：像右侧终端一样独占窗口一列，只在工作台的任务台页面里
+/// 且状态栏左侧工作台按钮未收起时出现；管理页与其他页面不挂这一列。
+#[test]
+fn session_column_shows_only_as_a_task_page_workbench_dock() {
+    assert!(workbench_session_column_visible(
+        false,
+        Page::Tasks,
+        true
+    ));
+    assert!(!workbench_session_column_visible(
+        false,
+        Page::Tasks,
+        false
+    ));
+    assert!(!workbench_session_column_visible(
+        false,
+        Page::Workspaces,
+        true
+    ));
+    assert!(!workbench_session_column_visible(
+        true,
+        Page::Tasks,
+        true
+    ));
+}
+
+/// 文件列（ADR-124）：只有在工作台里、停靠面板实际有内容、且选中了文件页签
+/// 时才出现；管理页 / 空工作区提示 / 没有文件页签都不画这一列。
+#[test]
+fn file_column_shows_only_with_a_live_dock_panel_and_an_active_tab() {
+    assert!(workbench_file_column_visible(
+        false,
+        Some(WorkbenchPanel::Explorer),
+        None,
+        true
+    ));
+    assert!(!workbench_file_column_visible(
+        false,
+        None,
+        None,
+        true
+    ));
+    assert!(!workbench_file_column_visible(
+        true,
+        Some(WorkbenchPanel::Explorer),
+        None,
+        true
+    ));
+    assert!(!workbench_file_column_visible(
+        false,
+        Some(WorkbenchPanel::Explorer),
+        Some("工作区不存在"),
+        true
+    ));
+    assert!(!workbench_file_column_visible(
+        false,
+        Some(WorkbenchPanel::Search),
+        None,
+        false
+    ));
+}
+
+/// 文件列宽度（ADR-124/140/143/144/147）：默认 400；窗口缩小或停靠面板拉宽时先收窄
+/// 文件列，左侧任务台始终保住会话列 + 中间任务台 300 物理像素（125% 下 240 逻辑像素），
+/// 文件列最窄 300 物理像素（125% 下 240 逻辑像素）。
+#[test]
+fn file_column_width_clamps_to_leave_room_for_the_task_pane() {
+    let mins = workbench_mins(1.25);
+    assert_eq!(
+        clamp_file_column_width(
+            WORKBENCH_FILE_WIDTH,
+            WINDOW_SIZE.0,
+            WORKBENCH_DOCK_WIDTH,
+            mins,
+        ),
+        WORKBENCH_FILE_WIDTH,
+        "1280 默认停靠 320 下文件列默认 400 放得下"
+    );
+    assert_eq!(
+        clamp_file_column_width(WORKBENCH_FILE_WIDTH, WINDOW_SIZE.0, 448., mins),
+        352.,
+        "停靠面板 448 时文件列收到 352 以保住左侧下限"
+    );
+    assert_eq!(
+        clamp_file_column_width(
+            WORKBENCH_FILE_WIDTH,
+            NARROW_MIN_WIDTH,
+            mins.dock,
+            mins,
+        ),
+        289.,
+        "最小窗 1009 停靠 240 下文件列收到 289"
+    );
+    assert_eq!(
+        clamp_file_column_width(WORKBENCH_FILE_WIDTH, 800., mins.dock, mins),
+        mins.file,
+        "窗口再小也不把文件列压到 240 逻辑像素（300 物理像素）以下"
+    );
+    assert_eq!(
+        clamp_file_column_width(100., WINDOW_SIZE.0, WORKBENCH_DOCK_WIDTH, workbench_mins(1.)),
+        300.,
+        "100% 缩放下文件列最窄 300 逻辑像素"
+    );
+}
+
+/// 会话列宽度夹取（ADR-136/140/143/144/147）：设计窗下默认 240 原样保留；往左拖停在 200，
+/// 往右拖给中间任务台保住 300 物理像素（125% 下 240 逻辑像素；有停靠面板 / 文件列
+/// 时还扣掉它们宽度）；窗口窄到上限不足 200 时保会话列 200。
+#[test]
+fn session_pane_width_clamps_to_its_min_and_keeps_room_for_the_task_console() {
+    let mins = workbench_mins(1.25);
+    let right_reserved = clamp_dock_width(WORKBENCH_DOCK_WIDTH, WINDOW_SIZE.0, mins, 0.);
+    assert_eq!(right_reserved, 320., "默认停靠面板 320 原样保留");
+    assert_eq!(
+        clamp_session_pane_width(SESSION_PANE_WIDTH, WINDOW_SIZE.0, right_reserved, mins),
+        SESSION_PANE_WIDTH,
+        "默认 240 在范围内原样保留"
+    );
+    assert_eq!(
+        clamp_session_pane_width(80., WINDOW_SIZE.0, right_reserved, mins),
+        WORKBENCH_SESSION_PANE_MIN_WIDTH,
+        "往左拖到头停在会话列最窄 200"
+    );
+    assert_eq!(
+        clamp_session_pane_width(750., WINDOW_SIZE.0, right_reserved, mins),
+        WINDOW_SIZE.0 - right_reserved - 240.,
+        "往右拖到头给任务台正文留出 300 物理像素（240 逻辑像素）"
+    );
+    assert_eq!(
+        WINDOW_SIZE.0 - right_reserved - 240.,
+        720.,
+        "1280 窗默认停靠 320 下会话列最多拉到 720"
+    );
+    assert_eq!(
+        clamp_session_pane_width(
+            750.,
+            WINDOW_SIZE.0,
+            right_reserved + WORKBENCH_FILE_WIDTH,
+            mins,
+        ),
+        320.,
+        "停靠 320 + 文件列 400 时会话列最多 320"
+    );
+    assert_eq!(
+        clamp_session_pane_width(300., 600., mins.dock, mins),
+        WORKBENCH_SESSION_PANE_MIN_WIDTH,
+        "窗口窄到上限（600 − 240 − 240 = 120）低于会话列下限时保 200"
+    );
+}
+
 #[test]
 fn every_dock_panel_has_a_unique_button_and_localized_label() {
     let panels = [
@@ -91,4 +401,37 @@ fn every_dock_panel_has_a_unique_button_and_localized_label() {
             assert!(!label.trim().is_empty(), "{:?} 在 {} 缺标签", panel, lang.code());
         }
     }
+}
+
+/// 启动恢复的折叠规则（ADR-170）：会话在工作区里，只留它那一组展开；会话在「任务」组
+/// （没有工作区），所有工作区都折起——否则恢复出来的会话会被埋在一堆展开的组里。
+#[test]
+fn restoring_a_session_folds_every_other_workspace_group() {
+    let workspaces = ["alpha", "beta", "gamma"].map(|id| dao_rs::Workspace {
+        workspace_id: id.to_string(),
+        name: id.to_string(),
+        root_path: String::new(),
+        created_at: String::new(),
+        updated_at: String::new(),
+        session_count: 0,
+    });
+    assert_eq!(
+        folded_workspaces_for(&workspaces, Some("beta")),
+        vec!["alpha".to_string(), "gamma".to_string()],
+        "β 组留着展开，其余工作区折起"
+    );
+    assert_eq!(
+        folded_workspaces_for(&workspaces, None),
+        vec!["alpha".to_string(), "beta".to_string(), "gamma".to_string()],
+        "「任务」组的会话没有工作区，就折叠所有工作区"
+    );
+    assert_eq!(
+        folded_workspaces_for(&workspaces, Some("deleted")),
+        vec!["alpha".to_string(), "beta".to_string(), "gamma".to_string()],
+        "记住的工作区已经不在库里时不能意外展开某个组"
+    );
+    assert!(
+        folded_workspaces_for(&[], Some("beta")).is_empty(),
+        "库里没有工作区时没有可折的组"
+    );
 }

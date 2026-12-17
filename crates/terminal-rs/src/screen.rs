@@ -3,11 +3,16 @@
 
 use unicode_width::UnicodeWidthChar;
 
+mod style;
+
+pub use style::{AnsiColor, CellStyle, StyledLine, StyledSpan};
+use style::{Cell, apply_sgr, styled_row};
+
 const HISTORY_LIMIT: usize = 2000;
 
 #[derive(Debug, Clone)]
 struct SavedScreen {
-    grid: Vec<Vec<char>>,
+    grid: Vec<Vec<Cell>>,
     cursor_row: usize,
     cursor_col: usize,
 }
@@ -26,7 +31,7 @@ enum ParseState {
 pub struct TerminalScreen {
     cols: usize,
     rows: usize,
-    grid: Vec<Vec<char>>,
+    grid: Vec<Vec<Cell>>,
     history: Vec<String>,
     cursor_row: usize,
     cursor_col: usize,
@@ -36,6 +41,7 @@ pub struct TerminalScreen {
     alt_screen: bool,
     main_saved: Option<SavedScreen>,
     last_char: Option<char>,
+    style: CellStyle,
     state: ParseState,
     csi: String,
 }
@@ -47,7 +53,7 @@ impl TerminalScreen {
         Self {
             cols,
             rows,
-            grid: vec![vec![' '; cols]; rows],
+            grid: vec![vec![Cell::blank(); cols]; rows],
             history: Vec::new(),
             cursor_row: 0,
             cursor_col: 0,
@@ -57,6 +63,7 @@ impl TerminalScreen {
             alt_screen: false,
             main_saved: None,
             last_char: None,
+            style: CellStyle::default(),
             state: ParseState::Ground,
             csi: String::new(),
         }
@@ -86,6 +93,20 @@ impl TerminalScreen {
         self.history.len()
     }
 
+    /// Clear the scrollback and the grid, keeping the cursor's current line at
+    /// the top. That line is where the shell draws its prompt (path navigator
+    /// included), so a local clear does not leave the terminal without one;
+    /// the row's cells and cursor column stay as they were.
+    pub fn clear_keeping_cursor_line(&mut self) {
+        let row = self.grid[self.cursor_row].clone();
+        let cursor_col = self.cursor_col;
+        let rows = self.rows;
+        let cols = self.cols;
+        *self = Self::new(rows, cols);
+        self.grid[0] = row;
+        self.cursor_col = cursor_col.min(cols);
+    }
+
     /// Resize the character grid, preserving as much content as fits.
     pub fn resize(&mut self, rows: usize, cols: usize) {
         let rows = rows.max(1);
@@ -93,7 +114,7 @@ impl TerminalScreen {
         if rows == self.rows && cols == self.cols {
             return;
         }
-        let mut grid = vec![vec![' '; cols]; rows];
+        let mut grid = vec![vec![Cell::blank(); cols]; rows];
         let copy_rows = rows.min(self.rows);
         let copy_cols = cols.min(self.cols);
         for (row, old_row) in self.grid.iter().take(copy_rows).enumerate() {
@@ -135,6 +156,61 @@ impl TerminalScreen {
             lines.push(String::new());
         }
         lines
+    }
+
+    /// The same lines as [`Self::render_lines`], with SGR colours and
+    /// attributes kept as runs so the GUI can tell typed text from lighter
+    /// hints such as PSReadLine's predictive suggestion.
+    pub fn render_styled_lines(&self) -> Vec<StyledLine> {
+        let mut lines = Vec::new();
+        if !self.alt_screen {
+            for line in &self.history {
+                lines.push(StyledLine {
+                    text: line.clone(),
+                    spans: if line.is_empty() {
+                        Vec::new()
+                    } else {
+                        vec![StyledSpan {
+                            text: line.clone(),
+                            style: CellStyle::default(),
+                        }]
+                    },
+                });
+            }
+        }
+        let mut last = self.cursor_row;
+        for (index, row) in self.grid.iter().enumerate() {
+            if !row_to_string(row).is_empty() {
+                last = last.max(index);
+            }
+        }
+        for row in self.grid.iter().take(last + 1) {
+            lines.push(styled_row(row));
+        }
+        if lines.is_empty() {
+            lines.push(StyledLine::default());
+        }
+        lines
+    }
+
+    /// Where the cursor sits inside [`Self::render_lines`]: the line index
+    /// (including scrollback) and the character index within that line. When
+    /// the cursor is past a trimmed line end this equals the character count.
+    pub fn cursor_render_position(&self) -> (usize, usize) {
+        let line = if self.alt_screen {
+            self.cursor_row
+        } else {
+            self.history.len() + self.cursor_row
+        };
+        let row = &self.grid[self.cursor_row];
+        let limit = self.cursor_col.min(self.cols);
+        let chars_before = row
+            .iter()
+            .take(limit)
+            .filter(|cell| cell.ch != '\0')
+            .count();
+        let line_chars = styled_row(row).text.chars().count();
+        (line, chars_before.min(line_chars))
     }
 
     fn step(&mut self, ch: char) {
@@ -280,6 +356,7 @@ impl TerminalScreen {
                 let enable = final_char == 'h';
                 self.set_private_mode(mode, enable);
             }
+            'm' if private.is_none() => apply_sgr(&mut self.style, body),
             _ => {}
         }
     }
@@ -297,7 +374,7 @@ impl TerminalScreen {
                             cursor_col: self.cursor_col,
                         });
                     }
-                    self.grid = vec![vec![' '; self.cols]; self.rows];
+                    self.grid = vec![vec![Cell::blank(); self.cols]; self.rows];
                     self.cursor_row = 0;
                     self.cursor_col = 0;
                 } else if !enable && self.alt_screen {
@@ -307,7 +384,7 @@ impl TerminalScreen {
                         self.cursor_row = saved.cursor_row.min(self.rows - 1);
                         self.cursor_col = saved.cursor_col.min(self.cols);
                     } else {
-                        self.grid = vec![vec![' '; self.cols]; self.rows];
+                        self.grid = vec![vec![Cell::blank(); self.cols]; self.rows];
                         self.cursor_row = 0;
                         self.cursor_col = 0;
                     }
@@ -349,10 +426,11 @@ impl TerminalScreen {
             self.line_feed();
             self.cursor_col = 0;
         }
+        let style = self.style;
         let row = &mut self.grid[self.cursor_row];
-        row[self.cursor_col] = ch;
+        row[self.cursor_col] = Cell { ch, style };
         if width == 2 {
-            row[self.cursor_col + 1] = '\0';
+            row[self.cursor_col + 1] = Cell { ch: '\0', style };
         }
         self.cursor_col += width;
         if self.cursor_col >= self.cols {
@@ -386,7 +464,7 @@ impl TerminalScreen {
                     }
                 }
             }
-            self.grid.push(vec![' '; self.cols]);
+            self.grid.push(vec![Cell::blank(); self.cols]);
         }
     }
 
@@ -394,13 +472,13 @@ impl TerminalScreen {
         let count = count.min(self.rows);
         for _ in 0..count {
             self.grid.pop();
-            self.grid.insert(0, vec![' '; self.cols]);
+            self.grid.insert(0, vec![Cell::blank(); self.cols]);
         }
     }
 
     fn clear_all(&mut self) {
         for row in &mut self.grid {
-            row.fill(' ');
+            row.fill(Cell::blank());
         }
     }
 
@@ -409,13 +487,13 @@ impl TerminalScreen {
             0 => {
                 self.erase_line(0);
                 for row in self.grid.iter_mut().skip(self.cursor_row + 1) {
-                    row.fill(' ');
+                    row.fill(Cell::blank());
                 }
             }
             1 => {
                 self.erase_line(1);
                 for row in self.grid.iter_mut().take(self.cursor_row) {
-                    row.fill(' ');
+                    row.fill(Cell::blank());
                 }
             }
             _ => self.clear_all(),
@@ -428,15 +506,15 @@ impl TerminalScreen {
         match mode {
             0 => {
                 for cell in row.iter_mut().skip(col) {
-                    *cell = ' ';
+                    *cell = Cell::blank();
                 }
             }
             1 => {
                 for cell in row.iter_mut().take(col + 1) {
-                    *cell = ' ';
+                    *cell = Cell::blank();
                 }
             }
-            _ => row.fill(' '),
+            _ => row.fill(Cell::blank()),
         }
     }
 
@@ -445,7 +523,8 @@ impl TerminalScreen {
         for _ in 0..count {
             if self.cursor_row < self.grid.len() {
                 self.grid.remove(self.rows - 1);
-                self.grid.insert(self.cursor_row, vec![' '; self.cols]);
+                self.grid
+                    .insert(self.cursor_row, vec![Cell::blank(); self.cols]);
             }
         }
     }
@@ -455,7 +534,7 @@ impl TerminalScreen {
         for _ in 0..count {
             let index = self.cursor_row.min(self.grid.len() - 1);
             self.grid.remove(index);
-            self.grid.push(vec![' '; self.cols]);
+            self.grid.push(vec![Cell::blank(); self.cols]);
         }
     }
 
@@ -465,7 +544,7 @@ impl TerminalScreen {
         let count = count.min(self.cols - col);
         for _ in 0..count {
             row.remove(col);
-            row.push(' ');
+            row.push(Cell::blank());
         }
     }
 
@@ -474,7 +553,7 @@ impl TerminalScreen {
         let row = &mut self.grid[self.cursor_row];
         let count = count.min(self.cols - col);
         for _ in 0..count {
-            row.insert(col, ' ');
+            row.insert(col, Cell::blank());
             row.pop();
         }
     }
@@ -483,7 +562,7 @@ impl TerminalScreen {
         let col = self.cursor_col.min(self.cols.saturating_sub(1));
         let row = &mut self.grid[self.cursor_row];
         for cell in row.iter_mut().skip(col).take(count) {
-            *cell = ' ';
+            *cell = Cell::blank();
         }
     }
 
@@ -498,29 +577,29 @@ impl TerminalScreen {
     }
 }
 
-fn row_to_string(row: &[char]) -> String {
+fn row_to_string(row: &[Cell]) -> String {
     let mut text = String::with_capacity(row.len());
     for cell in row {
-        if *cell != '\0' {
-            text.push(*cell);
+        if cell.ch != '\0' {
+            text.push(cell.ch);
         }
     }
     text.trim_end_matches(' ').to_string()
 }
 
-fn sanitize_rows(grid: &mut [Vec<char>], cols: usize) {
+fn sanitize_rows(grid: &mut [Vec<Cell>], cols: usize) {
     for row in grid {
         if cols == 0 {
             continue;
         }
         for (col, slot) in row.iter_mut().enumerate().take(cols) {
             let cell = *slot;
-            if cell == '\0' && col == 0 {
-                *slot = ' ';
+            if cell.ch == '\0' && col == 0 {
+                *slot = Cell::blank();
                 continue;
             }
-            if cell != '\0' && cell.width().unwrap_or(0) > 1 && col + 1 >= cols {
-                *slot = ' ';
+            if cell.ch != '\0' && cell.ch.width().unwrap_or(0) > 1 && col + 1 >= cols {
+                *slot = Cell::blank();
             }
         }
     }

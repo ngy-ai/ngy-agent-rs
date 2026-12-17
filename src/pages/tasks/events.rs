@@ -10,74 +10,161 @@
 use crate::*;
 
 impl Shell {
-    /// The right-hand panel (`TaskDetailPage`): 任务详情 / 任务日志 tabs over
-    /// the todo and task-board panels, then the selected tab's scrolling body.
-    /// With no turn selected there is only the pick-a-task hint.
-    pub(crate) fn event_column(&self, theme: &Theme, weak: WeakEntity<Self>) -> Stateful<Div> {
-        let selected_task = self
-            .selected_task
-            .as_deref()
-            .and_then(|id| self.data.tasks.iter().find(|task| task.task_id == id));
-
-        let mut column = v_flex()
-            .id("console-events")
-            .flex_1()
-            // 右侧栏是这一行里唯一的弹性列，而它的内容（整条 URL）没有可断的位置：
-            // 不放开 min-width，`flex_1` 会被 min-content 顶宽，把整页撑出窗口（ADR-056）。
-            // 高度必须写 `h_full`：本仓库的 `h_flex()` 是 `items_center`（gpui-base 0.13
-            // 的不对称设计），不是 stretch——不写高度，这一列会退化成内容高并被垂直
-            // 居中，内容从任务台标题上方冒出去、底部又被窗口裁掉。
+    /// 展开在任务项下边的任务详情 / 任务日志面板（ADR-121）。原第三列合并进来，
+    /// 所以这里没有自己的滚动体：外层任务列表列负责滚动，面板跟着行一起展开。
+    pub(crate) fn task_detail_panel(
+        &self,
+        theme: &Theme,
+        weak: WeakEntity<Self>,
+        task: &Task,
+    ) -> AnyElement {
+        let mut panel = v_flex()
+            .id(SharedString::from(format!(
+                "task-detail-panel-{}",
+                task.task_id
+            )))
+            .w_full()
             .min_w(px(0.))
-            .h_full()
-            .gap_1()
-            .p_3();
-
-        let Some(task) = selected_task else {
-            return column.child(empty_note(theme, tr(self.lang, "guiPickConversationHint")));
-        };
-
-        column = column.child(self.task_console_tabs(theme, weak.clone()));
+            .gap_0()
+            .p_3()
+            .rounded_md()
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.muted.opacity(0.15))
+            .child(self.task_panel_header(theme, weak.clone(), "inline"));
         if !self.task_pane.todos.is_empty() {
-            column = column.child(self.todo_panel(theme, weak.clone()));
+            panel = panel.child(self.todo_panel(theme, weak.clone()));
         }
         if !self.task_pane.board.is_empty() {
-            column = column.child(self.task_board_panel(theme));
+            panel = panel.child(self.task_board_panel(theme));
         }
+        panel
+            .child(self.task_console_body(theme, weak, task))
+            .into_any_element()
+    }
 
-        let mut body = v_flex()
-            .id("console-events-body")
-            .flex_1()
-            .min_h(px(0.))
+    /// 面板标题栏：页签在左，右侧是「全屏」与「在新窗口中打开」两枚图标按钮；
+    /// 全屏层自己的标题栏把全屏按钮换成关闭按钮（ADR-121）。
+    fn task_panel_header(
+        &self,
+        theme: &Theme,
+        weak: WeakEntity<Self>,
+        scope: &'static str,
+    ) -> AnyElement {
+        let lang = self.lang;
+        let mut right = h_flex().items_center().gap_1().flex_shrink_0();
+        if scope != "fullscreen" {
+            let target = weak.clone();
+            right = right.child(
+                Button::new(SharedString::from(format!("{scope}-task-fullscreen")))
+                    .ghost()
+                    .compact()
+                    .icon(gpui_kit::assets::IconName::Maximize)
+                    .tooltip(tr(lang, "eventFullscreen"))
+                    .on_click(move |_, _, cx| {
+                        cx.stop_propagation();
+                        let target = target.clone();
+                        let _ = target.update(cx, |this, cx| {
+                            this.task_pane.panel_fullscreen = true;
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+        let window_target = weak.clone();
+        right = right.child(
+            Button::new(SharedString::from(format!("{scope}-task-open-window")))
+                .ghost()
+                .compact()
+                .icon(gpui_kit::assets::IconName::ExternalLink)
+                .tooltip(tr(lang, "eventOpenInNewTab"))
+                .on_click(move |_, _, cx| {
+                    cx.stop_propagation();
+                    let target = window_target.clone();
+                    let _ = target.update(cx, |this, cx| {
+                        this.open_task_window(cx);
+                        cx.notify();
+                    });
+                }),
+        );
+        if scope == "fullscreen" {
+            let close_target = weak.clone();
+            right = right.child(
+                Button::new(SharedString::from(format!("{scope}-task-close")))
+                    .ghost()
+                    .compact()
+                    .icon(gpui_kit::assets::IconName::Close)
+                    .tooltip(tr(lang, "eventFullscreenClose"))
+                    .on_click(move |_, _, cx| {
+                        cx.stop_propagation();
+                        let target = close_target.clone();
+                        let _ = target.update(cx, |this, cx| {
+                            this.close_task_panel_fullscreen();
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
+        h_flex()
+            .items_center()
+            .gap_2()
+            .w_full()
             .min_w(px(0.))
-            .gap_1()
-            .overflow_y_scroll()
-            .track_scroll(&self.events_scroll);
+            .flex_wrap()
+            .child(self.task_console_tabs(theme, weak, scope))
+            .child(div().flex_1())
+            .child(right)
+            .into_any_element()
+    }
 
+    fn task_console_body(
+        &self,
+        theme: &Theme,
+        weak: WeakEntity<Self>,
+        task: &Task,
+    ) -> AnyElement {
         match self.task_pane.tab {
-            TaskTab::Detail => {
-                body = body.child(self.task_detail_body(theme, weak, task));
-            }
+            TaskTab::Detail => self.task_detail_body(theme, weak, task),
             TaskTab::Events => {
-                body = body
+                let mut body = v_flex()
+                    .w_full()
+                    .min_w(px(0.))
+                    .gap_1()
                     .child(pane_title(
                         theme,
                         tr(self.lang, "guiExecutionLog"),
                         self.events.len(),
                     ))
-                    .child(div().pb_2().text_sm().min_w(px(0.)).child(shorten(&task.query, 120)));
+                    .child(
+                        div()
+                            .pb_2()
+                            .text_sm()
+                            .min_w(px(0.))
+                            .child(shorten(&task.query, 120)),
+                    );
                 if self.events.is_empty() {
                     body = body.child(empty_note(theme, tr(self.lang, "guiRoundNoEvents")));
                 }
                 for event in &self.events {
                     body = body.child(self.event_card(theme, weak.clone(), event));
                 }
+                body.into_any_element()
             }
         }
-        column.child(body)
     }
 
-    fn task_console_tabs(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
+    fn task_console_tabs(
+        &self,
+        theme: &Theme,
+        weak: WeakEntity<Self>,
+        scope: &'static str,
+    ) -> AnyElement {
         let lang = self.lang;
+        let (detail_id, events_id) = if scope == "fullscreen" {
+            ("task-fullscreen-tab-detail", "task-fullscreen-tab-events")
+        } else {
+            ("task-tab-detail", "task-tab-events")
+        };
         h_flex()
             .items_center()
             .gap_1()
@@ -85,7 +172,7 @@ impl Shell {
             .child(console_tab(
                 theme,
                 weak.clone(),
-                "task-tab-detail",
+                detail_id,
                 tr(lang, "taskDetailTitle"),
                 self.task_pane.tab == TaskTab::Detail,
                 TaskTab::Detail,
@@ -93,11 +180,59 @@ impl Shell {
             .child(console_tab(
                 theme,
                 weak,
-                "task-tab-events",
+                events_id,
                 tr(lang, "taskEventsTitle"),
                 self.task_pane.tab == TaskTab::Events,
                 TaskTab::Events,
             ))
+            .into_any_element()
+    }
+
+    /// 全屏查看：任务详情 / 任务日志盖满整窗，标题栏页签与「在新窗口中打开」仍在，
+    /// 右上角换成关闭（ADR-121，形状同结果 / 事件明细的全屏层）。
+    pub(crate) fn task_panel_fullscreen_modal(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let Some(task) = self
+            .selected_task
+            .as_deref()
+            .and_then(|id| self.data.tasks.iter().find(|task| task.task_id == id))
+        else {
+            return div().into_any_element();
+        };
+        div()
+            .id("task-panel-fullscreen")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .bg(theme.background)
+            .child(
+                v_flex()
+                    .size_full()
+                    .min_w(px(0.))
+                    .min_h(px(0.))
+                    .child(
+                        div()
+                            .w_full()
+                            .min_w(px(0.))
+                            .px_4()
+                            .py_2()
+                            .border_b_1()
+                            .border_color(theme.border)
+                            .child(self.task_panel_header(theme, weak.clone(), "fullscreen")),
+                    )
+                    .child(
+                        div()
+                            .id("task-panel-fullscreen-body")
+                            .flex_1()
+                            .min_h(px(0.))
+                            .min_w(px(0.))
+                            .w_full()
+                            .overflow_y_scroll()
+                            .p_4()
+                            .child(self.task_console_body(theme, weak, task)),
+                    ),
+            )
             .into_any_element()
     }
 
@@ -119,19 +254,23 @@ impl Shell {
             .rounded_md()
             .border_1()
             .border_color(if open { theme.primary } else { theme.border })
-            .child(
-                h_flex()
-                    .gap_2()
+            .child({
+                // 时间 / 分类 / 标题 / 展开按钮在同一行（ADR-154）；`source` 恒为
+                // `agent`，不再占一列。
+                let mut row = h_flex()
                     .items_center()
+                    .gap_2()
                     .min_w(px(0.))
                     .child(
                         div()
+                            .flex_shrink_0()
                             .text_xs()
                             .text_color(theme.muted_foreground)
                             .child(clock_of(&event.timestamp)),
                     )
                     .child(
                         div()
+                            .flex_shrink_0()
                             .px_1()
                             .rounded_sm()
                             .border_1()
@@ -142,32 +281,21 @@ impl Shell {
                     )
                     .child(
                         div()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .child(event.source.clone()),
-                    ),
-            )
-            .child(
-                h_flex()
-                    .items_center()
-                    .gap_2()
-                    .min_w(px(0.))
-                    .child(
-                        div()
                             .flex_1()
                             .text_sm()
                             .min_w(px(0.))
                             .whitespace_nowrap()
                             .text_ellipsis_middle()
                             .child(event.title.clone()),
-                    )
-                    .when(open, |this| {
-                        this.child(self.event_card_buttons(weak.clone(), event_id.clone()))
-                    }),
-            );
+                    );
+                if open {
+                    row = row.child(self.event_card_buttons(weak.clone(), event_id.clone()));
+                }
+                row
+            });
 
         if open {
-            card = card.child(self.event_detail(weak.clone(), theme, event));
+            card = card.child(self.event_detail(weak.clone(), theme, event, false));
         }
 
         card.click(theme, move |_, _, app| {

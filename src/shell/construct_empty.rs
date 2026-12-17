@@ -85,6 +85,21 @@ impl Shell {
             agent_inputs(window, cx, prefs.lang);
         let (workspace_name_input, workspace_root_input) =
             workspace_inputs(window, cx, prefs.lang);
+        // 与 construct.rs 同一条订阅：根路径改动时带出末段目录名（ADR-169）。
+        let workspace_weak = cx.weak_entity();
+        let workspace_root_subscription = window.subscribe(
+            &workspace_root_input,
+            cx,
+            move |_, event: &InputEvent, window, app| {
+                if matches!(event, InputEvent::Change) {
+                    if let Some(shell) = workspace_weak.upgrade() {
+                        shell.update(app, |this, cx| {
+                            this.fill_workspace_name_from_root(window, cx)
+                        });
+                    }
+                }
+            },
+        );
         let llm_form_inputs = llm_form_inputs(window, cx, prefs.lang);
         let (
             provider_search,
@@ -108,6 +123,7 @@ impl Shell {
             page: Page::Overview,
             workbench: WorkbenchState {
                 management_view: true,
+                right_panel: None,
                 ..WorkbenchState::default()
             },
             data: OverviewData::default(),
@@ -223,6 +239,9 @@ impl Shell {
             workspace_name_input,
             workspace_root_input,
             workspace_write_error: None,
+            workspace_create_binds_session: false,
+            workspace_auto_name: None,
+            _workspace_root_input_subscription: workspace_root_subscription,
             workspace_delete_pending: None,
             provider_form_open: false,
             provider_editing: None,
@@ -309,6 +328,7 @@ impl Shell {
             config_write_error: None,
             theme_choice,
             lang: prefs.lang,
+            git_view_default: prefs.git_view,
             _appearance_subscription: appearance_subscription,
             narrow,
             sidebar_open: false,

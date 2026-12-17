@@ -5,6 +5,8 @@
 //! `env`), because the number alone cannot say whether editing it would do
 //! anything (ADR-024/031).
 
+use std::rc::Rc;
+
 use crate::*;
 
 impl Shell {
@@ -116,6 +118,65 @@ impl Shell {
                 self.config_write_error = Some((section, error.detail().to_string()));
             }
         }
+    }
+
+    /// 全局配置页顶部的窗口偏好卡：版本控制面板的默认视图（ADR-139）。
+    ///
+    /// 这一项不写 `settings` 表，写窗口自己的 `ui.json`；下拉选中即生效并落盘，
+    /// 没有「保存」按钮。面板菜单里的切换只改当前这次，不改这里的默认值。
+    pub(crate) fn config_git_view_card(
+        &self,
+        theme: &Theme,
+        weak: &WeakEntity<Self>,
+    ) -> AnyElement {
+        let lang = self.lang;
+        let current = self.git_view_default;
+        let options: Vec<SelectOption> = [GitViewChoice::Tree, GitViewChoice::List]
+            .into_iter()
+            .map(|choice| {
+                let target = weak.clone();
+                SelectOption {
+                    label: choice.label(lang).to_string(),
+                    active: choice == current,
+                    pick: Rc::new(move |_, _, cx| {
+                        let target = target.clone();
+                        let _ = target.update(cx, |this, cx| {
+                            if this.git_view_default == choice {
+                                return;
+                            }
+                            this.git_view_default = choice;
+                            save_ui_prefs(&this.ui_prefs());
+                            cx.notify();
+                        });
+                    }),
+                }
+            })
+            .collect();
+        let current_label = current.label(lang).to_string();
+        let editor = v_flex()
+            .gap_1()
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(tr(lang, "guiGitDefaultViewLabel")),
+            )
+            .child(dropdown_button(
+                "config-git-view",
+                current_label.clone(),
+                options,
+                Anchor::TopLeft,
+            ));
+        config_card(
+            theme,
+            tr(lang, "guiGitDefaultView"),
+            "ui",
+            &[(tr(lang, "guiGitDefaultViewCurrent"), current_label)],
+            "ui.json · gitView",
+            tr(lang, "guiGitDefaultViewHint"),
+            Some(editor.into_any_element()),
+            lang,
+        )
     }
 
     /// The controls under one config card.
@@ -383,6 +444,7 @@ impl Shell {
             ));
 
         let note = tr(self.lang, "guiConfigWriteNote");
+        let git_view_card = self.config_git_view_card(theme, &weak);
 
         v_flex()
             .id("config-scroll")
@@ -390,6 +452,7 @@ impl Shell {
             .gap_4()
             .overflow_y_scroll()
             .track_scroll(&self.config_scroll)
+            .child(git_view_card)
             .child(
                 div()
                     .text_xs()

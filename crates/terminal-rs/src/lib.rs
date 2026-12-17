@@ -13,7 +13,7 @@ pub mod terminal;
 
 pub use decode::Utf8Decoder;
 pub use input::input_for_key;
-pub use screen::TerminalScreen;
+pub use screen::{AnsiColor, CellStyle, StyledLine, StyledSpan, TerminalScreen};
 pub use shell::{FAMILY_CMD, FAMILY_POSIX, FAMILY_POWERSHELL, Shell, detect_shell};
 pub use terminal::{PtyEvent, Terminal, TerminalError};
 

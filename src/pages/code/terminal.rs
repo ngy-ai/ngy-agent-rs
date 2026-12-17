@@ -1,10 +1,13 @@
 //! 终端面板：在工作区根目录起一个真实交互 shell（ConPTY），后台线程把输出
 //! 喂给 VT 屏幕；面板按行绘制，键盘输入经 `terminal_rs::input_for_key` 写回。
 
+use std::ops::Range;
 use std::time::Duration;
 
 use crate::pages::code::{CODE_TERMINAL_COLS, CODE_TERMINAL_HEIGHT, CODE_TERMINAL_ROWS};
 use gpui_kit::assets::IconName;
+use gpui_kit::base::SelectableText;
+use gpui_kit::{FontStyle, HighlightStyle, Hsla, UnderlineStyle, rgb};
 
 use crate::*;
 
@@ -182,8 +185,11 @@ impl Shell {
 
     pub(crate) fn code_terminal_clear(&mut self, cx: &mut Context<Self>) {
         if let Some(session) = self.code.terminal.as_mut() {
-            session.screen = terminal_rs::TerminalScreen::new(CODE_TERMINAL_ROWS, CODE_TERMINAL_COLS);
-            session.lines = 0;
+            session.screen.clear_keeping_cursor_line();
+            session.lines = session.screen.render_lines().len();
+            session
+                .scroll
+                .set_offset(gpui_kit::point(px(0.), px(0.)));
         }
         cx.notify();
     }
@@ -191,9 +197,7 @@ impl Shell {
     pub(crate) fn code_terminal_pane(&self, cx: &mut Context<Self>, theme: &Theme) -> AnyElement {
         let lang = self.lang;
         let weak = cx.weak_entity();
-        let clear_target = weak.clone();
-        let restart_target = weak.clone();
-        let hide_target = weak.clone();
+        let menu_target = weak.clone();
         let title = self
             .code
             .terminal
@@ -225,47 +229,52 @@ impl Shell {
             })
             .child(div().flex_1())
             .child(
-                Button::new("code-terminal-clear")
+                Button::new("code-terminal-more")
                     .ghost()
                     .compact()
-                    .icon(IconName::Trash)
-                    .tooltip(tr(lang, "codeTerminalClear"))
-                    .on_click(move |_, _, cx| {
-                        let target = clear_target.clone();
-                        let _ = target.update(cx, |this, cx| {
-                            this.code_terminal_clear(cx);
-                        });
-                    }),
-            )
-            .child(
-                Button::new("code-terminal-restart")
-                    .ghost()
-                    .compact()
-                    .icon(IconName::RefreshCw)
-                    .tooltip(tr(lang, "codeTerminalRestart"))
-                    .on_click(move |_, _, cx| {
-                        let target = restart_target.clone();
-                        let _ = target.update(cx, |this, cx| {
-                            this.start_code_terminal(cx);
-                        });
-                    }),
-            )
-            .child(
-                Button::new("code-terminal-hide")
-                    .ghost()
-                    .compact()
-                    .icon(IconName::X)
-                    .tooltip(tr(lang, "codeTerminalHide"))
-                    .on_click(move |_, _, cx| {
-                        let target = hide_target.clone();
-                        let _ = target.update(cx, |this, cx| {
-                            if this.code.open {
-                                this.code.terminal_open = false;
-                            } else {
-                                this.workbench.right_panel = None;
-                            }
-                            cx.notify();
-                        });
+                    .icon(IconName::Ellipsis)
+                    .tooltip(tr(lang, "codeTerminalMore"))
+                    .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+                        let mut menu = menu.min_w(px(180.));
+                        let w = menu_target.clone();
+                        menu = menu.item(
+                            PopupMenuItem::new(tr(lang, "codeTerminalClear").to_string())
+                                .icon(Icon::new(IconName::Trash))
+                                .on_click(move |_, _, cx| {
+                                    let target = w.clone();
+                                    let _ = target.update(cx, |this, cx| {
+                                        this.code_terminal_clear(cx);
+                                    });
+                                }),
+                        );
+                        let w = menu_target.clone();
+                        menu = menu.item(
+                            PopupMenuItem::new(tr(lang, "codeTerminalRestart").to_string())
+                                .icon(Icon::new(IconName::RefreshCw))
+                                .on_click(move |_, _, cx| {
+                                    let target = w.clone();
+                                    let _ = target.update(cx, |this, cx| {
+                                        this.start_code_terminal(cx);
+                                    });
+                                }),
+                        );
+                        let w = menu_target.clone();
+                        menu = menu.item(
+                            PopupMenuItem::new(tr(lang, "codeTerminalHide").to_string())
+                                .icon(Icon::new(IconName::X))
+                                .on_click(move |_, _, cx| {
+                                    let target = w.clone();
+                                    let _ = target.update(cx, |this, cx| {
+                                        if this.code.open {
+                                            this.code.terminal_open = false;
+                                        } else {
+                                            this.workbench.right_panel = None;
+                                        }
+                                        cx.notify();
+                                    });
+                                }),
+                        );
+                        menu
                     }),
             );
         let body = if let Some(error) = &self.code.terminal_error {
@@ -274,21 +283,11 @@ impl Shell {
                 .child(div().text_xs().text_color(theme.red).child(error.clone()))
                 .into_any_element()
         } else if let Some(session) = &self.code.terminal {
-            let mut lines = v_flex().gap(px(0.)).px_2().py_1();
-            for line in session.screen.render_lines() {
-                let text = if line.is_empty() {
-                    " ".to_string()
-                } else {
-                    line
-                };
-                lines = lines.child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.foreground)
-                        .whitespace_nowrap()
-                        .child(text),
-                );
-            }
+            let display = terminal_display(&session.screen, session.alive, theme);
+            let mut lines = v_flex().px_2().py_1().whitespace_nowrap().child(
+                SelectableText::new("code-terminal-text", display.text)
+                    .highlights(display.highlights),
+            );
             if !session.alive {
                 lines = lines.child(
                     div()
@@ -305,6 +304,8 @@ impl Shell {
                 .overflow_y_scroll()
                 .track_scroll(&session.scroll)
                 .font_family(theme.mono_font_family.clone())
+                .text_xs()
+                .text_color(theme.foreground)
                 .child(lines)
                 .on_key_down({
                     let key_target = weak;
@@ -359,4 +360,164 @@ impl Shell {
             )
             .into_any_element()
     }
+}
+
+/// The text the terminal draws plus the byte ranges that need styling and the
+/// block cursor cell. Kept free of gpui elements so tests can drive it with a
+/// real [`terminal_rs::TerminalScreen`].
+pub(crate) struct TerminalDisplay {
+    pub(crate) text: String,
+    pub(crate) highlights: Vec<(Range<usize>, HighlightStyle)>,
+}
+
+pub(crate) fn terminal_display(
+    screen: &terminal_rs::TerminalScreen,
+    alive: bool,
+    theme: &Theme,
+) -> TerminalDisplay {
+    let lines = screen.render_styled_lines();
+    let cursor = (alive && screen.cursor_visible()).then(|| screen.cursor_render_position());
+    let cursor_highlight = HighlightStyle {
+        color: Some(theme.background),
+        background_color: Some(theme.foreground),
+        ..Default::default()
+    };
+    let mut text = String::new();
+    let mut highlights: Vec<(Range<usize>, HighlightStyle)> = Vec::new();
+    for (line_index, line) in lines.iter().enumerate() {
+        if line_index > 0 {
+            text.push('\n');
+        }
+        let line_start = text.len();
+        let mut line_text = line.text.clone();
+        let mut cursor_range: Option<Range<usize>> = None;
+        if let Some((cursor_line, cursor_char)) = cursor
+            && cursor_line == line_index
+        {
+            let char_count = line_text.chars().count();
+            let start = if cursor_char >= char_count {
+                let start = line_text.len();
+                line_text.push(' ');
+                start
+            } else {
+                line_text
+                    .char_indices()
+                    .nth(cursor_char)
+                    .map(|(index, _)| index)
+                    .unwrap_or(line_text.len())
+            };
+            let end = line_text[start..]
+                .chars()
+                .next()
+                .map(|ch| start + ch.len_utf8())
+                .unwrap_or(start);
+            cursor_range = Some(start..end);
+        }
+        let mut offset = 0usize;
+        for span in &line.spans {
+            let start = offset;
+            let end = start + span.text.len();
+            offset = end;
+            let base = style_highlight(span.style, theme);
+            match cursor_range.as_ref() {
+                Some(cursor) if cursor.start >= start && cursor.end <= end => {
+                    if start < cursor.start {
+                        highlights
+                            .push((line_start + start..line_start + cursor.start, base));
+                    }
+                    highlights.push((
+                        line_start + cursor.start..line_start + cursor.end,
+                        cursor_highlight,
+                    ));
+                    if cursor.end < end {
+                        highlights.push((line_start + cursor.end..line_start + end, base));
+                    }
+                }
+                _ => highlights.push((line_start + start..line_start + end, base)),
+            }
+        }
+        if let Some(cursor) = cursor_range.as_ref()
+            && cursor.start >= offset
+        {
+            highlights.push((
+                line_start + cursor.start..line_start + cursor.end,
+                cursor_highlight,
+            ));
+        }
+        text.push_str(&line_text);
+    }
+    if text.is_empty() {
+        text.push(' ');
+    }
+    TerminalDisplay { text, highlights }
+}
+
+fn style_highlight(style: terminal_rs::CellStyle, theme: &Theme) -> HighlightStyle {
+    let fg = ansi_color(style.fg, theme);
+    let color = if style.dim { fg.opacity(0.55) } else { fg };
+    let (foreground, background) = if style.reverse {
+        (theme.background, Some(fg))
+    } else {
+        (color, None)
+    };
+    HighlightStyle {
+        color: Some(foreground),
+        font_weight: style.bold.then_some(FontWeight::BOLD),
+        font_style: style.italic.then_some(FontStyle::Italic),
+        background_color: background,
+        underline: style.underline.then(|| UnderlineStyle {
+            thickness: px(1.),
+            color: Some(foreground),
+            wavy: false,
+        }),
+        strikethrough: None,
+        fade_out: None,
+    }
+}
+
+fn ansi_color(color: terminal_rs::AnsiColor, theme: &Theme) -> Hsla {
+    use terminal_rs::AnsiColor;
+    match color {
+        AnsiColor::Default => theme.foreground,
+        AnsiColor::Indexed(index) => indexed_color(index, theme),
+        AnsiColor::Rgb(red, green, blue) => Hsla::from(rgb(
+            ((red as u32) << 16) | ((green as u32) << 8) | blue as u32,
+        )),
+    }
+}
+
+fn indexed_color(index: u8, theme: &Theme) -> Hsla {
+    match index {
+        0 => theme.muted_foreground.opacity(0.7),
+        1 => theme.red.opacity(0.85),
+        2 => theme.green.opacity(0.85),
+        3 => theme.yellow.opacity(0.85),
+        4 => theme.blue.opacity(0.85),
+        5 => theme.magenta.opacity(0.85),
+        6 => theme.cyan.opacity(0.85),
+        7 => theme.foreground.opacity(0.85),
+        8 => theme.muted_foreground,
+        9 => theme.red,
+        10 => theme.green,
+        11 => theme.yellow,
+        12 => theme.blue,
+        13 => theme.magenta,
+        14 => theme.cyan,
+        15 => theme.foreground,
+        16..=231 => {
+            let value = index as u32 - 16;
+            let red = xterm_level(value / 36);
+            let green = xterm_level((value % 36) / 6);
+            let blue = xterm_level(value % 6);
+            Hsla::from(rgb((red << 16) | (green << 8) | blue))
+        }
+        232..=255 => {
+            let level = 8 + (index as u32 - 232) * 10;
+            Hsla::from(rgb((level << 16) | (level << 8) | level))
+        }
+    }
+}
+
+fn xterm_level(value: u32) -> u32 {
+    if value == 0 { 0 } else { 55 + value * 40 }
 }

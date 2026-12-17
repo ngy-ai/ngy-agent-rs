@@ -33,11 +33,9 @@ impl Shell {
             .w_full()
             .min_w(px(0.))
             .gap_1()
-            .p_2()
-            .rounded_lg()
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.muted.opacity(0.25));
+            .pt_2()
+            .border_t_1()
+            .border_color(theme.border);
 
         panel = panel.child(
             h_flex()
@@ -197,11 +195,9 @@ impl Shell {
             .w_full()
             .min_w(px(0.))
             .gap_1()
-            .p_2()
-            .rounded_lg()
-            .border_1()
+            .pt_2()
+            .border_t_1()
             .border_color(theme.border)
-            .bg(theme.muted.opacity(0.25))
             .child(
                 h_flex()
                     .items_center()

@@ -530,6 +530,7 @@
   "workspaceFormNamePlaceholder": "Name des Arbeitsbereichs, z. B. mein-projekt",
   "workspaceFormRoot": "Wurzelpfad",
   "workspaceFormRootPlaceholder": "Absoluter Pfad eines lokalen Ordners, z. B. E:/projects/mein-projekt",
+  "workspaceFormPickRoot": "Ordner wählen",
   "workspaceNameRequired": "Der Name des Arbeitsbereichs ist erforderlich.",
   "workspaceRootRequired": "Der Wurzelpfad des Arbeitsbereichs ist erforderlich.",
   "workspaceListEmpty": "Kein Arbeitsbereich konfiguriert",

@@ -1,6 +1,7 @@
-//! The task console, three columns: workspaces and their conversations on the
-//! left, a searchable task list with a composer underneath in the middle, and the
-//! selected turn's log with per-event detail on the right.
+//! The task console: workspaces and their conversations in the workbench's left
+//! dock column (ADR-125), and one merged panel on the right holding the
+//! searchable task list, the task detail / log expanded underneath the selected
+//! task row, and the composer pinned to the bottom (ADR-121).
 //!
 //! The log is read on click, not on load (ADR-016); an event's payload is read
 //! when its row is expanded, for the same reason — the `data` column is a whole
@@ -9,12 +10,12 @@
 //! executor, and while it is in flight a timer re-reads its row and log once a
 //! second (ADR-100, superseding ADR-041 for sending).
 //!
-//! Split by column, mirroring the screen: `mod.rs` is the layout and the session
+//! Split by concern, mirroring the screen: `mod.rs` is the layout and the session
 //! column, `task_list.rs` the turn list and its row menu, `composer.rs` the task
-//! window underneath, `events.rs` the right-hand tabbed panel, `detail.rs` the
-//! 任务详情 tab, `result.rs` its result reader, `panels.rs` the todo and task
-//! boards above it, `runtime.rs` the background run and the poll that keeps a
-//! running turn fresh.
+//! window underneath, `events.rs` the inline detail/log panel and its fullscreen
+//! layer, `detail.rs` the 任务详情 tab, `result.rs` its result reader, `panels.rs`
+//! the todo and task boards above it, `runtime.rs` the background run and the
+//! poll that keeps a running turn fresh.
 
 mod actions;
 mod composer;
@@ -27,6 +28,9 @@ pub(crate) mod runtime;
 pub(crate) mod session_menu;
 mod sessions;
 mod task_list;
+#[cfg(test)]
+pub(crate) use actions::{folded_workspaces_for, newest_workspace_session};
+pub(crate) use task_list::TaskRowLayout;
 pub(crate) mod workspace_menu;
 
 use session_menu::{ORPHAN_GROUP_KEY, fill_session_menu, visible_session_limit};
@@ -86,13 +90,20 @@ pub(crate) fn payload_block(theme: &Theme, payload: &str) -> Div {
 }
 
 impl Shell {
-    /// The console, three columns side by side: conversations, turns, and one
-    /// turn's log. They are three different questions ("what have I run", "what
-    /// happened in this conversation", "what happened in this turn"), so they
-    /// stack side by side rather than as tabs.
-    pub(crate) fn tasks_page(&self, cx: &mut Context<Self>) -> AnyElement {
+    /// 任务台左侧的「工作台」列（工作区与会话树，ADR-125）：它不再画在页面正文里，
+    /// 而是像右侧停靠面板一样独占窗口一列，由 `shell/render.rs` 挂在正文左边，
+    /// 从窗口顶部一直延伸到底部状态栏上方。
+    pub(crate) fn workbench_session_column(
+        &self,
+        cx: &mut Context<Self>,
+        viewport_width: f32,
+        mins: WorkbenchMins,
+    ) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
+        let drag_target: WeakEntity<Self> = cx.weak_entity();
+        let right_reserved = self.session_pane_right_budget(viewport_width, mins);
+        let width = self.workbench_session_column_width(viewport_width, mins);
 
         // A workspace-scoped console shows that folder's conversations only. The
         // source compares `workspace_id or ""` against the scope, so a session
@@ -102,13 +113,12 @@ impl Shell {
         // 行与行之间不留间距（ADR-090）：一行会话就是一列文字，`gap_1` 的四像素
         // 会让 17 条会话看起来散成一堆；上下留白由行自己的 `py_1` 提供。
         let mut session_column = v_flex()
-            .id("console-sessions")
-            .w(px(SESSION_PANE_WIDTH))
-            .h_full()
+            .id("console-sessions-list")
+            .w_full()
+            .min_h(px(0.))
+            .flex_1()
             .gap_0()
             .p_3()
-            .border_r_1()
-            .border_color(theme.border)
             .overflow_y_scroll()
             .child(self.session_pane_title(cx, theme));
 
@@ -163,7 +173,6 @@ impl Shell {
                 theme,
                 Some(&workspace.workspace_id),
                 &name,
-                owned.len(),
             ));
             if !self.group_collapsed(Some(&workspace.workspace_id)) {
                 let group_key = workspace.workspace_id.as_str();
@@ -200,7 +209,6 @@ impl Shell {
                 theme,
                 None,
                 tr(lang, "taskGroupTitle"),
-                orphans.len(),
             ));
             if !self.group_collapsed(None) {
                 let expanded = self.session_group_expanded(ORPHAN_GROUP_KEY);
@@ -226,9 +234,68 @@ impl Shell {
             }
         }
 
-        // The middle column: the task list on top, the composer underneath.
+        // 外层整列（ADR-136）：内容列在里侧滚动，外层保留固定宽与拖拽手柄；
+        // 手柄排在正文之后，分隔线由它画在最右一列像素上（与停靠面板、文件列
+        // 同形），悬停 / 拖动出指示条与 col-resize 光标。
+        v_flex()
+            .id("console-sessions")
+            .relative()
+            .w(px(width))
+            .h_full()
+            .min_h(px(0.))
+            .flex_shrink_0()
+            .bg(theme.background)
+            .on_drag_move::<SessionPaneDrag>(move |event, window, cx| {
+                // 会话列左边缘固定：指针位置减容器左边缘就是新宽度；右侧正文是
+                // 同一行的弹性列，随会话列变宽 / 变窄自动让出 / 收回空间。
+                let width = clamp_session_pane_width(
+                    (event.event.position.x - event.bounds.left()).as_f32(),
+                    viewport_width,
+                    right_reserved,
+                    mins,
+                );
+                let target = drag_target.clone();
+                let _ = target.update(cx, |this, cx| {
+                    if this.workbench.session_pane_width != width {
+                        this.workbench.session_pane_width = width;
+                        cx.notify();
+                    }
+                });
+                window.refresh();
+            })
+            .child(session_column)
+            .child(
+                resize_handle::<SessionPaneDrag, SessionPaneDrag>(
+                    "workbench-session-handle",
+                    Axis::Horizontal,
+                )
+                .inside(HandleEdge::Trailing)
+                .on_drag(SessionPaneDrag, |drag, _, _, cx| cx.new(|_| drag.clone())),
+            )
+            .into_any_element()
+    }
+
+    /// The merged task panel in the middle column: the searchable turn list on
+    /// top and the composer underneath. The session column is the workbench's
+    /// own dock column now (ADR-125), not part of the page body.
+    pub(crate) fn tasks_page(
+        &self,
+        cx: &mut Context<Self>,
+        page_padding: f32,
+        console_width: f32,
+    ) -> AnyElement {
+        let theme = cx.theme();
+        let weak: WeakEntity<Self> = cx.weak_entity();
+
+        // 「智能体」列窄到放不下标题与元信息并排时，行里的元信息组先收起，
+        // 点开行首的展开箭头后在标题下一行显示（ADR-151）。
+        let layout = if task_row_inline_meta(console_width, page_padding) {
+            TaskRowLayout::Inline
+        } else {
+            TaskRowLayout::Narrow
+        };
         let task_needle = self.task_search.read(cx).value().to_string();
-        let task_column = self.task_column(theme, weak.clone(), &task_needle);
+        let task_column = self.task_column(theme, weak.clone(), &task_needle, page_padding, layout);
         // 常显的竖直滚动条叠在任务列表自己的视口上（同工具页那条）：`Scrollbar` 读的是
         // handle 的 bounds，所以只要它是这个盒子的兄弟节点，位置就自动对。gpui 的
         // `overflow_y_scroll` 只裁不画，一页十二行在 800 高的窗口里本来就放不下，没有
@@ -246,30 +313,29 @@ impl Shell {
             .min_h(px(0.))
             .child(task_column)
             .child(Scrollbar::vertical(&self.tasks_scroll).mode(ScrollbarMode::Always));
-        let middle_column = v_flex()
-            .id("console-middle")
-            .w(px(TASK_PANE_WIDTH))
+        // 合并面板（ADR-121）：任务列表、任务详情与任务日志同在一块里，详情 / 日志
+        // 直接展开在对应任务项下方；原第三列取消，面板吃下剩余宽度，下面的 composer
+        // 仍贴着面板底边。
+        let console_pane = v_flex()
+            .id("console-pane")
+            .flex_grow(1.)
+            .flex_basis(px(0.))
+            .min_w(px(0.))
             .h_full()
-            .border_r_1()
-            .border_color(theme.border)
             .child(task_pane)
             .child(self.composer(cx, theme));
 
-        let event_column = self.event_column(theme, weak.clone());
-
-        // 状态栏左侧的工作台按钮只收起会话列，中间与右侧两列保留（ADR-116）。
+        // 状态栏左侧的智能体按钮独立开关合并后的任务面板（ADR-121/122）；
+        // 会话列已改由外壳挂在正文左侧（ADR-125），不再在这里拼列。
         let mut console = h_flex()
             .flex_grow(1.)
             .flex_basis(px(0.))
             .min_h(px(0.))
             .gap_0();
-        if self.workbench.session_pane_visible {
-            console = console.child(session_column);
+        if self.workbench.console_pane_visible {
+            console = console.child(console_pane);
         }
-        console
-            .child(middle_column)
-            .child(event_column)
-            .into_any_element()
+        console.into_any_element()
     }
 
     /// The conversations the console shows, filtered by the workspace scope and
@@ -322,6 +388,7 @@ impl Shell {
     /// 行本身不带框、比表格密度更紧（`bare_row`，ADR-089）：一条会话就是一列文字。
     /// 当前会话用**加粗**而不是一圈描边（ADR-090）——描边在无框的列表里太跳，
     /// 而字重变化正好落在扫视时盯的那个位置。
+    /// 行尾的会话事件数徽标也已移除（用户要求）：只留标题与日期。
     pub(crate) fn session_row(
         &self,
         theme: &Theme,
@@ -340,7 +407,7 @@ impl Shell {
             .whitespace_nowrap()
             .text_ellipsis()
             .child(session_title(session, lang));
-        let mut line = h_flex()
+        let line = h_flex()
             .items_center()
             .gap_2()
             .w_full()
@@ -351,34 +418,22 @@ impl Shell {
                 title.font_weight(FontWeight::SEMIBOLD)
             } else {
                 title
-            });
-        if session.task_count > 0 {
-            line = line.child(
+            })
+            .child(
                 div()
                     .flex_shrink_0()
-                    .rounded_full()
-                    .px_1()
-                    .bg(theme.muted)
                     .text_xs()
                     .text_color(theme.muted_foreground)
-                    .child(session.task_count.to_string()),
+                    .child(date_of(&session.updated_at)),
             );
-        }
-        line = line.child(
-            div()
-                .flex_shrink_0()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(date_of(&session.updated_at)),
-        );
         let menu_session_id = Rc::new(id.clone());
         bare_row()
             .id(SharedString::from(format!("session-{id}")))
             .child(line)
-            .click(theme, move |_, _, app| {
+            .click(theme, move |_, window, app| {
                 let id = id.clone();
                 let _ = target.update(app, |this, cx| {
-                    this.select_console_session(id);
+                    this.select_console_session(id, window, cx);
                     cx.notify();
                 });
             })

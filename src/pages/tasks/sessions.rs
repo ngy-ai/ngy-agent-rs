@@ -75,17 +75,21 @@ impl Shell {
             .into_any_element()
     }
 
-    /// 「工作空间 N」分组标题行：源 `session-group-head` 的可点标题去工作区页。
+    /// 「工作空间」标题行：标题只是这一组的标签，既不再链接到工作区页，也不显示
+    /// 工作区总数（用户要求 2026-12-16）。右端换成一枚 `+` 图标按钮，直接打开新建
+    /// 工作空间模态——与工作区页标题行的「新建工作区」同一张表单。
     /// 只在不 scoped 时出现（scoped 时列顶是 scope 条）。
     pub(crate) fn session_workspaces_header(&self, cx: &Context<Self>, theme: &Theme) -> AnyElement {
         let lang = self.lang;
-        let count = self.data.workspaces.len();
-        let target: WeakEntity<Self> = cx.weak_entity();
+        let add_target: WeakEntity<Self> = cx.weak_entity();
         // 与列顶「工作台」标题同一左边界（ADR-144）：`bare_row` 自带的左右内边距
         // 会把分组头再往右推 8 px，悬停底色也停在标题左边以内；`px_0` 让组头、
         // 工作区行、任务行和标题都从 `session_column` 的 `p_3` 起排。
+        // 行本身不再可点，`cursor_default` 把 `bare_row` 的手型收回默认箭头，
+        // 免得它看起来还像一条链接（真正的动作由右端按钮承担）。
         bare_row()
             .px_0()
+            .cursor_default()
             .id("session-workspaces-head")
             .child(
                 h_flex()
@@ -102,19 +106,20 @@ impl Shell {
                             .child(tr(lang, "workspaceGroupTitle").to_string()),
                     )
                     .child(
-                        div()
-                            .flex_shrink_0()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .child(count.to_string()),
+                        Button::new("session-workspace-add")
+                            .ghost()
+                            .compact()
+                            .icon(gpui_kit::assets::IconName::Plus)
+                            .tooltip(tr(lang, "workspaceFormCreate"))
+                            .on_click(move |_, window, cx| {
+                                let target = add_target.clone();
+                                let _ = target.update(cx, |this, cx| {
+                                    this.open_workspace_create_from_workbench(window, cx);
+                                    cx.notify();
+                                });
+                            }),
                     ),
             )
-            .click(theme, move |_, _, app| {
-                let _ = target.update(app, |this, cx| {
-                    this.page = Page::Workspaces;
-                    cx.notify();
-                });
-            })
             .into_any_element()
     }
 
@@ -176,7 +181,7 @@ impl Shell {
             .into_any_element()
     }
 
-    /// One group's header: name and count on the left, and a 「⋯」 menu on the
+    /// One group's header: the name on the left, and a 「⋯」 menu on the
     /// right that carries the fold toggle, 「新建会话」 and (for workspaces only)
     /// 编程模式. The three were separate icon buttons on this row; the row was
     /// too crowded at the pane's minimum width, so they live behind the menu.
@@ -188,23 +193,31 @@ impl Shell {
     /// `onContextMenu` 在同一处打开五项菜单；无工作区的「任务」组没有这层菜单。
     /// 主区域单击高亮当前工作区（源 `onSelectWorkspace` + 展开分组），双击进入该
     /// 工作区的 scoped 任务台（源 `onDoubleClick={onOpenWorkspace}`）。
+    /// 组头不显示会话数（用户要求）：只保留名称与右侧菜单；列顶「工作空间」标题
+    /// 也不再显示工作区总数（2026-12-16 用户要求）。
     pub(crate) fn session_group_header(
         &self,
         cx: &Context<Self>,
         theme: &Theme,
         workspace_id: Option<&str>,
         label: &str,
-        count: usize,
     ) -> AnyElement {
         let weak: WeakEntity<Self> = cx.weak_entity();
         let collapsed = self.group_collapsed(workspace_id);
         let owned = workspace_id.map(str::to_string);
         let menu_weak = weak.clone();
         let context_weak = weak.clone();
+        let direction_weak = weak.clone();
         let main_target = weak.clone();
         let main_owned = owned.clone();
         let menu_owned = owned.clone();
         let context_owned = owned.clone();
+        let menu_has_workspace = workspace_id.is_some();
+        let group_menu_anchor = if self.session_menu.group_menu_upward {
+            Anchor::BottomRight
+        } else {
+            Anchor::TopRight
+        };
         let menu_lang = self.lang;
         let active = workspace_id.is_some()
             && self.session_menu.active_workspace_id.as_deref() == workspace_id;
@@ -246,13 +259,6 @@ impl Shell {
                     .whitespace_nowrap()
                     .text_ellipsis()
                     .child(label.to_string()),
-            )
-            .child(
-                div()
-                    .flex_shrink_0()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(count.to_string()),
             );
         let row = bare_row()
             .px_0()
@@ -266,7 +272,7 @@ impl Shell {
                     .gap_1()
                     .w_full()
                     .min_w(px(0.))
-                    .child(main.click(theme, move |event, _, cx| {
+                    .child(main.click(theme, move |event, window, cx| {
                         cx.stop_propagation();
                         let target = main_target.clone();
                         let owned = main_owned.clone();
@@ -274,7 +280,7 @@ impl Shell {
                         let _ = target.update(cx, |this, cx| {
                             if double_click {
                                 if let Some(workspace_id) = owned.clone() {
-                                    this.open_workspace(workspace_id);
+                                    this.open_workspace(workspace_id, window, cx);
                                 }
                             } else {
                                 this.session_menu.active_workspace_id = owned.clone();
@@ -294,7 +300,7 @@ impl Shell {
                             .compact()
                             .icon(gpui_kit::assets::IconName::Ellipsis)
                             .tooltip(tr(self.lang, "taskMoreActions"))
-                            .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {
+                            .dropdown_menu_with_anchor(group_menu_anchor, move |menu, _, _| {
                                 fill_group_menu(
                                     menu,
                                     menu_weak.clone(),
@@ -302,6 +308,23 @@ impl Shell {
                                     menu_owned.clone(),
                                     collapsed,
                                 )
+                            })
+                            .on_open_change(move |open, window, cx| {
+                                if !*open {
+                                    return;
+                                }
+                                let upward = group_menu_opens_upward(
+                                    window.mouse_position().y.as_f32(),
+                                    window.viewport_size().height.as_f32(),
+                                    menu_has_workspace,
+                                );
+                                let target = direction_weak.clone();
+                                let _ = target.update(cx, |this, cx| {
+                                    if this.session_menu.group_menu_upward != upward {
+                                        this.session_menu.group_menu_upward = upward;
+                                        cx.notify();
+                                    }
+                                });
                             }),
                     ),
             );
@@ -388,11 +411,11 @@ fn fill_group_menu(
     let add_target = weak.clone();
     let add_owned = workspace_id.clone();
     menu = menu.item(
-        PopupMenuItem::new(tr(lang, "sessionAdd").to_string()).on_click(move |_, _, cx| {
+        PopupMenuItem::new(tr(lang, "sessionAdd").to_string()).on_click(move |_, window, cx| {
             let target = add_target.clone();
             let owned = add_owned.clone();
             let _ = target.update(cx, |this, cx| {
-                this.add_session_to_group(owned.as_deref());
+                this.add_session_to_group(owned.as_deref(), window, cx);
                 cx.notify();
             });
         }),

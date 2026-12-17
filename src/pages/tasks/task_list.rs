@@ -1,5 +1,5 @@
 //! The turn list: search box, twelve turns per page, and each turn's
-//! 「更多操作」 menu at the row's lower right (`TaskRowActions.jsx`).
+//! 「更多操作」 menu at the right end of the row (`TaskRowActions.jsx`).
 //!
 //! The source's menu has six entries. Copying the prompt and deleting work
 //! here; editing fills the composer as before; re-running and reverting need the
@@ -9,6 +9,7 @@
 
 use super::runtime::task_running_status;
 use super::{TASK_PAGE_SIZE, apply_task_page};
+use gpui_kit::component::Sizable as _;
 use crate::*;
 
 /// Statuses whose turn is still being written: the source disables edit, rerun,
@@ -17,10 +18,29 @@ fn in_flight(status: &str) -> bool {
     task_running_status(status)
 }
 
+/// 任务行的排布：任务台按「智能体」列当前宽度在宽 / 窄之间切换（ADR-151），
+/// 编程模式最右智能体列固定用紧凑两行（ADR-149）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TaskRowLayout {
+    /// 宽任务台：标题与元信息组同行（ADR-122）。
+    Inline,
+    /// 窄任务台：元信息组收起，只在展开时显示在标题下一行。
+    Narrow,
+    /// 编程模式智能体列：元信息组固定在第二行并可换行。
+    Compact,
+}
+
 impl Shell {
     /// The turn list: a search box over the five columns the source searches, then
     /// twelve turns per page, oldest first.
-    pub(crate) fn task_column(&self, theme: &Theme, weak: WeakEntity<Self>, needle: &str) -> Stateful<Div> {
+    pub(crate) fn task_column(
+        &self,
+        theme: &Theme,
+        weak: WeakEntity<Self>,
+        needle: &str,
+        page_padding: f32,
+        layout: TaskRowLayout,
+    ) -> Stateful<Div> {
         let mut tasks: Vec<&Task> = self
             .session_tasks()
             .into_iter()
@@ -35,12 +55,17 @@ impl Shell {
         let end = (start + TASK_PAGE_SIZE).min(tasks.len());
         let visible = &tasks[start..end];
 
+        // 页面不再套外层 padding（任务窗口要贴边），列表内容自行保留原左右留白。
+        let side = px(page_padding + 12.);
         let mut column = v_flex()
             .id("console-tasks")
             .flex_1()
             .min_h(px(0.))
             .gap_1()
-            .p_3()
+            .pt_3()
+            .pb_3()
+            .pl(side)
+            .pr(side)
             .overflow_y_scroll()
             .track_scroll(&self.tasks_scroll)
             .child(self.task_list_title(theme, weak.clone(), tasks.len()))
@@ -59,7 +84,7 @@ impl Shell {
             column = column.child(empty_note(theme, tr(self.lang, "taskNoTasks")));
         }
         for task in visible {
-            column = column.child(self.task_row(theme, weak.clone(), task));
+            column = column.child(self.task_row(theme, weak.clone(), task, layout));
         }
         if total_pages > 1 {
             column = column.child(pager(
@@ -91,8 +116,10 @@ impl Shell {
         total: usize,
     ) -> AnyElement {
         let lang = self.lang;
+        let collapse_target = weak.clone();
         let refresh_target = weak.clone();
         let delete_target = weak;
+        let has_expanded = self.task_pane.expanded_task.is_some();
         h_flex()
             .items_center()
             .justify_between()
@@ -119,6 +146,21 @@ impl Shell {
                 h_flex()
                     .items_center()
                     .gap_1()
+                    .child(
+                        Button::new("task-collapse-all")
+                            .ghost()
+                            .compact()
+                            .icon(gpui_kit::assets::IconName::ChevronsDownUp)
+                            .tooltip(tr(lang, "detailSectionCollapse"))
+                            .opacity(if has_expanded { 1. } else { 0.4 })
+                            .on_click(move |_, _, cx| {
+                                let target = collapse_target.clone();
+                                let _ = target.update(cx, |this, cx| {
+                                    this.collapse_all_task_details();
+                                    cx.notify();
+                                });
+                            }),
+                    )
                     .child(
                         Button::new("task-refresh")
                             .ghost()
@@ -206,17 +248,19 @@ impl Shell {
             .into_any_element()
     }
 
-    /// One turn. Its meta line carries the status badge, the created time, the
-    /// model (or provider), the event count, and the 「更多操作」 menu at the
-    /// lower right (`TaskRowActions.jsx`).
+    /// One turn. 宽任务台单行（ADR-122）；窄任务台把元信息组收起，点开行首的
+    /// 展开箭头后在标题下一行显示（ADR-151）；编程模式智能体列固定两行排布
+    /// （ADR-149）。
     pub(crate) fn task_row(
         &self,
         theme: &Theme,
         weak: WeakEntity<Self>,
         task: &Task,
-    ) -> Stateful<Div> {
+        layout: TaskRowLayout,
+    ) -> AnyElement {
         let id = task.task_id.clone();
         let selected = self.selected_task.as_deref() == Some(id.as_str());
+        let expanded = self.task_pane.is_task_expanded(&id);
         let checked = self.selected_task_ids.contains(&id);
         let model = match task.model_name.as_deref() {
             Some(name) if !name.is_empty() => name.to_string(),
@@ -231,95 +275,122 @@ impl Shell {
         let select_target = weak.clone();
         let toggle_target = weak.clone();
         let toggle_id = id.clone();
-        let menu = self.task_row_menu(weak, task);
-
-        row(theme, selected)
-            .id(SharedString::from(format!("task-{id}")))
-            .child(
-                h_flex()
-                    .items_start()
-                    .gap_2()
+        let expand_target = weak.clone();
+        let expand_id = id.clone();
+        let menu = self.task_row_menu(weak.clone(), task);
+        let expand = Button::new(SharedString::from(format!("task-expand-{id}")))
+            .ghost()
+            .small()
+            .compact()
+            .icon(if expanded {
+                gpui_kit::assets::IconName::ChevronDown
+            } else {
+                gpui_kit::assets::IconName::ChevronRight
+            })
+            .tooltip(tr(
+                self.lang,
+                if expanded {
+                    "detailSectionCollapse"
+                } else {
+                    "detailSectionExpand"
+                },
+            ))
+            .on_click(move |_, _, cx| {
+                cx.stop_propagation();
+                let target = expand_target.clone();
+                let task_id = expand_id.clone();
+                let _ = target.update(cx, |this, cx| {
+                    this.toggle_task_expanded(task_id, cx);
+                    cx.notify();
+                });
+            });
+        let check = div()
+            .id(SharedString::from(format!("task-select-{id}")))
+            .flex_shrink_0()
+            .cursor_pointer()
+            .click(theme, move |_, _, cx| {
+                cx.stop_propagation();
+                let target = toggle_target.clone();
+                let task_id = toggle_id.clone();
+                let _ = target.update(cx, |this, cx| {
+                    this.toggle_task_selected(&task_id);
+                    cx.notify();
+                });
+            })
+            .child(checkbox_box(theme, checked));
+        let title_el = div()
+            .flex_1()
+            .min_w(px(0.))
+            .text_sm()
+            .whitespace_nowrap()
+            .text_ellipsis()
+            .child(shorten(title, 90));
+        let body = match layout {
+            TaskRowLayout::Compact => v_flex()
+                .w_full()
+                .min_w(px(0.))
+                .gap_1()
+                .child(
+                    h_flex()
+                        .items_center()
+                        .gap_1p5()
+                        .w_full()
+                        .min_w(px(0.))
+                        .child(expand)
+                        .child(check)
+                        .child(title_el),
+                )
+                .child(
+                    task_row_meta_fields(theme, self.lang, task, &model, &agent_label)
+                        .child(menu)
+                        .flex_wrap()
+                        .min_w(px(0.)),
+                ),
+            TaskRowLayout::Narrow => {
+                let mut row = v_flex()
                     .w_full()
                     .min_w(px(0.))
+                    .gap_1()
                     .child(
-                        div()
-                            .id(SharedString::from(format!("task-select-{id}")))
-                            .flex_shrink_0()
-                            .mt(px(2.))
-                            .cursor_pointer()
-                            .click(theme, move |_, _, cx| {
-                                cx.stop_propagation();
-                                let target = toggle_target.clone();
-                                let task_id = toggle_id.clone();
-                                let _ = target.update(cx, |this, cx| {
-                                    this.toggle_task_selected(&task_id);
-                                    cx.notify();
-                                });
-                            })
-                            .child(checkbox_box(theme, checked)),
-                    )
-                    .child(
-                        v_flex()
-                            .flex_1()
+                        h_flex()
+                            .items_center()
+                            .gap_1p5()
+                            .w_full()
                             .min_w(px(0.))
-                            .gap_1()
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .text_ellipsis()
-                                    .pr_4()
-                                    .child(shorten(title, 90)),
-                            )
-                            .child(
-                                h_flex()
-                                    .gap_2()
-                                    .items_center()
-                                    .flex_wrap()
-                                    .min_w(px(0.))
-                                    .child(status_badge(
-                                        theme,
-                                        task_status_label(&task.status, self.lang),
-                                        task_status_color(theme, &task.status),
-                                    ))
-                                    .child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(theme.muted_foreground)
-                                            .child(stamp_of(&task.created_at)),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(theme.muted_foreground)
-                                            .child(if model.is_empty() {
-                                                "-".to_string()
-                                            } else {
-                                                model
-                                            }),
-                                    )
-                                    .child(
-                                        div()
-                                            .rounded_full()
-                                            .px_1()
-                                            .bg(theme.muted)
-                                            .text_xs()
-                                            .text_color(theme.muted_foreground)
-                                            .child(agent_label),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(theme.muted_foreground)
-                                            .child(trf(
-                                                self.lang,
-                                                "taskEventCountPrefix",
-                                                &[&task.event_count.to_string()],
-                                            )),
-                                    )
-                                    .child(menu),
-                            ),
-                    ),
-            )
+                            .child(expand)
+                            .child(check)
+                            .child(title_el)
+                            .child(h_flex().flex_shrink_0().child(menu)),
+                    );
+                if expanded {
+                    row = row.child(
+                        task_row_meta_fields(theme, self.lang, task, &model, &agent_label)
+                            .flex_wrap()
+                            .min_w(px(0.)),
+                    );
+                }
+                row
+            }
+            TaskRowLayout::Inline => h_flex()
+                .items_center()
+                .gap_1p5()
+                .w_full()
+                .min_w(px(0.))
+                .child(expand)
+                .child(check)
+                .child(title_el)
+                .child(
+                    task_row_meta_fields(theme, self.lang, task, &model, &agent_label)
+                        .child(menu)
+                        .flex_shrink_0(),
+                ),
+        };
+
+        let card = row(theme, selected)
+            .w_full()
+            .min_w(px(0.))
+            .id(SharedString::from(format!("task-{id}")))
+            .child(body)
             .click(theme, move |_, _, app| {
                 let id = id.clone();
                 let _ = select_target.update(app, |this, cx| {
@@ -327,7 +398,13 @@ impl Shell {
                     this.watch_selected_task(cx);
                     cx.notify();
                 });
-            })
+            });
+
+        let mut wrapper = v_flex().w_full().min_w(px(0.)).gap_1().child(card);
+        if expanded {
+            wrapper = wrapper.child(self.task_detail_panel(theme, weak, task));
+        }
+        wrapper.into_any_element()
     }
 
     /// The row's 「⋯」 menu, six entries in the source's order. Disabled in
@@ -354,6 +431,7 @@ impl Shell {
 
         Button::new(SharedString::from(format!("task-menu-{task_id}")))
             .ghost()
+            .small()
             .compact()
             .icon(gpui_kit::assets::IconName::Ellipsis)
             .tooltip(tr(lang, "taskMoreActions"))
@@ -446,6 +524,50 @@ impl Shell {
             })
             .into_any_element()
     }
+}
+
+/// 任务行的元信息组：状态徽标 / 创建时间 / 模型 / 智能体徽标（不含「⋯」菜单，
+/// 菜单由调用方决定放同一行还是留在收起后的第一行）。
+fn task_row_meta_fields(
+    theme: &Theme,
+    lang: Lang,
+    task: &Task,
+    model: &str,
+    agent_label: &str,
+) -> Div {
+    h_flex()
+        .items_center()
+        .gap_1p5()
+        .child(status_badge(
+            theme,
+            task_status_label(&task.status, lang),
+            task_status_color(theme, &task.status),
+        ))
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(stamp_of(&task.created_at)),
+        )
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(if model.is_empty() {
+                    "-".to_string()
+                } else {
+                    model.to_string()
+                }),
+        )
+        .child(
+            div()
+                .rounded_full()
+                .px_1()
+                .bg(theme.muted)
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(agent_label.to_string()),
+        )
 }
 
 /// 任务行的复选框外观：勾上时蓝底白勾，未勾是一圈边。

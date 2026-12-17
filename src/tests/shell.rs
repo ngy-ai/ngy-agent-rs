@@ -52,21 +52,92 @@ mod network_panels {
 mod ui_state {
     use super::*;
 
-    /// 三档外观 × 六种语言，都要原样回来。少一个就是「这次选了深色和俄语，明早启动是
-    /// 浅色和中文」——这种错不编译红、不测试红，只有第二天早上看得见。
+    /// 三档外观 × 六种语言 × 两种版本控制默认视图，都要原样回来。少一个就是「这次选了
+    /// 深色和俄语，明早启动是浅色和中文」——这种错不编译红、不测试红，只有第二天早上
+    /// 看得见。
     #[test]
     fn every_preference_survives_the_file() {
-        for theme in [ThemeChoice::System, ThemeChoice::Light, ThemeChoice::Dark] {
-            for lang in i18n::LOCALES {
-                let prefs = UiPrefs { theme, lang };
-                let text = ui_prefs_state(prefs);
-                assert_eq!(
-                    ui_prefs_from_state(&text),
-                    prefs,
-                    "写出去的是 {text:?}，读回来变了"
-                );
+        for git_view in [GitViewChoice::Tree, GitViewChoice::List] {
+            for theme in [ThemeChoice::System, ThemeChoice::Light, ThemeChoice::Dark] {
+                for lang in i18n::LOCALES {
+                    let prefs = UiPrefs {
+                        theme,
+                        lang,
+                        git_view,
+                        open_session: None,
+                    };
+                    let text = ui_prefs_state(&prefs);
+                    assert_eq!(
+                        ui_prefs_from_state(&text),
+                        prefs,
+                        "写出去的是 {text:?}，读回来变了"
+                    );
+                }
             }
         }
+    }
+
+    /// 上次打开的会话（ADR-170）：写出去、读回来要是同一条；旧文件没有这个键、空串、
+    /// 类型不对都当「没记住」，让启动回到最近更新的那条，而不是引到一条不存在的会话。
+    #[test]
+    fn the_open_session_survives_the_file_and_bad_ids_do_not() {
+        let prefs = UiPrefs {
+            open_session: Some("session-42".to_string()),
+            ..UiPrefs::fallback()
+        };
+        let text = ui_prefs_state(&prefs);
+        assert!(text.contains("\"openSession\":\"session-42\""), "{text:?}");
+        assert_eq!(ui_prefs_from_state(&text), prefs);
+
+        let quoted = UiPrefs {
+            open_session: Some("a\"b\\c".to_string()),
+            ..UiPrefs::fallback()
+        };
+        assert_eq!(
+            ui_prefs_from_state(&ui_prefs_state(&quoted)).open_session,
+            quoted.open_session,
+            "会话 id 里的引号和反斜杠不能把 JSON 拆坏"
+        );
+
+        for text in [
+            r#"{"openSession":""}"#,
+            r#"{"openSession":null}"#,
+            r#"{"openSession":7}"#,
+            r#"{"theme":"dark"}"#,
+            "not json",
+        ] {
+            assert_eq!(
+                ui_prefs_from_state(text).open_session,
+                None,
+                "{text:?} 不该被认成一条记住的会话"
+            );
+        }
+    }
+
+    /// 版本控制默认视图（ADR-139）：默认是树形；旧文件没有 `gitView`、值认不出或类型
+    /// 不对都落回树形，只有明确写 `list` 才是列表。
+    #[test]
+    fn git_view_defaults_to_tree_and_reads_both_choices() {
+        assert!(GitViewChoice::Tree.tree());
+        assert!(!GitViewChoice::List.tree());
+        for text in [
+            r#"{"theme":"dark"}"#,
+            r#"{"gitView":"garbage"}"#,
+            r#"{"gitView":7}"#,
+            r#"{"gitView":null}"#,
+            "not json",
+        ] {
+            assert_eq!(
+                ui_prefs_from_state(text).git_view,
+                GitViewChoice::Tree,
+                "{text:?} 不该被认成列表视图"
+            );
+        }
+        assert_eq!(
+            ui_prefs_from_state(r#"{"gitView":"list"}"#).git_view,
+            GitViewChoice::List
+        );
+        assert_eq!(UiPrefs::fallback().git_view, GitViewChoice::Tree);
     }
 
     /// 别的版本写的、手改的、根本不是 JSON 的：外观落到「跟随系统」，语言落到系统语言。
@@ -101,12 +172,14 @@ mod ui_state {
                 "{text:?} 不该被认成某一档"
             );
         }
-        // 旧文件只有 theme：语言取系统，theme 照读。
+        // 旧文件只有 theme：语言取系统，theme 照读，gitView 取默认树形。
         assert_eq!(
             ui_prefs_from_state(r#"{"theme":"dark"}"#),
             UiPrefs {
                 theme: ThemeChoice::Dark,
                 lang: i18n::from_os(),
+                git_view: GitViewChoice::Tree,
+                open_session: None,
             }
         );
     }
@@ -125,13 +198,20 @@ mod ui_state {
             "第一次启动没有文件，就该是跟随系统"
         );
         assert_eq!(first.lang, i18n::from_os(), "第一次启动的语言就是系统语言");
+        assert_eq!(
+            first.git_view,
+            GitViewChoice::Tree,
+            "第一次启动的版本控制默认视图是树形"
+        );
 
         let prefs = UiPrefs {
             theme: ThemeChoice::Dark,
             lang: Lang::Ru,
+            git_view: GitViewChoice::List,
+            open_session: Some("s-42".to_string()),
         };
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(&path, ui_prefs_state(prefs)).unwrap();
+        std::fs::write(&path, ui_prefs_state(&prefs)).unwrap();
         assert_eq!(read_ui_prefs(&path), prefs);
         std::fs::remove_dir_all(&dir).unwrap();
     }

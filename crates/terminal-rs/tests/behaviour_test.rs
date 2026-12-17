@@ -2,9 +2,9 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use terminal_rs::{
-    DEFAULT_COLS, DEFAULT_ROWS, FAMILY_CMD, FAMILY_POWERSHELL, PtyEvent, Shell, Terminal,
-    TerminalScreen, Utf8Decoder, clamp_size, detect_shell, input_for_key, normalize_windows_input,
-    terminal_env,
+    AnsiColor, DEFAULT_COLS, DEFAULT_ROWS, FAMILY_CMD, FAMILY_POWERSHELL, PtyEvent, Shell,
+    Terminal, TerminalScreen, Utf8Decoder, clamp_size, detect_shell, input_for_key,
+    normalize_windows_input, terminal_env,
 };
 
 #[test]
@@ -109,6 +109,28 @@ fn screen_renders_text_cursor_moves_and_erase() {
 }
 
 #[test]
+fn clearing_keeps_the_prompt_line_and_cursor_column() {
+    let mut screen = TerminalScreen::new(3, 40);
+    screen.feed("old output\r\nsecond line\r\nthird line\r\nPS E:\\projects\\ngy-lab-python> ");
+    assert_eq!(screen.history_len(), 1);
+    let cursor = screen.cursor();
+    screen.clear_keeping_cursor_line();
+    assert_eq!(screen.history_len(), 0);
+    assert_eq!(
+        screen.render_lines(),
+        vec!["PS E:\\projects\\ngy-lab-python>"]
+    );
+    assert_eq!(screen.cursor(), (0, cursor.1));
+
+    let mut styled = TerminalScreen::new(2, 20);
+    styled.feed("\x1b[32mPS E:\\>\x1b[0m dir");
+    styled.clear_keeping_cursor_line();
+    let lines = styled.render_styled_lines();
+    assert_eq!(lines[0].text, "PS E:\\> dir");
+    assert_eq!(lines[0].spans[0].style.fg, AnsiColor::Indexed(2));
+}
+
+#[test]
 fn screen_wraps_and_scrolls_into_history() {
     let mut wrapped = TerminalScreen::new(3, 5);
     wrapped.feed("abcde");
@@ -147,6 +169,66 @@ fn screen_handles_wide_chars_alt_screen_and_resize() {
     let mut title = TerminalScreen::new(2, 20);
     title.feed("\x1b]0;window title\x07ok");
     assert_eq!(title.render_lines(), vec!["ok"]);
+}
+
+#[test]
+fn sgr_attributes_separate_typed_text_from_psreadline_prediction() {
+    let mut screen = TerminalScreen::new(2, 40);
+    screen.feed("\x1b[93ma\x1b[97m\x1b[2m\x1b[3mvr-gcc\x1b[1;2H");
+    let lines = screen.render_styled_lines();
+    assert_eq!(lines[0].text, "avr-gcc");
+    assert_eq!(lines[0].spans.len(), 2);
+    assert_eq!(lines[0].spans[0].text, "a");
+    assert_eq!(lines[0].spans[0].style.fg, AnsiColor::Indexed(11));
+    assert!(!lines[0].spans[0].style.dim);
+    assert_eq!(lines[0].spans[1].text, "vr-gcc");
+    assert_eq!(lines[0].spans[1].style.fg, AnsiColor::Indexed(15));
+    assert!(lines[0].spans[1].style.dim);
+    assert!(lines[0].spans[1].style.italic);
+    assert_eq!(screen.cursor_render_position(), (0, 1));
+    assert_eq!(screen.render_lines(), vec!["avr-gcc"]);
+}
+
+#[test]
+fn sgr_resets_and_extended_colours_apply_to_following_cells() {
+    let mut screen = TerminalScreen::new(1, 20);
+    screen.feed(
+        "\x1b[31;4mred\x1b[0m \x1b[38;5;196m!\x1b[38;2;1;2;3m?\x1b[0;1;7mR",
+    );
+    let spans = &screen.render_styled_lines()[0].spans;
+    assert_eq!(spans[0].text, "red");
+    assert_eq!(spans[0].style.fg, AnsiColor::Indexed(1));
+    assert!(spans[0].style.underline);
+    assert_eq!(spans[1].text, " ");
+    assert_eq!(spans[1].style.fg, AnsiColor::Default);
+    assert!(!spans[1].style.underline);
+    assert_eq!(spans[2].text, "!");
+    assert_eq!(spans[2].style.fg, AnsiColor::Indexed(196));
+    assert_eq!(spans[3].text, "?");
+    assert_eq!(spans[3].style.fg, AnsiColor::Rgb(1, 2, 3));
+    assert_eq!(spans[4].text, "R");
+    assert_eq!(spans[4].style.fg, AnsiColor::Default);
+    assert!(spans[4].style.bold);
+    assert!(spans[4].style.reverse);
+}
+
+#[test]
+fn cursor_render_position_counts_scrollback_and_trimmed_tail() {
+    let mut screen = TerminalScreen::new(1, 10);
+    screen.feed("abc\r\ndef");
+    assert_eq!(screen.render_lines(), vec!["abc", "def"]);
+    assert_eq!(screen.cursor_render_position(), (1, 3));
+
+    let mut alt = TerminalScreen::new(2, 10);
+    alt.feed("main\x1b[?1049hxy");
+    assert_eq!(alt.render_lines(), vec!["xy"]);
+    assert_eq!(alt.cursor_render_position(), (0, 2));
+
+    let mut padded = TerminalScreen::new(2, 10);
+    padded.feed("ab   \x1b[1;3H");
+    assert_eq!(padded.render_lines(), vec!["ab"]);
+    // Cursor inside the trimmed trailing spaces lands at the end of the text.
+    assert_eq!(padded.cursor_render_position(), (0, 2));
 }
 
 #[test]

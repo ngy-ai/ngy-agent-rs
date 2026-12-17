@@ -629,4 +629,8 @@ pub(crate) struct SessionUiState {
     pub(crate) expanded_groups: Vec<String>,
     /// 源 `activeWorkspaceId`：点会话或工作区组头时高亮的那一行。
     pub(crate) active_workspace_id: Option<String>,
+    /// 分组头「⋯」菜单这次展开的方向：`false` 向下（`Anchor::TopRight`），`true` 向上
+    /// （`Anchor::BottomRight`）。菜单打开时按点击位置与窗口高度算好写进来，只有下方
+    /// 放不下才翻上去（ADR-152）。
+    pub(crate) group_menu_upward: bool,
 }

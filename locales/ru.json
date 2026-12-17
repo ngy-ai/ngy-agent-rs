@@ -530,6 +530,7 @@
   "workspaceFormNamePlaceholder": "Название рабочей области, например my-project",
   "workspaceFormRoot": "Корневой путь",
   "workspaceFormRootPlaceholder": "Абсолютный путь к локальной папке, например E:/projects/my-project",
+  "workspaceFormPickRoot": "Выбрать папку",
   "workspaceNameRequired": "Название рабочей области обязательно.",
   "workspaceRootRequired": "Корневой путь рабочей области обязателен.",
   "workspaceListEmpty": "Рабочие области не настроены",

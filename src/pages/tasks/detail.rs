@@ -5,6 +5,8 @@
 //! are extracted from the turn's events (`dao_rs::task_usage` / `task_result`),
 //! todos and board come from the session's rows. Only the view state lives on
 //! `TaskPaneState`; this module reads it and handles the toggles.
+//!
+//! 事实、提示词、结果与上面两块看板共用一层表面，靠上边缘发丝线分组（ADR-165）。
 
 use crate::pages::tasks::runtime::task_running_status;
 use crate::*;
@@ -120,9 +122,8 @@ impl Shell {
             });
         let status_color = task_status_color(theme, &task.status);
 
-        let basic = self
-            .detail_section(theme, tr(lang, "taskDetailBasic"))
-            .child(self.detail_row(
+        let basic = detail_section(theme, tr(lang, "taskDetailBasic"))
+            .child(detail_row(
                 theme,
                 tr(lang, "detailTaskId"),
                 div()
@@ -131,12 +132,12 @@ impl Shell {
                     .child(task.task_id.clone())
                     .into_any_element(),
             ))
-            .child(self.detail_row(
+            .child(detail_row(
                 theme,
                 tr(lang, "detailProvider"),
                 div().font_weight(FontWeight::SEMIBOLD).child(task.provider.clone()).into_any_element(),
             ))
-            .child(self.detail_row(
+            .child(detail_row(
                 theme,
                 tr(lang, "detailAgent"),
                 div()
@@ -145,12 +146,12 @@ impl Shell {
                     .child(agent_name)
                     .into_any_element(),
             ))
-            .child(self.detail_row(
+            .child(detail_row(
                 theme,
                 tr(lang, "detailModel"),
                 div().font_weight(FontWeight::SEMIBOLD).whitespace_normal().child(model).into_any_element(),
             ))
-            .child(self.detail_row(
+            .child(detail_row(
                 theme,
                 tr(lang, "detailStatus"),
                 div()
@@ -160,9 +161,8 @@ impl Shell {
                     .into_any_element(),
             ));
 
-        let runtime = self
-            .detail_section(theme, tr(lang, "taskDetailRuntime"))
-            .child(self.detail_row(
+        let runtime = detail_section(theme, tr(lang, "taskDetailRuntime"))
+            .child(detail_row(
                 theme,
                 tr(lang, "detailSession"),
                 div()
@@ -175,17 +175,17 @@ impl Shell {
                     })
                     .into_any_element(),
             ))
-            .child(self.detail_row(
+            .child(detail_row(
                 theme,
                 tr(lang, "detailCreated"),
                 div().font_weight(FontWeight::SEMIBOLD).child(stamp_of(&task.created_at)).into_any_element(),
             ))
-            .child(self.detail_row(
+            .child(detail_row(
                 theme,
                 tr(lang, "detailUpdated"),
                 div().font_weight(FontWeight::SEMIBOLD).child(stamp_of(&task.updated_at)).into_any_element(),
             ))
-            .child(self.detail_row(
+            .child(detail_row(
                 theme,
                 tr(lang, "detailEventsCount"),
                 div()
@@ -205,57 +205,16 @@ impl Shell {
                     .min_w(px(0.))
                     .flex_wrap()
                     .items_start()
-                    .gap_2()
+                    .gap_6()
+                    .pt_3()
+                    .border_t_1()
+                    .border_color(theme.border)
                     .child(basic)
                     .child(runtime),
             )
             .child(self.task_prompt_panel(theme, weak.clone(), task))
             .child(self.task_result_panel(theme, weak))
             .into_any_element()
-    }
-
-    fn detail_section(&self, theme: &Theme, title: &'static str) -> Div {
-        v_flex()
-            .flex_1()
-            .min_w(px(230.))
-            .gap_1()
-            .p_3()
-            .rounded_lg()
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.muted.opacity(0.25))
-            .child(
-                div()
-                    .text_xs()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme.muted_foreground)
-                    .pb_1()
-                    .child(title),
-            )
-    }
-
-    fn detail_row(&self, theme: &Theme, label: &'static str, value: AnyElement) -> Div {
-        h_flex()
-            .items_start()
-            .gap_2()
-            .w_full()
-            .min_w(px(0.))
-            .child(
-                div()
-                    .w(px(86.))
-                    .flex_shrink_0()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(label),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(px(0.))
-                    .text_xs()
-                    .text_color(theme.foreground)
-                    .child(value),
-            )
     }
 
     fn task_prompt_panel(&self, theme: &Theme, weak: WeakEntity<Self>, task: &Task) -> AnyElement {
@@ -265,20 +224,25 @@ impl Shell {
             .w_full()
             .min_w(px(0.))
             .gap_2()
-            .p_3()
-            .rounded_lg()
-            .border_1()
+            .pt_3()
+            .border_t_1()
             .border_color(theme.border)
-            .bg(theme.muted.opacity(0.25))
-            .child(collapsible_title(
-                theme,
-                weak,
-                "prompt",
-                tr(lang, "taskDetailPrompt"),
-                open,
-                lang,
-                |shell| shell.toggle_task_prompt(),
-            ));
+            .child(
+                h_flex()
+                    .w_full()
+                    .min_w(px(0.))
+                    .items_center()
+                    .gap_2()
+                    .child(collapsible_title(
+                        theme,
+                        weak,
+                        "prompt",
+                        tr(lang, "taskDetailPrompt"),
+                        open,
+                        lang,
+                        |shell| shell.toggle_task_prompt(),
+                    )),
+            );
         if open {
             panel = panel.child(code_block(theme, &task.query, false));
         }
@@ -318,6 +282,48 @@ fn agent_display_name(agent: &Agent, lang: Lang) -> String {
         }
     }
     agent.name.clone()
+}
+
+/// 任务详情里「基础信息 / 运行信息」两格共用的分组壳；独立任务窗口也复用这层。
+/// 边框 / 底色交给外层那一个面板，这里只留标题与行距，避免卡片套卡片（ADR-165）。
+pub(crate) fn detail_section(theme: &Theme, title: &'static str) -> Div {
+    v_flex()
+        .flex_1()
+        .min_w(px(230.))
+        .gap_2()
+        .child(
+            div()
+                .text_xs()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(theme.muted_foreground)
+                .pb_1()
+                .child(title),
+        )
+}
+
+/// 标签 + 值的一行（标签固定 86 px）；详情页签与独立任务窗口共用。
+pub(crate) fn detail_row(theme: &Theme, label: &'static str, value: AnyElement) -> Div {
+    h_flex()
+        .items_start()
+        .gap_2()
+        .w_full()
+        .min_w(px(0.))
+        .child(
+            div()
+                .w(px(86.))
+                .flex_shrink_0()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(label),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.))
+                .text_xs()
+                .text_color(theme.foreground)
+                .child(value),
+        )
 }
 
 pub(super) fn collapsible_title(

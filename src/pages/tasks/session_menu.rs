@@ -190,7 +190,7 @@ impl Shell {
 
     /// 确认删除会话：最后一个会话的守卫在 `dao-rs` 里（源先 fetchSessions 再判
     /// `list.length <= 1`），拒绝时把源全局错误句写进任务列回执。
-    pub(crate) fn confirm_session_delete(&mut self) {
+    pub(crate) fn confirm_session_delete(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((session_id, _)) = self.session_menu.delete_pending.take() else {
             return;
         };
@@ -211,11 +211,14 @@ impl Shell {
                         })
                         .map(|session| session.session_id.clone());
                     match next {
-                        Some(session_id) => self.select_console_session(session_id),
+                        Some(session_id) => {
+                            self.select_console_session(session_id, window, cx)
+                        }
                         None => {
                             self.selected_session = None;
                             clear_task_selection(self);
                             self.refresh_context_usage();
+                            self.remember_open_session();
                         }
                     }
                 }
@@ -398,10 +401,10 @@ impl Shell {
                                             .primary()
                                             .compact()
                                             .label(tr(lang, "guiConfirmDelete"))
-                                            .on_click(move |_, _, cx| {
+                                            .on_click(move |_, window, cx| {
                                                 let target = confirm_target.clone();
                                                 let _ = target.update(cx, |this, cx| {
-                                                    this.confirm_session_delete();
+                                                    this.confirm_session_delete(window, cx);
                                                     cx.notify();
                                                 });
                                             }),

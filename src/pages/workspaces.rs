@@ -125,10 +125,10 @@ impl Shell {
                 ))
                 .id(SharedString::from(format!("workspace-{workspace_id}")))
                 .cursor_pointer()
-                .click(theme, move |_, _, app| {
+                .click(theme, move |_, window, app| {
                     let workspace_id = workspace_id.clone();
                     let _ = open_target.update(app, |this, cx| {
-                        this.open_workspace(workspace_id);
+                        this.open_workspace(workspace_id, window, cx);
                         cx.notify();
                     });
                 });

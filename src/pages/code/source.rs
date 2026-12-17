@@ -1,5 +1,5 @@
 //! 版本控制面板：后台跑 `git status --porcelain -b`，显示当前分支与改动，
-//! 支持树形 / 列表两种排布，点改动打开文件。
+//! 支持树形 / 列表两种排布（初始取全局配置的默认值，ADR-139），点改动打开文件。
 
 use gpui_kit::assets::IconName;
 
@@ -43,8 +43,9 @@ impl Shell {
 
     pub(crate) fn code_source_panel(&self, cx: &mut Context<Self>, theme: &Theme) -> AnyElement {
         let lang = self.lang;
+        let tree_view = self.code.git_tree_view;
         let weak = cx.weak_entity();
-        let refresh_target = weak.clone();
+        let menu_target = weak;
         let header = h_flex()
             .items_center()
             .justify_between()
@@ -58,16 +59,49 @@ impl Shell {
                     .child(tr(lang, "codeViewSource")),
             )
             .child(
-                Button::new("code-source-refresh")
+                Button::new("code-source-more")
                     .ghost()
                     .compact()
-                    .icon(IconName::RefreshCw)
-                    .tooltip(tr(lang, "codeRefresh"))
-                    .on_click(move |_, _, cx| {
-                        let target = refresh_target.clone();
-                        let _ = target.update(cx, |this, cx| {
-                            this.refresh_code_git(cx);
-                        });
+                    .icon(IconName::Ellipsis)
+                    .tooltip(tr(lang, "codeSourceMore"))
+                    .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {
+                        let mut menu = menu.min_w(px(180.));
+                        let w = menu_target.clone();
+                        menu = menu.item(
+                            PopupMenuItem::new(tr(lang, "codeRefresh").to_string()).on_click(
+                                move |_, _, cx| {
+                                    let target = w.clone();
+                                    let _ = target.update(cx, |this, cx| {
+                                        this.refresh_code_git(cx);
+                                    });
+                                },
+                            ),
+                        );
+                        let w = menu_target.clone();
+                        menu = menu.item(
+                            PopupMenuItem::new(tr(lang, "codeGitTreeView").to_string())
+                                .checked(tree_view)
+                                .on_click(move |_, _, cx| {
+                                    let target = w.clone();
+                                    let _ = target.update(cx, |this, cx| {
+                                        this.code.git_tree_view = true;
+                                        cx.notify();
+                                    });
+                                }),
+                        );
+                        let w = menu_target.clone();
+                        menu = menu.item(
+                            PopupMenuItem::new(tr(lang, "codeGitListView").to_string())
+                                .checked(!tree_view)
+                                .on_click(move |_, _, cx| {
+                                    let target = w.clone();
+                                    let _ = target.update(cx, |this, cx| {
+                                        this.code.git_tree_view = false;
+                                        cx.notify();
+                                    });
+                                }),
+                        );
+                        menu
                     }),
             );
         let panel = v_flex().size_full().min_h(px(0.)).child(header);
@@ -94,12 +128,6 @@ impl Shell {
                 }
                 block
             } else {
-                let toggle_target = weak;
-                let toggle_label = if self.code.git_tree_view {
-                    tr(lang, "codeGitListView")
-                } else {
-                    tr(lang, "codeGitTreeView")
-                };
                 let branch = code_git_branch_label(git);
                 let mut block = v_flex()
                     .p_2()
@@ -108,7 +136,6 @@ impl Shell {
                     .child(
                         h_flex()
                             .items_center()
-                            .justify_between()
                             .gap_2()
                             .child(
                                 h_flex()
@@ -132,21 +159,6 @@ impl Shell {
                                                 branch.to_string()
                                             }),
                                     ),
-                            )
-                            .child(
-                                Button::new("code-source-toggle")
-                                    .ghost()
-                                    .compact()
-                                    .text_xs()
-                                    .label(toggle_label)
-                                    .on_click(move |_, _, cx| {
-                                        let target = toggle_target.clone();
-                                        let _ = target.update(cx, |this, cx| {
-                                            this.code.git_tree_view =
-                                                !this.code.git_tree_view;
-                                            cx.notify();
-                                        });
-                                    }),
                             ),
                     );
                 if !git.message.is_empty() {
@@ -205,7 +217,7 @@ impl Shell {
     ) -> AnyElement {
         let mut list = v_flex().gap(px(1.)).w_full();
         for (index, change) in changes.iter().enumerate() {
-            list = list.child(self.code_git_change_row(cx, theme, index, change));
+            list = list.child(self.code_git_change_row(cx, theme, index, 0, change));
         }
         list.into_any_element()
     }
@@ -216,35 +228,38 @@ impl Shell {
         theme: &Theme,
         changes: &[code_rs::CodeGitChange],
     ) -> AnyElement {
-        let groups = code_git_groups(changes);
-        let mut list = v_flex().gap_1().w_full();
+        let rows = code_git_tree_rows(changes, &self.code.git_collapsed);
+        let mut list = v_flex().gap(px(1.)).w_full().p_1();
         let mut index = 0usize;
-        for (folder, items) in groups {
-            if folder.is_empty() {
-                for change in &items {
-                    list = list.child(self.code_git_change_row(cx, theme, index, change));
-                    index += 1;
-                }
-                continue;
-            }
-            let collapsed = self.code.git_collapsed.contains(&folder);
-            let weak = cx.weak_entity();
-            let folder_toggle = folder.clone();
-            let chevron = if collapsed {
-                IconName::ChevronRight
-            } else {
-                IconName::ChevronDown
-            };
-            list = list.child(
-                v_flex()
-                    .gap(px(1.))
-                    .w_full()
-                    .child(
+        for row in rows {
+            match row {
+                GitTreeRow::Folder {
+                    path,
+                    name,
+                    depth,
+                    count,
+                    collapsed,
+                } => {
+                    let weak = cx.weak_entity();
+                    let folder_toggle = path.clone();
+                    let chevron = if collapsed {
+                        IconName::ChevronRight
+                    } else {
+                        IconName::ChevronDown
+                    };
+                    // 版本控制也走 Material Icon Theme（ADR-133）：文件夹按名字与
+                    // 展开态选图标，颜色由 SVG 自带（不挂 `text_color`）。
+                    let folder_icon = crate::assets::material_icons::icon_path(
+                        crate::assets::material_icons::folder_icon_id(&name, !collapsed),
+                    );
+                    list = list.child(
                         h_flex()
-                            .id(SharedString::from(format!("code-git-folder-{folder}")))
+                            .id(SharedString::from(format!("code-git-folder-{path}")))
                             .items_center()
                             .gap_1()
-                            .px_1()
+                            .w_full()
+                            .pl(px(8. + depth as f32 * 12.))
+                            .pr_1()
                             .py(px(2.))
                             .rounded_md()
                             .child(
@@ -253,16 +268,9 @@ impl Shell {
                                     .text_color(theme.muted_foreground),
                             )
                             .child(
-                                // 版本控制也走 Material Icon Theme（ADR-133）：文件夹按名字与
-                                // 展开态选图标，颜色由 SVG 自带（不挂 `text_color`）。
-                                gpui_kit::img(crate::assets::material_icons::icon_path(
-                                    crate::assets::material_icons::folder_icon_id(
-                                        folder.rsplit('/').next().unwrap_or(&folder),
-                                        !collapsed,
-                                    ),
-                                ))
-                                .size(px(15.))
-                                .into_any_element(),
+                                gpui_kit::img(folder_icon)
+                                    .size(px(15.))
+                                    .into_any_element(),
                             )
                             .child(
                                 div()
@@ -271,13 +279,13 @@ impl Shell {
                                     .text_xs()
                                     .whitespace_nowrap()
                                     .text_ellipsis()
-                                    .child(folder.clone()),
+                                    .child(name),
                             )
                             .child(
                                 div()
                                     .text_xs()
                                     .text_color(theme.muted_foreground)
-                                    .child(items.len().to_string()),
+                                    .child(count.to_string()),
                             )
                             .click(theme, move |_, _, app| {
                                 let target = weak.clone();
@@ -289,11 +297,10 @@ impl Shell {
                                     cx.notify();
                                 });
                             }),
-                    ),
-            );
-            if !collapsed {
-                for change in &items {
-                    list = list.child(self.code_git_change_row(cx, theme, index, change));
+                    );
+                }
+                GitTreeRow::File { depth, change } => {
+                    list = list.child(self.code_git_change_row(cx, theme, index, depth, &change));
                     index += 1;
                 }
             }
@@ -306,6 +313,7 @@ impl Shell {
         cx: &mut Context<Self>,
         theme: &Theme,
         index: usize,
+        depth: usize,
         change: &code_rs::CodeGitChange,
     ) -> Stateful<Div> {
         let weak = cx.weak_entity();
@@ -327,7 +335,8 @@ impl Shell {
             .items_center()
             .gap_2()
             .w_full()
-            .px_1()
+            .pl(px(8. + depth as f32 * 12.))
+            .pr_1()
             .py(px(2.))
             .rounded_md()
             .child(

@@ -2,8 +2,9 @@ use std::fs;
 use std::path::PathBuf;
 
 use code_rs::{
-    CodeError, RevealCommand, relative_to_root, resolve_in_workspace, reveal_command,
-    workspace_root,
+    CodeError, OpenCommand, RevealCommand, open_command, open_in_default_app,
+    open_url_in_default_app, relative_to_root, resolve_in_workspace, reveal_command, stat_file,
+    workspace_root, write_html_preview_file,
 };
 
 fn temp_dir(label: &str) -> PathBuf {
@@ -111,4 +112,109 @@ fn reveal_command_matches_platform() {
             RevealCommand::Argv(vec!["xdg-open".to_string(), "C:/work".to_string()])
         );
     }
+}
+
+#[test]
+fn stat_file_reports_size_and_refuses_missing_or_folders() {
+    let base = temp_dir("stat");
+    let root = base.join("ws");
+    fs::create_dir_all(root.join("dir")).unwrap();
+    fs::write(root.join("hello.txt"), b"hello").unwrap();
+
+    let stat = stat_file(&root, "hello.txt").unwrap();
+    assert_eq!(stat.path, "hello.txt");
+    assert_eq!(stat.size, 5);
+    assert_eq!(
+        stat_file(&root, "missing.txt"),
+        Err(CodeError::not_found("File not found."))
+    );
+    assert_eq!(
+        stat_file(&root, "dir"),
+        Err(CodeError::not_found("File not found."))
+    );
+    assert_eq!(
+        stat_file(&root, "../outside"),
+        Err(CodeError::forbidden())
+    );
+    let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
+fn open_command_matches_platform() {
+    let target = PathBuf::from("C:/work/clip.mp4");
+    let command = open_command(&target);
+    if cfg!(windows) {
+        assert_eq!(
+            command,
+            OpenCommand::WindowsStart("\"\" \"C:/work/clip.mp4\"".to_string())
+        );
+    } else if cfg!(target_os = "macos") {
+        assert_eq!(
+            command,
+            OpenCommand::Argv(vec![
+                "open".to_string(),
+                "C:/work/clip.mp4".to_string()
+            ])
+        );
+    } else {
+        assert_eq!(
+            command,
+            OpenCommand::Argv(vec![
+                "xdg-open".to_string(),
+                "C:/work/clip.mp4".to_string()
+            ])
+        );
+    }
+}
+
+#[test]
+fn open_in_default_app_guards_the_workspace_without_spawning() {
+    let base = temp_dir("open");
+    let root = base.join("ws");
+    fs::create_dir_all(&root).unwrap();
+    assert_eq!(
+        open_in_default_app(&root, "missing.mp3"),
+        Err(CodeError::not_found("File not found."))
+    );
+    assert_eq!(
+        open_in_default_app(&root, "../outside.mp3"),
+        Err(CodeError::forbidden())
+    );
+    let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
+fn open_url_in_default_app_rejects_unsafe_schemes_without_spawning() {
+    for bad in [
+        "javascript:alert(1)",
+        "file:///C:/Windows/win.ini",
+        "docs/other.html",
+        "#section",
+        "https://example.com/a b",
+        "https://example.com/\"quoted\"",
+        "",
+    ] {
+        assert!(open_url_in_default_app(bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn write_html_preview_file_writes_a_fresh_html_file_each_time() {
+    let first = write_html_preview_file("<!doctype html><p>one</p>").unwrap();
+    let second = write_html_preview_file("<!doctype html><p>two</p>").unwrap();
+    assert_ne!(first, second);
+    assert_eq!(
+        first.extension().and_then(|extension| extension.to_str()),
+        Some("html")
+    );
+    assert_eq!(
+        fs::read_to_string(&first).unwrap(),
+        "<!doctype html><p>one</p>"
+    );
+    assert_eq!(
+        fs::read_to_string(&second).unwrap(),
+        "<!doctype html><p>two</p>"
+    );
+    let _ = fs::remove_file(&first);
+    let _ = fs::remove_file(&second);
 }

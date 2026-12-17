@@ -485,10 +485,14 @@ pub(crate) fn masked_key(key: &str, lang: Lang) -> String {
 /// The three are not decoration: `default` means nobody has chosen, `env` means a
 /// variable did, and `database` means an operator did — and only the last one will
 /// survive the next deployment.
+///
+/// `ui` is the window's own `ui.json` preference (ADR-139): a card added to the
+/// config page that describes this window rather than the Python store.
 pub(crate) fn source_badge(theme: &Theme, source: &str, lang: Lang) -> impl IntoElement {
     match source {
         "database" => status_badge(theme, tr(lang, "retentionSourceDb"), theme.success),
         "env" => status_badge(theme, tr(lang, "webSearchSourceEnv"), theme.primary),
+        "ui" => status_badge(theme, tr(lang, "guiPrefsSourceWindow"), theme.info),
         _ => status_badge(theme, tr(lang, "retentionSourceDefault"), theme.muted_foreground),
     }
 }

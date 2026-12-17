@@ -101,6 +101,8 @@ fn switching_turns_resets_the_detail_view_but_keeps_the_todo_fold_preference() {
     pane.result_fullscreen = true;
     pane.result_copied = true;
     pane.todo_panel_open = false;
+    pane.expand_task("task-a");
+    pane.panel_fullscreen = true;
 
     pane.reset_for_task();
     assert_eq!(pane.tab, TaskTab::Detail);
@@ -115,8 +117,33 @@ fn switching_turns_resets_the_detail_view_but_keeps_the_todo_fold_preference() {
     assert!(!pane.result_fullscreen);
     assert!(!pane.result_copied);
     assert!(!pane.todo_panel_open);
+    assert!(pane.expanded_task.is_none());
+    assert!(!pane.panel_fullscreen);
 
     pane.clear();
     assert_eq!(pane.tab, TaskTab::Detail);
     assert!(!pane.todo_panel_open);
+}
+
+/// 合并任务台（ADR-121）：展开项是单槽位，展开别的任务就折叠前面的；列表标题的
+/// 折叠按钮清空展开项并同时收起全屏层。
+#[test]
+fn expanding_a_turn_collapses_the_one_open_before() {
+    let mut pane = TaskPaneState::default();
+    assert!(pane.expanded_task.is_none());
+    pane.expand_task("a");
+    assert!(pane.is_task_expanded("a"));
+    pane.expand_task("b");
+    assert_eq!(pane.expanded_task.as_deref(), Some("b"));
+    assert!(!pane.is_task_expanded("a"), "展开 b 时 a 必须折叠");
+
+    pane.panel_fullscreen = true;
+    pane.collapse_detail();
+    assert!(pane.expanded_task.is_none());
+    assert!(!pane.panel_fullscreen, "折叠详情时全屏层不能悬空");
+
+    pane.expand_task("c");
+    assert!(pane.is_task_expanded("c"));
+    pane.collapse_detail();
+    assert!(pane.expanded_task.is_none());
 }

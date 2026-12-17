@@ -208,6 +208,16 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **文件列与停靠面板最小宽度也按 300 物理像素 2026-12-16（ADR-147）**：`WORKBENCH_DOCK_MIN_WIDTH` / `WORKBENCH_FILE_MIN_WIDTH` 改为物理像素 300（原逻辑 240），新增 `physical_min_logical` / `WorkbenchMins` / `workbench_mins(scale_factor)` 统一折算三处下限；三处 clamp 与 `workbench_*` 方法改为传 `mins`；`tests/workbench.rs` 断言 100% 下 300 逻辑像素、125% 下 240 逻辑像素，并补 100% 下停靠 / 文件列最窄断言；`cargo check` 无警告、`cargo test --bin ngy-rust-agent workbench` 10 通过。
 
+**工作空间标题行改为新建入口 2026-12-16（ADR-166）**：`pages/tasks/sessions.rs::session_workspaces_header` 去掉整行 `.click`（不再跳工作区页）与 `count` 数字，`bare_row` 补 `.cursor_default()`；右端换成 ghost / compact 的 `Button` + `IconName::Plus`（tooltip `workspaceFormCreate`），点击调 `open_workspace_create` 打开挂在窗口根上的「新建工作空间」模态；`cargo build` 通过、`cargo test` 150 通过（含图标与语言包键检查），实拍确认点标题文字不跳转、`+` 打开新建表单。
+
+**新建工作空间根路径可点选文件夹 2026-12-16（ADR-167）**：`forms/workspace.rs::workspace_form` 把「空间根路径」改成输入框 + `action_button`「选择文件夹」一行，点击经 `app.spawn` 前台任务复用 `dialogs::pick_folder()`（与技能安装页 ADR-105 同一条 Windows `IFileOpenDialog`，非 Windows 返回 `None`），只在拿到路径时经 `window_handle.update` 写回输入框并清掉红字，取消不动表单；不用 `on_click` / `window.defer` 直接开对话框，否则 `Show` 泵消息时侧栏时钟重入更新会 panic；六语包各加 `workspaceFormPickRoot` 键；`cargo check` 通过、`cargo test --bin ngy-rust-agent` 152 通过（含语言包键集一致；期间仓库另有一路测试加入），实拍确认按钮出现在路径输入框右侧，点击弹出原生选择文件夹对话框并回填 `E:\projects\ngy-py-agent`，进程未崩溃（临时库与截图走完即删）。
+
+**工作台新建工作空间后绑空会话 2026-12-16（ADR-168）**：`Shell` 增 `workspace_create_binds_session`，工作台会话列 `+` 改调 `open_workspace_create_from_workbench`，工作区管理页与编辑 / 取消仍走 `open_workspace_create`；`submit_workspace` 按 `bind_session_after_workspace_create` 的纯规则决定是否调 `ensure_workspace_session` 建空会话并 `select_console_session`，不设 `workspace_scope`；补两条单测（最新会话选择、仅工作台新建），`cargo build` 通过、`cargo test --bin ngy-rust-agent` 152 通过；副本库实拍未完成（应用进程异常退出）。
+
+**根路径带出工作空间名称 2026-12-16（ADR-169）**：`forms/workspace.rs` 加纯函数取路径末段目录名（两种斜杠、尾部分隔符、盘符根无名字），`Shell` 增 `workspace_auto_name` 与根路径输入订阅（两个构造器都挂），打字经 `InputEvent::Change`、选文件夹经显式调用汇到 `fill_workspace_name_from_root`；名字为空或仍是上次自动填的值才覆盖，手写名字保留；编辑态与取消 / 保存后清记录；`tests/workspace_form.rs` 四例，`cargo check` 通过、`cargo test --bin ngy-rust-agent` 156 通过；实拍确认输入路径带出末段、手写名不被覆盖、选文件夹后带出所选目录名。
+
+**关闭时记住任务台会话并在启动时恢复 2026-12-16（ADR-170）**：`UiPrefs` 增 `openSession`（不再 `Copy`），选中会话即整份写 `ui.json`，覆盖会话行 / 右键菜单 / 添加会话 / 打开工作区 / 从任务打开 / 分支 / 编程模式全部入口，失败静默；启动时 `restore_open_session` 用记住的 id 覆盖默认最新会话，纯函数 `folded_workspaces_for` 只留它所在工作区展开、其余折起，在「任务」组则折起所有工作区，`NGY_UI` 隔离副本库实拍两种情形均符合；`cargo check --workspace` 通过、`cargo test --bin ngy-rust-agent` 158 通过，改坏折叠规则后新测试确实红。
+
 **会话列分组头对齐「工作台」标题与「任务」组去文件夹图标 2026-12-16（ADR-144）**：`pages/tasks/sessions.rs` 的 `session_workspaces_header` 与 `session_group_header` 在 `bare_row()` 后覆写 `.px_0()`，折叠按钮覆写 `.w(px(16.))`，让「工作空间」标题、工作区行和任务行与列顶「工作台」标题同从 `p_3` 12px 起排；`session_group_header` 仅在 `workspace_id.is_some()` 时画文件夹图标，无工作区的「任务」组保留折叠箭头 / 名称 / 计数 / `+` 且行高样式一致；`cargo test --bin ngy-rust-agent` 136 通过，125% DPI 临时副本库实拍确认左缘对齐。
 
 ## 依赖替换对照

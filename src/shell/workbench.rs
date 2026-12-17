@@ -1,9 +1,9 @@
-//! 工作台壳层（默认首页）：底部状态栏、左下「工作台」开关、右下工具面板与配置入口。
+//! 工作台壳层（默认首页）：底部状态栏、左下「工作台」开关、右侧停靠面板与配置入口。
 //!
-//! 默认进入任务台且不显示左侧导航；状态栏左侧的工作台按钮显示或隐藏任务台的
-//! 左侧会话列（工作区 / 会话列表）；状态栏右侧的配置按钮切到管理页
-//! （左侧导航 + 概览），再次点击回到任务台工作台；工具按钮在窗口最右侧挂起对应面板，
-//! 再次点击隐藏。
+//! 默认进入任务台且不显示左侧导航，最右侧默认展开资源管理面板；状态栏左侧的
+//! 工作台按钮显示或隐藏任务台的左侧会话列（会话列表），智能体按钮显隐任务面板
+//! （任务列表与任务窗口）；状态栏右侧的配置按钮切到管理页（左侧导航 + 概览），
+//! 再次点击回到任务台工作台；工具按钮在窗口最右侧挂起对应面板，再次点击隐藏。
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Sizable as _;
@@ -13,20 +13,126 @@ use crate::pages::code::CodeView;
 use crate::*;
 
 pub(crate) const WORKBENCH_DOCK_WIDTH: f32 = 320.;
-/// 右侧停靠面板最窄宽度：面板标题栏（「终端 pwsh (…)」+ 三枚图标）放得下。
-pub(crate) const WORKBENCH_DOCK_MIN_WIDTH: f32 = 240.;
-/// 拖动停靠分隔线时，左侧任务台要保住的最小宽度：两列固定列 + 日志列下限 +
-/// 两侧窄留白（带停靠面板时页面按 `NARROW_PAGE_PADDING` 留白，见 `body`）。
-pub(crate) const WORKBENCH_DOCK_LEFT_MIN_WIDTH: f32 =
-    SESSION_PANE_WIDTH + TASK_PANE_WIDTH + TASK_LOG_PANE_WIDTH_MIN + NARROW_PAGE_PADDING * 2.;
+/// 右侧停靠面板（资源管理 / 搜索 / 版本控制 / 终端）最窄宽度：用户指定 300（屏幕物理
+/// 像素，ADR-145/147）。与中间任务台、文件编辑列一样按窗口缩放因子折成逻辑像素后夹取。
+pub(crate) const WORKBENCH_DOCK_MIN_WIDTH: f32 = 300.;
+/// 拖动分隔线调整宽度时，中间任务台正文（会话列与停靠 / 文件列之间）要保住的最小
+/// 宽度（用户指定 300，ADR-140/143/144）：停靠面板、文件列与会话列三处夹取共用。
+/// 这是**屏幕物理像素**；gpui 的长度单位是逻辑像素，高 DPI 缩放下会被放大，所以夹取
+/// 前要用 `workbench_mins` 按当前窗口缩放因子折回逻辑像素。
+pub(crate) const WORKBENCH_CONSOLE_PANE_MIN_WIDTH: f32 = 300.;
+/// 把物理像素下限折成 gpui 逻辑像素（ADR-143）；缩放因子非法时退回原值。
+pub(crate) fn physical_min_logical(physical: f32, scale_factor: f32) -> f32 {
+    if scale_factor > 0. {
+        physical / scale_factor
+    } else {
+        physical
+    }
+}
+/// 工作台三处面板（中间任务台 / 文件编辑列 / 右侧停靠面板）按当前窗口缩放因子折成的
+/// 逻辑像素下限（ADR-147）：三者都按用户指定的 300 屏幕物理像素计。
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct WorkbenchMins {
+    pub(crate) console: f32,
+    pub(crate) dock: f32,
+    pub(crate) file: f32,
+}
+pub(crate) fn workbench_mins(scale_factor: f32) -> WorkbenchMins {
+    WorkbenchMins {
+        console: physical_min_logical(WORKBENCH_CONSOLE_PANE_MIN_WIDTH, scale_factor),
+        dock: physical_min_logical(WORKBENCH_DOCK_MIN_WIDTH, scale_factor),
+        file: physical_min_logical(WORKBENCH_FILE_MIN_WIDTH, scale_factor),
+    }
+}
+/// 拖动停靠分隔线时，左侧任务台要保住的最小逻辑宽度：会话列 + 中间任务台最小宽度。
+pub(crate) fn workbench_dock_left_min(console_min: f32) -> f32 {
+    SESSION_PANE_WIDTH + console_min
+}
 pub(crate) const WORKBENCH_STATUS_BAR_HEIGHT: f32 = 26.;
+/// 停靠面板左侧的文件列默认宽度（ADR-124）：打开文件时插在内容区与停靠
+/// 面板之间，显示 / 编辑当前文件。
+pub(crate) const WORKBENCH_FILE_WIDTH: f32 = 400.;
+/// 文件列最窄宽度：用户指定 300（屏幕物理像素，ADR-147）：编辑器与预览卡片仍能读出
+/// 几列字，按窗口缩放因子折成逻辑像素后夹取。
+pub(crate) const WORKBENCH_FILE_MIN_WIDTH: f32 = 300.;
+/// 左侧会话列最窄宽度（ADR-136）：分组头的折叠箭头、文件夹图标与添加按钮仍
+/// 并排，标题 / 日期由省略号收尾。
+pub(crate) const WORKBENCH_SESSION_PANE_MIN_WIDTH: f32 = 200.;
+
+/// 把拖动会话列分隔线给出的宽度夹在「会话列最窄」与「右侧任务台保住最小宽度」
+/// 之间。`right_reserved` 是右侧已占用的固定列（停靠面板 + 文件列），`mins` 是按窗口
+/// 缩放因子折成逻辑像素的中间任务台下限。窗口窄到上限低于会话列最窄时保 200，与停靠
+/// 面板「保面板最窄」的处理一致（ADR-118/140）。
+pub(crate) fn clamp_session_pane_width(
+    width: f32,
+    window_width: f32,
+    right_reserved: f32,
+    mins: WorkbenchMins,
+) -> f32 {
+    let max = (window_width - right_reserved - mins.console)
+        .max(WORKBENCH_SESSION_PANE_MIN_WIDTH);
+    width.clamp(WORKBENCH_SESSION_PANE_MIN_WIDTH, max)
+}
 
 /// 把拖动分隔线给出的停靠面板宽度夹在「面板最窄」与「左侧任务台保住最小宽度」之间。
-/// 窗口窄到这两条打架时（最小窗 1009 下上限只剩 177）保面板最窄，由窄窗自己的
-/// 策略承担左侧压缩。
-pub(crate) fn clamp_dock_width(width: f32, window_width: f32) -> f32 {
-    let max = (window_width - WORKBENCH_DOCK_LEFT_MIN_WIDTH).max(WORKBENCH_DOCK_MIN_WIDTH);
-    width.clamp(WORKBENCH_DOCK_MIN_WIDTH, max)
+/// `file_reserved` 是左侧文件列当前占用的宽度（不可见时为 0）：停靠面板与文件列同在一行，
+/// 不扣掉它，文件列打开时拖停靠分隔线会把中间任务台压到 0（ADR-146）。窗口窄到上限
+/// 低于面板最窄时保面板最窄，由窄窗自己的策略承担左侧压缩。
+pub(crate) fn clamp_dock_width(
+    width: f32,
+    window_width: f32,
+    mins: WorkbenchMins,
+    file_reserved: f32,
+) -> f32 {
+    let max = (window_width - workbench_dock_left_min(mins.console) - file_reserved)
+        .max(mins.dock);
+    width.clamp(mins.dock, max)
+}
+
+/// 文件列宽度夹取：默认 400，窗口缩窄或停靠面板拉开时先让文件列收窄，
+/// 直到左侧任务台保住会话列 + 中间任务台最小宽度（300 物理像素，ADR-140/147）或
+/// 文件列最窄 300 物理像素（ADR-147）。
+pub(crate) fn clamp_file_column_width(
+    width: f32,
+    window_width: f32,
+    dock_width: f32,
+    mins: WorkbenchMins,
+) -> f32 {
+    let max = (window_width - dock_width - workbench_dock_left_min(mins.console))
+        .max(mins.file);
+    width.clamp(mins.file, max)
+}
+
+/// 任务台的「工作台」列是否出现（ADR-125）：它像右侧停靠面板一样独占窗口一列，
+/// 只在工作台的任务台页面里、且状态栏左侧工作台按钮没有把它收起时渲染。
+pub(crate) fn workbench_session_column_visible(
+    management_view: bool,
+    page: Page,
+    session_pane_visible: bool,
+) -> bool {
+    !management_view && page == Page::Tasks && session_pane_visible
+}
+
+/// 任务台页头「智能体」是否与任务面板同显隐（ADR-161）：状态栏的智能体按钮
+/// 收起合并面板时连页头一起收起，正文是整块空白，不再留一个孤零零的标题。
+/// 管理页与其它页面的页头不归这个开关管。
+pub(crate) fn workbench_task_heading_visible(
+    management_view: bool,
+    page: Page,
+    console_pane_visible: bool,
+) -> bool {
+    !(page == Page::Tasks && !management_view && !console_pane_visible)
+}
+
+/// 停靠面板左侧的文件列是否出现：只在工作台（非管理页）里、停靠面板
+/// 实际渲染了内容且当前有选中的文件页签时。
+pub(crate) fn workbench_file_column_visible(
+    management_view: bool,
+    right_panel: Option<WorkbenchPanel>,
+    dock_note: Option<&str>,
+    active_tab: bool,
+) -> bool {
+    !management_view && right_panel.is_some() && dock_note.is_none() && active_tab
 }
 
 /// 拖动停靠分隔线时的拖拽载荷（`ResizeHandle::on_drag` 要一个 `T: Clone`），
@@ -35,6 +141,28 @@ pub(crate) fn clamp_dock_width(width: f32, window_width: f32) -> f32 {
 pub(crate) struct DockDrag;
 
 impl Render for DockDrag {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+    }
+}
+
+/// 拖动文件列左侧分隔线时的拖拽载荷（ADR-135）：与 `DockDrag` 分开，
+/// 两种拖拽各自由所在的容器接收 `on_drag_move`，互不串台。
+#[derive(Clone)]
+pub(crate) struct FileColumnDrag;
+
+impl Render for FileColumnDrag {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+    }
+}
+
+/// 拖动左侧会话列分隔线时的拖拽载荷（ADR-136）：与另外两种拖拽分开，
+/// 各自由所在容器接收 `on_drag_move`，互不串台。
+#[derive(Clone)]
+pub(crate) struct SessionPaneDrag;
+
+impl Render for SessionPaneDrag {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div()
     }
@@ -82,7 +210,7 @@ impl WorkbenchPanel {
     }
 }
 
-/// 窗口壳层的视图状态：默认是工作台（任务台可见、右侧无面板），
+/// 窗口壳层的视图状态：默认是工作台（任务台可见、右侧资源管理面板展开），
 /// 配置入口切到管理页（左侧导航 + 当前页），工具入口在右侧挂面板。
 pub(crate) struct WorkbenchState {
     /// 是否处于管理页（左侧导航 + 右侧页面）。默认 `false` 为任务台工作台。
@@ -90,11 +218,20 @@ pub(crate) struct WorkbenchState {
     /// 工作台里任务台左侧会话列（工作区 / 会话列表）是否显示；状态栏左侧工作台
     /// 按钮切换。
     pub(crate) session_pane_visible: bool,
-    /// 右侧挂载的面板；`None` 即收起。
+    /// 工作台里任务台的任务面板（任务列表 + 任务窗口，合并面板）是否显示；状态栏
+    /// 左侧智能体按钮切换。默认显示，打开任务台页面时保留状态。
+    pub(crate) console_pane_visible: bool,
+    /// 右侧挂载的面板；启动默认展开最右侧的资源管理面板，`None` 即收起。
     pub(crate) right_panel: Option<WorkbenchPanel>,
+    /// 左侧会话列的宽度（ADR-136）：拖动它右侧的分隔线改写，夹取见
+    /// `clamp_session_pane_width`；不写盘，关掉再开保留本次窗口里的宽度。
+    pub(crate) session_pane_width: f32,
     /// 右侧停靠面板的宽度（ADR-118）：拖动它左侧的分隔线改写，夹取见
     /// `clamp_dock_width`；不写盘，关掉再开保留本次窗口里的宽度。
     pub(crate) dock_width: f32,
+    /// 停靠面板左侧文件列的宽度（ADR-135）：拖动它左侧的分隔线改写，夹取见
+    /// `clamp_file_column_width`；不写盘，关掉再开保留本次窗口里的宽度。
+    pub(crate) file_column_width: f32,
     /// 打不开面板时的提示（例如没有工作区），显示在右侧面板区域。
     pub(crate) dock_note: Option<String>,
 }
@@ -104,8 +241,11 @@ impl Default for WorkbenchState {
         Self {
             management_view: false,
             session_pane_visible: true,
-            right_panel: None,
+            console_pane_visible: true,
+            right_panel: Some(WorkbenchPanel::Explorer),
+            session_pane_width: SESSION_PANE_WIDTH,
             dock_width: WORKBENCH_DOCK_WIDTH,
+            file_column_width: WORKBENCH_FILE_WIDTH,
             dock_note: None,
         }
     }
@@ -116,6 +256,16 @@ impl WorkbenchState {
     /// 工作台里点它是进入管理概览。
     pub(crate) fn config_click_returns_to_workbench(&self) -> bool {
         self.management_view
+    }
+
+    /// 状态栏右侧「智能体」按钮：显示或隐藏任务台的任务面板（任务列表与任务窗口）。
+    pub(crate) fn toggle_console_pane(&mut self) {
+        self.console_pane_visible = !self.console_pane_visible;
+    }
+
+    /// 会话行 / 菜单等入口选中会话时确保任务面板展开（ADR-162）：已经展开则不动。
+    pub(crate) fn show_console_pane(&mut self) {
+        self.console_pane_visible = true;
     }
 
     /// 任务台（主页）按钮落点：回到无侧栏的工作台视图，工作台区域的显隐
@@ -206,6 +356,17 @@ impl Shell {
         cx.notify();
     }
 
+    /// 状态栏右侧「智能体」按钮：显示或隐藏任务台的任务面板（任务列表与任务窗口）。
+    /// 管理页里点击先进回任务台工作台，保留面板当前显隐状态（与左侧工作台按钮同形）。
+    pub(crate) fn toggle_workbench_console_pane(&mut self, cx: &mut Context<Self>) {
+        if self.workbench.management_view {
+            self.enter_task_workbench();
+        } else {
+            self.workbench.toggle_console_pane();
+        }
+        cx.notify();
+    }
+
     /// 当前工作台面板应绑定的工作区：scope → 选中的分组 → 选中的会话 / 任务 → 第一个工作区。
     fn workbench_workspace(&self) -> Option<Workspace> {
         let by_id = |id: &str| {
@@ -255,6 +416,78 @@ impl Shell {
             return Some(workspace);
         }
         self.data.workspaces.first().cloned()
+    }
+
+    /// 打开窗口时默认展开的右侧资源管理面板（ADR-128）：按当前任务台选中的工作区
+    /// 备好文件树上下文，面板直接显示工作区内容；没有工作区或根路径打不开时把原因
+    /// 写进 `dock_note`，由面板占位显示同一句提示。
+    pub(crate) fn open_default_workbench_dock(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(workspace) = self.workbench_workspace() else {
+            self.release_code_context();
+            self.workbench.dock_note = Some(tr(self.lang, "workspaceListEmpty").to_string());
+            cx.notify();
+            return;
+        };
+        if let Err(error) =
+            self.prepare_code_context(&workspace.workspace_id, false, false, window, cx)
+        {
+            self.workbench.dock_note = Some(error);
+        } else {
+            self.workbench.dock_note = None;
+            // TEMP-VERIFY: 验收钩子，提交前删除
+            if let Ok(path) = std::env::var("NGY_VERIFY_PREVIEW")
+                && !path.is_empty()
+            {
+                self.open_code_file(&path, window, cx);
+                self.set_code_doc_preview(&path, true, Some(window), cx);
+            }
+        }
+        cx.notify();
+    }
+
+    /// 任务台里切换工作区 / 会话后，把右侧停靠面板的代码上下文跟到当前工作区。
+    /// 只有根目录真的换了才重建（同工作区切会话不重读），并按当前打开的面板
+    /// 补上需要随根目录刷新的东西（版本控制的 git 状态、终端会话）；整页编程
+    /// 模式有自己的工作区上下文，不在这里动。
+    pub(crate) fn sync_workbench_workspace(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.code.open {
+            return;
+        }
+        let Some(panel) = self.workbench.right_panel else {
+            return;
+        };
+        let Some(workspace) = self.workbench_workspace() else {
+            return;
+        };
+        if self.code.root.is_some() && self.code.workspace_id == workspace.workspace_id {
+            return;
+        }
+        match self.prepare_code_context(&workspace.workspace_id, false, false, window, cx) {
+            Ok(()) => {
+                self.workbench.dock_note = None;
+                match panel {
+                    WorkbenchPanel::Source => self.refresh_code_git(cx),
+                    WorkbenchPanel::Terminal => {
+                        self.code.terminal_open = true;
+                        if self.code.terminal.is_none() {
+                            self.start_code_terminal(cx);
+                        }
+                    }
+                    WorkbenchPanel::Explorer | WorkbenchPanel::Search => {}
+                }
+            }
+            Err(error) => {
+                // 根目录打不开时清掉旧工作区的上下文，免得之后切回旧工作区
+                // 命中「根目录没变」而继续停在错误提示上。
+                self.release_code_context();
+                self.workbench.dock_note = Some(error);
+            }
+        }
+        cx.notify();
     }
 
     /// 状态栏右侧工具按钮：打开对应面板，或再次点击收起。
@@ -358,6 +591,21 @@ impl Shell {
             },
         );
 
+        let agents_target = weak.clone();
+        let agents_button = status_bar_button(
+            "status-agents",
+            IconName::Sparkles,
+            tr(lang, "menuAgents"),
+            !management && self.workbench.console_pane_visible,
+            theme.primary,
+            move |_, _, cx| {
+                let target = agents_target.clone();
+                let _ = target.update(cx, |this, cx| {
+                    this.toggle_workbench_console_pane(cx);
+                });
+            },
+        );
+
         let mut right = h_flex().items_center().gap_1();
         for panel in [
             WorkbenchPanel::Explorer,
@@ -381,7 +629,7 @@ impl Shell {
                 },
             ));
         }
-        let config_target = weak;
+        let config_target = weak.clone();
         right = right.child(status_bar_button(
             "status-config",
             IconName::Settings,
@@ -414,9 +662,167 @@ impl Shell {
                     .items_center()
                     .gap_1()
                     .child(home_button)
-                    .child(workbench_button),
+                    .child(workbench_button)
+                    .child(agents_button),
             )
             .child(right)
+            .into_any_element()
+    }
+
+    /// 会话列当前实际宽度：按当前窗口与右侧停靠面板 / 文件列夹一次。渲染
+    /// 和拖动夹取都用这同一个值；`render` 还要拿它算中间任务台剩下的宽度。
+    pub(crate) fn workbench_session_column_width(
+        &self,
+        viewport_width: f32,
+        mins: WorkbenchMins,
+    ) -> f32 {
+        let right_reserved = self.session_pane_right_budget(viewport_width, mins);
+        clamp_session_pane_width(
+            self.workbench.session_pane_width,
+            viewport_width,
+            right_reserved,
+            mins,
+        )
+    }
+
+    /// 会话列右侧已经占用的固定列宽（停靠面板 + 文件列，按当前窗口夹一次）。
+    /// 会话列拖动夹取时用它，跟随右侧两列当前的实际宽度（ADR-136）。
+    pub(crate) fn session_pane_right_budget(
+        &self,
+        viewport_width: f32,
+        mins: WorkbenchMins,
+    ) -> f32 {
+        let management_view = self.workbench.management_view;
+        let file_reserved = self.workbench_file_column_reserved(viewport_width, mins);
+        let dock_width = if !management_view && self.workbench.right_panel.is_some() {
+            clamp_dock_width(
+                self.workbench.dock_width,
+                viewport_width,
+                mins,
+                file_reserved,
+            )
+        } else {
+            0.
+        };
+        let file_visible = dock_width > 0.
+            && workbench_file_column_visible(
+                management_view,
+                self.workbench.right_panel,
+                self.workbench.dock_note.as_deref(),
+                self.active_tab_ref().is_some(),
+            );
+        if file_visible {
+            dock_width
+                + clamp_file_column_width(
+                    self.workbench.file_column_width,
+                    viewport_width,
+                    dock_width,
+                    mins,
+                )
+        } else {
+            dock_width
+        }
+    }
+
+    /// 停靠态文件列当前实际占用的宽度（不可见时为 0）。文件列宽度先按停靠面板最窄
+    /// 夹一次，剩下的宽度再交给 `clamp_dock_width` 从停靠面板上限里扣掉：文件列打开时
+    /// 拖停靠分隔线，中间任务台仍保住 `mins.console`（ADR-146）。
+    pub(crate) fn workbench_file_column_reserved(
+        &self,
+        viewport_width: f32,
+        mins: WorkbenchMins,
+    ) -> f32 {
+        if workbench_file_column_visible(
+            self.workbench.management_view,
+            self.workbench.right_panel,
+            self.workbench.dock_note.as_deref(),
+            self.active_tab_ref().is_some(),
+        ) {
+            clamp_file_column_width(
+                self.workbench.file_column_width,
+                viewport_width,
+                mins.dock,
+                mins,
+            )
+        } else {
+            0.
+        }
+    }
+
+    /// 停靠面板左侧的文件列（ADR-124）：宽度按当前窗口与停靠面板夹取，
+    /// 内容复用 `code_editor_pane`（页签、文本编辑器、媒体预览与文件信息卡）；
+    /// Ctrl+S / Ctrl+W 在这一列里同样生效，不依赖整页编程模式的 root 监听。
+    pub(crate) fn workbench_file_column(
+        &self,
+        cx: &mut Context<Self>,
+        viewport_width: f32,
+        dock_width: f32,
+        mins: WorkbenchMins,
+    ) -> AnyElement {
+        let theme = cx.theme().clone();
+        let width = clamp_file_column_width(
+            self.workbench.file_column_width,
+            viewport_width,
+            dock_width,
+            mins,
+        );
+        let key_target = cx.weak_entity();
+        let drag_target: WeakEntity<Self> = cx.weak_entity();
+        v_flex()
+            .id("workbench-file-column")
+            .relative()
+            .w(px(width))
+            .h_full()
+            .min_h(px(0.))
+            .min_w(px(0.))
+            .flex_shrink_0()
+            .bg(theme.background)
+            .on_drag_move::<FileColumnDrag>(move |event, window, cx| {
+                // 文件列的右边缘与停靠面板的左边缘相邻：容器右边缘减指针就是
+                // 文件列的新宽度，左侧任务台由同一行的弹性正文吸收变化（ADR-135）。
+                let width = clamp_file_column_width(
+                    (event.bounds.right() - event.event.position.x).as_f32(),
+                    viewport_width,
+                    dock_width,
+                    mins,
+                );
+                let target = drag_target.clone();
+                let _ = target.update(cx, |this, cx| {
+                    if this.workbench.file_column_width != width {
+                        this.workbench.file_column_width = width;
+                        cx.notify();
+                    }
+                });
+                window.refresh();
+            })
+            .on_key_down(move |event, _, app| {
+                let modifiers = event.keystroke.modifiers;
+                if !(modifiers.control || modifiers.platform) {
+                    return;
+                }
+                let key = event.keystroke.key.to_ascii_lowercase();
+                let target = key_target.clone();
+                match key.as_str() {
+                    "s" => {
+                        let _ = target.update(app, |this, cx| this.save_active_code_tab(cx));
+                    }
+                    "w" => {
+                        let _ = target.update(app, |this, cx| this.close_active_code_tab(cx));
+                    }
+                    _ => {}
+                }
+            })
+            .child(self.code_editor_pane(cx, &theme))
+            // 手柄排在正文之后，和停靠面板同形：分隔线由它画、悬停出可拖指示，
+            // 拖动改写 `file_column_width`。
+            .child(
+                resize_handle::<FileColumnDrag, FileColumnDrag>(
+                    "workbench-file-handle",
+                    Axis::Horizontal,
+                )
+                .inside(HandleEdge::Leading)
+                .on_drag(FileColumnDrag, |drag, _, _, cx| cx.new(|_| drag.clone())),
+            )
             .into_any_element()
     }
 
@@ -426,7 +832,12 @@ impl Shell {
     /// 停靠面板跟着让出空间，不必等下一次拖动）。左边缘挂着 `resize_handle`
     /// （ADR-118）：分隔线由它画，悬停出可拖指示，拖动由 `render.rs` 的
     /// `on_drag_move` 换算成宽度。
-    pub(crate) fn workbench_dock(&self, cx: &mut Context<Self>, viewport_width: f32) -> AnyElement {
+    pub(crate) fn workbench_dock(
+        &self,
+        cx: &mut Context<Self>,
+        viewport_width: f32,
+        mins: WorkbenchMins,
+    ) -> AnyElement {
         let theme = cx.theme().clone();
         let Some(panel) = self.workbench.right_panel else {
             return div().into_any_element();
@@ -449,7 +860,13 @@ impl Shell {
                 WorkbenchPanel::Terminal => self.code_terminal_pane(cx, &theme),
             }
         };
-        let width = clamp_dock_width(self.workbench.dock_width, viewport_width);
+        let file_reserved = self.workbench_file_column_reserved(viewport_width, mins);
+        let width = clamp_dock_width(
+            self.workbench.dock_width,
+            viewport_width,
+            mins,
+            file_reserved,
+        );
         v_flex()
             .id("workbench-dock")
             .relative()

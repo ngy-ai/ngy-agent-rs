@@ -530,6 +530,7 @@
   "workspaceFormNamePlaceholder": "Nom de l'espace de travail, ex. mon-projet",
   "workspaceFormRoot": "Chemin racine",
   "workspaceFormRootPlaceholder": "Chemin absolu d'un dossier local, ex. E:/projects/mon-projet",
+  "workspaceFormPickRoot": "Choisir un dossier",
   "workspaceNameRequired": "Le nom de l'espace de travail est obligatoire.",
   "workspaceRootRequired": "Le chemin racine de l'espace de travail est obligatoire.",
   "workspaceListEmpty": "Aucun espace de travail configuré",

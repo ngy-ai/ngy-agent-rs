@@ -530,6 +530,7 @@
   "workspaceFormNamePlaceholder": "工作空间名称，例如 my-project",
   "workspaceFormRoot": "空间根路径",
   "workspaceFormRootPlaceholder": "本地文件夹绝对路径，例如 E:/projects/my-project",
+  "workspaceFormPickRoot": "选择文件夹",
   "workspaceNameRequired": "请填写工作空间名称。",
   "workspaceRootRequired": "请填写空间根路径。",
   "workspaceListEmpty": "暂无工作空间配置",

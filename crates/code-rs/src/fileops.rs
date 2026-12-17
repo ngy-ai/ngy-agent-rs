@@ -26,6 +26,12 @@ pub struct TreeListing {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CodeFileStat {
+    pub path: String,
+    pub size: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CodeFile {
     pub path: String,
     pub content: String,
@@ -143,6 +149,22 @@ pub fn read_file(root: &Path, path: &str) -> Result<CodeFile, CodeError> {
         content: String::from_utf8_lossy(&data).into_owned(),
         size: data.len() as u64,
         truncated: false,
+    })
+}
+
+/// Size and relative path of one file, used by media and blocked-file cards
+/// without reading its bytes.
+pub fn stat_file(root: &Path, path: &str) -> Result<CodeFileStat, CodeError> {
+    let target = resolve_in_workspace(root, path)?;
+    if !target.is_file() {
+        return Err(CodeError::not_found("File not found."));
+    }
+    let metadata = target
+        .metadata()
+        .map_err(|error| CodeError::bad_request(format!("Cannot read file: {error}")))?;
+    Ok(CodeFileStat {
+        path: relative_to_root(root, &target)?,
+        size: metadata.len(),
     })
 }
 

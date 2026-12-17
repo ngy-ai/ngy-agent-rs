@@ -530,6 +530,7 @@
   "workspaceFormNamePlaceholder": "Workspace name, e.g. my-project",
   "workspaceFormRoot": "Root path",
   "workspaceFormRootPlaceholder": "Absolute local folder path, e.g. E:/projects/my-project",
+  "workspaceFormPickRoot": "Choose folder",
   "workspaceNameRequired": "Workspace name is required.",
   "workspaceRootRequired": "Workspace root path is required.",
   "workspaceListEmpty": "No workspace configured",

@@ -15,12 +15,16 @@ pub mod which;
 
 pub use error::CodeError;
 pub use fileops::{
-    CodeEntry, CodeEntryCreate, CodeFile, CodeFileWrite, CodeRename, TreeListing, create_entry,
-    delete_file, read_file, read_tree, rename_entry, write_file,
+    CodeEntry, CodeEntryCreate, CodeFile, CodeFileStat, CodeFileWrite, CodeRename, TreeListing,
+    create_entry, delete_file, read_file, read_tree, rename_entry, stat_file, write_file,
 };
 pub use git::{CodeGitChange, CodeGitResponse, git_status, parse_git_status};
 pub use paths::{relative_to_root, resolve_in_workspace, workspace_root};
-pub use reveal::{RevealCommand, reveal_command, reveal_in_file_manager};
+pub use reveal::{
+    OpenCommand, RevealCommand, open_command, open_html_preview_in_default_app,
+    open_in_default_app, open_url_in_default_app, reveal_command, reveal_in_file_manager,
+    write_html_preview_file,
+};
 pub use search::{CodeSearchMatch, CodeSearchResponse, search_files};
 
 /// Folders an IDE tree should not walk into. The list is about noise and cost,

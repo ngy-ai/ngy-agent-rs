@@ -338,7 +338,7 @@ impl Shell {
         }
     }
 
-    pub(crate) fn body(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn body(&self, cx: &mut Context<Self>, available_width: f32) -> AnyElement {
         // 标题行先建：它要 `cx` 的可变借用（按钮的回调），而 `theme` 拿的是不可变借用，
         // 两者不能同时活着。
         let title = self.page_title(cx);
@@ -382,6 +382,13 @@ impl Shell {
                     .child(self.page.summary(self.lang)),
             );
         }
+        // 状态栏智能体按钮收起任务面板时，页头「智能体」也一起收起（ADR-161）：
+        // 否则整列空了却还留一个标题，看着像没关掉。其它页面不受这个开关影响。
+        let heading_visible = workbench_task_heading_visible(
+            management,
+            self.page,
+            self.workbench.console_pane_visible,
+        );
         // 任务台正文（任务列表 + 任务窗口）不套页面 padding：任务窗口贴内容区
         // 左右与底边，红框里的左右下白边消失（用户要求 2026-12-16）；页头自己留白。
         let tasks = self.page == Page::Tasks;
@@ -391,10 +398,12 @@ impl Shell {
             .h_full()
             .min_w(px(min_width))
             .gap_4();
-        if tasks {
-            page = page.child(div().px(px(padding)).pt(px(padding)).child(heading));
-        } else {
-            page = page.p(px(padding)).child(heading);
+        if heading_visible {
+            if tasks {
+                page = page.child(div().px(px(padding)).pt(px(padding)).child(heading));
+            } else {
+                page = page.p(px(padding)).child(heading);
+            }
         }
         if let Some(error) = &self.error {
             let banner = div()
@@ -413,7 +422,7 @@ impl Shell {
 
         let content = match self.page {
             Page::Overview => self.overview(cx),
-            Page::Tasks => self.tasks_page(cx, padding),
+            Page::Tasks => self.tasks_page(cx, padding, available_width),
             Page::Schedules => self.schedules_page(cx),
             Page::Tools => self.tools_page(cx),
             Page::Config => self.config_page(cx),

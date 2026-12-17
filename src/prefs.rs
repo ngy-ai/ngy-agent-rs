@@ -1,5 +1,6 @@
-//! The window's own preferences and the store it reads: appearance, the
-//! database handle, and the one-line JSON file they are kept in.
+//! The window's own preferences and the store it reads: appearance, language,
+//! the default version-control view, the database handle, and the one-line JSON
+//! file they are kept in.
 //!
 //! `%APPDATA%\ngy-rust-agent\ui.json` belongs to this window, not to the
 //! Python store (ADR-054). The rest is the opening of that store: it is always
@@ -70,22 +71,73 @@ impl ThemeChoice {
     }
 }
 
-/// 窗口自己的两档偏好：外观与语言（ADR-054 / ADR-061）。
+/// 版本控制面板的两种排布（ADR-139）：树形按路径嵌套，列表按扁平路径。
 ///
-/// 合成一个结构而不是两个文件：两件事的读取时机完全相同（首帧之前），写的时候也必须
-/// 一起写——分成两份文件就会出现「换了语言、外观丢了」这种只在磁盘满的时候发作的错。
+/// 存在 `ui.json` 里的是**默认档**：每次准备代码上下文时用它决定新建面板的
+/// 初始视图。面板菜单里的切换只改当前这次，不回写这里；全局配置页可改默认。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum GitViewChoice {
+    Tree,
+    List,
+}
+
+impl GitViewChoice {
+    /// 落盘的英文词，与 `ThemeChoice::saved` 同一个规矩：改变体名不该
+    /// 悄悄读不回自己写过的文件。
+    pub(crate) fn saved(self) -> &'static str {
+        match self {
+            Self::Tree => "tree",
+            Self::List => "list",
+        }
+    }
+
+    /// 从盘上读回来；认不出的值落到默认的树形视图。
+    pub(crate) fn from_saved(text: &str) -> Self {
+        match text {
+            "list" => Self::List,
+            _ => Self::Tree,
+        }
+    }
+
+    pub(crate) fn tree(self) -> bool {
+        matches!(self, Self::Tree)
+    }
+
+    pub(crate) fn label(self, lang: Lang) -> &'static str {
+        match self {
+            Self::Tree => tr(lang, "codeGitTreeView"),
+            Self::List => tr(lang, "codeGitListView"),
+        }
+    }
+}
+
+/// 窗口自己的几档偏好：外观、语言、版本控制默认视图与上次打开的会话
+/// （ADR-054 / 061 / 138 / 170）。
+///
+/// 合成一个结构而不是两个文件：几件事的读取时机完全相同（首帧之前），写的时候也必须
+/// 一起写——分成两份文件就会出现「换了语言、外观丢了」这种只在磁盘满的时候发作的错。
+/// 会话 id 是字符串，所以这里不再 `Copy`：调用方要显式 clone，才不会把「刚记住的会话」
+/// 在某条写路径上悄悄丢掉。
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct UiPrefs {
     pub(crate) theme: ThemeChoice,
     pub(crate) lang: Lang,
+    /// 版本控制面板打开时的默认视图（ADR-139）；默认树形。
+    pub(crate) git_view: GitViewChoice,
+    /// 任务台上次打开的会话 id（ADR-170）；下次启动回到它。没有就是走默认的
+    /// 「最近更新的一条」，与旧版本行为一致。
+    pub(crate) open_session: Option<String>,
 }
 
 impl UiPrefs {
-    /// 第一次启动（没有文件）时的默认：跟随系统外观、系统语言。
+    /// 第一次启动（没有文件）时的默认：跟随系统外观、系统语言、树形版本控制视图，
+    /// 任务台会话走最近更新的一条。
     pub(crate) fn fallback() -> Self {
         Self {
             theme: ThemeChoice::System,
             lang: i18n::from_os(),
+            git_view: GitViewChoice::Tree,
+            open_session: None,
         }
     }
 
@@ -103,21 +155,29 @@ impl UiPrefs {
     }
 }
 
-/// 偏好文件长这样：`{"theme":"dark","lang":"zh-TW"}`。
+/// 偏好文件长这样：`{"theme":"dark","lang":"zh-TW","gitView":"tree","openSession":"s-42"}`。
 ///
 /// 一个键也写成对象，因为下一件要记的偏好（窗口尺寸、上次停在那一页）迟早会来，换格式
 /// 就要迁移；而多一层花括号是免费的。旧的只有 `theme` 的那份照样读得动：缺 `lang` 就
-/// 落到系统语言。
-pub(crate) fn ui_prefs_state(prefs: UiPrefs) -> String {
+/// 落到系统语言，缺 `gitView` 就落到默认的树形视图，缺 `openSession` 就回到最近更新
+/// 的那条会话。会话 id 交给 `serde_json` 转义，免得手拼字符串被引号打断。
+pub(crate) fn ui_prefs_state(prefs: &UiPrefs) -> String {
+    let open_session = match &prefs.open_session {
+        Some(id) => serde_json::to_string(id).unwrap_or_else(|_| "null".to_string()),
+        None => "null".to_string(),
+    };
     format!(
-        "{{\"theme\":\"{}\",\"lang\":\"{}\"}}\n",
+        "{{\"theme\":\"{}\",\"lang\":\"{}\",\"gitView\":\"{}\",\"openSession\":{}}}\n",
         prefs.theme.saved(),
-        prefs.lang.code()
+        prefs.lang.code(),
+        prefs.git_view.saved(),
+        open_session
     )
 }
 
 /// 读回偏好。字段坏掉只影响它自己：`theme` 认不出就跟随系统，`lang` 认不出就系统语言，
-/// 整份不是 JSON 就都回默认——这是启动路径上最不重要的一件事，不该拦住窗口。
+/// `gitView` 认不出就树形视图，`openSession` 不是字符串或空串就当没有——这是启动路径上
+/// 最不重要的一件事，不该拦住窗口。
 pub(crate) fn ui_prefs_from_state(text: &str) -> UiPrefs {
     let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
         return UiPrefs::fallback();
@@ -130,6 +190,12 @@ pub(crate) fn ui_prefs_from_state(text: &str) -> UiPrefs {
         lang: field("lang")
             .map(Lang::from_saved)
             .unwrap_or_else(i18n::from_os),
+        git_view: field("gitView")
+            .map(GitViewChoice::from_saved)
+            .unwrap_or(GitViewChoice::Tree),
+        open_session: field("openSession")
+            .filter(|id| !id.is_empty())
+            .map(str::to_string),
     }
 }
 
@@ -184,12 +250,33 @@ pub(crate) fn read_ui_prefs(path: &Path) -> UiPrefs {
 
 /// 存偏好，尽力而为：写不进去（只读的 `%APPDATA%`、路径被占）时窗口照常工作，只是下次
 /// 启动回到默认。不弹错误——失败的是「记住」，不是用户刚要求的那件事。
-pub(crate) fn save_ui_prefs(prefs: UiPrefs) {
+pub(crate) fn save_ui_prefs(prefs: &UiPrefs) {
     let Some(path) = ui_state_path() else { return };
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
     let _ = std::fs::write(&path, ui_prefs_state(prefs));
+}
+
+impl Shell {
+    /// 当前窗口的偏好合成一份：外观页和全局配置页各自改一项，但写盘必须整份写，
+    /// 否则改外观会把版本控制默认视图写回旧值（或反过来）。会话同样来自当前选中态：
+    /// 任何一次写盘都带着「现在打开的是哪条」，不会出现改外观把会话写回旧值。
+    pub(crate) fn ui_prefs(&self) -> UiPrefs {
+        UiPrefs {
+            theme: self.theme_choice,
+            lang: self.lang,
+            git_view: self.git_view_default,
+            open_session: self.selected_session.clone(),
+        }
+    }
+
+    /// 记住任务台当前会话（ADR-170）。选中态一变就写盘，而不是等关闭事件：gpui 的
+    /// `on_window_closed` 触发时窗口已不可访问，读不到当时的选中；而走查截图经常强杀
+    /// 进程，没有关闭事件可等。写盘失败静默，与外观偏好同一个规矩（ADR-054）。
+    pub(crate) fn remember_open_session(&self) {
+        save_ui_prefs(&self.ui_prefs());
+    }
 }
 
 /// The store the window works on, plus what the launch-time backup did.

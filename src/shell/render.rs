@@ -6,6 +6,11 @@ use crate::*;
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // HTML 预览是压在 GPUI 画布上的原生子窗口（ADR-147）：只要这一帧不画
+        // 它（切回源码 / 别的页签 / 收起文件列 / 离开代码页），就显式藏起来。
+        if !self.code_html_preview_shown() {
+            self.hide_code_html_preview();
+        }
         // 颜色先取出来（`Hsla` 是 Copy）：下面 `sidebar` / `body` 要 `cx` 的可变借用，
         // 与 `cx.theme()` 借出的那一个不能同时活着。
         let background = cx.theme().background;
@@ -18,6 +23,10 @@ impl Render for Shell {
         // 像素尺寸，给这层一个确定的高度；窗口尺寸一变 `render` 会重跑（见
         // `follow_window_width`），像素尺寸跟着视口一起更新。
         let viewport = window.viewport_size();
+        // 中间任务台 / 文件列 / 停靠面板的最小宽度都按屏幕物理像素 300 算
+        // （ADR-143/147）：高 DPI 下 gpui 的逻辑像素会被放大，夹取前按窗口缩放因子
+        // 折成逻辑像素。
+        let mins = workbench_mins(window.scale_factor());
         // 编程模式（ADR-111）：整页盖住侧栏与任务台，模态层由 `code_page` 自带，
         // 不挂下面的窗口级模态层。
         if self.code.open {
@@ -27,10 +36,15 @@ impl Render for Shell {
                 .h(viewport.height)
                 .bg(background)
                 .text_color(foreground)
-                .child(self.code_page(cx));
+                .child(self.code_page(viewport.width.as_f32(), cx));
         }
         let show_sidebar = self.workbench.management_view;
         let show_dock = !self.workbench.management_view && self.workbench.right_panel.is_some();
+        let show_session_column = workbench_session_column_visible(
+            self.workbench.management_view,
+            self.page,
+            self.workbench.session_pane_visible,
+        );
         let mut content = h_flex()
             .flex_1()
             .min_h(px(0.))
@@ -39,43 +53,104 @@ impl Render for Shell {
         if show_sidebar {
             content = content.child(self.sidebar(cx));
         }
-        // 工作台与任务台都画正文：左侧会话列的显隐由任务台内部按
-        // `workbench.session_pane_visible` 决定，状态栏按钮不再收起整页。
-        if show_dock {
-            // 正文与停靠面板同在一个行容器里：拖分隔线时用容器的右边缘减指针，
-            // 就是停靠面板的新宽度（ADR-118）。行容器自己带 `on_drag_move`，
-            // 指针拖出窗口也照样收到后续移动。
-            let body = self.body(cx);
-            let dock = self.workbench_dock(cx, viewport.width.as_f32());
-            let weak: WeakEntity<Self> = cx.weak_entity();
-            content = content.child(
-                h_flex()
-                    .id("workbench-dock-row")
-                    .flex_grow(1.)
-                    .flex_basis(px(0.))
-                    .min_w(px(0.))
-                    .min_h(px(0.))
-                    .h_full()
-                    .items_stretch()
-                    .on_drag_move::<DockDrag>(move |event, window, cx| {
-                        let width = clamp_dock_width(
-                            (event.bounds.right() - event.event.position.x).as_f32(),
-                            event.bounds.size.width.as_f32(),
-                        );
-                        let target = weak.clone();
-                        let _ = target.update(cx, |this, cx| {
-                            if this.workbench.dock_width != width {
-                                this.workbench.dock_width = width;
-                                cx.notify();
-                            }
-                        });
-                        window.refresh();
-                    })
-                    .child(body)
-                    .child(dock),
-            );
+        // 工作台列（ADR-125）：像右侧停靠面板一样独占窗口一列，画在页面正文之外，
+        // 整列从窗口顶部延伸到底部状态栏上方；页面标题只覆盖中间的任务台区域。
+        if show_session_column {
+            content = content.child(self.workbench_session_column(
+                cx,
+                viewport.width.as_f32(),
+                mins,
+            ));
+        }
+        // 中间任务台（「智能体」面板）的实际宽度：整窗扣掉左侧栏（管理页才有）、
+        // 工作台会话列、文件列与停靠面板。任务行据此决定元信息内联还是收起（ADR-151）。
+        let viewport_width = viewport.width.as_f32();
+        let sidebar_width = if show_sidebar { SIDEBAR_WIDTH } else { 0. };
+        let session_width = if show_session_column {
+            self.workbench_session_column_width(viewport_width, mins)
         } else {
-            content = content.child(self.body(cx));
+            0.
+        };
+        // 工作台与任务台都画正文：会话列已改由上面单独挂列，正文只剩任务台面板。
+        if show_dock {
+            // 正文、文件列与停靠面板同在一个行容器里：拖分隔线时用容器的右边缘减
+            // 指针，就是停靠面板的新宽度（ADR-118）。行容器自己带 `on_drag_move`，
+            // 指针拖出窗口也照样收到后续移动。
+            // 文件列打开时它和停靠面板同在一行：先扣掉文件列宽度，停靠面板上限才不会
+            // 把中间任务台压垮（ADR-146）。
+            let file_reserved = self.workbench_file_column_reserved(viewport_width, mins);
+            let dock_width = clamp_dock_width(
+                self.workbench.dock_width,
+                viewport_width,
+                mins,
+                file_reserved,
+            );
+            let file_visible = workbench_file_column_visible(
+                self.workbench.management_view,
+                self.workbench.right_panel,
+                self.workbench.dock_note.as_deref(),
+                self.active_tab_ref().is_some(),
+            );
+            let file_width = if file_visible {
+                clamp_file_column_width(
+                    self.workbench.file_column_width,
+                    viewport_width,
+                    dock_width,
+                    mins,
+                )
+            } else {
+                0.
+            };
+            let console_width = (viewport_width
+                - sidebar_width
+                - session_width
+                - file_width
+                - dock_width)
+                .max(0.);
+            let body = self.body(cx, console_width);
+            let file_column = if file_visible {
+                Some(self.workbench_file_column(cx, viewport_width, dock_width, mins))
+            } else {
+                None
+            };
+            let dock = self.workbench_dock(cx, viewport_width, mins);
+            let weak: WeakEntity<Self> = cx.weak_entity();
+            let mut row = h_flex()
+                .id("workbench-dock-row")
+                .flex_grow(1.)
+                .flex_basis(px(0.))
+                .min_w(px(0.))
+                .min_h(px(0.))
+                .h_full()
+                .items_stretch()
+                .on_drag_move::<DockDrag>(move |event, window, cx| {
+                    // `event.bounds` 是这个行容器自己的边界，不代表整窗宽：会话列
+                    // （ADR-125）挂在行容器外面，拿行宽当窗口宽会让 `clamp_dock_width`
+                    // 再扣一次会话列，中间任务台就停在 590 而不是 350 / 300（ADR-140/142）。
+                    // 夹取按整窗宽度算，与渲染时的 `dock_width` 保持同一基准。
+                    let width = clamp_dock_width(
+                        (event.bounds.right() - event.event.position.x).as_f32(),
+                        viewport_width,
+                        mins,
+                        file_reserved,
+                    );
+                    let target = weak.clone();
+                    let _ = target.update(cx, |this, cx| {
+                        if this.workbench.dock_width != width {
+                            this.workbench.dock_width = width;
+                            cx.notify();
+                        }
+                    });
+                    window.refresh();
+                })
+                .child(body);
+            if let Some(file_column) = file_column {
+                row = row.child(file_column);
+            }
+            content = content.child(row.child(dock));
+        } else {
+            let console_width = (viewport_width - sidebar_width - session_width).max(0.);
+            content = content.child(self.body(cx, console_width));
         }
         let mut frame = div()
             .relative()
@@ -201,6 +276,10 @@ impl Render for Shell {
         // 窗口根上，盖住整条任务台；它的状态在切任务时复位，所以不会指向旧答案。
         if self.task_pane.result_fullscreen {
             frame = frame.child(self.task_result_fullscreen_modal(cx));
+        }
+        // 合并任务面板的全屏查看层（ADR-121）：任务详情 / 任务日志盖满整窗。
+        if self.task_pane.panel_fullscreen {
+            frame = frame.child(self.task_panel_fullscreen_modal(cx));
         }
         // 定时任务页的两层：表单与删除确认，遮罩都可以点，卡片自己 `occlude`；
         // 表单在下、确认在上，两者互斥。

@@ -230,3 +230,44 @@ fn workspace_menu_labels_exist_in_every_language() {
         }
     }
 }
+
+/// 新建工作区后绑定的那条会话：取本工作区 `updated_at` 最新的；新目录没有
+/// 会话时返回 `None`，由调用方写一条空会话（源 `ensureWorkspaceSession`）。
+#[test]
+fn new_workspace_binds_the_newest_session_or_none() {
+    use crate::pages::tasks::newest_workspace_session;
+
+    let session = |id: &str, workspace: Option<&str>, updated: &str| Session {
+        session_id: id.to_string(),
+        name: String::new(),
+        workspace_id: workspace.map(str::to_string),
+        created_at: "2026-12-01 00:00:00".to_string(),
+        updated_at: updated.to_string(),
+        task_count: 0,
+    };
+    let sessions = vec![
+        session("old", Some("ws-1"), "2026-12-01 00:00:00"),
+        session("new", Some("ws-1"), "2026-12-16 00:00:00"),
+        session("other", Some("ws-2"), "2026-12-16 12:00:00"),
+        session("orphan", None, "2026-12-16 13:00:00"),
+    ];
+    let bound = |workspace: &str| {
+        newest_workspace_session(&sessions, workspace).map(|session| session.session_id.as_str())
+    };
+    assert_eq!(bound("ws-1"), Some("new"), "取最新更新的，不是最早建的");
+    assert_eq!(bound("ws-2"), Some("other"));
+    assert_eq!(bound("ws-new"), None, "新建的工作区没有会话，要写一条空的");
+    assert!(newest_workspace_session(&[], "ws-1").is_none());
+}
+
+/// 只有工作台会话列的「+」新建才绑会话；工作区管理页的同名表单和任何编辑都不绑
+/// （用户 2026-12-16 收窄的范围，ADR-168）。
+#[test]
+fn only_workbench_workspace_create_binds_a_session() {
+    use crate::forms::workspace::bind_session_after_workspace_create;
+
+    assert!(bind_session_after_workspace_create(None, true));
+    assert!(!bind_session_after_workspace_create(None, false));
+    assert!(!bind_session_after_workspace_create(Some("ws-1"), true));
+    assert!(!bind_session_after_workspace_create(Some("ws-1"), false));
+}

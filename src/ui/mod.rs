@@ -51,6 +51,15 @@ pub(crate) trait ClickTo {
         theme: &Theme,
         listener: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self;
+
+    /// 悬停底色不是 `accent` 的可点元素：选中页签要保住自己的底色、页签栏
+    /// 底色又和 `accent` 同值（ADR-140）。手型、按下与点击仍与 `click` 同一处装配。
+    fn click_with(
+        self,
+        theme: &Theme,
+        hover: gpui_kit::Hsla,
+        listener: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self;
 }
 
 impl ClickTo for Stateful<Div> {
@@ -59,8 +68,17 @@ impl ClickTo for Stateful<Div> {
         theme: &Theme,
         listener: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
+        self.click_with(theme, theme.accent, listener)
+    }
+
+    fn click_with(
+        self,
+        theme: &Theme,
+        hover: gpui_kit::Hsla,
+        listener: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
         self.cursor_pointer()
-            .hover(|style| style.bg(theme.accent))
+            .hover(move |style| style.bg(hover))
             .active(|style| style.bg(theme.secondary_active))
             .on_click(listener)
     }
@@ -100,10 +118,14 @@ pub(crate) fn session_title(session: &Session, lang: Lang) -> String {
 }
 
 /// One clickable list row; `selected` is where the eye should land.
+///
+/// 高度按单行内容收紧（`px_2().py_1()`，ADR-122）：任务台的每个任务项都是这一行，
+/// 上下各 4 的留白已经能让相邻卡片分开，再厚就只是占地方。
 pub(crate) fn row(theme: &Theme, selected: bool) -> Div {
     v_flex()
         .gap_1()
-        .p_2()
+        .px_2()
+        .py_1()
         .rounded_md()
         .border_1()
         .border_color(if selected {

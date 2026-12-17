@@ -115,6 +115,14 @@ pub(crate) struct Shell {
     pub(crate) workspace_name_input: Entity<InputState>,
     pub(crate) workspace_root_input: Entity<InputState>,
     pub(crate) workspace_write_error: Option<String>,
+    /// 只有从工作台会话列的「+」新建时才置位：保存后落一条空会话并切过去
+    /// （ADR-168）。工作区管理页的同名表单不置位，保存后不碰会话与选中态。
+    pub(crate) workspace_create_binds_session: bool,
+    /// 新建表单里最后一次从根路径自动填进名称的值；用户自己写过名字就不再覆盖
+    /// （ADR-169）。编辑态不使用。
+    pub(crate) workspace_auto_name: Option<String>,
+    /// 根路径输入变化接到 `fill_workspace_name_from_root`（ADR-169）。
+    pub(crate) _workspace_root_input_subscription: Subscription,
     /// 待确认删除的工作区：`(workspace_id, name)`。
     ///
     /// 移除走**模态层**而不是行内两击（ADR-070/075/077/079 的同一个理由）。源有两
@@ -241,7 +249,7 @@ pub(crate) struct Shell {
     pub(crate) selected_session: Option<String>,
     pub(crate) selected_task: Option<String>,
     pub(crate) events: Vec<EventMeta>,
-    /// 右侧面板的详情状态（`TaskDetailPage`）。与 `events` 一起在选中时刷新。
+    /// 任务面板的详情状态（展开的任务项 + 任务详情 / 任务日志，ADR-121）。与 `events` 一起在选中时刷新。
     pub(crate) task_pane: TaskPaneState,
     pub(crate) tasks_scroll: ScrollHandle,
     pub(crate) events_scroll: ScrollHandle,
@@ -491,6 +499,9 @@ pub(crate) struct Shell {
     /// 界面语言（ADR-061）。六档之一，侧栏脚下点一下就换；首帧就按它建，不留一帧
     /// 中文再翻成英文的闪动。
     pub(crate) lang: Lang,
+    /// 版本控制面板打开时的默认视图（ADR-139）。全局配置页可改，写进 `ui.json`；
+    /// 面板菜单里的切换只改当前这次的 `code.git_tree_view`，不改这个默认值。
+    pub(crate) git_view_default: GitViewChoice,
     /// 系统外观的订阅。只有「跟随系统」用得上，但不能不收：丢掉它，窗口这一辈子停在
     /// 启动时那一套，而那条路径没有编译错误也没有测试会红。
     pub(crate) _appearance_subscription: Subscription,
@@ -536,7 +547,10 @@ impl Shell {
             },
             None => Vec::new(),
         };
-        self.selected_task = Some(task_id);
+        self.selected_task = Some(task_id.clone());
+        // 选中即展开：任务详情 / 任务日志挂在任务项下边，切换到别的任务时同一时间只留
+        // 这一步展开（单槽位）。
+        self.task_pane.expand_task(&task_id);
         self.events_scroll = ScrollHandle::default();
         // The expanded detail belongs to the turn it was opened from: a stale
         // payload under a different task would read as if it belonged to it.
@@ -677,13 +691,19 @@ impl Shell {
         self.workspace_scope = None;
         self.selected_session = Some(session_id);
         self.select_task(task_id);
+        self.remember_open_session();
     }
 
     /// Opening a workspace lands on that folder's most recently active
     /// conversation, the same place `openWorkspaceConsole` lands. The source
     /// creates a session when the folder has none; a read-only port cannot, so the
     /// empty state says so instead of inventing a conversation.
-    pub(crate) fn open_workspace(&mut self, workspace_id: String) {
+    pub(crate) fn open_workspace(
+        &mut self,
+        workspace_id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.selected_session = self
             .data
             .sessions
@@ -695,5 +715,8 @@ impl Shell {
         self.workspace_scope = Some(workspace_id);
         self.enter_task_workbench();
         clear_task_selection(self);
+        // 右侧停靠面板（资源管理等）跟着打开的工作区走。
+        self.sync_workbench_workspace(window, cx);
+        self.remember_open_session();
     }
 }

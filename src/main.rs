@@ -25,6 +25,7 @@ mod prefs;
 mod prelude;
 mod search;
 mod shell;
+mod task_window;
 mod tool_test;
 mod types;
 mod ui;
