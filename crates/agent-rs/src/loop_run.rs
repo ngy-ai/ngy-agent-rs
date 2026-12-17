@@ -8,8 +8,8 @@
 //! stops the task, or the step budget runs out.
 //!
 //! Not ported in this slice: context compaction (`compaction.py` / `micro_compact.py`),
-//! the todo reminder nudge, attached screenshot messages, and rate-limit waits. Each
-//! has a matching note in `DECISIONS.md`; none of them is faked here.
+//! the todo reminder nudge, and attached screenshot messages. Each has a matching
+//! note in `DECISIONS.md`; none of them is faked here.
 
 use std::sync::Arc;
 
@@ -229,8 +229,12 @@ fn advance(
     emitter.publish("llm_request", &format!("Step {step}"), request_data, true);
 
     let turn = match read_turn(spec, &raw_request_payload, use_stream) {
-        Ok(turn) => turn,
+        Ok(turn) => {
+            crate::rate_limit::report_last_throttle_wait(emitter, spec.provider.config(), step);
+            turn
+        }
         Err(failure) => {
+            crate::rate_limit::report_last_throttle_wait(emitter, spec.provider.config(), step);
             emitter.error(
                 &format!("LLM request failed (step {step})"),
                 json!({

@@ -303,13 +303,77 @@ pub struct ToolRegistry {
     schemas: HashMap<String, Value>,
 }
 
+/// The schema shape a configured provider protocol asks for
+/// (`ToolRegistry.normalize_provider` plus `_ADAPTERS` in the source).
+///
+/// `None` is the source's `ValueError("Unsupported provider: ...")`; the loop then
+/// falls back to OpenAI schemas (and, in the source, the OpenAI adapter).
+pub fn schema_key_for(protocol: &str) -> Option<&'static str> {
+    match dao_rs::canonical_protocol(protocol).as_str() {
+        "openai" => Some("openai"),
+        "anthropic" | "anthropic_compatible" => Some("anthropic"),
+        "gemini" => Some("gemini"),
+        "bedrock" => Some("bedrock"),
+        "mcp" => Some("mcp"),
+        _ => None,
+    }
+}
+
+fn reshape_schema(openai_entry: &Value, key: &str) -> Value {
+    let function = openai_entry.get("function").unwrap_or(&Value::Null);
+    let name = function.get("name").cloned().unwrap_or(Value::Null);
+    let description = function.get("description").cloned().unwrap_or(Value::Null);
+    let parameters = function
+        .get("parameters")
+        .cloned()
+        .unwrap_or_else(|| serde_json::json!({}));
+    match key {
+        "anthropic" => serde_json::json!({
+            "name": name,
+            "description": description,
+            "input_schema": parameters,
+        }),
+        "gemini" => serde_json::json!({
+            "name": name,
+            "description": description,
+            "parameters": parameters,
+        }),
+        "bedrock" => serde_json::json!({
+            "toolSpec": {
+                "name": name,
+                "description": description,
+                "inputSchema": {"json": parameters},
+            }
+        }),
+        "mcp" => serde_json::json!({
+            "name": name,
+            "description": description,
+            "inputSchema": parameters,
+            "annotations": {},
+        }),
+        _ => openai_entry.clone(),
+    }
+}
+
 impl ToolRegistry {
     pub fn new(env: Arc<ToolEnv>, enabled: Vec<String>) -> Self {
+        Self::with_schema_protocol(env, enabled, "openai")
+    }
+
+    /// A registry whose `schemas()` returns the tool shape `protocol` speaks.
+    /// An unknown protocol keeps the OpenAI shape, like the source's runtime does
+    /// after its schema lookup raises `ValueError`.
+    pub fn with_schema_protocol(
+        env: Arc<ToolEnv>,
+        enabled: Vec<String>,
+        protocol: &str,
+    ) -> Self {
+        let schema_key = schema_key_for(protocol).unwrap_or("openai");
         let all: Map<String, Value> = serde_json::from_str(TOOL_SCHEMAS_JSON).unwrap_or_default();
         let mut schemas = HashMap::new();
         for name in &enabled {
             if let Some(schema) = all.get(name) {
-                schemas.insert(name.clone(), schema.clone());
+                schemas.insert(name.clone(), reshape_schema(schema, schema_key));
             }
         }
         Self {
@@ -319,7 +383,7 @@ impl ToolRegistry {
         }
     }
 
-    /// OpenAI `tools` array in the configured order.
+    /// The provider-shaped `tools` array in the configured order.
     pub fn schemas(&self) -> Vec<Value> {
         self.enabled
             .iter()

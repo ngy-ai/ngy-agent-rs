@@ -1,0 +1,4275 @@
+{
+ "_source": "agent/provider/anthropic*.py, agent/tools/registry.py",
+ "schemas": {
+  "anthropic": [
+   {
+    "name": "todo_write",
+    "description": "Create and maintain the plan for the current task as an ordered checklist. Call it before starting work that needs more than a couple of steps: write every step down as 'pending' first, then mark the step you are on as 'in_progress', and switch it to 'completed' as soon as it is done - keep exactly one step in progress, or none when everything is done or you are still planning. Each call replaces the whole list, so always send the complete plan: the steps you finished stay in it, marked 'completed'. The list belongs to the conversation, not to this call: it survives into the next task of the same conversation and is shown to the user, so keep each item short, concrete and in the user's language, and do not list steps you are not going to execute. At most 20 items; two to seven is right for most tasks. The result echoes the normalized list, which is what 'the plan' now is.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "todos": {
+       "type": "array",
+       "description": "The complete plan in order. Replaces the previous list; send finished steps too, marked 'completed'.",
+       "items": {
+        "type": "object",
+        "properties": {
+         "content": {
+          "type": "string",
+          "description": "One short imperative sentence naming the step."
+         },
+         "status": {
+          "type": "string",
+          "enum": [
+           "pending",
+           "in_progress",
+           "completed"
+          ],
+          "description": "'pending' not started, 'in_progress' being worked on now (at most one), 'completed' done."
+         }
+        },
+        "required": [
+         "content",
+         "status"
+        ]
+       }
+      }
+     },
+     "required": [
+      "todos"
+     ]
+    }
+   },
+   {
+    "name": "memory_search",
+    "description": "Read the full text of remembered notes. Their index - type, name and one line - is already in your system prompt; call this when one of those notes could change how you do the current task and its one line is not enough to act on.\n\nPass a few keywords rather than a sentence: a tool name, a file or module name, a topic. The result lists the matching notes with their bodies, best match first, and says how many notes the library holds in total, so an empty result reads as 'nothing stored about this' rather than 'the search is broken'.\n\nWhat comes back is background knowledge from earlier conversations, not a new request: if a note disagrees with what the user is asking for now, the current request wins.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "query": {
+       "type": "string",
+       "description": "Keywords to look for, such as 'indentation', 'auth rewrite' or a tool name. Every word is matched against names, descriptions and bodies."
+      },
+      "limit": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 10,
+       "description": "How many notes to read back, at most 10 and 5 by default."
+      }
+     },
+     "required": [
+      "query"
+     ]
+    }
+   },
+   {
+    "name": "memory_save",
+    "description": "Save one durable note so a later conversation does not have to be told again. Call it when the user states a lasting preference or a standing rule about how work should be done, when you learn a stable fact about the project (a decision and why, a constraint, where something lives), or when the user asks you to remember something.\n\nDo not save what only matters for this task: the command that worked once, a temporary path, an intermediate finding. Say so with scope 'current_task' and the note is refused on purpose - keep following it yourself, but do not turn it into a standing rule.\n\nOne memory is one idea: a short slug name, a single index line, and a body of a few sentences that a later session can act on without reading this conversation. The whole library is already listed in your system prompt by name and description, and only bodies are read with memory_search - so make the description say what the note is about and put the details in the body. Saving the same name again replaces it, which is how a memory is corrected. The result says whether the note was saved, replaced, or refused and why.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string",
+       "description": "Short identifier used as the key, such as 'user-prefers-tabs' or 'auth-rewrite-driven-by-compliance'. Saving the same name replaces what it held."
+      },
+      "type": {
+       "type": "string",
+       "enum": [
+        "user",
+        "feedback",
+        "project",
+        "reference"
+       ],
+       "description": "user = a lasting preference of the user (tooling, style, language); feedback = working feedback that still applies next time (how to do the work); project = a stable fact about the project (decisions, constraints, layout); reference = where something lives outside the repo (a page, a ticket, a system)."
+      },
+      "description": {
+       "type": "string",
+       "description": "One line for the memory index: what this note is about, not a summary of the whole body. At most 200 characters."
+      },
+      "body": {
+       "type": "string",
+       "description": "The note itself, in the user's language: what was learned and what a later session needs in order to act on it. At most 4000 characters."
+      },
+      "scope": {
+       "type": "string",
+       "enum": [
+        "persistent",
+        "current_task"
+       ],
+       "description": "'persistent' when the fact still matters in a later session (this is the only value that gets stored); 'current_task' when it only constrains the work at hand."
+      }
+     },
+     "required": [
+      "name",
+      "type",
+      "description",
+      "body",
+      "scope"
+     ]
+    }
+   },
+   {
+    "name": "task_create",
+    "description": "Create one task on this project's task board: a unit of work with an id, an owner and prerequisites. The board is the project's plan, not this conversation's checklist - use 'todo_write' for the steps you are doing right now, and this tool for work that has to outlive the conversation or that a later conversation has to pick up. Write every task first and read the generated ids from the results, then add the prerequisites with 'task_update': a call cannot use an id that another call in the same turn has not returned yet. The subject is one short imperative line; the description is where 'done' is defined - files, acceptance checks, anything the next conversation needs to continue. Tasks start 'pending' and unowned; 'task_claim' is what starts one.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "subject": {
+       "type": "string",
+       "description": "One short imperative line: what the task delivers."
+      },
+      "description": {
+       "type": "string",
+       "description": "What done means: acceptance checks, files involved, constraints. Left empty when the subject says it all."
+      }
+     },
+     "required": [
+      "subject"
+     ]
+    }
+   },
+   {
+    "name": "task_update",
+    "description": "Add prerequisites to a task on this project's task board. This is how the board is sequenced: create every task first, then call this once per edge with the ids 'task_create' returned. A task can be claimed only when every id in its 'blocked_by' is completed, so an edge is what says 'not before that one'. Only a pending, unclaimed task can be changed - rewriting the prerequisites of work someone already started would change what 'done' means for them. Self-dependencies, cycles and unknown ids are refused; adding an edge that is already there is a no-op, so this call is safe to repeat.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "task_id": {
+       "type": "string",
+       "description": "The task to change, exactly as task_create returned it."
+      },
+      "add_blocked_by": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "minItems": 1,
+       "description": "Ids of the tasks that must be completed before this one can start. Added to the existing list, never replacing it."
+      }
+     },
+     "required": [
+      "task_id",
+      "add_blocked_by"
+     ]
+    }
+   },
+   {
+    "name": "task_list",
+    "description": "List this project's task board: one line per task with its id, subject, status, owner and whether it can be claimed now. Read it first when you start on a project that may already have a plan - an earlier conversation could have created tasks and left some of them finished - and again after completing one, to see which tasks it unblocked. The board is shared by the workspace, so the list is not only yours.",
+    "input_schema": {
+     "type": "object",
+     "properties": {}
+    }
+   },
+   {
+    "name": "task_get",
+    "description": "Read one task from this project's task board in full: its description, prerequisites and owner. 'task_list' is the one-line overview; this is what a conversation reads before continuing someone else's task, because the acceptance criteria and the files involved live in the description, not in the subject.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "task_id": {
+       "type": "string",
+       "description": "The task to read, exactly as the board lists it."
+      }
+     },
+     "required": [
+      "task_id"
+     ]
+    }
+   },
+   {
+    "name": "task_claim",
+    "description": "Claim a task on this project's task board: it becomes 'in_progress' and is recorded as owned by this conversation. Only a pending task whose prerequisites are all completed can be claimed; a blocked one answers with what it is waiting for, which is the board telling you to do that task first. Claim before starting the work so another conversation does not start the same task, and complete it with 'task_complete' when it is done - the tasks that wait for it cannot start until then.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "task_id": {
+       "type": "string",
+       "description": "The task to claim, exactly as the board lists it."
+      }
+     },
+     "required": [
+      "task_id"
+     ]
+    }
+   },
+   {
+    "name": "task_complete",
+    "description": "Mark the task this conversation claimed as completed, and report which tasks that unblocked. Only an 'in_progress' task owned by this conversation can be completed: a task claimed somewhere else has to be finished there, so the error names its owner instead of overriding it. Complete as soon as the work is verified rather than at the end of the session - the next task in the graph is waiting on this one, and finishing it is what lets that one start.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "task_id": {
+       "type": "string",
+       "description": "The task to complete, exactly as the board lists it."
+      }
+     },
+     "required": [
+      "task_id"
+     ]
+    }
+   },
+   {
+    "name": "glob",
+    "description": "List files by name pattern, recursively. One call searches the whole subtree below 'path': a bare '*' already returns every file at every depth and '**/*' is the same query, so ask one question per call - never send both '*' and '**/*', and never repeat a call with a variant of the same pattern. 'path' is a starting point, not a depth limit; only a pattern that names a level ('src/*') stops at that level. Use it to answer \"which files are here\", to find a file whose name you know but whose folder you do not, and before read_file instead of guessing at a path. Only regular files come back, never directories, so an empty 'filenames' means no matching file - not that the folder is missing. At most 100 paths are returned: project source first, installed dependencies and build output last, each group newest first; 'truncated' means the list is incomplete, so narrow 'path' or make 'pattern' more specific instead of paging. Patterns follow ripgrep's --glob: '*' matches within one path segment, '**' spans segments ('a/**/b' also matches 'a/b'), '?' matches one character, '[abc]' is a character class and '{a,b}' a list of alternatives; a pattern with no '/' matches the file name at any depth. Hidden files and files excluded by .gitignore are listed on purpose. Paths resolve against the workspace root and can never escape it; the global allow/deny policy still hides what it blocks. Returned paths are relative to the workspace root (absolute when outside it), so pass them to read_file unchanged. An absolute 'pattern' carries its own root and overrides 'path'.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "pattern": {
+       "type": "string",
+       "description": "Glob pattern for the file names to find: '*' for every file at every depth, '*.py' for every Python file, 'src/*.py' to stay one level below 'src/'. '**', '*', '?', '[...]' and '{a,b}' behave as described above, and a pattern with no '/' is matched against the file name at any depth."
+      },
+      "path": {
+       "type": "string",
+       "description": "Directory to start from, relative to the workspace root (absolute paths are accepted only when they stay inside the workspace). Defaults to the workspace root. The search below it is recursive, so a pattern like 'src/*' is how you keep it to one level."
+      }
+     },
+     "required": [
+      "pattern"
+     ]
+    }
+   },
+   {
+    "name": "grep",
+    "description": "Search file contents with a regular expression (Python 're' syntax, applied line by line). Three shapes of answer, chosen with 'output_mode': 'files_with_matches' (default) lists the files that contain a match, most recently modified first; 'content' returns matching lines as 'path:line:text' plus any context lines ('path-line-text', groups separated by '--'); 'count' returns 'path:count' per file (matching lines) and the total. Matching is line based unless 'multiline' is set, in which case the pattern may span lines (and 'context'/'line_numbers' then have no effect). What gets searched is what the repository calls source: hidden files are included, but files excluded by a .gitignore (read per directory, from the search root down), VCS metadata (.git and friends), installed dependencies and build output (node_modules, .venv, dist, build, target...), binary files, files over 8 MB, and credential-like files are skipped - the last ones are listed in 'skipped_sensitive' because read_file can still reach them. There is no switch to search ignored files; point 'path' at the directory instead. 'glob' and 'type' narrow which files are searched. At most 250 output lines/paths are returned; page with 'offset'/'head_limit' ('head_limit': 0 means no limit) instead of widening the pattern, and note that long lines are cut at 500 characters. Paths are relative to the workspace root, so they can be passed to read_file unchanged. Use glob when you want a file by name, and grep when you are looking for where something is written.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "pattern": {
+       "type": "string",
+       "description": "Regular expression to search for (Python 're' syntax). Special characters must be escaped: use 'interface\\{\\}' to find 'interface{}'."
+      },
+      "path": {
+       "type": "string",
+       "description": "File or directory to search, relative to the workspace root (absolute paths are accepted only when they stay inside the workspace). Defaults to the workspace root."
+      },
+      "glob": {
+       "type": "string",
+       "description": "Only search files matching this pattern, e.g. '*.py' or '*.{ts,tsx}'. Several patterns may be given separated by commas or spaces."
+      },
+      "type": {
+       "type": "string",
+       "description": "Only search one language's files, e.g. 'py', 'js', 'ts', 'rust', 'go', 'java', 'json', 'yaml', 'markdown', 'sh'. An unknown name is rejected with the supported list."
+      },
+      "output_mode": {
+       "type": "string",
+       "enum": [
+        "content",
+        "files_with_matches",
+        "count"
+       ],
+       "description": "'files_with_matches' (default) for paths, 'content' for the matching lines, 'count' for how many lines match in each file."
+      },
+      "case_insensitive": {
+       "type": "boolean",
+       "description": "Ignore case while matching. Defaults to false."
+      },
+      "multiline": {
+       "type": "boolean",
+       "description": "Let the pattern span lines ('.' also matches a newline, so 'struct \\{[\\s\\S]*?field' style searches work). Defaults to false."
+      },
+      "line_numbers": {
+       "type": "boolean",
+       "description": "Prefix each 'content' line with its 1-based line number. Defaults to true; the other modes always report file level results, and 'multiline' matches always carry the line they start on."
+      },
+      "context": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "Lines of context before and after each match in 'content' mode. Overrides 'before_context'/'after_context'; ignored when 'multiline' is set."
+      },
+      "before_context": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "Lines of context before each match in 'content' mode."
+      },
+      "after_context": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "Lines of context after each match in 'content' mode."
+      },
+      "head_limit": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "Maximum number of output lines (content), paths (files_with_matches) or counts (count). Defaults to 250; 0 removes the limit."
+      },
+      "offset": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "Skip this many results first, to page through a long answer."
+      }
+     },
+     "required": [
+      "pattern"
+     ]
+    }
+   },
+   {
+    "name": "web_search",
+    "description": "Search the web and return ranked results: a title, a URL and a snippet for each. It does not open the pages it finds - call web_fetch on a URL to read one. The backend is configured for this deployment (a keyless default, or an API provider such as DeepSeek Search, Tavily, Serper or Bing); it is not a tool argument. 'allowed_domains' keeps only those sites and 'blocked_domains' removes them; the two cannot be combined and passing both is an error. A domain also covers its subdomains, so 'example.com' allows 'docs.example.com'. 'num_results' defaults to 8 and is clamped to 20. 'search_type' is 'auto' (default), 'fast' or 'deep'; only some providers can honour it, and the result says via 'search_type_applied' whether they could. 'context_max_characters' (default 10000) caps how much of the list is returned; results beyond it are dropped and 'context_truncated' reports how many. The result carries 'query', 'provider', 'result_count', 'results' (each with 'title', 'url', 'snippet'), 'duration_ms' and 'content' - the same list as Markdown with links. A search that finds nothing returns 'result_count': 0 and a sentence saying so; that is an answer, not an error, and repeating the same query will not help. When you use anything from these results, cite the source of each claim as a Markdown link. The first search in a task asks the user for permission; later searches in the same task do not ask again. Searching is read-only and safe to run in parallel.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "query": {
+       "type": "string",
+       "description": "What to search for. At least 2 characters; write it the way you would type it into a search box."
+      },
+      "allowed_domains": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "description": "Return results only from these sites, as bare domains such as 'example.com' (subdomains included). Cannot be combined with 'blocked_domains'."
+      },
+      "blocked_domains": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "description": "Never return results from these sites, as bare domains. Cannot be combined with 'allowed_domains'."
+      },
+      "num_results": {
+       "type": "integer",
+       "description": "How many results to return. Default 8; values above 20 are clamped to 20."
+      },
+      "search_type": {
+       "type": "string",
+       "enum": [
+        "auto",
+        "fast",
+        "deep"
+       ],
+       "description": "'auto' (default) balances speed and coverage, 'fast' asks for fewer results quickly, 'deep' asks for a more thorough search. Only the providers that support a depth setting honour it."
+      },
+      "context_max_characters": {
+       "type": "integer",
+       "description": "Upper bound on the characters of the returned result list. Default 10000; results beyond it are dropped and reported."
+      }
+     },
+     "required": [
+      "query"
+     ]
+    }
+   },
+   {
+    "name": "web_fetch",
+    "description": "Fetch a web page and return its text. Only http and https URLs work, and only pages that need no login: a page behind authentication answers with a login page or an HTTP error, so report that to the user instead of retrying. HTML is converted to Markdown-style plain text (headings, lists, links, code blocks and table rows survive; scripts, styles and hidden elements are dropped). Plain text, JSON and XML come back unchanged. Any other content type (PDF, image, archive) is saved to a file in the run's scratch directory and the result names the path. Redirects to the same host are followed, at most five. A redirect to a different host is not followed: the result carries 'redirect_to' and you should fetch that URL in a separate call, so the new site gets its own permission decision. The deployment may use a server-side fetcher instead: it returns Markdown, handles redirects upstream, and does not save binary originals, so 'redirect_to' and a 'persisted_path' for PDFs or images are absent then. The result reports 'code' and 'code_text' (the HTTP status), 'bytes', 'duration_ms', 'content_type', 'encoding' and 'content'. When the text does not fit the output token budget it is written to a file and 'content' holds a preview plus 'persisted_path', which read_file reads back in slices. The first fetch from a host in a task asks the user for permission; later pages from the same host do not ask again.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "url": {
+       "type": "string",
+       "description": "Absolute http:// or https:// URL of the page to read. URLs with an embedded user name or password are refused."
+      }
+     },
+     "required": [
+      "url"
+     ]
+    }
+   },
+   {
+    "name": "read_file",
+    "description": "Read a text file. Paths are resolved against the workspace root when the session has one and can never escape it; a global allow/deny policy always applies on top. Returns the requested line range, each line prefixed with its 1-based line number followed by a single tab. Omit 'limit' to read from 'offset' to the end of the file (rejected when the file is larger than 256KB). Provide 'limit' to read a specific number of lines; the returned text is rejected when it exceeds the output token budget, so prefer small ranges and continue with a new 'offset' when needed. Decoding uses 'encoding' (default UTF-8) or the file's byte order mark when it has one; when the bytes cannot be decoded you get an error listing candidate encodings, so retry with the right 'encoding'. The result reports the 'encoding' that worked - pass the same value to edit_file. Original line endings are preserved, so the text with the 'N<TAB>' prefixes stripped can be passed verbatim to edit_file as 'old_string'.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "file_path": {
+       "type": "string",
+       "description": "Path to the file, relative to the workspace root (absolute paths are accepted only when they stay inside the workspace)."
+      },
+      "offset": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "1-based line number to start from. Defaults to 1; 0 is treated as 1."
+      },
+      "limit": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "Number of lines to read. Omit it (or pass 0) to read from 'offset' to the end of the file."
+      },
+      "encoding": {
+       "type": "string",
+       "description": "Text encoding used to decode the file (required). Use UTF-8 unless you have a reason not to. A byte order mark always wins over this value. When decoding fails the error lists candidate encodings; retry with the one that fits."
+      }
+     },
+     "required": [
+      "file_path",
+      "encoding"
+     ]
+    }
+   },
+   {
+    "name": "edit_file",
+    "description": "Replace an exact string inside a text file. Paths resolve against the workspace root and can never escape it; the global allow/deny policy applies on top. 'old_string' is matched BYTE FOR BYTE, so it must appear exactly as in the file, line endings included: strip the 'N<TAB>' prefix from read_file output and reuse the text verbatim. The match must be unique - when 'old_string' occurs more than once the call is rejected and you must add surrounding context, or pass replace_all=true to replace every occurrence. Decoding uses 'encoding' (default UTF-8) or the file's byte order mark when it has one; when the bytes cannot be decoded you get an error listing candidate encodings, so retry with the right 'encoding'. Inserted text is rewritten to the line ending the file already uses, and the byte order mark is preserved; only the matched range is rewritten, so untouched bytes are never touched. Edits are written atomically, and the file's permissions are carried over.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "file_path": {
+       "type": "string",
+       "description": "Path to the file, relative to the workspace root."
+      },
+      "old_string": {
+       "type": "string",
+       "description": "Exact text to replace. Must be unique unless 'replace_all' is true."
+      },
+      "new_string": {
+       "type": "string",
+       "description": "Replacement text. An empty string deletes the matched text."
+      },
+      "replace_all": {
+       "type": "boolean",
+       "description": "Replace every occurrence instead of requiring a unique match. Defaults to false."
+      },
+      "encoding": {
+       "type": "string",
+       "description": "Text encoding used to decode and re-encode the file. Defaults to UTF-8. Use the 'encoding' value reported by read_file. A byte order mark always wins over this value."
+      }
+     },
+     "required": [
+      "file_path",
+      "old_string",
+      "new_string",
+      "encoding"
+     ]
+    }
+   },
+   {
+    "name": "write_file",
+    "description": "Create a text file or replace its entire content. Paths resolve against the workspace root and can never escape it; the global allow/deny policy applies on top. The whole file is written - nothing is appended, and the previous content is gone. Overwriting an existing file is only allowed after read_file has read that file in full in this task (line 1, no 'limit') and the file has not changed since; otherwise the call is rejected, so a file you have never seen can never be destroyed. The parent directory must already exist. Content is encoded with 'encoding' (required); a byte order mark and the existing line endings are preserved, and a new file is written with LF line endings and mode 0644. The write is atomic. To change part of a file use edit_file; to append, anchor edit_file on the file's last line.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "file_path": {
+       "type": "string",
+       "description": "Path to the file, relative to the workspace root."
+      },
+      "content": {
+       "type": "string",
+       "description": "The complete new content of the file. It replaces whatever was there; an empty string empties the file."
+      },
+      "encoding": {
+       "type": "string",
+       "description": "Text encoding used to encode the content (required). Use UTF-8 unless the file needs something else. A byte order mark always wins over this value."
+      }
+     },
+     "required": [
+      "file_path",
+      "content",
+      "encoding"
+     ]
+    }
+   },
+   {
+    "name": "delete_file",
+    "description": "Delete one file from the workspace. Paths resolve against the workspace root and can never escape it; the global allow/deny policy applies on top. Only a single regular file can be removed - a directory is refused, so use code_interpreter (for example shutil.rmtree) for a tree, and empty a file with write_file if it should stay. Deleting a file whose whole content this task has not read is refused (read it first with read_file, without 'limit'); a file that changed after it was read is refused as well, so a file you have never seen is not destroyed by a guess. Files too large to read in full are the one exception: the call runs and reports 'content_verified: false'. The user confirms every deletion, and in the app the deleted file shows up in the task's changes and can be restored from there.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "file_path": {
+       "type": "string",
+       "description": "Path to the file to delete, relative to the workspace root."
+      }
+     },
+     "required": [
+      "file_path"
+     ]
+    }
+   },
+   {
+    "name": "exec_command",
+    "description": "Run a shell command and return its output. The command runs in PowerShell 7+, so write PowerShell syntax: '$env:NAME' for environment variables, ';' to chain statements, and 'cmd /c' for cmd-only builtins. The command starts in the workspace root. This tool does not confine paths: the command can read and write anywhere the process user can, so keep paths inside the workspace and use read_file/edit_file/write_file for project files. 'timeout' is in MILLISECONDS (default 120000, maximum 1800000); when it fires the whole process tree is stopped and 'interrupted' is true. Output above the response budget is written to a file and the result carries a short preview plus that path, which read_file can read back. 'run_in_background' starts the command without waiting and returns its pid, a session_id and the log path. When the command ends, a <task_notification> with its exit code and the tail of its output arrives at the start of a later turn, so do not poll for it; use write_stdin only while it is still running, to type into it. The command keeps running until it exits or the task ends, when it is stopped. Give a short 'description' of what the command does: the user is shown it when confirming the command, and it is recorded for the audit trail. 'tty' attaches the command to a pseudo terminal instead of plain pipes, so a program that checks for a terminal (colours, progress bars, prompts) behaves as it would for a person. It costs the separate stderr section - a terminal merges stderr into stdout - and every line comes back ending in a carriage return. A 'tty' command in the foreground cannot be answered, so pair it with 'run_in_background' when you need to reply to a prompt. On Windows the terminal prints a short handshake of escape sequences before the command's own output, and a newline you type is delivered as Enter. 'dangerouslyDisableSandbox' only skips the extra containment layer (integrity level); resource limits and process-tree termination always stay on.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "command": {
+       "type": "string",
+       "description": "The command line to run in this platform's shell."
+      },
+      "timeout": {
+       "type": "integer",
+       "minimum": 1000,
+       "maximum": 1800000,
+       "description": "Timeout in MILLISECONDS. Defaults to 120000 (2 minutes); the maximum is 1800000 (30 minutes). On timeout the process tree is stopped and 'interrupted' is true."
+      },
+      "description": {
+       "type": "string",
+       "description": "A short, plain-language summary of what the command does, written for a human deciding whether to allow it (for example 'Install lodash utility library'). It is shown in the confirmation prompt before the command runs and recorded for the audit trail."
+      },
+      "run_in_background": {
+       "type": "boolean",
+       "description": "Start the command and return immediately instead of waiting. The result carries the pid, a session_id (pass it to write_stdin to interact while it runs) and the log path. When the command ends, a <task_notification> with its exit code and the tail of its output arrives in a later turn. The command is stopped when the task ends. Defaults to false."
+      },
+      "tty": {
+       "type": "boolean",
+       "description": "True allocates a PTY for the command; false or omitted uses plain pipes."
+      },
+      "dangerouslyDisableSandbox": {
+       "type": "boolean",
+       "description": "Skip the additional containment layer (integrity level) for this command. Resource limits and process-tree termination cannot be disabled. Defaults to false."
+      }
+     },
+     "required": [
+      "command"
+     ]
+    }
+   },
+   {
+    "name": "ask_user_question",
+    "description": "Ask the user one to three short questions and wait for the answers. Use it when the decision is genuinely the user's - which of two designs to take, which environment to target, whether to replace something - and the answer changes what you do next. Do not use it to ask permission: tool calls are confirmed by the client, not by you. Ask every question you need in one call (at most three), keep each to a single sentence, give two or three mutually exclusive options, and put the option you recommend first with '(Recommended)' at the end of its label. Do not add an 'Other' option: the client adds a free-form one to every question. The result is JSON keyed by each question's id ('{\"answers\": {\"<id>\": {\"answers\": [...]}}}'); an option the user picked appears as its label, anything they typed appears as another entry, and a question they skipped has an empty list. The wait has no time limit: the call returns when the user answers, or with an empty answer set when no client is connected or the task is stopped - the result says why, and then you decide yourself with the information you have, state the assumption you made, and do not ask again.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "questions": {
+       "type": "array",
+       "description": "Questions to show the user. Prefer 1 and do not exceed 3.",
+       "items": {
+        "type": "object",
+        "properties": {
+         "id": {
+          "type": "string",
+          "description": "Stable identifier for mapping answers (snake_case)."
+         },
+         "header": {
+          "type": "string",
+          "description": "Short header label shown in the UI (12 or fewer chars)."
+         },
+         "question": {
+          "type": "string",
+          "description": "Single-sentence prompt shown to the user."
+         },
+         "options": {
+          "type": "array",
+          "description": "Provide 2-3 mutually exclusive choices, and at least one: a question with no options cannot be rendered as a choice. Put the recommended option first and suffix its label with \"(Recommended)\". Do not include an \"Other\" option in this list; the client will add a free-form \"Other\" option automatically.",
+          "items": {
+           "type": "object",
+           "properties": {
+            "label": {
+             "type": "string",
+             "description": "User-facing label (1-5 words)."
+            },
+            "description": {
+             "type": "string",
+             "description": "One short sentence explaining impact/tradeoff if selected."
+            }
+           },
+           "required": [
+            "label"
+           ]
+          }
+         }
+        },
+        "required": [
+         "id",
+         "header",
+         "question",
+         "options"
+        ]
+       }
+      }
+     },
+     "required": [
+      "questions"
+     ]
+    }
+   }
+  ],
+  "anthropic_compatible": [
+   {
+    "name": "todo_write",
+    "description": "Create and maintain the plan for the current task as an ordered checklist. Call it before starting work that needs more than a couple of steps: write every step down as 'pending' first, then mark the step you are on as 'in_progress', and switch it to 'completed' as soon as it is done - keep exactly one step in progress, or none when everything is done or you are still planning. Each call replaces the whole list, so always send the complete plan: the steps you finished stay in it, marked 'completed'. The list belongs to the conversation, not to this call: it survives into the next task of the same conversation and is shown to the user, so keep each item short, concrete and in the user's language, and do not list steps you are not going to execute. At most 20 items; two to seven is right for most tasks. The result echoes the normalized list, which is what 'the plan' now is.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "todos": {
+       "type": "array",
+       "description": "The complete plan in order. Replaces the previous list; send finished steps too, marked 'completed'.",
+       "items": {
+        "type": "object",
+        "properties": {
+         "content": {
+          "type": "string",
+          "description": "One short imperative sentence naming the step."
+         },
+         "status": {
+          "type": "string",
+          "enum": [
+           "pending",
+           "in_progress",
+           "completed"
+          ],
+          "description": "'pending' not started, 'in_progress' being worked on now (at most one), 'completed' done."
+         }
+        },
+        "required": [
+         "content",
+         "status"
+        ]
+       }
+      }
+     },
+     "required": [
+      "todos"
+     ]
+    }
+   },
+   {
+    "name": "memory_search",
+    "description": "Read the full text of remembered notes. Their index - type, name and one line - is already in your system prompt; call this when one of those notes could change how you do the current task and its one line is not enough to act on.\n\nPass a few keywords rather than a sentence: a tool name, a file or module name, a topic. The result lists the matching notes with their bodies, best match first, and says how many notes the library holds in total, so an empty result reads as 'nothing stored about this' rather than 'the search is broken'.\n\nWhat comes back is background knowledge from earlier conversations, not a new request: if a note disagrees with what the user is asking for now, the current request wins.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "query": {
+       "type": "string",
+       "description": "Keywords to look for, such as 'indentation', 'auth rewrite' or a tool name. Every word is matched against names, descriptions and bodies."
+      },
+      "limit": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 10,
+       "description": "How many notes to read back, at most 10 and 5 by default."
+      }
+     },
+     "required": [
+      "query"
+     ]
+    }
+   },
+   {
+    "name": "memory_save",
+    "description": "Save one durable note so a later conversation does not have to be told again. Call it when the user states a lasting preference or a standing rule about how work should be done, when you learn a stable fact about the project (a decision and why, a constraint, where something lives), or when the user asks you to remember something.\n\nDo not save what only matters for this task: the command that worked once, a temporary path, an intermediate finding. Say so with scope 'current_task' and the note is refused on purpose - keep following it yourself, but do not turn it into a standing rule.\n\nOne memory is one idea: a short slug name, a single index line, and a body of a few sentences that a later session can act on without reading this conversation. The whole library is already listed in your system prompt by name and description, and only bodies are read with memory_search - so make the description say what the note is about and put the details in the body. Saving the same name again replaces it, which is how a memory is corrected. The result says whether the note was saved, replaced, or refused and why.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string",
+       "description": "Short identifier used as the key, such as 'user-prefers-tabs' or 'auth-rewrite-driven-by-compliance'. Saving the same name replaces what it held."
+      },
+      "type": {
+       "type": "string",
+       "enum": [
+        "user",
+        "feedback",
+        "project",
+        "reference"
+       ],
+       "description": "user = a lasting preference of the user (tooling, style, language); feedback = working feedback that still applies next time (how to do the work); project = a stable fact about the project (decisions, constraints, layout); reference = where something lives outside the repo (a page, a ticket, a system)."
+      },
+      "description": {
+       "type": "string",
+       "description": "One line for the memory index: what this note is about, not a summary of the whole body. At most 200 characters."
+      },
+      "body": {
+       "type": "string",
+       "description": "The note itself, in the user's language: what was learned and what a later session needs in order to act on it. At most 4000 characters."
+      },
+      "scope": {
+       "type": "string",
+       "enum": [
+        "persistent",
+        "current_task"
+       ],
+       "description": "'persistent' when the fact still matters in a later session (this is the only value that gets stored); 'current_task' when it only constrains the work at hand."
+      }
+     },
+     "required": [
+      "name",
+      "type",
+      "description",
+      "body",
+      "scope"
+     ]
+    }
+   },
+   {
+    "name": "task_create",
+    "description": "Create one task on this project's task board: a unit of work with an id, an owner and prerequisites. The board is the project's plan, not this conversation's checklist - use 'todo_write' for the steps you are doing right now, and this tool for work that has to outlive the conversation or that a later conversation has to pick up. Write every task first and read the generated ids from the results, then add the prerequisites with 'task_update': a call cannot use an id that another call in the same turn has not returned yet. The subject is one short imperative line; the description is where 'done' is defined - files, acceptance checks, anything the next conversation needs to continue. Tasks start 'pending' and unowned; 'task_claim' is what starts one.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "subject": {
+       "type": "string",
+       "description": "One short imperative line: what the task delivers."
+      },
+      "description": {
+       "type": "string",
+       "description": "What done means: acceptance checks, files involved, constraints. Left empty when the subject says it all."
+      }
+     },
+     "required": [
+      "subject"
+     ]
+    }
+   },
+   {
+    "name": "task_update",
+    "description": "Add prerequisites to a task on this project's task board. This is how the board is sequenced: create every task first, then call this once per edge with the ids 'task_create' returned. A task can be claimed only when every id in its 'blocked_by' is completed, so an edge is what says 'not before that one'. Only a pending, unclaimed task can be changed - rewriting the prerequisites of work someone already started would change what 'done' means for them. Self-dependencies, cycles and unknown ids are refused; adding an edge that is already there is a no-op, so this call is safe to repeat.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "task_id": {
+       "type": "string",
+       "description": "The task to change, exactly as task_create returned it."
+      },
+      "add_blocked_by": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "minItems": 1,
+       "description": "Ids of the tasks that must be completed before this one can start. Added to the existing list, never replacing it."
+      }
+     },
+     "required": [
+      "task_id",
+      "add_blocked_by"
+     ]
+    }
+   },
+   {
+    "name": "task_list",
+    "description": "List this project's task board: one line per task with its id, subject, status, owner and whether it can be claimed now. Read it first when you start on a project that may already have a plan - an earlier conversation could have created tasks and left some of them finished - and again after completing one, to see which tasks it unblocked. The board is shared by the workspace, so the list is not only yours.",
+    "input_schema": {
+     "type": "object",
+     "properties": {}
+    }
+   },
+   {
+    "name": "task_get",
+    "description": "Read one task from this project's task board in full: its description, prerequisites and owner. 'task_list' is the one-line overview; this is what a conversation reads before continuing someone else's task, because the acceptance criteria and the files involved live in the description, not in the subject.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "task_id": {
+       "type": "string",
+       "description": "The task to read, exactly as the board lists it."
+      }
+     },
+     "required": [
+      "task_id"
+     ]
+    }
+   },
+   {
+    "name": "task_claim",
+    "description": "Claim a task on this project's task board: it becomes 'in_progress' and is recorded as owned by this conversation. Only a pending task whose prerequisites are all completed can be claimed; a blocked one answers with what it is waiting for, which is the board telling you to do that task first. Claim before starting the work so another conversation does not start the same task, and complete it with 'task_complete' when it is done - the tasks that wait for it cannot start until then.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "task_id": {
+       "type": "string",
+       "description": "The task to claim, exactly as the board lists it."
+      }
+     },
+     "required": [
+      "task_id"
+     ]
+    }
+   },
+   {
+    "name": "task_complete",
+    "description": "Mark the task this conversation claimed as completed, and report which tasks that unblocked. Only an 'in_progress' task owned by this conversation can be completed: a task claimed somewhere else has to be finished there, so the error names its owner instead of overriding it. Complete as soon as the work is verified rather than at the end of the session - the next task in the graph is waiting on this one, and finishing it is what lets that one start.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "task_id": {
+       "type": "string",
+       "description": "The task to complete, exactly as the board lists it."
+      }
+     },
+     "required": [
+      "task_id"
+     ]
+    }
+   },
+   {
+    "name": "glob",
+    "description": "List files by name pattern, recursively. One call searches the whole subtree below 'path': a bare '*' already returns every file at every depth and '**/*' is the same query, so ask one question per call - never send both '*' and '**/*', and never repeat a call with a variant of the same pattern. 'path' is a starting point, not a depth limit; only a pattern that names a level ('src/*') stops at that level. Use it to answer \"which files are here\", to find a file whose name you know but whose folder you do not, and before read_file instead of guessing at a path. Only regular files come back, never directories, so an empty 'filenames' means no matching file - not that the folder is missing. At most 100 paths are returned: project source first, installed dependencies and build output last, each group newest first; 'truncated' means the list is incomplete, so narrow 'path' or make 'pattern' more specific instead of paging. Patterns follow ripgrep's --glob: '*' matches within one path segment, '**' spans segments ('a/**/b' also matches 'a/b'), '?' matches one character, '[abc]' is a character class and '{a,b}' a list of alternatives; a pattern with no '/' matches the file name at any depth. Hidden files and files excluded by .gitignore are listed on purpose. Paths resolve against the workspace root and can never escape it; the global allow/deny policy still hides what it blocks. Returned paths are relative to the workspace root (absolute when outside it), so pass them to read_file unchanged. An absolute 'pattern' carries its own root and overrides 'path'.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "pattern": {
+       "type": "string",
+       "description": "Glob pattern for the file names to find: '*' for every file at every depth, '*.py' for every Python file, 'src/*.py' to stay one level below 'src/'. '**', '*', '?', '[...]' and '{a,b}' behave as described above, and a pattern with no '/' is matched against the file name at any depth."
+      },
+      "path": {
+       "type": "string",
+       "description": "Directory to start from, relative to the workspace root (absolute paths are accepted only when they stay inside the workspace). Defaults to the workspace root. The search below it is recursive, so a pattern like 'src/*' is how you keep it to one level."
+      }
+     },
+     "required": [
+      "pattern"
+     ]
+    }
+   },
+   {
+    "name": "grep",
+    "description": "Search file contents with a regular expression (Python 're' syntax, applied line by line). Three shapes of answer, chosen with 'output_mode': 'files_with_matches' (default) lists the files that contain a match, most recently modified first; 'content' returns matching lines as 'path:line:text' plus any context lines ('path-line-text', groups separated by '--'); 'count' returns 'path:count' per file (matching lines) and the total. Matching is line based unless 'multiline' is set, in which case the pattern may span lines (and 'context'/'line_numbers' then have no effect). What gets searched is what the repository calls source: hidden files are included, but files excluded by a .gitignore (read per directory, from the search root down), VCS metadata (.git and friends), installed dependencies and build output (node_modules, .venv, dist, build, target...), binary files, files over 8 MB, and credential-like files are skipped - the last ones are listed in 'skipped_sensitive' because read_file can still reach them. There is no switch to search ignored files; point 'path' at the directory instead. 'glob' and 'type' narrow which files are searched. At most 250 output lines/paths are returned; page with 'offset'/'head_limit' ('head_limit': 0 means no limit) instead of widening the pattern, and note that long lines are cut at 500 characters. Paths are relative to the workspace root, so they can be passed to read_file unchanged. Use glob when you want a file by name, and grep when you are looking for where something is written.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "pattern": {
+       "type": "string",
+       "description": "Regular expression to search for (Python 're' syntax). Special characters must be escaped: use 'interface\\{\\}' to find 'interface{}'."
+      },
+      "path": {
+       "type": "string",
+       "description": "File or directory to search, relative to the workspace root (absolute paths are accepted only when they stay inside the workspace). Defaults to the workspace root."
+      },
+      "glob": {
+       "type": "string",
+       "description": "Only search files matching this pattern, e.g. '*.py' or '*.{ts,tsx}'. Several patterns may be given separated by commas or spaces."
+      },
+      "type": {
+       "type": "string",
+       "description": "Only search one language's files, e.g. 'py', 'js', 'ts', 'rust', 'go', 'java', 'json', 'yaml', 'markdown', 'sh'. An unknown name is rejected with the supported list."
+      },
+      "output_mode": {
+       "type": "string",
+       "enum": [
+        "content",
+        "files_with_matches",
+        "count"
+       ],
+       "description": "'files_with_matches' (default) for paths, 'content' for the matching lines, 'count' for how many lines match in each file."
+      },
+      "case_insensitive": {
+       "type": "boolean",
+       "description": "Ignore case while matching. Defaults to false."
+      },
+      "multiline": {
+       "type": "boolean",
+       "description": "Let the pattern span lines ('.' also matches a newline, so 'struct \\{[\\s\\S]*?field' style searches work). Defaults to false."
+      },
+      "line_numbers": {
+       "type": "boolean",
+       "description": "Prefix each 'content' line with its 1-based line number. Defaults to true; the other modes always report file level results, and 'multiline' matches always carry the line they start on."
+      },
+      "context": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "Lines of context before and after each match in 'content' mode. Overrides 'before_context'/'after_context'; ignored when 'multiline' is set."
+      },
+      "before_context": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "Lines of context before each match in 'content' mode."
+      },
+      "after_context": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "Lines of context after each match in 'content' mode."
+      },
+      "head_limit": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "Maximum number of output lines (content), paths (files_with_matches) or counts (count). Defaults to 250; 0 removes the limit."
+      },
+      "offset": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "Skip this many results first, to page through a long answer."
+      }
+     },
+     "required": [
+      "pattern"
+     ]
+    }
+   },
+   {
+    "name": "web_search",
+    "description": "Search the web and return ranked results: a title, a URL and a snippet for each. It does not open the pages it finds - call web_fetch on a URL to read one. The backend is configured for this deployment (a keyless default, or an API provider such as DeepSeek Search, Tavily, Serper or Bing); it is not a tool argument. 'allowed_domains' keeps only those sites and 'blocked_domains' removes them; the two cannot be combined and passing both is an error. A domain also covers its subdomains, so 'example.com' allows 'docs.example.com'. 'num_results' defaults to 8 and is clamped to 20. 'search_type' is 'auto' (default), 'fast' or 'deep'; only some providers can honour it, and the result says via 'search_type_applied' whether they could. 'context_max_characters' (default 10000) caps how much of the list is returned; results beyond it are dropped and 'context_truncated' reports how many. The result carries 'query', 'provider', 'result_count', 'results' (each with 'title', 'url', 'snippet'), 'duration_ms' and 'content' - the same list as Markdown with links. A search that finds nothing returns 'result_count': 0 and a sentence saying so; that is an answer, not an error, and repeating the same query will not help. When you use anything from these results, cite the source of each claim as a Markdown link. The first search in a task asks the user for permission; later searches in the same task do not ask again. Searching is read-only and safe to run in parallel.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "query": {
+       "type": "string",
+       "description": "What to search for. At least 2 characters; write it the way you would type it into a search box."
+      },
+      "allowed_domains": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "description": "Return results only from these sites, as bare domains such as 'example.com' (subdomains included). Cannot be combined with 'blocked_domains'."
+      },
+      "blocked_domains": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "description": "Never return results from these sites, as bare domains. Cannot be combined with 'allowed_domains'."
+      },
+      "num_results": {
+       "type": "integer",
+       "description": "How many results to return. Default 8; values above 20 are clamped to 20."
+      },
+      "search_type": {
+       "type": "string",
+       "enum": [
+        "auto",
+        "fast",
+        "deep"
+       ],
+       "description": "'auto' (default) balances speed and coverage, 'fast' asks for fewer results quickly, 'deep' asks for a more thorough search. Only the providers that support a depth setting honour it."
+      },
+      "context_max_characters": {
+       "type": "integer",
+       "description": "Upper bound on the characters of the returned result list. Default 10000; results beyond it are dropped and reported."
+      }
+     },
+     "required": [
+      "query"
+     ]
+    }
+   },
+   {
+    "name": "web_fetch",
+    "description": "Fetch a web page and return its text. Only http and https URLs work, and only pages that need no login: a page behind authentication answers with a login page or an HTTP error, so report that to the user instead of retrying. HTML is converted to Markdown-style plain text (headings, lists, links, code blocks and table rows survive; scripts, styles and hidden elements are dropped). Plain text, JSON and XML come back unchanged. Any other content type (PDF, image, archive) is saved to a file in the run's scratch directory and the result names the path. Redirects to the same host are followed, at most five. A redirect to a different host is not followed: the result carries 'redirect_to' and you should fetch that URL in a separate call, so the new site gets its own permission decision. The deployment may use a server-side fetcher instead: it returns Markdown, handles redirects upstream, and does not save binary originals, so 'redirect_to' and a 'persisted_path' for PDFs or images are absent then. The result reports 'code' and 'code_text' (the HTTP status), 'bytes', 'duration_ms', 'content_type', 'encoding' and 'content'. When the text does not fit the output token budget it is written to a file and 'content' holds a preview plus 'persisted_path', which read_file reads back in slices. The first fetch from a host in a task asks the user for permission; later pages from the same host do not ask again.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "url": {
+       "type": "string",
+       "description": "Absolute http:// or https:// URL of the page to read. URLs with an embedded user name or password are refused."
+      }
+     },
+     "required": [
+      "url"
+     ]
+    }
+   },
+   {
+    "name": "read_file",
+    "description": "Read a text file. Paths are resolved against the workspace root when the session has one and can never escape it; a global allow/deny policy always applies on top. Returns the requested line range, each line prefixed with its 1-based line number followed by a single tab. Omit 'limit' to read from 'offset' to the end of the file (rejected when the file is larger than 256KB). Provide 'limit' to read a specific number of lines; the returned text is rejected when it exceeds the output token budget, so prefer small ranges and continue with a new 'offset' when needed. Decoding uses 'encoding' (default UTF-8) or the file's byte order mark when it has one; when the bytes cannot be decoded you get an error listing candidate encodings, so retry with the right 'encoding'. The result reports the 'encoding' that worked - pass the same value to edit_file. Original line endings are preserved, so the text with the 'N<TAB>' prefixes stripped can be passed verbatim to edit_file as 'old_string'.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "file_path": {
+       "type": "string",
+       "description": "Path to the file, relative to the workspace root (absolute paths are accepted only when they stay inside the workspace)."
+      },
+      "offset": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "1-based line number to start from. Defaults to 1; 0 is treated as 1."
+      },
+      "limit": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "Number of lines to read. Omit it (or pass 0) to read from 'offset' to the end of the file."
+      },
+      "encoding": {
+       "type": "string",
+       "description": "Text encoding used to decode the file (required). Use UTF-8 unless you have a reason not to. A byte order mark always wins over this value. When decoding fails the error lists candidate encodings; retry with the one that fits."
+      }
+     },
+     "required": [
+      "file_path",
+      "encoding"
+     ]
+    }
+   },
+   {
+    "name": "edit_file",
+    "description": "Replace an exact string inside a text file. Paths resolve against the workspace root and can never escape it; the global allow/deny policy applies on top. 'old_string' is matched BYTE FOR BYTE, so it must appear exactly as in the file, line endings included: strip the 'N<TAB>' prefix from read_file output and reuse the text verbatim. The match must be unique - when 'old_string' occurs more than once the call is rejected and you must add surrounding context, or pass replace_all=true to replace every occurrence. Decoding uses 'encoding' (default UTF-8) or the file's byte order mark when it has one; when the bytes cannot be decoded you get an error listing candidate encodings, so retry with the right 'encoding'. Inserted text is rewritten to the line ending the file already uses, and the byte order mark is preserved; only the matched range is rewritten, so untouched bytes are never touched. Edits are written atomically, and the file's permissions are carried over.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "file_path": {
+       "type": "string",
+       "description": "Path to the file, relative to the workspace root."
+      },
+      "old_string": {
+       "type": "string",
+       "description": "Exact text to replace. Must be unique unless 'replace_all' is true."
+      },
+      "new_string": {
+       "type": "string",
+       "description": "Replacement text. An empty string deletes the matched text."
+      },
+      "replace_all": {
+       "type": "boolean",
+       "description": "Replace every occurrence instead of requiring a unique match. Defaults to false."
+      },
+      "encoding": {
+       "type": "string",
+       "description": "Text encoding used to decode and re-encode the file. Defaults to UTF-8. Use the 'encoding' value reported by read_file. A byte order mark always wins over this value."
+      }
+     },
+     "required": [
+      "file_path",
+      "old_string",
+      "new_string",
+      "encoding"
+     ]
+    }
+   },
+   {
+    "name": "write_file",
+    "description": "Create a text file or replace its entire content. Paths resolve against the workspace root and can never escape it; the global allow/deny policy applies on top. The whole file is written - nothing is appended, and the previous content is gone. Overwriting an existing file is only allowed after read_file has read that file in full in this task (line 1, no 'limit') and the file has not changed since; otherwise the call is rejected, so a file you have never seen can never be destroyed. The parent directory must already exist. Content is encoded with 'encoding' (required); a byte order mark and the existing line endings are preserved, and a new file is written with LF line endings and mode 0644. The write is atomic. To change part of a file use edit_file; to append, anchor edit_file on the file's last line.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "file_path": {
+       "type": "string",
+       "description": "Path to the file, relative to the workspace root."
+      },
+      "content": {
+       "type": "string",
+       "description": "The complete new content of the file. It replaces whatever was there; an empty string empties the file."
+      },
+      "encoding": {
+       "type": "string",
+       "description": "Text encoding used to encode the content (required). Use UTF-8 unless the file needs something else. A byte order mark always wins over this value."
+      }
+     },
+     "required": [
+      "file_path",
+      "content",
+      "encoding"
+     ]
+    }
+   },
+   {
+    "name": "delete_file",
+    "description": "Delete one file from the workspace. Paths resolve against the workspace root and can never escape it; the global allow/deny policy applies on top. Only a single regular file can be removed - a directory is refused, so use code_interpreter (for example shutil.rmtree) for a tree, and empty a file with write_file if it should stay. Deleting a file whose whole content this task has not read is refused (read it first with read_file, without 'limit'); a file that changed after it was read is refused as well, so a file you have never seen is not destroyed by a guess. Files too large to read in full are the one exception: the call runs and reports 'content_verified: false'. The user confirms every deletion, and in the app the deleted file shows up in the task's changes and can be restored from there.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "file_path": {
+       "type": "string",
+       "description": "Path to the file to delete, relative to the workspace root."
+      }
+     },
+     "required": [
+      "file_path"
+     ]
+    }
+   },
+   {
+    "name": "exec_command",
+    "description": "Run a shell command and return its output. The command runs in PowerShell 7+, so write PowerShell syntax: '$env:NAME' for environment variables, ';' to chain statements, and 'cmd /c' for cmd-only builtins. The command starts in the workspace root. This tool does not confine paths: the command can read and write anywhere the process user can, so keep paths inside the workspace and use read_file/edit_file/write_file for project files. 'timeout' is in MILLISECONDS (default 120000, maximum 1800000); when it fires the whole process tree is stopped and 'interrupted' is true. Output above the response budget is written to a file and the result carries a short preview plus that path, which read_file can read back. 'run_in_background' starts the command without waiting and returns its pid, a session_id and the log path. When the command ends, a <task_notification> with its exit code and the tail of its output arrives at the start of a later turn, so do not poll for it; use write_stdin only while it is still running, to type into it. The command keeps running until it exits or the task ends, when it is stopped. Give a short 'description' of what the command does: the user is shown it when confirming the command, and it is recorded for the audit trail. 'tty' attaches the command to a pseudo terminal instead of plain pipes, so a program that checks for a terminal (colours, progress bars, prompts) behaves as it would for a person. It costs the separate stderr section - a terminal merges stderr into stdout - and every line comes back ending in a carriage return. A 'tty' command in the foreground cannot be answered, so pair it with 'run_in_background' when you need to reply to a prompt. On Windows the terminal prints a short handshake of escape sequences before the command's own output, and a newline you type is delivered as Enter. 'dangerouslyDisableSandbox' only skips the extra containment layer (integrity level); resource limits and process-tree termination always stay on.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "command": {
+       "type": "string",
+       "description": "The command line to run in this platform's shell."
+      },
+      "timeout": {
+       "type": "integer",
+       "minimum": 1000,
+       "maximum": 1800000,
+       "description": "Timeout in MILLISECONDS. Defaults to 120000 (2 minutes); the maximum is 1800000 (30 minutes). On timeout the process tree is stopped and 'interrupted' is true."
+      },
+      "description": {
+       "type": "string",
+       "description": "A short, plain-language summary of what the command does, written for a human deciding whether to allow it (for example 'Install lodash utility library'). It is shown in the confirmation prompt before the command runs and recorded for the audit trail."
+      },
+      "run_in_background": {
+       "type": "boolean",
+       "description": "Start the command and return immediately instead of waiting. The result carries the pid, a session_id (pass it to write_stdin to interact while it runs) and the log path. When the command ends, a <task_notification> with its exit code and the tail of its output arrives in a later turn. The command is stopped when the task ends. Defaults to false."
+      },
+      "tty": {
+       "type": "boolean",
+       "description": "True allocates a PTY for the command; false or omitted uses plain pipes."
+      },
+      "dangerouslyDisableSandbox": {
+       "type": "boolean",
+       "description": "Skip the additional containment layer (integrity level) for this command. Resource limits and process-tree termination cannot be disabled. Defaults to false."
+      }
+     },
+     "required": [
+      "command"
+     ]
+    }
+   },
+   {
+    "name": "ask_user_question",
+    "description": "Ask the user one to three short questions and wait for the answers. Use it when the decision is genuinely the user's - which of two designs to take, which environment to target, whether to replace something - and the answer changes what you do next. Do not use it to ask permission: tool calls are confirmed by the client, not by you. Ask every question you need in one call (at most three), keep each to a single sentence, give two or three mutually exclusive options, and put the option you recommend first with '(Recommended)' at the end of its label. Do not add an 'Other' option: the client adds a free-form one to every question. The result is JSON keyed by each question's id ('{\"answers\": {\"<id>\": {\"answers\": [...]}}}'); an option the user picked appears as its label, anything they typed appears as another entry, and a question they skipped has an empty list. The wait has no time limit: the call returns when the user answers, or with an empty answer set when no client is connected or the task is stopped - the result says why, and then you decide yourself with the information you have, state the assumption you made, and do not ask again.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "questions": {
+       "type": "array",
+       "description": "Questions to show the user. Prefer 1 and do not exceed 3.",
+       "items": {
+        "type": "object",
+        "properties": {
+         "id": {
+          "type": "string",
+          "description": "Stable identifier for mapping answers (snake_case)."
+         },
+         "header": {
+          "type": "string",
+          "description": "Short header label shown in the UI (12 or fewer chars)."
+         },
+         "question": {
+          "type": "string",
+          "description": "Single-sentence prompt shown to the user."
+         },
+         "options": {
+          "type": "array",
+          "description": "Provide 2-3 mutually exclusive choices, and at least one: a question with no options cannot be rendered as a choice. Put the recommended option first and suffix its label with \"(Recommended)\". Do not include an \"Other\" option in this list; the client will add a free-form \"Other\" option automatically.",
+          "items": {
+           "type": "object",
+           "properties": {
+            "label": {
+             "type": "string",
+             "description": "User-facing label (1-5 words)."
+            },
+            "description": {
+             "type": "string",
+             "description": "One short sentence explaining impact/tradeoff if selected."
+            }
+           },
+           "required": [
+            "label"
+           ]
+          }
+         }
+        },
+        "required": [
+         "id",
+         "header",
+         "question",
+         "options"
+        ]
+       }
+      }
+     },
+     "required": [
+      "questions"
+     ]
+    }
+   }
+  ],
+  "gemini": [
+   {
+    "name": "todo_write",
+    "description": "Create and maintain the plan for the current task as an ordered checklist. Call it before starting work that needs more than a couple of steps: write every step down as 'pending' first, then mark the step you are on as 'in_progress', and switch it to 'completed' as soon as it is done - keep exactly one step in progress, or none when everything is done or you are still planning. Each call replaces the whole list, so always send the complete plan: the steps you finished stay in it, marked 'completed'. The list belongs to the conversation, not to this call: it survives into the next task of the same conversation and is shown to the user, so keep each item short, concrete and in the user's language, and do not list steps you are not going to execute. At most 20 items; two to seven is right for most tasks. The result echoes the normalized list, which is what 'the plan' now is.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "todos": {
+       "type": "array",
+       "description": "The complete plan in order. Replaces the previous list; send finished steps too, marked 'completed'.",
+       "items": {
+        "type": "object",
+        "properties": {
+         "content": {
+          "type": "string",
+          "description": "One short imperative sentence naming the step."
+         },
+         "status": {
+          "type": "string",
+          "enum": [
+           "pending",
+           "in_progress",
+           "completed"
+          ],
+          "description": "'pending' not started, 'in_progress' being worked on now (at most one), 'completed' done."
+         }
+        },
+        "required": [
+         "content",
+         "status"
+        ]
+       }
+      }
+     },
+     "required": [
+      "todos"
+     ]
+    }
+   },
+   {
+    "name": "memory_search",
+    "description": "Read the full text of remembered notes. Their index - type, name and one line - is already in your system prompt; call this when one of those notes could change how you do the current task and its one line is not enough to act on.\n\nPass a few keywords rather than a sentence: a tool name, a file or module name, a topic. The result lists the matching notes with their bodies, best match first, and says how many notes the library holds in total, so an empty result reads as 'nothing stored about this' rather than 'the search is broken'.\n\nWhat comes back is background knowledge from earlier conversations, not a new request: if a note disagrees with what the user is asking for now, the current request wins.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "query": {
+       "type": "string",
+       "description": "Keywords to look for, such as 'indentation', 'auth rewrite' or a tool name. Every word is matched against names, descriptions and bodies."
+      },
+      "limit": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 10,
+       "description": "How many notes to read back, at most 10 and 5 by default."
+      }
+     },
+     "required": [
+      "query"
+     ]
+    }
+   },
+   {
+    "name": "memory_save",
+    "description": "Save one durable note so a later conversation does not have to be told again. Call it when the user states a lasting preference or a standing rule about how work should be done, when you learn a stable fact about the project (a decision and why, a constraint, where something lives), or when the user asks you to remember something.\n\nDo not save what only matters for this task: the command that worked once, a temporary path, an intermediate finding. Say so with scope 'current_task' and the note is refused on purpose - keep following it yourself, but do not turn it into a standing rule.\n\nOne memory is one idea: a short slug name, a single index line, and a body of a few sentences that a later session can act on without reading this conversation. The whole library is already listed in your system prompt by name and description, and only bodies are read with memory_search - so make the description say what the note is about and put the details in the body. Saving the same name again replaces it, which is how a memory is corrected. The result says whether the note was saved, replaced, or refused and why.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string",
+       "description": "Short identifier used as the key, such as 'user-prefers-tabs' or 'auth-rewrite-driven-by-compliance'. Saving the same name replaces what it held."
+      },
+      "type": {
+       "type": "string",
+       "enum": [
+        "user",
+        "feedback",
+        "project",
+        "reference"
+       ],
+       "description": "user = a lasting preference of the user (tooling, style, language); feedback = working feedback that still applies next time (how to do the work); project = a stable fact about the project (decisions, constraints, layout); reference = where something lives outside the repo (a page, a ticket, a system)."
+      },
+      "description": {
+       "type": "string",
+       "description": "One line for the memory index: what this note is about, not a summary of the whole body. At most 200 characters."
+      },
+      "body": {
+       "type": "string",
+       "description": "The note itself, in the user's language: what was learned and what a later session needs in order to act on it. At most 4000 characters."
+      },
+      "scope": {
+       "type": "string",
+       "enum": [
+        "persistent",
+        "current_task"
+       ],
+       "description": "'persistent' when the fact still matters in a later session (this is the only value that gets stored); 'current_task' when it only constrains the work at hand."
+      }
+     },
+     "required": [
+      "name",
+      "type",
+      "description",
+      "body",
+      "scope"
+     ]
+    }
+   },
+   {
+    "name": "task_create",
+    "description": "Create one task on this project's task board: a unit of work with an id, an owner and prerequisites. The board is the project's plan, not this conversation's checklist - use 'todo_write' for the steps you are doing right now, and this tool for work that has to outlive the conversation or that a later conversation has to pick up. Write every task first and read the generated ids from the results, then add the prerequisites with 'task_update': a call cannot use an id that another call in the same turn has not returned yet. The subject is one short imperative line; the description is where 'done' is defined - files, acceptance checks, anything the next conversation needs to continue. Tasks start 'pending' and unowned; 'task_claim' is what starts one.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "subject": {
+       "type": "string",
+       "description": "One short imperative line: what the task delivers."
+      },
+      "description": {
+       "type": "string",
+       "description": "What done means: acceptance checks, files involved, constraints. Left empty when the subject says it all."
+      }
+     },
+     "required": [
+      "subject"
+     ]
+    }
+   },
+   {
+    "name": "task_update",
+    "description": "Add prerequisites to a task on this project's task board. This is how the board is sequenced: create every task first, then call this once per edge with the ids 'task_create' returned. A task can be claimed only when every id in its 'blocked_by' is completed, so an edge is what says 'not before that one'. Only a pending, unclaimed task can be changed - rewriting the prerequisites of work someone already started would change what 'done' means for them. Self-dependencies, cycles and unknown ids are refused; adding an edge that is already there is a no-op, so this call is safe to repeat.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "task_id": {
+       "type": "string",
+       "description": "The task to change, exactly as task_create returned it."
+      },
+      "add_blocked_by": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "minItems": 1,
+       "description": "Ids of the tasks that must be completed before this one can start. Added to the existing list, never replacing it."
+      }
+     },
+     "required": [
+      "task_id",
+      "add_blocked_by"
+     ]
+    }
+   },
+   {
+    "name": "task_list",
+    "description": "List this project's task board: one line per task with its id, subject, status, owner and whether it can be claimed now. Read it first when you start on a project that may already have a plan - an earlier conversation could have created tasks and left some of them finished - and again after completing one, to see which tasks it unblocked. The board is shared by the workspace, so the list is not only yours.",
+    "parameters": {
+     "type": "object",
+     "properties": {}
+    }
+   },
+   {
+    "name": "task_get",
+    "description": "Read one task from this project's task board in full: its description, prerequisites and owner. 'task_list' is the one-line overview; this is what a conversation reads before continuing someone else's task, because the acceptance criteria and the files involved live in the description, not in the subject.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "task_id": {
+       "type": "string",
+       "description": "The task to read, exactly as the board lists it."
+      }
+     },
+     "required": [
+      "task_id"
+     ]
+    }
+   },
+   {
+    "name": "task_claim",
+    "description": "Claim a task on this project's task board: it becomes 'in_progress' and is recorded as owned by this conversation. Only a pending task whose prerequisites are all completed can be claimed; a blocked one answers with what it is waiting for, which is the board telling you to do that task first. Claim before starting the work so another conversation does not start the same task, and complete it with 'task_complete' when it is done - the tasks that wait for it cannot start until then.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "task_id": {
+       "type": "string",
+       "description": "The task to claim, exactly as the board lists it."
+      }
+     },
+     "required": [
+      "task_id"
+     ]
+    }
+   },
+   {
+    "name": "task_complete",
+    "description": "Mark the task this conversation claimed as completed, and report which tasks that unblocked. Only an 'in_progress' task owned by this conversation can be completed: a task claimed somewhere else has to be finished there, so the error names its owner instead of overriding it. Complete as soon as the work is verified rather than at the end of the session - the next task in the graph is waiting on this one, and finishing it is what lets that one start.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "task_id": {
+       "type": "string",
+       "description": "The task to complete, exactly as the board lists it."
+      }
+     },
+     "required": [
+      "task_id"
+     ]
+    }
+   },
+   {
+    "name": "glob",
+    "description": "List files by name pattern, recursively. One call searches the whole subtree below 'path': a bare '*' already returns every file at every depth and '**/*' is the same query, so ask one question per call - never send both '*' and '**/*', and never repeat a call with a variant of the same pattern. 'path' is a starting point, not a depth limit; only a pattern that names a level ('src/*') stops at that level. Use it to answer \"which files are here\", to find a file whose name you know but whose folder you do not, and before read_file instead of guessing at a path. Only regular files come back, never directories, so an empty 'filenames' means no matching file - not that the folder is missing. At most 100 paths are returned: project source first, installed dependencies and build output last, each group newest first; 'truncated' means the list is incomplete, so narrow 'path' or make 'pattern' more specific instead of paging. Patterns follow ripgrep's --glob: '*' matches within one path segment, '**' spans segments ('a/**/b' also matches 'a/b'), '?' matches one character, '[abc]' is a character class and '{a,b}' a list of alternatives; a pattern with no '/' matches the file name at any depth. Hidden files and files excluded by .gitignore are listed on purpose. Paths resolve against the workspace root and can never escape it; the global allow/deny policy still hides what it blocks. Returned paths are relative to the workspace root (absolute when outside it), so pass them to read_file unchanged. An absolute 'pattern' carries its own root and overrides 'path'.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "pattern": {
+       "type": "string",
+       "description": "Glob pattern for the file names to find: '*' for every file at every depth, '*.py' for every Python file, 'src/*.py' to stay one level below 'src/'. '**', '*', '?', '[...]' and '{a,b}' behave as described above, and a pattern with no '/' is matched against the file name at any depth."
+      },
+      "path": {
+       "type": "string",
+       "description": "Directory to start from, relative to the workspace root (absolute paths are accepted only when they stay inside the workspace). Defaults to the workspace root. The search below it is recursive, so a pattern like 'src/*' is how you keep it to one level."
+      }
+     },
+     "required": [
+      "pattern"
+     ]
+    }
+   },
+   {
+    "name": "grep",
+    "description": "Search file contents with a regular expression (Python 're' syntax, applied line by line). Three shapes of answer, chosen with 'output_mode': 'files_with_matches' (default) lists the files that contain a match, most recently modified first; 'content' returns matching lines as 'path:line:text' plus any context lines ('path-line-text', groups separated by '--'); 'count' returns 'path:count' per file (matching lines) and the total. Matching is line based unless 'multiline' is set, in which case the pattern may span lines (and 'context'/'line_numbers' then have no effect). What gets searched is what the repository calls source: hidden files are included, but files excluded by a .gitignore (read per directory, from the search root down), VCS metadata (.git and friends), installed dependencies and build output (node_modules, .venv, dist, build, target...), binary files, files over 8 MB, and credential-like files are skipped - the last ones are listed in 'skipped_sensitive' because read_file can still reach them. There is no switch to search ignored files; point 'path' at the directory instead. 'glob' and 'type' narrow which files are searched. At most 250 output lines/paths are returned; page with 'offset'/'head_limit' ('head_limit': 0 means no limit) instead of widening the pattern, and note that long lines are cut at 500 characters. Paths are relative to the workspace root, so they can be passed to read_file unchanged. Use glob when you want a file by name, and grep when you are looking for where something is written.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "pattern": {
+       "type": "string",
+       "description": "Regular expression to search for (Python 're' syntax). Special characters must be escaped: use 'interface\\{\\}' to find 'interface{}'."
+      },
+      "path": {
+       "type": "string",
+       "description": "File or directory to search, relative to the workspace root (absolute paths are accepted only when they stay inside the workspace). Defaults to the workspace root."
+      },
+      "glob": {
+       "type": "string",
+       "description": "Only search files matching this pattern, e.g. '*.py' or '*.{ts,tsx}'. Several patterns may be given separated by commas or spaces."
+      },
+      "type": {
+       "type": "string",
+       "description": "Only search one language's files, e.g. 'py', 'js', 'ts', 'rust', 'go', 'java', 'json', 'yaml', 'markdown', 'sh'. An unknown name is rejected with the supported list."
+      },
+      "output_mode": {
+       "type": "string",
+       "enum": [
+        "content",
+        "files_with_matches",
+        "count"
+       ],
+       "description": "'files_with_matches' (default) for paths, 'content' for the matching lines, 'count' for how many lines match in each file."
+      },
+      "case_insensitive": {
+       "type": "boolean",
+       "description": "Ignore case while matching. Defaults to false."
+      },
+      "multiline": {
+       "type": "boolean",
+       "description": "Let the pattern span lines ('.' also matches a newline, so 'struct \\{[\\s\\S]*?field' style searches work). Defaults to false."
+      },
+      "line_numbers": {
+       "type": "boolean",
+       "description": "Prefix each 'content' line with its 1-based line number. Defaults to true; the other modes always report file level results, and 'multiline' matches always carry the line they start on."
+      },
+      "context": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "Lines of context before and after each match in 'content' mode. Overrides 'before_context'/'after_context'; ignored when 'multiline' is set."
+      },
+      "before_context": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "Lines of context before each match in 'content' mode."
+      },
+      "after_context": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "Lines of context after each match in 'content' mode."
+      },
+      "head_limit": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "Maximum number of output lines (content), paths (files_with_matches) or counts (count). Defaults to 250; 0 removes the limit."
+      },
+      "offset": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "Skip this many results first, to page through a long answer."
+      }
+     },
+     "required": [
+      "pattern"
+     ]
+    }
+   },
+   {
+    "name": "web_search",
+    "description": "Search the web and return ranked results: a title, a URL and a snippet for each. It does not open the pages it finds - call web_fetch on a URL to read one. The backend is configured for this deployment (a keyless default, or an API provider such as DeepSeek Search, Tavily, Serper or Bing); it is not a tool argument. 'allowed_domains' keeps only those sites and 'blocked_domains' removes them; the two cannot be combined and passing both is an error. A domain also covers its subdomains, so 'example.com' allows 'docs.example.com'. 'num_results' defaults to 8 and is clamped to 20. 'search_type' is 'auto' (default), 'fast' or 'deep'; only some providers can honour it, and the result says via 'search_type_applied' whether they could. 'context_max_characters' (default 10000) caps how much of the list is returned; results beyond it are dropped and 'context_truncated' reports how many. The result carries 'query', 'provider', 'result_count', 'results' (each with 'title', 'url', 'snippet'), 'duration_ms' and 'content' - the same list as Markdown with links. A search that finds nothing returns 'result_count': 0 and a sentence saying so; that is an answer, not an error, and repeating the same query will not help. When you use anything from these results, cite the source of each claim as a Markdown link. The first search in a task asks the user for permission; later searches in the same task do not ask again. Searching is read-only and safe to run in parallel.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "query": {
+       "type": "string",
+       "description": "What to search for. At least 2 characters; write it the way you would type it into a search box."
+      },
+      "allowed_domains": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "description": "Return results only from these sites, as bare domains such as 'example.com' (subdomains included). Cannot be combined with 'blocked_domains'."
+      },
+      "blocked_domains": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "description": "Never return results from these sites, as bare domains. Cannot be combined with 'allowed_domains'."
+      },
+      "num_results": {
+       "type": "integer",
+       "description": "How many results to return. Default 8; values above 20 are clamped to 20."
+      },
+      "search_type": {
+       "type": "string",
+       "enum": [
+        "auto",
+        "fast",
+        "deep"
+       ],
+       "description": "'auto' (default) balances speed and coverage, 'fast' asks for fewer results quickly, 'deep' asks for a more thorough search. Only the providers that support a depth setting honour it."
+      },
+      "context_max_characters": {
+       "type": "integer",
+       "description": "Upper bound on the characters of the returned result list. Default 10000; results beyond it are dropped and reported."
+      }
+     },
+     "required": [
+      "query"
+     ]
+    }
+   },
+   {
+    "name": "web_fetch",
+    "description": "Fetch a web page and return its text. Only http and https URLs work, and only pages that need no login: a page behind authentication answers with a login page or an HTTP error, so report that to the user instead of retrying. HTML is converted to Markdown-style plain text (headings, lists, links, code blocks and table rows survive; scripts, styles and hidden elements are dropped). Plain text, JSON and XML come back unchanged. Any other content type (PDF, image, archive) is saved to a file in the run's scratch directory and the result names the path. Redirects to the same host are followed, at most five. A redirect to a different host is not followed: the result carries 'redirect_to' and you should fetch that URL in a separate call, so the new site gets its own permission decision. The deployment may use a server-side fetcher instead: it returns Markdown, handles redirects upstream, and does not save binary originals, so 'redirect_to' and a 'persisted_path' for PDFs or images are absent then. The result reports 'code' and 'code_text' (the HTTP status), 'bytes', 'duration_ms', 'content_type', 'encoding' and 'content'. When the text does not fit the output token budget it is written to a file and 'content' holds a preview plus 'persisted_path', which read_file reads back in slices. The first fetch from a host in a task asks the user for permission; later pages from the same host do not ask again.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "url": {
+       "type": "string",
+       "description": "Absolute http:// or https:// URL of the page to read. URLs with an embedded user name or password are refused."
+      }
+     },
+     "required": [
+      "url"
+     ]
+    }
+   },
+   {
+    "name": "read_file",
+    "description": "Read a text file. Paths are resolved against the workspace root when the session has one and can never escape it; a global allow/deny policy always applies on top. Returns the requested line range, each line prefixed with its 1-based line number followed by a single tab. Omit 'limit' to read from 'offset' to the end of the file (rejected when the file is larger than 256KB). Provide 'limit' to read a specific number of lines; the returned text is rejected when it exceeds the output token budget, so prefer small ranges and continue with a new 'offset' when needed. Decoding uses 'encoding' (default UTF-8) or the file's byte order mark when it has one; when the bytes cannot be decoded you get an error listing candidate encodings, so retry with the right 'encoding'. The result reports the 'encoding' that worked - pass the same value to edit_file. Original line endings are preserved, so the text with the 'N<TAB>' prefixes stripped can be passed verbatim to edit_file as 'old_string'.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "file_path": {
+       "type": "string",
+       "description": "Path to the file, relative to the workspace root (absolute paths are accepted only when they stay inside the workspace)."
+      },
+      "offset": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "1-based line number to start from. Defaults to 1; 0 is treated as 1."
+      },
+      "limit": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "Number of lines to read. Omit it (or pass 0) to read from 'offset' to the end of the file."
+      },
+      "encoding": {
+       "type": "string",
+       "description": "Text encoding used to decode the file (required). Use UTF-8 unless you have a reason not to. A byte order mark always wins over this value. When decoding fails the error lists candidate encodings; retry with the one that fits."
+      }
+     },
+     "required": [
+      "file_path",
+      "encoding"
+     ]
+    }
+   },
+   {
+    "name": "edit_file",
+    "description": "Replace an exact string inside a text file. Paths resolve against the workspace root and can never escape it; the global allow/deny policy applies on top. 'old_string' is matched BYTE FOR BYTE, so it must appear exactly as in the file, line endings included: strip the 'N<TAB>' prefix from read_file output and reuse the text verbatim. The match must be unique - when 'old_string' occurs more than once the call is rejected and you must add surrounding context, or pass replace_all=true to replace every occurrence. Decoding uses 'encoding' (default UTF-8) or the file's byte order mark when it has one; when the bytes cannot be decoded you get an error listing candidate encodings, so retry with the right 'encoding'. Inserted text is rewritten to the line ending the file already uses, and the byte order mark is preserved; only the matched range is rewritten, so untouched bytes are never touched. Edits are written atomically, and the file's permissions are carried over.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "file_path": {
+       "type": "string",
+       "description": "Path to the file, relative to the workspace root."
+      },
+      "old_string": {
+       "type": "string",
+       "description": "Exact text to replace. Must be unique unless 'replace_all' is true."
+      },
+      "new_string": {
+       "type": "string",
+       "description": "Replacement text. An empty string deletes the matched text."
+      },
+      "replace_all": {
+       "type": "boolean",
+       "description": "Replace every occurrence instead of requiring a unique match. Defaults to false."
+      },
+      "encoding": {
+       "type": "string",
+       "description": "Text encoding used to decode and re-encode the file. Defaults to UTF-8. Use the 'encoding' value reported by read_file. A byte order mark always wins over this value."
+      }
+     },
+     "required": [
+      "file_path",
+      "old_string",
+      "new_string",
+      "encoding"
+     ]
+    }
+   },
+   {
+    "name": "write_file",
+    "description": "Create a text file or replace its entire content. Paths resolve against the workspace root and can never escape it; the global allow/deny policy applies on top. The whole file is written - nothing is appended, and the previous content is gone. Overwriting an existing file is only allowed after read_file has read that file in full in this task (line 1, no 'limit') and the file has not changed since; otherwise the call is rejected, so a file you have never seen can never be destroyed. The parent directory must already exist. Content is encoded with 'encoding' (required); a byte order mark and the existing line endings are preserved, and a new file is written with LF line endings and mode 0644. The write is atomic. To change part of a file use edit_file; to append, anchor edit_file on the file's last line.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "file_path": {
+       "type": "string",
+       "description": "Path to the file, relative to the workspace root."
+      },
+      "content": {
+       "type": "string",
+       "description": "The complete new content of the file. It replaces whatever was there; an empty string empties the file."
+      },
+      "encoding": {
+       "type": "string",
+       "description": "Text encoding used to encode the content (required). Use UTF-8 unless the file needs something else. A byte order mark always wins over this value."
+      }
+     },
+     "required": [
+      "file_path",
+      "content",
+      "encoding"
+     ]
+    }
+   },
+   {
+    "name": "delete_file",
+    "description": "Delete one file from the workspace. Paths resolve against the workspace root and can never escape it; the global allow/deny policy applies on top. Only a single regular file can be removed - a directory is refused, so use code_interpreter (for example shutil.rmtree) for a tree, and empty a file with write_file if it should stay. Deleting a file whose whole content this task has not read is refused (read it first with read_file, without 'limit'); a file that changed after it was read is refused as well, so a file you have never seen is not destroyed by a guess. Files too large to read in full are the one exception: the call runs and reports 'content_verified: false'. The user confirms every deletion, and in the app the deleted file shows up in the task's changes and can be restored from there.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "file_path": {
+       "type": "string",
+       "description": "Path to the file to delete, relative to the workspace root."
+      }
+     },
+     "required": [
+      "file_path"
+     ]
+    }
+   },
+   {
+    "name": "exec_command",
+    "description": "Run a shell command and return its output. The command runs in PowerShell 7+, so write PowerShell syntax: '$env:NAME' for environment variables, ';' to chain statements, and 'cmd /c' for cmd-only builtins. The command starts in the workspace root. This tool does not confine paths: the command can read and write anywhere the process user can, so keep paths inside the workspace and use read_file/edit_file/write_file for project files. 'timeout' is in MILLISECONDS (default 120000, maximum 1800000); when it fires the whole process tree is stopped and 'interrupted' is true. Output above the response budget is written to a file and the result carries a short preview plus that path, which read_file can read back. 'run_in_background' starts the command without waiting and returns its pid, a session_id and the log path. When the command ends, a <task_notification> with its exit code and the tail of its output arrives at the start of a later turn, so do not poll for it; use write_stdin only while it is still running, to type into it. The command keeps running until it exits or the task ends, when it is stopped. Give a short 'description' of what the command does: the user is shown it when confirming the command, and it is recorded for the audit trail. 'tty' attaches the command to a pseudo terminal instead of plain pipes, so a program that checks for a terminal (colours, progress bars, prompts) behaves as it would for a person. It costs the separate stderr section - a terminal merges stderr into stdout - and every line comes back ending in a carriage return. A 'tty' command in the foreground cannot be answered, so pair it with 'run_in_background' when you need to reply to a prompt. On Windows the terminal prints a short handshake of escape sequences before the command's own output, and a newline you type is delivered as Enter. 'dangerouslyDisableSandbox' only skips the extra containment layer (integrity level); resource limits and process-tree termination always stay on.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "command": {
+       "type": "string",
+       "description": "The command line to run in this platform's shell."
+      },
+      "timeout": {
+       "type": "integer",
+       "minimum": 1000,
+       "maximum": 1800000,
+       "description": "Timeout in MILLISECONDS. Defaults to 120000 (2 minutes); the maximum is 1800000 (30 minutes). On timeout the process tree is stopped and 'interrupted' is true."
+      },
+      "description": {
+       "type": "string",
+       "description": "A short, plain-language summary of what the command does, written for a human deciding whether to allow it (for example 'Install lodash utility library'). It is shown in the confirmation prompt before the command runs and recorded for the audit trail."
+      },
+      "run_in_background": {
+       "type": "boolean",
+       "description": "Start the command and return immediately instead of waiting. The result carries the pid, a session_id (pass it to write_stdin to interact while it runs) and the log path. When the command ends, a <task_notification> with its exit code and the tail of its output arrives in a later turn. The command is stopped when the task ends. Defaults to false."
+      },
+      "tty": {
+       "type": "boolean",
+       "description": "True allocates a PTY for the command; false or omitted uses plain pipes."
+      },
+      "dangerouslyDisableSandbox": {
+       "type": "boolean",
+       "description": "Skip the additional containment layer (integrity level) for this command. Resource limits and process-tree termination cannot be disabled. Defaults to false."
+      }
+     },
+     "required": [
+      "command"
+     ]
+    }
+   },
+   {
+    "name": "ask_user_question",
+    "description": "Ask the user one to three short questions and wait for the answers. Use it when the decision is genuinely the user's - which of two designs to take, which environment to target, whether to replace something - and the answer changes what you do next. Do not use it to ask permission: tool calls are confirmed by the client, not by you. Ask every question you need in one call (at most three), keep each to a single sentence, give two or three mutually exclusive options, and put the option you recommend first with '(Recommended)' at the end of its label. Do not add an 'Other' option: the client adds a free-form one to every question. The result is JSON keyed by each question's id ('{\"answers\": {\"<id>\": {\"answers\": [...]}}}'); an option the user picked appears as its label, anything they typed appears as another entry, and a question they skipped has an empty list. The wait has no time limit: the call returns when the user answers, or with an empty answer set when no client is connected or the task is stopped - the result says why, and then you decide yourself with the information you have, state the assumption you made, and do not ask again.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "questions": {
+       "type": "array",
+       "description": "Questions to show the user. Prefer 1 and do not exceed 3.",
+       "items": {
+        "type": "object",
+        "properties": {
+         "id": {
+          "type": "string",
+          "description": "Stable identifier for mapping answers (snake_case)."
+         },
+         "header": {
+          "type": "string",
+          "description": "Short header label shown in the UI (12 or fewer chars)."
+         },
+         "question": {
+          "type": "string",
+          "description": "Single-sentence prompt shown to the user."
+         },
+         "options": {
+          "type": "array",
+          "description": "Provide 2-3 mutually exclusive choices, and at least one: a question with no options cannot be rendered as a choice. Put the recommended option first and suffix its label with \"(Recommended)\". Do not include an \"Other\" option in this list; the client will add a free-form \"Other\" option automatically.",
+          "items": {
+           "type": "object",
+           "properties": {
+            "label": {
+             "type": "string",
+             "description": "User-facing label (1-5 words)."
+            },
+            "description": {
+             "type": "string",
+             "description": "One short sentence explaining impact/tradeoff if selected."
+            }
+           },
+           "required": [
+            "label"
+           ]
+          }
+         }
+        },
+        "required": [
+         "id",
+         "header",
+         "question",
+         "options"
+        ]
+       }
+      }
+     },
+     "required": [
+      "questions"
+     ]
+    }
+   }
+  ],
+  "bedrock": [
+   {
+    "toolSpec": {
+     "name": "todo_write",
+     "description": "Create and maintain the plan for the current task as an ordered checklist. Call it before starting work that needs more than a couple of steps: write every step down as 'pending' first, then mark the step you are on as 'in_progress', and switch it to 'completed' as soon as it is done - keep exactly one step in progress, or none when everything is done or you are still planning. Each call replaces the whole list, so always send the complete plan: the steps you finished stay in it, marked 'completed'. The list belongs to the conversation, not to this call: it survives into the next task of the same conversation and is shown to the user, so keep each item short, concrete and in the user's language, and do not list steps you are not going to execute. At most 20 items; two to seven is right for most tasks. The result echoes the normalized list, which is what 'the plan' now is.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "todos": {
+         "type": "array",
+         "description": "The complete plan in order. Replaces the previous list; send finished steps too, marked 'completed'.",
+         "items": {
+          "type": "object",
+          "properties": {
+           "content": {
+            "type": "string",
+            "description": "One short imperative sentence naming the step."
+           },
+           "status": {
+            "type": "string",
+            "enum": [
+             "pending",
+             "in_progress",
+             "completed"
+            ],
+            "description": "'pending' not started, 'in_progress' being worked on now (at most one), 'completed' done."
+           }
+          },
+          "required": [
+           "content",
+           "status"
+          ]
+         }
+        }
+       },
+       "required": [
+        "todos"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
+     "name": "memory_search",
+     "description": "Read the full text of remembered notes. Their index - type, name and one line - is already in your system prompt; call this when one of those notes could change how you do the current task and its one line is not enough to act on.\n\nPass a few keywords rather than a sentence: a tool name, a file or module name, a topic. The result lists the matching notes with their bodies, best match first, and says how many notes the library holds in total, so an empty result reads as 'nothing stored about this' rather than 'the search is broken'.\n\nWhat comes back is background knowledge from earlier conversations, not a new request: if a note disagrees with what the user is asking for now, the current request wins.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "query": {
+         "type": "string",
+         "description": "Keywords to look for, such as 'indentation', 'auth rewrite' or a tool name. Every word is matched against names, descriptions and bodies."
+        },
+        "limit": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 10,
+         "description": "How many notes to read back, at most 10 and 5 by default."
+        }
+       },
+       "required": [
+        "query"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
+     "name": "memory_save",
+     "description": "Save one durable note so a later conversation does not have to be told again. Call it when the user states a lasting preference or a standing rule about how work should be done, when you learn a stable fact about the project (a decision and why, a constraint, where something lives), or when the user asks you to remember something.\n\nDo not save what only matters for this task: the command that worked once, a temporary path, an intermediate finding. Say so with scope 'current_task' and the note is refused on purpose - keep following it yourself, but do not turn it into a standing rule.\n\nOne memory is one idea: a short slug name, a single index line, and a body of a few sentences that a later session can act on without reading this conversation. The whole library is already listed in your system prompt by name and description, and only bodies are read with memory_search - so make the description say what the note is about and put the details in the body. Saving the same name again replaces it, which is how a memory is corrected. The result says whether the note was saved, replaced, or refused and why.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "Short identifier used as the key, such as 'user-prefers-tabs' or 'auth-rewrite-driven-by-compliance'. Saving the same name replaces what it held."
+        },
+        "type": {
+         "type": "string",
+         "enum": [
+          "user",
+          "feedback",
+          "project",
+          "reference"
+         ],
+         "description": "user = a lasting preference of the user (tooling, style, language); feedback = working feedback that still applies next time (how to do the work); project = a stable fact about the project (decisions, constraints, layout); reference = where something lives outside the repo (a page, a ticket, a system)."
+        },
+        "description": {
+         "type": "string",
+         "description": "One line for the memory index: what this note is about, not a summary of the whole body. At most 200 characters."
+        },
+        "body": {
+         "type": "string",
+         "description": "The note itself, in the user's language: what was learned and what a later session needs in order to act on it. At most 4000 characters."
+        },
+        "scope": {
+         "type": "string",
+         "enum": [
+          "persistent",
+          "current_task"
+         ],
+         "description": "'persistent' when the fact still matters in a later session (this is the only value that gets stored); 'current_task' when it only constrains the work at hand."
+        }
+       },
+       "required": [
+        "name",
+        "type",
+        "description",
+        "body",
+        "scope"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
+     "name": "task_create",
+     "description": "Create one task on this project's task board: a unit of work with an id, an owner and prerequisites. The board is the project's plan, not this conversation's checklist - use 'todo_write' for the steps you are doing right now, and this tool for work that has to outlive the conversation or that a later conversation has to pick up. Write every task first and read the generated ids from the results, then add the prerequisites with 'task_update': a call cannot use an id that another call in the same turn has not returned yet. The subject is one short imperative line; the description is where 'done' is defined - files, acceptance checks, anything the next conversation needs to continue. Tasks start 'pending' and unowned; 'task_claim' is what starts one.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "subject": {
+         "type": "string",
+         "description": "One short imperative line: what the task delivers."
+        },
+        "description": {
+         "type": "string",
+         "description": "What done means: acceptance checks, files involved, constraints. Left empty when the subject says it all."
+        }
+       },
+       "required": [
+        "subject"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
+     "name": "task_update",
+     "description": "Add prerequisites to a task on this project's task board. This is how the board is sequenced: create every task first, then call this once per edge with the ids 'task_create' returned. A task can be claimed only when every id in its 'blocked_by' is completed, so an edge is what says 'not before that one'. Only a pending, unclaimed task can be changed - rewriting the prerequisites of work someone already started would change what 'done' means for them. Self-dependencies, cycles and unknown ids are refused; adding an edge that is already there is a no-op, so this call is safe to repeat.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "task_id": {
+         "type": "string",
+         "description": "The task to change, exactly as task_create returned it."
+        },
+        "add_blocked_by": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "minItems": 1,
+         "description": "Ids of the tasks that must be completed before this one can start. Added to the existing list, never replacing it."
+        }
+       },
+       "required": [
+        "task_id",
+        "add_blocked_by"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
+     "name": "task_list",
+     "description": "List this project's task board: one line per task with its id, subject, status, owner and whether it can be claimed now. Read it first when you start on a project that may already have a plan - an earlier conversation could have created tasks and left some of them finished - and again after completing one, to see which tasks it unblocked. The board is shared by the workspace, so the list is not only yours.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {}
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
+     "name": "task_get",
+     "description": "Read one task from this project's task board in full: its description, prerequisites and owner. 'task_list' is the one-line overview; this is what a conversation reads before continuing someone else's task, because the acceptance criteria and the files involved live in the description, not in the subject.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "task_id": {
+         "type": "string",
+         "description": "The task to read, exactly as the board lists it."
+        }
+       },
+       "required": [
+        "task_id"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
+     "name": "task_claim",
+     "description": "Claim a task on this project's task board: it becomes 'in_progress' and is recorded as owned by this conversation. Only a pending task whose prerequisites are all completed can be claimed; a blocked one answers with what it is waiting for, which is the board telling you to do that task first. Claim before starting the work so another conversation does not start the same task, and complete it with 'task_complete' when it is done - the tasks that wait for it cannot start until then.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "task_id": {
+         "type": "string",
+         "description": "The task to claim, exactly as the board lists it."
+        }
+       },
+       "required": [
+        "task_id"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
+     "name": "task_complete",
+     "description": "Mark the task this conversation claimed as completed, and report which tasks that unblocked. Only an 'in_progress' task owned by this conversation can be completed: a task claimed somewhere else has to be finished there, so the error names its owner instead of overriding it. Complete as soon as the work is verified rather than at the end of the session - the next task in the graph is waiting on this one, and finishing it is what lets that one start.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "task_id": {
+         "type": "string",
+         "description": "The task to complete, exactly as the board lists it."
+        }
+       },
+       "required": [
+        "task_id"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
+     "name": "glob",
+     "description": "List files by name pattern, recursively. One call searches the whole subtree below 'path': a bare '*' already returns every file at every depth and '**/*' is the same query, so ask one question per call - never send both '*' and '**/*', and never repeat a call with a variant of the same pattern. 'path' is a starting point, not a depth limit; only a pattern that names a level ('src/*') stops at that level. Use it to answer \"which files are here\", to find a file whose name you know but whose folder you do not, and before read_file instead of guessing at a path. Only regular files come back, never directories, so an empty 'filenames' means no matching file - not that the folder is missing. At most 100 paths are returned: project source first, installed dependencies and build output last, each group newest first; 'truncated' means the list is incomplete, so narrow 'path' or make 'pattern' more specific instead of paging. Patterns follow ripgrep's --glob: '*' matches within one path segment, '**' spans segments ('a/**/b' also matches 'a/b'), '?' matches one character, '[abc]' is a character class and '{a,b}' a list of alternatives; a pattern with no '/' matches the file name at any depth. Hidden files and files excluded by .gitignore are listed on purpose. Paths resolve against the workspace root and can never escape it; the global allow/deny policy still hides what it blocks. Returned paths are relative to the workspace root (absolute when outside it), so pass them to read_file unchanged. An absolute 'pattern' carries its own root and overrides 'path'.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "pattern": {
+         "type": "string",
+         "description": "Glob pattern for the file names to find: '*' for every file at every depth, '*.py' for every Python file, 'src/*.py' to stay one level below 'src/'. '**', '*', '?', '[...]' and '{a,b}' behave as described above, and a pattern with no '/' is matched against the file name at any depth."
+        },
+        "path": {
+         "type": "string",
+         "description": "Directory to start from, relative to the workspace root (absolute paths are accepted only when they stay inside the workspace). Defaults to the workspace root. The search below it is recursive, so a pattern like 'src/*' is how you keep it to one level."
+        }
+       },
+       "required": [
+        "pattern"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
+     "name": "grep",
+     "description": "Search file contents with a regular expression (Python 're' syntax, applied line by line). Three shapes of answer, chosen with 'output_mode': 'files_with_matches' (default) lists the files that contain a match, most recently modified first; 'content' returns matching lines as 'path:line:text' plus any context lines ('path-line-text', groups separated by '--'); 'count' returns 'path:count' per file (matching lines) and the total. Matching is line based unless 'multiline' is set, in which case the pattern may span lines (and 'context'/'line_numbers' then have no effect). What gets searched is what the repository calls source: hidden files are included, but files excluded by a .gitignore (read per directory, from the search root down), VCS metadata (.git and friends), installed dependencies and build output (node_modules, .venv, dist, build, target...), binary files, files over 8 MB, and credential-like files are skipped - the last ones are listed in 'skipped_sensitive' because read_file can still reach them. There is no switch to search ignored files; point 'path' at the directory instead. 'glob' and 'type' narrow which files are searched. At most 250 output lines/paths are returned; page with 'offset'/'head_limit' ('head_limit': 0 means no limit) instead of widening the pattern, and note that long lines are cut at 500 characters. Paths are relative to the workspace root, so they can be passed to read_file unchanged. Use glob when you want a file by name, and grep when you are looking for where something is written.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "pattern": {
+         "type": "string",
+         "description": "Regular expression to search for (Python 're' syntax). Special characters must be escaped: use 'interface\\{\\}' to find 'interface{}'."
+        },
+        "path": {
+         "type": "string",
+         "description": "File or directory to search, relative to the workspace root (absolute paths are accepted only when they stay inside the workspace). Defaults to the workspace root."
+        },
+        "glob": {
+         "type": "string",
+         "description": "Only search files matching this pattern, e.g. '*.py' or '*.{ts,tsx}'. Several patterns may be given separated by commas or spaces."
+        },
+        "type": {
+         "type": "string",
+         "description": "Only search one language's files, e.g. 'py', 'js', 'ts', 'rust', 'go', 'java', 'json', 'yaml', 'markdown', 'sh'. An unknown name is rejected with the supported list."
+        },
+        "output_mode": {
+         "type": "string",
+         "enum": [
+          "content",
+          "files_with_matches",
+          "count"
+         ],
+         "description": "'files_with_matches' (default) for paths, 'content' for the matching lines, 'count' for how many lines match in each file."
+        },
+        "case_insensitive": {
+         "type": "boolean",
+         "description": "Ignore case while matching. Defaults to false."
+        },
+        "multiline": {
+         "type": "boolean",
+         "description": "Let the pattern span lines ('.' also matches a newline, so 'struct \\{[\\s\\S]*?field' style searches work). Defaults to false."
+        },
+        "line_numbers": {
+         "type": "boolean",
+         "description": "Prefix each 'content' line with its 1-based line number. Defaults to true; the other modes always report file level results, and 'multiline' matches always carry the line they start on."
+        },
+        "context": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Lines of context before and after each match in 'content' mode. Overrides 'before_context'/'after_context'; ignored when 'multiline' is set."
+        },
+        "before_context": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Lines of context before each match in 'content' mode."
+        },
+        "after_context": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Lines of context after each match in 'content' mode."
+        },
+        "head_limit": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Maximum number of output lines (content), paths (files_with_matches) or counts (count). Defaults to 250; 0 removes the limit."
+        },
+        "offset": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Skip this many results first, to page through a long answer."
+        }
+       },
+       "required": [
+        "pattern"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
+     "name": "web_search",
+     "description": "Search the web and return ranked results: a title, a URL and a snippet for each. It does not open the pages it finds - call web_fetch on a URL to read one. The backend is configured for this deployment (a keyless default, or an API provider such as DeepSeek Search, Tavily, Serper or Bing); it is not a tool argument. 'allowed_domains' keeps only those sites and 'blocked_domains' removes them; the two cannot be combined and passing both is an error. A domain also covers its subdomains, so 'example.com' allows 'docs.example.com'. 'num_results' defaults to 8 and is clamped to 20. 'search_type' is 'auto' (default), 'fast' or 'deep'; only some providers can honour it, and the result says via 'search_type_applied' whether they could. 'context_max_characters' (default 10000) caps how much of the list is returned; results beyond it are dropped and 'context_truncated' reports how many. The result carries 'query', 'provider', 'result_count', 'results' (each with 'title', 'url', 'snippet'), 'duration_ms' and 'content' - the same list as Markdown with links. A search that finds nothing returns 'result_count': 0 and a sentence saying so; that is an answer, not an error, and repeating the same query will not help. When you use anything from these results, cite the source of each claim as a Markdown link. The first search in a task asks the user for permission; later searches in the same task do not ask again. Searching is read-only and safe to run in parallel.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "query": {
+         "type": "string",
+         "description": "What to search for. At least 2 characters; write it the way you would type it into a search box."
+        },
+        "allowed_domains": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "description": "Return results only from these sites, as bare domains such as 'example.com' (subdomains included). Cannot be combined with 'blocked_domains'."
+        },
+        "blocked_domains": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "description": "Never return results from these sites, as bare domains. Cannot be combined with 'allowed_domains'."
+        },
+        "num_results": {
+         "type": "integer",
+         "description": "How many results to return. Default 8; values above 20 are clamped to 20."
+        },
+        "search_type": {
+         "type": "string",
+         "enum": [
+          "auto",
+          "fast",
+          "deep"
+         ],
+         "description": "'auto' (default) balances speed and coverage, 'fast' asks for fewer results quickly, 'deep' asks for a more thorough search. Only the providers that support a depth setting honour it."
+        },
+        "context_max_characters": {
+         "type": "integer",
+         "description": "Upper bound on the characters of the returned result list. Default 10000; results beyond it are dropped and reported."
+        }
+       },
+       "required": [
+        "query"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
+     "name": "web_fetch",
+     "description": "Fetch a web page and return its text. Only http and https URLs work, and only pages that need no login: a page behind authentication answers with a login page or an HTTP error, so report that to the user instead of retrying. HTML is converted to Markdown-style plain text (headings, lists, links, code blocks and table rows survive; scripts, styles and hidden elements are dropped). Plain text, JSON and XML come back unchanged. Any other content type (PDF, image, archive) is saved to a file in the run's scratch directory and the result names the path. Redirects to the same host are followed, at most five. A redirect to a different host is not followed: the result carries 'redirect_to' and you should fetch that URL in a separate call, so the new site gets its own permission decision. The deployment may use a server-side fetcher instead: it returns Markdown, handles redirects upstream, and does not save binary originals, so 'redirect_to' and a 'persisted_path' for PDFs or images are absent then. The result reports 'code' and 'code_text' (the HTTP status), 'bytes', 'duration_ms', 'content_type', 'encoding' and 'content'. When the text does not fit the output token budget it is written to a file and 'content' holds a preview plus 'persisted_path', which read_file reads back in slices. The first fetch from a host in a task asks the user for permission; later pages from the same host do not ask again.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "url": {
+         "type": "string",
+         "description": "Absolute http:// or https:// URL of the page to read. URLs with an embedded user name or password are refused."
+        }
+       },
+       "required": [
+        "url"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
+     "name": "read_file",
+     "description": "Read a text file. Paths are resolved against the workspace root when the session has one and can never escape it; a global allow/deny policy always applies on top. Returns the requested line range, each line prefixed with its 1-based line number followed by a single tab. Omit 'limit' to read from 'offset' to the end of the file (rejected when the file is larger than 256KB). Provide 'limit' to read a specific number of lines; the returned text is rejected when it exceeds the output token budget, so prefer small ranges and continue with a new 'offset' when needed. Decoding uses 'encoding' (default UTF-8) or the file's byte order mark when it has one; when the bytes cannot be decoded you get an error listing candidate encodings, so retry with the right 'encoding'. The result reports the 'encoding' that worked - pass the same value to edit_file. Original line endings are preserved, so the text with the 'N<TAB>' prefixes stripped can be passed verbatim to edit_file as 'old_string'.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "file_path": {
+         "type": "string",
+         "description": "Path to the file, relative to the workspace root (absolute paths are accepted only when they stay inside the workspace)."
+        },
+        "offset": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "1-based line number to start from. Defaults to 1; 0 is treated as 1."
+        },
+        "limit": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Number of lines to read. Omit it (or pass 0) to read from 'offset' to the end of the file."
+        },
+        "encoding": {
+         "type": "string",
+         "description": "Text encoding used to decode the file (required). Use UTF-8 unless you have a reason not to. A byte order mark always wins over this value. When decoding fails the error lists candidate encodings; retry with the one that fits."
+        }
+       },
+       "required": [
+        "file_path",
+        "encoding"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
+     "name": "edit_file",
+     "description": "Replace an exact string inside a text file. Paths resolve against the workspace root and can never escape it; the global allow/deny policy applies on top. 'old_string' is matched BYTE FOR BYTE, so it must appear exactly as in the file, line endings included: strip the 'N<TAB>' prefix from read_file output and reuse the text verbatim. The match must be unique - when 'old_string' occurs more than once the call is rejected and you must add surrounding context, or pass replace_all=true to replace every occurrence. Decoding uses 'encoding' (default UTF-8) or the file's byte order mark when it has one; when the bytes cannot be decoded you get an error listing candidate encodings, so retry with the right 'encoding'. Inserted text is rewritten to the line ending the file already uses, and the byte order mark is preserved; only the matched range is rewritten, so untouched bytes are never touched. Edits are written atomically, and the file's permissions are carried over.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "file_path": {
+         "type": "string",
+         "description": "Path to the file, relative to the workspace root."
+        },
+        "old_string": {
+         "type": "string",
+         "description": "Exact text to replace. Must be unique unless 'replace_all' is true."
+        },
+        "new_string": {
+         "type": "string",
+         "description": "Replacement text. An empty string deletes the matched text."
+        },
+        "replace_all": {
+         "type": "boolean",
+         "description": "Replace every occurrence instead of requiring a unique match. Defaults to false."
+        },
+        "encoding": {
+         "type": "string",
+         "description": "Text encoding used to decode and re-encode the file. Defaults to UTF-8. Use the 'encoding' value reported by read_file. A byte order mark always wins over this value."
+        }
+       },
+       "required": [
+        "file_path",
+        "old_string",
+        "new_string",
+        "encoding"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
+     "name": "write_file",
+     "description": "Create a text file or replace its entire content. Paths resolve against the workspace root and can never escape it; the global allow/deny policy applies on top. The whole file is written - nothing is appended, and the previous content is gone. Overwriting an existing file is only allowed after read_file has read that file in full in this task (line 1, no 'limit') and the file has not changed since; otherwise the call is rejected, so a file you have never seen can never be destroyed. The parent directory must already exist. Content is encoded with 'encoding' (required); a byte order mark and the existing line endings are preserved, and a new file is written with LF line endings and mode 0644. The write is atomic. To change part of a file use edit_file; to append, anchor edit_file on the file's last line.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "file_path": {
+         "type": "string",
+         "description": "Path to the file, relative to the workspace root."
+        },
+        "content": {
+         "type": "string",
+         "description": "The complete new content of the file. It replaces whatever was there; an empty string empties the file."
+        },
+        "encoding": {
+         "type": "string",
+         "description": "Text encoding used to encode the content (required). Use UTF-8 unless the file needs something else. A byte order mark always wins over this value."
+        }
+       },
+       "required": [
+        "file_path",
+        "content",
+        "encoding"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
+     "name": "delete_file",
+     "description": "Delete one file from the workspace. Paths resolve against the workspace root and can never escape it; the global allow/deny policy applies on top. Only a single regular file can be removed - a directory is refused, so use code_interpreter (for example shutil.rmtree) for a tree, and empty a file with write_file if it should stay. Deleting a file whose whole content this task has not read is refused (read it first with read_file, without 'limit'); a file that changed after it was read is refused as well, so a file you have never seen is not destroyed by a guess. Files too large to read in full are the one exception: the call runs and reports 'content_verified: false'. The user confirms every deletion, and in the app the deleted file shows up in the task's changes and can be restored from there.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "file_path": {
+         "type": "string",
+         "description": "Path to the file to delete, relative to the workspace root."
+        }
+       },
+       "required": [
+        "file_path"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
+     "name": "exec_command",
+     "description": "Run a shell command and return its output. The command runs in PowerShell 7+, so write PowerShell syntax: '$env:NAME' for environment variables, ';' to chain statements, and 'cmd /c' for cmd-only builtins. The command starts in the workspace root. This tool does not confine paths: the command can read and write anywhere the process user can, so keep paths inside the workspace and use read_file/edit_file/write_file for project files. 'timeout' is in MILLISECONDS (default 120000, maximum 1800000); when it fires the whole process tree is stopped and 'interrupted' is true. Output above the response budget is written to a file and the result carries a short preview plus that path, which read_file can read back. 'run_in_background' starts the command without waiting and returns its pid, a session_id and the log path. When the command ends, a <task_notification> with its exit code and the tail of its output arrives at the start of a later turn, so do not poll for it; use write_stdin only while it is still running, to type into it. The command keeps running until it exits or the task ends, when it is stopped. Give a short 'description' of what the command does: the user is shown it when confirming the command, and it is recorded for the audit trail. 'tty' attaches the command to a pseudo terminal instead of plain pipes, so a program that checks for a terminal (colours, progress bars, prompts) behaves as it would for a person. It costs the separate stderr section - a terminal merges stderr into stdout - and every line comes back ending in a carriage return. A 'tty' command in the foreground cannot be answered, so pair it with 'run_in_background' when you need to reply to a prompt. On Windows the terminal prints a short handshake of escape sequences before the command's own output, and a newline you type is delivered as Enter. 'dangerouslyDisableSandbox' only skips the extra containment layer (integrity level); resource limits and process-tree termination always stay on.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "command": {
+         "type": "string",
+         "description": "The command line to run in this platform's shell."
+        },
+        "timeout": {
+         "type": "integer",
+         "minimum": 1000,
+         "maximum": 1800000,
+         "description": "Timeout in MILLISECONDS. Defaults to 120000 (2 minutes); the maximum is 1800000 (30 minutes). On timeout the process tree is stopped and 'interrupted' is true."
+        },
+        "description": {
+         "type": "string",
+         "description": "A short, plain-language summary of what the command does, written for a human deciding whether to allow it (for example 'Install lodash utility library'). It is shown in the confirmation prompt before the command runs and recorded for the audit trail."
+        },
+        "run_in_background": {
+         "type": "boolean",
+         "description": "Start the command and return immediately instead of waiting. The result carries the pid, a session_id (pass it to write_stdin to interact while it runs) and the log path. When the command ends, a <task_notification> with its exit code and the tail of its output arrives in a later turn. The command is stopped when the task ends. Defaults to false."
+        },
+        "tty": {
+         "type": "boolean",
+         "description": "True allocates a PTY for the command; false or omitted uses plain pipes."
+        },
+        "dangerouslyDisableSandbox": {
+         "type": "boolean",
+         "description": "Skip the additional containment layer (integrity level) for this command. Resource limits and process-tree termination cannot be disabled. Defaults to false."
+        }
+       },
+       "required": [
+        "command"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
+     "name": "ask_user_question",
+     "description": "Ask the user one to three short questions and wait for the answers. Use it when the decision is genuinely the user's - which of two designs to take, which environment to target, whether to replace something - and the answer changes what you do next. Do not use it to ask permission: tool calls are confirmed by the client, not by you. Ask every question you need in one call (at most three), keep each to a single sentence, give two or three mutually exclusive options, and put the option you recommend first with '(Recommended)' at the end of its label. Do not add an 'Other' option: the client adds a free-form one to every question. The result is JSON keyed by each question's id ('{\"answers\": {\"<id>\": {\"answers\": [...]}}}'); an option the user picked appears as its label, anything they typed appears as another entry, and a question they skipped has an empty list. The wait has no time limit: the call returns when the user answers, or with an empty answer set when no client is connected or the task is stopped - the result says why, and then you decide yourself with the information you have, state the assumption you made, and do not ask again.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "questions": {
+         "type": "array",
+         "description": "Questions to show the user. Prefer 1 and do not exceed 3.",
+         "items": {
+          "type": "object",
+          "properties": {
+           "id": {
+            "type": "string",
+            "description": "Stable identifier for mapping answers (snake_case)."
+           },
+           "header": {
+            "type": "string",
+            "description": "Short header label shown in the UI (12 or fewer chars)."
+           },
+           "question": {
+            "type": "string",
+            "description": "Single-sentence prompt shown to the user."
+           },
+           "options": {
+            "type": "array",
+            "description": "Provide 2-3 mutually exclusive choices, and at least one: a question with no options cannot be rendered as a choice. Put the recommended option first and suffix its label with \"(Recommended)\". Do not include an \"Other\" option in this list; the client will add a free-form \"Other\" option automatically.",
+            "items": {
+             "type": "object",
+             "properties": {
+              "label": {
+               "type": "string",
+               "description": "User-facing label (1-5 words)."
+              },
+              "description": {
+               "type": "string",
+               "description": "One short sentence explaining impact/tradeoff if selected."
+              }
+             },
+             "required": [
+              "label"
+             ]
+            }
+           }
+          },
+          "required": [
+           "id",
+           "header",
+           "question",
+           "options"
+          ]
+         }
+        }
+       },
+       "required": [
+        "questions"
+       ]
+      }
+     }
+    }
+   }
+  ]
+ },
+ "anthropic_messages": [
+  {
+   "label": "full_conversation",
+   "messages": [
+    {
+     "role": "system",
+     "content": "You are helpful."
+    },
+    {
+     "role": "system",
+     "content": "Second rule."
+    },
+    {
+     "role": "user",
+     "content": "hi"
+    },
+    {
+     "role": "assistant",
+     "content": "calling",
+     "tool_calls": [
+      {
+       "id": "call_1",
+       "type": "function",
+       "function": {
+        "name": "read_file",
+        "arguments": "{\"file_path\": \"a.txt\"}"
+       }
+      },
+      {
+       "id": "call_2",
+       "type": "function",
+       "function": {
+        "name": "glob",
+        "arguments": {
+         "pattern": "*.rs"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": "plain"
+    },
+    {
+     "role": "tool",
+     "tool_call_id": "call_1",
+     "name": "read_file",
+     "content": "file text"
+    },
+    {
+     "role": "tool",
+     "name": "read_file",
+     "content": "no id"
+    },
+    {
+     "role": "tool",
+     "content": "no name"
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "array content"
+      }
+     ]
+    },
+    {
+     "role": "developer",
+     "content": "ignored role"
+    }
+   ],
+   "expected": {
+    "system": "You are helpful.\nSecond rule.",
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     },
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "calling"
+       },
+       {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "read_file",
+        "input": {
+         "file_path": "a.txt"
+        }
+       },
+       {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "glob",
+        "input": {
+         "pattern": "*.rs"
+        }
+       }
+      ]
+     },
+     {
+      "role": "assistant",
+      "content": "plain"
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_use_id": "call_1",
+        "content": "file text"
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "content": "[tool:read_file] no id"
+     },
+     {
+      "role": "user",
+      "content": "[tool:None] no name"
+     },
+     {
+      "role": "user",
+      "content": "[{\"type\": \"text\", \"text\": \"array content\"}]"
+     }
+    ]
+   }
+  },
+  {
+   "label": "edge_values",
+   "messages": [
+    {
+     "role": "system",
+     "content": ""
+    },
+    {
+     "role": "user",
+     "content": ""
+    },
+    {
+     "role": "assistant",
+     "content": "",
+     "tool_calls": [
+      {
+       "id": "",
+       "function": {
+        "name": "glob",
+        "arguments": "not json"
+       }
+      },
+      {
+       "function": {
+        "name": "",
+        "arguments": "{}"
+       }
+      },
+      {
+       "id": 7,
+       "function": {
+        "name": "grep",
+        "arguments": [
+         "a",
+         "b"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "role": "tool",
+     "tool_call_id": "call_9",
+     "name": "grep",
+     "content": "{\"matches\": 2}"
+    },
+    {
+     "role": "tool",
+     "tool_call_id": "call_10",
+     "content": "text not json"
+    },
+    {
+     "role": "assistant",
+     "content": "only text"
+    }
+   ],
+   "expected": {
+    "system": "",
+    "messages": [
+     {
+      "role": "user",
+      "content": ""
+     },
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "6d8e239a-ddfd-427d-9b6b-d059af34cae3",
+        "name": "glob",
+        "input": {}
+       },
+       {
+        "type": "tool_use",
+        "id": "7",
+        "name": "grep",
+        "input": {}
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_use_id": "call_9",
+        "content": "{\"matches\": 2}"
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_use_id": "call_10",
+        "content": "text not json"
+       }
+      ]
+     },
+     {
+      "role": "assistant",
+      "content": "only text"
+     }
+    ]
+   }
+  }
+ ],
+ "anthropic_payloads": [
+  {
+   "label": "minimal_anthropic",
+   "provider": "anthropic",
+   "messages": [
+    {
+     "role": "system",
+     "content": ""
+    },
+    {
+     "role": "user",
+     "content": ""
+    },
+    {
+     "role": "assistant",
+     "content": "",
+     "tool_calls": [
+      {
+       "id": "",
+       "function": {
+        "name": "glob",
+        "arguments": "not json"
+       }
+      },
+      {
+       "function": {
+        "name": "",
+        "arguments": "{}"
+       }
+      },
+      {
+       "id": 7,
+       "function": {
+        "name": "grep",
+        "arguments": [
+         "a",
+         "b"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "role": "tool",
+     "tool_call_id": "call_9",
+     "name": "grep",
+     "content": "{\"matches\": 2}"
+    },
+    {
+     "role": "tool",
+     "tool_call_id": "call_10",
+     "content": "text not json"
+    },
+    {
+     "role": "assistant",
+     "content": "only text"
+    }
+   ],
+   "tools": null,
+   "kwargs": {},
+   "expected": {
+    "model": "model-x",
+    "messages": [
+     {
+      "role": "user",
+      "content": ""
+     },
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "bd6479fa-c1dd-4a49-8037-f2a7c664fbca",
+        "name": "glob",
+        "input": {}
+       },
+       {
+        "type": "tool_use",
+        "id": "7",
+        "name": "grep",
+        "input": {}
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_use_id": "call_9",
+        "content": "{\"matches\": 2}"
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_use_id": "call_10",
+        "content": "text not json"
+       }
+      ]
+     },
+     {
+      "role": "assistant",
+      "content": "only text"
+     }
+    ],
+    "max_tokens": 1024
+   }
+  },
+  {
+   "label": "full_anthropic",
+   "provider": "anthropic",
+   "messages": [
+    {
+     "role": "system",
+     "content": "You are helpful."
+    },
+    {
+     "role": "system",
+     "content": "Second rule."
+    },
+    {
+     "role": "user",
+     "content": "hi"
+    },
+    {
+     "role": "assistant",
+     "content": "calling",
+     "tool_calls": [
+      {
+       "id": "call_1",
+       "type": "function",
+       "function": {
+        "name": "read_file",
+        "arguments": "{\"file_path\": \"a.txt\"}"
+       }
+      },
+      {
+       "id": "call_2",
+       "type": "function",
+       "function": {
+        "name": "glob",
+        "arguments": {
+         "pattern": "*.rs"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": "plain"
+    },
+    {
+     "role": "tool",
+     "tool_call_id": "call_1",
+     "name": "read_file",
+     "content": "file text"
+    },
+    {
+     "role": "tool",
+     "name": "read_file",
+     "content": "no id"
+    },
+    {
+     "role": "tool",
+     "content": "no name"
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "array content"
+      }
+     ]
+    },
+    {
+     "role": "developer",
+     "content": "ignored role"
+    }
+   ],
+   "tools": [
+    {
+     "name": "read_file",
+     "description": "Read a file",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "file_path": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   ],
+   "kwargs": {
+    "tool_choice": "auto",
+    "max_tokens": 2048
+   },
+   "expected": {
+    "model": "model-x",
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     },
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "calling"
+       },
+       {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "read_file",
+        "input": {
+         "file_path": "a.txt"
+        }
+       },
+       {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "glob",
+        "input": {
+         "pattern": "*.rs"
+        }
+       }
+      ]
+     },
+     {
+      "role": "assistant",
+      "content": "plain"
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_use_id": "call_1",
+        "content": "file text"
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "content": "[tool:read_file] no id"
+     },
+     {
+      "role": "user",
+      "content": "[tool:None] no name"
+     },
+     {
+      "role": "user",
+      "content": "[{\"type\": \"text\", \"text\": \"array content\"}]"
+     }
+    ],
+    "max_tokens": 2048,
+    "system": "You are helpful.\nSecond rule.",
+    "tools": [
+     {
+      "name": "read_file",
+      "description": "Read a file",
+      "input_schema": {
+       "type": "object",
+       "properties": {
+        "file_path": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    ],
+    "tool_choice": {
+     "type": "auto"
+    }
+   }
+  },
+  {
+   "label": "required_choice",
+   "provider": "anthropic",
+   "messages": [
+    {
+     "role": "user",
+     "content": "hi"
+    }
+   ],
+   "tools": [
+    {
+     "name": "read_file",
+     "description": "Read a file",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "file_path": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   ],
+   "kwargs": {
+    "tool_choice": "required",
+    "max_tokens": 512
+   },
+   "expected": {
+    "model": "model-x",
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "max_tokens": 512,
+    "tools": [
+     {
+      "name": "read_file",
+      "description": "Read a file",
+      "input_schema": {
+       "type": "object",
+       "properties": {
+        "file_path": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    ],
+    "tool_choice": {
+     "type": "any"
+    }
+   }
+  },
+  {
+   "label": "compatible_defaults",
+   "provider": "anthropic_compatible",
+   "messages": [
+    {
+     "role": "user",
+     "content": "hi"
+    }
+   ],
+   "tools": [],
+   "kwargs": {},
+   "expected": {
+    "model": "model-x",
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "max_tokens": 1024,
+    "tool_choice": {
+     "type": "auto"
+    }
+   }
+  },
+  {
+   "label": "compatible_full",
+   "provider": "anthropic_compatible",
+   "messages": [
+    {
+     "role": "system",
+     "content": "You are helpful."
+    },
+    {
+     "role": "system",
+     "content": "Second rule."
+    },
+    {
+     "role": "user",
+     "content": "hi"
+    },
+    {
+     "role": "assistant",
+     "content": "calling",
+     "tool_calls": [
+      {
+       "id": "call_1",
+       "type": "function",
+       "function": {
+        "name": "read_file",
+        "arguments": "{\"file_path\": \"a.txt\"}"
+       }
+      },
+      {
+       "id": "call_2",
+       "type": "function",
+       "function": {
+        "name": "glob",
+        "arguments": {
+         "pattern": "*.rs"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": "plain"
+    },
+    {
+     "role": "tool",
+     "tool_call_id": "call_1",
+     "name": "read_file",
+     "content": "file text"
+    },
+    {
+     "role": "tool",
+     "name": "read_file",
+     "content": "no id"
+    },
+    {
+     "role": "tool",
+     "content": "no name"
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "array content"
+      }
+     ]
+    },
+    {
+     "role": "developer",
+     "content": "ignored role"
+    }
+   ],
+   "tools": [
+    {
+     "name": "read_file",
+     "description": "Read a file",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "file_path": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   ],
+   "kwargs": {
+    "tool_choice": "none",
+    "max_tokens": 300
+   },
+   "expected": {
+    "model": "model-x",
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     },
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "calling"
+       },
+       {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "read_file",
+        "input": {
+         "file_path": "a.txt"
+        }
+       },
+       {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "glob",
+        "input": {
+         "pattern": "*.rs"
+        }
+       }
+      ]
+     },
+     {
+      "role": "assistant",
+      "content": "plain"
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_use_id": "call_1",
+        "content": "file text"
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "content": "[tool:read_file] no id"
+     },
+     {
+      "role": "user",
+      "content": "[tool:None] no name"
+     },
+     {
+      "role": "user",
+      "content": "[{\"type\": \"text\", \"text\": \"array content\"}]"
+     }
+    ],
+    "max_tokens": 300,
+    "system": "You are helpful.\nSecond rule.",
+    "tools": [
+     {
+      "name": "read_file",
+      "description": "Read a file",
+      "input_schema": {
+       "type": "object",
+       "properties": {
+        "file_path": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    ],
+    "tool_choice": {
+     "type": "none"
+    }
+   }
+  }
+ ],
+ "anthropic_events": [
+  {
+   "event": {
+    "type": "message_start",
+    "message": {
+     "usage": {
+      "input_tokens": 11,
+      "output_tokens": 0
+     }
+    }
+   },
+   "deltas": [
+    {
+     "content": "",
+     "reasoning": "",
+     "tool_calls": [],
+     "finish_reason": null,
+     "usage": {
+      "prompt_tokens": 11,
+      "completion_tokens": 0,
+      "total_tokens": 11
+     }
+    }
+   ]
+  },
+  {
+   "event": {
+    "type": "content_block_start",
+    "index": 1,
+    "content_block": {
+     "type": "tool_use",
+     "id": "toolu_1",
+     "name": "read_file"
+    }
+   },
+   "deltas": [
+    {
+     "content": "",
+     "reasoning": "",
+     "tool_calls": [
+      {
+       "index": 1,
+       "id": "toolu_1",
+       "name": "read_file",
+       "arguments": ""
+      }
+     ],
+     "finish_reason": null,
+     "usage": null
+    }
+   ]
+  },
+  {
+   "event": {
+    "type": "content_block_start",
+    "index": 0,
+    "content_block": {
+     "type": "text",
+     "text": ""
+    }
+   },
+   "deltas": []
+  },
+  {
+   "event": {
+    "type": "content_block_delta",
+    "index": 0,
+    "delta": {
+     "type": "text_delta",
+     "text": "hello"
+    }
+   },
+   "deltas": [
+    {
+     "content": "hello",
+     "reasoning": "",
+     "tool_calls": [],
+     "finish_reason": null,
+     "usage": null
+    }
+   ]
+  },
+  {
+   "event": {
+    "type": "content_block_delta",
+    "index": 0,
+    "delta": {
+     "type": "thinking_delta",
+     "thinking": "hmm"
+    }
+   },
+   "deltas": [
+    {
+     "content": "",
+     "reasoning": "hmm",
+     "tool_calls": [],
+     "finish_reason": null,
+     "usage": null
+    }
+   ]
+  },
+  {
+   "event": {
+    "type": "content_block_delta",
+    "index": 1,
+    "delta": {
+     "type": "input_json_delta",
+     "partial_json": "{\"file_path\": \"a.txt\"}"
+    }
+   },
+   "deltas": [
+    {
+     "content": "",
+     "reasoning": "",
+     "tool_calls": [
+      {
+       "index": 1,
+       "id": "",
+       "name": "",
+       "arguments": "{\"file_path\": \"a.txt\"}"
+      }
+     ],
+     "finish_reason": null,
+     "usage": null
+    }
+   ]
+  },
+  {
+   "event": {
+    "type": "message_delta",
+    "delta": {
+     "stop_reason": "tool_use"
+    },
+    "usage": {
+     "input_tokens": 12,
+     "output_tokens": 7
+    }
+   },
+   "deltas": [
+    {
+     "content": "",
+     "reasoning": "",
+     "tool_calls": [],
+     "finish_reason": "tool_use",
+     "usage": {
+      "prompt_tokens": 12,
+      "completion_tokens": 7,
+      "total_tokens": 19
+     }
+    }
+   ]
+  },
+  {
+   "event": {
+    "type": "message_delta",
+    "delta": {
+     "stop_reason": null
+    },
+    "usage": {
+     "input_tokens": 0
+    }
+   },
+   "deltas": [
+    {
+     "content": "",
+     "reasoning": "",
+     "tool_calls": [],
+     "finish_reason": null,
+     "usage": null
+    }
+   ]
+  },
+  {
+   "event": {
+    "type": "ping"
+   },
+   "deltas": []
+  }
+ ],
+ "tool_choice_cases": [
+  {
+   "input": null,
+   "expected": null
+  },
+  {
+   "input": "auto",
+   "expected": {
+    "type": "auto"
+   }
+  },
+  {
+   "input": "NONE",
+   "expected": {
+    "type": "none"
+   }
+  },
+  {
+   "input": "required",
+   "expected": {
+    "type": "any"
+   }
+  },
+  {
+   "input": "any",
+   "expected": {
+    "type": "any"
+   }
+  },
+  {
+   "input": "weird",
+   "expected": {
+    "type": "auto"
+   }
+  },
+  {
+   "input": " AUTO ",
+   "expected": {
+    "type": "auto"
+   }
+  },
+  {
+   "input": {
+    "type": "tool",
+    "name": "x"
+   },
+   "expected": {
+    "type": "tool",
+    "name": "x"
+   }
+  },
+  {
+   "input": 3,
+   "expected": {
+    "type": "auto"
+   }
+  }
+ ],
+ "usage_cases": [
+  {
+   "input": null,
+   "expected": null
+  },
+  {
+   "input": {
+    "input_tokens": 0,
+    "output_tokens": 0
+   },
+   "expected": null
+  },
+  {
+   "input": {
+    "input_tokens": 5,
+    "output_tokens": 3
+   },
+   "expected": {
+    "prompt_tokens": 5,
+    "completion_tokens": 3,
+    "total_tokens": 8
+   }
+  },
+  {
+   "input": {
+    "input_tokens": 11
+   },
+   "expected": {
+    "prompt_tokens": 11,
+    "completion_tokens": 0,
+    "total_tokens": 11
+   }
+  }
+ ],
+ "anthropic_responses": [
+  {
+   "label": "text_thinking_tool",
+   "response_payload": {
+    "content": [
+     {
+      "type": "text",
+      "text": "hello"
+     },
+     {
+      "type": "tool_use",
+      "id": "call_1",
+      "name": "read_file",
+      "input": {
+       "file_path": "a.txt"
+      }
+     },
+     {
+      "type": "thinking",
+      "thinking": "hmm"
+     }
+    ],
+    "usage": {
+     "input_tokens": 11,
+     "output_tokens": 7
+    }
+   },
+   "config": {
+    "provider_protocol": "anthropic",
+    "model": "claude-x",
+    "api_key": "k",
+    "base_url": "https://api.anthropic.com"
+   },
+   "messages": [
+    {
+     "role": "user",
+     "content": "hi"
+    }
+   ],
+   "tools": [
+    {
+     "name": "read_file",
+     "description": "Read a file",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "file_path": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   ],
+   "kwargs": {
+    "tool_choice": "auto",
+    "max_tokens": 2048
+   },
+   "request": {
+    "model": "claude-x",
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "max_tokens": 2048,
+    "tools": [
+     {
+      "name": "read_file",
+      "description": "Read a file",
+      "input_schema": {
+       "type": "object",
+       "properties": {
+        "file_path": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    ],
+    "tool_choice": {
+     "type": "auto"
+    }
+   },
+   "expected": {
+    "message": {
+     "role": "assistant",
+     "content": "hello",
+     "tool_calls": [
+      {
+       "id": "call_1",
+       "type": "function",
+       "function": {
+        "name": "read_file",
+        "arguments": "{\"file_path\": \"a.txt\"}"
+       }
+      }
+     ],
+     "reasoning_content": "hmm"
+    },
+    "finish_reason": null,
+    "raw_response": {
+     "object": "chat.completion",
+     "choices": [
+      {
+       "index": 0,
+       "message": {
+        "role": "assistant",
+        "content": "hello",
+        "tool_calls": [
+         {
+          "id": "call_1",
+          "type": "function",
+          "function": {
+           "name": "read_file",
+           "arguments": "{\"file_path\": \"a.txt\"}"
+          }
+         }
+        ],
+        "reasoning_content": "hmm"
+       },
+       "finish_reason": null
+      }
+     ],
+     "usage": {
+      "prompt_tokens": 11,
+      "completion_tokens": 7,
+      "total_tokens": 18
+     }
+    }
+   }
+  },
+  {
+   "label": "multiple_text_blocks",
+   "response_payload": {
+    "content": [
+     {
+      "type": "text",
+      "text": "a"
+     },
+     {
+      "type": "text",
+      "text": "b"
+     }
+    ],
+    "usage": {
+     "input_tokens": 0,
+     "output_tokens": 0
+    }
+   },
+   "config": {
+    "provider_protocol": "anthropic",
+    "model": "claude-x",
+    "api_key": "k",
+    "base_url": "https://api.anthropic.com"
+   },
+   "messages": [
+    {
+     "role": "user",
+     "content": "hi"
+    }
+   ],
+   "tools": [
+    {
+     "name": "read_file",
+     "description": "Read a file",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "file_path": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   ],
+   "kwargs": {
+    "tool_choice": "auto",
+    "max_tokens": 2048
+   },
+   "request": {
+    "model": "claude-x",
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "max_tokens": 2048,
+    "tools": [
+     {
+      "name": "read_file",
+      "description": "Read a file",
+      "input_schema": {
+       "type": "object",
+       "properties": {
+        "file_path": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    ],
+    "tool_choice": {
+     "type": "auto"
+    }
+   },
+   "expected": {
+    "message": {
+     "role": "assistant",
+     "content": "a\nb"
+    },
+    "finish_reason": null,
+    "raw_response": {
+     "object": "chat.completion",
+     "choices": [
+      {
+       "index": 0,
+       "message": {
+        "role": "assistant",
+        "content": "a\nb"
+       },
+       "finish_reason": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "label": "empty",
+   "response_payload": {
+    "content": [],
+    "usage": null
+   },
+   "config": {
+    "provider_protocol": "anthropic",
+    "model": "claude-x",
+    "api_key": "k",
+    "base_url": "https://api.anthropic.com"
+   },
+   "messages": [
+    {
+     "role": "user",
+     "content": "hi"
+    }
+   ],
+   "tools": [
+    {
+     "name": "read_file",
+     "description": "Read a file",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "file_path": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   ],
+   "kwargs": {
+    "tool_choice": "auto",
+    "max_tokens": 2048
+   },
+   "request": {
+    "model": "claude-x",
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "max_tokens": 2048,
+    "tools": [
+     {
+      "name": "read_file",
+      "description": "Read a file",
+      "input_schema": {
+       "type": "object",
+       "properties": {
+        "file_path": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    ],
+    "tool_choice": {
+     "type": "auto"
+    }
+   },
+   "expected": {
+    "message": {
+     "role": "assistant",
+     "content": ""
+    },
+    "finish_reason": null,
+    "raw_response": {
+     "object": "chat.completion",
+     "choices": [
+      {
+       "index": 0,
+       "message": {
+        "role": "assistant",
+        "content": ""
+       },
+       "finish_reason": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "label": "tool_string_input",
+   "response_payload": {
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "call_2",
+      "name": "glob",
+      "input": "{\"pattern\": \"*.rs\"}"
+     }
+    ],
+    "usage": null
+   },
+   "config": {
+    "provider_protocol": "anthropic",
+    "model": "claude-x",
+    "api_key": "k",
+    "base_url": "https://api.anthropic.com"
+   },
+   "messages": [
+    {
+     "role": "user",
+     "content": "hi"
+    }
+   ],
+   "tools": [
+    {
+     "name": "read_file",
+     "description": "Read a file",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "file_path": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   ],
+   "kwargs": {
+    "tool_choice": "auto",
+    "max_tokens": 2048
+   },
+   "request": {
+    "model": "claude-x",
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "max_tokens": 2048,
+    "tools": [
+     {
+      "name": "read_file",
+      "description": "Read a file",
+      "input_schema": {
+       "type": "object",
+       "properties": {
+        "file_path": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    ],
+    "tool_choice": {
+     "type": "auto"
+    }
+   },
+   "expected": {
+    "message": {
+     "role": "assistant",
+     "content": "",
+     "tool_calls": [
+      {
+       "id": "call_2",
+       "type": "function",
+       "function": {
+        "name": "glob",
+        "arguments": "{\"pattern\": \"*.rs\"}"
+       }
+      }
+     ]
+    },
+    "finish_reason": null,
+    "raw_response": {
+     "object": "chat.completion",
+     "choices": [
+      {
+       "index": 0,
+       "message": {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+         {
+          "id": "call_2",
+          "type": "function",
+          "function": {
+           "name": "glob",
+           "arguments": "{\"pattern\": \"*.rs\"}"
+          }
+         }
+        ]
+       },
+       "finish_reason": null
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "anthropic_streams": [
+  {
+   "label": "compatible_stream",
+   "provider": "anthropic_compatible",
+   "messages": [
+    {
+     "role": "user",
+     "content": "hi"
+    }
+   ],
+   "tools": [
+    {
+     "name": "read_file",
+     "description": "Read a file",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "file_path": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   ],
+   "kwargs": {
+    "tool_choice": "auto",
+    "max_tokens": 2048
+   },
+   "sse": [
+    "event: message_start",
+    "data: {\"type\": \"message_start\", \"message\": {\"usage\": {\"input_tokens\": 11, \"output_tokens\": 0}}}",
+    "",
+    "event: content_block_start",
+    "data: {\"type\": \"content_block_start\", \"index\": 1, \"content_block\": {\"type\": \"tool_use\", \"id\": \"toolu_1\", \"name\": \"read_file\"}}",
+    "",
+    "event: content_block_delta",
+    "data: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"text_delta\", \"text\": \"hello\"}}",
+    "",
+    "event: content_block_delta",
+    "data: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \"hmm\"}}",
+    "",
+    "event: content_block_delta",
+    "data: {\"type\": \"content_block_delta\", \"index\": 1, \"delta\": {\"type\": \"input_json_delta\", \"partial_json\": \"{\\\"file_path\\\": \\\"a.txt\\\"}\"}}",
+    "",
+    "event: message_delta",
+    "data: {\"type\": \"message_delta\", \"delta\": {\"stop_reason\": \"tool_use\"}, \"usage\": {\"input_tokens\": 12, \"output_tokens\": 7}}",
+    "",
+    "data: {oops",
+    "data: [DONE]",
+    ""
+   ],
+   "request": {
+    "url": "http://localhost:11434/v1/messages",
+    "json": {
+     "model": "m",
+     "messages": [
+      {
+       "role": "user",
+       "content": "hi"
+      }
+     ],
+     "max_tokens": 2048,
+     "tools": [
+      {
+       "name": "read_file",
+       "description": "Read a file",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "file_path": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     ],
+     "tool_choice": {
+      "type": "auto"
+     },
+     "stream": true
+    },
+    "headers": {
+     "Content-Type": "application/json",
+     "Authorization": "Bearer key"
+    }
+   },
+   "expected": [
+    {
+     "content": "",
+     "reasoning": "",
+     "tool_calls": [],
+     "finish_reason": null,
+     "usage": {
+      "prompt_tokens": 11,
+      "completion_tokens": 0,
+      "total_tokens": 11
+     }
+    },
+    {
+     "content": "",
+     "reasoning": "",
+     "tool_calls": [
+      {
+       "index": 1,
+       "id": "toolu_1",
+       "name": "read_file",
+       "arguments": ""
+      }
+     ],
+     "finish_reason": null,
+     "usage": null
+    },
+    {
+     "content": "hello",
+     "reasoning": "",
+     "tool_calls": [],
+     "finish_reason": null,
+     "usage": null
+    },
+    {
+     "content": "",
+     "reasoning": "hmm",
+     "tool_calls": [],
+     "finish_reason": null,
+     "usage": null
+    },
+    {
+     "content": "",
+     "reasoning": "",
+     "tool_calls": [
+      {
+       "index": 1,
+       "id": "",
+       "name": "",
+       "arguments": "{\"file_path\": \"a.txt\"}"
+      }
+     ],
+     "finish_reason": null,
+     "usage": null
+    },
+    {
+     "content": "",
+     "reasoning": "",
+     "tool_calls": [],
+     "finish_reason": "tool_use",
+     "usage": {
+      "prompt_tokens": 12,
+      "completion_tokens": 7,
+      "total_tokens": 19
+     }
+    }
+   ]
+  },
+  {
+   "label": "sdk_stream",
+   "provider": "anthropic",
+   "messages": [
+    {
+     "role": "user",
+     "content": "hi"
+    }
+   ],
+   "tools": [
+    {
+     "name": "read_file",
+     "description": "Read a file",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "file_path": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   ],
+   "kwargs": {
+    "tool_choice": "auto",
+    "max_tokens": 2048
+   },
+   "sse": [
+    "event: message_start",
+    "data: {\"type\": \"message_start\", \"message\": {\"usage\": {\"input_tokens\": 11, \"output_tokens\": 0}}}",
+    "",
+    "event: content_block_start",
+    "data: {\"type\": \"content_block_start\", \"index\": 1, \"content_block\": {\"type\": \"tool_use\", \"id\": \"toolu_1\", \"name\": \"read_file\"}}",
+    "",
+    "event: content_block_delta",
+    "data: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"text_delta\", \"text\": \"hello\"}}",
+    "",
+    "event: content_block_delta",
+    "data: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \"hmm\"}}",
+    "",
+    "event: content_block_delta",
+    "data: {\"type\": \"content_block_delta\", \"index\": 1, \"delta\": {\"type\": \"input_json_delta\", \"partial_json\": \"{\\\"file_path\\\": \\\"a.txt\\\"}\"}}",
+    "",
+    "event: message_delta",
+    "data: {\"type\": \"message_delta\", \"delta\": {\"stop_reason\": \"tool_use\"}, \"usage\": {\"input_tokens\": 12, \"output_tokens\": 7}}",
+    "",
+    "data: {oops",
+    "data: [DONE]",
+    ""
+   ],
+   "request": {
+    "model": "claude-x",
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "max_tokens": 2048,
+    "tools": [
+     {
+      "name": "read_file",
+      "description": "Read a file",
+      "input_schema": {
+       "type": "object",
+       "properties": {
+        "file_path": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    ],
+    "tool_choice": {
+     "type": "auto"
+    },
+    "stream": true
+   },
+   "expected": [
+    {
+     "content": "",
+     "reasoning": "",
+     "tool_calls": [],
+     "finish_reason": null,
+     "usage": {
+      "prompt_tokens": 11,
+      "completion_tokens": 0,
+      "total_tokens": 11
+     }
+    },
+    {
+     "content": "",
+     "reasoning": "",
+     "tool_calls": [
+      {
+       "index": 1,
+       "id": "toolu_1",
+       "name": "read_file",
+       "arguments": ""
+      }
+     ],
+     "finish_reason": null,
+     "usage": null
+    },
+    {
+     "content": "hello",
+     "reasoning": "",
+     "tool_calls": [],
+     "finish_reason": null,
+     "usage": null
+    },
+    {
+     "content": "",
+     "reasoning": "hmm",
+     "tool_calls": [],
+     "finish_reason": null,
+     "usage": null
+    },
+    {
+     "content": "",
+     "reasoning": "",
+     "tool_calls": [
+      {
+       "index": 1,
+       "id": "",
+       "name": "",
+       "arguments": "{\"file_path\": \"a.txt\"}"
+      }
+     ],
+     "finish_reason": null,
+     "usage": null
+    },
+    {
+     "content": "",
+     "reasoning": "",
+     "tool_calls": [],
+     "finish_reason": "tool_use",
+     "usage": {
+      "prompt_tokens": 12,
+      "completion_tokens": 7,
+      "total_tokens": 19
+     }
+    }
+   ]
+  }
+ ],
+ "anthropic_compatible_responses": [
+  {
+   "label": "compatible_one_shot",
+   "config": {
+    "provider_protocol": "anthropic_compatible",
+    "model": "m",
+    "api_key": "key",
+    "base_url": "http://localhost:11434"
+   },
+   "messages": [
+    {
+     "role": "user",
+     "content": "hi"
+    }
+   ],
+   "tools": [
+    {
+     "name": "read_file",
+     "description": "Read a file",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "file_path": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   ],
+   "kwargs": {
+    "tool_choice": "auto",
+    "max_tokens": 2048
+   },
+   "request": {
+    "url": "http://localhost:11434/v1/messages",
+    "json": {
+     "model": "m",
+     "messages": [
+      {
+       "role": "user",
+       "content": "hi"
+      }
+     ],
+     "max_tokens": 2048,
+     "tools": [
+      {
+       "name": "read_file",
+       "description": "Read a file",
+       "input_schema": {
+        "type": "object",
+        "properties": {
+         "file_path": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     ],
+     "tool_choice": {
+      "type": "auto"
+     }
+    },
+    "headers": {
+     "Content-Type": "application/json",
+     "Authorization": "Bearer key"
+    }
+   },
+   "response_payload": {
+    "content": [
+     {
+      "type": "text",
+      "text": "hi"
+     },
+     {
+      "type": "tool_use",
+      "id": "call_1",
+      "name": "read_file",
+      "input": {
+       "file_path": "a.txt"
+      }
+     },
+     {
+      "type": "thinking",
+      "thinking": "hm"
+     }
+    ],
+    "usage": {
+     "input_tokens": 3,
+     "output_tokens": 4
+    }
+   },
+   "expected": {
+    "message": {
+     "role": "assistant",
+     "content": "hi",
+     "tool_calls": [
+      {
+       "id": "call_1",
+       "type": "function",
+       "function": {
+        "name": "read_file",
+        "arguments": "{\"file_path\": \"a.txt\"}"
+       }
+      }
+     ],
+     "reasoning_content": "hm"
+    },
+    "finish_reason": null,
+    "raw_response": {
+     "object": "chat.completion",
+     "choices": [
+      {
+       "index": 0,
+       "message": {
+        "role": "assistant",
+        "content": "hi",
+        "tool_calls": [
+         {
+          "id": "call_1",
+          "type": "function",
+          "function": {
+           "name": "read_file",
+           "arguments": "{\"file_path\": \"a.txt\"}"
+          }
+         }
+        ],
+        "reasoning_content": "hm"
+       },
+       "finish_reason": null
+      }
+     ],
+     "usage": {
+      "input_tokens": 3,
+      "output_tokens": 4
+     }
+    }
+   }
+  }
+ ]
+}

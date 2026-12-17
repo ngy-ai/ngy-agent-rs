@@ -1,0 +1,115 @@
+{
+ "_source": "agent/provider/factory.py, agent/llm_errors.py",
+ "errors": [
+  {
+   "label": "anthropic_missing_key",
+   "config": {
+    "provider_protocol": "anthropic",
+    "model": "model-x",
+    "api_key": "",
+    "base_url": null
+   },
+   "expected": {
+    "message": "ANTHROPIC_API_KEY is required for anthropic provider.",
+    "type": "ProviderDependencyError"
+   }
+  },
+  {
+   "label": "anthropic_compatible_missing_base_url",
+   "config": {
+    "provider_protocol": "anthropic_compatible",
+    "model": "model-x",
+    "api_key": "key",
+    "base_url": null
+   },
+   "expected": {
+    "message": "base_url is required for anthropic-compatible provider.",
+    "type": "ProviderError"
+   }
+  },
+  {
+   "label": "gemini_missing_key",
+   "config": {
+    "provider_protocol": "gemini",
+    "model": "model-x",
+    "api_key": "",
+    "base_url": null
+   },
+   "expected": {
+    "message": "GEMINI_API_KEY is required for gemini provider.",
+    "type": "ProviderError"
+   }
+  },
+  {
+   "label": "unsupported_protocol",
+   "config": {
+    "provider_protocol": "azure",
+    "model": "model-x",
+    "api_key": "",
+    "base_url": null
+   },
+   "expected": {
+    "message": "Unsupported provider: azure",
+    "type": "ProviderError"
+   }
+  },
+  {
+   "label": "bedrock_placeholder",
+   "config": {
+    "provider_protocol": "bedrock",
+    "model": "bedrock-model",
+    "api_key": "",
+    "base_url": null
+   },
+   "expected": {
+    "message": "Model request failed for (provider=bedrock, model=bedrock-model): Bedrock runtime call is not implemented in this loop yet.",
+    "type": "ProviderError"
+   }
+  },
+  {
+   "label": "anthropic_compatible_http_error",
+   "config": {
+    "provider_protocol": "anthropic_compatible",
+    "model": "m",
+    "api_key": "key",
+    "base_url": "http://localhost:11434"
+   },
+   "status": 400,
+   "detail": "bad things",
+   "expected": {
+    "message": "Model request failed for (provider=anthropic_compatible, model=m): Anthropic-compatible request failed: 400: bad things",
+    "type": "ProviderError"
+   }
+  },
+  {
+   "label": "anthropic_compatible_stream_error",
+   "config": {
+    "provider_protocol": "anthropic_compatible",
+    "model": "m",
+    "api_key": "key",
+    "base_url": "http://localhost:11434"
+   },
+   "status": 502,
+   "detail": "upstream",
+   "expected": {
+    "message": "Model request failed for (provider=anthropic_compatible, model=m): Anthropic-compatible stream failed: 502: upstream",
+    "type": "ProviderError"
+   }
+  },
+  {
+   "label": "gemini_http_error",
+   "config": {
+    "provider_protocol": "gemini",
+    "model": "gemini-x",
+    "api_key": "k",
+    "base_url": "http://gemini.example"
+   },
+   "status": 429,
+   "detail": "slow down",
+   "expected": {
+    "message": "Model request failed for (provider=gemini, model=gemini-x): Gemini request failed: 429 slow down",
+    "type": "ProviderError"
+   }
+  }
+ ]
+}

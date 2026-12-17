@@ -1,13 +1,14 @@
 //! OpenAI-compatible chat-completions wire client, from
 //! `agent/provider/openai.py` and `agent/provider/wire.py`.
 
-use std::time::Duration;
-
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
 use crate::jsonutil::content_text;
-use crate::provider::{ChatProvider, CompletionTurn, FailureKind, LlmFailure, ProviderConfig};
+use crate::provider::http::{body_error_detail, send_json};
+use crate::provider::{
+    ChatProvider, CompletionTurn, FailureKind, LlmFailure, ProviderConfig, throttle,
+};
 use crate::streaming::{StreamDelta, ToolCallFragment};
 
 /// One HTTP client bound to an OpenAI-compatible endpoint.
@@ -16,94 +17,35 @@ pub struct OpenAiProvider {
 }
 
 impl OpenAiProvider {
-    /// Build the adapter for a config, refusing protocols this adapter cannot speak.
-    pub fn new(config: ProviderConfig) -> Result<Self, LlmFailure> {
-        if config.provider_protocol != "openai" {
-            let detail = format!(
-                "Provider protocol '{}' is not supported by this runtime yet; configure an \
-                 OpenAI-compatible endpoint.",
-                config.provider_protocol
-            );
-            return Err(LlmFailure::describe(
-                &config,
-                FailureKind::Unknown,
-                None,
-                &detail,
-                "ProviderError",
-            ));
-        }
-        Ok(Self { config })
+    /// Build the adapter for an OpenAI-compatible config.
+    pub fn new(config: ProviderConfig) -> Self {
+        Self { config }
     }
 
     fn endpoint_url(&self) -> String {
-        let base = self
-            .config
-            .base_url
-            .clone()
-            .filter(|text| !text.trim().is_empty())
-            .unwrap_or_else(|| "https://api.openai.com/v1".to_string());
-        format!("{}/chat/completions", base.trim_end_matches('/'))
-    }
-
-    fn agent(&self) -> ureq::Agent {
-        let config = ureq::Agent::config_builder()
-            .http_status_as_error(false)
-            .timeout_global(Some(Duration::from_secs(600)))
-            .build();
-        config.into()
+        let base = dao_rs::normalize_openai_base_url(self.config.base_url.as_deref().unwrap_or(""));
+        format!("{base}/chat/completions")
     }
 
     fn post(&self, body: &Value) -> Result<(u16, String), LlmFailure> {
+        throttle(&self.config)?;
         let api_key = if self.config.api_key.is_empty() {
             "ollama".to_string()
         } else {
             self.config.api_key.clone()
         };
-        let agent = self.agent();
-        let url = self.endpoint_url();
-        let response = agent
-            .post(&url)
-            .header("Authorization", &format!("Bearer {api_key}"))
-            .header("Content-Type", "application/json")
-            .send_json(body);
-        match response {
-            Ok(mut response) => {
-                let status = response.status().as_u16();
-                let text = response.body_mut().read_to_string().map_err(|error| {
-                    LlmFailure::describe(
-                        &self.config,
-                        FailureKind::Connection,
-                        None,
-                        &error.to_string(),
-                        "ConnectionError",
-                    )
-                })?;
-                Ok((status, text))
-            }
-            Err(error) => Err(self.transport_failure(&error)),
-        }
-    }
-
-    fn transport_failure(&self, error: &ureq::Error) -> LlmFailure {
-        let text = error.to_string();
-        let lowered = text.to_lowercase();
-        if matches!(error, ureq::Error::Timeout(_)) || lowered.contains("timed out") {
-            LlmFailure::describe(
-                &self.config,
-                FailureKind::Timeout,
-                None,
-                &text,
-                "APITimeoutError",
-            )
-        } else {
-            LlmFailure::describe(
-                &self.config,
-                FailureKind::Connection,
-                None,
-                &text,
-                "APIConnectionError",
-            )
-        }
+        send_json(
+            &self.config,
+            &self.endpoint_url(),
+            &[
+                ("Authorization", format!("Bearer {api_key}")),
+                ("Content-Type", "application/json".to_string()),
+            ],
+            body,
+            600,
+            "APITimeoutError",
+            "APIConnectionError",
+        )
     }
 
     /// Merge `extra_body` (the openai SDK's kwarg) into the JSON body the way the
@@ -183,24 +125,6 @@ impl ChatProvider for OpenAiProvider {
         }
         Ok(parse_sse_body(&text))
     }
-}
-
-/// The detail line of an HTTP error body: the JSON `error.message` when present,
-/// else the trimmed body itself.
-fn body_error_detail(text: &str) -> String {
-    if let Ok(parsed) = serde_json::from_str::<Value>(text) {
-        if let Some(message) = parsed
-            .get("error")
-            .and_then(|error| error.get("message"))
-            .and_then(Value::as_str)
-        {
-            return message.to_string();
-        }
-        if let Some(message) = parsed.get("message").and_then(Value::as_str) {
-            return message.to_string();
-        }
-    }
-    text.trim().to_string()
 }
 
 /// Decode a full SSE body into deltas; a plain JSON completion body (a server that

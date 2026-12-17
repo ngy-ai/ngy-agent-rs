@@ -24,6 +24,9 @@ impl Shell {
             Ok(data) => data,
             Err(error) => return Self::failed_with_store(window, cx, store, error),
         };
+        // `_load_runtime_config` 在启动时 sync_provider_throttle：把库里的端点预算
+        // 交给进程级限流器；之后每次任务启动与提供商页重读都会再同步一次。
+        agent_rs::rate_limit::provider_throttle().configure_endpoints(&data.providers);
         // The console opens on the most recently touched conversation, which is
         // what the operator would click first anyway.
         let selected_session = data

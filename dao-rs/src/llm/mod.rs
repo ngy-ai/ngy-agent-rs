@@ -156,7 +156,8 @@ pub fn canonical_protocol(name: &str) -> String {
     .to_string()
 }
 
-fn normalize_openai_base_url(base_url: &str) -> String {
+/// `normalize_openai_base_url`: the OpenAI-compatible URL always ends in `/v1`.
+pub fn normalize_openai_base_url(base_url: &str) -> String {
     let trimmed = base_url.trim();
     let chosen = if trimmed.is_empty() {
         DEFAULT_OPENAI_BASE_URL
@@ -170,17 +171,27 @@ fn normalize_openai_base_url(base_url: &str) -> String {
     normalized
 }
 
+/// `normalize_base_url`: the URL an adapter will actually post to for `provider`.
+///
+/// OpenAI-compatible protocols rewrite an empty URL to the local default and append
+/// `/v1`; the fixed-endpoint protocols only trim. The rate limiter keys its buckets
+/// on this value so a limit saved against the URL an operator typed matches the URL
+/// the adapter posts to.
+pub fn normalize_base_url(provider: &str, base_url: &str) -> String {
+    let name = canonical_protocol(provider);
+    let text = base_url.trim().trim_end_matches('/');
+    if name == "openai" || name == "anthropic_compatible" {
+        normalize_openai_base_url(text)
+    } else {
+        text.to_string()
+    }
+}
+
 /// `bucket_key`: the identity of one request budget — the canonical protocol plus
 /// the URL the adapter will actually post to.
 pub fn bucket_key(protocol: &str, base_url: &str) -> String {
     let name = canonical_protocol(protocol);
-    let text = base_url.trim().trim_end_matches('/');
-    let url = if name == "openai" || name == "anthropic_compatible" {
-        normalize_openai_base_url(text)
-    } else {
-        text.to_string()
-    };
-    format!("{name}|{url}")
+    format!("{name}|{}", normalize_base_url(protocol, base_url))
 }
 
 // ---------------------------------------------------------------------- writes

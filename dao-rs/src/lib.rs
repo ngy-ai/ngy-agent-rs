@@ -55,9 +55,10 @@ pub use session_write::{MAX_SESSION_NAME_CHARS, SessionWriteError};
 pub use events::{EventMeta, event_payload};
 pub use task_detail::{TaskUsage, elapsed_ms, elapsed_since_now};
 pub use llm::{
-    LlmWriteError, MAX_MODEL_NAME_CHARS, MAX_PROVIDER_BASE_URL_CHARS, MAX_PROVIDER_NAME_CHARS,
-    Model, ModelInput, ModelPatch, PROVIDER_PROTOCOL_OPTIONS, Provider, ProviderInput,
-    ProviderPatch, RPM_LIMIT_MAX, SUPPORTED_PROVIDERS, bucket_key, canonical_protocol,
+    DEFAULT_OPENAI_BASE_URL, LlmWriteError, MAX_MODEL_NAME_CHARS, MAX_PROVIDER_BASE_URL_CHARS,
+    MAX_PROVIDER_NAME_CHARS, Model, ModelInput, ModelPatch, PROVIDER_PROTOCOL_OPTIONS, Provider,
+    ProviderInput, ProviderPatch, RPM_LIMIT_MAX, SUPPORTED_PROVIDERS, bucket_key,
+    canonical_protocol, normalize_base_url, normalize_openai_base_url,
 };
 pub use mcp::{
     MAX_MCP_SERVER_DESCRIPTION_CHARS, MAX_MCP_SERVER_NAME_CHARS, MAX_MCP_SERVER_TARGET_CHARS,

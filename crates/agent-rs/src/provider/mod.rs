@@ -5,13 +5,23 @@
 //! each adapter translates the conversation, sends one bounded request and
 //! decodes its answer back into the OpenAI-shaped vocabulary.
 
+use std::sync::Arc;
+
 use dao_rs::{Model, Provider};
 use serde_json::{Map, Value, json};
 
 use crate::streaming::StreamDelta;
 
+pub mod anthropic;
+mod bedrock;
+pub mod gemini;
+pub(crate) mod http;
 mod openai;
+pub(crate) mod wire;
 
+pub use anthropic::{AnthropicCompatibleProvider, AnthropicProvider};
+pub use bedrock::BedrockProvider;
+pub use gemini::GeminiProvider;
 pub use openai::{OpenAiProvider, chunk_delta, message_from_payload, parse_sse_body};
 
 /// What the loop needs to know about the endpoint it asks.
@@ -160,6 +170,22 @@ impl LlmFailure {
             message,
         }
     }
+
+    /// A provider-construction refusal (`ProviderError` / `ProviderDependencyError`).
+    ///
+    /// The source raises these before the loop's `describe_llm_failure` wrapper, so
+    /// the task records the plain sentence and the exception class name rather than
+    /// the "Model request failed" sentence.
+    pub fn plain(config: &ProviderConfig, message: String, error_type: &str) -> Self {
+        Self {
+            provider: config.provider_protocol.clone(),
+            model: config.model.clone(),
+            endpoint: config.base_url.clone().unwrap_or_default(),
+            detail: message.clone(),
+            error_type: error_type.to_string(),
+            message,
+        }
+    }
 }
 
 fn collapse_detail(text: &str) -> String {
@@ -216,4 +242,57 @@ pub trait ChatProvider: Send + Sync {
     fn chat_completion(&self, payload: &Value) -> Result<CompletionTurn, LlmFailure>;
 
     fn stream_chat_completion(&self, payload: &Value) -> Result<Vec<StreamDelta>, LlmFailure>;
+}
+
+/// Spend this endpoint's RPM budget before a request leaves the machine.
+pub(crate) fn throttle(config: &ProviderConfig) -> Result<(), LlmFailure> {
+    let base_url = config.base_url.as_deref().unwrap_or("");
+    match crate::rate_limit::provider_throttle().acquire(&config.provider_protocol, base_url) {
+        Ok(_) => Ok(()),
+        Err(error) => Err(LlmFailure::describe(
+            config,
+            FailureKind::Unknown,
+            None,
+            &error.message(),
+            "RpmLimitError",
+        )),
+    }
+}
+
+/// Build the adapter a configured provider resolves to (`build_provider`).
+pub fn build_provider(config: ProviderConfig) -> Result<Arc<dyn ChatProvider>, LlmFailure> {
+    let protocol = config.provider_protocol.clone();
+    build_provider_for(&protocol, config)
+}
+
+/// `build_provider(provider_protocol, config)`: the dispatch protocol and the
+/// config's own `provider_protocol` are separate because the source's runtime
+/// fallback for an unknown schema leaves the config's field untouched.
+pub fn build_provider_for(
+    protocol: &str,
+    mut config: ProviderConfig,
+) -> Result<Arc<dyn ChatProvider>, LlmFailure> {
+    let protocol = dao_rs::canonical_protocol(protocol);
+    match protocol.as_str() {
+        "openai" => {
+            config.base_url = Some(dao_rs::normalize_openai_base_url(
+                config.base_url.as_deref().unwrap_or(""),
+            ));
+            Ok(Arc::new(OpenAiProvider::new(config)))
+        }
+        "anthropic" => Ok(Arc::new(AnthropicProvider::new(config)?)),
+        "anthropic_compatible" => {
+            config.base_url = Some(dao_rs::normalize_openai_base_url(
+                config.base_url.as_deref().unwrap_or(""),
+            ));
+            Ok(Arc::new(AnthropicCompatibleProvider::new(config)?))
+        }
+        "gemini" => Ok(Arc::new(GeminiProvider::new(config)?)),
+        "bedrock" => Ok(Arc::new(BedrockProvider::new(config))),
+        other => Err(LlmFailure::plain(
+            &config,
+            format!("Unsupported provider: {other}"),
+            "ProviderError",
+        )),
+    }
 }

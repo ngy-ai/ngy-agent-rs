@@ -1,0 +1,561 @@
+{
+ "_source": "agent/rate_limit.py, agent/agent_loop/model_turn.py",
+ "rate_limit": [
+  {
+   "label": "unconfigured_never_waits",
+   "limits": {},
+   "wait_cap": 60.0,
+   "ops": [
+    {
+     "op": "acquire",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": {
+      "ok": true,
+      "waited": 0.0
+     }
+    },
+    {
+     "op": "acquire",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": {
+      "ok": true,
+      "waited": 0.0
+     }
+    },
+    {
+     "op": "acquire",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": {
+      "ok": true,
+      "waited": 0.0
+     }
+    },
+    {
+     "op": "available",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": null
+    },
+    {
+     "op": "limit_for",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": 0
+    },
+    {
+     "op": "take_last_wait",
+     "result": 0.0
+    }
+   ],
+   "sleeps": []
+  },
+  {
+   "label": "limit_two_waits_for_the_window",
+   "limits": {
+    "openai|http://127.0.0.1:11434/v1": 2
+   },
+   "wait_cap": 60.0,
+   "ops": [
+    {
+     "op": "acquire",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": {
+      "ok": true,
+      "waited": 0.0
+     }
+    },
+    {
+     "op": "acquire",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": {
+      "ok": true,
+      "waited": 0.0
+     }
+    },
+    {
+     "op": "acquire",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": {
+      "ok": true,
+      "waited": 60.0
+     }
+    },
+    {
+     "op": "acquire",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": {
+      "ok": true,
+      "waited": 0.0
+     }
+    },
+    {
+     "op": "available",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": 0
+    },
+    {
+     "op": "take_last_wait",
+     "result": 0.0
+    },
+    {
+     "op": "take_last_wait",
+     "result": 0.0
+    }
+   ],
+   "sleeps": [
+    60.0
+   ]
+  },
+  {
+   "label": "window_passes",
+   "limits": {
+    "openai|http://127.0.0.1:11434/v1": 1
+   },
+   "wait_cap": 60.0,
+   "ops": [
+    {
+     "op": "acquire",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": {
+      "ok": true,
+      "waited": 0.0
+     }
+    },
+    {
+     "op": "available",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": 0
+    },
+    {
+     "op": "advance",
+     "seconds": 61.0
+    },
+    {
+     "op": "available",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": 1
+    },
+    {
+     "op": "acquire",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": {
+      "ok": true,
+      "waited": 0.0
+     }
+    }
+   ],
+   "sleeps": []
+  },
+  {
+   "label": "wait_cap_error",
+   "limits": {
+    "openai|http://127.0.0.1:11434/v1": 1
+   },
+   "wait_cap": 5.0,
+   "ops": [
+    {
+     "op": "acquire",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": {
+      "ok": true,
+      "waited": 0.0
+     }
+    },
+    {
+     "op": "acquire",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": {
+      "ok": false,
+      "message": "Provider 'openai' at http://127.0.0.1:11434/v1 allows 1 requests per minute; the next slot is 60s away, beyond the 5s wait limit. Raise the RPM limit (Web Admin -> Providers) or retry later.",
+      "provider": "openai",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "limit": 1,
+      "wait_seconds": 60.0,
+      "cap_seconds": 5.0
+     }
+    },
+    {
+     "op": "available",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": 0
+    }
+   ],
+   "sleeps": []
+  },
+  {
+   "label": "two_base_urls_and_providers",
+   "limits": {
+    "openai|http://127.0.0.1:11434/v1": 1,
+    "openai|https://gateway.example.com/v1": 1,
+    "anthropic|http://127.0.0.1:11434/v1": 1
+   },
+   "wait_cap": 5.0,
+   "ops": [
+    {
+     "op": "acquire",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": {
+      "ok": true,
+      "waited": 0.0
+     }
+    },
+    {
+     "op": "acquire",
+     "provider": "openai",
+     "base_url": "https://gateway.example.com/v1",
+     "result": {
+      "ok": true,
+      "waited": 0.0
+     }
+    },
+    {
+     "op": "acquire",
+     "provider": "anthropic",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": {
+      "ok": true,
+      "waited": 0.0
+     }
+    },
+    {
+     "op": "available",
+     "provider": "openai",
+     "base_url": "https://gateway.example.com/v1",
+     "result": 0
+    }
+   ],
+   "sleeps": []
+  },
+  {
+   "label": "spellings_and_v1_suffix_share_one_bucket",
+   "limits": {
+    "openai|http://127.0.0.1:11434/v1": 1
+   },
+   "wait_cap": 5.0,
+   "ops": [
+    {
+     "op": "acquire",
+     "provider": "openai-compatible",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": {
+      "ok": true,
+      "waited": 0.0
+     }
+    },
+    {
+     "op": "acquire",
+     "provider": "ollama",
+     "base_url": "http://127.0.0.1:11434",
+     "result": {
+      "ok": false,
+      "message": "Provider 'openai' at http://127.0.0.1:11434/v1 allows 1 requests per minute; the next slot is 60s away, beyond the 5s wait limit. Raise the RPM limit (Web Admin -> Providers) or retry later.",
+      "provider": "openai",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "limit": 1,
+      "wait_seconds": 60.0,
+      "cap_seconds": 5.0
+     }
+    }
+   ],
+   "sleeps": []
+  },
+  {
+   "label": "configure_zero_lifts_the_limit",
+   "limits": {
+    "openai|http://127.0.0.1:11434/v1": 1
+   },
+   "wait_cap": 5.0,
+   "ops": [
+    {
+     "op": "acquire",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": {
+      "ok": true,
+      "waited": 0.0
+     }
+    },
+    {
+     "op": "configure",
+     "value": {
+      "openai|http://127.0.0.1:11434/v1": 0
+     }
+    },
+    {
+     "op": "acquire",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": {
+      "ok": true,
+      "waited": 0.0
+     }
+    },
+    {
+     "op": "limit_for",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": 0
+    }
+   ],
+   "sleeps": []
+  },
+  {
+   "label": "reconfigure_keeps_recorded_hits",
+   "limits": {
+    "openai|http://127.0.0.1:11434/v1": 1
+   },
+   "wait_cap": 5.0,
+   "ops": [
+    {
+     "op": "acquire",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": {
+      "ok": true,
+      "waited": 0.0
+     }
+    },
+    {
+     "op": "configure",
+     "value": {
+      "openai|http://127.0.0.1:11434/v1": 1
+     }
+    },
+    {
+     "op": "acquire",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": {
+      "ok": false,
+      "message": "Provider 'openai' at http://127.0.0.1:11434/v1 allows 1 requests per minute; the next slot is 60s away, beyond the 5s wait limit. Raise the RPM limit (Web Admin -> Providers) or retry later.",
+      "provider": "openai",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "limit": 1,
+      "wait_seconds": 60.0,
+      "cap_seconds": 5.0
+     }
+    }
+   ],
+   "sleeps": []
+  },
+  {
+   "label": "negative_limits_are_unlimited",
+   "limits": {
+    "openai|http://127.0.0.1:11434/v1": -5
+   },
+   "wait_cap": 5.0,
+   "ops": [
+    {
+     "op": "acquire",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": {
+      "ok": true,
+      "waited": 0.0
+     }
+    },
+    {
+     "op": "limit_for",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": 0
+    }
+   ],
+   "sleeps": []
+  },
+  {
+   "label": "configure_endpoints_reads_records",
+   "limits": {},
+   "wait_cap": 5.0,
+   "ops": [
+    {
+     "op": "configure_endpoints",
+     "value": [
+      {
+       "protocol": "openai",
+       "base_url": "http://127.0.0.1:11434/v1",
+       "rpm_limit": 7
+      },
+      {
+       "protocol": "anthropic",
+       "base_url": "",
+       "rpm_limit": 0
+      }
+     ]
+    },
+    {
+     "op": "limit_for",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": 7
+    },
+    {
+     "op": "limit_for",
+     "provider": "anthropic",
+     "base_url": "",
+     "result": 0
+    },
+    {
+     "op": "available",
+     "provider": "openai",
+     "base_url": "http://127.0.0.1:11434/v1",
+     "result": 7
+    },
+    {
+     "op": "available",
+     "provider": "anthropic",
+     "base_url": "",
+     "result": null
+    }
+   ],
+   "sleeps": []
+  }
+ ],
+ "endpoints": [
+  {
+   "protocol": "openai",
+   "base_url": "http://127.0.0.1:11434",
+   "canonical": "openai",
+   "bucket_key": "openai|http://127.0.0.1:11434/v1"
+  },
+  {
+   "protocol": "openai",
+   "base_url": "http://127.0.0.1:11434/",
+   "canonical": "openai",
+   "bucket_key": "openai|http://127.0.0.1:11434/v1"
+  },
+  {
+   "protocol": "openai-compatible",
+   "base_url": "http://127.0.0.1:11434/v1",
+   "canonical": "openai",
+   "bucket_key": "openai|http://127.0.0.1:11434/v1"
+  },
+  {
+   "protocol": "anthropic_compatible",
+   "base_url": "",
+   "canonical": "anthropic_compatible",
+   "bucket_key": "anthropic_compatible|http://127.0.0.1:12434/v1"
+  },
+  {
+   "protocol": "anthropic",
+   "base_url": " https://api.anthropic.com ",
+   "canonical": "anthropic",
+   "bucket_key": "anthropic|https://api.anthropic.com"
+  },
+  {
+   "protocol": "gemini",
+   "base_url": "https://gemini.example/",
+   "canonical": "gemini",
+   "bucket_key": "gemini|https://gemini.example"
+  }
+ ],
+ "throttle_reports": [
+  {
+   "label": "a_wait_becomes_a_debug_event",
+   "waited": 2.5,
+   "limit": 6,
+   "step": 3,
+   "provider_protocol": "openai",
+   "model": "fake-model",
+   "base_url": "http://127.0.0.1:11434/v1",
+   "expected": {
+    "event": {
+     "category": "debug",
+     "title": "LLM rate limit wait Step 3",
+     "data": {
+      "step": 3,
+      "provider": "openai",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "model": "fake-model",
+      "rpm_limit": 6,
+      "waited_ms": 2500
+     }
+    },
+    "attributes": {
+     "llm.rpm.wait_ms": 2500
+    }
+   }
+  },
+  {
+   "label": "no_wait_reports_nothing",
+   "waited": 0.0,
+   "limit": 6,
+   "step": 2,
+   "provider_protocol": "openai",
+   "model": "fake-model",
+   "base_url": "http://127.0.0.1:11434/v1",
+   "expected": {
+    "event": null,
+    "attributes": {}
+   }
+  },
+  {
+   "label": "sub_millisecond_rounds_to_zero",
+   "waited": 0.0004,
+   "limit": 1,
+   "step": 1,
+   "provider_protocol": "openai",
+   "model": "fake-model",
+   "base_url": "http://127.0.0.1:11434/v1",
+   "expected": {
+    "event": {
+     "category": "debug",
+     "title": "LLM rate limit wait Step 1",
+     "data": {
+      "step": 1,
+      "provider": "openai",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "model": "fake-model",
+      "rpm_limit": 1,
+      "waited_ms": 0
+     }
+    },
+    "attributes": {
+     "llm.rpm.wait_ms": 0
+    }
+   }
+  },
+  {
+   "label": "long_wait",
+   "waited": 61.0,
+   "limit": 2,
+   "step": 4,
+   "provider_protocol": "openai",
+   "model": "fake-model",
+   "base_url": "http://127.0.0.1:11434/v1",
+   "expected": {
+    "event": {
+     "category": "debug",
+     "title": "LLM rate limit wait Step 4",
+     "data": {
+      "step": 4,
+      "provider": "openai",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "model": "fake-model",
+      "rpm_limit": 2,
+      "waited_ms": 61000
+     }
+    },
+    "attributes": {
+     "llm.rpm.wait_ms": 61000
+    }
+   }
+  }
+ ]
+}

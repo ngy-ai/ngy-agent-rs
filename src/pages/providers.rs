@@ -430,6 +430,8 @@ impl Shell {
         self.data.providers = store
             .list_providers()
             .map_err(|error| trf(lang, "guiLoadProvidersFailed", &[&error.to_string()]))?;
+        agent_rs::rate_limit::provider_throttle()
+            .configure_endpoints(&self.data.providers);
         self.data.models = store
             .list_models()
             .map_err(|error| trf(lang, "guiLoadModelsFailed", &[&error.to_string()]))?;

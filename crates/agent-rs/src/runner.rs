@@ -17,8 +17,8 @@ use crate::launch::PreparedTask;
 use crate::loop_run::{RunSpec, StopCheck, run_react_loop};
 use crate::modes::allowed_tool_names;
 use crate::prompts::PromptBroker;
-use crate::provider::{ChatProvider, OpenAiProvider};
-use crate::tools::{ToolEnv, ToolRegistry};
+use crate::provider::{ChatProvider, build_provider_for};
+use crate::tools::{ToolEnv, ToolRegistry, schema_key_for};
 
 /// What the caller (the window) sees when the background run ends.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,10 +69,31 @@ pub fn run_prepared_task_with_broker(
     let emitter = EventEmitter::new(Some(task_id.clone()), Some(sink));
     report_start(&emitter, &prepared);
 
+    // The source repoints the process-wide limiter on every provider write; the
+    // desktop window has no such hook for a task started elsewhere, so the task
+    // start re-reads the stored endpoints before the first request.
+    if let Ok(store) = store.lock() {
+        if let Ok(providers) = store.list_providers() {
+            crate::rate_limit::provider_throttle().configure_endpoints(&providers);
+        }
+    }
+
+    let enable_tools = prepared.model.supports_tool_calls;
+    let canonical = dao_rs::canonical_protocol(&prepared.provider_config.provider_protocol);
+    let (wire_protocol, schema_protocol) = if enable_tools {
+        match schema_key_for(&canonical) {
+            Some(key) => (canonical, key.to_string()),
+            // `_build_runtime`: an unknown schema protocol falls back to OpenAI
+            // schemas and the OpenAI adapter.
+            None => ("openai".to_string(), "openai".to_string()),
+        }
+    } else {
+        (canonical, "openai".to_string())
+    };
     let provider: Arc<dyn ChatProvider> = match provider_override {
         Some(provider) => provider,
-        None => match OpenAiProvider::new(prepared.provider_config.clone()) {
-            Ok(provider) => Arc::new(provider),
+        None => match build_provider_for(&wire_protocol, prepared.provider_config.clone()) {
+            Ok(provider) => provider,
             Err(failure) => {
                 return finish_failed(
                     &store,
@@ -86,7 +107,6 @@ pub fn run_prepared_task_with_broker(
         },
     };
 
-    let enable_tools = prepared.model.supports_tool_calls;
     let agent_id = if prepared.task.agent_id.trim().is_empty() {
         "build".to_string()
     } else {
@@ -138,8 +158,9 @@ pub fn run_prepared_task_with_broker(
     env.session_id = prepared.task.session_id.clone();
     env.task_id = task_id.clone();
     env.should_stop = Some(cancel.clone());
-    let tools: Arc<dyn crate::tools::ToolExecutor> =
-        Arc::new(ToolRegistry::new(Arc::new(env), tool_names));
+    let tools: Arc<dyn crate::tools::ToolExecutor> = Arc::new(
+        ToolRegistry::with_schema_protocol(Arc::new(env), tool_names, &schema_protocol),
+    );
 
     let max_output_tokens = if prepared.model.max_output_tokens > 0 {
         Some(prepared.model.max_output_tokens)

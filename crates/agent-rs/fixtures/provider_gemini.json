@@ -1,0 +1,1006 @@
+{
+ "_source": "agent/provider/gemini.py",
+ "gemini_messages": [
+  {
+   "label": "full_conversation",
+   "messages": [
+    {
+     "role": "system",
+     "content": "You are helpful."
+    },
+    {
+     "role": "system",
+     "content": "Second rule."
+    },
+    {
+     "role": "user",
+     "content": "hi"
+    },
+    {
+     "role": "assistant",
+     "content": "calling",
+     "tool_calls": [
+      {
+       "id": "call_1",
+       "type": "function",
+       "function": {
+        "name": "read_file",
+        "arguments": "{\"file_path\": \"a.txt\"}"
+       }
+      },
+      {
+       "id": "call_2",
+       "type": "function",
+       "function": {
+        "name": "glob",
+        "arguments": {
+         "pattern": "*.rs"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": "plain"
+    },
+    {
+     "role": "tool",
+     "tool_call_id": "call_1",
+     "name": "read_file",
+     "content": "file text"
+    },
+    {
+     "role": "tool",
+     "name": "read_file",
+     "content": "no id"
+    },
+    {
+     "role": "tool",
+     "content": "no name"
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "array content"
+      }
+     ]
+    },
+    {
+     "role": "developer",
+     "content": "ignored role"
+    }
+   ],
+   "expected": [
+    {
+     "role": "user",
+     "parts": [
+      {
+       "text": "You are helpful.\nSecond rule."
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "parts": [
+      {
+       "text": "hi"
+      }
+     ]
+    },
+    {
+     "role": "model",
+     "parts": [
+      {
+       "text": "calling"
+      },
+      {
+       "functionCall": {
+        "name": "read_file",
+        "args": {
+         "file_path": "a.txt"
+        }
+       }
+      },
+      {
+       "functionCall": {
+        "name": "glob",
+        "args": {
+         "pattern": "*.rs"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "role": "model",
+     "parts": [
+      {
+       "text": "plain"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "parts": [
+      {
+       "functionResponse": {
+        "name": "read_file",
+        "response": {
+         "result": "file text"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "parts": [
+      {
+       "functionResponse": {
+        "name": "read_file",
+        "response": {
+         "result": "no id"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "parts": [
+      {
+       "text": "no name"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "parts": [
+      {
+       "text": "[{\"type\": \"text\", \"text\": \"array content\"}]"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "label": "edge_values",
+   "messages": [
+    {
+     "role": "system",
+     "content": ""
+    },
+    {
+     "role": "user",
+     "content": ""
+    },
+    {
+     "role": "assistant",
+     "content": "",
+     "tool_calls": [
+      {
+       "id": "",
+       "function": {
+        "name": "glob",
+        "arguments": "not json"
+       }
+      },
+      {
+       "function": {
+        "name": "",
+        "arguments": "{}"
+       }
+      },
+      {
+       "id": 7,
+       "function": {
+        "name": "grep",
+        "arguments": [
+         "a",
+         "b"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "role": "tool",
+     "tool_call_id": "call_9",
+     "name": "grep",
+     "content": "{\"matches\": 2}"
+    },
+    {
+     "role": "tool",
+     "tool_call_id": "call_10",
+     "content": "text not json"
+    },
+    {
+     "role": "assistant",
+     "content": "only text"
+    }
+   ],
+   "expected": [
+    {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "glob",
+        "args": {}
+       }
+      },
+      {
+       "functionCall": {
+        "name": "grep",
+        "args": {}
+       }
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "parts": [
+      {
+       "functionResponse": {
+        "name": "grep",
+        "response": {
+         "matches": 2
+        }
+       }
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "parts": [
+      {
+       "text": "text not json"
+      }
+     ]
+    },
+    {
+     "role": "model",
+     "parts": [
+      {
+       "text": "only text"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "gemini_payloads": [
+  {
+   "label": "minimal",
+   "messages": [
+    {
+     "role": "user",
+     "content": "hi"
+    }
+   ],
+   "tools": null,
+   "kwargs": {},
+   "expected": {
+    "contents": [
+     {
+      "role": "user",
+      "parts": [
+       {
+        "text": "hi"
+       }
+      ]
+     }
+    ],
+    "generationConfig": {
+     "temperature": 0.2,
+     "maxOutputTokens": 1024
+    },
+    "toolConfig": {
+     "functionCallingConfig": {
+      "mode": "AUTO"
+     }
+    }
+   }
+  },
+  {
+   "label": "no_user_content",
+   "messages": [],
+   "tools": null,
+   "kwargs": {},
+   "expected": {
+    "contents": [
+     {
+      "role": "user",
+      "parts": [
+       {
+        "text": ""
+       }
+      ]
+     }
+    ],
+    "generationConfig": {
+     "temperature": 0.2,
+     "maxOutputTokens": 1024
+    },
+    "toolConfig": {
+     "functionCallingConfig": {
+      "mode": "AUTO"
+     }
+    }
+   }
+  },
+  {
+   "label": "full",
+   "messages": [
+    {
+     "role": "system",
+     "content": "You are helpful."
+    },
+    {
+     "role": "system",
+     "content": "Second rule."
+    },
+    {
+     "role": "user",
+     "content": "hi"
+    },
+    {
+     "role": "assistant",
+     "content": "calling",
+     "tool_calls": [
+      {
+       "id": "call_1",
+       "type": "function",
+       "function": {
+        "name": "read_file",
+        "arguments": "{\"file_path\": \"a.txt\"}"
+       }
+      },
+      {
+       "id": "call_2",
+       "type": "function",
+       "function": {
+        "name": "glob",
+        "arguments": {
+         "pattern": "*.rs"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": "plain"
+    },
+    {
+     "role": "tool",
+     "tool_call_id": "call_1",
+     "name": "read_file",
+     "content": "file text"
+    },
+    {
+     "role": "tool",
+     "name": "read_file",
+     "content": "no id"
+    },
+    {
+     "role": "tool",
+     "content": "no name"
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "array content"
+      }
+     ]
+    },
+    {
+     "role": "developer",
+     "content": "ignored role"
+    }
+   ],
+   "tools": [
+    {
+     "name": "read_file",
+     "description": "Read a file",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "file_path": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   ],
+   "kwargs": {
+    "tool_choice": "auto",
+    "max_tokens": 2048
+   },
+   "expected": {
+    "contents": [
+     {
+      "role": "user",
+      "parts": [
+       {
+        "text": "You are helpful.\nSecond rule."
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "parts": [
+       {
+        "text": "hi"
+       }
+      ]
+     },
+     {
+      "role": "model",
+      "parts": [
+       {
+        "text": "calling"
+       },
+       {
+        "functionCall": {
+         "name": "read_file",
+         "args": {
+          "file_path": "a.txt"
+         }
+        }
+       },
+       {
+        "functionCall": {
+         "name": "glob",
+         "args": {
+          "pattern": "*.rs"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "role": "model",
+      "parts": [
+       {
+        "text": "plain"
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "parts": [
+       {
+        "functionResponse": {
+         "name": "read_file",
+         "response": {
+          "result": "file text"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "parts": [
+       {
+        "functionResponse": {
+         "name": "read_file",
+         "response": {
+          "result": "no id"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "parts": [
+       {
+        "text": "no name"
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "parts": [
+       {
+        "text": "[{\"type\": \"text\", \"text\": \"array content\"}]"
+       }
+      ]
+     }
+    ],
+    "generationConfig": {
+     "temperature": 0.2,
+     "maxOutputTokens": 1024
+    },
+    "toolConfig": {
+     "functionCallingConfig": {
+      "mode": "AUTO"
+     }
+    },
+    "tools": [
+     {
+      "functionDeclarations": [
+       {
+        "name": "read_file",
+        "description": "Read a file",
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "file_path": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "tool_choice": "auto",
+    "max_tokens": 2048
+   }
+  },
+  {
+   "label": "empty_tools",
+   "messages": [
+    {
+     "role": "user",
+     "content": "hi"
+    }
+   ],
+   "tools": [],
+   "kwargs": {
+    "tool_choice": "auto"
+   },
+   "expected": {
+    "contents": [
+     {
+      "role": "user",
+      "parts": [
+       {
+        "text": "hi"
+       }
+      ]
+     }
+    ],
+    "generationConfig": {
+     "temperature": 0.2,
+     "maxOutputTokens": 1024
+    },
+    "toolConfig": {
+     "functionCallingConfig": {
+      "mode": "AUTO"
+     }
+    },
+    "tool_choice": "auto"
+   }
+  }
+ ],
+ "gemini_responses": [
+  {
+   "label": "text_thinking_tool",
+   "config": {
+    "provider_protocol": "gemini",
+    "model": "gemini-x",
+    "api_key": "k",
+    "base_url": null
+   },
+   "messages": [
+    {
+     "role": "system",
+     "content": "sys"
+    },
+    {
+     "role": "user",
+     "content": "hi"
+    }
+   ],
+   "tools": [
+    {
+     "name": "read_file",
+     "description": "Read a file",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "file_path": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   ],
+   "kwargs": {
+    "tool_choice": "auto",
+    "max_tokens": 2048
+   },
+   "request": {
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-x:generateContent?key=k",
+    "json": {
+     "contents": [
+      {
+       "role": "user",
+       "parts": [
+        {
+         "text": "sys"
+        }
+       ]
+      },
+      {
+       "role": "user",
+       "parts": [
+        {
+         "text": "hi"
+        }
+       ]
+      }
+     ],
+     "generationConfig": {
+      "temperature": 0.2,
+      "maxOutputTokens": 1024
+     },
+     "toolConfig": {
+      "functionCallingConfig": {
+       "mode": "AUTO"
+      }
+     },
+     "tools": [
+      {
+       "functionDeclarations": [
+        {
+         "name": "read_file",
+         "description": "Read a file",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "file_path": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "tool_choice": "auto",
+     "max_tokens": 2048
+    },
+    "timeout": 30
+   },
+   "response_payload": {
+    "candidates": [
+     {
+      "content": {
+       "parts": [
+        {
+         "text": "hello"
+        },
+        {
+         "text": "thinking...",
+         "thought": true
+        },
+        {
+         "functionCall": {
+          "name": "read_file",
+          "args": {
+           "file_path": "a.txt"
+          }
+         }
+        },
+        {
+         "functionCall": {
+          "name": "glob"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "usageMetadata": {
+     "promptTokenCount": 3,
+     "candidatesTokenCount": 4,
+     "totalTokenCount": 7
+    }
+   },
+   "expected": {
+    "message": {
+     "role": "assistant",
+     "content": "hello",
+     "tool_calls": [
+      {
+       "id": "<uuid>",
+       "type": "function",
+       "function": {
+        "name": "read_file",
+        "arguments": "{\"file_path\": \"a.txt\"}"
+       }
+      },
+      {
+       "id": "<uuid>",
+       "type": "function",
+       "function": {
+        "name": "glob",
+        "arguments": "{}"
+       }
+      }
+     ],
+     "reasoning_content": "thinking..."
+    },
+    "finish_reason": null,
+    "raw_response": {
+     "object": "chat.completion",
+     "choices": [
+      {
+       "index": 0,
+       "message": {
+        "role": "assistant",
+        "content": "hello",
+        "tool_calls": [
+         {
+          "id": "<uuid>",
+          "type": "function",
+          "function": {
+           "name": "read_file",
+           "arguments": "{\"file_path\": \"a.txt\"}"
+          }
+         },
+         {
+          "id": "<uuid>",
+          "type": "function",
+          "function": {
+           "name": "glob",
+           "arguments": "{}"
+          }
+         }
+        ],
+        "reasoning_content": "thinking..."
+       },
+       "finish_reason": null
+      }
+     ],
+     "usage": {
+      "promptTokenCount": 3,
+      "candidatesTokenCount": 4,
+      "totalTokenCount": 7
+     }
+    }
+   }
+  },
+  {
+   "label": "no_candidates",
+   "config": {
+    "provider_protocol": "gemini",
+    "model": "gemini-x",
+    "api_key": "k",
+    "base_url": null
+   },
+   "messages": [
+    {
+     "role": "system",
+     "content": "sys"
+    },
+    {
+     "role": "user",
+     "content": "hi"
+    }
+   ],
+   "tools": [
+    {
+     "name": "read_file",
+     "description": "Read a file",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "file_path": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   ],
+   "kwargs": {
+    "tool_choice": "auto",
+    "max_tokens": 2048
+   },
+   "request": {
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-x:generateContent?key=k",
+    "json": {
+     "contents": [
+      {
+       "role": "user",
+       "parts": [
+        {
+         "text": "sys"
+        }
+       ]
+      },
+      {
+       "role": "user",
+       "parts": [
+        {
+         "text": "hi"
+        }
+       ]
+      }
+     ],
+     "generationConfig": {
+      "temperature": 0.2,
+      "maxOutputTokens": 1024
+     },
+     "toolConfig": {
+      "functionCallingConfig": {
+       "mode": "AUTO"
+      }
+     },
+     "tools": [
+      {
+       "functionDeclarations": [
+        {
+         "name": "read_file",
+         "description": "Read a file",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "file_path": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "tool_choice": "auto",
+     "max_tokens": 2048
+    },
+    "timeout": 30
+   },
+   "response_payload": {
+    "candidates": []
+   },
+   "expected": {
+    "message": {
+     "role": "assistant",
+     "content": ""
+    },
+    "finish_reason": null,
+    "raw_response": {
+     "object": "chat.completion",
+     "choices": [
+      {
+       "index": 0,
+       "message": {
+        "role": "assistant",
+        "content": ""
+       },
+       "finish_reason": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "label": "empty_content",
+   "config": {
+    "provider_protocol": "gemini",
+    "model": "gemini-x",
+    "api_key": "k",
+    "base_url": null
+   },
+   "messages": [
+    {
+     "role": "system",
+     "content": "sys"
+    },
+    {
+     "role": "user",
+     "content": "hi"
+    }
+   ],
+   "tools": [
+    {
+     "name": "read_file",
+     "description": "Read a file",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "file_path": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   ],
+   "kwargs": {
+    "tool_choice": "auto",
+    "max_tokens": 2048
+   },
+   "request": {
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-x:generateContent?key=k",
+    "json": {
+     "contents": [
+      {
+       "role": "user",
+       "parts": [
+        {
+         "text": "sys"
+        }
+       ]
+      },
+      {
+       "role": "user",
+       "parts": [
+        {
+         "text": "hi"
+        }
+       ]
+      }
+     ],
+     "generationConfig": {
+      "temperature": 0.2,
+      "maxOutputTokens": 1024
+     },
+     "toolConfig": {
+      "functionCallingConfig": {
+       "mode": "AUTO"
+      }
+     },
+     "tools": [
+      {
+       "functionDeclarations": [
+        {
+         "name": "read_file",
+         "description": "Read a file",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "file_path": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "tool_choice": "auto",
+     "max_tokens": 2048
+    },
+    "timeout": 30
+   },
+   "response_payload": {
+    "candidates": [
+     {
+      "content": {}
+     }
+    ],
+    "usageMetadata": {}
+   },
+   "expected": {
+    "message": {
+     "role": "assistant",
+     "content": ""
+    },
+    "finish_reason": null,
+    "raw_response": {
+     "object": "chat.completion",
+     "choices": [
+      {
+       "index": 0,
+       "message": {
+        "role": "assistant",
+        "content": ""
+       },
+       "finish_reason": null
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

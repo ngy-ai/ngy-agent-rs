@@ -19,6 +19,7 @@ pub mod output_store;
 pub mod prompt;
 pub mod prompts;
 pub mod provider;
+pub mod rate_limit;
 pub mod replay;
 pub mod runner;
 pub mod scheduling;
