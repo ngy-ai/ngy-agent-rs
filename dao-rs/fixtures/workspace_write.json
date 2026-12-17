@@ -13,7 +13,7 @@
       "label": "name and root",
       "payload": {
         "name": "Seed",
-        "root_path": "E:/seed"
+        "root_path": "E:/seed2"
       },
       "target": "create",
       "expected": {
@@ -22,7 +22,7 @@
         "value": {
           "workspace_id": "<generated>",
           "name": "Seed",
-          "root_path": "E:/seed",
+          "root_path": "E:/seed2",
           "created_at": "<stamp>",
           "updated_at": "<stamp>",
           "session_count": 0
@@ -30,7 +30,7 @@
         "stored": {
           "workspace_id": "<generated>",
           "name": "Seed",
-          "root_path": "E:/seed"
+          "root_path": "E:/seed2"
         }
       }
     },

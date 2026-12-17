@@ -14,6 +14,7 @@
 
 use rusqlite::{OptionalExtension, Row};
 
+use crate::skills::norm_key;
 use crate::{Store, stamp_now};
 
 /// One project folder, from `WorkspaceEntity` (`dao/sessions.py`).
@@ -51,6 +52,8 @@ pub struct WorkspacePatch {
 pub enum WorkspaceWriteError {
     /// The schema refused this field; the message is this side's.
     Invalid(&'static str),
+    /// Another workspace already uses this root path.
+    DuplicateRoot,
     NotFound(String),
     Store(rusqlite::Error),
 }
@@ -59,6 +62,7 @@ impl WorkspaceWriteError {
     pub fn status(&self) -> u16 {
         match self {
             Self::Invalid(_) => 422,
+            Self::DuplicateRoot => 409,
             Self::NotFound(_) => 404,
             Self::Store(_) => 500,
         }
@@ -71,6 +75,7 @@ impl WorkspaceWriteError {
                 "root_path" => format!("根路径需 1–{MAX_WORKSPACE_ROOT_CHARS} 字。"),
                 _ => "请求字段不合法。".to_string(),
             },
+            Self::DuplicateRoot => "该空间根路径已存在。".to_string(),
             Self::NotFound(text) => text.clone(),
             Self::Store(error) => format!("写入工作区失败：{error}"),
         }
@@ -119,6 +124,30 @@ fn check_length(field: &'static str, text: &str, max: usize) -> Result<(), Works
     Ok(())
 }
 
+/// Whether another workspace already owns `root_path`, compared the way Windows
+/// compares folders (separator style, `.`/`..`, trailing separator, case).
+fn root_path_taken(
+    conn: &rusqlite::Connection,
+    root_path: &str,
+    except: Option<&str>,
+) -> rusqlite::Result<bool> {
+    let key = norm_key(root_path.trim());
+    let mut stmt = conn.prepare("SELECT workspace_id, root_path FROM workspaces")?;
+    let rows = stmt.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    })?;
+    for row in rows {
+        let (workspace_id, existing) = row?;
+        if except == Some(workspace_id.as_str()) {
+            continue;
+        }
+        if norm_key(&existing) == key {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 impl Store {
     pub fn list_workspaces(&self) -> rusqlite::Result<Vec<Workspace>> {
         let sql = format!("{WORKSPACE_COLUMNS} {WORKSPACE_GROUP} ORDER BY w.created_at ASC");
@@ -141,6 +170,9 @@ impl Store {
     pub fn create_workspace(&self, input: WorkspaceInput) -> Result<Workspace, WorkspaceWriteError> {
         check_length("name", &input.name, MAX_WORKSPACE_NAME_CHARS)?;
         check_length("root_path", &input.root_path, MAX_WORKSPACE_ROOT_CHARS)?;
+        if root_path_taken(&self.conn, &input.root_path, None)? {
+            return Err(WorkspaceWriteError::DuplicateRoot);
+        }
         let workspace_id = uuid::Uuid::new_v4().to_string();
         let now = stamp_now();
         self.conn.execute(
@@ -182,6 +214,11 @@ impl Store {
             .as_deref()
             .map(str::trim)
             .unwrap_or(&current.root_path);
+        if patch.root_path.is_some()
+            && root_path_taken(&self.conn, root_path, Some(workspace_id))?
+        {
+            return Err(WorkspaceWriteError::DuplicateRoot);
+        }
         self.conn.execute(
             "UPDATE workspaces SET name = ?1, root_path = ?2, updated_at = ?3
              WHERE workspace_id = ?4",

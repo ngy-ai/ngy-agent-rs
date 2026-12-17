@@ -24,4 +24,5 @@ mod skill_fixture;
 mod skills_roots_write_fixture;
 mod task_detail_fixture;
 mod web_backend_fixture;
+mod workspace_unique_root;
 mod workspace_write_fixture;

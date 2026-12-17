@@ -208,7 +208,13 @@ def run_case(op: str, label: str, payload: dict, target: str = "seed") -> None:
 
 def generate() -> None:
     # -- create ------------------------------------------------------------
-    run_case("create", "name and root", BASE, target="create")
+    # The seed row already owns `E:/seed`; the Rust port requires unique roots
+    # (ADR-176), so this case creates under a second root to stay about the
+    # route's create shape rather than the new uniqueness rule.
+    run_case(
+        "create", "name and root", {"name": "Seed", "root_path": "E:/seed2"},
+        target="create",
+    )
     run_case(
         "create", "both fields are stripped", {"name": "  A  ", "root_path": "  E:/a  "},
         target="create",

@@ -250,8 +250,9 @@ pub fn normalize_roots(entries: &[SkillRoot]) -> Vec<SkillRoot> {
     roots
 }
 
-/// `os.path.normcase(os.path.normpath(path))`, for the duplicate check only.
-fn norm_key(path: &str) -> String {
+/// `os.path.normcase(os.path.normpath(path))`, for duplicate checks only. Shared
+/// with the workspace root uniqueness check.
+pub(crate) fn norm_key(path: &str) -> String {
     let normalized = norm_path(path);
     if cfg!(windows) {
         normalized.to_lowercase()
