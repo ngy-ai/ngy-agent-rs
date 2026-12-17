@@ -2,8 +2,9 @@
 //!
 //! 默认进入任务台且不显示左侧导航，最右侧默认展开资源管理面板；状态栏左侧的
 //! 工作台按钮显示或隐藏任务台的左侧会话列（会话列表），智能体按钮显隐任务面板
-//! （任务列表与任务窗口）；状态栏右侧的配置按钮切到管理页（左侧导航 + 概览），
-//! 再次点击回到任务台工作台；工具按钮在窗口最右侧挂起对应面板，再次点击隐藏。
+//! （任务列表与任务窗口）；状态栏左侧、智能体按钮后面的配置按钮切到管理页
+//! （左侧导航 + 概览），再次点击回到任务台工作台；工具按钮在窗口最右侧挂起
+//! 对应面板，再次点击隐藏。
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Sizable as _;
@@ -268,7 +269,7 @@ impl WorkbenchState {
         self.management_view
     }
 
-    /// 状态栏右侧「智能体」按钮：显示或隐藏任务台的任务面板（任务列表与任务窗口）。
+    /// 状态栏左侧「智能体」按钮：显示或隐藏任务台的任务面板（任务列表与任务窗口）。
     pub(crate) fn toggle_console_pane(&mut self) {
         self.console_pane_visible = !self.console_pane_visible;
     }
@@ -347,7 +348,7 @@ impl Shell {
         }
     }
 
-    /// 状态栏右下角配置按钮：未进管理页时切到概览（左侧导航 + 右侧概览），
+    /// 状态栏左侧配置按钮：未进管理页时切到概览（左侧导航 + 右侧概览），
     /// 已在管理页时再次点击回到任务台工作台。
     pub(crate) fn toggle_management_overview(&mut self, cx: &mut Context<Self>) {
         if self.workbench.config_click_returns_to_workbench() {
@@ -573,7 +574,7 @@ impl Shell {
         cx.notify();
     }
 
-    /// 窗口底部状态栏：左侧工作台开关，右侧工具面板按钮与配置入口。
+    /// 窗口底部状态栏：左侧工作台开关、智能体与配置入口，右侧工具面板按钮。
     pub(crate) fn workbench_status_bar(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
         let weak: WeakEntity<Self> = cx.weak_entity();
@@ -627,6 +628,21 @@ impl Shell {
             },
         );
 
+        let config_target = weak.clone();
+        let config_button = status_bar_button(
+            "status-config",
+            IconName::Settings,
+            tr(lang, "menuOverview"),
+            management,
+            theme.primary,
+            move |_, _, cx| {
+                let target = config_target.clone();
+                let _ = target.update(cx, |this, cx| {
+                    this.toggle_management_overview(cx);
+                });
+            },
+        );
+
         let mut right = h_flex().items_center().gap_1();
         for panel in [
             WorkbenchPanel::Explorer,
@@ -650,20 +666,6 @@ impl Shell {
                 },
             ));
         }
-        let config_target = weak.clone();
-        right = right.child(status_bar_button(
-            "status-config",
-            IconName::Settings,
-            tr(lang, "menuOverview"),
-            management,
-            theme.primary,
-            move |_, _, cx| {
-                let target = config_target.clone();
-                let _ = target.update(cx, |this, cx| {
-                    this.toggle_management_overview(cx);
-                });
-            },
-        ));
 
         h_flex()
             .w_full()
@@ -684,7 +686,8 @@ impl Shell {
                     .gap_1()
                     .child(home_button)
                     .child(workbench_button)
-                    .child(agents_button),
+                    .child(agents_button)
+                    .child(config_button),
             )
             .child(right)
             .into_any_element()

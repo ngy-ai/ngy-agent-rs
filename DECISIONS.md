@@ -7591,3 +7591,23 @@ Consequences:
 - 与源 `SettingsPanels.jsx` 的进一步偏离：源的五个面板只有表单，桌面端此前额外加的只读事实行被移除；来源徽标（`database` / `default` / `env` / `ui`）仍保留，回答「这个值是谁定的」。
 - AGENTS.md 选「不读取」时上限输入框仍隐藏（ADR-097），卡片不再另画一行显示字节数；重新选「读取」时输入框显示库里的上限。
 - 验证：`cargo build --offline` 通过；`cargo test --bin ngy-rust-agent --offline` 225/226，唯一失败是工作区既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`（与本条无关）；临时库副本 + `NGY_UI` 隔离、125% DPI 实拍全局配置页：顶部三卡（版本控制默认视图 / 全局最大步数 / 深度思考翻译）与滚动后的三卡（AGENTS.md / 工具确认 / 保留设置）都只保留控件内当前值，红框位置不再出现「保留天数 36600 天」。
+
+## ADR-203 — 状态栏配置按钮移到左侧智能体按钮之后
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户截图红框：底部状态栏左端依次是主页、工作台、智能体按钮，齿轮配置按钮却在最右端工具按钮之后；要求把配置按钮移到智能体图标按钮后面。
+- 配置按钮的点击行为不变：工作台里切到管理概览（左侧导航 + 右侧概览），管理页里再点回到任务台工作台（ADR-115/ADR-123 起的既有约定）。
+
+Decision:
+
+1. `shell/workbench.rs::workbench_status_bar` 把 `status-config` 的构建从右侧容器移到左侧容器，紧跟在 `status-agents` 之后；右侧只保留资源管理 / 搜索 / 版本控制 / 终端四个工具面板按钮。
+2. 顶部模块注释与方法注释同步改为「状态栏左侧」；按钮 ID、图标（`IconName::Settings`）、tooltip（`menuOverview`）、激活态和点击闭包均不变。
+
+Consequences:
+
+- 底部状态栏固定顺序：左侧为「主页 → 工作台 → 智能体 → 配置」，右侧为四个停靠工具按钮；配置按钮与智能体按钮相邻，不再与工具按钮混在一起。
+- 配置按钮仍按管理页状态高亮，点击落点不变。
+- 验证：`cargo test --bin ngy-rust-agent tests::workbench` 17 通过；`cargo build --offline` 通过；临时库副本 + `NGY_UI` 隔离、125% DPI 实拍确认状态栏左端四个图标顺序为「主页 / 工作台 / 智能体 / 齿轮」，右侧只剩四个工具图标。
