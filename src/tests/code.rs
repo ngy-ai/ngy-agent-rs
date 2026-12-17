@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::pages::code::explorer::join_code_path;
 use crate::pages::code::doc_preview::preview_navigate_href;
-use crate::pages::code::archive::code_archive_hex_dump;
+use crate::pages::code::archive::{clamp_code_archive_preview_height, code_archive_hex_dump};
 use crate::pages::code::model::{
     CodeMediaKind, CodeOpenWith, CodePreviewKind, CodeTabCloseScope, GitChangeTone, GitTreeRow,
     absolute_code_path, code_ancestor_folders, code_drop_plan, code_format_bytes,
@@ -554,6 +554,40 @@ fn archive_tabs_are_probed_before_text_and_rendered_as_a_list() {
     assert!(archive.contains("archive_rs::read_entry"), "预览按偏移读取条目");
     assert!(archive.contains("codeArchivePreviewBinary"), "二进制条目有十六进制提示");
     assert!(rows.contains("code_archive_hex_dump"), "二进制预览有本地十六进制渲染");
+}
+
+#[test]
+fn archive_preview_split_height_clamps_between_both_panels() {
+    // 指针在 y=300、下方可用区到 500：预览 200，仍在 96..404 之内。
+    assert_eq!(
+        clamp_code_archive_preview_height(500. - 300., 500.),
+        200.
+    );
+    // 拖到顶 / 拖到底都会被下限与「列表至少 96」挡住。
+    assert_eq!(clamp_code_archive_preview_height(10., 500.), 96.);
+    assert_eq!(clamp_code_archive_preview_height(9999., 500.), 404.);
+    // 可用高度不足两个下限时，先保预览下限，范围仍有效。
+    assert_eq!(clamp_code_archive_preview_height(220., 150.), 96.);
+    assert_eq!(clamp_code_archive_preview_height(10., 150.), 96.);
+}
+
+#[test]
+fn archive_split_wires_a_vertical_drag_handle_into_tab_state() {
+    let archive = include_str!("../pages/code/archive.rs");
+    for needle in [
+        "preview_height: ARCHIVE_PREVIEW_HEIGHT",
+        "on_drag_move::<CodeArchiveDrag>",
+        "event.bounds.bottom() - event.event.position.y",
+        "resize_handle::<CodeArchiveDrag, CodeArchiveDrag>",
+        "Axis::Vertical",
+        "view.preview_height.max(ARCHIVE_PREVIEW_MIN_HEIGHT)",
+    ] {
+        assert!(archive.contains(needle), "归档上下分栏缺少 {needle}");
+    }
+    assert!(
+        !archive.contains(".h(px(ARCHIVE_PREVIEW_HEIGHT))"),
+        "预览高度必须来自页签状态，不能再写死常量"
+    );
 }
 
 #[test]

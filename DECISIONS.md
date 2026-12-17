@@ -7430,3 +7430,24 @@ Consequences:
 - 当前年份的会话日期显示 `12-17`，其它年份仍显示 `2025-12-08`；跨年后上一年的日期会自动恢复显示年份。
 - 只有会话列变化，概览页卡片日期仍为完整 `YYYY-MM-DD`。
 - 验证：`cargo test --bin ngy-rust-agent --offline session_dates` 5 项通过（临时把 `date_of_current_year` 改回 `date_of` 后 `session_rows_use_the_current_local_year` 变红）；全量根包 205 通过 / 1 失败（仅既有 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`，与本次无关）；临时副本库 + `NGY_UI` 隔离实拍左侧日期列显示 `12-17`，标题 `2026-12-17 11:21:07` 保留原样。
+
+## ADR-197 — 归档页签的上下分隔线可拖动调整列表与预览高度
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 归档页签（ADR-193）选中条目后在底部开一块固定 220 逻辑像素的只读预览；列表与预览之间只有一条 1px 灰线，用户要求拖动这条灰线调整上下面板的高度。
+- 停靠编辑区里这块空间本来就不高（1009×600 窄窗下列表 + 预览只剩约 330 逻辑像素），写死高度既不能把长 JSON 拉高阅读，也不能把预览压小多翻几条索引。
+
+Decision:
+
+1. `CodeArchiveTab` 新增 `preview_height`（默认 220）；预览顶部的 `border_t_1` 换成 `resize_handle::<CodeArchiveDrag, CodeArchiveDrag>(…, Axis::Vertical).inside(HandleEdge::Leading)`：静止时仍是 1px 边框色细线，悬停 / 拖动显示可拖指示条与行缩放光标。
+2. 列表与预览放进同一个弹性列，由该列接收 `on_drag_move::<CodeArchiveDrag>`：预览高度 = 列底边 − 指针 y，经 `clamp_code_archive_preview_height` 夹在「预览至少 96」与「列表至少 96」之间（空间不足时先保预览下限，避免下限高于上限）。
+3. 列表以 96 为 flex 基准并保有 96 下限，预览可收缩到 96：窗口变矮时预览先让出高度，列表不塌到 0。高度按归档页签保存，切换条目沿用，不写进 `ui.json`。
+
+Consequences:
+
+- 拖动分隔线可把预览拉高到列表只剩约 4 行，或把预览压到只剩标题 + 一行内容 + 页脚；上下限夹取保证两边都留着最小可用高度，选中条目、筛选与滚动照常。
+- 与其它分隔线一致：只改当前归档页签的状态，不改窗口宽度，也不触发重新读条目。
+- 验证：`cargo test --bin ngy-rust-agent --offline tests::code::archive` 4 项通过（把 `ARCHIVE_LIST_MIN_HEIGHT` 从 96 改成 80 后 `archive_preview_split_height_clamps_between_both_panels` 变红）；临时库副本 + `NGY_UI` 隔离、125% DPI 实拍：`resources/app.asar` 选中条目后分隔线悬停出现拖动手柄，向上拖预览由 220 增至 340 逻辑像素，向下拖停在下限 96，向上拖到上限时列表保留 96；1009×600 窄窗下列表仍保留 96、预览自动缩到剩余高度。

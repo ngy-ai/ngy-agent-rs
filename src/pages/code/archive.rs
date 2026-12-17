@@ -19,6 +19,27 @@ pub(crate) use super::archive_rows::code_archive_hex_dump;
 const ARCHIVE_PREVIEW_BYTES: usize = 256 * 1024;
 const ARCHIVE_HEX_BYTES: usize = 8 * 1024;
 const ARCHIVE_PREVIEW_HEIGHT: f32 = 220.;
+const ARCHIVE_PREVIEW_MIN_HEIGHT: f32 = 96.;
+const ARCHIVE_LIST_MIN_HEIGHT: f32 = 96.;
+
+/// 拖动归档页签上下两栏之间分隔线时的拖拽载荷（`ResizeHandle::on_drag`
+/// 要一个 `T: Clone`），同时也是它生成的拖拽预览实体（`Render` 什么都不画）。
+#[derive(Clone)]
+pub(crate) struct CodeArchiveDrag;
+
+impl Render for CodeArchiveDrag {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+    }
+}
+
+/// 预览高度夹在「预览至少 96」与「列表至少 96」之间；可用高度不足时先保
+/// 预览下限，避免 `clamp` 的下限高于上限。
+pub(crate) fn clamp_code_archive_preview_height(height: f32, area_height: f32) -> f32 {
+    let floor = ARCHIVE_PREVIEW_MIN_HEIGHT;
+    let ceiling = (area_height - ARCHIVE_LIST_MIN_HEIGHT).max(floor);
+    height.clamp(floor, ceiling)
+}
 
 /// 一个归档页签的全部状态。`listing` 与 `rows` 用 `Rc` 是因为列表闭包是
 /// `'static`：每帧只克隆两个指针，不克隆两万多条索引。
@@ -29,6 +50,7 @@ pub(crate) struct CodeArchiveTab {
     pub(crate) scroll: UniformListScrollHandle,
     pub(crate) selected: Option<usize>,
     pub(crate) preview: Option<CodeArchivePreview>,
+    pub(crate) preview_height: f32,
     pub(crate) _filter_subscription: Subscription,
 }
 
@@ -67,6 +89,7 @@ impl Shell {
             scroll: UniformListScrollHandle::new(),
             selected: None,
             preview: None,
+            preview_height: ARCHIVE_PREVIEW_HEIGHT,
             _filter_subscription: subscription,
         }
     }
@@ -328,8 +351,12 @@ impl Shell {
 
         let list_area = if view.rows.is_empty() {
             v_flex()
-                .flex_1()
-                .min_h(px(0.))
+                // 弹性基准取列表下限：空间不足时冻结在 96，亏空由可收缩的
+                // 预览让出，而不是让列表先被压到 0 再把预览挤出版面。
+                .flex_grow(1.)
+                .flex_shrink(1.)
+                .flex_basis(px(ARCHIVE_LIST_MIN_HEIGHT))
+                .min_h(px(ARCHIVE_LIST_MIN_HEIGHT))
                 .w_full()
                 .items_center()
                 .justify_center()
@@ -371,8 +398,10 @@ impl Shell {
             .track_scroll(&view.scroll);
             div()
                 .relative()
-                .flex_1()
-                .min_h(px(0.))
+                .flex_grow(1.)
+                .flex_shrink(1.)
+                .flex_basis(px(ARCHIVE_LIST_MIN_HEIGHT))
+                .min_h(px(ARCHIVE_LIST_MIN_HEIGHT))
                 .w_full()
                 .child(list)
                 .child(
@@ -388,11 +417,41 @@ impl Shell {
                 )
                 .into_any_element()
         };
-        panel = panel.child(list_area);
 
+        // 列表与预览包在同一个弹性列里：拖动分隔线时 `event.bounds` 就是这
+        // 一列的实际高度，预览高度按它的下缘减指针位置算，列表由弹性吸收。
+        let mut split = v_flex()
+            .flex_1()
+            .min_h(px(0.))
+            .w_full()
+            .child(list_area);
         if view.preview.is_some() {
-            panel = panel.child(self.code_archive_preview_pane(cx, theme, tab, view));
+            split = split.child(self.code_archive_preview_pane(cx, theme, tab, view));
         }
+        let drag_target = cx.weak_entity();
+        let drag_path = tab.path.clone();
+        split = split.on_drag_move::<CodeArchiveDrag>(move |event, window, cx| {
+            let height = clamp_code_archive_preview_height(
+                (event.bounds.bottom() - event.event.position.y).as_f32(),
+                event.bounds.size.height.as_f32(),
+            );
+            let target = drag_target.clone();
+            let path = drag_path.clone();
+            let _ = target.update(cx, |this, cx| {
+                let Some(tab) = this.code.tabs.iter_mut().find(|tab| tab.path == path) else {
+                    return;
+                };
+                let CodeTabContent::Archive(view) = &mut tab.content else {
+                    return;
+                };
+                if (view.preview_height - height).abs() > 0.5 {
+                    view.preview_height = height;
+                    cx.notify();
+                }
+            });
+            window.refresh();
+        });
+        panel = panel.child(split);
         panel.into_any_element()
     }
 
@@ -603,14 +662,24 @@ impl Shell {
                 .into_any_element(),
             None => div().into_any_element(),
         };
+        // 分隔线是 `resize_handle` 的静态细线：原来的 `border_t_1` 换成手柄后
+        // 不再重复画一条。预览去掉 `flex_shrink_0`，窗口变矮时只缩到下限，
+        // 列表的 `min_h` 保住自己的 96。
         v_flex()
-            .flex_shrink_0()
+            .relative()
             .w_full()
-            .h(px(ARCHIVE_PREVIEW_HEIGHT))
-            .border_t_1()
-            .border_color(theme.border)
+            .h(px(view.preview_height.max(ARCHIVE_PREVIEW_MIN_HEIGHT)))
+            .min_h(px(ARCHIVE_PREVIEW_MIN_HEIGHT))
             .child(header)
             .child(body)
+            .child(
+                resize_handle::<CodeArchiveDrag, CodeArchiveDrag>(
+                    SharedString::from(format!("code-archive-handle-{}", tab.path)),
+                    Axis::Vertical,
+                )
+                .inside(HandleEdge::Leading)
+                .on_drag(CodeArchiveDrag, |drag, _, _, cx| cx.new(|_| drag.clone())),
+            )
             .into_any_element()
     }
 }
