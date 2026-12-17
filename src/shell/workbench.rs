@@ -44,9 +44,12 @@ pub(crate) fn workbench_mins(scale_factor: f32) -> WorkbenchMins {
         file: physical_min_logical(WORKBENCH_FILE_MIN_WIDTH, scale_factor),
     }
 }
-/// 拖动停靠分隔线时，左侧任务台要保住的最小逻辑宽度：会话列 + 中间任务台最小宽度。
-pub(crate) fn workbench_dock_left_min(console_min: f32) -> f32 {
-    SESSION_PANE_WIDTH + console_min
+/// 拖动停靠 / 文件列分隔线时，左侧已占用的逻辑宽度：会话列当前宽度（收起时为 0）
+/// + 中间任务台最小宽度。会话列收起时不能再按默认 240 预留，否则三个面板
+/// （智能体 / 文件编辑 / 资源管理）下智能体栏会被抬到 540 才停住，拖不到
+/// 用户要求的 300 物理像素下限（ADR-188）。
+pub(crate) fn workbench_left_reserved(session_width: f32, console_min: f32) -> f32 {
+    session_width + console_min
 }
 pub(crate) const WORKBENCH_STATUS_BAR_HEIGHT: f32 = 26.;
 /// 停靠面板左侧的文件列默认宽度（ADR-124）：打开文件时插在内容区与停靠
@@ -75,30 +78,37 @@ pub(crate) fn clamp_session_pane_width(
 }
 
 /// 把拖动分隔线给出的停靠面板宽度夹在「面板最窄」与「左侧任务台保住最小宽度」之间。
-/// `file_reserved` 是左侧文件列当前占用的宽度（不可见时为 0）：停靠面板与文件列同在一行，
-/// 不扣掉它，文件列打开时拖停靠分隔线会把中间任务台压到 0（ADR-146）。窗口窄到上限
-/// 低于面板最窄时保面板最窄，由窄窗自己的策略承担左侧压缩。
+/// `session_width` 是当前实际显示的会话列宽度（收起时为 0，ADR-188）；`file_reserved`
+/// 是左侧文件列当前占用的宽度（不可见时为 0）：停靠面板与文件列同在一行，不扣掉它，
+/// 文件列打开时拖停靠分隔线会把中间任务台压到 0（ADR-146）。窗口窄到上限低于面板最窄
+/// 时保面板最窄，由窄窗自己的策略承担左侧压缩。
 pub(crate) fn clamp_dock_width(
     width: f32,
     window_width: f32,
+    session_width: f32,
     mins: WorkbenchMins,
     file_reserved: f32,
 ) -> f32 {
-    let max = (window_width - workbench_dock_left_min(mins.console) - file_reserved)
+    let max = (window_width
+        - workbench_left_reserved(session_width, mins.console)
+        - file_reserved)
         .max(mins.dock);
     width.clamp(mins.dock, max)
 }
 
 /// 文件列宽度夹取：默认 400，窗口缩窄或停靠面板拉开时先让文件列收窄，
-/// 直到左侧任务台保住会话列 + 中间任务台最小宽度（300 物理像素，ADR-140/147）或
-/// 文件列最窄 300 物理像素（ADR-147）。
+/// 直到左侧任务台保住「实际会话列宽度（收起时 0）+ 中间任务台最小宽度（300 物理
+/// 像素，ADR-140/147/188）」或文件列最窄 300 物理像素（ADR-147）。
 pub(crate) fn clamp_file_column_width(
     width: f32,
     window_width: f32,
+    session_width: f32,
     dock_width: f32,
     mins: WorkbenchMins,
 ) -> f32 {
-    let max = (window_width - dock_width - workbench_dock_left_min(mins.console))
+    let max = (window_width
+        - dock_width
+        - workbench_left_reserved(session_width, mins.console))
         .max(mins.file);
     width.clamp(mins.file, max)
 }
@@ -711,11 +721,14 @@ impl Shell {
         mins: WorkbenchMins,
     ) -> f32 {
         let management_view = self.workbench.management_view;
-        let file_reserved = self.workbench_file_column_reserved(viewport_width, mins);
+        // 这里在求会话列自己的上限，会话列不属于「右侧固定列」，夹取时按 0 计：
+        // 扣掉它会把上限再缩一圈，拖动会话列时反而先撞到自己的下限（ADR-188）。
+        let file_reserved = self.workbench_file_column_reserved(viewport_width, 0., mins);
         let dock_width = if !management_view && self.workbench.right_panel.is_some() {
             clamp_dock_width(
                 self.workbench.dock_width,
                 viewport_width,
+                0.,
                 mins,
                 file_reserved,
             )
@@ -734,6 +747,7 @@ impl Shell {
                 + clamp_file_column_width(
                     self.workbench.file_column_width,
                     viewport_width,
+                    0.,
                     dock_width,
                     mins,
                 )
@@ -748,6 +762,7 @@ impl Shell {
     pub(crate) fn workbench_file_column_reserved(
         &self,
         viewport_width: f32,
+        session_width: f32,
         mins: WorkbenchMins,
     ) -> f32 {
         if workbench_file_column_visible(
@@ -759,6 +774,7 @@ impl Shell {
             clamp_file_column_width(
                 self.workbench.file_column_width,
                 viewport_width,
+                session_width,
                 mins.dock,
                 mins,
             )
@@ -774,6 +790,7 @@ impl Shell {
         &self,
         cx: &mut Context<Self>,
         viewport_width: f32,
+        session_width: f32,
         dock_width: f32,
         mins: WorkbenchMins,
     ) -> AnyElement {
@@ -781,6 +798,7 @@ impl Shell {
         let width = clamp_file_column_width(
             self.workbench.file_column_width,
             viewport_width,
+            session_width,
             dock_width,
             mins,
         );
@@ -801,6 +819,7 @@ impl Shell {
                 let width = clamp_file_column_width(
                     (event.bounds.right() - event.event.position.x).as_f32(),
                     viewport_width,
+                    session_width,
                     dock_width,
                     mins,
                 );
@@ -854,6 +873,7 @@ impl Shell {
         &self,
         cx: &mut Context<Self>,
         viewport_width: f32,
+        session_width: f32,
         mins: WorkbenchMins,
     ) -> AnyElement {
         let theme = cx.theme().clone();
@@ -878,10 +898,12 @@ impl Shell {
                 WorkbenchPanel::Terminal => self.code_terminal_pane(cx, &theme),
             }
         };
-        let file_reserved = self.workbench_file_column_reserved(viewport_width, mins);
+        let file_reserved =
+            self.workbench_file_column_reserved(viewport_width, session_width, mins);
         let width = clamp_dock_width(
             self.workbench.dock_width,
             viewport_width,
+            session_width,
             mins,
             file_reserved,
         );

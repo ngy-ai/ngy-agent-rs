@@ -7234,3 +7234,26 @@ Consequences:
 
 - 音频页签的信息按钮复用同一详情层：单音轨 MP3 可查看概览、音频参数与内嵌封面；多音轨 MKA 的音频页签按 ffprobe 顺序列出每条音轨的语言、标题、默认 / 强制等字段；正文独立滚动，Esc / 关闭按钮 / 遮罩关闭后焦点回到触发按钮。
 - 验证：`cargo test --bin ngy-rust-agent --offline tests::media_player` 7 项通过，`i18n` 8 项通过，全量根包 179/180 通过（仅既有 `tab_weight_never_sits_on_the_context_menu_trigger` 失败），`cargo test -p media-rs -p code-rs --offline` 通过；`cargo clippy --offline --all-targets` 本次改动文件无告警。实拍（临时库副本）：`demo.mp3` 打开音频详细信息显示概览 / 音频 / 其他，其他页列出 600×600 Album cover 封面流；`multi.mka` 只显示概览 / 音频，音频页滚动可见两条音轨（AAC 48 kHz eng English track 默认、AAC 44.1 kHz zho Chinese track 非默认）；Esc、关闭按钮、遮罩点击与 1009×600 窄窗弹层布局均正常。
+
+## ADR-188 — 会话列收起时，三个面板下的智能体栏最小宽度回到 300 物理像素
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户截图：任务台页面为「智能体 / 文件编辑 / 资源管理」三个面板、左侧会话列已由状态栏「工作台」按钮收起时，拖红框处（文件编辑列左缘）的灰色分隔线，左侧智能体（任务列表）栏停在约 600 屏幕物理像素（125% DPI 下 480 逻辑像素），不能继续收窄到用户要求的 300。
+- 原因：`clamp_file_column_width` / `clamp_dock_width` 的左侧下限一直用 `workbench_dock_left_min(console_min) = SESSION_PANE_WIDTH + console_min`，把**已收起**的会话列的 240 逻辑像素也扣掉了。会话列收起时它并不在窗口里，左侧实际只剩智能体栏，下限应为 `console_min`（300 物理像素）。`session_pane_right_budget` 求会话列自己的上限时又把 `session_width` 当固定 240 预扣，属于同一个常数的两份误用。
+- 用户只要求改拖动下限，不改变文件列 / 停靠面板各自 300 物理像素的最窄宽度。
+
+Decision:
+
+1. `shell/workbench.rs` 把 `workbench_dock_left_min(console_min)` 改为 `workbench_left_reserved(session_width, console_min)`：左侧下限 = **当前实际显示的会话列宽度** + 中间任务台最小宽度。
+2. `clamp_dock_width` 与 `clamp_file_column_width` 各新增 `session_width` 参数；`render.rs` 用它已经算好的 `session_width`（会话列不可见时为 0）传给文件列、停靠面板与两个 `on_drag_move` 闭包；`workbench_file_column_reserved` / `workbench_file_column` / `workbench_dock` 同步透传。
+3. `session_pane_right_budget` 在求会话列自己的上限时把 `session_width` 按 0 计，不再预扣一份默认会话列宽度。
+4. `tests/workbench.rs` 新增会话列收起的三面板边界：1280 窗 + 125% 缩放 + 停靠 320 时文件列最多 720、智能体栏正好 240 逻辑像素（300 物理像素）；停靠分隔线同样最多 1040；100% 缩放下智能体栏停在 300 逻辑像素。
+
+Consequences:
+
+- 三个面板且会话列收起时，灰色分隔线可以一直拖到左侧智能体栏 300 物理像素；再往左拖会停住，文件列与停靠面板各自的最窄 300 物理像素不变。
+- 会话列显示时下限按它的**实际**宽度计算（用户拖宽后不再是固定 240），顺带收紧了 ADR-142 记录的「按默认会话列宽近似」；会话列自己拖动时的右侧预算不再重复预扣默认宽度。
+- 验证：`cargo test --bin ngy-rust-agent tests::workbench --offline` 17 项通过；把 `workbench_left_reserved` 改回固定 `SESSION_PANE_WIDTH + console_min` 后两条新边界用例失败（800 / 480 而非 1040 / 720），恢复后通过。全量根包 179/180 通过（仅既有 `tab_weight_never_sits_on_the_context_menu_trigger` 失败，来自未提交的页签条改动）。实拍（临时库副本 + `NGY_UI` 隔离，125% DPI）：会话列收起、打开 `.gitignore` 形成三面板后，把文件列左缘灰线从右往左拖过下限，分隔线停在客户端逻辑 x=240（屏幕物理 300），控制台像素采样 `#e5e5e5` 落在 x=240、两侧为 `#ffffff`。

@@ -64,7 +64,7 @@
 | workspace terminal | 编程模式终端：Windows ConPTY 起真实交互 shell，输出喂给小型 VT 屏幕，键盘经映射写回 | `crates/terminal-rs`：`Terminal` / `TerminalScreen` / `input_for_key`（ADR-111） |
 | workbench shell | 默认任务台工作台壳层：无左侧导航、底部状态栏、左侧工作台开关与右侧配置 / 工具按钮 | `WorkbenchState` + `src/shell/workbench.rs`（ADR-115） |
 | workbench dock | 工作台最右侧停靠面板区（默认 320px，分隔线可拖动调宽 240 至「窗口宽 − 会话列 − 中间任务台最小宽度」）：资源管理、搜索、版本控制、终端；启动默认展开资源管理，点击状态栏对应图标展开或收起 | `WorkbenchPanel` + `Shell::workbench_dock` / `toggle_workbench_panel` / `open_default_workbench_dock`（ADR-115/119/128/140） |
-| workbench console min width | 拖动工作台停靠 / 文件列 / 会话列分隔线时中间任务台正文保住的屏幕物理宽度 300px（按窗口缩放因子折成 gpui 逻辑像素后参与夹取；停靠分隔线夹取还要扣掉文件列当前占宽） | `WORKBENCH_CONSOLE_PANE_MIN_WIDTH` + `workbench_mins` + `Shell::workbench_file_column_reserved`（ADR-140/143/145/146/147） |
+| workbench console min width | 拖动工作台停靠 / 文件列 / 会话列分隔线时中间任务台正文保住的屏幕物理宽度 300px（按窗口缩放因子折成 gpui 逻辑像素后参与夹取；左侧下限只计实际显示的会话列宽度，收起时为 0；停靠分隔线夹取还要扣掉文件列当前占宽） | `WORKBENCH_CONSOLE_PANE_MIN_WIDTH` + `workbench_mins` + `workbench_left_reserved` + `Shell::workbench_file_column_reserved`（ADR-140/143/145/146/147/188） |
 | workbench panel min width | 文件编辑列与右侧停靠面板的最小宽度：同样按屏幕物理像素 300（125% 下 240 逻辑像素）折算 | `WORKBENCH_FILE_MIN_WIDTH` / `WORKBENCH_DOCK_MIN_WIDTH` + `WorkbenchMins`（ADR-147） |
 | workbench dock handle | 停靠面板左边缘的拖动手柄：`resize_handle` + `HandleEdge::Leading`，画分隔线与悬停 / 拖动指示条，拖动宽度经 `clamp_dock_width` 写回 `WorkbenchState::dock_width` | `DockDrag` + `clamp_dock_width` + `render.rs::on_drag_move`（ADR-119） |
 | task home button | 状态栏最左侧的任务台（主页）图标按钮（`House`）：以提示语 `menuTasks` 标识，点击打开任务台首页并保留工作台区域显隐状态 | `status-home` + `Shell::open_task_home` / `WorkbenchState::enter_task_home`（ADR-117/120） |

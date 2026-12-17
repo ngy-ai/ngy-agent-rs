@@ -78,10 +78,12 @@ impl Render for Shell {
             // 指针拖出窗口也照样收到后续移动。
             // 文件列打开时它和停靠面板同在一行：先扣掉文件列宽度，停靠面板上限才不会
             // 把中间任务台压垮（ADR-146）。
-            let file_reserved = self.workbench_file_column_reserved(viewport_width, mins);
+            let file_reserved =
+                self.workbench_file_column_reserved(viewport_width, session_width, mins);
             let dock_width = clamp_dock_width(
                 self.workbench.dock_width,
                 viewport_width,
+                session_width,
                 mins,
                 file_reserved,
             );
@@ -95,6 +97,7 @@ impl Render for Shell {
                 clamp_file_column_width(
                     self.workbench.file_column_width,
                     viewport_width,
+                    session_width,
                     dock_width,
                     mins,
                 )
@@ -109,11 +112,17 @@ impl Render for Shell {
                 .max(0.);
             let body = self.body(cx, console_width);
             let file_column = if file_visible {
-                Some(self.workbench_file_column(cx, viewport_width, dock_width, mins))
+                Some(self.workbench_file_column(
+                    cx,
+                    viewport_width,
+                    session_width,
+                    dock_width,
+                    mins,
+                ))
             } else {
                 None
             };
-            let dock = self.workbench_dock(cx, viewport_width, mins);
+            let dock = self.workbench_dock(cx, viewport_width, session_width, mins);
             let weak: WeakEntity<Self> = cx.weak_entity();
             let mut row = h_flex()
                 .id("workbench-dock-row")
@@ -131,6 +140,7 @@ impl Render for Shell {
                     let width = clamp_dock_width(
                         (event.bounds.right() - event.event.position.x).as_f32(),
                         viewport_width,
+                        session_width,
                         mins,
                         file_reserved,
                     );

@@ -26,7 +26,7 @@ fn workbench_starts_on_the_task_pane_without_sidebar() {
     assert_eq!(state.dock_note, None);
 }
 
-/// 拖动分隔线的宽度夹取（ADR-118/140/143/144/147）：设计窗下两侧都留得下，最小窗下保
+/// 拖动分隔线的宽度夹取（ADR-118/140/143/144/147/188）：设计窗下两侧都留得下，最小窗下保
 /// 面板下限；任务台 / 文件列 / 停靠面板三个下限都按屏幕物理像素 300 经窗口缩放因子折成
 /// 逻辑像素（125% 下 240）。
 #[test]
@@ -59,49 +59,77 @@ fn dock_width_clamps_between_panel_min_and_left_console_floor() {
         "125% 缩放下 300 物理像素折成 240 逻辑像素"
     );
     assert_eq!(
-        clamp_dock_width(WORKBENCH_DOCK_WIDTH, WINDOW_SIZE.0, mins, 0.),
+        clamp_dock_width(
+            WORKBENCH_DOCK_WIDTH,
+            WINDOW_SIZE.0,
+            SESSION_PANE_WIDTH,
+            mins,
+            0.,
+        ),
         WORKBENCH_DOCK_WIDTH,
         "默认 320 左右都放得下，不该被夹"
     );
     assert_eq!(
-        clamp_dock_width(100., WINDOW_SIZE.0, mins, 0.),
+        clamp_dock_width(100., WINDOW_SIZE.0, SESSION_PANE_WIDTH, mins, 0.),
         mins.dock,
         "125% 下往左拖到头停在停靠面板最窄 240 逻辑像素（300 物理像素）"
     );
     assert_eq!(
-        clamp_dock_width(100., WINDOW_SIZE.0, hundred, 0.),
+        clamp_dock_width(100., WINDOW_SIZE.0, SESSION_PANE_WIDTH, hundred, 0.),
         300.,
         "100% 下往左拖到头停在停靠面板最窄 300 逻辑像素"
     );
     assert_eq!(
-        clamp_dock_width(900., WINDOW_SIZE.0, mins, 0.),
-        WINDOW_SIZE.0 - workbench_dock_left_min(mins.console),
+        clamp_dock_width(900., WINDOW_SIZE.0, SESSION_PANE_WIDTH, mins, 0.),
+        WINDOW_SIZE.0 - workbench_left_reserved(SESSION_PANE_WIDTH, mins.console),
         "往右拖到头给左侧会话列与中间任务台最小宽度留出空间"
     );
     assert_eq!(
-        clamp_dock_width(900., WINDOW_SIZE.0, mins, WORKBENCH_FILE_WIDTH),
-        WINDOW_SIZE.0 - workbench_dock_left_min(mins.console) - WORKBENCH_FILE_WIDTH,
+        clamp_dock_width(
+            900.,
+            WINDOW_SIZE.0,
+            SESSION_PANE_WIDTH,
+            mins,
+            WORKBENCH_FILE_WIDTH,
+        ),
+        WINDOW_SIZE.0
+            - workbench_left_reserved(SESSION_PANE_WIDTH, mins.console)
+            - WORKBENCH_FILE_WIDTH,
         "文件列打开时停靠上限还要扣掉文件列宽度"
     );
     assert_eq!(
-        WINDOW_SIZE.0 - workbench_dock_left_min(mins.console) - WORKBENCH_FILE_WIDTH,
+        WINDOW_SIZE.0
+            - workbench_left_reserved(SESSION_PANE_WIDTH, mins.console)
+            - WORKBENCH_FILE_WIDTH,
         400.,
         "1280 窗带 400 文件列时停靠最多 400，中间任务台仍保住 240 逻辑像素（300 物理像素）"
     );
     assert_eq!(
-        workbench_dock_left_min(mins.console),
+        workbench_left_reserved(SESSION_PANE_WIDTH, mins.console),
         SESSION_PANE_WIDTH + 240.,
         "左侧下限是会话列 + 240 逻辑下限，不能被改掉一项"
     );
     assert_eq!(
-        clamp_dock_width(360., WINDOW_SIZE.0, mins, 0.),
+        clamp_dock_width(360., WINDOW_SIZE.0, SESSION_PANE_WIDTH, mins, 0.),
         360.,
         "范围内的宽度原样保留"
     );
     assert_eq!(
-        clamp_dock_width(560., NARROW_MIN_WIDTH, mins, 0.),
-        NARROW_MIN_WIDTH - workbench_dock_left_min(mins.console),
+        clamp_dock_width(560., NARROW_MIN_WIDTH, SESSION_PANE_WIDTH, mins, 0.),
+        NARROW_MIN_WIDTH - workbench_left_reserved(SESSION_PANE_WIDTH, mins.console),
         "最小窗 1009 下上限 529，拖过头时停在 529"
+    );
+    // 三个面板（智能体 / 文件编辑 / 资源管理）且会话列收起（ADR-188）：左侧下限只剩
+    // 智能体栏自己的 240 逻辑像素，不能按收起的会话列 240 再预留一次。
+    assert_eq!(
+        clamp_dock_width(2000., WINDOW_SIZE.0, 0., mins, 0.),
+        WINDOW_SIZE.0 - workbench_left_reserved(0., mins.console),
+        "会话列收起时停靠上限只扣智能体栏下限"
+    );
+    assert_eq!(
+        WINDOW_SIZE.0 - workbench_left_reserved(0., mins.console),
+        1040.,
+        "1280 窗会话列收起时停靠最多 1040，智能体栏正好停在 240 逻辑像素（300 物理像素）"
     );
 }
 
@@ -327,6 +355,7 @@ fn file_column_width_clamps_to_leave_room_for_the_task_pane() {
         clamp_file_column_width(
             WORKBENCH_FILE_WIDTH,
             WINDOW_SIZE.0,
+            SESSION_PANE_WIDTH,
             WORKBENCH_DOCK_WIDTH,
             mins,
         ),
@@ -334,7 +363,13 @@ fn file_column_width_clamps_to_leave_room_for_the_task_pane() {
         "1280 默认停靠 320 下文件列默认 400 放得下"
     );
     assert_eq!(
-        clamp_file_column_width(WORKBENCH_FILE_WIDTH, WINDOW_SIZE.0, 448., mins),
+        clamp_file_column_width(
+            WORKBENCH_FILE_WIDTH,
+            WINDOW_SIZE.0,
+            SESSION_PANE_WIDTH,
+            448.,
+            mins,
+        ),
         352.,
         "停靠面板 448 时文件列收到 352 以保住左侧下限"
     );
@@ -342,6 +377,7 @@ fn file_column_width_clamps_to_leave_room_for_the_task_pane() {
         clamp_file_column_width(
             WORKBENCH_FILE_WIDTH,
             NARROW_MIN_WIDTH,
+            SESSION_PANE_WIDTH,
             mins.dock,
             mins,
         ),
@@ -349,14 +385,55 @@ fn file_column_width_clamps_to_leave_room_for_the_task_pane() {
         "最小窗 1009 停靠 240 下文件列收到 289"
     );
     assert_eq!(
-        clamp_file_column_width(WORKBENCH_FILE_WIDTH, 800., mins.dock, mins),
+        clamp_file_column_width(
+            WORKBENCH_FILE_WIDTH,
+            800.,
+            SESSION_PANE_WIDTH,
+            mins.dock,
+            mins,
+        ),
         mins.file,
         "窗口再小也不把文件列压到 240 逻辑像素（300 物理像素）以下"
     );
     assert_eq!(
-        clamp_file_column_width(100., WINDOW_SIZE.0, WORKBENCH_DOCK_WIDTH, workbench_mins(1.)),
+        clamp_file_column_width(
+            100.,
+            WINDOW_SIZE.0,
+            SESSION_PANE_WIDTH,
+            WORKBENCH_DOCK_WIDTH,
+            workbench_mins(1.),
+        ),
         300.,
         "100% 缩放下文件列最窄 300 逻辑像素"
+    );
+    // 会话列收起后，文件列可以继续往左拉，智能体栏停在 240 逻辑像素而不是 480。
+    assert_eq!(
+        clamp_file_column_width(900., WINDOW_SIZE.0, 0., WORKBENCH_DOCK_WIDTH, mins),
+        WINDOW_SIZE.0 - workbench_left_reserved(0., mins.console) - WORKBENCH_DOCK_WIDTH,
+        "会话列收起时文件列上限只扣智能体栏下限"
+    );
+    assert_eq!(
+        WINDOW_SIZE.0 - workbench_left_reserved(0., mins.console) - WORKBENCH_DOCK_WIDTH,
+        720.,
+        "1280 窗 + 默认停靠 320 时文件列最多 720，智能体栏停在 240 逻辑像素（300 物理像素）"
+    );
+    let file = clamp_file_column_width(900., WINDOW_SIZE.0, 0., WORKBENCH_DOCK_WIDTH, mins);
+    assert_eq!(
+        WINDOW_SIZE.0 - file - WORKBENCH_DOCK_WIDTH,
+        mins.console,
+        "三个面板、会话列收起时，灰线拖到头后左侧智能体栏正好是 300 物理像素"
+    );
+    let file = clamp_file_column_width(
+        900.,
+        WINDOW_SIZE.0,
+        0.,
+        WORKBENCH_DOCK_WIDTH,
+        workbench_mins(1.),
+    );
+    assert_eq!(
+        WINDOW_SIZE.0 - file - WORKBENCH_DOCK_WIDTH,
+        300.,
+        "100% 缩放下灰线拖到头，智能体栏停在 300 逻辑像素"
     );
 }
 
@@ -366,7 +443,7 @@ fn file_column_width_clamps_to_leave_room_for_the_task_pane() {
 #[test]
 fn session_pane_width_clamps_to_its_min_and_keeps_room_for_the_task_console() {
     let mins = workbench_mins(1.25);
-    let right_reserved = clamp_dock_width(WORKBENCH_DOCK_WIDTH, WINDOW_SIZE.0, mins, 0.);
+    let right_reserved = clamp_dock_width(WORKBENCH_DOCK_WIDTH, WINDOW_SIZE.0, 0., mins, 0.);
     assert_eq!(right_reserved, 320., "默认停靠面板 320 原样保留");
     assert_eq!(
         clamp_session_pane_width(SESSION_PANE_WIDTH, WINDOW_SIZE.0, right_reserved, mins),
