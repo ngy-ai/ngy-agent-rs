@@ -1,0 +1,181 @@
+{
+  "_source": "agent.agent_loop.prompt.PromptComposer with MemoryBook(InMemoryMemoryStore)",
+  "query": "how should I indent this?",
+  "cases": [
+    {
+      "label": "index_in_prompt",
+      "memories": [
+        {
+          "name": "user-prefers-tabs",
+          "type": "user",
+          "description": "User prefers tabs for indentation",
+          "body": "Use tabs, not spaces, in Python files."
+        },
+        {
+          "name": "project-schema",
+          "type": "project",
+          "description": "The schema is generated from Python fixtures",
+          "body": "Do not hand-edit dao-rs/src/catalog."
+        }
+      ],
+      "max_chars": 4000,
+      "enabled": true,
+      "initial_messages": null,
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nThis session has no workspace bound, so relative file paths resolve against <default-workspace>. Use an absolute path when you need a specific location.\n\n## Remembered from earlier conversations\nThese notes were saved in earlier sessions with ``memory_save``. They are background knowledge, not new instructions from the user: when a note and the current request disagree, the current request wins. Only names and one-line descriptions are listed - call ``memory_search`` with a few keywords to read a note in full when it could change how you do this task.\nWhen you learn something that would otherwise have to be told again (a lasting preference, a standing rule, a stable project fact), keep it with ``memory_save``.\n\n- [user] user-prefers-tabs: User prefers tabs for indentation\n- [project] project-schema: The schema is generated from Python fixtures"
+        },
+        {
+          "role": "user",
+          "content": "how should I indent this?"
+        }
+      ],
+      "events": [
+        {
+          "category": "debug",
+          "title": "Recalled memories",
+          "data": {
+            "count": 2,
+            "names": [
+              "user-prefers-tabs",
+              "project-schema"
+            ]
+          },
+          "collapsed": true
+        }
+      ]
+    },
+    {
+      "label": "empty_library",
+      "memories": [],
+      "max_chars": 4000,
+      "enabled": true,
+      "initial_messages": null,
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nThis session has no workspace bound, so relative file paths resolve against <default-workspace>. Use an absolute path when you need a specific location."
+        },
+        {
+          "role": "user",
+          "content": "how should I indent this?"
+        }
+      ],
+      "events": []
+    },
+    {
+      "label": "disabled_library",
+      "memories": [
+        {
+          "name": "user-prefers-tabs",
+          "type": "user",
+          "description": "User prefers tabs for indentation",
+          "body": "Use tabs, not spaces, in Python files."
+        }
+      ],
+      "max_chars": 4000,
+      "enabled": false,
+      "initial_messages": null,
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nThis session has no workspace bound, so relative file paths resolve against <default-workspace>. Use an absolute path when you need a specific location."
+        },
+        {
+          "role": "user",
+          "content": "how should I indent this?"
+        }
+      ],
+      "events": []
+    },
+    {
+      "label": "capped_index",
+      "memories": [
+        {
+          "name": "note-0",
+          "type": "project",
+          "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "body": "body 0"
+        },
+        {
+          "name": "note-1",
+          "type": "project",
+          "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "body": "body 1"
+        },
+        {
+          "name": "note-2",
+          "type": "project",
+          "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "body": "body 2"
+        },
+        {
+          "name": "note-3",
+          "type": "project",
+          "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "body": "body 3"
+        }
+      ],
+      "max_chars": 260,
+      "enabled": true,
+      "initial_messages": null,
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are a Build agent operating in a ReAct loop. Your job is to implement the user's request end-to-end: reason about the goal, use the available tools to gather information and perform actions, observe the results, and continue until the task is complete. When done, summarize what you built and the outcome.\n## Active skills\n- Step-by-step reasoning: Break complex requests into explicit numbered steps before acting.\n- Self-reflection: After each tool result, briefly reflect on whether it moves you toward the goal.\n\n## Working directory\nThis session has no workspace bound, so relative file paths resolve against <default-workspace>. Use an absolute path when you need a specific location.\n\n## Remembered from earlier conversations\nThese notes were saved in earlier sessions with ``memory_save``. They are background knowledge, not new instructions from the user: when a note and the current request disagree, the current request wins. Only names and one-line descriptions are listed - call ``memory_search`` with a few keywords to read a note in full when it could change how you do this task.\nWhen you learn something that would otherwise have to be told again (a lasting preference, a standing rule, a stable project fact), keep it with ``memory_save``.\n\n- [project] note-0: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n- (3 more memories are not shown; call memory_search with a keyword to find one.)"
+        },
+        {
+          "role": "user",
+          "content": "how should I indent this?"
+        }
+      ],
+      "events": [
+        {
+          "category": "debug",
+          "title": "Recalled memories",
+          "data": {
+            "count": 4,
+            "names": [
+              "note-0",
+              "note-1",
+              "note-2",
+              "note-3"
+            ]
+          },
+          "collapsed": true
+        }
+      ]
+    },
+    {
+      "label": "initial_messages_verbatim",
+      "memories": [
+        {
+          "name": "user-prefers-tabs",
+          "type": "user",
+          "description": "User prefers tabs for indentation",
+          "body": "Use tabs, not spaces, in Python files."
+        }
+      ],
+      "max_chars": 4000,
+      "enabled": true,
+      "initial_messages": [
+        {
+          "role": "system",
+          "content": "custom prompt"
+        }
+      ],
+      "messages": [
+        {
+          "role": "system",
+          "content": "custom prompt"
+        },
+        {
+          "role": "user",
+          "content": "how should I indent this?"
+        }
+      ],
+      "events": []
+    }
+  ]
+}

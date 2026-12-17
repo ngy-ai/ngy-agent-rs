@@ -25,6 +25,14 @@ from agent.tools.registry import ToolRegistry  # noqa: E402
 
 IMPLEMENTED = [
     "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
     "glob",
     "grep",
     "read_file",

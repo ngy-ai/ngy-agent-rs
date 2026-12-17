@@ -151,9 +151,10 @@ pub fn system_prompt_for(
 /// The tools one run registers: the agent's allow-list (or the mode's) filtered to
 /// the tools this crate implements, in registration order.
 ///
-/// This is the deliberate narrowing of the first executor slice: the source's build
-/// mode offers all 32 tools, and this crate can execute eight. Offering a schema it
-/// cannot run would teach the model to call tools that only answer "not found".
+/// This is the deliberate narrowing of the executor: the source's build mode offers
+/// all 32 tools, and this crate executes the subset in [`IMPLEMENTED_TOOLS`].
+/// Offering a schema it cannot run would teach the model to call tools that only
+/// answer "not found".
 pub fn allowed_tool_names(
     agent: Option<&dao_rs::Agent>,
     agent_id: &str,

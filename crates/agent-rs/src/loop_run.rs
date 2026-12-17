@@ -13,7 +13,7 @@
 
 use std::sync::Arc;
 
-use dao_rs::Agent;
+use dao_rs::{Agent, Memory};
 use serde_json::{Map, Value, json};
 
 use crate::agents_md::AgentsMdSettings;
@@ -70,6 +70,8 @@ pub struct RunSpec {
     pub agent: Option<Agent>,
     pub agents_md_settings: Option<AgentsMdSettings>,
     pub session_todos: Vec<Value>,
+    pub recalled_memories: Vec<Memory>,
+    pub memory_max_chars: usize,
     pub should_stop: Option<StopCheck>,
     pub provider: Arc<dyn ChatProvider>,
     pub tools: Arc<dyn ToolExecutor>,
@@ -113,6 +115,8 @@ pub fn run_react_loop(spec: RunSpec) -> Result<String, LoopError> {
             base_dir: spec.base_dir.as_deref(),
             agents_md_settings: spec.agents_md_settings,
             session_todos: &spec.session_todos,
+            recalled_memories: &spec.recalled_memories,
+            memory_max_chars: spec.memory_max_chars,
             warning: spec.warning.as_deref(),
         },
         &emitter,

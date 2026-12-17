@@ -195,6 +195,36 @@ fn identity(memory: &Memory, before: Option<&Memory>) -> (Option<bool>, Option<b
 }
 
 #[test]
+fn tool_upsert_preserves_identity_and_records_the_source_task() {
+    let store = store();
+    let first = store
+        .upsert_memory(MemoryUpsert {
+            name: "user-prefers-tabs".to_string(),
+            kind: "user".to_string(),
+            description: "User prefers tabs".to_string(),
+            body: "Use tabs.".to_string(),
+            source_task_id: "task-1".to_string(),
+        })
+        .expect("first save");
+    assert_eq!(first.source_task_id, "task-1");
+    let second = store
+        .upsert_memory(MemoryUpsert {
+            name: "user-prefers-tabs".to_string(),
+            kind: "project".to_string(),
+            description: "Updated line".to_string(),
+            body: "Use tabs everywhere.".to_string(),
+            source_task_id: "task-2".to_string(),
+        })
+        .expect("replace");
+    assert_eq!(second.memory_id, first.memory_id);
+    assert_eq!(second.created_at, first.created_at);
+    assert_eq!(second.source_task_id, "task-2");
+    assert_eq!(second.kind, "project");
+    assert_eq!(second.description, "Updated line");
+    assert_eq!(store.list_memories().expect("list").len(), 1);
+}
+
+#[test]
 fn memory_writes_match_the_routes() {
     let data = fixture();
     let fields: Vec<String> = data["fields"]

@@ -16,7 +16,16 @@ impl ToolRegistry {
     /// `_tool_permission`: `none`, `read`, `write` or `exec`.
     fn permission_kind(name: &str) -> &'static str {
         match name {
-            "todo_write" => "none",
+            "todo_write"
+            | "memory_search"
+            | "memory_save"
+            | "task_create"
+            | "task_update"
+            | "task_list"
+            | "task_get"
+            | "task_claim"
+            | "task_complete"
+            | "ask_user_question" => "none",
             "glob" | "grep" | "read_file" => "read",
             "edit_file" | "write_file" | "delete_file" => "write",
             "exec_command" => "exec",

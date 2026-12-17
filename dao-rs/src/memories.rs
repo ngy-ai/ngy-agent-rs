@@ -87,6 +87,20 @@ pub struct MemoryInput {
     pub body: String,
 }
 
+/// One note saved by the `memory_save` tool (`dao/memories.py::upsert_memory`).
+///
+/// Unlike the admin create route, the tool path keeps `source_task_id`: the row
+/// records which task learned the note, and the description has already been
+/// normalised to one line by `memory_notes::one_line`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MemoryUpsert {
+    pub name: String,
+    pub kind: String,
+    pub description: String,
+    pub body: String,
+    pub source_task_id: String,
+}
+
 /// What an edit may change, from `MemoryUpdateRequest`.
 ///
 /// `None` means "leave it": the route drops omitted and explicitly-null fields before
@@ -254,6 +268,37 @@ const MEMORY_COLUMNS: &str = "SELECT memory_id, name, type, description, body, s
              created_at, updated_at FROM memories";
 
 impl Store {
+    /// Save one note under its slug, replacing what that name held.
+    ///
+    /// This is the tool-facing write: the identity (`memory_id`, `created_at`)
+    /// survives a replacement, while `source_task_id` and `updated_at` move to
+    /// the task that just wrote it.
+    pub fn upsert_memory(&self, input: MemoryUpsert) -> rusqlite::Result<Memory> {
+        let now = stamp_now();
+        self.conn.execute(
+            "INSERT INTO memories (memory_id, name, type, description, body,
+                source_task_id, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
+             ON CONFLICT(name) DO UPDATE SET
+                type = excluded.type,
+                description = excluded.description,
+                body = excluded.body,
+                source_task_id = excluded.source_task_id,
+                updated_at = excluded.updated_at",
+            params![
+                new_memory_id(),
+                input.name,
+                input.kind,
+                input.description,
+                input.body,
+                input.source_task_id,
+                now
+            ],
+        )?;
+        self.get_memory_by_name(&input.name)?
+            .ok_or(rusqlite::Error::QueryReturnedNoRows)
+    }
+
     /// One note by id; `None` for an empty or unknown id, like `get_memory`.
     pub fn get_memory(&self, memory_id: &str) -> rusqlite::Result<Option<Memory>> {
         if memory_id.is_empty() {

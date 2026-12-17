@@ -48,7 +48,7 @@ pub use agents::{
     MAX_MCP_ID_CHARS, MAX_MCP_NAME_CHARS, MAX_MCP_TARGET_CHARS, MAX_MCP_TRANSPORT_CHARS, McpEntry,
     McpSelection, legacy_mcp_id, resolve_mcp_servers, split_mcp_servers,
 };
-pub use board::BoardTaskView;
+pub use board::{BOARD_SESSION_PREFIX, BOARD_WORKSPACE_PREFIX, BoardTask, BoardTaskPatch, BoardTaskView};
 pub use catalog::{TOOLS, ToolParam, ToolSpec, tool_count};
 pub use console::{ContextUsage, ForkResult};
 pub use session_write::{MAX_SESSION_NAME_CHARS, SessionWriteError};
@@ -66,7 +66,7 @@ pub use mcp::{
 };
 pub use memories::{
     DEFAULT_MAX_PROMPT_CHARS, MAX_BODY_CHARS, MAX_DESCRIPTION_CHARS, MAX_MEMORIES, MAX_NAME_CHARS,
-    MAX_PROMPT_CHARS, MEMORY_TYPES, Memory, MemoryConfig, MemoryInput, MemoryPatch,
+    MAX_PROMPT_CHARS, MEMORY_TYPES, Memory, MemoryConfig, MemoryInput, MemoryPatch, MemoryUpsert,
     MemoryWriteError, memory_slug, one_line,
 };
 pub use schedules::{

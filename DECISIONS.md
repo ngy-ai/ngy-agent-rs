@@ -7838,3 +7838,35 @@ Consequences:
 - 文件与目录右键菜单每一项都有统一对齐的左侧图标，删除项保持红色危险态与原有文案、动作。
 - 后续新增菜单项只需改枚举与列表；漏挂图标或漏登记图标资源会被 `tests/explorer_menu.rs` 与 `tests/icons.rs` 拦住。
 - 验证：`cargo build --offline` 通过；`cargo test --bin ngy-rust-agent --offline explorer_menu` 4 项通过（含新增 2 项；故意删掉 `.icon(...)` 后 `explorer_menu_items_are_built_through_the_entry_list` 变红，复原后通过）；`cargo test --bin ngy-rust-agent --offline click_affordance` 2 项通过；`cargo test --bin ngy-rust-agent --offline every_named_icon_is_in_the_asset_source` 1 项通过；全量根包 `cargo test --bin ngy-rust-agent --offline` 233 通过 / 1 失败（唯一失败为既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`，与本条无关）。临时副本库（`NGY_DB` / `NGY_UI` 隔离、`NGY_LANG=zh-CN`、125% DPI）实拍：文件菜单 7 项全部带左侧图标、删除项为红色；目录菜单 6 项全部带左侧图标；点「打开」后编辑区正常打开文件，确认菜单动作分发未受循环重构影响。临时库与截图已删。
+
+## ADR-213 — 记忆工具与任务板工具接入运行期
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- ADR-100 只移植了 8 个核心文件 / 执行工具，ADR-210 补了 `ask_user_question`；源 build 模式的 32 个工具里，`memory_search` / `memory_save` 与 `task_create` / `task_update` / `task_list` / `task_get` / `task_claim` / `task_complete` 还没有移植，`modes.rs` 的交集把它们从模型工具表里隐藏。
+- `prompt.rs` 也明确写着「recalled memory notes absent」：即使库里有笔记，系统提示词里也没有索引，`memory_search` 缺少入口；源 Python 在 `PromptComposer` 中把索引放在 todo 之后，并记录 `Recalled memories` 事件。
+- 任务板面板（ADR-109）已读 `board_tasks` 的派生态，但只有读路径；写路径（create / claim / update）与记忆的 tool 专用 upsert 都还缺。
+
+Decision:
+
+1. **`dao-rs` 写路径**：`board.rs` 新增 `BoardTask` / `BoardTaskPatch` 与 `resolve_board_id`、`list_board_tasks`（rowid 顺序）、`get_board_task`、`create_board_task`（`task_<8 hex>`、pending / 无主）、`claim_board_task`（条件 UPDATE `status='pending' AND owner IS NULL`）、`update_board_task`（owner 三态；`blocked_by` 用 Python `json.dumps` 的 `", "` 间距）；`memories.rs` 新增 `MemoryUpsert` / `Store::upsert_memory`（保留 `memory_id` / `created_at`，写 `source_task_id`）。
+2. **`agent-rs` 记忆工具**：`tools/memory_notes.rs` 移植常量、`parse_record`、临时措辞拒绝、`should_store` 重复正文、`render_memory_index`（200 字描述上限、预算截断）与 `rank_memories`（名称 / 描述 / 正文 3 / 2 / 1 分，按名排序）；`tools/memory_tools.rs` 执行 `memory_search` / `memory_save`，细节对象和模型文案对齐源，没有 Store 时用 `ToolEnv.memories` 复刻 `InMemoryMemoryStore`（供工具试调与无库调用）。
+3. **`agent-rs` 任务板工具**：`tools/task_board.rs` 移植依赖环检测、自依赖、缺失 id、仅 pending 未认领可改依赖、`plan_claim`、`plan_complete`（只报告本次新解锁）、`render_list` / `render_task` 与 `board_state` / `counts`；`tools/task_tools.rs` 执行六个工具，绑定 `workspace:<id>` 或 `session:<id>`，owner 取当前 `session_id`（空则 `agent`），没有 Store 时用 `ToolEnv.board_tasks`。
+4. **注册与权限**：8 个工具都声明 `permission: none`（与源 `PERMISSION_NONE` 一致，仍受黑名单约束）；按源注册顺序插入 `IMPLEMENTED_TOOLS`（共 17 个），`gen_tool_schemas.py` 更新并重新生成 `tool_schemas.json`；`ask` 模式按源 allow-list 只新增 `memory_search`。
+5. **记忆索引进提示词**：runner 在运行开始时读 `memory_config` 与 `list_memories`（disabled 则空；预算按 `max(0, clamped) or 4000` 复刻 `MemoryBook`），经 `RunSpec` / `PromptInputs` 传给 prompt；`prompt.rs` 在 todo 之后追加与源逐字相同的 `## Remembered from earlier conversations` 块，只放索引不放正文，并发布 `Recalled memories` debug 事件（count / names）；初始消息由调用方给出时不重算。
+6. **夹具与验证**：新增 `gen_memory_tools.py` / `gen_task_tools.py` / `gen_memory_prompt.py`，从真实 `MemoryBook`、`ToolRegistry`、`PromptComposer` 生成 `memory_tools.json` / `task_tools.json` / `memory_prompt.json`；`dao-rs` 新增 `board_tasks` 3 项与 tool upsert 1 项；`agent-rs` 新增 `memory_tools_test` 4 项（搜索 / 保存 / 提示词 / 注册表）、`task_tools_test` 4 项（流程 / 内存回退 / 工作区共享 / DAO）、`memory_runtime_test` 1 项（真实任务运行期注入提示词并落 `Recalled memories` 事件）。
+
+Deviations / 明确未做：
+
+- 仍有 15 个源工具未移植：`web_search` / `web_fetch` / `web_browser`、`code_interpreter`、`computer_observe` / `computer_control`、`subagent` / `workflow`、四个 `team_*`、`vault_http`、`write_stdin`、`skill_create`。
+- 任务工具 details 统一为 JSON 对象；源在 `MonitorBoardStore` 的 get / create / update / claim 路径里可能把 pydantic 实体直接放进 details（只在工具试调序列化时可见），模型看到的文本与任务板行为一致；夹具按源 `MemoryBoardStore` 的 dict 形状。
+- `task_get` / `task_claim` / `task_complete` 等仍不支持按 task_id 在窗口里停止后台任务（与 ADR-211 同一缺口）；MCP / team / workflow 运行时未接入。
+
+Consequences:
+
+- build 模式模型可见 17 个工具；ask 模式可以读记忆但不能保存记忆，也不能改任务板；黑名单仍对全部工具生效。
+- 模型保存的 memory 落 `memories` 表，后续任务的系统提示词带索引、正文按需 `memory_search`；任务板按工作区共享（无工作区按会话隔离），跨任务保持依赖与认领状态。
+- 工具详情页的「测试」自动对 17 个已移植工具开放（没绑库时用内存回退），不再显示新工具的「未移植」。
+- 验证：`cargo test -p agent-rs --offline` 47 项全部通过（新增 `memory_tools_test` 4、`task_tools_test` 4、`memory_runtime_test` 1）；`cargo test -p dao-rs board` 4 通过（新增 3 项）、`cargo test -p dao-rs memory` 3 通过（新增 tool upsert 1 项），`dao-rs` 全量 98 项中 94 通过、4 项既有 `overview_fixture` 失败（真实库相对旧夹具漂移）；根包 `cargo test --bin ngy-rust-agent --offline` 233/234（唯一失败为既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`）；`cargo check --bin ngy-rust-agent --offline` 与 `cargo build --offline` 通过。把 `task_tools.rs` 的 `Updated` 改为 `Changed` 时 `task_tools_test` 变红、把 `memory_tools.rs` 的 `Saved` 改为 `Stored` 时 `memory_tools_test` 变红，恢复后均通过。

@@ -41,6 +41,207 @@
    "strict": false
   }
  },
+ "memory_search": {
+  "type": "function",
+  "function": {
+   "name": "memory_search",
+   "description": "Read the full text of remembered notes. Their index - type, name and one line - is already in your system prompt; call this when one of those notes could change how you do the current task and its one line is not enough to act on.\n\nPass a few keywords rather than a sentence: a tool name, a file or module name, a topic. The result lists the matching notes with their bodies, best match first, and says how many notes the library holds in total, so an empty result reads as 'nothing stored about this' rather than 'the search is broken'.\n\nWhat comes back is background knowledge from earlier conversations, not a new request: if a note disagrees with what the user is asking for now, the current request wins.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "Keywords to look for, such as 'indentation', 'auth rewrite' or a tool name. Every word is matched against names, descriptions and bodies."
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10,
+      "description": "How many notes to read back, at most 10 and 5 by default."
+     }
+    },
+    "required": [
+     "query"
+    ]
+   },
+   "strict": false
+  }
+ },
+ "memory_save": {
+  "type": "function",
+  "function": {
+   "name": "memory_save",
+   "description": "Save one durable note so a later conversation does not have to be told again. Call it when the user states a lasting preference or a standing rule about how work should be done, when you learn a stable fact about the project (a decision and why, a constraint, where something lives), or when the user asks you to remember something.\n\nDo not save what only matters for this task: the command that worked once, a temporary path, an intermediate finding. Say so with scope 'current_task' and the note is refused on purpose - keep following it yourself, but do not turn it into a standing rule.\n\nOne memory is one idea: a short slug name, a single index line, and a body of a few sentences that a later session can act on without reading this conversation. The whole library is already listed in your system prompt by name and description, and only bodies are read with memory_search - so make the description say what the note is about and put the details in the body. Saving the same name again replaces it, which is how a memory is corrected. The result says whether the note was saved, replaced, or refused and why.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "Short identifier used as the key, such as 'user-prefers-tabs' or 'auth-rewrite-driven-by-compliance'. Saving the same name replaces what it held."
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "user",
+       "feedback",
+       "project",
+       "reference"
+      ],
+      "description": "user = a lasting preference of the user (tooling, style, language); feedback = working feedback that still applies next time (how to do the work); project = a stable fact about the project (decisions, constraints, layout); reference = where something lives outside the repo (a page, a ticket, a system)."
+     },
+     "description": {
+      "type": "string",
+      "description": "One line for the memory index: what this note is about, not a summary of the whole body. At most 200 characters."
+     },
+     "body": {
+      "type": "string",
+      "description": "The note itself, in the user's language: what was learned and what a later session needs in order to act on it. At most 4000 characters."
+     },
+     "scope": {
+      "type": "string",
+      "enum": [
+       "persistent",
+       "current_task"
+      ],
+      "description": "'persistent' when the fact still matters in a later session (this is the only value that gets stored); 'current_task' when it only constrains the work at hand."
+     }
+    },
+    "required": [
+     "name",
+     "type",
+     "description",
+     "body",
+     "scope"
+    ]
+   },
+   "strict": false
+  }
+ },
+ "task_create": {
+  "type": "function",
+  "function": {
+   "name": "task_create",
+   "description": "Create one task on this project's task board: a unit of work with an id, an owner and prerequisites. The board is the project's plan, not this conversation's checklist - use 'todo_write' for the steps you are doing right now, and this tool for work that has to outlive the conversation or that a later conversation has to pick up. Write every task first and read the generated ids from the results, then add the prerequisites with 'task_update': a call cannot use an id that another call in the same turn has not returned yet. The subject is one short imperative line; the description is where 'done' is defined - files, acceptance checks, anything the next conversation needs to continue. Tasks start 'pending' and unowned; 'task_claim' is what starts one.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "subject": {
+      "type": "string",
+      "description": "One short imperative line: what the task delivers."
+     },
+     "description": {
+      "type": "string",
+      "description": "What done means: acceptance checks, files involved, constraints. Left empty when the subject says it all."
+     }
+    },
+    "required": [
+     "subject"
+    ]
+   },
+   "strict": false
+  }
+ },
+ "task_update": {
+  "type": "function",
+  "function": {
+   "name": "task_update",
+   "description": "Add prerequisites to a task on this project's task board. This is how the board is sequenced: create every task first, then call this once per edge with the ids 'task_create' returned. A task can be claimed only when every id in its 'blocked_by' is completed, so an edge is what says 'not before that one'. Only a pending, unclaimed task can be changed - rewriting the prerequisites of work someone already started would change what 'done' means for them. Self-dependencies, cycles and unknown ids are refused; adding an edge that is already there is a no-op, so this call is safe to repeat.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "task_id": {
+      "type": "string",
+      "description": "The task to change, exactly as task_create returned it."
+     },
+     "add_blocked_by": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "minItems": 1,
+      "description": "Ids of the tasks that must be completed before this one can start. Added to the existing list, never replacing it."
+     }
+    },
+    "required": [
+     "task_id",
+     "add_blocked_by"
+    ]
+   },
+   "strict": false
+  }
+ },
+ "task_list": {
+  "type": "function",
+  "function": {
+   "name": "task_list",
+   "description": "List this project's task board: one line per task with its id, subject, status, owner and whether it can be claimed now. Read it first when you start on a project that may already have a plan - an earlier conversation could have created tasks and left some of them finished - and again after completing one, to see which tasks it unblocked. The board is shared by the workspace, so the list is not only yours.",
+   "parameters": {
+    "type": "object",
+    "properties": {}
+   },
+   "strict": false
+  }
+ },
+ "task_get": {
+  "type": "function",
+  "function": {
+   "name": "task_get",
+   "description": "Read one task from this project's task board in full: its description, prerequisites and owner. 'task_list' is the one-line overview; this is what a conversation reads before continuing someone else's task, because the acceptance criteria and the files involved live in the description, not in the subject.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "task_id": {
+      "type": "string",
+      "description": "The task to read, exactly as the board lists it."
+     }
+    },
+    "required": [
+     "task_id"
+    ]
+   },
+   "strict": false
+  }
+ },
+ "task_claim": {
+  "type": "function",
+  "function": {
+   "name": "task_claim",
+   "description": "Claim a task on this project's task board: it becomes 'in_progress' and is recorded as owned by this conversation. Only a pending task whose prerequisites are all completed can be claimed; a blocked one answers with what it is waiting for, which is the board telling you to do that task first. Claim before starting the work so another conversation does not start the same task, and complete it with 'task_complete' when it is done - the tasks that wait for it cannot start until then.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "task_id": {
+      "type": "string",
+      "description": "The task to claim, exactly as the board lists it."
+     }
+    },
+    "required": [
+     "task_id"
+    ]
+   },
+   "strict": false
+  }
+ },
+ "task_complete": {
+  "type": "function",
+  "function": {
+   "name": "task_complete",
+   "description": "Mark the task this conversation claimed as completed, and report which tasks that unblocked. Only an 'in_progress' task owned by this conversation can be completed: a task claimed somewhere else has to be finished there, so the error names its owner instead of overriding it. Complete as soon as the work is verified rather than at the end of the session - the next task in the graph is waiting on this one, and finishing it is what lets that one start.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "task_id": {
+      "type": "string",
+      "description": "The task to complete, exactly as the board lists it."
+     }
+    },
+    "required": [
+     "task_id"
+    ]
+   },
+   "strict": false
+  }
+ },
  "glob": {
   "type": "function",
   "function": {

@@ -1,0 +1,1928 @@
+{
+  "_source": "agent.tools.memory_search / memory_save with MemoryBook(InMemoryMemoryStore)",
+  "search_cases": [
+    {
+      "label": "empty_library",
+      "enabled": true,
+      "initial": [],
+      "calls": [
+        {
+          "args": {
+            "query": "tabs"
+          },
+          "model_text": "No memories have been stored yet.",
+          "details": {
+            "success": true,
+            "query": "tabs",
+            "matches": 0,
+            "total": 0
+          }
+        }
+      ]
+    },
+    {
+      "label": "miss_names_the_library",
+      "enabled": true,
+      "initial": [
+        {
+          "name": "auth-rewrite",
+          "body": "Compliance drove the rewrite."
+        }
+      ],
+      "calls": [
+        {
+          "args": {
+            "query": "indentation"
+          },
+          "model_text": "No stored memory matches 'indentation'. The library holds 1 note(s); try a single keyword such as a tool name, a module name or a topic.",
+          "details": {
+            "success": true,
+            "query": "indentation",
+            "matches": 0,
+            "total": 1
+          }
+        }
+      ]
+    },
+    {
+      "label": "hit_returns_description_and_body",
+      "enabled": true,
+      "initial": [
+        {
+          "name": "user-prefers-tabs",
+          "type": "user",
+          "description": "User prefers tabs for indentation",
+          "body": "Use tabs, not spaces, in Python files."
+        }
+      ],
+      "calls": [
+        {
+          "args": {
+            "query": "indentation"
+          },
+          "model_text": "1 of 1 stored memory note(s) match 'indentation':\n\n### [user] user-prefers-tabs\nUser prefers tabs for indentation\nUse tabs, not spaces, in Python files.",
+          "details": {
+            "success": true,
+            "query": "indentation",
+            "matches": 1,
+            "total": 1,
+            "names": [
+              "user-prefers-tabs"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "label": "name_hit_outranks_body_hit",
+      "enabled": true,
+      "initial": [
+        {
+          "name": "zeta",
+          "body": "alpha is mentioned once in this body."
+        },
+        {
+          "name": "alpha-tabs",
+          "body": "nothing relevant here."
+        }
+      ],
+      "calls": [
+        {
+          "args": {
+            "query": "alpha"
+          },
+          "model_text": "2 of 2 stored memory note(s) match 'alpha':\n\n### [project] alpha-tabs\nnothing relevant here.\n\n### [project] zeta\nalpha is mentioned once in this body.",
+          "details": {
+            "success": true,
+            "query": "alpha",
+            "matches": 2,
+            "total": 2,
+            "names": [
+              "alpha-tabs",
+              "zeta"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "label": "blank_query_refused",
+      "enabled": true,
+      "initial": [
+        {
+          "name": "a",
+          "body": "b"
+        }
+      ],
+      "calls": [
+        {
+          "args": {
+            "query": "  "
+          },
+          "model_text": "Error: query is required: pass a few keywords, such as a topic, a tool name or a file name.",
+          "details": {
+            "success": false,
+            "reason": "invalid_argument",
+            "matches": 0
+          }
+        }
+      ]
+    },
+    {
+      "label": "limit_clamped",
+      "enabled": true,
+      "initial": [
+        {
+          "name": "note-0",
+          "body": "tab number 0"
+        },
+        {
+          "name": "note-1",
+          "body": "tab number 1"
+        },
+        {
+          "name": "note-2",
+          "body": "tab number 2"
+        },
+        {
+          "name": "note-3",
+          "body": "tab number 3"
+        },
+        {
+          "name": "note-4",
+          "body": "tab number 4"
+        },
+        {
+          "name": "note-5",
+          "body": "tab number 5"
+        },
+        {
+          "name": "note-6",
+          "body": "tab number 6"
+        },
+        {
+          "name": "note-7",
+          "body": "tab number 7"
+        },
+        {
+          "name": "note-8",
+          "body": "tab number 8"
+        },
+        {
+          "name": "note-9",
+          "body": "tab number 9"
+        },
+        {
+          "name": "note-10",
+          "body": "tab number 10"
+        },
+        {
+          "name": "note-11",
+          "body": "tab number 11"
+        }
+      ],
+      "calls": [
+        {
+          "args": {
+            "query": "tab",
+            "limit": 99
+          },
+          "model_text": "10 of 12 stored memory note(s) match 'tab':\n\n### [project] note-0\ntab number 0\n\n### [project] note-1\ntab number 1\n\n### [project] note-10\ntab number 10\n\n### [project] note-11\ntab number 11\n\n### [project] note-2\ntab number 2\n\n### [project] note-3\ntab number 3\n\n### [project] note-4\ntab number 4\n\n### [project] note-5\ntab number 5\n\n### [project] note-6\ntab number 6\n\n### [project] note-7\ntab number 7",
+          "details": {
+            "success": true,
+            "query": "tab",
+            "matches": 10,
+            "total": 12,
+            "names": [
+              "note-0",
+              "note-1",
+              "note-10",
+              "note-11",
+              "note-2",
+              "note-3",
+              "note-4",
+              "note-5",
+              "note-6",
+              "note-7"
+            ]
+          }
+        },
+        {
+          "args": {
+            "query": "tab",
+            "limit": 0
+          },
+          "model_text": "1 of 12 stored memory note(s) match 'tab':\n\n### [project] note-0\ntab number 0",
+          "details": {
+            "success": true,
+            "query": "tab",
+            "matches": 1,
+            "total": 12,
+            "names": [
+              "note-0"
+            ]
+          }
+        },
+        {
+          "args": {
+            "query": "tab",
+            "limit": "not a number"
+          },
+          "model_text": "5 of 12 stored memory note(s) match 'tab':\n\n### [project] note-0\ntab number 0\n\n### [project] note-1\ntab number 1\n\n### [project] note-10\ntab number 10\n\n### [project] note-11\ntab number 11\n\n### [project] note-2\ntab number 2",
+          "details": {
+            "success": true,
+            "query": "tab",
+            "matches": 5,
+            "total": 12,
+            "names": [
+              "note-0",
+              "note-1",
+              "note-10",
+              "note-11",
+              "note-2"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "label": "budget_cap",
+      "enabled": true,
+      "initial": [
+        {
+          "name": "note-0",
+          "body": "tab 0 tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab "
+        },
+        {
+          "name": "note-1",
+          "body": "tab 1 tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab "
+        }
+      ],
+      "calls": [
+        {
+          "args": {
+            "query": "tab",
+            "limit": 5
+          },
+          "model_text": "2 of 2 stored memory note(s) match 'tab':\n\n### [project] note-0\ntab 0 tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab\n\n### (1 further match(es) not shown: the result is capped. Narrow the query if you need them.)",
+          "details": {
+            "success": true,
+            "query": "tab",
+            "matches": 2,
+            "total": 2,
+            "names": [
+              "note-0",
+              "note-1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "label": "disabled_library",
+      "enabled": false,
+      "initial": [
+        {
+          "name": "a",
+          "body": "b"
+        }
+      ],
+      "calls": [
+        {
+          "args": {
+            "query": "tabs"
+          },
+          "model_text": "Memory is disabled for this deployment: nothing is stored and nothing can be recalled. Answer from this conversation instead.",
+          "details": {
+            "success": false,
+            "reason": "disabled",
+            "matches": 0
+          }
+        }
+      ]
+    }
+  ],
+  "save_scenarios": [
+    {
+      "label": "save_new",
+      "enabled": true,
+      "task_id": "",
+      "initial": [],
+      "calls": [
+        {
+          "args": {
+            "name": "user-prefers-tabs",
+            "type": "user",
+            "description": "User prefers tabs for indentation",
+            "body": "Use tabs, not spaces, for indentation in Python files.",
+            "scope": "persistent"
+          },
+          "model_text": "Saved memory 'user-prefers-tabs' (user): User prefers tabs for indentation\nIt is now in the index every later session sees in this workspace.",
+          "details": {
+            "success": true,
+            "saved": true,
+            "replaced": false,
+            "memory": {
+              "memory_id": "user-prefers-tabs",
+              "name": "user-prefers-tabs",
+              "type": "user",
+              "description": "User prefers tabs for indentation",
+              "body": "Use tabs, not spaces, for indentation in Python files.",
+              "source_task_id": ""
+            }
+          }
+        }
+      ],
+      "library": {
+        "items": [
+          {
+            "name": "user-prefers-tabs",
+            "type": "user",
+            "description": "User prefers tabs for indentation",
+            "body": "Use tabs, not spaces, for indentation in Python files.",
+            "source_task_id": ""
+          }
+        ]
+      }
+    },
+    {
+      "label": "replace_same_name",
+      "enabled": true,
+      "task_id": "",
+      "initial": [],
+      "calls": [
+        {
+          "args": {
+            "name": "user-prefers-tabs",
+            "type": "user",
+            "description": "User prefers tabs for indentation",
+            "body": "Use tabs, not spaces, for indentation in Python files.",
+            "scope": "persistent"
+          },
+          "model_text": "Saved memory 'user-prefers-tabs' (user): User prefers tabs for indentation\nIt is now in the index every later session sees in this workspace.",
+          "details": {
+            "success": true,
+            "saved": true,
+            "replaced": false,
+            "memory": {
+              "memory_id": "user-prefers-tabs",
+              "name": "user-prefers-tabs",
+              "type": "user",
+              "description": "User prefers tabs for indentation",
+              "body": "Use tabs, not spaces, for indentation in Python files.",
+              "source_task_id": ""
+            }
+          }
+        },
+        {
+          "args": {
+            "name": "user-prefers-tabs",
+            "type": "user",
+            "description": "User prefers tabs for indentation",
+            "body": "Tabs everywhere, including YAML.",
+            "scope": "persistent"
+          },
+          "model_text": "Replaced memory 'user-prefers-tabs' (user): User prefers tabs for indentation\nIt is now in the index every later session sees in this workspace.",
+          "details": {
+            "success": true,
+            "saved": true,
+            "replaced": true,
+            "memory": {
+              "memory_id": "user-prefers-tabs",
+              "name": "user-prefers-tabs",
+              "type": "user",
+              "description": "User prefers tabs for indentation",
+              "body": "Tabs everywhere, including YAML.",
+              "source_task_id": ""
+            }
+          }
+        }
+      ],
+      "library": {
+        "items": [
+          {
+            "name": "user-prefers-tabs",
+            "type": "user",
+            "description": "User prefers tabs for indentation",
+            "body": "Tabs everywhere, including YAML.",
+            "source_task_id": ""
+          }
+        ]
+      }
+    },
+    {
+      "label": "duplicate_body_other_name",
+      "enabled": true,
+      "task_id": "",
+      "initial": [],
+      "calls": [
+        {
+          "args": {
+            "name": "user-prefers-tabs",
+            "type": "user",
+            "description": "User prefers tabs for indentation",
+            "body": "Use tabs, not spaces, for indentation in Python files.",
+            "scope": "persistent"
+          },
+          "model_text": "Saved memory 'user-prefers-tabs' (user): User prefers tabs for indentation\nIt is now in the index every later session sees in this workspace.",
+          "details": {
+            "success": true,
+            "saved": true,
+            "replaced": false,
+            "memory": {
+              "memory_id": "user-prefers-tabs",
+              "name": "user-prefers-tabs",
+              "type": "user",
+              "description": "User prefers tabs for indentation",
+              "body": "Use tabs, not spaces, for indentation in Python files.",
+              "source_task_id": ""
+            }
+          }
+        },
+        {
+          "args": {
+            "name": "tabs-again",
+            "type": "user",
+            "description": "User prefers tabs for indentation",
+            "body": "Use tabs, not spaces, for indentation in Python files.",
+            "scope": "persistent"
+          },
+          "model_text": "Nothing saved: the same note is already stored as 'user-prefers-tabs'.",
+          "details": {
+            "success": true,
+            "saved": false,
+            "reason": "duplicate",
+            "name": "tabs-again"
+          }
+        }
+      ],
+      "library": {
+        "items": [
+          {
+            "name": "user-prefers-tabs",
+            "type": "user",
+            "description": "User prefers tabs for indentation",
+            "body": "Use tabs, not spaces, for indentation in Python files.",
+            "source_task_id": ""
+          }
+        ]
+      }
+    },
+    {
+      "label": "records_task_id",
+      "enabled": true,
+      "task_id": "task-7",
+      "initial": [],
+      "calls": [
+        {
+          "args": {
+            "name": "user-prefers-tabs",
+            "type": "user",
+            "description": "User prefers tabs for indentation",
+            "body": "Use tabs, not spaces, for indentation in Python files.",
+            "scope": "persistent"
+          },
+          "model_text": "Saved memory 'user-prefers-tabs' (user): User prefers tabs for indentation\nIt is now in the index every later session sees in this workspace.",
+          "details": {
+            "success": true,
+            "saved": true,
+            "replaced": false,
+            "memory": {
+              "memory_id": "user-prefers-tabs",
+              "name": "user-prefers-tabs",
+              "type": "user",
+              "description": "User prefers tabs for indentation",
+              "body": "Use tabs, not spaces, for indentation in Python files.",
+              "source_task_id": "task-7"
+            }
+          }
+        }
+      ],
+      "library": {
+        "items": [
+          {
+            "name": "user-prefers-tabs",
+            "type": "user",
+            "description": "User prefers tabs for indentation",
+            "body": "Use tabs, not spaces, for indentation in Python files.",
+            "source_task_id": "task-7"
+          }
+        ]
+      }
+    },
+    {
+      "label": "validation_refusals",
+      "enabled": true,
+      "task_id": "",
+      "initial": [],
+      "calls": [
+        {
+          "args": {
+            "name": "  ",
+            "type": "user",
+            "description": "User prefers tabs for indentation",
+            "body": "Use tabs, not spaces, for indentation in Python files.",
+            "scope": "persistent"
+          },
+          "model_text": "Error: name is required: a short identifier with letters, digits or dashes.",
+          "details": {
+            "success": false,
+            "reason": "invalid_argument",
+            "error": "name is required: a short identifier with letters, digits or dashes."
+          }
+        },
+        {
+          "args": {
+            "name": "user-prefers-tabs",
+            "type": "gut-feeling",
+            "description": "User prefers tabs for indentation",
+            "body": "Use tabs, not spaces, for indentation in Python files.",
+            "scope": "persistent"
+          },
+          "model_text": "Error: type must be one of user, feedback, project, reference; got 'gut-feeling'.",
+          "details": {
+            "success": false,
+            "reason": "invalid_argument",
+            "error": "type must be one of user, feedback, project, reference; got 'gut-feeling'."
+          }
+        },
+        {
+          "args": {
+            "name": "user-prefers-tabs",
+            "type": "user",
+            "description": "   ",
+            "body": "Use tabs, not spaces, for indentation in Python files.",
+            "scope": "persistent"
+          },
+          "model_text": "Error: description is required: one line saying what the memory is about.",
+          "details": {
+            "success": false,
+            "reason": "invalid_argument",
+            "error": "description is required: one line saying what the memory is about."
+          }
+        },
+        {
+          "args": {
+            "name": "user-prefers-tabs",
+            "type": "user",
+            "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "body": "Use tabs, not spaces, for indentation in Python files.",
+            "scope": "persistent"
+          },
+          "model_text": "Error: description is 201 characters; an index line stays under 200.",
+          "details": {
+            "success": false,
+            "reason": "invalid_argument",
+            "error": "description is 201 characters; an index line stays under 200."
+          }
+        },
+        {
+          "args": {
+            "name": "user-prefers-tabs",
+            "type": "user",
+            "description": "User prefers tabs for indentation",
+            "body": "",
+            "scope": "persistent"
+          },
+          "model_text": "Error: body is required: the note itself, in the user's language.",
+          "details": {
+            "success": false,
+            "reason": "invalid_argument",
+            "error": "body is required: the note itself, in the user's language."
+          }
+        },
+        {
+          "args": {
+            "name": "user-prefers-tabs",
+            "type": "user",
+            "description": "User prefers tabs for indentation",
+            "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "scope": "persistent"
+          },
+          "model_text": "Error: body is 4001 characters; keep a memory under 4000 so recalling it stays cheap.",
+          "details": {
+            "success": false,
+            "reason": "invalid_argument",
+            "error": "body is 4001 characters; keep a memory under 4000 so recalling it stays cheap."
+          }
+        },
+        {
+          "args": {
+            "name": "user-prefers-tabs",
+            "type": "user",
+            "description": "User prefers tabs for indentation",
+            "body": "Use tabs, not spaces, for indentation in Python files.",
+            "scope": ""
+          },
+          "model_text": "Error: scope must be 'persistent' or 'current_task'.",
+          "details": {
+            "success": false,
+            "reason": "invalid_argument",
+            "error": "scope must be 'persistent' or 'current_task'."
+          }
+        },
+        {
+          "args": {
+            "name": "user-prefers-tabs",
+            "type": "user",
+            "description": "User prefers tabs for indentation",
+            "body": "Use tabs, not spaces, for indentation in Python files.",
+            "scope": "forever"
+          },
+          "model_text": "Error: scope must be 'persistent' or 'current_task'.",
+          "details": {
+            "success": false,
+            "reason": "invalid_argument",
+            "error": "scope must be 'persistent' or 'current_task'."
+          }
+        },
+        {
+          "args": {
+            "name": "user-prefers-tabs",
+            "type": "user",
+            "description": "User prefers tabs for indentation",
+            "body": "Use tabs, not spaces, for indentation in Python files.",
+            "scope": "current_task"
+          },
+          "model_text": "Error: only facts that still matter in a later session are stored. This one was scoped to the current task, so it was not saved - keep following it for the rest of this task, but do not treat it as a lasting rule.",
+          "details": {
+            "success": false,
+            "reason": "invalid_argument",
+            "error": "only facts that still matter in a later session are stored. This one was scoped to the current task, so it was not saved - keep following it for the rest of this task, but do not treat it as a lasting rule."
+          }
+        },
+        {
+          "args": {
+            "name": "no-files",
+            "type": "user",
+            "description": "Do not create files in this session",
+            "body": "The user asked not to create files in this session.",
+            "scope": "persistent"
+          },
+          "model_text": "Error: the phrase 'this session' marks this as limited to the current conversation, and a memory outlives it. Save the lasting part, or nothing.",
+          "details": {
+            "success": false,
+            "reason": "invalid_argument",
+            "error": "the phrase 'this session' marks this as limited to the current conversation, and a memory outlives it. Save the lasting part, or nothing."
+          }
+        }
+      ],
+      "library": {
+        "items": []
+      }
+    },
+    {
+      "label": "disabled_save",
+      "enabled": false,
+      "task_id": "",
+      "initial": [],
+      "calls": [
+        {
+          "args": {
+            "name": "user-prefers-tabs",
+            "type": "user",
+            "description": "User prefers tabs for indentation",
+            "body": "Use tabs, not spaces, for indentation in Python files.",
+            "scope": "persistent"
+          },
+          "model_text": "Error: memory is disabled for this deployment. The note was not saved; do not try again in this run. Write it down in your answer instead if it matters to the user.",
+          "details": {
+            "success": false,
+            "reason": "disabled",
+            "error": "memory is disabled for this deployment."
+          }
+        }
+      ],
+      "library": {
+        "items": []
+      }
+    },
+    {
+      "label": "full_library",
+      "enabled": true,
+      "task_id": "",
+      "initial": [
+        {
+          "name": "note-000",
+          "type": "project",
+          "description": "note 0",
+          "body": "body 0"
+        },
+        {
+          "name": "note-001",
+          "type": "project",
+          "description": "note 1",
+          "body": "body 1"
+        },
+        {
+          "name": "note-002",
+          "type": "project",
+          "description": "note 2",
+          "body": "body 2"
+        },
+        {
+          "name": "note-003",
+          "type": "project",
+          "description": "note 3",
+          "body": "body 3"
+        },
+        {
+          "name": "note-004",
+          "type": "project",
+          "description": "note 4",
+          "body": "body 4"
+        },
+        {
+          "name": "note-005",
+          "type": "project",
+          "description": "note 5",
+          "body": "body 5"
+        },
+        {
+          "name": "note-006",
+          "type": "project",
+          "description": "note 6",
+          "body": "body 6"
+        },
+        {
+          "name": "note-007",
+          "type": "project",
+          "description": "note 7",
+          "body": "body 7"
+        },
+        {
+          "name": "note-008",
+          "type": "project",
+          "description": "note 8",
+          "body": "body 8"
+        },
+        {
+          "name": "note-009",
+          "type": "project",
+          "description": "note 9",
+          "body": "body 9"
+        },
+        {
+          "name": "note-010",
+          "type": "project",
+          "description": "note 10",
+          "body": "body 10"
+        },
+        {
+          "name": "note-011",
+          "type": "project",
+          "description": "note 11",
+          "body": "body 11"
+        },
+        {
+          "name": "note-012",
+          "type": "project",
+          "description": "note 12",
+          "body": "body 12"
+        },
+        {
+          "name": "note-013",
+          "type": "project",
+          "description": "note 13",
+          "body": "body 13"
+        },
+        {
+          "name": "note-014",
+          "type": "project",
+          "description": "note 14",
+          "body": "body 14"
+        },
+        {
+          "name": "note-015",
+          "type": "project",
+          "description": "note 15",
+          "body": "body 15"
+        },
+        {
+          "name": "note-016",
+          "type": "project",
+          "description": "note 16",
+          "body": "body 16"
+        },
+        {
+          "name": "note-017",
+          "type": "project",
+          "description": "note 17",
+          "body": "body 17"
+        },
+        {
+          "name": "note-018",
+          "type": "project",
+          "description": "note 18",
+          "body": "body 18"
+        },
+        {
+          "name": "note-019",
+          "type": "project",
+          "description": "note 19",
+          "body": "body 19"
+        },
+        {
+          "name": "note-020",
+          "type": "project",
+          "description": "note 20",
+          "body": "body 20"
+        },
+        {
+          "name": "note-021",
+          "type": "project",
+          "description": "note 21",
+          "body": "body 21"
+        },
+        {
+          "name": "note-022",
+          "type": "project",
+          "description": "note 22",
+          "body": "body 22"
+        },
+        {
+          "name": "note-023",
+          "type": "project",
+          "description": "note 23",
+          "body": "body 23"
+        },
+        {
+          "name": "note-024",
+          "type": "project",
+          "description": "note 24",
+          "body": "body 24"
+        },
+        {
+          "name": "note-025",
+          "type": "project",
+          "description": "note 25",
+          "body": "body 25"
+        },
+        {
+          "name": "note-026",
+          "type": "project",
+          "description": "note 26",
+          "body": "body 26"
+        },
+        {
+          "name": "note-027",
+          "type": "project",
+          "description": "note 27",
+          "body": "body 27"
+        },
+        {
+          "name": "note-028",
+          "type": "project",
+          "description": "note 28",
+          "body": "body 28"
+        },
+        {
+          "name": "note-029",
+          "type": "project",
+          "description": "note 29",
+          "body": "body 29"
+        },
+        {
+          "name": "note-030",
+          "type": "project",
+          "description": "note 30",
+          "body": "body 30"
+        },
+        {
+          "name": "note-031",
+          "type": "project",
+          "description": "note 31",
+          "body": "body 31"
+        },
+        {
+          "name": "note-032",
+          "type": "project",
+          "description": "note 32",
+          "body": "body 32"
+        },
+        {
+          "name": "note-033",
+          "type": "project",
+          "description": "note 33",
+          "body": "body 33"
+        },
+        {
+          "name": "note-034",
+          "type": "project",
+          "description": "note 34",
+          "body": "body 34"
+        },
+        {
+          "name": "note-035",
+          "type": "project",
+          "description": "note 35",
+          "body": "body 35"
+        },
+        {
+          "name": "note-036",
+          "type": "project",
+          "description": "note 36",
+          "body": "body 36"
+        },
+        {
+          "name": "note-037",
+          "type": "project",
+          "description": "note 37",
+          "body": "body 37"
+        },
+        {
+          "name": "note-038",
+          "type": "project",
+          "description": "note 38",
+          "body": "body 38"
+        },
+        {
+          "name": "note-039",
+          "type": "project",
+          "description": "note 39",
+          "body": "body 39"
+        },
+        {
+          "name": "note-040",
+          "type": "project",
+          "description": "note 40",
+          "body": "body 40"
+        },
+        {
+          "name": "note-041",
+          "type": "project",
+          "description": "note 41",
+          "body": "body 41"
+        },
+        {
+          "name": "note-042",
+          "type": "project",
+          "description": "note 42",
+          "body": "body 42"
+        },
+        {
+          "name": "note-043",
+          "type": "project",
+          "description": "note 43",
+          "body": "body 43"
+        },
+        {
+          "name": "note-044",
+          "type": "project",
+          "description": "note 44",
+          "body": "body 44"
+        },
+        {
+          "name": "note-045",
+          "type": "project",
+          "description": "note 45",
+          "body": "body 45"
+        },
+        {
+          "name": "note-046",
+          "type": "project",
+          "description": "note 46",
+          "body": "body 46"
+        },
+        {
+          "name": "note-047",
+          "type": "project",
+          "description": "note 47",
+          "body": "body 47"
+        },
+        {
+          "name": "note-048",
+          "type": "project",
+          "description": "note 48",
+          "body": "body 48"
+        },
+        {
+          "name": "note-049",
+          "type": "project",
+          "description": "note 49",
+          "body": "body 49"
+        },
+        {
+          "name": "note-050",
+          "type": "project",
+          "description": "note 50",
+          "body": "body 50"
+        },
+        {
+          "name": "note-051",
+          "type": "project",
+          "description": "note 51",
+          "body": "body 51"
+        },
+        {
+          "name": "note-052",
+          "type": "project",
+          "description": "note 52",
+          "body": "body 52"
+        },
+        {
+          "name": "note-053",
+          "type": "project",
+          "description": "note 53",
+          "body": "body 53"
+        },
+        {
+          "name": "note-054",
+          "type": "project",
+          "description": "note 54",
+          "body": "body 54"
+        },
+        {
+          "name": "note-055",
+          "type": "project",
+          "description": "note 55",
+          "body": "body 55"
+        },
+        {
+          "name": "note-056",
+          "type": "project",
+          "description": "note 56",
+          "body": "body 56"
+        },
+        {
+          "name": "note-057",
+          "type": "project",
+          "description": "note 57",
+          "body": "body 57"
+        },
+        {
+          "name": "note-058",
+          "type": "project",
+          "description": "note 58",
+          "body": "body 58"
+        },
+        {
+          "name": "note-059",
+          "type": "project",
+          "description": "note 59",
+          "body": "body 59"
+        },
+        {
+          "name": "note-060",
+          "type": "project",
+          "description": "note 60",
+          "body": "body 60"
+        },
+        {
+          "name": "note-061",
+          "type": "project",
+          "description": "note 61",
+          "body": "body 61"
+        },
+        {
+          "name": "note-062",
+          "type": "project",
+          "description": "note 62",
+          "body": "body 62"
+        },
+        {
+          "name": "note-063",
+          "type": "project",
+          "description": "note 63",
+          "body": "body 63"
+        },
+        {
+          "name": "note-064",
+          "type": "project",
+          "description": "note 64",
+          "body": "body 64"
+        },
+        {
+          "name": "note-065",
+          "type": "project",
+          "description": "note 65",
+          "body": "body 65"
+        },
+        {
+          "name": "note-066",
+          "type": "project",
+          "description": "note 66",
+          "body": "body 66"
+        },
+        {
+          "name": "note-067",
+          "type": "project",
+          "description": "note 67",
+          "body": "body 67"
+        },
+        {
+          "name": "note-068",
+          "type": "project",
+          "description": "note 68",
+          "body": "body 68"
+        },
+        {
+          "name": "note-069",
+          "type": "project",
+          "description": "note 69",
+          "body": "body 69"
+        },
+        {
+          "name": "note-070",
+          "type": "project",
+          "description": "note 70",
+          "body": "body 70"
+        },
+        {
+          "name": "note-071",
+          "type": "project",
+          "description": "note 71",
+          "body": "body 71"
+        },
+        {
+          "name": "note-072",
+          "type": "project",
+          "description": "note 72",
+          "body": "body 72"
+        },
+        {
+          "name": "note-073",
+          "type": "project",
+          "description": "note 73",
+          "body": "body 73"
+        },
+        {
+          "name": "note-074",
+          "type": "project",
+          "description": "note 74",
+          "body": "body 74"
+        },
+        {
+          "name": "note-075",
+          "type": "project",
+          "description": "note 75",
+          "body": "body 75"
+        },
+        {
+          "name": "note-076",
+          "type": "project",
+          "description": "note 76",
+          "body": "body 76"
+        },
+        {
+          "name": "note-077",
+          "type": "project",
+          "description": "note 77",
+          "body": "body 77"
+        },
+        {
+          "name": "note-078",
+          "type": "project",
+          "description": "note 78",
+          "body": "body 78"
+        },
+        {
+          "name": "note-079",
+          "type": "project",
+          "description": "note 79",
+          "body": "body 79"
+        },
+        {
+          "name": "note-080",
+          "type": "project",
+          "description": "note 80",
+          "body": "body 80"
+        },
+        {
+          "name": "note-081",
+          "type": "project",
+          "description": "note 81",
+          "body": "body 81"
+        },
+        {
+          "name": "note-082",
+          "type": "project",
+          "description": "note 82",
+          "body": "body 82"
+        },
+        {
+          "name": "note-083",
+          "type": "project",
+          "description": "note 83",
+          "body": "body 83"
+        },
+        {
+          "name": "note-084",
+          "type": "project",
+          "description": "note 84",
+          "body": "body 84"
+        },
+        {
+          "name": "note-085",
+          "type": "project",
+          "description": "note 85",
+          "body": "body 85"
+        },
+        {
+          "name": "note-086",
+          "type": "project",
+          "description": "note 86",
+          "body": "body 86"
+        },
+        {
+          "name": "note-087",
+          "type": "project",
+          "description": "note 87",
+          "body": "body 87"
+        },
+        {
+          "name": "note-088",
+          "type": "project",
+          "description": "note 88",
+          "body": "body 88"
+        },
+        {
+          "name": "note-089",
+          "type": "project",
+          "description": "note 89",
+          "body": "body 89"
+        },
+        {
+          "name": "note-090",
+          "type": "project",
+          "description": "note 90",
+          "body": "body 90"
+        },
+        {
+          "name": "note-091",
+          "type": "project",
+          "description": "note 91",
+          "body": "body 91"
+        },
+        {
+          "name": "note-092",
+          "type": "project",
+          "description": "note 92",
+          "body": "body 92"
+        },
+        {
+          "name": "note-093",
+          "type": "project",
+          "description": "note 93",
+          "body": "body 93"
+        },
+        {
+          "name": "note-094",
+          "type": "project",
+          "description": "note 94",
+          "body": "body 94"
+        },
+        {
+          "name": "note-095",
+          "type": "project",
+          "description": "note 95",
+          "body": "body 95"
+        },
+        {
+          "name": "note-096",
+          "type": "project",
+          "description": "note 96",
+          "body": "body 96"
+        },
+        {
+          "name": "note-097",
+          "type": "project",
+          "description": "note 97",
+          "body": "body 97"
+        },
+        {
+          "name": "note-098",
+          "type": "project",
+          "description": "note 98",
+          "body": "body 98"
+        },
+        {
+          "name": "note-099",
+          "type": "project",
+          "description": "note 99",
+          "body": "body 99"
+        },
+        {
+          "name": "note-100",
+          "type": "project",
+          "description": "note 100",
+          "body": "body 100"
+        },
+        {
+          "name": "note-101",
+          "type": "project",
+          "description": "note 101",
+          "body": "body 101"
+        },
+        {
+          "name": "note-102",
+          "type": "project",
+          "description": "note 102",
+          "body": "body 102"
+        },
+        {
+          "name": "note-103",
+          "type": "project",
+          "description": "note 103",
+          "body": "body 103"
+        },
+        {
+          "name": "note-104",
+          "type": "project",
+          "description": "note 104",
+          "body": "body 104"
+        },
+        {
+          "name": "note-105",
+          "type": "project",
+          "description": "note 105",
+          "body": "body 105"
+        },
+        {
+          "name": "note-106",
+          "type": "project",
+          "description": "note 106",
+          "body": "body 106"
+        },
+        {
+          "name": "note-107",
+          "type": "project",
+          "description": "note 107",
+          "body": "body 107"
+        },
+        {
+          "name": "note-108",
+          "type": "project",
+          "description": "note 108",
+          "body": "body 108"
+        },
+        {
+          "name": "note-109",
+          "type": "project",
+          "description": "note 109",
+          "body": "body 109"
+        },
+        {
+          "name": "note-110",
+          "type": "project",
+          "description": "note 110",
+          "body": "body 110"
+        },
+        {
+          "name": "note-111",
+          "type": "project",
+          "description": "note 111",
+          "body": "body 111"
+        },
+        {
+          "name": "note-112",
+          "type": "project",
+          "description": "note 112",
+          "body": "body 112"
+        },
+        {
+          "name": "note-113",
+          "type": "project",
+          "description": "note 113",
+          "body": "body 113"
+        },
+        {
+          "name": "note-114",
+          "type": "project",
+          "description": "note 114",
+          "body": "body 114"
+        },
+        {
+          "name": "note-115",
+          "type": "project",
+          "description": "note 115",
+          "body": "body 115"
+        },
+        {
+          "name": "note-116",
+          "type": "project",
+          "description": "note 116",
+          "body": "body 116"
+        },
+        {
+          "name": "note-117",
+          "type": "project",
+          "description": "note 117",
+          "body": "body 117"
+        },
+        {
+          "name": "note-118",
+          "type": "project",
+          "description": "note 118",
+          "body": "body 118"
+        },
+        {
+          "name": "note-119",
+          "type": "project",
+          "description": "note 119",
+          "body": "body 119"
+        },
+        {
+          "name": "note-120",
+          "type": "project",
+          "description": "note 120",
+          "body": "body 120"
+        },
+        {
+          "name": "note-121",
+          "type": "project",
+          "description": "note 121",
+          "body": "body 121"
+        },
+        {
+          "name": "note-122",
+          "type": "project",
+          "description": "note 122",
+          "body": "body 122"
+        },
+        {
+          "name": "note-123",
+          "type": "project",
+          "description": "note 123",
+          "body": "body 123"
+        },
+        {
+          "name": "note-124",
+          "type": "project",
+          "description": "note 124",
+          "body": "body 124"
+        },
+        {
+          "name": "note-125",
+          "type": "project",
+          "description": "note 125",
+          "body": "body 125"
+        },
+        {
+          "name": "note-126",
+          "type": "project",
+          "description": "note 126",
+          "body": "body 126"
+        },
+        {
+          "name": "note-127",
+          "type": "project",
+          "description": "note 127",
+          "body": "body 127"
+        },
+        {
+          "name": "note-128",
+          "type": "project",
+          "description": "note 128",
+          "body": "body 128"
+        },
+        {
+          "name": "note-129",
+          "type": "project",
+          "description": "note 129",
+          "body": "body 129"
+        },
+        {
+          "name": "note-130",
+          "type": "project",
+          "description": "note 130",
+          "body": "body 130"
+        },
+        {
+          "name": "note-131",
+          "type": "project",
+          "description": "note 131",
+          "body": "body 131"
+        },
+        {
+          "name": "note-132",
+          "type": "project",
+          "description": "note 132",
+          "body": "body 132"
+        },
+        {
+          "name": "note-133",
+          "type": "project",
+          "description": "note 133",
+          "body": "body 133"
+        },
+        {
+          "name": "note-134",
+          "type": "project",
+          "description": "note 134",
+          "body": "body 134"
+        },
+        {
+          "name": "note-135",
+          "type": "project",
+          "description": "note 135",
+          "body": "body 135"
+        },
+        {
+          "name": "note-136",
+          "type": "project",
+          "description": "note 136",
+          "body": "body 136"
+        },
+        {
+          "name": "note-137",
+          "type": "project",
+          "description": "note 137",
+          "body": "body 137"
+        },
+        {
+          "name": "note-138",
+          "type": "project",
+          "description": "note 138",
+          "body": "body 138"
+        },
+        {
+          "name": "note-139",
+          "type": "project",
+          "description": "note 139",
+          "body": "body 139"
+        },
+        {
+          "name": "note-140",
+          "type": "project",
+          "description": "note 140",
+          "body": "body 140"
+        },
+        {
+          "name": "note-141",
+          "type": "project",
+          "description": "note 141",
+          "body": "body 141"
+        },
+        {
+          "name": "note-142",
+          "type": "project",
+          "description": "note 142",
+          "body": "body 142"
+        },
+        {
+          "name": "note-143",
+          "type": "project",
+          "description": "note 143",
+          "body": "body 143"
+        },
+        {
+          "name": "note-144",
+          "type": "project",
+          "description": "note 144",
+          "body": "body 144"
+        },
+        {
+          "name": "note-145",
+          "type": "project",
+          "description": "note 145",
+          "body": "body 145"
+        },
+        {
+          "name": "note-146",
+          "type": "project",
+          "description": "note 146",
+          "body": "body 146"
+        },
+        {
+          "name": "note-147",
+          "type": "project",
+          "description": "note 147",
+          "body": "body 147"
+        },
+        {
+          "name": "note-148",
+          "type": "project",
+          "description": "note 148",
+          "body": "body 148"
+        },
+        {
+          "name": "note-149",
+          "type": "project",
+          "description": "note 149",
+          "body": "body 149"
+        },
+        {
+          "name": "note-150",
+          "type": "project",
+          "description": "note 150",
+          "body": "body 150"
+        },
+        {
+          "name": "note-151",
+          "type": "project",
+          "description": "note 151",
+          "body": "body 151"
+        },
+        {
+          "name": "note-152",
+          "type": "project",
+          "description": "note 152",
+          "body": "body 152"
+        },
+        {
+          "name": "note-153",
+          "type": "project",
+          "description": "note 153",
+          "body": "body 153"
+        },
+        {
+          "name": "note-154",
+          "type": "project",
+          "description": "note 154",
+          "body": "body 154"
+        },
+        {
+          "name": "note-155",
+          "type": "project",
+          "description": "note 155",
+          "body": "body 155"
+        },
+        {
+          "name": "note-156",
+          "type": "project",
+          "description": "note 156",
+          "body": "body 156"
+        },
+        {
+          "name": "note-157",
+          "type": "project",
+          "description": "note 157",
+          "body": "body 157"
+        },
+        {
+          "name": "note-158",
+          "type": "project",
+          "description": "note 158",
+          "body": "body 158"
+        },
+        {
+          "name": "note-159",
+          "type": "project",
+          "description": "note 159",
+          "body": "body 159"
+        },
+        {
+          "name": "note-160",
+          "type": "project",
+          "description": "note 160",
+          "body": "body 160"
+        },
+        {
+          "name": "note-161",
+          "type": "project",
+          "description": "note 161",
+          "body": "body 161"
+        },
+        {
+          "name": "note-162",
+          "type": "project",
+          "description": "note 162",
+          "body": "body 162"
+        },
+        {
+          "name": "note-163",
+          "type": "project",
+          "description": "note 163",
+          "body": "body 163"
+        },
+        {
+          "name": "note-164",
+          "type": "project",
+          "description": "note 164",
+          "body": "body 164"
+        },
+        {
+          "name": "note-165",
+          "type": "project",
+          "description": "note 165",
+          "body": "body 165"
+        },
+        {
+          "name": "note-166",
+          "type": "project",
+          "description": "note 166",
+          "body": "body 166"
+        },
+        {
+          "name": "note-167",
+          "type": "project",
+          "description": "note 167",
+          "body": "body 167"
+        },
+        {
+          "name": "note-168",
+          "type": "project",
+          "description": "note 168",
+          "body": "body 168"
+        },
+        {
+          "name": "note-169",
+          "type": "project",
+          "description": "note 169",
+          "body": "body 169"
+        },
+        {
+          "name": "note-170",
+          "type": "project",
+          "description": "note 170",
+          "body": "body 170"
+        },
+        {
+          "name": "note-171",
+          "type": "project",
+          "description": "note 171",
+          "body": "body 171"
+        },
+        {
+          "name": "note-172",
+          "type": "project",
+          "description": "note 172",
+          "body": "body 172"
+        },
+        {
+          "name": "note-173",
+          "type": "project",
+          "description": "note 173",
+          "body": "body 173"
+        },
+        {
+          "name": "note-174",
+          "type": "project",
+          "description": "note 174",
+          "body": "body 174"
+        },
+        {
+          "name": "note-175",
+          "type": "project",
+          "description": "note 175",
+          "body": "body 175"
+        },
+        {
+          "name": "note-176",
+          "type": "project",
+          "description": "note 176",
+          "body": "body 176"
+        },
+        {
+          "name": "note-177",
+          "type": "project",
+          "description": "note 177",
+          "body": "body 177"
+        },
+        {
+          "name": "note-178",
+          "type": "project",
+          "description": "note 178",
+          "body": "body 178"
+        },
+        {
+          "name": "note-179",
+          "type": "project",
+          "description": "note 179",
+          "body": "body 179"
+        },
+        {
+          "name": "note-180",
+          "type": "project",
+          "description": "note 180",
+          "body": "body 180"
+        },
+        {
+          "name": "note-181",
+          "type": "project",
+          "description": "note 181",
+          "body": "body 181"
+        },
+        {
+          "name": "note-182",
+          "type": "project",
+          "description": "note 182",
+          "body": "body 182"
+        },
+        {
+          "name": "note-183",
+          "type": "project",
+          "description": "note 183",
+          "body": "body 183"
+        },
+        {
+          "name": "note-184",
+          "type": "project",
+          "description": "note 184",
+          "body": "body 184"
+        },
+        {
+          "name": "note-185",
+          "type": "project",
+          "description": "note 185",
+          "body": "body 185"
+        },
+        {
+          "name": "note-186",
+          "type": "project",
+          "description": "note 186",
+          "body": "body 186"
+        },
+        {
+          "name": "note-187",
+          "type": "project",
+          "description": "note 187",
+          "body": "body 187"
+        },
+        {
+          "name": "note-188",
+          "type": "project",
+          "description": "note 188",
+          "body": "body 188"
+        },
+        {
+          "name": "note-189",
+          "type": "project",
+          "description": "note 189",
+          "body": "body 189"
+        },
+        {
+          "name": "note-190",
+          "type": "project",
+          "description": "note 190",
+          "body": "body 190"
+        },
+        {
+          "name": "note-191",
+          "type": "project",
+          "description": "note 191",
+          "body": "body 191"
+        },
+        {
+          "name": "note-192",
+          "type": "project",
+          "description": "note 192",
+          "body": "body 192"
+        },
+        {
+          "name": "note-193",
+          "type": "project",
+          "description": "note 193",
+          "body": "body 193"
+        },
+        {
+          "name": "note-194",
+          "type": "project",
+          "description": "note 194",
+          "body": "body 194"
+        },
+        {
+          "name": "note-195",
+          "type": "project",
+          "description": "note 195",
+          "body": "body 195"
+        },
+        {
+          "name": "note-196",
+          "type": "project",
+          "description": "note 196",
+          "body": "body 196"
+        },
+        {
+          "name": "note-197",
+          "type": "project",
+          "description": "note 197",
+          "body": "body 197"
+        },
+        {
+          "name": "note-198",
+          "type": "project",
+          "description": "note 198",
+          "body": "body 198"
+        },
+        {
+          "name": "note-199",
+          "type": "project",
+          "description": "note 199",
+          "body": "body 199"
+        }
+      ],
+      "calls": [
+        {
+          "args": {
+            "name": "overflow",
+            "type": "user",
+            "description": "User prefers tabs for indentation",
+            "body": "a new note over the ceiling",
+            "scope": "persistent"
+          },
+          "model_text": "Error: memory is full: the memory library already holds 200 notes; delete an obsolete one from the Memory page before adding another.",
+          "details": {
+            "success": false,
+            "reason": "full",
+            "error": "the memory library already holds 200 notes; delete an obsolete one from the Memory page before adding another."
+          }
+        }
+      ],
+      "library": {
+        "count": 200
+      }
+    }
+  ]
+}

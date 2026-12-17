@@ -54,7 +54,7 @@ pub fn timeout_seconds() -> f64 {
     }
 }
 
-pub(super) fn py_text_or_empty(value: Option<&Value>) -> String {
+pub(crate) fn py_text_or_empty(value: Option<&Value>) -> String {
     match value {
         Some(item) if truthy(item) => str_of(item),
         _ => String::new(),

@@ -415,6 +415,8 @@ fn loop_cases_match_the_source() {
             agent: None,
             agents_md_settings: None,
             session_todos: Vec::new(),
+            recalled_memories: Vec::new(),
+            memory_max_chars: 4000,
             should_stop: stop_check,
             provider: provider.clone(),
             tools: tools.clone() as Arc<dyn ToolExecutor>,

@@ -1,0 +1,995 @@
+{
+  "_source": "ToolRegistry(task_board=TaskBoard(MemoryBoardStore(), ...))",
+  "scenarios": [
+    {
+      "label": "board_flow",
+      "steps": [
+        {
+          "tool": "task_list",
+          "owner": "session-1",
+          "args": {},
+          "outcome": {
+            "model_text": "Task board is empty. Use task_create to add work.",
+            "details": {
+              "success": true,
+              "tasks": [],
+              "counts": {
+                "total": 0,
+                "pending": 0,
+                "in_progress": 0,
+                "completed": 0
+              }
+            }
+          }
+        },
+        {
+          "tool": "task_create",
+          "owner": "session-1",
+          "args": {
+            "subject": "setup schema",
+            "description": "tables first"
+          },
+          "outcome": {
+            "model_text": "Created task_1: setup schema\nAdd its prerequisites with task_update using ids returned by task_create, then claim it with task_claim when it can start.",
+            "details": {
+              "success": true,
+              "task": {
+                "board_id": "workspace:ws1",
+                "task_id": "task_1",
+                "subject": "setup schema",
+                "description": "tables first",
+                "status": "pending",
+                "owner": null,
+                "blocked_by": [],
+                "created_at": "<stamp>",
+                "updated_at": "<stamp>"
+              }
+            }
+          }
+        },
+        {
+          "tool": "task_create",
+          "owner": "session-1",
+          "args": {
+            "subject": "create API endpoints"
+          },
+          "outcome": {
+            "model_text": "Created task_2: create API endpoints\nAdd its prerequisites with task_update using ids returned by task_create, then claim it with task_claim when it can start.",
+            "details": {
+              "success": true,
+              "task": {
+                "board_id": "workspace:ws1",
+                "task_id": "task_2",
+                "subject": "create API endpoints",
+                "description": "",
+                "status": "pending",
+                "owner": null,
+                "blocked_by": [],
+                "created_at": "<stamp>",
+                "updated_at": "<stamp>"
+              }
+            }
+          }
+        },
+        {
+          "tool": "task_create",
+          "owner": "session-1",
+          "args": {
+            "subject": "write tests",
+            "description": "cover the schema"
+          },
+          "outcome": {
+            "model_text": "Created task_3: write tests\nAdd its prerequisites with task_update using ids returned by task_create, then claim it with task_claim when it can start.",
+            "details": {
+              "success": true,
+              "task": {
+                "board_id": "workspace:ws1",
+                "task_id": "task_3",
+                "subject": "write tests",
+                "description": "cover the schema",
+                "status": "pending",
+                "owner": null,
+                "blocked_by": [],
+                "created_at": "<stamp>",
+                "updated_at": "<stamp>"
+              }
+            }
+          }
+        },
+        {
+          "tool": "task_update",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_2",
+            "add_blocked_by": [
+              "task_1"
+            ]
+          },
+          "outcome": {
+            "model_text": "Updated task_2 blocked by: task_1\nStill blocked by task_1.",
+            "details": {
+              "success": true,
+              "task": {
+                "board_id": "workspace:ws1",
+                "task_id": "task_2",
+                "subject": "create API endpoints",
+                "description": "",
+                "status": "pending",
+                "owner": null,
+                "blocked_by": [
+                  "task_1"
+                ],
+                "created_at": "<stamp>",
+                "updated_at": "<stamp>"
+              }
+            }
+          }
+        },
+        {
+          "tool": "task_update",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_3",
+            "add_blocked_by": [
+              "task_2"
+            ]
+          },
+          "outcome": {
+            "model_text": "Updated task_3 blocked by: task_2\nStill blocked by task_2.",
+            "details": {
+              "success": true,
+              "task": {
+                "board_id": "workspace:ws1",
+                "task_id": "task_3",
+                "subject": "write tests",
+                "description": "cover the schema",
+                "status": "pending",
+                "owner": null,
+                "blocked_by": [
+                  "task_2"
+                ],
+                "created_at": "<stamp>",
+                "updated_at": "<stamp>"
+              }
+            }
+          }
+        },
+        {
+          "tool": "task_update",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_3",
+            "add_blocked_by": [
+              "task_1"
+            ]
+          },
+          "outcome": {
+            "model_text": "Updated task_3 blocked by: task_2, task_1\nStill blocked by task_2, task_1.",
+            "details": {
+              "success": true,
+              "task": {
+                "board_id": "workspace:ws1",
+                "task_id": "task_3",
+                "subject": "write tests",
+                "description": "cover the schema",
+                "status": "pending",
+                "owner": null,
+                "blocked_by": [
+                  "task_2",
+                  "task_1"
+                ],
+                "created_at": "<stamp>",
+                "updated_at": "<stamp>"
+              }
+            }
+          }
+        },
+        {
+          "tool": "task_update",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_3",
+            "add_blocked_by": [
+              "task_1"
+            ]
+          },
+          "outcome": {
+            "model_text": "Updated task_3 blocked by: task_2, task_1\nStill blocked by task_2, task_1.",
+            "details": {
+              "success": true,
+              "task": {
+                "board_id": "workspace:ws1",
+                "task_id": "task_3",
+                "subject": "write tests",
+                "description": "cover the schema",
+                "status": "pending",
+                "owner": null,
+                "blocked_by": [
+                  "task_2",
+                  "task_1"
+                ],
+                "created_at": "<stamp>",
+                "updated_at": "<stamp>"
+              }
+            }
+          }
+        },
+        {
+          "tool": "task_update",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_1",
+            "add_blocked_by": [
+              "task_3"
+            ]
+          },
+          "outcome": {
+            "model_text": "Error: cycle: task_3 already depends on task_1",
+            "details": {
+              "success": false,
+              "reason": "conflict",
+              "error": "cycle: task_3 already depends on task_1"
+            }
+          }
+        },
+        {
+          "tool": "task_update",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_3",
+            "add_blocked_by": [
+              "task_99"
+            ]
+          },
+          "outcome": {
+            "model_text": "Error: no task task_99 on this board",
+            "details": {
+              "success": false,
+              "reason": "not_found",
+              "error": "no task task_99 on this board"
+            }
+          }
+        },
+        {
+          "tool": "task_get",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_3"
+          },
+          "outcome": {
+            "model_text": "Task task_3: write tests\nstatus: pending\nblocked by: task_2, task_1\n\ncover the schema",
+            "details": {
+              "success": true,
+              "task": {
+                "board_id": "workspace:ws1",
+                "task_id": "task_3",
+                "subject": "write tests",
+                "description": "cover the schema",
+                "status": "pending",
+                "owner": null,
+                "blocked_by": [
+                  "task_2",
+                  "task_1"
+                ],
+                "created_at": "<stamp>",
+                "updated_at": "<stamp>"
+              }
+            }
+          }
+        },
+        {
+          "tool": "task_list",
+          "owner": "session-1",
+          "args": {},
+          "outcome": {
+            "model_text": "Task board (0/3 completed)\n[ ] task_1: setup schema | ready to claim\n[ ] task_2: create API endpoints | blocked by task_1\n[ ] task_3: write tests | blocked by task_2, task_1",
+            "details": {
+              "success": true,
+              "tasks": [
+                {
+                  "board_id": "workspace:ws1",
+                  "task_id": "task_1",
+                  "subject": "setup schema",
+                  "description": "tables first",
+                  "status": "pending",
+                  "owner": null,
+                  "blocked_by": [],
+                  "created_at": "<stamp>",
+                  "updated_at": "<stamp>",
+                  "blocked_by_subjects": [],
+                  "incomplete_blockers": [],
+                  "ready": true
+                },
+                {
+                  "board_id": "workspace:ws1",
+                  "task_id": "task_2",
+                  "subject": "create API endpoints",
+                  "description": "",
+                  "status": "pending",
+                  "owner": null,
+                  "blocked_by": [
+                    "task_1"
+                  ],
+                  "created_at": "<stamp>",
+                  "updated_at": "<stamp>",
+                  "blocked_by_subjects": [
+                    "setup schema"
+                  ],
+                  "incomplete_blockers": [
+                    "task_1"
+                  ],
+                  "ready": false
+                },
+                {
+                  "board_id": "workspace:ws1",
+                  "task_id": "task_3",
+                  "subject": "write tests",
+                  "description": "cover the schema",
+                  "status": "pending",
+                  "owner": null,
+                  "blocked_by": [
+                    "task_2",
+                    "task_1"
+                  ],
+                  "created_at": "<stamp>",
+                  "updated_at": "<stamp>",
+                  "blocked_by_subjects": [
+                    "create API endpoints",
+                    "setup schema"
+                  ],
+                  "incomplete_blockers": [
+                    "task_2",
+                    "task_1"
+                  ],
+                  "ready": false
+                }
+              ],
+              "counts": {
+                "total": 3,
+                "pending": 3,
+                "in_progress": 0,
+                "completed": 0
+              }
+            }
+          }
+        },
+        {
+          "tool": "task_claim",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_3"
+          },
+          "outcome": {
+            "model_text": "Error: task_3 is blocked by task_2, task_1",
+            "details": {
+              "success": false,
+              "reason": "blocked",
+              "error": "task_3 is blocked by task_2, task_1"
+            }
+          }
+        },
+        {
+          "tool": "task_claim",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_1"
+          },
+          "outcome": {
+            "model_text": "Claimed task_1 (setup schema)",
+            "details": {
+              "success": true,
+              "task": {
+                "board_id": "workspace:ws1",
+                "task_id": "task_1",
+                "subject": "setup schema",
+                "description": "tables first",
+                "status": "in_progress",
+                "owner": "session-1",
+                "blocked_by": [],
+                "created_at": "<stamp>",
+                "updated_at": "<stamp>"
+              }
+            }
+          }
+        },
+        {
+          "tool": "task_complete",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_1"
+          },
+          "outcome": {
+            "model_text": "Completed task_1 (setup schema)\nUnblocked: task_2 (create API endpoints)",
+            "details": {
+              "success": true,
+              "task": {
+                "board_id": "workspace:ws1",
+                "task_id": "task_1",
+                "subject": "setup schema",
+                "description": "tables first",
+                "status": "completed",
+                "owner": "session-1",
+                "blocked_by": [],
+                "created_at": "<stamp>",
+                "updated_at": "<stamp>"
+              },
+              "unblocked": [
+                "task_2"
+              ]
+            }
+          }
+        },
+        {
+          "tool": "task_claim",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_2"
+          },
+          "outcome": {
+            "model_text": "Claimed task_2 (create API endpoints)",
+            "details": {
+              "success": true,
+              "task": {
+                "board_id": "workspace:ws1",
+                "task_id": "task_2",
+                "subject": "create API endpoints",
+                "description": "",
+                "status": "in_progress",
+                "owner": "session-1",
+                "blocked_by": [
+                  "task_1"
+                ],
+                "created_at": "<stamp>",
+                "updated_at": "<stamp>"
+              }
+            }
+          }
+        },
+        {
+          "tool": "task_complete",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_2"
+          },
+          "outcome": {
+            "model_text": "Completed task_2 (create API endpoints)\nUnblocked: task_3 (write tests)",
+            "details": {
+              "success": true,
+              "task": {
+                "board_id": "workspace:ws1",
+                "task_id": "task_2",
+                "subject": "create API endpoints",
+                "description": "",
+                "status": "completed",
+                "owner": "session-1",
+                "blocked_by": [
+                  "task_1"
+                ],
+                "created_at": "<stamp>",
+                "updated_at": "<stamp>"
+              },
+              "unblocked": [
+                "task_3"
+              ]
+            }
+          }
+        },
+        {
+          "tool": "task_claim",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_3"
+          },
+          "outcome": {
+            "model_text": "Claimed task_3 (write tests)",
+            "details": {
+              "success": true,
+              "task": {
+                "board_id": "workspace:ws1",
+                "task_id": "task_3",
+                "subject": "write tests",
+                "description": "cover the schema",
+                "status": "in_progress",
+                "owner": "session-1",
+                "blocked_by": [
+                  "task_2",
+                  "task_1"
+                ],
+                "created_at": "<stamp>",
+                "updated_at": "<stamp>"
+              }
+            }
+          }
+        },
+        {
+          "tool": "task_complete",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_3"
+          },
+          "outcome": {
+            "model_text": "Completed task_3 (write tests)",
+            "details": {
+              "success": true,
+              "task": {
+                "board_id": "workspace:ws1",
+                "task_id": "task_3",
+                "subject": "write tests",
+                "description": "cover the schema",
+                "status": "completed",
+                "owner": "session-1",
+                "blocked_by": [
+                  "task_2",
+                  "task_1"
+                ],
+                "created_at": "<stamp>",
+                "updated_at": "<stamp>"
+              },
+              "unblocked": []
+            }
+          }
+        },
+        {
+          "tool": "task_list",
+          "owner": "session-1",
+          "args": {},
+          "outcome": {
+            "model_text": "Task board (3/3 completed)\n[x] task_1: setup schema | owner: this conversation\n[x] task_2: create API endpoints | owner: this conversation\n[x] task_3: write tests | owner: this conversation",
+            "details": {
+              "success": true,
+              "tasks": [
+                {
+                  "board_id": "workspace:ws1",
+                  "task_id": "task_1",
+                  "subject": "setup schema",
+                  "description": "tables first",
+                  "status": "completed",
+                  "owner": "session-1",
+                  "blocked_by": [],
+                  "created_at": "<stamp>",
+                  "updated_at": "<stamp>",
+                  "blocked_by_subjects": [],
+                  "incomplete_blockers": [],
+                  "ready": false
+                },
+                {
+                  "board_id": "workspace:ws1",
+                  "task_id": "task_2",
+                  "subject": "create API endpoints",
+                  "description": "",
+                  "status": "completed",
+                  "owner": "session-1",
+                  "blocked_by": [
+                    "task_1"
+                  ],
+                  "created_at": "<stamp>",
+                  "updated_at": "<stamp>",
+                  "blocked_by_subjects": [
+                    "setup schema"
+                  ],
+                  "incomplete_blockers": [],
+                  "ready": false
+                },
+                {
+                  "board_id": "workspace:ws1",
+                  "task_id": "task_3",
+                  "subject": "write tests",
+                  "description": "cover the schema",
+                  "status": "completed",
+                  "owner": "session-1",
+                  "blocked_by": [
+                    "task_2",
+                    "task_1"
+                  ],
+                  "created_at": "<stamp>",
+                  "updated_at": "<stamp>",
+                  "blocked_by_subjects": [
+                    "create API endpoints",
+                    "setup schema"
+                  ],
+                  "incomplete_blockers": [],
+                  "ready": false
+                }
+              ],
+              "counts": {
+                "total": 3,
+                "pending": 0,
+                "in_progress": 0,
+                "completed": 3
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "label": "validation_and_missing",
+      "steps": [
+        {
+          "tool": "task_create",
+          "owner": "session-1",
+          "args": {
+            "subject": "   "
+          },
+          "outcome": {
+            "model_text": "Error: a task needs a non-empty 'subject'",
+            "details": {
+              "success": false,
+              "reason": "invalid_argument",
+              "error": "a task needs a non-empty 'subject'"
+            }
+          }
+        },
+        {
+          "tool": "task_create",
+          "owner": "session-1",
+          "args": {
+            "subject": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          },
+          "outcome": {
+            "model_text": "Error: subject is 201 characters; keep it under 200",
+            "details": {
+              "success": false,
+              "reason": "invalid_argument",
+              "error": "subject is 201 characters; keep it under 200"
+            }
+          }
+        },
+        {
+          "tool": "task_create",
+          "owner": "session-1",
+          "args": {
+            "subject": "ok",
+            "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          },
+          "outcome": {
+            "model_text": "Error: description is 4001 characters; move the detail to a file and keep the task under 4000",
+            "details": {
+              "success": false,
+              "reason": "invalid_argument",
+              "error": "description is 4001 characters; move the detail to a file and keep the task under 4000"
+            }
+          }
+        },
+        {
+          "tool": "task_create",
+          "owner": "session-1",
+          "args": {
+            "subject": "one",
+            "description": "first"
+          },
+          "outcome": {
+            "model_text": "Created task_1: one\nAdd its prerequisites with task_update using ids returned by task_create, then claim it with task_claim when it can start.",
+            "details": {
+              "success": true,
+              "task": {
+                "board_id": "workspace:ws1",
+                "task_id": "task_1",
+                "subject": "one",
+                "description": "first",
+                "status": "pending",
+                "owner": null,
+                "blocked_by": [],
+                "created_at": "<stamp>",
+                "updated_at": "<stamp>"
+              }
+            }
+          }
+        },
+        {
+          "tool": "task_update",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_1",
+            "add_blocked_by": []
+          },
+          "outcome": {
+            "model_text": "Error: add_blocked_by must be a non-empty list of task ids",
+            "details": {
+              "success": false,
+              "reason": "invalid_argument",
+              "error": "add_blocked_by must be a non-empty list of task ids"
+            }
+          }
+        },
+        {
+          "tool": "task_update",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_1",
+            "add_blocked_by": "task_1"
+          },
+          "outcome": {
+            "model_text": "Error: add_blocked_by must be a non-empty list of task ids",
+            "details": {
+              "success": false,
+              "reason": "invalid_argument",
+              "error": "add_blocked_by must be a non-empty list of task ids"
+            }
+          }
+        },
+        {
+          "tool": "task_update",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_1",
+            "add_blocked_by": [
+              "task_1"
+            ]
+          },
+          "outcome": {
+            "model_text": "Error: a task cannot depend on itself",
+            "details": {
+              "success": false,
+              "reason": "conflict",
+              "error": "a task cannot depend on itself"
+            }
+          }
+        },
+        {
+          "tool": "task_update",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_missing",
+            "add_blocked_by": [
+              "task_1"
+            ]
+          },
+          "outcome": {
+            "model_text": "Error: no task task_missing on this board",
+            "details": {
+              "success": false,
+              "reason": "not_found",
+              "error": "no task task_missing on this board"
+            }
+          }
+        },
+        {
+          "tool": "task_get",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_missing"
+          },
+          "outcome": {
+            "model_text": "Error: no task task_missing on this board",
+            "details": {
+              "success": false,
+              "reason": "not_found",
+              "error": "no task task_missing on this board"
+            }
+          }
+        },
+        {
+          "tool": "task_get",
+          "owner": "session-1",
+          "args": {
+            "task_id": ""
+          },
+          "outcome": {
+            "model_text": "Error: no task  on this board",
+            "details": {
+              "success": false,
+              "reason": "not_found",
+              "error": "no task  on this board"
+            }
+          }
+        },
+        {
+          "tool": "task_claim",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_missing"
+          },
+          "outcome": {
+            "model_text": "Error: no task task_missing on this board",
+            "details": {
+              "success": false,
+              "reason": "not_found",
+              "error": "no task task_missing on this board"
+            }
+          }
+        },
+        {
+          "tool": "task_claim",
+          "owner": "session-1",
+          "args": {
+            "task_id": ""
+          },
+          "outcome": {
+            "model_text": "Error: task_id is required",
+            "details": {
+              "success": false,
+              "reason": "invalid_argument",
+              "error": "task_id is required"
+            }
+          }
+        },
+        {
+          "tool": "task_complete",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_missing"
+          },
+          "outcome": {
+            "model_text": "Error: no task task_missing on this board",
+            "details": {
+              "success": false,
+              "reason": "not_found",
+              "error": "no task task_missing on this board"
+            }
+          }
+        },
+        {
+          "tool": "task_complete",
+          "owner": "session-1",
+          "args": {
+            "task_id": ""
+          },
+          "outcome": {
+            "model_text": "Error: task_id is required",
+            "details": {
+              "success": false,
+              "reason": "invalid_argument",
+              "error": "task_id is required"
+            }
+          }
+        },
+        {
+          "tool": "task_complete",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_1"
+          },
+          "outcome": {
+            "model_text": "Error: task_1 is pending; only an in_progress task can be completed",
+            "details": {
+              "success": false,
+              "reason": "conflict",
+              "error": "task_1 is pending; only an in_progress task can be completed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "label": "owner_mismatch",
+      "steps": [
+        {
+          "tool": "task_create",
+          "owner": "session-1",
+          "args": {
+            "subject": "shared work"
+          },
+          "outcome": {
+            "model_text": "Created task_1: shared work\nAdd its prerequisites with task_update using ids returned by task_create, then claim it with task_claim when it can start.",
+            "details": {
+              "success": true,
+              "task": {
+                "board_id": "workspace:ws1",
+                "task_id": "task_1",
+                "subject": "shared work",
+                "description": "",
+                "status": "pending",
+                "owner": null,
+                "blocked_by": [],
+                "created_at": "<stamp>",
+                "updated_at": "<stamp>"
+              }
+            }
+          }
+        },
+        {
+          "tool": "task_claim",
+          "owner": "session-1",
+          "args": {
+            "task_id": "task_1"
+          },
+          "outcome": {
+            "model_text": "Claimed task_1 (shared work)",
+            "details": {
+              "success": true,
+              "task": {
+                "board_id": "workspace:ws1",
+                "task_id": "task_1",
+                "subject": "shared work",
+                "description": "",
+                "status": "in_progress",
+                "owner": "session-1",
+                "blocked_by": [],
+                "created_at": "<stamp>",
+                "updated_at": "<stamp>"
+              }
+            }
+          }
+        },
+        {
+          "tool": "task_list",
+          "owner": "session-2",
+          "args": {},
+          "outcome": {
+            "model_text": "Task board (0/1 completed)\n[>] task_1: shared work | owner: another conversation",
+            "details": {
+              "success": true,
+              "tasks": [
+                {
+                  "board_id": "workspace:ws1",
+                  "task_id": "task_1",
+                  "subject": "shared work",
+                  "description": "",
+                  "status": "in_progress",
+                  "owner": "session-1",
+                  "blocked_by": [],
+                  "created_at": "<stamp>",
+                  "updated_at": "<stamp>",
+                  "blocked_by_subjects": [],
+                  "incomplete_blockers": [],
+                  "ready": false
+                }
+              ],
+              "counts": {
+                "total": 1,
+                "pending": 0,
+                "in_progress": 1,
+                "completed": 0
+              }
+            }
+          }
+        },
+        {
+          "tool": "task_get",
+          "owner": "session-2",
+          "args": {
+            "task_id": "task_1"
+          },
+          "outcome": {
+            "model_text": "Task task_1: shared work\nstatus: in_progress (owner: another conversation)\nblocked by: none",
+            "details": {
+              "success": true,
+              "task": {
+                "board_id": "workspace:ws1",
+                "task_id": "task_1",
+                "subject": "shared work",
+                "description": "",
+                "status": "in_progress",
+                "owner": "session-1",
+                "blocked_by": [],
+                "created_at": "<stamp>",
+                "updated_at": "<stamp>"
+              }
+            }
+          }
+        },
+        {
+          "tool": "task_claim",
+          "owner": "session-2",
+          "args": {
+            "task_id": "task_1"
+          },
+          "outcome": {
+            "model_text": "Error: task_1 is in_progress; only a pending task can be claimed",
+            "details": {
+              "success": false,
+              "reason": "conflict",
+              "error": "task_1 is in_progress; only a pending task can be claimed"
+            }
+          }
+        },
+        {
+          "tool": "task_complete",
+          "owner": "session-2",
+          "args": {
+            "task_id": "task_1"
+          },
+          "outcome": {
+            "model_text": "Error: task_1 is owned by session-1, not by this conversation; it cannot be completed here",
+            "details": {
+              "success": false,
+              "reason": "owner_mismatch",
+              "error": "task_1 is owned by session-1, not by this conversation; it cannot be completed here"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

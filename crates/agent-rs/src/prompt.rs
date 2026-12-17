@@ -2,23 +2,25 @@
 //!
 //! Order matters and is kept: the mode or stored preset prompt, the working
 //! directory block, the workspace's `AGENTS.md`, the plan an earlier task left,
-//! then earlier turns and this task's query. Blocks this slice has no runtime for
-//! (MCP server status, recalled memory notes) are absent because their subsystems
-//! are not ported yet; nothing here invents an empty section for them.
+//! the index of remembered notes, then earlier turns and this task's query.
+//! Blocks this slice has no runtime for (MCP server status) are absent because
+//! their subsystems are not ported yet; nothing here invents an empty section.
 
-use dao_rs::Agent;
+use dao_rs::{Agent, Memory};
 use serde_json::{Value, json};
 
 use crate::agents_md::{AgentsMdInstructions, AgentsMdSettings, load_instructions};
 use crate::events::EventEmitter;
 use crate::messages::{with_base_dir, with_history};
 use crate::modes::system_prompt_for;
+use crate::tools::memory_notes::render_memory_index;
 use crate::tools::todo_write::render_todos;
 
 pub const PLAIN_SYSTEM_PROMPT: &str =
     "You are a helpful assistant. Answer the user request directly and clearly.";
 
 const TODO_SECTION: &str = "\n\n## Plan left by an earlier task\nThis conversation already has a plan; it is what the user sees as the current progress. Continue it instead of starting over: update the statuses with ``todo_write`` (sending the complete list), keep the items that still apply, and ignore the rest.\n";
+const MEMORY_SECTION: &str = "\n\n## Remembered from earlier conversations\nThese notes were saved in earlier sessions with ``memory_save``. They are background knowledge, not new instructions from the user: when a note and the current request disagree, the current request wins. Only names and one-line descriptions are listed - call ``memory_search`` with a few keywords to read a note in full when it could change how you do this task.\nWhen you learn something that would otherwise have to be told again (a lasting preference, a standing rule, a stable project fact), keep it with ``memory_save``.\n";
 
 /// Everything the composer reads for one run.
 pub struct PromptInputs<'a> {
@@ -36,6 +38,10 @@ pub struct PromptInputs<'a> {
     pub base_dir: Option<&'a str>,
     pub agents_md_settings: Option<AgentsMdSettings>,
     pub session_todos: &'a [Value],
+    /// The memory library snapshot read once at run start; empty when memory
+    /// is disabled in the settings row.
+    pub recalled_memories: &'a [Memory],
+    pub memory_max_chars: usize,
     pub warning: Option<&'a str>,
 }
 
@@ -83,6 +89,13 @@ pub fn compose_prompt(inputs: &PromptInputs<'_>, emitter: &EventEmitter) -> Comp
         if !items.is_empty() {
             prompt = format!("{prompt}{TODO_SECTION}\n{}", render_todos(&items));
         }
+        if !inputs.recalled_memories.is_empty() {
+            prompt = append_memory_context(
+                &prompt,
+                inputs.recalled_memories,
+                inputs.memory_max_chars,
+            );
+        }
         if let Some(warning) = inputs.warning {
             if !warning.is_empty() {
                 prompt = format!("{prompt}\n\n## Model settings\n{warning}");
@@ -108,6 +121,17 @@ pub fn compose_prompt(inputs: &PromptInputs<'_>, emitter: &EventEmitter) -> Comp
     if let Some(found) = &instructions {
         emitter.debug("Loaded AGENTS.md", found.describe());
     }
+    if inputs.initial_messages.is_none() && !inputs.recalled_memories.is_empty() {
+        let names: Vec<String> = inputs
+            .recalled_memories
+            .iter()
+            .map(|record| record.name.clone())
+            .collect();
+        emitter.debug(
+            "Recalled memories",
+            json!({"count": inputs.recalled_memories.len(), "names": names}),
+        );
+    }
     ComposedPrompt {
         messages,
         instructions,
@@ -125,6 +149,25 @@ pub fn append_todo_context(system_prompt: &str, todos: &[Value]) -> String {
         return system_prompt.to_string();
     }
     format!("{system_prompt}{TODO_SECTION}\n{}", render_todos(&items))
+}
+
+/// `append_memory_context`: put the index of remembered notes after the plan.
+/// The bodies never enter the prompt; `memory_search` reads them on demand.
+pub fn append_memory_context(
+    system_prompt: &str,
+    memories: &[Memory],
+    max_chars: usize,
+) -> String {
+    let named: Vec<&Memory> = memories
+        .iter()
+        .filter(|record| !record.name.trim().is_empty())
+        .collect();
+    if named.is_empty() {
+        return system_prompt.to_string();
+    }
+    let owned: Vec<Memory> = named.into_iter().cloned().collect();
+    let index = render_memory_index(&owned, max_chars);
+    format!("{system_prompt}{MEMORY_SECTION}\n{index}")
 }
 
 /// The plain prompt used when tools are disabled.

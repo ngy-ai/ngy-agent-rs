@@ -9,14 +9,44 @@
 
 use std::collections::HashMap;
 
-use rusqlite::OptionalExtension;
+use rusqlite::{OptionalExtension, params_from_iter, types::Value as SqlValue};
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::Store;
+use crate::{Store, stamp_now};
 
-const BOARD_WORKSPACE_PREFIX: &str = "workspace:";
-const BOARD_SESSION_PREFIX: &str = "session:";
+pub const BOARD_WORKSPACE_PREFIX: &str = "workspace:";
+pub const BOARD_SESSION_PREFIX: &str = "session:";
+
+/// One stored board task, from `BoardTaskEntity` (`dao/board_tasks.py`).
+///
+/// The tool layer needs the plain row rather than the panel's joined view:
+/// timestamps stay the database text (ADR-014), `owner` is the session id, and
+/// `blocked_by` is the parsed dependency list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BoardTask {
+    pub board_id: String,
+    pub task_id: String,
+    pub subject: String,
+    pub description: String,
+    pub status: String,
+    pub owner: Option<String>,
+    pub blocked_by: Vec<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+/// The columns an update may change, from `BoardTaskUpdate`.
+///
+/// `owner` is three-state: the outer `None` leaves it alone, `Some(None)` clears
+/// it, and `Some(Some(id))` sets it. Status and dependencies use `None` for
+/// "leave it unchanged", exactly like the source fixture.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BoardTaskPatch {
+    pub status: Option<String>,
+    pub owner: Option<Option<String>>,
+    pub blocked_by: Option<Vec<String>>,
+}
 
 /// One work item on a board, with the derived fields the panel prints.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -37,6 +67,178 @@ pub struct BoardTaskView {
 }
 
 impl Store {
+    /// `resolve_board_id`: a conversation in a workspace sees the workspace's
+    /// board; one without a workspace keeps a board of its own.
+    pub fn resolve_board_id(&self, session_id: &str) -> rusqlite::Result<String> {
+        if session_id.is_empty() {
+            return Ok(String::new());
+        }
+        let workspace: Option<Option<String>> = self
+            .conn
+            .query_row(
+                "SELECT workspace_id FROM sessions WHERE session_id = ?1",
+                [session_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let workspace_id = workspace
+            .flatten()
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        Ok(if workspace_id.is_empty() {
+            format!("{BOARD_SESSION_PREFIX}{session_id}")
+        } else {
+            format!("{BOARD_WORKSPACE_PREFIX}{workspace_id}")
+        })
+    }
+
+    /// `list_board_tasks`: every work item on one board, oldest first (`rowid`),
+    /// and an empty list when the id is empty.
+    pub fn list_board_tasks(&self, board_id: &str) -> rusqlite::Result<Vec<BoardTask>> {
+        if board_id.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut stmt = self.conn.prepare(
+            "SELECT board_id, task_id, subject, description, status, owner,
+                    blocked_by, created_at, updated_at
+             FROM board_tasks
+             WHERE board_id = ?1
+             ORDER BY rowid ASC",
+        )?;
+        let rows = stmt.query_map([board_id], board_task_from_row)?;
+        rows.collect()
+    }
+
+    /// `get_board_task`: one work item, or `None` when it is not on this board.
+    pub fn get_board_task(
+        &self,
+        board_id: &str,
+        task_id: &str,
+    ) -> rusqlite::Result<Option<BoardTask>> {
+        if board_id.is_empty() {
+            return Ok(None);
+        }
+        self.conn
+            .query_row(
+                "SELECT board_id, task_id, subject, description, status, owner,
+                        blocked_by, created_at, updated_at
+                 FROM board_tasks
+                 WHERE board_id = ?1 AND task_id = ?2",
+                [board_id, task_id],
+                board_task_from_row,
+            )
+            .optional()
+    }
+
+    /// `create_board_task`: insert a pending, unowned task and return it with its
+    /// generated id. The loop makes "is this id taken?" and the insert one step.
+    pub fn create_board_task(
+        &self,
+        board_id: &str,
+        subject: &str,
+        description: &str,
+    ) -> rusqlite::Result<BoardTask> {
+        let now = stamp_now();
+        for _ in 0..100 {
+            let task_id = new_board_task_id();
+            let taken: Option<i64> = self
+                .conn
+                .query_row(
+                    "SELECT 1 FROM board_tasks WHERE board_id = ?1 AND task_id = ?2",
+                    [board_id, &task_id],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if taken.is_some() {
+                continue;
+            }
+            self.conn.execute(
+                "INSERT INTO board_tasks (
+                    board_id, task_id, subject, description, status, owner,
+                    blocked_by, created_at, updated_at
+                 ) VALUES (?1, ?2, ?3, ?4, 'pending', NULL, '[]', ?5, ?5)",
+                rusqlite::params![board_id, task_id, subject, description, now],
+            )?;
+            return Ok(BoardTask {
+                board_id: board_id.to_string(),
+                task_id,
+                subject: subject.to_string(),
+                description: description.to_string(),
+                status: "pending".to_string(),
+                owner: None,
+                blocked_by: Vec::new(),
+                created_at: now.clone(),
+                updated_at: now,
+            });
+        }
+        Err(rusqlite::Error::InvalidQuery)
+    }
+
+    /// `claim_board_task`: one conditional UPDATE so two claimants cannot both win.
+    /// Readiness is checked by the tool layer before calling this.
+    pub fn claim_board_task(
+        &self,
+        board_id: &str,
+        task_id: &str,
+        owner: &str,
+    ) -> rusqlite::Result<Option<BoardTask>> {
+        if board_id.is_empty() {
+            return Ok(None);
+        }
+        let changed = self.conn.execute(
+            "UPDATE board_tasks
+             SET status = 'in_progress', owner = ?1, updated_at = ?2
+             WHERE board_id = ?3 AND task_id = ?4
+               AND status = 'pending' AND owner IS NULL",
+            rusqlite::params![owner, stamp_now(), board_id, task_id],
+        )?;
+        if changed == 0 {
+            return Ok(None);
+        }
+        self.get_board_task(board_id, task_id)
+    }
+
+    /// `update_board_task`: write the given columns; `None` when the task is not
+    /// on this board.
+    pub fn update_board_task(
+        &self,
+        board_id: &str,
+        task_id: &str,
+        patch: &BoardTaskPatch,
+    ) -> rusqlite::Result<Option<BoardTask>> {
+        let mut assignments = vec!["updated_at = ?".to_string()];
+        let mut values: Vec<SqlValue> = vec![SqlValue::Text(stamp_now())];
+        if let Some(status) = &patch.status {
+            assignments.push("status = ?".to_string());
+            values.push(SqlValue::Text(status.clone()));
+        }
+        if let Some(owner) = &patch.owner {
+            assignments.push("owner = ?".to_string());
+            values.push(match owner {
+                Some(value) => SqlValue::Text(value.clone()),
+                None => SqlValue::Null,
+            });
+        }
+        if let Some(blocked_by) = &patch.blocked_by {
+            assignments.push("blocked_by = ?".to_string());
+            values.push(SqlValue::Text(json_string_list(blocked_by)));
+        }
+        values.push(SqlValue::Text(board_id.to_string()));
+        values.push(SqlValue::Text(task_id.to_string()));
+        let sql = format!(
+            "UPDATE board_tasks SET {} WHERE board_id = ? AND task_id = ?",
+            assignments.join(", ")
+        );
+        let changed = self
+            .conn
+            .execute(&sql, params_from_iter(values.iter()))?;
+        if changed == 0 {
+            return Ok(None);
+        }
+        self.get_board_task(board_id, task_id)
+    }
+
     /// `board_view(session_id)`: the board the conversation sees, in row order,
     /// with its derived state and owner names resolved.
     pub fn session_board(&self, session_id: Option<&str>) -> rusqlite::Result<Vec<BoardTaskView>> {
@@ -58,10 +260,10 @@ impl Store {
         } else {
             format!("{BOARD_WORKSPACE_PREFIX}{workspace_id}")
         };
-        self.list_board_tasks(&board_id)
+        self.list_board_task_views(&board_id)
     }
 
-    fn list_board_tasks(&self, board_id: &str) -> rusqlite::Result<Vec<BoardTaskView>> {
+    fn list_board_task_views(&self, board_id: &str) -> rusqlite::Result<Vec<BoardTaskView>> {
         struct StoredRow {
             board_id: String,
             task_id: String,
@@ -170,6 +372,43 @@ impl Store {
         }
         Ok(view)
     }
+}
+
+fn board_task_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<BoardTask> {
+    let raw_blocked: String = row.get(6)?;
+    Ok(BoardTask {
+        board_id: row.get(0)?,
+        task_id: row.get(1)?,
+        subject: row.get(2)?,
+        description: row.get(3)?,
+        status: row.get(4)?,
+        owner: row.get(5)?,
+        blocked_by: parse_blocked_by(&raw_blocked),
+        created_at: row.get(7)?,
+        updated_at: row.get(8)?,
+    })
+}
+
+/// `secrets.token_hex(4)` -> `task_<8 lower-case hex>`.
+fn new_board_task_id() -> String {
+    let uuid = uuid::Uuid::new_v4();
+    let mut task_id = String::with_capacity(13);
+    task_id.push_str("task_");
+    for byte in &uuid.as_bytes()[..4] {
+        task_id.push_str(&format!("{byte:02x}"));
+    }
+    task_id
+}
+
+/// `json.dumps(list(blocked_by), ensure_ascii=False)`: Python's default
+/// separators keep `", "` between items, so a database row written here matches
+/// one written by the Python store byte for byte.
+fn json_string_list(items: &[String]) -> String {
+    let rendered: Vec<String> = items
+        .iter()
+        .map(|item| serde_json::to_string(item).unwrap_or_else(|_| "\"\"".to_string()))
+        .collect();
+    format!("[{}]", rendered.join(", "))
 }
 
 /// `json.loads(row["blocked_by"] or "[]")`: a malformed or non-list value reads

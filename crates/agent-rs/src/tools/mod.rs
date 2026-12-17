@@ -10,11 +10,9 @@
 //! Permission scope: the deny-list and remembered approvals are read from the
 //! policy tables in the run's `Store` (ADR-209); `auto_approve` and `deny_all`
 //! behave as in the source (including the `permission_decision` event every gated
-//! call emits). `ask` has no confirmation dialog in the window yet, so calls that
-//! are not remembered approvals fail closed after emitting the request: the
-//! decision recorded is `timeout` and the model gets the source's timeout denial
-//! text. Ordinary reads inside the workspace are not gated; credential-like paths
-//! are.
+//! call emits). `ask` prompts through the window's `PromptBroker` (ADR-210);
+//! a run with no broker fails closed with the source's timeout denial.
+//! Ordinary reads inside the workspace are not gated; credential-like paths are.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -34,14 +32,26 @@ pub mod exec_command;
 pub mod file_support;
 pub mod glob;
 pub mod grep;
+pub mod memory_notes;
+pub mod memory_tools;
 pub mod read_file;
+pub mod task_board;
+pub mod task_tools;
 pub mod todo_write;
 pub mod write_file;
 pub mod ask_user_question;
 
 /// Tools this crate can execute, in the source registry's registration order.
-pub const IMPLEMENTED_TOOLS: [&str; 9] = [
+pub const IMPLEMENTED_TOOLS: [&str; 17] = [
     "todo_write",
+    "memory_search",
+    "memory_save",
+    "task_create",
+    "task_update",
+    "task_list",
+    "task_get",
+    "task_claim",
+    "task_complete",
     "glob",
     "grep",
     "read_file",
@@ -151,6 +161,13 @@ pub struct ToolEnv {
     pub access: FileAccess,
     pub ledger: Mutex<HashMap<String, ReadStamp>>,
     pub store: Option<Arc<Mutex<Store>>>,
+    /// In-memory memory library when no `Store` is bound (the tool tester and
+    /// library callers); the source's `InMemoryMemoryStore`.
+    pub memories: Mutex<Vec<dao_rs::Memory>>,
+    /// In-memory task board when no `Store` is bound.
+    pub board_tasks: Mutex<Vec<dao_rs::BoardTask>>,
+    /// The deployment's memory switch at run start (`MemoryBook.enabled`).
+    pub memory_enabled: bool,
     /// The window's confirmation/question channel. `None` means nobody can be
     /// asked: confirmations fail closed with `timeout`, questions answer
     /// `no_client` (the source's library-caller shape).
@@ -169,6 +186,9 @@ impl ToolEnv {
             access: FileAccess::new(base_dir),
             ledger: Mutex::new(HashMap::new()),
             store: None,
+            memories: Mutex::new(Vec::new()),
+            board_tasks: Mutex::new(Vec::new()),
+            memory_enabled: true,
             prompts: None,
             session_rules: Mutex::new(Vec::new()),
             session_id: String::new(),
@@ -301,6 +321,14 @@ pub fn run_implemented(
     let args = Value::Object(arguments.clone());
     match name {
         "todo_write" => Some(todo_write::execute(env, &args)),
+        "memory_search" => Some(Ok(memory_tools::search(env, arguments))),
+        "memory_save" => Some(Ok(memory_tools::save(env, arguments))),
+        "task_create" => Some(Ok(task_tools::create(env, arguments))),
+        "task_update" => Some(Ok(task_tools::update(env, arguments))),
+        "task_list" => Some(Ok(task_tools::list(env))),
+        "task_get" => Some(Ok(task_tools::get(env, arguments))),
+        "task_claim" => Some(Ok(task_tools::claim(env, arguments))),
+        "task_complete" => Some(Ok(task_tools::complete(env, arguments))),
         "glob" => Some(Ok(glob::execute(env, &args))),
         "grep" => Some(Ok(grep::execute(env, &args))),
         "read_file" => Some(Ok(read_file::execute(env, &args))),

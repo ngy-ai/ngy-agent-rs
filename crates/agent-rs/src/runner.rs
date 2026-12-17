@@ -98,9 +98,35 @@ pub fn run_prepared_task_with_broker(
         .ok()
         .and_then(|store| store.file_access_config().ok())
         .unwrap_or_default();
+    let (recalled_memories, memory_max_chars, memory_enabled) = match store.lock() {
+        Ok(store) => {
+            let config = store.memory_config().unwrap_or_default();
+            let records = if config.enabled {
+                store.list_memories().unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+            // `MemoryBook.__init__`: `max(0, int(value or 0)) or DEFAULT`.
+            // The settings loader can legitimately hand over 0 for a negative
+            // stored value; the book turns it back into the default budget.
+            let clamped = config.max_prompt_chars.max(0);
+            let max_chars = if clamped == 0 {
+                dao_rs::DEFAULT_MAX_PROMPT_CHARS as usize
+            } else {
+                clamped as usize
+            };
+            (records, max_chars, config.enabled)
+        }
+        Err(_) => (
+            Vec::new(),
+            dao_rs::DEFAULT_MAX_PROMPT_CHARS as usize,
+            true,
+        ),
+    };
     let mut env = ToolEnv::new(prepared.base_dir.as_deref(), prepared.permission_mode);
     env.access.set_policy(access_policy);
     env.store = Some(store.clone());
+    env.memory_enabled = memory_enabled;
     env.prompts = prompts;
     env.session_id = prepared.task.session_id.clone();
     env.task_id = task_id.clone();
@@ -134,6 +160,8 @@ pub fn run_prepared_task_with_broker(
         agent: Some(prepared.agent.clone()),
         agents_md_settings: Some(prepared.agents_md_settings),
         session_todos: prepared.session_todos.clone(),
+        recalled_memories,
+        memory_max_chars,
         should_stop: Some(stop_check),
         provider,
         tools,
