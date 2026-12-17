@@ -138,6 +138,41 @@ impl Shell {
         cx.notify();
     }
 
+    /// 从系统资源管理器拖进编辑区的文件（ADR-179）：按工作区相对路径走同一条
+    /// `open_code_file`；目录跳过，工作区外的文件不打开并在编辑区上方给出提示。
+    pub(crate) fn drop_code_files(
+        &mut self,
+        paths: &ExternalPaths,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(root) = self.code.root.clone() else {
+            return;
+        };
+        let mut outside = false;
+        let mut touched = false;
+        for dropped in paths.paths() {
+            if dropped.is_dir() {
+                continue;
+            }
+            match code_rs::relative_from_absolute(&root, dropped) {
+                Some(relative) => {
+                    eprintln!("[code] drop open {relative}");
+                    self.open_code_file(&relative, window, cx);
+                    touched = true;
+                }
+                None => outside = true,
+            }
+        }
+        if outside {
+            self.code.file_error = Some(tr(self.lang, "codeDropOutsideWorkspace").to_string());
+            touched = true;
+        }
+        if touched {
+            cx.notify();
+        }
+    }
+
     pub(crate) fn close_code_tab_path(&mut self, path: &str) {
         let Some(index) = self.code.tabs.iter().position(|tab| tab.path == path) else {
             return;
@@ -274,11 +309,23 @@ impl Shell {
 
     pub(crate) fn code_editor_pane(&self, cx: &mut Context<Self>, theme: &Theme) -> AnyElement {
         let lang = self.lang;
+        let drop_target = cx.weak_entity();
+        let drop_highlight = theme.primary.opacity(0.08);
         let mut pane = v_flex()
+            .id("code-editor-pane")
             .flex_1()
             .min_h(px(0.))
             .min_w(px(0.))
-            .w_full();
+            .w_full()
+            // ADR-179：系统文件拖进编辑区时打开文件；`.drag_over` 只在指针悬停
+            // 编辑区且拖的是 `ExternalPaths` 时加一层淡底色作为落点提示。
+            .on_drop::<ExternalPaths>(move |paths, window, cx| {
+                let target = drop_target.clone();
+                let _ = target.update(cx, |this, cx| {
+                    this.drop_code_files(paths, window, cx);
+                });
+            })
+            .drag_over::<ExternalPaths>(move |style, _, _, _| style.bg(drop_highlight));
         if !self.code.tabs.is_empty() {
             // 页签条照 VS Code（ADR-140）：固定单行、横向可滚动，当前页签自动
             // 滚进视口；溢出时底部有细滚动条，滚轮由 gpui 映射到横轴。

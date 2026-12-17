@@ -924,6 +924,7 @@
   "codeMediaConverted": "Mit ffmpeg umgewandelt",
   "codeFileUnsaved": "Ungespeichert",
   "codeFileOpenFailed": "Die Datei kann nicht geöffnet werden.",
+  "codeDropOutsideWorkspace": "Nur Dateien in diesem Arbeitsbereich können per Drag & Drop geöffnet werden.",
   "codeFileBlocked": "Nicht anzeigbar",
   "codeBlockedBinary": "Das ist eine Binärdatei; der Editor kann ihren Inhalt nicht zeigen.",
   "codeBlockedTooLarge": "Die Datei ist zu groß, um sie im Editor zu öffnen.",

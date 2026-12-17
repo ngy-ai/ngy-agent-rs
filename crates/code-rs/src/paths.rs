@@ -63,6 +63,21 @@ pub fn relative_to_root(root: &Path, target: &Path) -> Result<String, CodeError>
     }
 }
 
+/// The workspace-relative path of a file dragged in from the operating system
+/// (ADR-179). Both sides pass through `resolve_path` first, so `..`, symlinks
+/// and Windows path casing cannot make a file inside the workspace look like
+/// it is outside it; the root itself and anything outside it answer `None`.
+pub fn relative_from_absolute(root: &Path, target: &Path) -> Option<String> {
+    let root = resolve_path(root);
+    let target = resolve_path(target);
+    let relative = relative_to_root(&root, &target).ok()?;
+    if relative == "." {
+        None
+    } else {
+        Some(relative)
+    }
+}
+
 /// `Path.resolve()` on a path that may not exist yet: resolve the existing
 /// ancestor (following symlinks) and normalise the rest lexically.
 pub fn resolve_path(path: &Path) -> PathBuf {

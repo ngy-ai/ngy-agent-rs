@@ -3,8 +3,8 @@ use std::path::PathBuf;
 
 use code_rs::{
     CodeError, OpenCommand, RevealCommand, open_command, open_in_default_app,
-    open_url_in_default_app, relative_to_root, resolve_in_workspace, reveal_command, stat_file,
-    workspace_root, write_html_preview_file,
+    open_url_in_default_app, relative_from_absolute, relative_to_root, resolve_in_workspace,
+    reveal_command, stat_file, workspace_root, write_html_preview_file,
 };
 
 fn temp_dir(label: &str) -> PathBuf {
@@ -83,6 +83,43 @@ fn resolve_rejects_escape_and_normalises_separators() {
         relative_to_root(&root, &base.join("other")).unwrap_err(),
         CodeError::forbidden()
     );
+    let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
+fn dropped_absolute_path_maps_back_inside_the_root() {
+    let base = temp_dir("drop");
+    let root = base.join("ws");
+    fs::create_dir_all(root.join("src")).unwrap();
+    let file = root.join("src").join("main.py");
+    fs::write(&file, b"print(1)").unwrap();
+
+    assert_eq!(
+        relative_from_absolute(&root, &file).as_deref(),
+        Some("src/main.py")
+    );
+    // `..` on a dropped path is resolved before the root check.
+    let roundabout = root.join("src").join("..").join("src").join("main.py");
+    assert_eq!(
+        relative_from_absolute(&root, &roundabout).as_deref(),
+        Some("src/main.py")
+    );
+    // The root itself and anything outside it are not workspace files.
+    assert_eq!(relative_from_absolute(&root, &root), None);
+    assert_eq!(relative_from_absolute(&root, &base), None);
+    assert_eq!(
+        relative_from_absolute(&root, &base.join("outside.txt")),
+        None
+    );
+    // Windows casing is not a different folder.
+    #[cfg(windows)]
+    {
+        let upper = PathBuf::from(file.to_string_lossy().to_uppercase());
+        assert_eq!(
+            relative_from_absolute(&root, &upper).as_deref(),
+            Some("src/main.py")
+        );
+    }
     let _ = fs::remove_dir_all(&base);
 }
 

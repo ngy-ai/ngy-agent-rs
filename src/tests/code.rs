@@ -658,10 +658,28 @@ fn code_doc_preview_keys_exist_in_every_language() {
         "codeEditorViewAria",
         "codeLoading",
         "codeFileOpenFailed",
+        "codeDropOutsideWorkspace",
     ];
     for lang in langs {
         for key in keys {
             assert!(i18n::has_key(lang, key), "{lang:?} 缺预览键 {key}");
         }
     }
+}
+
+#[test]
+fn editor_pane_accepts_files_dropped_from_the_os() {
+    let editor = include_str!("../pages/code/editor.rs");
+    assert!(
+        editor.contains(".on_drop::<ExternalPaths>"),
+        "编辑区必须挂系统文件拖放的落点（ADR-179）"
+    );
+    assert!(
+        editor.contains(".drag_over::<ExternalPaths>"),
+        "拖动文件悬停在编辑区上时要有落点底色"
+    );
+    assert!(
+        editor.contains("relative_from_absolute"),
+        "拖入的绝对路径必须经工作区相对路径检查后再打开"
+    );
 }

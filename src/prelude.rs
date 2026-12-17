@@ -29,10 +29,10 @@ pub(crate) use gpui_kit::component::sidebar::{
 pub(crate) use gpui_kit::component::{ActiveTheme as _, Theme, ThemeMode, h_flex, v_flex};
 pub(crate) use gpui_kit::{
     Anchor, AnyElement, App, AppContext as _, Axis, Bounds, ClickEvent, ClipboardItem, Context, Div,
-    Entity, FontWeight, InteractiveElement, IntoElement, ParentElement as _, Render, ScrollHandle,
-    SharedString, Stateful, StatefulInteractiveElement, Styled, Subscription, TaskExt as _,
-    TitlebarOptions, WeakEntity, Window, WindowAppearance, WindowBounds, WindowOptions, div, px,
-    size,
+    Entity, ExternalPaths, FontWeight, InteractiveElement, IntoElement, ParentElement as _, Render,
+    ScrollHandle, SharedString, Stateful, StatefulInteractiveElement, Styled, Subscription,
+    TaskExt as _, TitlebarOptions, WeakEntity, Window, WindowAppearance, WindowBounds,
+    WindowOptions, div, px, size,
 };
 pub(crate) use gpui_kit::prelude::FluentBuilder as _;
 pub(crate) use policy_rs::deny::{DenyArgumentDraft, DenyRule, DenyRuleDraft};

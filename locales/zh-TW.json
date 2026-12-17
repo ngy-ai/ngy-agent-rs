@@ -924,6 +924,7 @@
   "codeMediaConverted": "ffmpeg 轉碼",
   "codeFileUnsaved": "未儲存",
   "codeFileOpenFailed": "無法開啟該檔案。",
+  "codeDropOutsideWorkspace": "只能開啟目前工作區內的檔案。",
   "codeFileBlocked": "無法預覽",
   "codeBlockedBinary": "這是一個二進位檔案，編輯器無法顯示它的內容。",
   "codeBlockedTooLarge": "檔案過大，編輯器無法開啟它。",
