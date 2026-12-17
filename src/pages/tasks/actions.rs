@@ -10,6 +10,8 @@
 
 use crate::*;
 
+use super::composer::effective_model_id;
+
 /// 工作区要绑定的会话：源 `ensureWorkspaceSession` 取该工作区 `updated_at`
 /// 最新的那条；一条都没有时返回 `None`，由调用方写一条空会话。时间戳照库里的
 /// 原文比（ADR-014），不经过时间解析。
@@ -459,6 +461,7 @@ impl Shell {
                     self.selected_session = Some(new_session);
                     self.task_page = 1;
                     self.select_task(new_task);
+                    self.refresh_context_usage();
                     self.remember_open_session();
                 }
                 self.task_notice = Some(notice);
@@ -508,7 +511,8 @@ impl Shell {
         let Some(store) = &self.store else {
             return;
         };
-        if let Ok(Some(usage)) = store.session_context_usage(&session_id, self.composer_model.as_deref()) {
+        let model_id = effective_model_id(&self.data.models, self.composer_model.as_deref());
+        if let Ok(Some(usage)) = store.session_context_usage(&session_id, model_id.as_deref()) {
             self.context_usage = Some(usage);
         }
     }

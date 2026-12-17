@@ -14,6 +14,9 @@
 
 use std::rc::Rc;
 
+use gpui_kit::component::tooltip::Tooltip;
+
+use super::detail::{fixed_one, format_token_total};
 use crate::*;
 
 impl Shell {
@@ -223,56 +226,10 @@ impl Shell {
             .into_any_element()
     }
 
-    /// The context reading beside the send button: a ring colored by how close
-    /// the session is to the window's edge, with the fill growing toward the
-    /// percent (the source's `ContextMeter` ring), and the short percent beside
-    /// it — the full `used / max` numbers the source shows in its hover panel
-    /// would not fit a 320 px pane.
-    ///
-    /// No reading still shows an empty ring — a session nobody has asked anything
-    /// in yet has nothing to fill it with, and hiding the meter entirely read as
-    /// the feature being missing.
+    /// 发送按钮旁的上下文读数徽章：圆环按占比着色（≥80% 黄、≥95% 红），旁边
+    /// 保留紧凑的整数百分比；悬停时由 `context_meter_view` 弹出 Token 明细。
     pub(crate) fn context_meter(&self, theme: &Theme) -> AnyElement {
-        let (color, fill, label) = match self.context_usage.as_ref() {
-            Some(usage) => {
-                let color = if usage.percent >= 95.0 {
-                    theme.red
-                } else if usage.percent >= 80.0 {
-                    theme.yellow
-                } else {
-                    theme.foreground
-                };
-                let percent = usage.percent.clamp(0.0, 100.0);
-                let label = format!("{percent:.0}%");
-                (color, percent, Some(label))
-            }
-            // An unread session: an empty, quiet ring, not a colored zero.
-            None => (theme.border, 0.0, None),
-        };
-        // The dot inside the ring grows with the reading: 0% is a pinprick, 100%
-        // fills the ring's inner width (10 px inside the 14 px ring).
-        let dot = px(2.0 + 8.0 * fill as f32 / 100.0).max(px(2.0));
-        let mut meter = h_flex().items_center().gap_1().flex_shrink_0().child(
-            div()
-                .id("composer-context")
-                .size(px(14.))
-                .rounded_full()
-                .border_1()
-                .border_color(color)
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(div().size(dot).rounded_full().bg(color)),
-        );
-        if let Some(label) = label {
-            meter = meter.child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(label),
-            );
-        }
-        meter.into_any_element()
+        context_meter_view(theme, self.lang, self.context_usage.as_ref())
     }
 
     /// Picking a skill appends the source's line (`applySkill`): 「使用技能 名称」,
@@ -365,6 +322,7 @@ impl Shell {
                         let id = id.clone();
                         let _ = target.update(cx, |this, cx| {
                             this.composer_model = Some(id);
+                            this.refresh_context_usage();
                             cx.notify();
                         });
                     }),
@@ -439,10 +397,7 @@ impl Shell {
 
     /// The model the picker shows, same rule as `effective_agent_name`.
     fn effective_model_name(&self) -> Option<String> {
-        let id = self
-            .composer_model
-            .as_deref()
-            .or_else(|| self.data.models.first().map(|model| model.model_id.as_str()))?;
+        let id = effective_model_id(&self.data.models, self.composer_model.as_deref())?;
         self.data
             .models
             .iter()
@@ -454,6 +409,178 @@ impl Shell {
                     model.name.clone()
                 }
             })
+    }
+}
+
+/// 上下文徽章本体与悬停明细。抽成自由函数，测试可以直接钉住文案，窗口只负责
+/// 把已经缓存的 `ContextUsage` 交进来。
+pub(crate) fn context_meter_view(
+    theme: &Theme,
+    lang: Lang,
+    usage: Option<&dao_rs::ContextUsage>,
+) -> AnyElement {
+    let (color, fill, label, tip) = match usage {
+        Some(usage) => {
+            let color = if usage.percent >= 95.0 {
+                theme.red
+            } else if usage.percent >= 80.0 {
+                theme.yellow
+            } else {
+                theme.foreground
+            };
+            let fill = usage.percent.clamp(0.0, 100.0);
+            let label = format!("{fill:.0}%");
+            (
+                color,
+                fill,
+                Some(label),
+                Some(context_meter_tip(usage, lang)),
+            )
+        }
+        // An unread session: an empty, quiet ring, not a colored zero.
+        None => (theme.border, 0.0, None, None),
+    };
+    let aria_label: SharedString = tip
+        .as_ref()
+        .map(|tip| tip.summary.clone())
+        .unwrap_or_else(|| tr(lang, "composerContextUsed").to_string())
+        .into();
+    // The dot inside the ring grows with the reading: 0% is a pinprick, 100%
+    // fills the ring's inner width (10 px inside the 14 px ring).
+    let dot = px(2.0 + 8.0 * fill as f32 / 100.0).max(px(2.0));
+    h_flex()
+        .id("composer-context-meter")
+        .items_center()
+        .gap_1()
+        .flex_shrink_0()
+        .role(gpui_kit::Role::Image)
+        .aria_label(aria_label)
+        .child(
+            div()
+                .id("composer-context")
+                .size(px(14.))
+                .rounded_full()
+                .border_1()
+                .border_color(color)
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(div().size(dot).rounded_full().bg(color)),
+        )
+        .when_some(label, |this, label| {
+            this.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(label),
+            )
+        })
+        .when_some(tip, |this, tip| {
+            let summary: SharedString = tip.summary.into();
+            let breakdown: SharedString = tip.breakdown.into();
+            let limit: Option<SharedString> = tip.limit.map(Into::into);
+            this.tooltip(move |window, cx| {
+                let summary = summary.clone();
+                let breakdown = breakdown.clone();
+                let limit = limit.clone();
+                Tooltip::element(move |_, cx| {
+                    let theme = cx.theme();
+                    let mut content = v_flex()
+                        .gap_1()
+                        .max_w(px(360.))
+                        .child(div().child(summary.clone()))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.muted_foreground)
+                                .whitespace_normal()
+                                .child(breakdown.clone()),
+                        );
+                    if let Some(limit) = limit.clone() {
+                        content = content.child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.muted_foreground)
+                                .whitespace_normal()
+                                .child(limit),
+                        );
+                    }
+                    content
+                })
+                .p_2()
+                .build(window, cx)
+            })
+        })
+        .into_any_element()
+}
+
+/// 悬停面板的三行文本：首行对齐 CodeBuddy 的
+/// `76.3% · 229.0K / 300.0K 上下文已使用`，其余两行照搬 Web 端
+/// `ContextMeter.jsx` 的输入 / 输出明细与上限来源。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ContextMeterTip {
+    pub(crate) summary: String,
+    pub(crate) breakdown: String,
+    pub(crate) limit: Option<String>,
+}
+
+pub(crate) fn context_meter_tip(usage: &dao_rs::ContextUsage, lang: Lang) -> ContextMeterTip {
+    let used = format_token_total(usage.used_tokens);
+    let has_limit = usage.max_tokens > 0;
+    let reading = if has_limit {
+        format!(
+            "{} · {} / {}",
+            format_context_percent(usage.percent),
+            used,
+            format_token_total(usage.max_tokens)
+        )
+    } else {
+        used
+    };
+    let summary = format!("{} {}", reading, tr(lang, "composerContextUsed"));
+    let breakdown = format!(
+        "{} {} · {} {}",
+        tr(lang, "composerContextInput"),
+        format_token_total(usage.input_tokens),
+        tr(lang, "composerContextOutput"),
+        format_token_total(usage.output_tokens)
+    );
+    let limit = has_limit.then(|| {
+        let source = if usage.limit_source == "loop" {
+            tr(lang, "composerContextLimitLoop")
+        } else {
+            tr(lang, "composerContextLimitModel")
+        };
+        let mut line = format!("{} {}", tr(lang, "composerContextLimit"), source);
+        if !usage.model_name.is_empty() {
+            line.push_str(" · ");
+            line.push_str(&usage.model_name);
+        }
+        line
+    });
+    ContextMeterTip {
+        summary,
+        breakdown,
+        limit,
+    }
+}
+
+/// `resolveModelId` from `composerModelMemory.js`: keep the picked model when it
+/// still exists, otherwise fall back to the first model the picker shows.
+pub(crate) fn effective_model_id(models: &[Model], picked: Option<&str>) -> Option<String> {
+    picked
+        .filter(|id| models.iter().any(|model| model.model_id == *id))
+        .or_else(|| models.first().map(|model| model.model_id.as_str()))
+        .map(str::to_string)
+}
+
+/// `formatContextPercent` from `utils/contextUsage.js`: always one decimal, and
+/// zero / non-finite readings collapse to `0.0%`.
+pub(crate) fn format_context_percent(percent: f64) -> String {
+    if !percent.is_finite() || percent <= 0.0 {
+        "0.0%".to_string()
+    } else {
+        format!("{}%", fixed_one(percent))
     }
 }
 

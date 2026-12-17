@@ -379,7 +379,7 @@ pub(crate) fn format_token_total(tokens: i64) -> String {
 
 /// `Number.prototype.toFixed(1)` for a non-negative value: ties go up (1.25 →
 /// "1.3"), unlike Rust's round-half-to-even `{:.1}`.
-fn fixed_one(value: f64) -> String {
+pub(crate) fn fixed_one(value: f64) -> String {
     let tenths = (value * 10.0 + 0.5).floor() as i64;
     format!("{}.{}", tenths / 10, tenths % 10)
 }

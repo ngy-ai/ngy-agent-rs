@@ -660,6 +660,7 @@ impl Shell {
         self.composer_permission = None;
         self.composer_editing = Some(task_id);
         self.composer_error = None;
+        self.refresh_context_usage();
     }
 
     /// Leave edit mode and empty the query, so the next draft does not start from a
@@ -703,6 +704,7 @@ impl Shell {
         self.workspace_scope = None;
         self.selected_session = Some(session_id);
         self.select_task(task_id);
+        self.refresh_context_usage();
         self.remember_open_session();
     }
 
@@ -723,6 +725,7 @@ impl Shell {
             .filter(|session| session.workspace_id.as_deref() == Some(workspace_id.as_str()))
             .max_by(|left, right| left.updated_at.cmp(&right.updated_at))
             .map(|session| session.session_id.clone());
+        self.refresh_context_usage();
         self.session_menu.active_workspace_id = Some(workspace_id.clone());
         self.workspace_scope = Some(workspace_id);
         self.enter_task_workbench();

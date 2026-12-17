@@ -18,7 +18,7 @@
 //! poll that keeps a running turn fresh.
 
 mod actions;
-mod composer;
+pub(crate) mod composer;
 pub(crate) mod detail;
 pub(crate) mod event_detail;
 mod events;
