@@ -5,6 +5,8 @@
 
 use gpui_kit::assets::IconName;
 
+use super::model::code_language_for_path;
+use super::{CODE_ACTIVITY_WIDTH, CodeView};
 use crate::*;
 
 impl Shell {
