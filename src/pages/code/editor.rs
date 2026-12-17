@@ -3,6 +3,7 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Sizable as _;
+use gpui_kit::component::tab::{Tab as StyledTab, TabBar};
 
 use crate::*;
 
@@ -30,8 +31,13 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.code.explorer.active = Some(path.to_string());
-        self.reveal_code_in_explorer(path, cx);
+        // `path` 既可以是工作区相对路径，也可以是工作区外文件的绝对路径（ADR-181；
+        // 后者只在确认层放行后才会走到这里）：资源管理器只有工作区那棵树，不去定位它。
+        let outside = code_path_is_outside(path);
+        if !outside {
+            self.code.explorer.active = Some(path.to_string());
+            self.reveal_code_in_explorer(path, cx);
+        }
         if self.code.tabs.iter().any(|tab| tab.path == path) {
             self.code.active_tab = Some(path.to_string());
             self.code.file_error = None;
@@ -42,9 +48,7 @@ impl Shell {
         let Some(root) = self.code.root.clone() else {
             return;
         };
-        let size = code_rs::stat_file(&root, path)
-            .map(|stat| stat.size)
-            .unwrap_or(0);
+        let size = code_stat(&root, path).map(|stat| stat.size).unwrap_or(0);
         // 图片 / 音视频不读成文本（源 `useCodeFiles` 同样先认扩展名）：二进制
         // 字节进了编辑器只会被 415 拒绝，媒体卡片拿的是路径而不是内容。
         if let Some(media) = code_media_kind_for_path(path) {
@@ -64,7 +68,7 @@ impl Shell {
             return;
         }
         let language = code_grammar_for_path(path);
-        match code_rs::read_file(&root, path) {
+        match code_read(&root, path) {
             Ok(file) => {
                 if file.truncated {
                     eprintln!("[code] open file {path} blocked: too large ({} bytes)", file.size);
@@ -138,8 +142,9 @@ impl Shell {
         cx.notify();
     }
 
-    /// 从系统资源管理器拖进编辑区的文件（ADR-179）：按工作区相对路径走同一条
-    /// `open_code_file`；目录跳过，工作区外的文件不打开并在编辑区上方给出提示。
+    /// 从系统资源管理器拖进编辑区的文件（ADR-179）：目录跳过；工作区内文件按
+    /// 相对路径立即打开；工作区外文件交给确认层（ADR-181）——用户点「打开」前
+    /// 不读、不放页签。
     pub(crate) fn drop_code_files(
         &mut self,
         paths: &ExternalPaths,
@@ -149,23 +154,21 @@ impl Shell {
         let Some(root) = self.code.root.clone() else {
             return;
         };
-        let mut outside = false;
+        let files: Vec<PathBuf> = paths
+            .paths()
+            .into_iter()
+            .filter(|dropped| !dropped.is_dir())
+            .map(|dropped| dropped.to_path_buf())
+            .collect();
+        let (inside, outside) = code_drop_plan(&root, &files);
         let mut touched = false;
-        for dropped in paths.paths() {
-            if dropped.is_dir() {
-                continue;
-            }
-            match code_rs::relative_from_absolute(&root, dropped) {
-                Some(relative) => {
-                    eprintln!("[code] drop open {relative}");
-                    self.open_code_file(&relative, window, cx);
-                    touched = true;
-                }
-                None => outside = true,
-            }
+        for relative in inside {
+            eprintln!("[code] drop open {relative}");
+            self.open_code_file(&relative, window, cx);
+            touched = true;
         }
-        if outside {
-            self.code.file_error = Some(tr(self.lang, "codeDropOutsideWorkspace").to_string());
+        if !outside.is_empty() {
+            self.request_open_outside_files(outside, window, cx);
             touched = true;
         }
         if touched {
@@ -289,7 +292,7 @@ impl Shell {
         let Some(root) = self.code.root.clone() else {
             return;
         };
-        match code_rs::write_file(&root, &path, &value) {
+        match code_write(&root, &path, &value) {
             Ok(written) => {
                 self.code.tabs[index].saved = value;
                 self.code.file_error = None;
@@ -327,26 +330,51 @@ impl Shell {
             })
             .drag_over::<ExternalPaths>(move |style, _, _, _| style.bg(drop_highlight));
         if !self.code.tabs.is_empty() {
-            // 页签条照 VS Code（ADR-140）：固定单行、横向可滚动，当前页签自动
-            // 滚进视口；溢出时底部有细滚动条，滚轮由 gpui 映射到横轴。
-            let mut strip = h_flex()
-                .id("code-tabs-strip")
-                .items_center()
-                .gap_1()
-                .w_full()
+            // 页签条用 gpui-kit 的 TabBar（TabVariant::Tab，ADR-141）：组件自带
+            // 单行横向滚动、当前页签聚焦与方向键切换、右键菜单按页签索引分发；
+            // 外层仍覆写细横向滚动条，与既有观感一致。
+            let active_index = self
+                .code
+                .active_tab
+                .as_deref()
+                .and_then(|active| self.code.tabs.iter().position(|tab| tab.path == active))
+                .unwrap_or(0);
+            let menu_states = std::rc::Rc::new(
+                self.code
+                    .tabs
+                    .iter()
+                    .map(|tab| {
+                        crate::pages::code::tab_menu::CodeTabMenuState::collect(self, cx, tab)
+                    })
+                    .collect::<Vec<_>>(),
+            );
+            let menu_weak = cx.weak_entity();
+            let mut tab_bar = TabBar::new("code-tabs-strip")
+                .flex_1()
                 .min_w(px(0.))
-                .pb(px(4.))
-                .overflow_x_scroll()
-                .track_scroll(&self.code.tabs_scroll);
+                .selected_index(active_index)
+                .track_scroll(&self.code.tabs_scroll)
+                .context_menu(move |ix, menu, window, cx| {
+                    let Some(state) = menu_states.get(ix).cloned() else {
+                        return menu;
+                    };
+                    crate::pages::code::tab_menu::fill_code_tab_menu(
+                        menu,
+                        window,
+                        cx,
+                        menu_weak.clone(),
+                        state,
+                    )
+                });
             for tab in &self.code.tabs {
-                strip = strip.child(self.code_editor_tab(cx, theme, tab));
+                tab_bar = tab_bar.child(self.code_editor_tab(cx, theme, tab));
             }
             let tabs = h_flex()
                 .relative()
                 .flex_1()
                 .min_w(px(0.))
                 .overflow_x_hidden()
-                .child(strip)
+                .child(tab_bar)
                 .child(
                     Scrollbar::horizontal(&self.code.tabs_scroll)
                         .mode(ScrollbarMode::Always)
@@ -513,7 +541,7 @@ impl Shell {
         cx: &mut Context<Self>,
         theme: &Theme,
         tab: &CodeTab,
-    ) -> AnyElement {
+    ) -> StyledTab {
         let lang = self.lang;
         let weak = cx.weak_entity();
         let active = self.code.active_tab.as_deref() == Some(tab.path.as_str());
@@ -523,37 +551,16 @@ impl Shell {
             }
             CodeTabContent::Media(_) | CodeTabContent::Blocked(_) => false,
         };
-        let menu_weak = cx.weak_entity();
-        let menu_state = crate::pages::code::tab_menu::CodeTabMenuState::collect(self, cx, tab);
         let name = tab.path.rsplit('/').next().unwrap_or(&tab.path).to_string();
         let select_target = weak.clone();
         let select_path = tab.path.clone();
         let close_target = weak;
         let close_path = tab.path.clone();
-        let hover_bg = if active {
-            theme.tab_active
-        } else {
-            theme.secondary_hover
-        };
-        h_flex()
-            .id(SharedString::from(format!("code-tab-{}", tab.path)))
-            .relative()
-            .items_center()
-            .gap_0()
-            // 关闭按钮自己占 24×24（12px 图标居中，右侧已含 6px 内空），
-            // 页签右边再留 8px 就叠成 14px 空白；这里只留 2px，视觉上
-            // 与左边 8px 的内边距齐平。
-            .pl_2()
-            .pr(px(2.))
-            .py(px(3.))
-            .rounded_md()
+        StyledTab::new()
             .flex_shrink_0()
             .max_w(gpui_kit::relative(1.))
-            .text_color(if active {
-                theme.tab_active_foreground
-            } else {
-                theme.tab_foreground
-            })
+            .when(active, |el| el.font_weight(FontWeight::SEMIBOLD))
+            .aria_label(name.clone())
             .child(
                 h_flex()
                     .items_center()
@@ -574,9 +581,6 @@ impl Shell {
                             .text_xs()
                             .whitespace_nowrap()
                             .text_ellipsis()
-                            // 字重挂在标题自己身上，不挂在这一行：`context_menu` 是行的子元素，
-                            // 菜单 prepaint 时会继承行的文字样式，挂行上整张右键菜单都会加粗。
-                            .when(active, |this| this.font_weight(FontWeight::SEMIBOLD))
                             .child(name),
                     )
                     .when(tab.pinned, |el| {
@@ -593,39 +597,28 @@ impl Shell {
                                 .text_color(theme.muted_foreground)
                                 .child("\u{25cf}"),
                         )
-                    }),
+                    })
+                    .child(
+                        Button::new(SharedString::from(format!(
+                            "code-tab-close-{}",
+                            tab.path
+                        )))
+                        .ghost()
+                        .small()
+                        .icon(IconName::X)
+                        .tooltip(tr(lang, "codeTabClose"))
+                        .on_click(move |_, _, cx| {
+                            cx.stop_propagation();
+                            let target = close_target.clone();
+                            let path = close_path.clone();
+                            let _ = target.update(cx, |this, cx| {
+                                this.close_code_tab_path(&path);
+                                cx.notify();
+                            });
+                        }),
+                    ),
             )
-            .child(
-                Button::new(SharedString::from(format!("code-tab-close-{}", tab.path)))
-                    .ghost()
-                    .small()
-                    .icon(IconName::X)
-                    .tooltip(tr(lang, "codeTabClose"))
-                    .on_click(move |_, _, cx| {
-                        cx.stop_propagation();
-                        let target = close_target.clone();
-                        let path = close_path.clone();
-                        let _ = target.update(cx, |this, cx| {
-                            this.close_code_tab_path(&path);
-                            cx.notify();
-                        });
-                    }),
-            )
-            .when(active, |el| {
-                // 激活页签的底色与顶边强调线（选中页签悬停不改变底色）。
-                el.child(
-                    div()
-                        .absolute()
-                        .top_0()
-                        .left(px(2.))
-                        .right(px(2.))
-                        .h(px(2.))
-                        .rounded_full()
-                        .bg(theme.primary),
-                )
-                .bg(theme.tab_active)
-            })
-            .click_with(theme, hover_bg, move |_, _, app| {
+            .on_click(move |_, _, app| {
                 let target = select_target.clone();
                 let path = select_path.clone();
                 let _ = target.update(app, |this, cx| {
@@ -634,15 +627,5 @@ impl Shell {
                     cx.notify();
                 });
             })
-            .context_menu(move |menu, window, cx| {
-                crate::pages::code::tab_menu::fill_code_tab_menu(
-                    menu,
-                    window,
-                    cx,
-                    menu_weak.clone(),
-                    menu_state.clone(),
-                )
-            })
-            .into_any_element()
     }
 }
