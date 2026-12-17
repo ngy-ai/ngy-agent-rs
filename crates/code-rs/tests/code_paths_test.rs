@@ -4,9 +4,9 @@ use std::path::PathBuf;
 use code_rs::{
     CodeError, OpenCommand, RevealCommand, absolute_code_path, copy_files_into,
     is_absolute_code_path, open_absolute_in_default_app, open_command, open_in_default_app,
-    open_url_in_default_app, read_absolute_file, relative_from_absolute, relative_to_root,
-    resolve_in_workspace, reveal_absolute_in_file_manager, reveal_command, stat_absolute_file,
-    stat_file, workspace_root, write_absolute_file, write_html_preview_file,
+    open_url_in_default_app, read_absolute_file, read_file, relative_from_absolute,
+    relative_to_root, resolve_in_workspace, reveal_absolute_in_file_manager, reveal_command,
+    stat_absolute_file, stat_file, workspace_root, write_absolute_file, write_html_preview_file,
 };
 
 fn temp_dir(label: &str) -> PathBuf {
@@ -274,7 +274,7 @@ fn absolute_file_helpers_work_outside_the_root_and_refuse_relative_paths() {
         );
     }
 
-    // 不存在 / 目录是 404；二进制照读，并标记成只读文本（ADR-191）。
+    // 不存在 / 目录是 404；二进制不再解码成有损文本，只返回大小与标记（ADR-201）。
     let missing = absolute_code_path(&base.join("missing.txt")).unwrap();
     assert_eq!(
         read_absolute_file(&missing),
@@ -293,6 +293,61 @@ fn absolute_file_helpers_work_outside_the_root_and_refuse_relative_paths() {
     let binary = read_absolute_file(&binary).unwrap();
     assert!(binary.binary);
     assert_eq!(binary.size, 4);
+    assert!(binary.content.is_empty());
+    let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
+fn non_utf8_text_and_late_nul_bytes_are_not_shown_as_text() {
+    let base = temp_dir("binary");
+    let root = base.join("ws");
+    fs::create_dir_all(&root).unwrap();
+
+    // Valid UTF-8 (including multibyte text) stays editable text.
+    fs::write(root.join("hello.txt"), "你好, editor\n").unwrap();
+    let hello = read_file(&root, "hello.txt").unwrap();
+    assert!(!hello.binary);
+    assert_eq!(hello.content, "你好, editor\n");
+
+    // GBK / Latin-1 bytes are an unsupported text encoding, not lossy text.
+    fs::write(root.join("latin1.txt"), b"caf\xe9\n").unwrap();
+    let latin1 = read_file(&root, "latin1.txt").unwrap();
+    assert!(latin1.binary);
+    assert!(latin1.content.is_empty());
+
+    // UTF-16 contains NUL bytes and gets the same card.
+    fs::write(root.join("utf16.txt"), [0xff, 0xfe, b'a', 0, b'b', 0]).unwrap();
+    let utf16 = read_file(&root, "utf16.txt").unwrap();
+    assert!(utf16.binary);
+    assert!(utf16.content.is_empty());
+
+    // A NUL after the source's 8 KiB sniff window is still binary.
+    let mut late = vec![b'a'; 9000];
+    late.push(0);
+    fs::write(root.join("late.bin"), late).unwrap();
+    let late = read_file(&root, "late.bin").unwrap();
+    assert!(late.binary);
+    assert_eq!(late.size, 9001);
+    assert!(late.content.is_empty());
+
+    let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
+fn utf8_sequence_split_across_read_chunks_stays_text() {
+    let base = temp_dir("utf8-split");
+    let root = base.join("ws");
+    fs::create_dir_all(&root).unwrap();
+    // 8 KiB sniff window ends inside the three-byte UTF-8 sequence for 你.
+    let mut bytes = vec![b'a'; 8191];
+    bytes.extend_from_slice("你".as_bytes());
+    bytes.extend_from_slice(b"tail");
+    fs::write(root.join("split.txt"), &bytes).unwrap();
+
+    let file = read_file(&root, "split.txt").unwrap();
+    assert!(!file.binary);
+    assert_eq!(file.size, 8191 + 3 + 4);
+    assert!(file.content.ends_with("你tail"));
     let _ = fs::remove_dir_all(&base);
 }
 

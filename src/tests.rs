@@ -10,6 +10,7 @@ mod agents_workspaces;
 mod code;
 mod code_ai_column;
 mod code_archive;
+mod code_binary;
 mod code_breadcrumbs;
 mod code_drop;
 mod code_open_with;

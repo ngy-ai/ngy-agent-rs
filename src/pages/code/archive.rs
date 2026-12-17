@@ -111,7 +111,6 @@ impl Shell {
             saved: String::new(),
             content: CodeTabContent::Archive(Box::new(view)),
             size,
-            read_only: false,
             pinned: false,
             open_mode: CodeOpenMode::Text,
             editor_subscription: None,

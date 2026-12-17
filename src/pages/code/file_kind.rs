@@ -1,6 +1,6 @@
 //! File-type questions the coding page asks without touching the disk: the
-//! Content-Type a blocked card prints, the compact byte size, and whether a
-//! suffix is one of the two archive containers worth probing.
+//! Content-Type a binary / media card prints, the compact byte size, and
+//! whether a suffix is one of the two archive containers worth probing.
 
 /// The extension of the last path segment, lowercased; directories never
 /// participate. `model.rs` re-exports this for media and preview decisions.
@@ -12,9 +12,9 @@ pub(crate) fn code_extension(path: &str) -> String {
     }
 }
 
-/// The Content-Type a blocked-file card prints. The web console got this from
-/// the service's `mimetypes.guess_type`; the window has no HTTP layer, so the
-/// common extensions are mapped here and everything else falls back to the
+/// The Content-Type a binary / media card prints. The web console got this
+/// from the service's `mimetypes.guess_type`; the window has no HTTP layer, so
+/// the common extensions are mapped here and everything else falls back to the
 /// same `application/octet-stream` the service uses.
 pub(crate) fn code_mime_for_path(path: &str) -> &'static str {
     match code_extension(path).as_str() {
@@ -72,7 +72,7 @@ pub(crate) fn code_mime_for_path(path: &str) -> &'static str {
 }
 
 /// `formatBytes` from `web-admin/src/utils/format.js`, used by the media and
-/// blocked-file cards.
+/// binary information cards.
 pub(crate) fn code_format_bytes(value: u64) -> String {
     let size = value as f64;
     if size < 1024.0 {
@@ -98,4 +98,14 @@ pub(crate) fn code_is_archive_path(path: &str) -> bool {
 /// the image viewer without throwing away the editor buffer.
 pub(crate) fn code_is_svg_path(path: &str) -> bool {
     code_extension(path) == "svg"
+}
+
+/// 二进制 / 非 UTF-8 信息卡的事实行（ADR-201）：大小、类型、路径。顺序就是
+/// 卡片里的行序，信息卡与测试读同一份列表。
+pub(crate) fn code_binary_facts(path: &str, size: u64) -> Vec<(&'static str, String)> {
+    vec![
+        ("codeMediaInfoBytes", code_format_bytes(size)),
+        ("codeBlockedType", code_mime_for_path(path).to_string()),
+        ("codeMediaInfoPath", path.to_string()),
+    ]
 }

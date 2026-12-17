@@ -1349,5 +1349,9 @@
   "codeArchivePreviewTruncated": "预览已截断",
   "codeArchivePreviewBinary": "二进制，以十六进制显示",
   "codeArchiveNotRecognized": "文件字节不是可识别的 pak / asar 归档。",
-  "codeEditorPlainText": "纯文本"
+  "codeEditorPlainText": "纯文本",
+  "codeFileBinary": "二进制",
+  "codeBinaryUnsupported": "此文件是二进制文件或使用了不受支持的文本编码，所以无法在文本编辑器中显示。",
+  "codeBinaryInfoTitle": "文件信息",
+  "codeBinaryOpenSystem": "用系统默认应用打开"
 }

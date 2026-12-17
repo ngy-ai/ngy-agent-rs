@@ -183,12 +183,13 @@ impl CodeMediaSession {
 
 }
 
-/// 一个页签的内容：文本可编辑（二进制解码后的文本只读），图片/音视频是媒体
-/// 预览，压缩包是条目列表。
+/// 一个页签的内容：文本可编辑，图片/音视频是媒体预览，压缩包是条目列表，
+/// 二进制 / 非 UTF-8 文本是文件信息卡（ADR-201）。
 pub(crate) enum CodeTabContent {
     Text { editor: Entity<EditorState> },
     Media(CodeMediaKind),
     Archive(Box<archive::CodeArchiveTab>),
+    Binary,
 }
 
 /// 编辑器里的一个文件页签。
@@ -198,10 +199,8 @@ pub(crate) struct CodeTab {
     /// 压缩包页签没有文本，记空串。
     pub(crate) saved: String,
     pub(crate) content: CodeTabContent,
-    /// 打开时记下的文件字节数，供媒体卡片显示（`stat_file` 失败记 0）。
+    /// 打开时记下的文件字节数，供媒体与二进制信息卡显示（`stat_file` 失败记 0）。
     pub(crate) size: u64,
-    /// 二进制文件按有损文本展示，禁止写回，否则会把解不出来的字节抹掉。
-    pub(crate) read_only: bool,
     /// 右键菜单「固定」后为真（ADR-136）：页签显示图钉、稳定排到页签条左侧，
     /// 并且不被「关闭其他 / 左侧 / 右侧 / 全部」批量关掉。
     pub(crate) pinned: bool,
@@ -427,7 +426,7 @@ impl Shell {
             CodeTabContent::Text { editor } => {
                 code_tab_dirty(editor.read(cx).value().as_ref(), &tab.saved)
             }
-            CodeTabContent::Media(_) | CodeTabContent::Archive(_) => false,
+            _ => false,
         })
     }
 

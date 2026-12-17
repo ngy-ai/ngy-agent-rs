@@ -475,7 +475,7 @@ fn open_with_options_only_list_real_window_openers() {
         available("notes.pak", true),
         [CodeOpenWith::Text, CodeOpenWith::Archive, CodeOpenWith::System]
     );
-    // 源 `media.js` 把 svg 留给文本编辑器；被阻断的二进制页签只剩系统默认
+    // 源 `media.js` 把 svg 留给文本编辑器；二进制信息卡页签只剩系统默认
     // 应用这一条真实出口。
     assert_eq!(
         available("images/icon.svg", true),
@@ -861,25 +861,16 @@ fn outside_files_are_only_read_after_the_confirmation_modal() {
 }
 
 #[test]
-fn editor_profile_opens_every_file_and_only_degrades_the_display() {
-    let normal = code_editor_profile("src/main.rs", 10, false);
+fn editor_profile_only_degrades_the_display_for_heavy_text() {
+    let normal = code_editor_profile("src/main.rs", 10);
     assert_eq!(normal.language, "rust");
     assert!(normal.folding);
     assert!(normal.soft_wrap);
-    assert!(!normal.read_only);
-
-    // Binary bytes are shown as lossy text and never written back.
-    let binary = code_editor_profile("assets/logo.bin", 64, true);
-    assert_eq!(binary.language, "plaintext");
-    assert!(!binary.folding);
-    assert!(!binary.soft_wrap);
-    assert!(binary.read_only);
 
     // 14.6 MB, the size that used to trigger the refusal: still editable, with
     // the expensive display work turned off.
-    let heavy = code_editor_profile("LICENSES.chromium.html", 14_600_000, false);
+    let heavy = code_editor_profile("LICENSES.chromium.html", 14_600_000);
     assert_eq!(heavy.language, "plaintext");
     assert!(!heavy.folding);
     assert!(!heavy.soft_wrap);
-    assert!(!heavy.read_only);
 }

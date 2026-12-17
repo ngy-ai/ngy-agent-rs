@@ -1,5 +1,5 @@
 //! 页签条下面的面包屑行（VS Code 的 Breadcrumbs）：从工作区根到当前文件的
-//! 路径分段，右端是当前页签的语言模式。
+//! 路径分段，右端是语言模式或页签类型（媒体 / 归档 / 二进制）。
 //!
 //! 路径段用 `/` 拼、点了在资源管理器里定位；工作区外的页签（ADR-181）按绝对
 //! 路径展示，没有资源管理器目标，分段只读。符号面包屑（函数 / 标题层级）需要
@@ -170,6 +170,7 @@ impl Shell {
                 .map(str::to_string)
                 .unwrap_or_else(|| tr(lang, "codeEditorPlainText").to_string()),
             CodeTabContent::Media(_) => tr(lang, "codeFileMedia").to_string(),
+            CodeTabContent::Binary => tr(lang, "codeFileBinary").to_string(),
             // 压缩包页签由 archive 分支提供；这里按后缀辨认，避免面包屑模块
             // 依赖那一支的枚举变体（那是另一个单元的改动）。
             _ if code_breadcrumb_archive_path(&tab.path) => tr(lang, "codeFileArchive").to_string(),

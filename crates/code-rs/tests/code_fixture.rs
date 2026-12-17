@@ -103,10 +103,11 @@ fn code_api_fixture() {
 
     for command in fixture["requests"]["commands"].as_array().unwrap() {
         let name = command["name"].as_str().unwrap();
-        // ADR-191 deliberately deviates from the source for these two: the
-        // window opens every file the machine can hold, so the source's
-        // 413 / 415 refusals are asserted as successes below instead.
-        if matches!(name, "read binary" | "read too large") {
+        // ADR-191/201 deliberately deviate from the source for these three:
+        // the window opens every file the machine can hold, and bytes that are
+        // not UTF-8 text are flagged for the information card instead of
+        // being decoded with replacement characters.
+        if matches!(name, "read binary" | "read bad utf8" | "read too large") {
             continue;
         }
         let op = command["op"].as_str().unwrap();
@@ -209,12 +210,16 @@ fn code_api_fixture() {
         assert_eq!(&actual, expected, "command `{name}` diverged");
     }
 
-    // ADR-191: a binary file is decoded for display and flagged, and a file
-    // past the source's old 2 MB cap is read in full.
+    // ADR-191: a file past the source's old 2 MB cap is read in full.
+    // ADR-201: binary and non-UTF-8 files are flagged without lossy content.
     let binary = read_file(&ws, "binary.dat").unwrap();
     assert!(binary.binary);
     assert_eq!(binary.size, 7);
-    assert_eq!(binary.content, "\u{0}\u{11}\"ask\n");
+    assert!(binary.content.is_empty());
+    let bad_utf8 = read_file(&ws, "bad_utf8.txt").unwrap();
+    assert!(bad_utf8.binary);
+    assert_eq!(bad_utf8.size, 13);
+    assert!(bad_utf8.content.is_empty());
     let big = read_file(&ws, "big.txt").unwrap();
     assert!(!big.binary);
     assert_eq!(big.size, 2_000_001);

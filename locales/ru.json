@@ -1349,5 +1349,9 @@
   "codeArchivePreviewTruncated": "Предпросмотр обрезан",
   "codeArchivePreviewBinary": "Двоичные данные, показаны в hex",
   "codeArchiveNotRecognized": "Байты файла не являются распознанным архивом pak или asar.",
-  "codeEditorPlainText": "Обычный текст"
+  "codeEditorPlainText": "Обычный текст",
+  "codeFileBinary": "Двоичный",
+  "codeBinaryUnsupported": "Файл не отображается в текстовом редакторе, поскольку он является двоичным или использует неподдерживаемую текстовую кодировку.",
+  "codeBinaryInfoTitle": "Сведения о файле",
+  "codeBinaryOpenSystem": "Открыть в приложении по умолчанию"
 }

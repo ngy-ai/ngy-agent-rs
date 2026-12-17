@@ -197,11 +197,11 @@ impl Shell {
         editor: &Entity<EditorState>,
     ) -> AnyElement {
         match tab.open_mode {
-            CodeOpenMode::Text => code_editor_widget(tab, editor),
+            CodeOpenMode::Text => code_editor_widget(editor),
             CodeOpenMode::HtmlPreview | CodeOpenMode::MarkdownPreview => self
                 .code_doc_preview_body(cx, theme, tab)
-                .unwrap_or_else(|| code_editor_widget(tab, editor)),
-            CodeOpenMode::MarkdownSplit => self.code_markdown_split_body(cx, theme, tab, editor),
+                .unwrap_or_else(|| code_editor_widget(editor)),
+            CodeOpenMode::MarkdownSplit => self.code_markdown_split_body(cx, theme, editor),
             CodeOpenMode::ImageViewer => self.code_svg_image_view(cx, theme, tab, editor),
         }
     }
@@ -212,7 +212,6 @@ impl Shell {
         &self,
         cx: &mut Context<Self>,
         theme: &Theme,
-        tab: &CodeTab,
         editor: &Entity<EditorState>,
     ) -> AnyElement {
         let text = editor.read(cx).value().to_string();
@@ -223,7 +222,7 @@ impl Shell {
             .min_w(px(0.))
             .w_full()
             .items_stretch()
-            .child(code_editor_widget(tab, editor))
+            .child(code_editor_widget(editor))
             .child(div().w(px(1.)).h_full().flex_shrink_0().bg(theme.border))
             .child(
                 v_flex()
@@ -240,18 +239,13 @@ impl Shell {
     }
 }
 
-fn code_editor_widget(tab: &CodeTab, editor: &Entity<EditorState>) -> AnyElement {
+fn code_editor_widget(editor: &Entity<EditorState>) -> AnyElement {
     div()
         .flex_1()
         .min_h(px(0.))
         .min_w(px(0.))
         .w_full()
         .h_full()
-        .child(
-            Editor::new(editor)
-                .readonly(tab.read_only)
-                .w_full()
-                .h_full(),
-        )
+        .child(Editor::new(editor).w_full().h_full())
         .into_any_element()
 }

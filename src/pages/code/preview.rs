@@ -1,12 +1,15 @@
-//! 文件列里的非文本内容：图片预览与原生音视频播放器。
+//! 文件列里的非文本内容：图片预览、原生音视频播放器与二进制文件信息卡。
 //!
 //! 图片直接渲染；音频 / 视频走 `media-rs` 解码与 GPUI 原生控件（ADR-184），
-//! 不再创建 WebView 子窗口。元数据探测期间显示文件标题与「正在检查文件…」。
+//! 不再创建 WebView 子窗口。二进制 / 非 UTF-8 文件不把字节有损解码成乱码，
+//! 改为文件信息与无法在文本编辑器显示的提示（ADR-201）。
 
 use std::sync::Arc;
 
+use gpui_kit::assets::IconName;
 use gpui_kit::{ObjectFit, StyledImage as _, img};
 
+use super::file_kind::code_binary_facts;
 use crate::*;
 
 impl Shell {
@@ -189,6 +192,150 @@ impl Shell {
                 code_mime_for_path(&tab.path),
                 code_format_bytes(tab.size)
             )))
+            .into_any_element()
+    }
+
+    /// 二进制 / 非 UTF-8 文件：文件信息、说明与两个真实可用的出口（ADR-201）。
+    /// 不复用编辑器，也不会出现乱码或被保存写回。
+    pub(crate) fn code_binary_view(
+        &self,
+        cx: &mut Context<Self>,
+        theme: &Theme,
+        tab: &CodeTab,
+    ) -> AnyElement {
+        let lang = self.lang;
+        let name = tab.path.rsplit('/').next().unwrap_or(&tab.path).to_string();
+        let open_target = cx.weak_entity();
+        let open_path = tab.path.clone();
+        let open_button = action_button(theme, tr(lang, "codeBinaryOpenSystem"), false)
+            .id("code-binary-open-system")
+            .click(theme, move |_, _, app| {
+                let target = open_target.clone();
+                let path = open_path.clone();
+                let _ = target.update(app, |this, cx| {
+                    let Some(root) = this.code.root.clone() else {
+                        return;
+                    };
+                    match code_open_default(&root, &path) {
+                        Ok(()) => {
+                            this.code.file_error = None;
+                        }
+                        Err(error) => {
+                            eprintln!(
+                                "[code] open binary {path} with system app failed: {}",
+                                error.detail
+                            );
+                            this.code.file_error = Some(error.detail);
+                        }
+                    }
+                    cx.notify();
+                });
+            });
+        let reveal_target = cx.weak_entity();
+        let reveal_path = tab.path.clone();
+        let reveal_button = action_button(theme, tr(lang, "codeMenuRevealSystem"), false)
+            .id("code-binary-reveal")
+            .click(theme, move |_, _, app| {
+                let target = reveal_target.clone();
+                let path = reveal_path.clone();
+                let _ = target.update(app, |this, cx| {
+                    this.reveal_code_path(&path);
+                    cx.notify();
+                });
+            });
+        let mut facts = v_flex().w_full().gap_3();
+        for (key, value) in code_binary_facts(&tab.path, tab.size) {
+            facts = facts.child(
+                v_flex()
+                    .w_full()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(tr(lang, key)),
+                    )
+                    .child(
+                        div()
+                            .w_full()
+                            .min_w(px(0.))
+                            .text_sm()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .child(value),
+                    ),
+            );
+        }
+        v_flex()
+            .id("code-binary-view")
+            .flex_1()
+            .min_h(px(0.))
+            .min_w(px(0.))
+            .w_full()
+            .overflow_y_scroll()
+            .p_4()
+            .items_center()
+            .child(
+                v_flex()
+                    .w_full()
+                    .max_w(px(560.))
+                    .gap_4()
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                Icon::new(IconName::FileText)
+                                    .size(px(18.))
+                                    .flex_shrink_0()
+                                    .text_color(theme.muted_foreground),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w(px(0.))
+                                    .text_lg()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
+                                    .child(name),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .w_full()
+                            .p_3()
+                            .rounded_md()
+                            .border_1()
+                            .border_color(theme.border)
+                            .bg(theme.muted)
+                            .text_sm()
+                            .whitespace_normal()
+                            .child(tr(lang, "codeBinaryUnsupported")),
+                    )
+                    .child(
+                        v_flex()
+                            .w_full()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(theme.muted_foreground)
+                                    .child(tr(lang, "codeBinaryInfoTitle")),
+                            )
+                            .child(facts),
+                    )
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .flex_wrap()
+                            .gap_2()
+                            .child(open_button)
+                            .child(reveal_button),
+                    ),
+            )
             .into_any_element()
     }
 }

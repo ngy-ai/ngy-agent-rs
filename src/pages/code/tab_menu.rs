@@ -44,13 +44,14 @@ impl CodeTabMenuState {
             CodeTabContent::Text { editor } => {
                 code_tab_dirty(editor.read(cx).value().as_ref(), &tab.saved)
             }
-            CodeTabContent::Media(_) | CodeTabContent::Archive(_) => false,
+            _ => false,
         };
         let current = match &tab.content {
             CodeTabContent::Text { .. } => Some(CodeOpenWith::Text),
             CodeTabContent::Media(CodeMediaKind::Image) => Some(CodeOpenWith::Image),
             CodeTabContent::Media(_) => Some(CodeOpenWith::Media),
             CodeTabContent::Archive(_) => Some(CodeOpenWith::Archive),
+            CodeTabContent::Binary => None,
         };
         Self {
             path: tab.path.clone(),
@@ -270,14 +271,9 @@ impl Shell {
             .tabs
             .iter()
             .find(|tab| tab.path == path)
-            .and_then(|tab| {
-                if tab.read_only {
-                    return None;
-                }
-                match &tab.content {
-                    CodeTabContent::Text { editor } => Some(editor.read(cx).value().to_string()),
-                    CodeTabContent::Media(_) | CodeTabContent::Archive(_) => None,
-                }
+            .and_then(|tab| match &tab.content {
+                CodeTabContent::Text { editor } => Some(editor.read(cx).value().to_string()),
+                _ => None,
             });
         let Some(value) = value else {
             return;
@@ -373,40 +369,49 @@ impl Shell {
         };
         match code_read(&root, path) {
             Ok(file) => {
-                let profile = code_editor_profile(path, file.size, file.binary);
-                let content = file.content.clone();
                 let size = file.size;
-                let editor = cx.new(|cx| {
-                    let state = EditorState::new(window, cx)
-                        .folding(profile.folding)
-                        .soft_wrap(profile.soft_wrap)
-                        .default_value(content.clone());
-                    if profile.language != "plaintext" {
-                        state.language(profile.language)
-                    } else {
-                        state
-                    }
-                });
-                let editor_subscription = cx.subscribe(&editor, |_, _, event: &InputEvent, cx| {
-                    if matches!(event, InputEvent::Change) {
-                        cx.notify();
-                    }
-                });
-                self.code.tabs[index].saved = file.content;
-                self.code.tabs[index].content = CodeTabContent::Text { editor };
-                self.code.tabs[index].size = size;
-                self.code.tabs[index].read_only = profile.read_only;
-                self.code.tabs[index].open_mode = CodeOpenMode::Text;
-                self.code.tabs[index].editor_subscription = Some(editor_subscription);
+                if file.binary {
+                    self.code.tabs[index].saved = String::new();
+                    self.code.tabs[index].content = CodeTabContent::Binary;
+                    self.code.tabs[index].size = size;
+                    self.code.tabs[index].open_mode = CodeOpenMode::Text;
+                    self.code.tabs[index].editor_subscription = None;
+                    eprintln!("[code] reopen {path} as binary card ({size} bytes)");
+                } else {
+                    let profile = code_editor_profile(path, size);
+                    let content = file.content.clone();
+                    let editor = cx.new(|cx| {
+                        let state = EditorState::new(window, cx)
+                            .folding(profile.folding)
+                            .soft_wrap(profile.soft_wrap)
+                            .default_value(content.clone());
+                        if profile.language != "plaintext" {
+                            state.language(profile.language)
+                        } else {
+                            state
+                        }
+                    });
+                    let editor_subscription =
+                        cx.subscribe(&editor, |_, _, event: &InputEvent, cx| {
+                            if matches!(event, InputEvent::Change) {
+                                cx.notify();
+                            }
+                        });
+                    self.code.tabs[index].saved = file.content;
+                    self.code.tabs[index].content = CodeTabContent::Text { editor };
+                    self.code.tabs[index].size = size;
+                    self.code.tabs[index].open_mode = CodeOpenMode::Text;
+                    self.code.tabs[index].editor_subscription = Some(editor_subscription);
+                    eprintln!(
+                        "[code] reopen {path} as text ({size} bytes, {})",
+                        profile.language
+                    );
+                }
                 self.code.active_tab = Some(path.to_string());
                 self.code.file_error = None;
                 self.code.notice = None;
                 self.reveal_active_code_tab();
                 self.sync_code_media_for_active_tab(cx);
-                eprintln!(
-                    "[code] reopen {path} as text ({size} bytes, {}, read_only={})",
-                    profile.language, profile.read_only
-                );
             }
             Err(error) => {
                 eprintln!("[code] reopen {path} as text failed: {}", error.detail);
@@ -445,7 +450,6 @@ impl Shell {
         self.code.tabs[index].saved = String::new();
         self.code.tabs[index].content = CodeTabContent::Media(kind);
         self.code.tabs[index].size = size;
-        self.code.tabs[index].read_only = false;
         self.code.tabs[index].open_mode = CodeOpenMode::Text;
         self.code.tabs[index].editor_subscription = None;
         self.code.active_tab = Some(path.to_string());
@@ -487,7 +491,6 @@ impl Shell {
                 self.code.tabs[index].saved = String::new();
                 self.code.tabs[index].content = CodeTabContent::Archive(Box::new(view));
                 self.code.tabs[index].size = size;
-                self.code.tabs[index].read_only = false;
                 self.code.tabs[index].open_mode = CodeOpenMode::Text;
                 self.code.tabs[index].editor_subscription = None;
                 self.code.active_tab = Some(path.to_string());

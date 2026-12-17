@@ -41,8 +41,9 @@ pub struct CodeFile {
     pub size: u64,
     #[serde(default)]
     pub truncated: bool,
-    /// The first 8 KiB contained a NUL byte, so the text is a display-only
-    /// decoding of binary bytes. The window opens these read-only (ADR-191).
+    /// The bytes are not UTF-8 text: a NUL byte or an invalid UTF-8 sequence
+    /// was found. `content` is empty and the window shows the file information
+    /// card instead of an editor (ADR-201).
     #[serde(default, skip_serializing)]
     pub binary: bool,
 }
@@ -127,41 +128,125 @@ pub fn read_tree(root: &Path, path: &str) -> Result<TreeListing, CodeError> {
     })
 }
 
-/// 读一份文件的内容与字节数。只有磁盘 / 内存这类物理条件不满足才失败：
-/// 大小不设上限；二进制按 UTF-8 有损解码并标记出来，交给窗口只读展示。
+/// The leading bytes used for the source's binary sniff; a NUL here lets a
+/// huge executable skip the full-file allocation.
+const BINARY_SNIFF_BYTES: u64 = 8 * 1024;
+const READ_CHUNK_BYTES: usize = 16 * 1024;
+
+fn out_of_memory() -> CodeError {
+    CodeError::too_large("Not enough memory to open this file.")
+}
+
+/// Incrementally checks a byte stream for valid UTF-8. An incomplete sequence
+/// at the end of a chunk is carried into the next one; a sequence that can
+/// never become valid marks the file as an unsupported text encoding.
+#[derive(Default)]
+struct Utf8Check {
+    tail: Vec<u8>,
+}
+
+impl Utf8Check {
+    fn feed(&mut self, chunk: &[u8]) -> bool {
+        if self.tail.is_empty() {
+            return match std::str::from_utf8(chunk) {
+                Ok(_) => true,
+                Err(error) if error.error_len().is_some() => false,
+                Err(error) => {
+                    self.tail.extend_from_slice(&chunk[error.valid_up_to()..]);
+                    true
+                }
+            };
+        }
+        let tail_len = self.tail.len();
+        let mut joined = Vec::with_capacity(tail_len + chunk.len());
+        joined.extend_from_slice(&self.tail);
+        joined.extend_from_slice(chunk);
+        match std::str::from_utf8(&joined) {
+            Ok(_) => {
+                self.tail.clear();
+                true
+            }
+            Err(error) if error.error_len().is_some() => false,
+            Err(error) => {
+                let valid = error.valid_up_to();
+                if valid < tail_len {
+                    return false;
+                }
+                self.tail.clear();
+                self.tail.extend_from_slice(&joined[valid..]);
+                true
+            }
+        }
+    }
+
+    fn is_complete(&self) -> bool {
+        self.tail.is_empty()
+    }
+}
+
+/// Read one file for the editor. Only disk / memory failures are errors.
+///
+/// A file the text editor cannot show — a NUL byte or bytes that are not valid
+/// UTF-8 — is flagged `binary` without keeping its bytes: the window renders
+/// file information plus the unsupported-text notice (ADR-201). Text is never
+/// decoded with replacement characters, and the one physical limit (out of
+/// memory) stays a status the window can show instead of aborting the process.
 fn read_text_at(target: &Path) -> Result<(String, u64, bool), CodeError> {
     if !target.is_file() {
         return Err(CodeError::not_found("File not found."));
     }
-    let handle = File::open(target)
+    let mut handle = File::open(target)
         .map_err(|error| CodeError::bad_request(format!("Cannot read file: {error}")))?;
     let size = target
         .metadata()
         .map_err(|error| CodeError::bad_request(format!("Cannot read file: {error}")))?
         .len();
-    // `fs::read` aborts the process on allocation failure. Reserving the buffer
-    // by hand turns the one real physical limit into a status the window can
-    // show, instead of a crash.
-    let capacity = usize::try_from(size)
-        .map_err(|_| CodeError::too_large("Not enough memory to open this file."))?;
+    // Sniff the first 8 KiB before reserving the whole file: a huge DLL or
+    // executable has a NUL here and only needs its size for the card.
+    let sniff_len = size.min(BINARY_SNIFF_BYTES);
+    let sniff_capacity = usize::try_from(sniff_len).map_err(|_| out_of_memory())?;
     let mut data = Vec::new();
-    data.try_reserve_exact(capacity)
-        .map_err(|_| CodeError::too_large("Not enough memory to open this file."))?;
+    data.try_reserve_exact(sniff_capacity)
+        .map_err(|_| out_of_memory())?;
     handle
-        .take(size)
+        .by_ref()
+        .take(sniff_len)
         .read_to_end(&mut data)
         .map_err(|error| CodeError::bad_request(format!("Cannot read file: {error}")))?;
+    if data.contains(&0) {
+        return Ok((String::new(), size, true));
+    }
+    let mut utf8 = Utf8Check::default();
+    if !utf8.feed(&data) {
+        return Ok((String::new(), size, true));
+    }
+    let mut chunk = vec![0u8; READ_CHUNK_BYTES];
+    loop {
+        let read = handle
+            .read(&mut chunk)
+            .map_err(|error| CodeError::bad_request(format!("Cannot read file: {error}")))?;
+        if read == 0 {
+            break;
+        }
+        let bytes = &chunk[..read];
+        if bytes.contains(&0) || !utf8.feed(bytes) {
+            return Ok((String::new(), size, true));
+        }
+        data.try_reserve(read).map_err(|_| out_of_memory())?;
+        data.extend_from_slice(bytes);
+    }
+    if !utf8.is_complete() {
+        return Ok((String::new(), size, true));
+    }
     let size = data.len() as u64;
-    let binary = data.iter().take(8192).any(|byte| *byte == 0);
-    let content = match String::from_utf8(data) {
-        Ok(text) => text,
-        Err(error) => String::from_utf8_lossy(error.as_bytes()).into_owned(),
-    };
-    Ok((content, size, binary))
+    match String::from_utf8(data) {
+        Ok(text) => Ok((text, size, false)),
+        Err(_) => Ok((String::new(), size, true)),
+    }
 }
 
-/// The text of one file. Binary files are decoded for display and flagged;
-/// they are never refused for their size (ADR-191).
+/// The text of one file. Files that are not UTF-8 text are flagged `binary`
+/// with empty content; they are never refused for their size (ADR-191/201).
 pub fn read_file(root: &Path, path: &str) -> Result<CodeFile, CodeError> {
     let target = resolve_in_workspace(root, path)?;
     let (content, size, binary) = read_text_at(&target)?;

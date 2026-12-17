@@ -169,26 +169,17 @@ pub(crate) fn code_grammar_for_path(path: &str) -> &'static str {
 /// Nothing is refused for its size (ADR-191).
 pub(crate) const CODE_HEAVY_FILE_BYTES: u64 = 10_000_000;
 
-/// How one opened file is handed to `EditorState` (ADR-191). Binary content is
-/// decoded as lossy text and shown read-only; a heavy text file keeps its
-/// colours off but stays editable.
+/// How one opened text file is handed to `EditorState` (ADR-191). A heavy file
+/// keeps its colours off but stays editable; binary and non-UTF-8 files never
+/// reach the editor and get the information card instead (ADR-201).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct CodeEditorProfile {
     pub(crate) language: &'static str,
     pub(crate) folding: bool,
     pub(crate) soft_wrap: bool,
-    pub(crate) read_only: bool,
 }
 
-pub(crate) fn code_editor_profile(path: &str, size: u64, binary: bool) -> CodeEditorProfile {
-    if binary {
-        return CodeEditorProfile {
-            language: "plaintext",
-            folding: false,
-            soft_wrap: false,
-            read_only: true,
-        };
-    }
+pub(crate) fn code_editor_profile(path: &str, size: u64) -> CodeEditorProfile {
     let heavy = size >= CODE_HEAVY_FILE_BYTES;
     CodeEditorProfile {
         language: if heavy {
@@ -198,7 +189,6 @@ pub(crate) fn code_editor_profile(path: &str, size: u64, binary: bool) -> CodeEd
         },
         folding: !heavy,
         soft_wrap: !heavy,
-        read_only: false,
     }
 }
 

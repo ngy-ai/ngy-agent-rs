@@ -78,7 +78,8 @@
 | task detail window | 任务详情 / 任务日志标题栏「在新窗口中打开」开出的独立快照窗口（760×640），窗口内可切详情 / 日志页签；与全屏遮罩层同为当前内容的快照 | `src/task_window.rs::TaskWindow` + `Shell::open_task_window`（ADR-121） |
 | workbench agents button | 状态栏最右侧的智能体（星芒 `Sparkles`）图标按钮：点击显示 / 隐藏任务台的合并任务面板（任务列表 + 任务窗口），会话列开关不受影响；打开任务台页面保留显隐状态 | `status-agents` + `WorkbenchState.console_pane_visible` / `Shell::toggle_workbench_console_pane`（ADR-123） |
 | workbench file column | 停靠态打开文件时插在正文与右侧面板之间的文件列（默认 400、最窄 240，左边缘分隔线可拖动调宽）：复用编程模式编辑区，按页签类型显示文本编辑器、图片、音视频卡片或二进制信息卡 | `Shell::workbench_file_column` + `clamp_file_column_width` + `workbench_file_column_visible` + `FileColumnDrag` + `pages/code/preview.rs`（ADR-124/135） |
-| code tab content | 一个文件页签的内容三态：`Text { editor }`（`read_only` 的二进制有损文本只读并跳过保存 / 加入聊天）、`Media(CodeMediaKind)` 图片 / 音频 / 视频、`Archive(Box<CodeArchiveTab>)` 由字节确认的 pak / asar | `CodeTabContent` + `CodeMediaKind` + `code_editor_profile`（ADR-191 / ADR-193） |
+| code tab content | 一个文件页签的内容四态：`Text { editor }` 可编辑文本、`Media(CodeMediaKind)` 图片 / 音频 / 视频、`Archive(Box<CodeArchiveTab>)` 由字节确认的 pak / asar、`Binary` 二进制或非 UTF-8 文件的信息卡 | `CodeTabContent` + `CodeMediaKind` + `code_editor_profile`（ADR-191 / ADR-193 / ADR-201） |
+| binary file card | 无法按 UTF-8 文本显示的文件页签（前 8 KiB 含 NUL、任意 NUL 或非法 UTF-8）：不再有损解码成乱码，显示文件名、`codeBinaryUnsupported` 提示、大小 / MIME 类型 / 路径与「用系统默认应用打开 / 在文件资源管理器中打开」；面包屑与状态栏标「二进制」，不显示打开方式下拉、不参与保存与加入聊天 | `pages/code/preview.rs::code_binary_view` + `code_binary_facts` + `CodeTabContent::Binary`（ADR-201） |
 | chromium resource pack | Chromium `data_pack`（grit 生成）：v5 为 12 字节头 + `(u16 id, u32 offset)` 索引与哨兵 + 别名表 + 资源字节；没有文件名，文本资源多为 gzip | `crates/archive-rs/src/pak.rs`（ADR-193） |
 | electron asar | Electron 归档：两层 Pickle 包 JSON 目录树 + 未压缩文件字节，`unpacked` 条目在 `<archive>.unpacked/`；只按字节确认，不看后缀 | `crates/archive-rs/src/asar.rs`（ADR-193） |
 | archive tab | 编辑区里由 `archive-rs` 确认字节后的 pak / asar 页签：头部事实、筛选、`uniform_list` 索引与 256 KB 只读预览，不解包到磁盘 | `pages/code/archive.rs` + `archive_rows.rs` + `CodeArchiveTab` + `Shell::code_archive_view`（ADR-193） |
@@ -109,7 +110,7 @@
 | explorer copy drop | 系统文件拖到资源管理器文件夹行即复制进该文件夹，拖到面板空白处复制进工作区根；目录跳过，同名 / 批内重名写前 409 不覆盖，成功后展开并重载目标目录 | `code_rs::copy_files_into` + `CodeCopy` + `Shell::drop_code_files_into` + `pages/code/explorer.rs`（ADR-182） |
 | docked workspace retarget | 任务台切换工作区时停靠编辑区只换根与文件树、保留页签：旧工作区页签转正斜杠绝对路径，保存 / 重读仍指向原文件 | `CodeMode::retarget_tab_paths` + `Shell::retarget_docked_code_workspace` + `code_tab_path_after_workspace_change`（ADR-185） |
 | context meter tooltip | 任务台输入区右下角上下文徽章的悬停明细：首行 `百分比 · 已用 / 上限 上下文已使用`，下两行为输入 / 输出与上限来源 / 模型；数据来自 `ContextUsage`，没有读数时不弹 | `pages/tasks/composer.rs::context_meter_view` / `context_meter_tip` + `effective_model_id`（ADR-189） |
-| whole-file open | 打开文件不再按体积或 NUL 嗅探拒绝：整份读入，只有分配内存失败才算打不开；二进制按有损 UTF-8 只读展示，10 MB 以上只关高亮 / 折叠 / 软换行 | `code_rs::read_text_at` + `CodeFile.binary` + `code_editor_profile` + `CodeTab.read_only`（ADR-191） |
+| whole-file open | 打开文件不再按体积或 NUL 嗅探拒绝：整份读入，只有分配内存失败才算打不开；二进制 / 非 UTF-8 文件不进编辑器而显示文件信息卡，10 MB 以上文本只关高亮 / 折叠 / 软换行 | `code_rs::read_text_at` + `CodeFile.binary` + `code_editor_profile` + `CodeTabContent::Binary`（ADR-191 / ADR-201） |
 | preview document protocol | HTML 预览正文不经过 WebView2 `NavigateToString`（Windows 上限 2 MB），改走 `ngypreview` 自定义协议：共享缓冲区保存编辑器 HTML，`http://ngypreview.localhost/index.html?rev=N` 返回 `text/html; charset=utf-8` + `Cache-Control: no-store`，编辑后递增 rev 刷新 | `pages/code/doc_preview.rs::{preview_document_url, preview_protocol_response}`（ADR-198） |
 | editor open mode | 编辑器文本页签当前的读法：文本编辑器、HTML 预览、MD 预览、MD 混合（左编辑器右预览）或 SVG 图片查看器；存在 `CodeTab.open_mode`，由面包屑右端的打开方式下拉切换并带当前项勾选；单读法文件仍显示语言模式 | `pages/code/open_with.rs::CodeOpenMode` + `Shell::code_open_with_control` + `Shell::set_code_open_mode`（ADR-199） |
 

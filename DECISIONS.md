@@ -7543,3 +7543,27 @@ Consequences:
 - 文件内容预览可以在独立窗口放大查看 / 并排查看；目录、链接与读取错误的提示没有新窗口按钮。
 - 独立窗口是快照：主窗之后切换条目或关闭页签不影响它；二进制条目展示同一份十六进制与「二进制，以十六进制显示」提示。
 - 验证：`cargo test --bin ngy-rust-agent --offline tests::code_archive` 3 项、`tests::code::archive` 4 项通过；临时库副本 + `NGY_UI` 隔离、125% DPI 实拍：`resources/app.asar` 选中 `dist-electron/electron/collection/accountResults.js` 后标题栏出现外链按钮，悬停显示「在新窗口打开」，点击打开 `dist-electron/electron/collection/accountResults.js — app.asar` 独立窗口（头部 `app.asar` / `原始 · 1.7 KB · 375670324`、只读编辑器与 `1.7 KB` 页脚）；选中 PNG 二进制条目再开窗显示十六进制与「二进制，以十六进制显示」；选中目录条目时标题栏只有关闭按钮。
+
+## ADR-201 — 二进制 / 非 UTF-8 文件在编辑区显示文件信息卡
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户截图：停靠文件列打开 `libEGL.dll` 时正文是按 UTF-8 有损解码后的乱码，面包屑右端却写「纯文本」；要求二进制文件显示文件信息，并提示类似「此文件是二进制文件或使用了不受支持的文本编码，所以无法在文本编辑器中显示。」。
+- ADR-191 去掉了按体积 / 二进制拒绝打开的门槛，但二进制按有损文本只读展示会把字节变成乱码；源 `read_file` 只按前 8 KiB 的 NUL 判断二进制，其余字节用 `errors="replace"` 解码，非 UTF-8 文本同样显示为替换字符。
+
+Decision:
+
+1. `crates/code-rs/src/fileops.rs` 的 `read_text_at` 保留「大小不设上限、只有分配失败才报错」；先只读前 8 KiB（源同口径），含 NUL 立即把 `binary` 置真并返回 metadata 字节数、`content` 为空，避免给超大 DLL / EXE 分配整份缓冲。否则按 16 KiB 分块读取并增量校验 UTF-8：任意 NUL、非法 UTF-8 序列或不完整尾序列也判为 `binary`，同样不保留内容；合法 UTF-8 文本完整返回。
+2. `CodeFile.binary` 语义更新为「不是可显示的 UTF-8 文本（二进制或不支持的文本编码）」；对这类文件 `content` 恒为空。fixture 对比跳过原来的 `read binary` / `read bad utf8` / `read too large`，改为显式断言三种行为（2,000,001 字节仍全读，`binary.dat` 与 `bad_utf8.txt` 都标记且无有损内容）。
+3. 窗口 `CodeTabContent` 恢复显式四态：`Text { editor }` / `Media(CodeMediaKind)` / `Archive(Box<CodeArchiveTab>)` / `Binary`；删除 `CodeTab.read_only` 与 `CodeEditorProfile.read_only`（不再需要只读文本态）。`open_code_file` 与右键「文本编辑器」重读遇到 `file.binary` 都建 `Binary` 页签；保存 / 加入聊天仅在 `Text` 页签存在。
+4. 新增 `pages/code/preview.rs::Shell::code_binary_view`：文件名抬头、`codeBinaryUnsupported` 提示框、`code_binary_facts` 给出的三行文件事实（大小 / MIME 类型 / 路径），以及两枚真实可用的出口按钮「用系统默认应用打开」（`code_open_default`）与「在文件资源管理器中打开」（`code_reveal`）。整页编程模式与停靠文件列共用同一视图。
+5. 面包屑右端与状态栏对 `Binary` 页签显示 `codeFileBinary`（「二进制」），不再显示语言名「纯文本」；二进制页签不显示「打开方式」下拉，右键菜单的「文本编辑器」不可用（与之前被阻断页签同口径）。六份语言包补 `codeFileBinary` / `codeBinaryUnsupported` / `codeBinaryInfoTitle` / `codeBinaryOpenSystem`。
+
+Consequences:
+
+- 打开 DLL / EXE / 其他二进制文件或 GBK / UTF-16 等非 UTF-8 文本时，编辑区显示文件信息与无法在文本编辑器显示的提示；不会出现乱码，也不会把有损文本保存回磁盘或当作文本加入聊天。
+- 与源实现的已知偏离：`bad_utf8.txt` 不再按 `errors="replace"` 显示替换字符，而走同一张信息卡；这是用户要求的「二进制或不受支持的文本编码」口径。
+- 大二进制文件（前 8 KiB 含 NUL）不再整份分配内存，只有整份文本读取或无法提前判定的文件才可能遇到内存不足；「打开失败」仍只发生在磁盘 / 内存等物理条件不满足时。
+- 验证：`cargo test -p code-rs --offline` fixture 3 项 + 路径 15 项通过（新增 `non_utf8_text_and_late_nul_bytes_are_not_shown_as_text` / `utf8_sequence_split_across_read_chunks_stays_text`）；`cargo test --bin ngy-rust-agent --offline` 225/226 通过（唯一失败为既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`）；新增 `tests/code_binary.rs` 3 项通过。临时库副本 + `NGY_UI` 隔离、`NGY_LANG=zh-CN` 实拍 `elo install` 工作区的 `libEGL.dll` / `libGLESv2.dll` / `vk_swiftshader.dll`：停靠文件列显示文件名、提示「此文件是二进制文件或使用了不受支持的文本编码，所以无法在文本编辑器中显示。」、大小 / 类型 / 路径与两枚按钮，面包屑右端为「二进制」；同列再点 `LICENSE.electron.txt` 仍正常进入文本编辑器并显示「纯文本」。

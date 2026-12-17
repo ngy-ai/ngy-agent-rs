@@ -1349,5 +1349,9 @@
   "codeArchivePreviewTruncated": "Aperçu tronqué",
   "codeArchivePreviewBinary": "Binaire, affiché en hexadécimal",
   "codeArchiveNotRecognized": "Les octets du fichier ne correspondent pas à une archive pak ou asar reconnue.",
-  "codeEditorPlainText": "Texte brut"
+  "codeEditorPlainText": "Texte brut",
+  "codeFileBinary": "Binaire",
+  "codeBinaryUnsupported": "Le fichier n'est pas affiché dans l'éditeur de texte car il est binaire ou utilise un encodage de texte non pris en charge.",
+  "codeBinaryInfoTitle": "Informations sur le fichier",
+  "codeBinaryOpenSystem": "Ouvrir avec l'application par défaut"
 }

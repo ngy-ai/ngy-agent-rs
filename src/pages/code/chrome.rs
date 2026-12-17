@@ -208,9 +208,7 @@ impl Shell {
             let detail = match &tab.content {
                 CodeTabContent::Text { editor } => {
                     let dirty = code_tab_dirty(editor.read(cx).value().as_ref(), &tab.saved);
-                    let state = if tab.read_only {
-                        tr(lang, "codeFileReadOnly")
-                    } else if dirty {
+                    let state = if dirty {
                         tr(lang, "codeFileUnsaved")
                     } else {
                         tr(lang, "codeFileSaved")
@@ -219,6 +217,7 @@ impl Shell {
                 }
                 CodeTabContent::Media(_) => tr(lang, "codeFileMedia").to_string(),
                 CodeTabContent::Archive(_) => tr(lang, "codeFileArchive").to_string(),
+                CodeTabContent::Binary => tr(lang, "codeFileBinary").to_string(),
             };
             bar = bar.child(
                 div()

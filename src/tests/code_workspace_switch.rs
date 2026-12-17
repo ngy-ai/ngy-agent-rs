@@ -50,7 +50,6 @@ fn retargeting_keeps_tabs_active_path_and_open_mode() {
         saved: String::new(),
         content: CodeTabContent::Media(CodeMediaKind::Image),
         size: 0,
-        read_only: false,
         pinned: false,
         open_mode: CodeOpenMode::Text,
         editor_subscription: None,

@@ -67,7 +67,6 @@ impl Shell {
                 saved: String::new(),
                 content: CodeTabContent::Media(media),
                 size,
-                read_only: false,
                 pinned: false,
                 open_mode: CodeOpenMode::Text,
                 editor_subscription: None,
@@ -105,41 +104,55 @@ impl Shell {
         }
         match code_read(&root, path) {
             Ok(file) => {
-                // 大小不设门槛（ADR-191）：能读进内存就交给编辑器；二进制按
-                // 有损文本只读展示，超大文件只是关掉高亮 / 折行，仍然打开。
-                let profile = code_editor_profile(path, file.size, file.binary);
-                let content = file.content.clone();
-                let editor = cx.new(|cx| {
-                    let state = EditorState::new(window, cx)
-                        .folding(profile.folding)
-                        .soft_wrap(profile.soft_wrap)
-                        .default_value(content.clone());
-                    if profile.language != "plaintext" {
-                        state.language(profile.language)
-                    } else {
-                        state
-                    }
-                });
-                eprintln!(
-                    "[code] open file {path} ({} bytes, {}, read_only={})",
-                    file.size, profile.language, profile.read_only
-                );
-                let editor_subscription =
-                    cx.subscribe(&editor, |_, _, event: &InputEvent, cx| {
-                        if matches!(event, InputEvent::Change) {
-                            cx.notify();
+                if file.binary {
+                    // 二进制 / 非 UTF-8：不把有损解码塞进编辑器，改为文件信息卡
+                    // （ADR-201）。大小仍然不设门槛，打开失败只可能是物理限制。
+                    eprintln!("[code] open binary file {path} ({} bytes)", file.size);
+                    self.code.tabs.push(CodeTab {
+                        path: path.to_string(),
+                        saved: String::new(),
+                        content: CodeTabContent::Binary,
+                        size: file.size,
+                        pinned: false,
+                        open_mode: CodeOpenMode::Text,
+                        editor_subscription: None,
+                    });
+                } else {
+                    // 大小不设门槛（ADR-191）：能读进内存就交给编辑器；超大文本
+                    // 只是关掉高亮 / 折行，仍然可编辑。
+                    let profile = code_editor_profile(path, file.size);
+                    let content = file.content.clone();
+                    let editor = cx.new(|cx| {
+                        let state = EditorState::new(window, cx)
+                            .folding(profile.folding)
+                            .soft_wrap(profile.soft_wrap)
+                            .default_value(content.clone());
+                        if profile.language != "plaintext" {
+                            state.language(profile.language)
+                        } else {
+                            state
                         }
                     });
-                self.code.tabs.push(CodeTab {
-                    path: path.to_string(),
-                    saved: file.content,
-                    content: CodeTabContent::Text { editor },
-                    size,
-                    read_only: profile.read_only,
-                    pinned: false,
-                    open_mode: CodeOpenMode::Text,
-                    editor_subscription: Some(editor_subscription),
-                });
+                    eprintln!(
+                        "[code] open file {path} ({} bytes, {})",
+                        file.size, profile.language
+                    );
+                    let editor_subscription =
+                        cx.subscribe(&editor, |_, _, event: &InputEvent, cx| {
+                            if matches!(event, InputEvent::Change) {
+                                cx.notify();
+                            }
+                        });
+                    self.code.tabs.push(CodeTab {
+                        path: path.to_string(),
+                        saved: file.content,
+                        content: CodeTabContent::Text { editor },
+                        size: file.size,
+                        pinned: false,
+                        open_mode: CodeOpenMode::Text,
+                        editor_subscription: Some(editor_subscription),
+                    });
+                }
                 self.code.active_tab = Some(path.to_string());
                 self.code.file_error = None;
                 self.code.notice = None;
@@ -307,9 +320,6 @@ impl Shell {
         };
         let (path, value) = {
             let tab = &self.code.tabs[index];
-            if tab.read_only {
-                return;
-            }
             let CodeTabContent::Text { editor } = &tab.content else {
                 return;
             };
@@ -427,16 +437,11 @@ impl Shell {
                 .bg(theme.tab_bar)
                 .child(tabs);
             let save_target = cx.weak_entity();
-            let active_text = self.active_tab_ref().and_then(|tab| {
-                if tab.read_only {
-                    return None;
+            let active_text = self.active_tab_ref().and_then(|tab| match &tab.content {
+                CodeTabContent::Text { editor } => {
+                    Some(code_tab_dirty(editor.read(cx).value().as_ref(), &tab.saved))
                 }
-                match &tab.content {
-                    CodeTabContent::Text { editor } => {
-                        Some(code_tab_dirty(editor.read(cx).value().as_ref(), &tab.saved))
-                    }
-                    CodeTabContent::Media(_) | CodeTabContent::Archive(_) => None,
-                }
+                _ => None,
             });
             if let Some(dirty) = active_text {
                 bar = bar.child(
@@ -521,6 +526,7 @@ impl Shell {
                 CodeTabContent::Archive(view) => {
                     self.code_archive_view(cx, theme, tab, view)
                 }
+                CodeTabContent::Binary => self.code_binary_view(cx, theme, tab),
             },
             None => v_flex()
                 .flex_1()
@@ -554,7 +560,7 @@ impl Shell {
             CodeTabContent::Text { editor } => {
                 code_tab_dirty(editor.read(cx).value().as_ref(), &tab.saved)
             }
-            CodeTabContent::Media(_) | CodeTabContent::Archive(_) => false,
+            _ => false,
         };
         let name = tab.path.rsplit('/').next().unwrap_or(&tab.path).to_string();
         let select_target = weak.clone();

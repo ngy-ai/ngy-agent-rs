@@ -1349,5 +1349,9 @@
   "codeArchivePreviewTruncated": "Vorschau gekürzt",
   "codeArchivePreviewBinary": "Binär, als Hexadezimalansicht",
   "codeArchiveNotRecognized": "Die Dateibytes sind kein erkanntes pak- oder asar-Archiv.",
-  "codeEditorPlainText": "Nur Text"
+  "codeEditorPlainText": "Nur Text",
+  "codeFileBinary": "Binär",
+  "codeBinaryUnsupported": "Die Datei wird nicht im Texteditor angezeigt, weil sie binär ist oder eine nicht unterstützte Textkodierung verwendet.",
+  "codeBinaryInfoTitle": "Dateiinformationen",
+  "codeBinaryOpenSystem": "Mit Standard-App öffnen"
 }
