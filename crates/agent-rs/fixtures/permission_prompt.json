@@ -1,0 +1,801 @@
+{
+ "cases": [
+  {
+   "label": "exec_allow_once",
+   "tool": "exec_command",
+   "kind": "exec",
+   "arguments": {
+    "command": "echo hi",
+    "description": "Say hi"
+   },
+   "mode": "ask",
+   "action": "allow",
+   "scope": "once",
+   "wait_seconds": 0.5,
+   "scopes": null,
+   "request": {
+    "request_id": "<id>",
+    "task_id": "task-1",
+    "tool": "exec_command",
+    "kind": "exec",
+    "summary": "Say hi",
+    "target": "echo hi",
+    "details": {
+     "kind": "exec",
+     "command": "echo hi",
+     "description": "Say hi"
+    },
+    "scopes": [
+     "once",
+     "session",
+     "always"
+    ],
+    "created_at": "<now>",
+    "timeout_seconds": 0.5
+   },
+   "events": [
+    {
+     "category": "permission_request",
+     "title": "Permission required: exec_command",
+     "data": {
+      "request_id": "<id>",
+      "task_id": "task-1",
+      "tool": "exec_command",
+      "kind": "exec",
+      "summary": "Say hi",
+      "target": "echo hi",
+      "details": {
+       "kind": "exec",
+       "command": "echo hi",
+       "description": "Say hi"
+      },
+      "scopes": [
+       "once",
+       "session",
+       "always"
+      ],
+      "created_at": "<now>",
+      "timeout_seconds": 0.5
+     }
+    },
+    {
+     "category": "permission_decision",
+     "title": "Permission granted: exec_command",
+     "data": {
+      "tool": "exec_command",
+      "target": "echo hi",
+      "allowed": true,
+      "reason": "user_allowed",
+      "scope": "once"
+     }
+    }
+   ],
+   "result": null,
+   "rules": []
+  },
+  {
+   "label": "write_denied",
+   "tool": "write_file",
+   "kind": "write",
+   "arguments": {
+    "file_path": "a.txt",
+    "content": "hello"
+   },
+   "mode": "ask",
+   "action": "deny",
+   "scope": "once",
+   "wait_seconds": 0.5,
+   "scopes": null,
+   "request": {
+    "request_id": "<id>",
+    "task_id": "task-1",
+    "tool": "write_file",
+    "kind": "write",
+    "summary": "Write <ws>/a.txt",
+    "target": "<ws>/a.txt",
+    "details": {
+     "kind": "write",
+     "content": "hello",
+     "content_bytes": 5
+    },
+    "scopes": [
+     "once",
+     "session",
+     "always"
+    ],
+    "created_at": "<now>",
+    "timeout_seconds": 0.5
+   },
+   "events": [
+    {
+     "category": "permission_request",
+     "title": "Permission required: write_file",
+     "data": {
+      "request_id": "<id>",
+      "task_id": "task-1",
+      "tool": "write_file",
+      "kind": "write",
+      "summary": "Write <ws>/a.txt",
+      "target": "<ws>/a.txt",
+      "details": {
+       "kind": "write",
+       "content": "hello",
+       "content_bytes": 5
+      },
+      "scopes": [
+       "once",
+       "session",
+       "always"
+      ],
+      "created_at": "<now>",
+      "timeout_seconds": 0.5
+     }
+    },
+    {
+     "category": "permission_decision",
+     "title": "Permission denied: write_file",
+     "data": {
+      "tool": "write_file",
+      "target": "<ws>/a.txt",
+      "allowed": false,
+      "reason": "user_denied",
+      "scope": "once"
+     }
+    }
+   ],
+   "result": {
+    "model_text": "Permission denied for write_file ('<ws>/a.txt').\nreason: user_denied\nThe user refused this call. Do not retry the same call; ask the user what to do instead, or continue with what you can do without it.",
+    "details": {
+     "reason": "user_denied",
+     "tool": "write_file",
+     "kind": "write",
+     "target": "<ws>/a.txt",
+     "allowed": false
+    }
+   },
+   "rules": []
+  },
+  {
+   "label": "edit_denied",
+   "tool": "edit_file",
+   "kind": "write",
+   "arguments": {
+    "file_path": "a.txt",
+    "old_string": "old",
+    "new_string": "new"
+   },
+   "mode": "ask",
+   "action": "deny",
+   "scope": "once",
+   "wait_seconds": 0.5,
+   "scopes": null,
+   "request": {
+    "request_id": "<id>",
+    "task_id": "task-1",
+    "tool": "edit_file",
+    "kind": "write",
+    "summary": "Edit <ws>/a.txt",
+    "target": "<ws>/a.txt",
+    "details": {
+     "kind": "write",
+     "old_string": "old",
+     "new_string": "new"
+    },
+    "scopes": [
+     "once",
+     "session",
+     "always"
+    ],
+    "created_at": "<now>",
+    "timeout_seconds": 0.5
+   },
+   "events": [
+    {
+     "category": "permission_request",
+     "title": "Permission required: edit_file",
+     "data": {
+      "request_id": "<id>",
+      "task_id": "task-1",
+      "tool": "edit_file",
+      "kind": "write",
+      "summary": "Edit <ws>/a.txt",
+      "target": "<ws>/a.txt",
+      "details": {
+       "kind": "write",
+       "old_string": "old",
+       "new_string": "new"
+      },
+      "scopes": [
+       "once",
+       "session",
+       "always"
+      ],
+      "created_at": "<now>",
+      "timeout_seconds": 0.5
+     }
+    },
+    {
+     "category": "permission_decision",
+     "title": "Permission denied: edit_file",
+     "data": {
+      "tool": "edit_file",
+      "target": "<ws>/a.txt",
+      "allowed": false,
+      "reason": "user_denied",
+      "scope": "once"
+     }
+    }
+   ],
+   "result": {
+    "model_text": "Permission denied for edit_file ('<ws>/a.txt').\nreason: user_denied\nThe user refused this call. Do not retry the same call; ask the user what to do instead, or continue with what you can do without it.",
+    "details": {
+     "reason": "user_denied",
+     "tool": "edit_file",
+     "kind": "write",
+     "target": "<ws>/a.txt",
+     "allowed": false
+    }
+   },
+   "rules": []
+  },
+  {
+   "label": "delete_offers_no_always",
+   "tool": "delete_file",
+   "kind": "write",
+   "arguments": {
+    "file_path": "a.txt"
+   },
+   "mode": "ask",
+   "action": "deny",
+   "scope": "once",
+   "wait_seconds": 0.5,
+   "scopes": [
+    "once",
+    "session"
+   ],
+   "request": {
+    "request_id": "<id>",
+    "task_id": "task-1",
+    "tool": "delete_file",
+    "kind": "write",
+    "summary": "Delete <ws>/a.txt",
+    "target": "<ws>/a.txt",
+    "details": {
+     "kind": "write",
+     "operation": "delete"
+    },
+    "scopes": [
+     "once",
+     "session"
+    ],
+    "created_at": "<now>",
+    "timeout_seconds": 0.5
+   },
+   "events": [
+    {
+     "category": "permission_request",
+     "title": "Permission required: delete_file",
+     "data": {
+      "request_id": "<id>",
+      "task_id": "task-1",
+      "tool": "delete_file",
+      "kind": "write",
+      "summary": "Delete <ws>/a.txt",
+      "target": "<ws>/a.txt",
+      "details": {
+       "kind": "write",
+       "operation": "delete"
+      },
+      "scopes": [
+       "once",
+       "session"
+      ],
+      "created_at": "<now>",
+      "timeout_seconds": 0.5
+     }
+    },
+    {
+     "category": "permission_decision",
+     "title": "Permission denied: delete_file",
+     "data": {
+      "tool": "delete_file",
+      "target": "<ws>/a.txt",
+      "allowed": false,
+      "reason": "user_denied",
+      "scope": "once"
+     }
+    }
+   ],
+   "result": {
+    "model_text": "Permission denied for delete_file ('<ws>/a.txt').\nreason: user_denied\nThe user refused this call. Do not retry the same call; ask the user what to do instead, or continue with what you can do without it.",
+    "details": {
+     "reason": "user_denied",
+     "tool": "delete_file",
+     "kind": "write",
+     "target": "<ws>/a.txt",
+     "allowed": false
+    }
+   },
+   "rules": []
+  },
+  {
+   "label": "read_sensitive_path",
+   "tool": "read_file",
+   "kind": "read",
+   "arguments": {
+    "file_path": ".env"
+   },
+   "mode": "ask",
+   "action": "allow",
+   "scope": "once",
+   "wait_seconds": 0.5,
+   "scopes": null,
+   "request": {
+    "request_id": "<id>",
+    "task_id": "task-1",
+    "tool": "read_file",
+    "kind": "read",
+    "summary": "Read <ws>/.env",
+    "target": "<ws>/.env",
+    "details": {
+     "kind": "read",
+     "reason": "sensitive_path"
+    },
+    "scopes": [
+     "once",
+     "session",
+     "always"
+    ],
+    "created_at": "<now>",
+    "timeout_seconds": 0.5
+   },
+   "events": [
+    {
+     "category": "permission_request",
+     "title": "Permission required: read_file",
+     "data": {
+      "request_id": "<id>",
+      "task_id": "task-1",
+      "tool": "read_file",
+      "kind": "read",
+      "summary": "Read <ws>/.env",
+      "target": "<ws>/.env",
+      "details": {
+       "kind": "read",
+       "reason": "sensitive_path"
+      },
+      "scopes": [
+       "once",
+       "session",
+       "always"
+      ],
+      "created_at": "<now>",
+      "timeout_seconds": 0.5
+     }
+    },
+    {
+     "category": "permission_decision",
+     "title": "Permission granted: read_file",
+     "data": {
+      "tool": "read_file",
+      "target": "<ws>/.env",
+      "allowed": true,
+      "reason": "user_allowed",
+      "scope": "once"
+     }
+    }
+   ],
+   "result": null,
+   "rules": []
+  },
+  {
+   "label": "timeout_refuses",
+   "tool": "exec_command",
+   "kind": "exec",
+   "arguments": {
+    "command": "ls"
+   },
+   "mode": "ask",
+   "action": "timeout",
+   "scope": null,
+   "wait_seconds": 0.2,
+   "scopes": null,
+   "request": {
+    "request_id": "<id>",
+    "task_id": "task-1",
+    "tool": "exec_command",
+    "kind": "exec",
+    "summary": "Run command: ls",
+    "target": "ls",
+    "details": {
+     "kind": "exec",
+     "command": "ls",
+     "description": ""
+    },
+    "scopes": [
+     "once",
+     "session",
+     "always"
+    ],
+    "created_at": "<now>",
+    "timeout_seconds": 0.2
+   },
+   "events": [
+    {
+     "category": "permission_request",
+     "title": "Permission required: exec_command",
+     "data": {
+      "request_id": "<id>",
+      "task_id": "task-1",
+      "tool": "exec_command",
+      "kind": "exec",
+      "summary": "Run command: ls",
+      "target": "ls",
+      "details": {
+       "kind": "exec",
+       "command": "ls",
+       "description": ""
+      },
+      "scopes": [
+       "once",
+       "session",
+       "always"
+      ],
+      "created_at": "<now>",
+      "timeout_seconds": 0.2
+     }
+    },
+    {
+     "category": "permission_decision",
+     "title": "Permission denied: exec_command",
+     "data": {
+      "tool": "exec_command",
+      "target": "ls",
+      "allowed": false,
+      "reason": "timeout",
+      "scope": "once"
+     }
+    }
+   ],
+   "result": {
+    "model_text": "Permission denied for exec_command ('ls').\nreason: timeout\nNobody answered within the time limit, so the call was refused. Do not retry it.",
+    "details": {
+     "reason": "timeout",
+     "tool": "exec_command",
+     "kind": "exec",
+     "target": "ls",
+     "allowed": false
+    }
+   },
+   "rules": []
+  },
+  {
+   "label": "stop_refuses",
+   "tool": "exec_command",
+   "kind": "exec",
+   "arguments": {
+    "command": "ls"
+   },
+   "mode": "ask",
+   "action": "stop",
+   "scope": null,
+   "wait_seconds": 5.0,
+   "scopes": null,
+   "request": {
+    "request_id": "<id>",
+    "task_id": "task-1",
+    "tool": "exec_command",
+    "kind": "exec",
+    "summary": "Run command: ls",
+    "target": "ls",
+    "details": {
+     "kind": "exec",
+     "command": "ls",
+     "description": ""
+    },
+    "scopes": [
+     "once",
+     "session",
+     "always"
+    ],
+    "created_at": "<now>",
+    "timeout_seconds": 5.0
+   },
+   "events": [
+    {
+     "category": "permission_request",
+     "title": "Permission required: exec_command",
+     "data": {
+      "request_id": "<id>",
+      "task_id": "task-1",
+      "tool": "exec_command",
+      "kind": "exec",
+      "summary": "Run command: ls",
+      "target": "ls",
+      "details": {
+       "kind": "exec",
+       "command": "ls",
+       "description": ""
+      },
+      "scopes": [
+       "once",
+       "session",
+       "always"
+      ],
+      "created_at": "<now>",
+      "timeout_seconds": 5.0
+     }
+    },
+    {
+     "category": "permission_decision",
+     "title": "Permission denied: exec_command",
+     "data": {
+      "tool": "exec_command",
+      "target": "ls",
+      "allowed": false,
+      "reason": "stopped",
+      "scope": "once"
+     }
+    }
+   ],
+   "result": {
+    "model_text": "Permission denied for exec_command ('ls').\nreason: stopped\nThe task was stopped while waiting for confirmation.",
+    "details": {
+     "reason": "stopped",
+     "tool": "exec_command",
+     "kind": "exec",
+     "target": "ls",
+     "allowed": false
+    }
+   },
+   "rules": []
+  },
+  {
+   "label": "auto_approve",
+   "tool": "exec_command",
+   "kind": "exec",
+   "arguments": {
+    "command": "ls"
+   },
+   "mode": "auto_approve",
+   "action": "auto",
+   "scope": null,
+   "wait_seconds": 0.5,
+   "scopes": null,
+   "request": null,
+   "events": [
+    {
+     "category": "permission_decision",
+     "title": "Permission granted: exec_command",
+     "data": {
+      "tool": "exec_command",
+      "target": "ls",
+      "allowed": true,
+      "reason": "auto_approved",
+      "scope": "once"
+     }
+    }
+   ],
+   "result": null,
+   "rules": []
+  },
+  {
+   "label": "deny_all",
+   "tool": "exec_command",
+   "kind": "exec",
+   "arguments": {
+    "command": "ls"
+   },
+   "mode": "deny_all",
+   "action": "deny_all",
+   "scope": null,
+   "wait_seconds": 0.5,
+   "scopes": null,
+   "request": null,
+   "events": [
+    {
+     "category": "permission_decision",
+     "title": "Permission denied: exec_command",
+     "data": {
+      "tool": "exec_command",
+      "target": "ls",
+      "allowed": false,
+      "reason": "deny_all",
+      "scope": "once"
+     }
+    }
+   ],
+   "result": {
+    "model_text": "Permission denied for exec_command ('ls').\nreason: deny_all\nPermissions are configured to refuse every confirmable tool call.",
+    "details": {
+     "reason": "deny_all",
+     "tool": "exec_command",
+     "kind": "exec",
+     "target": "ls",
+     "allowed": false
+    }
+   },
+   "rules": []
+  },
+  {
+   "label": "session_rule_reused",
+   "tool": "exec_command",
+   "kind": "exec",
+   "arguments": {
+    "command": "echo hi"
+   },
+   "mode": "ask",
+   "action": "sequence",
+   "first_scope": "session",
+   "wait_seconds": 0.5,
+   "scopes": null,
+   "request": {
+    "request_id": "<id>",
+    "task_id": "task-1",
+    "tool": "exec_command",
+    "kind": "exec",
+    "summary": "Run command: echo hi",
+    "target": "echo hi",
+    "details": {
+     "kind": "exec",
+     "command": "echo hi",
+     "description": ""
+    },
+    "scopes": [
+     "once",
+     "session",
+     "always"
+    ],
+    "created_at": "<now>",
+    "timeout_seconds": 0.5
+   },
+   "events": [
+    {
+     "category": "permission_request",
+     "title": "Permission required: exec_command",
+     "data": {
+      "request_id": "<id>",
+      "task_id": "task-1",
+      "tool": "exec_command",
+      "kind": "exec",
+      "summary": "Run command: echo hi",
+      "target": "echo hi",
+      "details": {
+       "kind": "exec",
+       "command": "echo hi",
+       "description": ""
+      },
+      "scopes": [
+       "once",
+       "session",
+       "always"
+      ],
+      "created_at": "<now>",
+      "timeout_seconds": 0.5
+     }
+    },
+    {
+     "category": "permission_decision",
+     "title": "Permission granted: exec_command",
+     "data": {
+      "tool": "exec_command",
+      "target": "echo hi",
+      "allowed": true,
+      "reason": "user_allowed",
+      "scope": "session"
+     }
+    },
+    {
+     "category": "permission_decision",
+     "title": "Permission granted: exec_command",
+     "data": {
+      "tool": "exec_command",
+      "target": "echo hi",
+      "allowed": true,
+      "reason": "session_rule",
+      "scope": "session"
+     }
+    }
+   ],
+   "results": [
+    null,
+    null
+   ],
+   "rules": []
+  },
+  {
+   "label": "always_rule_persists_and_reused",
+   "tool": "write_file",
+   "kind": "write",
+   "arguments": {
+    "file_path": "a.txt",
+    "content": "x"
+   },
+   "mode": "ask",
+   "action": "sequence",
+   "first_scope": "always",
+   "wait_seconds": 0.5,
+   "scopes": null,
+   "request": {
+    "request_id": "<id>",
+    "task_id": "task-1",
+    "tool": "write_file",
+    "kind": "write",
+    "summary": "Write <ws>/a.txt",
+    "target": "<ws>/a.txt",
+    "details": {
+     "kind": "write",
+     "content": "x",
+     "content_bytes": 1
+    },
+    "scopes": [
+     "once",
+     "session",
+     "always"
+    ],
+    "created_at": "<now>",
+    "timeout_seconds": 0.5
+   },
+   "events": [
+    {
+     "category": "permission_request",
+     "title": "Permission required: write_file",
+     "data": {
+      "request_id": "<id>",
+      "task_id": "task-1",
+      "tool": "write_file",
+      "kind": "write",
+      "summary": "Write <ws>/a.txt",
+      "target": "<ws>/a.txt",
+      "details": {
+       "kind": "write",
+       "content": "x",
+       "content_bytes": 1
+      },
+      "scopes": [
+       "once",
+       "session",
+       "always"
+      ],
+      "created_at": "<now>",
+      "timeout_seconds": 0.5
+     }
+    },
+    {
+     "category": "permission_decision",
+     "title": "Permission granted: write_file",
+     "data": {
+      "tool": "write_file",
+      "target": "<ws>/a.txt",
+      "allowed": true,
+      "reason": "user_allowed",
+      "scope": "always"
+     }
+    },
+    {
+     "category": "permission_decision",
+     "title": "Permission granted: write_file",
+     "data": {
+      "tool": "write_file",
+      "target": "<ws>/a.txt",
+      "allowed": true,
+      "reason": "persistent_rule",
+      "scope": "always"
+     }
+    }
+   ],
+   "results": [
+    null,
+    null
+   ],
+   "rules": [
+    {
+     "tool": "write_file",
+     "target": "<ws>/a.txt",
+     "kind": "write",
+     "created_at": "<now>"
+    }
+   ]
+  }
+ ]
+}

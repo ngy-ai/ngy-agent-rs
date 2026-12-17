@@ -16,6 +16,7 @@ use crate::events::{EventEmitter, StoreSink};
 use crate::launch::PreparedTask;
 use crate::loop_run::{RunSpec, StopCheck, run_react_loop};
 use crate::modes::allowed_tool_names;
+use crate::prompts::PromptBroker;
 use crate::provider::{ChatProvider, OpenAiProvider};
 use crate::tools::{ToolEnv, ToolRegistry};
 
@@ -33,6 +34,16 @@ pub fn run_prepared_task(
     store: Arc<Mutex<Store>>,
     prepared: PreparedTask,
     provider_override: Option<Arc<dyn ChatProvider>>,
+) -> RunReport {
+    run_prepared_task_with_broker(store, prepared, provider_override, None)
+}
+
+/// Execute one prepared task with the window's confirmation/question channel.
+pub fn run_prepared_task_with_broker(
+    store: Arc<Mutex<Store>>,
+    prepared: PreparedTask,
+    provider_override: Option<Arc<dyn ChatProvider>>,
+    prompts: Option<Arc<PromptBroker>>,
 ) -> RunReport {
     let task_id = prepared.task_id.clone();
     let cancel = prepared.cancel.clone();
@@ -74,6 +85,7 @@ pub fn run_prepared_task(
     let mut env = ToolEnv::new(prepared.base_dir.as_deref(), prepared.permission_mode);
     env.access.set_policy(access_policy);
     env.store = Some(store.clone());
+    env.prompts = prompts;
     env.session_id = prepared.task.session_id.clone();
     env.task_id = task_id.clone();
     env.should_stop = Some(cancel.clone());

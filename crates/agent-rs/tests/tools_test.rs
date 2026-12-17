@@ -166,6 +166,8 @@ fn tool_scenarios_match_the_source() {
             access: FileAccess::new(Some(&root.to_string_lossy())),
             ledger: std::sync::Mutex::new(HashMap::new()),
             store: None,
+            prompts: None,
+            session_rules: std::sync::Mutex::new(Vec::new()),
             session_id: String::new(),
             task_id: String::new(),
             should_stop: None,

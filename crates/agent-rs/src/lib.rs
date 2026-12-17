@@ -16,6 +16,7 @@ pub mod loop_run;
 pub mod messages;
 pub mod modes;
 pub mod prompt;
+pub mod prompts;
 pub mod provider;
 pub mod replay;
 pub mod runner;

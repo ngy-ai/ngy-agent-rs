@@ -198,6 +198,7 @@ dependencies = [
  "dao-rs",
  "glob",
  "policy-rs",
+ "pycompat",
  "regex",
  "serde_json",
  "tempfile",

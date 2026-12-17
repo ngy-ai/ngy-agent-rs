@@ -573,12 +573,42 @@ pub(crate) struct TaskRuntimeState {
     pub(crate) polling: bool,
     /// 每次启动刷新循环递增的代号；旧循环看到代号变了就退出，避免两次点击叠出两条循环。
     pub(crate) poll_generation: u64,
+    /// 运行中的确认 / 提问弹窗状态（ADR-210）。后台线程等在 `PromptBroker` 上，
+    /// 这里保存界面当前展示的那一条请求、选项与自由输入框。
+    pub(crate) prompt: TaskPromptState,
+    /// 确认弹窗的快速刷新循环是否在跑。
+    pub(crate) prompt_polling: bool,
+    /// 与 `poll_generation` 同义：停止后再开一轮，旧循环自动退出。
+    pub(crate) prompt_generation: u64,
 }
 
 /// 一次由本窗口发起、尚未收尾的后台任务：任务 id 与协作式停止标志。
 pub(crate) struct ActiveTaskRun {
     pub(crate) task_id: String,
     pub(crate) cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    pub(crate) prompts: std::sync::Arc<agent_rs::prompts::PromptBroker>,
+}
+
+#[derive(Default)]
+pub(crate) struct TaskPromptState {
+    pub(crate) permission: Option<PermissionPromptState>,
+    pub(crate) question: Option<QuestionPromptState>,
+}
+
+pub(crate) struct PermissionPromptState {
+    pub(crate) request: agent_rs::prompts::PermissionRequest,
+    pub(crate) error: Option<String>,
+}
+
+pub(crate) struct QuestionPromptState {
+    pub(crate) request: agent_rs::prompts::QuestionRequest,
+    /// Question id -> chosen option label, or the free-form sentinel.
+    pub(crate) selected: HashMap<String, String>,
+    /// One free-form input per question, created when the request arrives.
+    pub(crate) notes: HashMap<String, Entity<InputState>>,
+    /// Focus subscriptions: the free-form input selecting "Other" is an event.
+    pub(crate) _subscriptions: Vec<Subscription>,
+    pub(crate) error: Option<String>,
 }
 
 /// 任务台会话列里工作区右键菜单的窗口级状态（ADR-112）。

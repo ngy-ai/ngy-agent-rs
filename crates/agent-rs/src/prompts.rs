@@ -1,0 +1,438 @@
+//! In-process channels for the two prompts a run can put to the user:
+//! confirmation of a tool call (`permission_request` / `permission_decision`)
+//! and `ask_user_question` (`user_question` / `user_answer`).
+//!
+//! The window's task runs on a background thread, so the channel is a
+//! mutex + condvar that the worker waits on and the UI resolves. The source
+//! uses HTTP endpoints and the same split: the waiting thread is woken by a
+//! call from another thread. Permission waits fail closed on stop or timeout;
+//! a question wait has no deadline and returns an empty answer set when the
+//! task stops.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Condvar, Mutex};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use serde_json::{Map, Value, json};
+
+use crate::events::EventEmitter;
+use crate::jsonutil::truthy;
+use pycompat::str_of;
+
+mod question;
+pub use question::*;
+
+pub const SCOPE_ONCE: &str = "once";
+pub const SCOPE_SESSION: &str = "session";
+pub const SCOPE_ALWAYS: &str = "always";
+pub const SCOPES: [&str; 3] = [SCOPE_ONCE, SCOPE_SESSION, SCOPE_ALWAYS];
+
+pub const TIMEOUT_ENV: &str = "PERMISSION_TIMEOUT_SECONDS";
+pub const DEFAULT_TIMEOUT_SECONDS: f64 = 120.0;
+
+const WAIT_SLICE: Duration = Duration::from_millis(100);
+const MAX_PREVIEW_CHARS: usize = 8192;
+
+/// Python `time.time()`: seconds since the Unix epoch as a float.
+pub fn unix_now() -> f64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs_f64())
+        .unwrap_or(0.0)
+}
+
+/// Wait limit for a confirmation, overridable by `PERMISSION_TIMEOUT_SECONDS`.
+pub fn timeout_seconds() -> f64 {
+    let raw = std::env::var(TIMEOUT_ENV).unwrap_or_default();
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return DEFAULT_TIMEOUT_SECONDS;
+    }
+    match trimmed.parse::<f64>() {
+        Ok(value) if value.is_finite() && value > 0.0 => value,
+        _ => DEFAULT_TIMEOUT_SECONDS,
+    }
+}
+
+pub(super) fn py_text_or_empty(value: Option<&Value>) -> String {
+    match value {
+        Some(item) if truthy(item) => str_of(item),
+        _ => String::new(),
+    }
+}
+
+fn truncate_preview(text: &str) -> String {
+    let len = text.chars().count();
+    if len <= MAX_PREVIEW_CHARS {
+        return text.to_string();
+    }
+    let kept: String = text.chars().take(MAX_PREVIEW_CHARS).collect();
+    format!("{kept}\n... [truncated, {len} characters total]")
+}
+
+pub(super) fn repr_text(text: &str) -> String {
+    pycompat::repr(&Value::String(text.to_string()))
+}
+
+fn new_request_id() -> String {
+    uuid::Uuid::new_v4().simple().to_string()
+}
+
+// --------------------------------------------------------------------- permission
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PermissionRequest {
+    pub request_id: String,
+    pub task_id: String,
+    pub tool: String,
+    pub kind: String,
+    pub summary: String,
+    pub target: String,
+    pub details: Value,
+    pub scopes: Vec<String>,
+    pub created_at: f64,
+    pub timeout_seconds: f64,
+}
+
+impl PermissionRequest {
+    pub fn to_payload(&self) -> Value {
+        json!({
+            "request_id": self.request_id,
+            "task_id": self.task_id,
+            "tool": self.tool,
+            "kind": self.kind,
+            "summary": self.summary,
+            "target": self.target,
+            "details": self.details,
+            "scopes": self.scopes,
+            "created_at": self.created_at,
+            "timeout_seconds": self.timeout_seconds,
+        })
+    }
+}
+
+/// Build the request payload's `summary`/`details` from the call arguments, the
+/// way `PermissionBroker._build_request` does in the source.
+pub fn permission_request_details(
+    tool: &str,
+    kind: &str,
+    target: &str,
+    arguments: &Map<String, Value>,
+) -> (String, Value) {
+    let mut details = Map::new();
+    details.insert("kind".to_string(), json!(kind));
+    let mut summary = format!("Run {tool}");
+
+    if kind == "exec" && tool == "exec_command" {
+        let command = py_text_or_empty(arguments.get("command"));
+        let description = py_text_or_empty(arguments.get("description"));
+        summary = if description.trim().is_empty() {
+            format!("Run command: {command}")
+        } else {
+            description.trim().to_string()
+        };
+        details.insert("command".to_string(), json!(command));
+        details.insert("description".to_string(), json!(description));
+    } else if kind == "exec" {
+        let code = py_text_or_empty(arguments.get("code"));
+        summary = "Run Python code".to_string();
+        details.insert("code".to_string(), json!(truncate_preview(&code)));
+    } else if kind == "write" && tool == "delete_file" {
+        summary = format!("Delete {target}");
+        details.insert("operation".to_string(), json!("delete"));
+    } else if kind == "write" && arguments.contains_key("content") {
+        let content = py_text_or_empty(arguments.get("content"));
+        details.insert("content".to_string(), json!(truncate_preview(&content)));
+        details.insert("content_bytes".to_string(), json!(content.as_bytes().len()));
+        summary = format!("Write {target}");
+    } else if kind == "write" {
+        let old = py_text_or_empty(arguments.get("old_string"));
+        let new = py_text_or_empty(arguments.get("new_string"));
+        details.insert("old_string".to_string(), json!(truncate_preview(&old)));
+        details.insert("new_string".to_string(), json!(truncate_preview(&new)));
+        summary = format!("Edit {target}");
+    } else if kind == "read" {
+        details.insert("reason".to_string(), json!("sensitive_path"));
+        summary = format!("Read {target}");
+    }
+
+    (summary, Value::Object(details))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PermissionAnswer {
+    pub allowed: bool,
+    pub scope: String,
+    pub reason: String,
+    pub resolved: bool,
+}
+
+#[derive(Debug, Clone)]
+struct PendingPermission {
+    request: PermissionRequest,
+    decision: Option<PermissionDecision>,
+}
+
+#[derive(Debug, Clone)]
+struct PermissionDecision {
+    allowed: bool,
+    scope: String,
+}
+
+// ------------------------------------------------------------------------ broker
+
+#[derive(Default)]
+struct BrokerState {
+    permission: Option<PendingPermission>,
+    question: Option<PendingQuestion>,
+}
+
+#[derive(Debug, Clone)]
+struct PendingQuestion {
+    request: QuestionRequest,
+    answers: Option<Vec<(String, Vec<String>)>>,
+}
+
+/// The task's two input channels. One instance travels with the run and is also
+/// held by the window, so the UI can see a pending request and answer it.
+pub struct PromptBroker {
+    state: Mutex<BrokerState>,
+    wake: Condvar,
+    permission_timeout: f64,
+}
+
+impl PromptBroker {
+    pub fn new() -> Self {
+        Self {
+            state: Mutex::new(BrokerState::default()),
+            wake: Condvar::new(),
+            permission_timeout: timeout_seconds(),
+        }
+    }
+
+    /// A broker for tests: the permission deadline is set explicitly.
+    pub fn with_timeout(timeout: Duration) -> Self {
+        Self {
+            state: Mutex::new(BrokerState::default()),
+            wake: Condvar::new(),
+            permission_timeout: timeout.as_secs_f64(),
+        }
+    }
+
+    pub fn permission_timeout_seconds(&self) -> f64 {
+        self.permission_timeout
+    }
+
+    fn lock_state(&self) -> std::sync::MutexGuard<'_, BrokerState> {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub fn pending_permission(&self) -> Option<PermissionRequest> {
+        let state = self.lock_state();
+        state
+            .permission
+            .as_ref()
+            .filter(|pending| pending.decision.is_none())
+            .map(|pending| pending.request.clone())
+    }
+
+    pub fn pending_question(&self) -> Option<QuestionRequest> {
+        let state = self.lock_state();
+        state
+            .question
+            .as_ref()
+            .filter(|pending| pending.answers.is_none())
+            .map(|pending| pending.request.clone())
+    }
+
+    /// Answer a pending confirmation. An unknown scope falls back to `once`,
+    /// matching the source broker's own `resolve` (the HTTP route rejects it
+    /// before this call; the window only sends offered scopes).
+    pub fn resolve_permission(&self, request_id: &str, allowed: bool, scope: &str) -> bool {
+        let mut state = self.lock_state();
+        let Some(pending) = state.permission.as_mut() else {
+            return false;
+        };
+        if pending.request.request_id != request_id || pending.decision.is_some() {
+            return false;
+        }
+        let effective = if pending
+            .request
+            .scopes
+            .iter()
+            .any(|offered| offered == scope)
+        {
+            scope.to_string()
+        } else {
+            SCOPE_ONCE.to_string()
+        };
+        pending.decision = Some(PermissionDecision {
+            allowed,
+            scope: effective,
+        });
+        self.wake.notify_all();
+        true
+    }
+
+    pub fn resolve_question(&self, request_id: &str, answers: Vec<(String, Vec<String>)>) -> bool {
+        let mut state = self.lock_state();
+        let Some(pending) = state.question.as_mut() else {
+            return false;
+        };
+        if pending.request.request_id != request_id || pending.answers.is_some() {
+            return false;
+        }
+        pending.answers = Some(answers);
+        self.wake.notify_all();
+        true
+    }
+
+    /// Publish `permission_request`, wait for a decision (or stop/timeout), and
+    /// return the effective answer. The caller emits `permission_decision` and
+    /// applies session/persistent rules, just as the source broker does after
+    /// its wait.
+    pub fn wait_permission(
+        &self,
+        request: PermissionRequest,
+        emitter: &EventEmitter,
+        should_stop: Option<&AtomicBool>,
+    ) -> PermissionAnswer {
+        {
+            let mut state = self.lock_state();
+            state.permission = Some(PendingPermission {
+                request: request.clone(),
+                decision: None,
+            });
+        }
+        emitter.publish(
+            "permission_request",
+            &format!("Permission required: {}", request.tool),
+            request.to_payload(),
+            true,
+        );
+
+        let deadline = Instant::now() + Duration::from_secs_f64(self.permission_timeout.max(0.0));
+        let mut state = self.lock_state();
+        loop {
+            let decision = state
+                .permission
+                .as_ref()
+                .and_then(|pending| pending.decision.clone());
+            if let Some(decision) = decision {
+                state.permission = None;
+                return PermissionAnswer {
+                    allowed: decision.allowed,
+                    scope: decision.scope,
+                    reason: if decision.allowed {
+                        "user_allowed".to_string()
+                    } else {
+                        "user_denied".to_string()
+                    },
+                    resolved: true,
+                };
+            }
+            if should_stop.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
+                state.permission = None;
+                return PermissionAnswer {
+                    allowed: false,
+                    scope: SCOPE_ONCE.to_string(),
+                    reason: "stopped".to_string(),
+                    resolved: false,
+                };
+            }
+            let now = Instant::now();
+            if now >= deadline {
+                state.permission = None;
+                return PermissionAnswer {
+                    allowed: false,
+                    scope: SCOPE_ONCE.to_string(),
+                    reason: "timeout".to_string(),
+                    resolved: false,
+                };
+            }
+            let wait_for = (deadline - now).min(WAIT_SLICE);
+            let (guard, _) = self
+                .wake
+                .wait_timeout(state, wait_for)
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            state = guard;
+        }
+    }
+
+    /// Publish `user_question`, wait until the user answers or the task stops,
+    /// publish `user_answer`, and return the result for the model.
+    pub fn wait_question(
+        &self,
+        task_id: &str,
+        questions: Vec<Question>,
+        emitter: &EventEmitter,
+        should_stop: Option<&AtomicBool>,
+    ) -> QuestionResult {
+        let request = QuestionRequest {
+            request_id: new_request_id(),
+            task_id: task_id.to_string(),
+            questions,
+            created_at: unix_now(),
+        };
+        {
+            let mut state = self.lock_state();
+            state.question = Some(PendingQuestion {
+                request: request.clone(),
+                answers: None,
+            });
+        }
+        emitter.publish(
+            "user_question",
+            &question::question_title(&request),
+            request.to_payload(),
+            true,
+        );
+
+        let mut state = self.lock_state();
+        let (answers, status, resolved) = loop {
+            let answer = state
+                .question
+                .as_ref()
+                .and_then(|pending| pending.answers.clone());
+            if let Some(answers) = answer {
+                state.question = None;
+                break (answers, STATUS_ANSWERED.to_string(), true);
+            }
+            if should_stop.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
+                state.question = None;
+                break (Vec::new(), STATUS_STOPPED.to_string(), false);
+            }
+            let (guard, _) = self
+                .wake
+                .wait_timeout(state, WAIT_SLICE)
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            state = guard;
+        };
+        drop(state);
+
+        let question_count = request.questions.len();
+        let title = if resolved {
+            format!("Answered {} of {question_count} question(s)", answers.len())
+        } else {
+            format!("No answer ({status})")
+        };
+        let payload = json!({
+            "request_id": request.request_id,
+            "task_id": request.task_id,
+            "status": status,
+            "answers": question::answers_map(&answers),
+            "answered_count": answers.len(),
+            "question_count": question_count,
+        });
+        emitter.publish("user_answer", &title, payload, true);
+        QuestionResult { answers, status }
+    }
+}
+
+impl Default for PromptBroker {
+    fn default() -> Self {
+        Self::new()
+    }
+}

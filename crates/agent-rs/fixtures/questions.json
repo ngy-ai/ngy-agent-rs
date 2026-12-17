@@ -1,0 +1,971 @@
+{
+ "normalize_cases": [
+  {
+   "label": "valid_two_questions",
+   "raw": [
+    {
+     "id": "approach",
+     "header": "Approach",
+     "question": "Which way should I take?",
+     "options": [
+      {
+       "label": "Rewrite (Recommended)",
+       "description": "Start over."
+      },
+      {
+       "label": "Patch it"
+      }
+     ]
+    },
+    {
+     "id": "scope",
+     "header": "  ",
+     "question": "  How wide should the change be?  ",
+     "options": [
+      {
+       "label": " Minimal ",
+       "description": "  one file "
+      }
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "id": "approach",
+     "header": "Approach",
+     "question": "Which way should I take?",
+     "options": [
+      {
+       "label": "Rewrite (Recommended)",
+       "description": "Start over."
+      },
+      {
+       "label": "Patch it",
+       "description": ""
+      }
+     ]
+    },
+    {
+     "id": "scope",
+     "header": "How wide should the change be?",
+     "question": "How wide should the change be?",
+     "options": [
+      {
+       "label": "Minimal",
+       "description": "one file"
+      }
+     ]
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "header_falls_back_to_prompt",
+   "raw": [
+    {
+     "id": "long",
+     "header": "",
+     "question": "QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ",
+     "options": [
+      {
+       "label": "Yes"
+      }
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "id": "long",
+     "header": "QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ",
+     "question": "QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ",
+     "options": [
+      {
+       "label": "Yes",
+       "description": ""
+      }
+     ]
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "stringified_values",
+   "raw": [
+    {
+     "id": 123,
+     "header": 7,
+     "question": true,
+     "options": [
+      {
+       "label": 9,
+       "description": 0
+      }
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "id": "123",
+     "header": "7",
+     "question": "True",
+     "options": [
+      {
+       "label": "9",
+       "description": ""
+      }
+     ]
+    }
+   ],
+   "error": null
+  },
+  {
+   "label": "empty_list",
+   "raw": [],
+   "questions": null,
+   "error": "'questions' must be a non-empty array of questions."
+  },
+  {
+   "label": "not_a_list",
+   "raw": {
+    "questions": []
+   },
+   "questions": null,
+   "error": "'questions' must be a non-empty array of questions."
+  },
+  {
+   "label": "item_not_object",
+   "raw": [
+    "x"
+   ],
+   "questions": null,
+   "error": "Question 1 must be an object."
+  },
+  {
+   "label": "missing_id",
+   "raw": [
+    {
+     "question": "q",
+     "options": [
+      {
+       "label": "a"
+      }
+     ]
+    }
+   ],
+   "questions": null,
+   "error": "Question 1 needs a non-empty 'id'."
+  },
+  {
+   "label": "duplicate_id",
+   "raw": [
+    {
+     "id": "approach",
+     "header": "Approach",
+     "question": "Which way should I take?",
+     "options": [
+      {
+       "label": "Rewrite (Recommended)",
+       "description": "Start over."
+      },
+      {
+       "label": "Patch it"
+      }
+     ]
+    },
+    {
+     "id": "approach",
+     "header": "Approach",
+     "question": "Which way should I take?",
+     "options": [
+      {
+       "label": "Rewrite (Recommended)",
+       "description": "Start over."
+      },
+      {
+       "label": "Patch it"
+      }
+     ]
+    }
+   ],
+   "questions": null,
+   "error": "Duplicate question id: 'approach'. Ids key the answers, so each question needs its own."
+  },
+  {
+   "label": "missing_question",
+   "raw": [
+    {
+     "id": "q",
+     "options": [
+      {
+       "label": "a"
+      }
+     ]
+    }
+   ],
+   "questions": null,
+   "error": "Question 'q' needs a non-empty 'question'."
+  },
+  {
+   "label": "missing_options",
+   "raw": [
+    {
+     "id": "q",
+     "question": "q"
+    }
+   ],
+   "questions": null,
+   "error": "Question 'q' needs at least one option: a question with no options gives the user nothing to pick."
+  },
+  {
+   "label": "empty_options",
+   "raw": [
+    {
+     "id": "q",
+     "question": "q",
+     "options": []
+    }
+   ],
+   "questions": null,
+   "error": "Question 'q' needs at least one option: a question with no options gives the user nothing to pick."
+  },
+  {
+   "label": "option_not_object",
+   "raw": [
+    {
+     "id": "q",
+     "question": "q",
+     "options": [
+      "a"
+     ]
+    }
+   ],
+   "questions": null,
+   "error": "Option 1 of question 'q' must be an object."
+  },
+  {
+   "label": "empty_label",
+   "raw": [
+    {
+     "id": "q",
+     "question": "q",
+     "options": [
+      {
+       "label": "  "
+      }
+     ]
+    }
+   ],
+   "questions": null,
+   "error": "Option 1 of question 'q' needs a non-empty 'label'."
+  }
+ ],
+ "validate_cases": [
+  {
+   "payload": {
+    "answers": {
+     "approach": {
+      "answers": [
+       "Patch it",
+       "only the parser"
+      ]
+     }
+    }
+   },
+   "answers": {
+    "approach": {
+     "answers": [
+      "Patch it",
+      "only the parser"
+     ]
+    }
+   },
+   "error": null
+  },
+  {
+   "payload": {},
+   "answers": {},
+   "error": null
+  },
+  {
+   "payload": {
+    "answers": {
+     "approach": {}
+    }
+   },
+   "answers": {
+    "approach": {
+     "answers": []
+    }
+   },
+   "error": null
+  },
+  {
+   "payload": {
+    "answers": {
+     "approach": {
+      "answers": []
+     }
+    }
+   },
+   "answers": {
+    "approach": {
+     "answers": []
+    }
+   },
+   "error": null
+  },
+  {
+   "payload": {
+    "answers": {
+     "nope": {
+      "answers": [
+       "x"
+      ]
+     }
+    }
+   },
+   "answers": null,
+   "error": "Unknown question id: 'nope'."
+  },
+  {
+   "payload": {
+    "answers": {
+     "approach": "x"
+    }
+   },
+   "answers": null,
+   "error": "The answer for 'approach' must be an object."
+  },
+  {
+   "payload": {
+    "answers": {
+     "approach": {
+      "answers": "x"
+     }
+    }
+   },
+   "answers": null,
+   "error": "'answers' for 'approach' must be a list of strings."
+  },
+  {
+   "payload": {
+    "answers": {
+     "approach": {
+      "answers": [
+       1
+      ]
+     }
+    }
+   },
+   "answers": null,
+   "error": "'answers' for 'approach' must contain only strings."
+  },
+  {
+   "payload": {
+    "answers": []
+   },
+   "answers": null,
+   "error": "'answers' must be an object keyed by question id."
+  },
+  {
+   "payload": [],
+   "answers": null,
+   "error": "The request body must be a JSON object with an 'answers' field."
+  }
+ ],
+ "tool_cases": [
+  {
+   "label": "no_client",
+   "questions": [
+    {
+     "id": "approach",
+     "header": "Approach",
+     "question": "Which way should I take?",
+     "options": [
+      {
+       "label": "Rewrite (Recommended)",
+       "description": "Start over."
+      },
+      {
+       "label": "Patch it"
+      }
+     ]
+    },
+    {
+     "id": "scope",
+     "header": "  ",
+     "question": "  How wide should the change be?  ",
+     "options": [
+      {
+       "label": " Minimal ",
+       "description": "  one file "
+      }
+     ]
+    }
+   ],
+   "model_text": "{\"answers\": {}}\n\nNo client is connected that can answer questions, so nothing was asked. Decide yourself with the information you have, and state the assumption you made.",
+   "details": {
+    "success": true,
+    "status": "no_client",
+    "answers": {},
+    "questions": [
+     {
+      "id": "approach",
+      "header": "Approach",
+      "question": "Which way should I take?",
+      "options": [
+       {
+        "label": "Rewrite (Recommended)",
+        "description": "Start over."
+       },
+       {
+        "label": "Patch it",
+        "description": ""
+       }
+      ]
+     },
+     {
+      "id": "scope",
+      "header": "How wide should the change be?",
+      "question": "How wide should the change be?",
+      "options": [
+       {
+        "label": "Minimal",
+        "description": "one file"
+       }
+      ]
+     }
+    ],
+    "answered_count": 0,
+    "question_count": 2
+   },
+   "event_category": null
+  },
+  {
+   "label": "answered",
+   "questions": [
+    {
+     "id": "approach",
+     "header": "Approach",
+     "question": "Which way should I take?",
+     "options": [
+      {
+       "label": "Rewrite (Recommended)",
+       "description": "Start over."
+      },
+      {
+       "label": "Patch it"
+      }
+     ]
+    },
+    {
+     "id": "scope",
+     "header": "  ",
+     "question": "  How wide should the change be?  ",
+     "options": [
+      {
+       "label": " Minimal ",
+       "description": "  one file "
+      }
+     ]
+    }
+   ],
+   "model_text": "{\"answers\": {\"approach\": {\"answers\": [\"Patch it\", \"only the parser\"]}}}",
+   "details": {
+    "success": true,
+    "status": "answered",
+    "answers": {
+     "approach": {
+      "answers": [
+       "Patch it",
+       "only the parser"
+      ]
+     }
+    },
+    "questions": [
+     {
+      "id": "approach",
+      "header": "Approach",
+      "question": "Which way should I take?",
+      "options": [
+       {
+        "label": "Rewrite (Recommended)",
+        "description": "Start over."
+       },
+       {
+        "label": "Patch it",
+        "description": ""
+       }
+      ]
+     },
+     {
+      "id": "scope",
+      "header": "How wide should the change be?",
+      "question": "How wide should the change be?",
+      "options": [
+       {
+        "label": "Minimal",
+        "description": "one file"
+       }
+      ]
+     }
+    ],
+    "answered_count": 1,
+    "question_count": 2
+   },
+   "event_category": null
+  },
+  {
+   "label": "stopped",
+   "questions": [
+    {
+     "id": "approach",
+     "header": "Approach",
+     "question": "Which way should I take?",
+     "options": [
+      {
+       "label": "Rewrite (Recommended)",
+       "description": "Start over."
+      },
+      {
+       "label": "Patch it"
+      }
+     ]
+    },
+    {
+     "id": "scope",
+     "header": "  ",
+     "question": "  How wide should the change be?  ",
+     "options": [
+      {
+       "label": " Minimal ",
+       "description": "  one file "
+      }
+     ]
+    }
+   ],
+   "model_text": "{\"answers\": {}}\n\nThe task was stopped while the questions were pending, so there are no answers. Do not ask again; continue only if the remaining work does not depend on them.",
+   "details": {
+    "success": true,
+    "status": "stopped",
+    "answers": {},
+    "questions": [
+     {
+      "id": "approach",
+      "header": "Approach",
+      "question": "Which way should I take?",
+      "options": [
+       {
+        "label": "Rewrite (Recommended)",
+        "description": "Start over."
+       },
+       {
+        "label": "Patch it",
+        "description": ""
+       }
+      ]
+     },
+     {
+      "id": "scope",
+      "header": "How wide should the change be?",
+      "question": "How wide should the change be?",
+      "options": [
+       {
+        "label": "Minimal",
+        "description": "one file"
+       }
+      ]
+     }
+    ],
+    "answered_count": 0,
+    "question_count": 2
+   },
+   "event_category": null
+  },
+  {
+   "label": "invalid_questions",
+   "questions": [
+    {
+     "id": "q"
+    }
+   ],
+   "model_text": "Error: Question 'q' needs a non-empty 'question'.",
+   "details": {
+    "success": false,
+    "error": "Question 'q' needs a non-empty 'question'.",
+    "reason": "invalid_argument",
+    "argument": "questions"
+   },
+   "event_category": null
+  }
+ ],
+ "broker_cases": [
+  {
+   "label": "answered",
+   "questions": [
+    {
+     "id": "approach",
+     "header": "Approach",
+     "question": "Which way should I take?",
+     "options": [
+      {
+       "label": "Rewrite (Recommended)",
+       "description": "Start over."
+      },
+      {
+       "label": "Patch it",
+       "description": ""
+      }
+     ]
+    },
+    {
+     "id": "scope",
+     "header": "How wide should the change be?",
+     "question": "How wide should the change be?",
+     "options": [
+      {
+       "label": "Minimal",
+       "description": "one file"
+      }
+     ]
+    }
+   ],
+   "request": {
+    "request_id": "<id>",
+    "task_id": "task-1",
+    "questions": [
+     {
+      "id": "approach",
+      "header": "Approach",
+      "question": "Which way should I take?",
+      "options": [
+       {
+        "label": "Rewrite (Recommended)",
+        "description": "Start over."
+       },
+       {
+        "label": "Patch it",
+        "description": ""
+       }
+      ],
+      "is_other": true
+     },
+     {
+      "id": "scope",
+      "header": "How wide should the change be?",
+      "question": "How wide should the change be?",
+      "options": [
+       {
+        "label": "Minimal",
+        "description": "one file"
+       }
+      ],
+      "is_other": true
+     }
+    ],
+    "created_at": "<now>"
+   },
+   "events": [
+    {
+     "category": "user_question",
+     "title": "2 questions: Approach",
+     "data": {
+      "request_id": "<id>",
+      "task_id": "task-1",
+      "questions": [
+       {
+        "id": "approach",
+        "header": "Approach",
+        "question": "Which way should I take?",
+        "options": [
+         {
+          "label": "Rewrite (Recommended)",
+          "description": "Start over."
+         },
+         {
+          "label": "Patch it",
+          "description": ""
+         }
+        ],
+        "is_other": true
+       },
+       {
+        "id": "scope",
+        "header": "How wide should the change be?",
+        "question": "How wide should the change be?",
+        "options": [
+         {
+          "label": "Minimal",
+          "description": "one file"
+         }
+        ],
+        "is_other": true
+       }
+      ],
+      "created_at": "<now>"
+     }
+    },
+    {
+     "category": "user_answer",
+     "title": "Answered 1 of 2 question(s)",
+     "data": {
+      "request_id": "<id>",
+      "task_id": "task-1",
+      "status": "answered",
+      "answers": {
+       "approach": {
+        "answers": [
+         "Patch it",
+         "only the parser"
+        ]
+       }
+      },
+      "answered_count": 1,
+      "question_count": 2
+     }
+    }
+   ],
+   "result": {
+    "answers": {
+     "approach": {
+      "answers": [
+       "Patch it",
+       "only the parser"
+      ]
+     }
+    },
+    "status": "answered",
+    "note": "",
+    "response": {
+     "answers": {
+      "approach": {
+       "answers": [
+        "Patch it",
+        "only the parser"
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "label": "skipped",
+   "questions": [
+    {
+     "id": "approach",
+     "header": "Approach",
+     "question": "Which way should I take?",
+     "options": [
+      {
+       "label": "Rewrite (Recommended)",
+       "description": "Start over."
+      },
+      {
+       "label": "Patch it",
+       "description": ""
+      }
+     ]
+    },
+    {
+     "id": "scope",
+     "header": "How wide should the change be?",
+     "question": "How wide should the change be?",
+     "options": [
+      {
+       "label": "Minimal",
+       "description": "one file"
+      }
+     ]
+    }
+   ],
+   "request": {
+    "request_id": "<id>",
+    "task_id": "task-1",
+    "questions": [
+     {
+      "id": "approach",
+      "header": "Approach",
+      "question": "Which way should I take?",
+      "options": [
+       {
+        "label": "Rewrite (Recommended)",
+        "description": "Start over."
+       },
+       {
+        "label": "Patch it",
+        "description": ""
+       }
+      ],
+      "is_other": true
+     },
+     {
+      "id": "scope",
+      "header": "How wide should the change be?",
+      "question": "How wide should the change be?",
+      "options": [
+       {
+        "label": "Minimal",
+        "description": "one file"
+       }
+      ],
+      "is_other": true
+     }
+    ],
+    "created_at": "<now>"
+   },
+   "events": [
+    {
+     "category": "user_question",
+     "title": "2 questions: Approach",
+     "data": {
+      "request_id": "<id>",
+      "task_id": "task-1",
+      "questions": [
+       {
+        "id": "approach",
+        "header": "Approach",
+        "question": "Which way should I take?",
+        "options": [
+         {
+          "label": "Rewrite (Recommended)",
+          "description": "Start over."
+         },
+         {
+          "label": "Patch it",
+          "description": ""
+         }
+        ],
+        "is_other": true
+       },
+       {
+        "id": "scope",
+        "header": "How wide should the change be?",
+        "question": "How wide should the change be?",
+        "options": [
+         {
+          "label": "Minimal",
+          "description": "one file"
+         }
+        ],
+        "is_other": true
+       }
+      ],
+      "created_at": "<now>"
+     }
+    },
+    {
+     "category": "user_answer",
+     "title": "Answered 0 of 2 question(s)",
+     "data": {
+      "request_id": "<id>",
+      "task_id": "task-1",
+      "status": "answered",
+      "answers": {},
+      "answered_count": 0,
+      "question_count": 2
+     }
+    }
+   ],
+   "result": {
+    "answers": {},
+    "status": "answered",
+    "note": "",
+    "response": {
+     "answers": {}
+    }
+   }
+  },
+  {
+   "label": "stopped",
+   "questions": [
+    {
+     "id": "approach",
+     "header": "Approach",
+     "question": "Which way should I take?",
+     "options": [
+      {
+       "label": "Rewrite (Recommended)",
+       "description": "Start over."
+      },
+      {
+       "label": "Patch it",
+       "description": ""
+      }
+     ]
+    }
+   ],
+   "request": {
+    "request_id": "<id>",
+    "task_id": "task-1",
+    "questions": [
+     {
+      "id": "approach",
+      "header": "Approach",
+      "question": "Which way should I take?",
+      "options": [
+       {
+        "label": "Rewrite (Recommended)",
+        "description": "Start over."
+       },
+       {
+        "label": "Patch it",
+        "description": ""
+       }
+      ],
+      "is_other": true
+     }
+    ],
+    "created_at": "<now>"
+   },
+   "events": [
+    {
+     "category": "user_question",
+     "title": "Question: Approach",
+     "data": {
+      "request_id": "<id>",
+      "task_id": "task-1",
+      "questions": [
+       {
+        "id": "approach",
+        "header": "Approach",
+        "question": "Which way should I take?",
+        "options": [
+         {
+          "label": "Rewrite (Recommended)",
+          "description": "Start over."
+         },
+         {
+          "label": "Patch it",
+          "description": ""
+         }
+        ],
+        "is_other": true
+       }
+      ],
+      "created_at": "<now>"
+     }
+    },
+    {
+     "category": "user_answer",
+     "title": "No answer (stopped)",
+     "data": {
+      "request_id": "<id>",
+      "task_id": "task-1",
+      "status": "stopped",
+      "answers": {},
+      "answered_count": 0,
+      "question_count": 1
+     }
+    }
+   ],
+   "result": {
+    "answers": {},
+    "status": "stopped",
+    "note": "The task was stopped while the questions were pending, so there are no answers. Do not ask again; continue only if the remaining work does not depend on them.",
+    "response": {
+     "answers": {}
+    }
+   }
+  }
+ ]
+}

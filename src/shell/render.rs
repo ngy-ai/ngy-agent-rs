@@ -30,13 +30,17 @@ impl Render for Shell {
         // 编程模式（ADR-111）：整页盖住侧栏与任务台，模态层由 `code_page` 自带，
         // 不挂下面的窗口级模态层。
         if self.code.open {
-            return div()
+            let mut frame = div()
                 .relative()
                 .w(viewport.width)
                 .h(viewport.height)
                 .bg(background)
                 .text_color(foreground)
                 .child(self.code_page(viewport.width.as_f32(), cx));
+            if self.task_prompt_visible() {
+                frame = frame.child(self.task_prompt_modal(cx));
+            }
+            return frame;
         }
         let show_sidebar = self.workbench.management_view;
         let show_dock = !self.workbench.management_view && self.workbench.right_panel.is_some();
@@ -334,6 +338,11 @@ impl Render for Shell {
             {
                 frame = frame.child(self.code_media_info_modal(cx));
             }
+        }
+        // 运行中任务的确认 / 提问弹窗（ADR-210）：任务线程停在 `PromptBroker`
+        // 上等用户回答，所以这一层画在所有页面模态层之上。
+        if self.task_prompt_visible() {
+            frame = frame.child(self.task_prompt_modal(cx));
         }
         frame
     }

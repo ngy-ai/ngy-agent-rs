@@ -18,6 +18,9 @@ use crate::*;
 
 /// 运行中刷新的一秒节拍：源前端在 WebSocket 之前就是每秒 `GET /api/tasks/{id}`。
 pub(crate) const TASK_POLL_INTERVAL: Duration = Duration::from_millis(1000);
+/// 确认 / 提问的刷新节拍：任务线程停在 `PromptBroker` 上等界面回答，100ms
+/// 足够让弹窗及时出现，又不会让界面每秒重读数据库。
+const TASK_PROMPT_POLL_INTERVAL: Duration = Duration::from_millis(100);
 
 /// 与源 `isTaskRunningStatus` 同口径：这些状态的任务行还在跑，日志还可能在长。
 pub(crate) fn task_running_status(status: &str) -> bool {
@@ -100,9 +103,11 @@ impl Shell {
             .update(cx, |state, cx| state.set_value("", window, cx));
         self.composer_refs.clear();
         self.composer_mention = None;
+        let prompts = std::sync::Arc::new(agent_rs::prompts::PromptBroker::new());
         self.task_runtime.active = Some(ActiveTaskRun {
             task_id: task_id.clone(),
             cancel: prepared.cancel.clone(),
+            prompts: prompts.clone(),
         });
         if let Err(error) = self.reload_console() {
             self.composer_error = Some(error);
@@ -118,11 +123,17 @@ impl Shell {
         // 源 `handleSubmit` 在新任务送达后把右侧切到任务日志（默认是任务详情）。
         self.task_pane.tab = TaskTab::Events;
         self.ensure_task_poll(cx);
-        self.spawn_task_run(prepared, cx);
+        self.ensure_prompt_poll(window, cx);
+        self.spawn_task_run(prepared, prompts, cx);
     }
 
     /// 把一轮已落行的任务交给 GPUI 后台执行器；跑完后回到界面收尾并按需报告失败。
-    fn spawn_task_run(&self, prepared: agent_rs::launch::PreparedTask, cx: &mut Context<Self>) {
+    fn spawn_task_run(
+        &self,
+        prepared: agent_rs::launch::PreparedTask,
+        prompts: std::sync::Arc<agent_rs::prompts::PromptBroker>,
+        cx: &mut Context<Self>,
+    ) {
         let path = database_path();
         let task_id = prepared.task_id.clone();
         cx.spawn(async move |this, cx| {
@@ -132,8 +143,11 @@ impl Shell {
                     let store =
                         dao_rs::Store::open(&path).map_err(|error| error.to_string())?;
                     let store = std::sync::Arc::new(std::sync::Mutex::new(store));
-                    Ok::<_, String>(agent_rs::runner::run_prepared_task(
-                        store, prepared, None,
+                    Ok::<_, String>(agent_rs::runner::run_prepared_task_with_broker(
+                        store,
+                        prepared,
+                        None,
+                        Some(prompts),
                     ))
                 })
                 .await;
@@ -159,6 +173,7 @@ impl Shell {
             .is_some_and(|run| run.task_id == task_id);
         if ours {
             self.task_runtime.active = None;
+            self.clear_task_prompt();
             if let Err(error) = &outcome {
                 self.composer_error = Some(error.clone());
                 if let Some(store) = &self.store {
@@ -183,6 +198,7 @@ impl Shell {
         let Some(active) = self.task_runtime.active.take() else {
             return;
         };
+        self.clear_task_prompt();
         active.cancel.store(true, std::sync::atomic::Ordering::SeqCst);
         if let Some(store) = &self.store
             && let Ok(Some(current)) = store.task_status(&active.task_id)
@@ -215,6 +231,130 @@ impl Shell {
             self.task_runtime.active.is_some(),
             self.selected_task_status(),
         )
+    }
+
+    /// 启动确认/提问弹窗的快速刷新循环。循环只读 `PromptBroker` 的内存状态，
+    /// 不碰数据库；一轮任务结束（`active` 清空）就退出。
+    pub(crate) fn ensure_prompt_poll(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.task_runtime.prompt_polling {
+            return;
+        }
+        self.task_runtime.prompt_polling = true;
+        self.task_runtime.prompt_generation = self.task_runtime.prompt_generation.wrapping_add(1);
+        let generation = self.task_runtime.prompt_generation;
+        cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(TASK_PROMPT_POLL_INTERVAL)
+                    .await;
+                let keep_going = this
+                    .update_in(cx, |this, window, cx| {
+                        if this.task_runtime.prompt_generation != generation {
+                            return false;
+                        }
+                        if this.task_runtime.active.is_none() {
+                            this.task_runtime.prompt_polling = false;
+                            this.clear_task_prompt();
+                            cx.notify();
+                            return false;
+                        }
+                        let changed = this.sync_task_prompt(window, cx);
+                        if changed {
+                            cx.notify();
+                        }
+                        true
+                    })
+                    .unwrap_or(false);
+                if !keep_going {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// 把 `PromptBroker` 的待处理请求同步到界面状态。同一条请求反复读到不重建
+    /// 选项和输入框；请求被回答、超时或任务停止后，界面状态随之清空。
+    fn sync_task_prompt(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(active) = self.task_runtime.active.as_ref() else {
+            return self.clear_task_prompt();
+        };
+        let broker = active.prompts.clone();
+        let pending_permission = broker.pending_permission();
+        let pending_question = broker.pending_question();
+        if let Some(request) = pending_permission {
+            let same = self
+                .task_runtime
+                .prompt
+                .permission
+                .as_ref()
+                .is_some_and(|prompt| prompt.request.request_id == request.request_id);
+            if same && self.task_runtime.prompt.question.is_none() {
+                return false;
+            }
+            self.task_runtime.prompt.permission = Some(PermissionPromptState {
+                request,
+                error: None,
+            });
+            self.task_runtime.prompt.question = None;
+            return true;
+        }
+        if let Some(request) = pending_question {
+            let same = self
+                .task_runtime
+                .prompt
+                .question
+                .as_ref()
+                .is_some_and(|prompt| prompt.request.request_id == request.request_id);
+            if same && self.task_runtime.prompt.permission.is_none() {
+                return false;
+            }
+            let lang = self.lang;
+            let request_id = request.request_id.clone();
+            let mut notes = HashMap::new();
+            let mut subscriptions = Vec::new();
+            for question in &request.questions {
+                let input = cx.new(|cx| {
+                    InputState::new(window, cx).placeholder(tr(lang, "questionOtherPlaceholder"))
+                });
+                let qid = question.id.clone();
+                let watched_request = request_id.clone();
+                let subscription = cx.subscribe(&input, move |this, _, event: &InputEvent, cx| {
+                    if matches!(event, InputEvent::Focus)
+                        && let Some(prompt) = this.task_runtime.prompt.question.as_mut()
+                        && prompt.request.request_id == watched_request
+                    {
+                        prompt
+                            .selected
+                            .insert(qid.clone(), super::prompt::QUESTION_OTHER.to_string());
+                        cx.notify();
+                    }
+                });
+                notes.insert(question.id.clone(), input);
+                subscriptions.push(subscription);
+            }
+            self.task_runtime.prompt.question = Some(QuestionPromptState {
+                request,
+                selected: HashMap::new(),
+                notes,
+                _subscriptions: subscriptions,
+                error: None,
+            });
+            self.task_runtime.prompt.permission = None;
+            return true;
+        }
+        self.clear_task_prompt()
+    }
+
+    fn clear_task_prompt(&mut self) -> bool {
+        if self.task_runtime.prompt.permission.is_none()
+            && self.task_runtime.prompt.question.is_none()
+        {
+            return false;
+        }
+        self.task_runtime.prompt.permission = None;
+        self.task_runtime.prompt.question = None;
+        true
     }
 
     fn selected_task_status(&self) -> Option<&str> {

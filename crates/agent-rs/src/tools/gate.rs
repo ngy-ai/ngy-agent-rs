@@ -6,6 +6,10 @@ use serde_json::{Map, Value, json};
 
 use crate::events::EventEmitter;
 use crate::file_access::{display_absolute, is_sensitive_path};
+use crate::prompts::{
+    PermissionAnswer, PermissionRequest, SCOPE_ALWAYS, SCOPE_ONCE, SCOPE_SESSION, SCOPES,
+    permission_request_details, timeout_seconds, unix_now,
+};
 use crate::tools::{PermissionMode, ToolError, ToolOutcome, ToolRegistry};
 
 impl ToolRegistry {
@@ -52,6 +56,16 @@ impl ToolRegistry {
             }
             _ => None,
         }
+    }
+
+    fn permission_scopes(name: &str) -> Vec<String> {
+        let scopes: &[&str] = match name {
+            // A standing rule for a single delete is meaningless: the target is
+            // one file, and the source offers only "this task" (ADR 0008).
+            "delete_file" => &[SCOPE_ONCE, SCOPE_SESSION],
+            _ => &SCOPES,
+        };
+        scopes.iter().map(|scope| scope.to_string()).collect()
     }
 
     /// `_denylist_denial`: checked before the permission gate; a deny-listed call
@@ -130,18 +144,17 @@ impl ToolRegistry {
         }
         let target = self.permission_target(name, arguments)?;
         let json_target = json!(target);
-        let once_scope = "once";
         match self.env.permission_mode {
             PermissionMode::DenyAll => {
                 emitter.publish(
                     "permission_decision",
                     &format!("Permission denied: {name}"),
                     json!({
-                        "allowed": false,
-                        "reason": "deny_all",
-                        "scope": once_scope,
                         "tool": name,
                         "target": json_target,
+                        "allowed": false,
+                        "reason": "deny_all",
+                        "scope": SCOPE_ONCE,
                     }),
                     true,
                 );
@@ -157,11 +170,11 @@ impl ToolRegistry {
                     "permission_decision",
                     &format!("Permission granted: {name}"),
                     json!({
-                        "allowed": true,
-                        "reason": "auto_approved",
-                        "scope": once_scope,
                         "tool": name,
                         "target": json_target,
+                        "allowed": true,
+                        "reason": "auto_approved",
+                        "scope": SCOPE_ONCE,
                     }),
                     true,
                 );
@@ -171,6 +184,21 @@ impl ToolRegistry {
                 if kind == "read" && !is_sensitive_path(std::path::Path::new(&target)) {
                     // Ordinary reads inside the workspace are not confirmable in the
                     // source; credential-like paths are.
+                    return None;
+                }
+                if self.env.has_session_rule(name, &target) {
+                    emitter.publish(
+                        "permission_decision",
+                        &format!("Permission granted: {name}"),
+                        json!({
+                            "tool": name,
+                            "target": json_target,
+                            "allowed": true,
+                            "reason": "session_rule",
+                            "scope": SCOPE_SESSION,
+                        }),
+                        true,
+                    );
                     return None;
                 }
                 let remembered = self
@@ -185,57 +213,124 @@ impl ToolRegistry {
                         "permission_decision",
                         &format!("Permission granted: {name}"),
                         json!({
-                            "allowed": true,
-                            "reason": "persistent_rule",
-                            "scope": "always",
                             "tool": name,
                             "target": json_target,
+                            "allowed": true,
+                            "reason": "persistent_rule",
+                            "scope": SCOPE_ALWAYS,
                         }),
                         true,
                     );
                     return None;
                 }
-                let request_id = uuid::Uuid::new_v4().to_string();
-                emitter.publish(
-                    "permission_request",
-                    &format!("Permission required: {name}"),
-                    json!({
-                        "request_id": request_id,
-                        "tool": name,
-                        "kind": kind,
-                        "summary": name,
-                        "target": json_target,
-                        "details": {},
-                        "scopes": [once_scope],
-                        "timeout_seconds": 60,
-                    }),
-                    true,
-                );
+                let (summary, details) = permission_request_details(name, kind, &target, arguments);
+                let request = PermissionRequest {
+                    request_id: uuid::Uuid::new_v4().simple().to_string(),
+                    task_id: self.env.task_id.clone(),
+                    tool: name.to_string(),
+                    kind: kind.to_string(),
+                    summary,
+                    target: target.clone(),
+                    details,
+                    scopes: Self::permission_scopes(name),
+                    created_at: unix_now(),
+                    timeout_seconds: self
+                        .env
+                        .prompts
+                        .as_ref()
+                        .map(|broker| broker.permission_timeout_seconds())
+                        .unwrap_or_else(timeout_seconds),
+                };
+                let answer = match self.env.prompts.as_ref() {
+                    Some(broker) => broker.wait_permission(
+                        request.clone(),
+                        emitter,
+                        self.env.should_stop.as_deref(),
+                    ),
+                    None => {
+                        // No client to ask: fail closed with the same timeout
+                        // decision the source records when nobody answers.
+                        emitter.publish(
+                            "permission_request",
+                            &format!("Permission required: {name}"),
+                            request.to_payload(),
+                            true,
+                        );
+                        PermissionAnswer {
+                            allowed: false,
+                            scope: SCOPE_ONCE.to_string(),
+                            reason: "timeout".to_string(),
+                            resolved: false,
+                        }
+                    }
+                };
+                let allowed = answer.allowed && answer.resolved;
+                let mut scope = if allowed {
+                    answer.scope
+                } else {
+                    SCOPE_ONCE.to_string()
+                };
+                if allowed {
+                    if scope == SCOPE_SESSION {
+                        self.env.add_session_rule(name, &target);
+                    } else if scope == SCOPE_ALWAYS {
+                        let persisted = self
+                            .env
+                            .store
+                            .as_ref()
+                            .and_then(|store| store.lock().ok())
+                            .and_then(|store| {
+                                store
+                                    .add_permission_rule_with_kind(name, &target, kind)
+                                    .ok()
+                            })
+                            .is_some();
+                        if !persisted {
+                            // Do not claim a standing approval that was not
+                            // written; this call still runs once (source rule).
+                            scope = SCOPE_ONCE.to_string();
+                        }
+                    }
+                }
+                let reason = answer.reason;
                 emitter.publish(
                     "permission_decision",
-                    &format!("Permission denied: {name}"),
+                    &format!(
+                        "Permission {}: {name}",
+                        if allowed { "granted" } else { "denied" }
+                    ),
                     json!({
-                        "allowed": false,
-                        "reason": "timeout",
-                        "scope": once_scope,
                         "tool": name,
                         "target": json_target,
+                        "allowed": allowed,
+                        "reason": reason,
+                        "scope": scope,
                     }),
                     true,
                 );
-                Some(Self::denial(
-                    name,
-                    &target,
-                    "timeout",
-                    "Nobody answered within the time limit (60s).",
-                ))
+                if allowed {
+                    return None;
+                }
+                let explanation = match reason.as_str() {
+                    "stopped" => "The task was stopped while waiting for confirmation.",
+                    "user_denied" => {
+                        "The user refused this call. Do not retry the same call; ask the user what to do instead, or continue with what you can do without it."
+                    }
+                    "timeout" => {
+                        "Nobody answered within the time limit, so the call was refused. Do not retry it."
+                    }
+                    _ => "The call was not approved.",
+                };
+                Some(Self::denial(name, &target, &reason, explanation))
             }
         }
     }
 
     fn denial(name: &str, target: &str, reason: &str, explanation: &str) -> ToolOutcome {
-        let text =
-            format!("Permission denied for {name} ('{target}').\nreason: {reason}\n{explanation}");
+        let target_repr = pycompat::repr(&Value::String(target.to_string()));
+        let text = format!(
+            "Permission denied for {name} ({target_repr}).\nreason: {reason}\n{explanation}"
+        );
         let details = json!({
             "reason": reason,
             "tool": name,
@@ -269,6 +364,11 @@ impl ToolRegistry {
         }
         if let Some(denied) = self.check_permission(name, arguments, emitter) {
             return Ok(denied);
+        }
+        if name == "ask_user_question" {
+            return Ok(super::ask_user_question::execute(
+                &self.env, arguments, emitter,
+            ));
         }
         if let Some(executed) = super::run_implemented(&self.env, name, arguments) {
             return executed;

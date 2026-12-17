@@ -5,7 +5,8 @@ edition = "2024"
 
 [dependencies]
 dao-rs = { path = "../../dao-rs" }
-serde_json = "1"
+pycompat = { path = "../pycompat" }
+serde_json = { version = "1", features = ["preserve_order"] }
 uuid = { version = "1", features = ["v4"] }
 chrono = "0.4"
 ureq = { version = "3", features = ["json"] }

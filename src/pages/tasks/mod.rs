@@ -26,6 +26,7 @@ pub(crate) mod detail;
 pub(crate) mod event_detail;
 mod events;
 mod panels;
+pub(crate) mod prompt;
 pub(crate) mod result;
 pub(crate) mod runtime;
 pub(crate) mod session_menu;

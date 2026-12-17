@@ -35,6 +35,8 @@
 | same-id replace | 编辑不另开写路径：把原 id 带回同一张表单，`POST` 的语义是「同 id 替换」，代价是改过的规则会挪到表末尾 | `Store::add_deny_rule` + `deny_editing`（ADR-075/205） |
 | policy tables | 白名单 `permission_rules`（`(tool, target)` 主键，保留 `kind` / `created_at`）与黑名单 `deny_rules`（`id` 主键，`args` 存 JSON）两张表；首次启动从旧 `data/*.json` 一次性导入（`settings.policy_legacy_imported` 与规则同事务写入），之后页面只读写数据库 | `dao_rs::policies` / `Store::prepare_policy_storage`（ADR-205） |
 | file access policy | 全局文件访问策略（`deny_dirs` / `deny_files` / `allow_dirs`）：原先在 `data/file_access.json`，现在存 `settings.file_access_config`，由文件工具执行；deny 优先于 allow，`allow_dirs` 非空时只允许其内路径，`glob` / `grep` 不列出被拒条目 | `policy_rs::file_access::FileAccessConfig` + `Store::file_access_config` + `agent_rs::file_access::FileAccess`（ADR-209） |
+| prompt broker | 每个运行中任务的两条用户输入通道：确认（有 120s 超时，超时/停止/无通道都拒绝，可记本任务或永久白名单）与 `ask_user_question`（无超时，返回数据，停止/无通道返回空答案集）；worker 在 Mutex + Condvar 上等，界面直接 resolve | `agent_rs::prompts::PromptBroker` + `PermissionRequest` / `QuestionRequest`（ADR-210） |
+| ask_user_question | 模型向用户提问的工具（`permission: none`，不经过确认门禁）：`questions` 校验、header 40 字回退、结果 `{"answers": {"<id>": {"answers": [...]}}}`，事件为 `user_question` / `user_answer`，选项由客户端弹窗选择并自动追加自由输入 | `agent_rs::tools::ask_user_question` + `agent_rs::prompts::{normalize_questions, validate_answers}` + `pages/tasks/prompt.rs`（ADR-210） |
 | write mode | 窗口的唯一打开方式：读写连接 + 启动时 `VACUUM INTO` 备份；没有只读态 | `prefs::open_store` → `OpenedStore`（ADR-069） |
 | backup bar | 调度页顶部那一行，只说备份到哪（绿）或为什么没备成（红） | `ui::write_bar`（ADR-069） |
 | chip | 直接摊开的可点选项（ADR-044/061 用它替代过 `<select>`；脚部两项、配置页三行、黑名单工具与参数名 picker 已改下拉） | 无类型，`div().click(..)` |

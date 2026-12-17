@@ -7754,3 +7754,33 @@ Consequences:
 - 管理页保存的白名单与黑名单在下一次工具调用生效；策略全部随 `monitor_tasks.db` 进入启动备份，运行期不再读取任何策略 JSON。
 - 仍然保留的缺口（本轮未做）：`ask` 模式没有交互式确认弹窗，未命中白名单的写 / 执行 / 敏感读取会按超时拒绝；`vault.json` / `vault_http` 未移植，`exec_command` 输出持久化、checkpoint、MCP、team/workflow、上下文压缩等运行时功能也未移植。这些是功能缺口，不是策略存储残留。
 - 验证：`cargo test -p policy-rs` 12 通过；`cargo test -p dao-rs policy_storage` 16 通过（新增文件访问策略导入 / 查询与运行期匹配 4 项）；`cargo test -p agent-rs` 全通过（新增 `permission_policy_test` 4 项，覆盖黑名单优先且 `auto_approve` 仍拦截、白名单按精确目标放行、敏感读取需授权、`file_access` 对读写与 `glob` / `grep` 生效）；`cargo check --bin ngy-rust-agent --offline` 通过；根包 `cargo test --bin ngy-rust-agent --offline` 229/230，唯一失败是既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`（与本条无关）；`cargo build --offline` 通过（首轮因正在运行的 `ngy-rust-agent.exe` 占用输出文件未完成最终复制，关闭窗口后复跑通过）。`dao-rs` 全量仍只有 4 项既有的 `overview_fixture` 失败（真实库相对旧夹具漂移，与本条无关）。
+
+## ADR-210 — `ask` 模式确认弹窗与 `ask_user_question` 工具
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- ADR-209 把策略表接入了运行期，但 `ask` 模式仍未移植确认交互：`ToolRegistry` 发出 `permission_request` 后立刻按 `timeout` 拒绝，用户无法允许一次、允许本任务或始终允许；`ask_user_question` 仍未实现，`ask` 模式因此实际只有 `glob` / `grep` / `read_file` 可用，模型也无法把真正的选择交给用户。
+- 用户已确认由 Rust 端完全替代原 Python 程序。源实现把两件事分成两个独立通道：`PermissionBroker`（`agent/tools/permissions.py`，有超时、失败关闭、可记住批准）与 `UserQuestionBroker`（`agent/tools/user_question.py`，无超时、返回数据而不是裁决），GUI 分别是 `PermissionPrompt.jsx` 与 `QuestionPrompt.jsx`。
+- 桌面窗口与任务线程在同一进程内：任务跑在后台执行器上，界面在主线程。需要一条线程安全的等待/唤醒通道，且不能把界面轮询数据库当作交互延迟来源。
+
+Decision:
+
+1. **每个任务一条 `PromptBroker`**（`crates/agent-rs/src/prompts.rs`）：窗口在 `send_composer` 创建 `Arc<PromptBroker>`，放进 `ActiveTaskRun` 并交给 `run_prepared_task_with_broker`。后台线程在 `Mutex + Condvar` 上等待，界面直接读 `pending_permission` / `pending_question` 并调用 `resolve_*`；事件仍由 worker 通过 `EventEmitter` 写入任务日志。确认默认超时 120 秒（`PERMISSION_TIMEOUT_SECONDS` 可覆盖，正有限数才生效），停止标志优先于超时，超时/停止都是拒绝；没有通道时确认按 `timeout` 立即失败关闭，提问返回 `no_client`（与源库调用方/无客户端语义一致）。界面每 100ms 只读内存中的待处理请求，不重读数据库。
+2. **确认门禁对齐源实现**：`ask` 模式下普通读取不询问；依次检查任务内 `(tool, target)` 规则、持久 `permission_rules`、最后询问。请求载荷按 `PermissionBroker._build_request` 生成：`request_id` / `task_id` / `tool` / `kind` / `summary` / `target` / `details` / `scopes` / `created_at` / `timeout_seconds`；`exec_command`、`write_file`、`edit_file`、`delete_file` 与敏感读取分别填充 command/description、content/content_bytes、old_string/new_string、operation=delete、reason=sensitive_path。默认 scopes 为 `once` / `session` / `always`，`delete_file` 只有 `once` / `session`（ADR 0008）。用户允许：`once` 只放行本次；`session` 写入本任务的 `(tool, target)` 内存规则；`always` 经 `Store::add_permission_rule_with_kind` 写入数据库并保留 `kind`，已有规则不覆盖；写库失败时降级为 `once`，不谎报长期规则。`permission_decision` 的 `reason` 区分 `user_allowed` / `user_denied` / `timeout` / `stopped` / `session_rule` / `persistent_rule`，拒绝文案与 `details`（含 `kind`、`allowed: false`）按源逐字段移植，目标用 Python `repr` 引号形式。
+3. **`ask_user_question` 工具**：加入 `IMPLEMENTED_TOOLS` 末尾（与源注册顺序一致），`tool_schemas.json` 由真实工具注册表重新生成。参数校验/头部 40 字回退/错误文案移植 `normalize_questions`；`permission` 为 `none`，不经过确认门禁；工具本身不发布事件，由 `UserQuestionBroker` 发 `user_question` / `user_answer`。事件里的每个问题带 `is_other: true`（自由填写行由客户端添加），工具 `details.questions` 不带；结果文本为 `{"answers": {"<id>": {"answers": [...]}}}`，问题跳过/停止/无客户端时的说明句与源一致；等待无超时，任务停止返回空答案集与 `stopped`，无通道返回空答案集与 `no_client`。
+4. **界面弹窗**：`TaskRuntimeState` 保存当前确认/提问状态，`ensure_prompt_poll` 每 100ms 同步 broker 的待处理请求；弹窗挂在窗口根（整页编程模式也在其根上），显示条件按源 `selectedTask?.pending_permission / pending_question`，即仅当正在运行的任务被选中。确认弹窗显示标题/提示/工具/目标/详情块，按请求 `scopes` 提供「允许一次 / 本任务内允许 / 始终允许 / 拒绝」；提问弹窗显示每个问题的 header chip、题干、单选选项与每题的「其他」自由输入框，提交按「选中标签在前、trim 后的自由文本在后」组装，跳过发送空答案对象。两层都不可点遮罩关闭：右上角按钮分别标「拒绝」「跳过」，与源 `dismissible={false}` 一致。界面直接调用 broker，失败时显示本地化 `permissionFailed` / `questionFailed`。
+5. **数据库写入**：`Store` 新增 `add_permission_rule_with_kind`；管理页原有的 `add_permission_rule` 继续以空 `kind` 调用它，行为不变。
+
+Deviations / 明确未做：
+
+- 源 `edit_file` 在确认前生成 `gitDiff` / `match_count` / `encoding` 预览；本次仍只显示 `old_string` / `new_string`，没有伪造 diff 预览（属于 ADR-209 已记录的检查点/预览缺口）。
+- 纯 GUI 不监听端口（ADR-001），因此没有新增源的两条 HTTP 路由；`validate_answers` 已移植并有夹具测试，界面直接回答内存中的 broker。
+- 只有窗口发起的任务有确认/提问通道。以后接入定时任务或后台任务时，必须为每次运行绑定同样的通道，否则按「无客户端」失败关闭/返回 `no_client`。
+
+Consequences:
+
+- `ask` 模式下写 / 执行 / 敏感读取会暂停等待用户决定；「始终允许」会真正写入 `permission_rules` 并在后续任务/重启后生效；`ask_user_question` 在 `build` 与 `ask` 模式都暴露给模型。
+- 交互延迟来自 100ms 内存轮询，不增加数据库读取；任务停止会结束等待并把弹窗清掉。
+- 验证：`gen_tool_schemas.py` 重新生成 9 工具 schema；`gen_questions.py` / `gen_permission_prompt.py` 从真实 `UserQuestionBroker`、`PermissionBroker`、`normalize_questions`、`validate_answers`、`ask_user_question_impl` 生成 `questions.json` / `permission_prompt.json`；`cargo test -p agent-rs` 30 项全部通过（新增 `user_input_test` 4 项、`permission_prompt_test` 1 项，覆盖请求载荷、事件序列、拒绝文案、规则持久化与重放）；根包 `cargo test --bin ngy-rust-agent --offline` 231/232（唯一失败为既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`，与本条无关）；`cargo check --bin ngy-rust-agent --offline` / `cargo build --offline` 通过。临时副本库（`NGY_DB` / `NGY_UI` 隔离、`NGY_LANG=zh-CN`）+ 本地模拟 OpenAI 服务实拍：发送「permission test」出现确认弹窗（标题/提示/工具/目标/content 与 content_bytes、允许一次/本任务内允许/始终允许/拒绝），点「允许一次」后任务完成、文件写出且事件依次为 `permission_request` → `permission_decision(user_allowed)` → `tool_result` → `file_write`；再发送并点「始终允许」后 `permission_rules` 写入 `(write_file, <ws>/demo.txt, kind=write)`；发送「question test」出现提问弹窗（Approach/题干/两个选项/其他输入/提交/跳过），选「Patch it」提交后事件为 `user_question` → `user_answer`，模型收到 `{"answers": {"approach": {"answers": ["Patch it"]}}}`，任务完成。

@@ -231,6 +231,19 @@ impl Store {
         tool: &str,
         target: &str,
     ) -> Result<PermissionRule, PermissionRuleError> {
+        self.add_permission_rule_with_kind(tool, target, "")
+    }
+
+    /// Remember an approval with the permission kind the dialog showed
+    /// (`exec` / `write` / `read`). The runtime uses this for "always allow";
+    /// the management form calls [`Self::add_permission_rule`] and leaves the
+    /// kind empty.
+    pub fn add_permission_rule_with_kind(
+        &self,
+        tool: &str,
+        target: &str,
+        kind: &str,
+    ) -> Result<PermissionRule, PermissionRuleError> {
         if tool.is_empty() {
             return Err(PermissionRuleError::Invalid("tool"));
         }
@@ -246,8 +259,8 @@ impl Store {
         self.conn
             .execute(
                 "INSERT OR IGNORE INTO permission_rules (tool, target, kind, created_at)
-                 VALUES (?1, ?2, '', ?3)",
-                params![tool, target, created_at],
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![tool, target, kind, created_at],
             )
             .map_err(|_| PermissionRuleError::Store)?;
         self.conn

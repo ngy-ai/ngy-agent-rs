@@ -37,9 +37,10 @@ pub mod grep;
 pub mod read_file;
 pub mod todo_write;
 pub mod write_file;
+pub mod ask_user_question;
 
 /// Tools this crate can execute, in the source registry's registration order.
-pub const IMPLEMENTED_TOOLS: [&str; 8] = [
+pub const IMPLEMENTED_TOOLS: [&str; 9] = [
     "todo_write",
     "glob",
     "grep",
@@ -48,6 +49,7 @@ pub const IMPLEMENTED_TOOLS: [&str; 8] = [
     "write_file",
     "delete_file",
     "exec_command",
+    "ask_user_question",
 ];
 
 const TOOL_SCHEMAS_JSON: &str = include_str!("../../fixtures/tool_schemas.json");
@@ -149,6 +151,12 @@ pub struct ToolEnv {
     pub access: FileAccess,
     pub ledger: Mutex<HashMap<String, ReadStamp>>,
     pub store: Option<Arc<Mutex<Store>>>,
+    /// The window's confirmation/question channel. `None` means nobody can be
+    /// asked: confirmations fail closed with `timeout`, questions answer
+    /// `no_client` (the source's library-caller shape).
+    pub prompts: Option<Arc<crate::prompts::PromptBroker>>,
+    /// "Allow for this task" approvals, keyed on `(tool, target)`.
+    pub session_rules: Mutex<Vec<(String, String)>>,
     pub session_id: String,
     pub task_id: String,
     pub should_stop: Option<Arc<AtomicBool>>,
@@ -161,6 +169,8 @@ impl ToolEnv {
             access: FileAccess::new(base_dir),
             ledger: Mutex::new(HashMap::new()),
             store: None,
+            prompts: None,
+            session_rules: Mutex::new(Vec::new()),
             session_id: String::new(),
             task_id: String::new(),
             should_stop: None,
@@ -185,6 +195,27 @@ impl ToolEnv {
         self.should_stop
             .as_ref()
             .is_some_and(|flag| flag.load(Ordering::SeqCst))
+    }
+
+    pub fn has_session_rule(&self, tool: &str, target: &str) -> bool {
+        self.session_rules
+            .lock()
+            .map(|rules| {
+                rules
+                    .iter()
+                    .any(|(tool_name, tool_target)| tool_name == tool && tool_target == target)
+            })
+            .unwrap_or(false)
+    }
+
+    pub fn add_session_rule(&self, tool: &str, target: &str) {
+        if let Ok(mut rules) = self.session_rules.lock()
+            && !rules
+                .iter()
+                .any(|(tool_name, tool_target)| tool_name == tool && tool_target == target)
+        {
+            rules.push((tool.to_string(), target.to_string()));
+        }
     }
 
     /// `max_tokens` for read_file's budget: the setting's read limit or the default.
@@ -277,6 +308,11 @@ pub fn run_implemented(
         "write_file" => Some(Ok(write_file::execute(env, &args))),
         "delete_file" => Some(Ok(delete_file::execute(env, &args))),
         "exec_command" => Some(Ok(exec_command::execute(env, &args))),
+        "ask_user_question" => Some(Ok(ask_user_question::execute(
+            env,
+            arguments,
+            &EventEmitter::disabled(),
+        ))),
         _ => None,
     }
 }
