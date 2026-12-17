@@ -26,6 +26,10 @@ pub struct PromptInputs<'a> {
     pub history_messages: Option<&'a [Value]>,
     pub append_user_query: bool,
     pub user_query: &'a str,
+    /// Absolute paths of composer image chips; empty for ordinary turns.
+    pub user_images: &'a [String],
+    /// Whether the configured model accepts `image_url` parts.
+    pub supports_image_input: bool,
     pub agent: Option<&'a Agent>,
     pub agent_id: &'a str,
     pub enable_tools: bool,
@@ -92,7 +96,14 @@ pub fn compose_prompt(inputs: &PromptInputs<'_>, emitter: &EventEmitter) -> Comp
         }
     }
     if inputs.append_user_query {
-        messages.push(json!({"role": "user", "content": inputs.user_query}));
+        messages.push(json!({
+            "role": "user",
+            "content": crate::vision::user_content(
+                inputs.user_query,
+                inputs.user_images,
+                inputs.supports_image_input,
+            ),
+        }));
     }
     if let Some(found) = &instructions {
         emitter.debug("Loaded AGENTS.md", found.describe());

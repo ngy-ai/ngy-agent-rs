@@ -1,5 +1,8 @@
 //! 任务台输入区上下文徽章的悬停明细。
 
+#[path = "composer_rich.rs"]
+mod composer_rich;
+
 use crate::pages::tasks::composer::{
     context_meter_tip, effective_model_id, format_context_percent,
 };

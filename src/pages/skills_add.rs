@@ -73,8 +73,8 @@ impl Shell {
         self.events_scroll = ScrollHandle::default();
         let current = self.composer_query.read(cx).value().to_string();
         let next = composer_with_prompt(&current, &prompt);
-        self.composer_query
-            .update(cx, |state, cx| state.set_value(next, window, cx));
+        let insertion = next[current.len()..].to_string();
+        self.append_composer_text(&insertion, window, cx);
     }
 
     /// 本地上传 · 选择文件夹: read the picked folder with the source dialog's

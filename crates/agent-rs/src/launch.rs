@@ -35,6 +35,9 @@ impl TaskLaunchError {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LaunchRequest {
     pub query: String,
+    /// Absolute paths of composer image chips. The runner turns readable ones
+    /// into `image_url` parts when the model accepts images.
+    pub images: Vec<String>,
     pub session_id: Option<String>,
     pub model_id: Option<String>,
     pub agent_id: Option<String>,
@@ -54,6 +57,7 @@ pub struct LaunchedTask {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TaskRun {
     pub query: String,
+    pub images: Vec<String>,
     pub model_id: String,
     pub session_id: String,
     pub max_steps: usize,
@@ -66,6 +70,7 @@ pub struct PreparedTask {
     pub launched: LaunchedTask,
     pub task_id: String,
     pub task: TaskRun,
+    pub images: Vec<String>,
     pub model: Model,
     pub provider: Provider,
     pub provider_protocol: String,
@@ -197,6 +202,7 @@ pub fn prepare_launch(
     let session_todos = store.session_todos(&session_key).unwrap_or_default();
     let task_run = TaskRun {
         query: request.query.clone(),
+        images: request.images.clone(),
         model_id: model_key,
         session_id: session_key,
         max_steps,
@@ -213,6 +219,7 @@ pub fn prepare_launch(
         launched,
         task_id,
         task: task_run,
+        images: request.images.clone(),
         model,
         provider,
         provider_protocol,

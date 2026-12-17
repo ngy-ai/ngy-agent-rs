@@ -400,6 +400,7 @@ fn loop_cases_match_the_source() {
         });
         let spec = RunSpec {
             user_query: "read a.txt".to_string(),
+            user_images: Vec::new(),
             history_messages: None,
             initial_messages: None,
             append_user_query: true,

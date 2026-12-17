@@ -7,11 +7,11 @@ use crate::pages::code::explorer::join_code_path;
 use crate::pages::code::doc_preview::preview_navigate_href;
 use crate::pages::code::model::{
     CodeMediaKind, CodeOpenWith, CodePreviewKind, CodeTabCloseScope, GitChangeTone, GitTreeRow,
-    absolute_code_path, code_ancestor_folders, code_chat_reference, code_drop_plan,
-    code_format_bytes, code_git_tree_rows, code_grammar_for_path, code_language_for_path,
-    code_media_kind_for_path, code_mime_for_path, code_preview_kind_for_path, code_search_groups,
-    code_tab_close_targets, code_tab_dirty, code_tree_rows, git_change_tone,
-    is_external_code_href, resolve_code_preview_path,
+    absolute_code_path, code_ancestor_folders, code_drop_plan, code_format_bytes,
+    code_git_tree_rows, code_grammar_for_path, code_language_for_path, code_media_kind_for_path,
+    code_mime_for_path, code_preview_kind_for_path, code_search_groups, code_tab_close_targets,
+    code_tab_dirty, code_tree_rows, git_change_tone, is_external_code_href,
+    resolve_code_preview_path,
 };
 use crate::pages::code::terminal::terminal_display;
 use gpui_kit::component::Theme;
@@ -432,23 +432,6 @@ fn close_tabs_scope_skips_pinned_and_respects_side() {
     assert!(targets(6, CodeTabCloseScope::Others).is_empty());
     let pinned_only = vec![("a".to_string(), true)];
     assert!(code_tab_close_targets(&pinned_only, 0, CodeTabCloseScope::All).is_empty());
-}
-
-#[test]
-fn chat_reference_matches_composer_blocks_format() {
-    assert_eq!(
-        code_chat_reference("src/a.py", "print(1)"),
-        "src/a.py:1\n```\nprint(1)\n```"
-    );
-    assert_eq!(
-        code_chat_reference("src/a.py", "one\ntwo"),
-        "src/a.py:1-2\n```\none\ntwo\n```"
-    );
-    // Monaco 把末尾换行也算一行；split('\n') 同口径。
-    assert_eq!(
-        code_chat_reference("src/a.py", "one\n"),
-        "src/a.py:1-2\n```\none\n\n```"
-    );
 }
 
 #[test]

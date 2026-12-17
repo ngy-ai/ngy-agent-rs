@@ -42,6 +42,7 @@
 | workspace context menu | 任务台会话列工作区分组头的分组菜单：右键与行尾「⋯」下拉共用同一份七项（折叠 / 展开、新建会话、编程模式 / 重命名 / 查看根路径 / 复制根路径 / 删除工作空间），每项前带图标；无工作区的「任务」组没有右键，下拉只有折叠 / 展开、新建会话两项 | `fill_group_menu` / `group_menu_entries` / `WorkspaceMenuEntry::icon` / `WorkspaceMenuState`（ADR-112/177/178） |
 | editor breadcrumbs | 编辑器页签条与正文之间的路径行：工作区名 / 目录 / 文件分段 + 右端语言模式；工作区外文件按绝对路径只读展示，窄编辑区横向滚到文件名 | `pages/code/breadcrumbs.rs` 的 `code_breadcrumbs` / `Shell::code_breadcrumbs_bar`（ADR-192） |
 | task window (composer) | 任务台任务列表底下的输入区：提示词 + 智能体 / 模型 / 权限模式三枚下拉；「编辑」预填进编辑态，发送经 `prepare_launch` 建任务并交后台执行器跑循环，编辑态不执行（ADR-100 后已有执行器） | `Shell::composer_*`（ADR-086/100） |
+| rich composer | 任务窗口的富输入：文件 / 图片 / 文件行范围 / 技能以 `Textarea` 内联 token chip 存在；`@` 选文件与图片、行首 `/` 选技能；发送时文件保持 `@路径:起-止` 紧凑清单，技能展开为「使用技能 …」，图片变成 `image_url` 消息部分 | `pages/tasks/composer_rich.rs` + `composer_rich_ui.rs` + `agent-rs/src/vision.rs`（ADR-194） |
 | event payload | 一条事件的 `data` 列载荷，按需读、按类别挑子对象后 pretty JSON 展示；键「存在」即胜（`null` 也算） | `dao_rs::event_payload`（ADR-086） |
 | executor | 任务台创建任务后的后端执行器：校验落任务行 → 后台线程跑 ReAct 循环（provider 流式解析、工具调用、事件落库）→ 收尾状态 | `crates/agent-rs`：`launch::prepare_launch` + `runner::run_prepared_task` + `loop_run`（ADR-100） |
 | read ledger | 本任务内已完整读过的文件台账（mtime_ns + size），是覆盖写/删除前必须对得上的前置守卫 | `agent_rs::tools::ToolEnv::ledger`（ADR-100） |

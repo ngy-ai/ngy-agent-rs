@@ -22,3 +22,4 @@ pub mod runner;
 pub mod streaming;
 pub mod tool_test;
 pub mod tools;
+pub mod vision;

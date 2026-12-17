@@ -416,16 +416,6 @@ impl CodeOpenWith {
 /// `utils/composerBlocks.js::formatReferencePrompt` produces: `path:1-N` (or
 /// `path:1` for a single line), then the text in a fenced block. The window's
 /// composer is plain text, so the reference is appended as text, not a chip.
-pub(crate) fn code_chat_reference(path: &str, text: &str) -> String {
-    let lines = text.split('\n').count().max(1);
-    let label = if lines > 1 {
-        format!("{path}:1-{lines}")
-    } else {
-        format!("{path}:1")
-    };
-    format!("{label}\n```\n{text}\n```")
-}
-
 /// The absolute path a "复制绝对路径" menu entry puts on the clipboard. Windows
 /// roots use backslashes, POSIX roots keep slashes, trailing separators drop.
 pub(crate) fn absolute_code_path(root: &str, relative: &str) -> String {

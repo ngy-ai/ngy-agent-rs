@@ -12,6 +12,7 @@ mod render;
 pub(crate) mod task_pane;
 pub(crate) mod workbench;
 
+use crate::pages::tasks::composer_rich::{ComposerMention, ComposerToken};
 use crate::*;
 pub(crate) use task_pane::*;
 pub(crate) use workbench::*;
@@ -327,13 +328,23 @@ pub(crate) struct Shell {
     pub(crate) composer_permission: Option<String>,
     pub(crate) composer_editing: Option<String>,
     pub(crate) composer_error: Option<String>,
+    /// 输入框里每个 chip 指向的真实对象（文件 / 图片 / 技能），按 token id 查找。
+    /// 文本与范围归 `TextareaState`，这里只存「它是什么」，删掉 chip 后由订阅
+    /// 顺手剪枝（ADR-190）。
+    pub(crate) composer_refs: HashMap<String, ComposerToken>,
+    /// 光标前正在输入的 `@` / `/` 面板；`None` 就是没有面板。
+    pub(crate) composer_mention: Option<ComposerMention>,
+    /// `@` 候选的工作区文件索引缓存：同一根目录只走一次盘。
+    pub(crate) composer_mention_root: Option<PathBuf>,
+    pub(crate) composer_mention_files: Vec<String>,
+    /// 输入框每次变化都同步触发词与 chip 剪枝；丢掉订阅面板就不再更新。
+    pub(crate) _composer_query_subscription: Subscription,
+    /// `@` / `/` 面板开着时的按键拦截（ADR-190）。注册在应用级而不是输入框
+    /// 祖先上：`Textarea` 自己先吃掉 Enter/方向键，祖先的 `capture_key_down`
+    /// 在实拍里收不到。拦截器只在本输入框聚焦时消费，其他输入照常。
+    pub(crate) _composer_key_interceptor: Subscription,
     /// 任务窗口的后台执行与运行中定时刷新（ADR-100）：见 `pages/tasks/runtime.rs`。
     pub(crate) task_runtime: TaskRuntimeState,
-    /// The skills picked from the composer's 技能 button (the source's
-    /// `pickedSkills`): only a count for the badge and a dedupe set — the pick
-    /// itself appends a 「使用技能 …」 line to the query, which is what the model
-    /// actually sees.
-    pub(crate) composer_skills: Vec<String>,
     /// The memory page's open note. The list shows the one-line index; the body is
     /// the note, so expanding is how the page shows what the source's edit dialog
     /// showed.

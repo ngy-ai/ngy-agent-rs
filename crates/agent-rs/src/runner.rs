@@ -85,6 +85,7 @@ pub fn run_prepared_task(
     };
     let spec = RunSpec {
         user_query: prepared.task.query.clone(),
+        user_images: prepared.images.clone(),
         history_messages: Some(prepared.history_messages.clone()),
         initial_messages: None,
         append_user_query: true,

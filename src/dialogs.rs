@@ -1,4 +1,4 @@
-//! Native pickers for the add-skill dialog: a folder and a ZIP archive.
+//! Native pickers: a folder, a ZIP archive, and one attachment of any type.
 //!
 //! The source page uses `<input type="file" webkitdirectory>` and
 //! `<input type="file" accept=".zip">`. A desktop window has no browser file
@@ -53,6 +53,11 @@ mod platform {
 
     /// Open the file picker for a ZIP archive, modal to `owner`; `None` when cancelled.
     pub(crate) fn pick_zip(owner: isize) -> Option<String> {
+        open_dialog(false, owner)
+    }
+
+    /// The composer's paperclip: any existing file, classified by the caller.
+    pub(crate) fn pick_attachment(owner: isize) -> Option<String> {
         open_dialog(false, owner)
     }
 
@@ -118,6 +123,10 @@ mod platform {
     pub(crate) fn pick_zip(_owner: isize) -> Option<String> {
         None
     }
+
+    pub(crate) fn pick_attachment(_owner: isize) -> Option<String> {
+        None
+    }
 }
 
-pub(crate) use platform::{pick_folder, pick_zip};
+pub(crate) use platform::{pick_attachment, pick_folder, pick_zip};

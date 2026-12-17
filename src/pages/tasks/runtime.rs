@@ -60,7 +60,7 @@ impl Shell {
             self.composer_error = Some(tr(self.lang, "guiComposerEditUnavailable").to_string());
             return;
         }
-        let query = self.composer_query.read(cx).value().to_string();
+        let (query, images) = self.composer_prompt(cx);
         if query.trim().is_empty() {
             return;
         }
@@ -70,6 +70,7 @@ impl Shell {
         }
         let request = agent_rs::launch::LaunchRequest {
             query,
+            images,
             session_id: self.selected_session.clone(),
             model_id: self
                 .composer_model
@@ -97,7 +98,8 @@ impl Shell {
         self.composer_error = None;
         self.composer_query
             .update(cx, |state, cx| state.set_value("", window, cx));
-        self.composer_skills.clear();
+        self.composer_refs.clear();
+        self.composer_mention = None;
         self.task_runtime.active = Some(ActiveTaskRun {
             task_id: task_id.clone(),
             cancel: prepared.cancel.clone(),

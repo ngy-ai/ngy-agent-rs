@@ -7349,3 +7349,31 @@ Consequences:
 - 当前年份的会话日期显示 `12-17`，其它年份仍显示 `2025-12-08`；跨年后上一年的日期会自动恢复显示年份。
 - 只有会话列变化，概览页卡片日期仍为完整 `YYYY-MM-DD`。
 - 验证：`cargo test --bin ngy-rust-agent --offline session_dates` 5 项通过（临时把 `date_of_current_year` 改回 `date_of` 后 `session_rows_use_the_current_local_year` 变红）；全量根包 205 通过 / 1 失败（仅既有 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`，与本次无关）；临时副本库 + `NGY_UI` 隔离实拍左侧日期列显示 `12-17`，标题 `2026-12-17 11:21:07` 保留原样。
+
+## ADR-194 — 任务窗口输入区改为内联 chip 的富输入框
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户要求任务窗口的输入框像常见 Coding Agent 一样支持文件、图片、文件带起止行与技能；当前 `composer_query` 只有普通 `TextareaState`，源网页的「添加到聊天」也只把 `path:1-N` + 围栏正文追加成纯文本。
+- 技能按钮原先在正文里追加一行「使用技能 名称：描述」，既不是 chip，也会把整句说明留在输入框里；用户明确要求修正。
+- `Textarea` 的底层已经支持 `InlineToken`（原子范围、编辑与撤销都按一个单位）和 `on_paste`（图片字节 / 外部文件路径），缺的只是任务窗口的语义、候选面板与发送展开。
+
+Decision:
+
+1. **输入框里用 `InlineToken` 当 chip**：文件 / 图片 / 技能各有一个稳定 id 与语义载荷，文本和范围仍由 `TextareaState` 持有，`Shell::composer_refs` 只存「这个 id 指什么」；输入变化时订阅剪掉已删 chip 的载荷。自定义 token 渲染器按 id 前缀给文件 / 图片 / 星标图标。
+2. **触发与候选**：`@` 打开工作区文件与图片候选，行首 `/` 打开技能候选；候选面板放在输入框上方，最多 10 行、支持滚动。`@路径:12-20` 在查询里解析成 1 起始闭区间，候选标签直接写 `文件:12-20`。键盘 ↑↓ / Enter / Tab / Esc 由应用级 `intercept_keystrokes` 在输入框处理之前消费，且只在本输入框聚焦时生效——祖先的 `capture_key_down` 实拍收不到 `Textarea` 的 Enter。
+3. **文件索引**：`pages/tasks/file_index.rs::list_workspace_files` 从工作区根遍历一次、跳过 `code_rs::SKIP_DIRS`、不跟符号链接、封顶 20,000 条，按路径排序；`@` 面板第一次打开时缓存，之后每键只做内存过滤（文件名完全相同 > 文件名前缀 > 文件名包含 > 路径前缀 > 路径包含）。
+4. **发送前展开**：文件 chip 保持紧凑的 `@路径:起-止`，末尾附一段英文清单 `Referenced files (read them with read_file; ranges are 1-based and inclusive):`；不再把整段正文塞进提示词（任务消息上限 8000 字符，源 `composerBlocks.js` 的做法会让一次普通引用直接超限）。技能 chip 在发送时展开为既有的 `composerSkillLine` / `composerSkillLineDesc`（模型收到的仍是源实现那句「使用技能 …」）。图片 chip 保留 `@文件名` 并附 `Attached images` 绝对路径。
+5. **图片**：`Textarea::on_paste` 拦截 `ClipboardEntry::Image`（存到 `<ui.json 所在目录>/attachments/`，8 MiB 上限）与 `ExternalPaths`（按扩展名分流图片 / 文件）；工具栏回形针打开原生 `IFileOpenDialog`。`agent-rs::vision::user_content` 在模型 `supports_image_input` 时把可读图片变成 `image_url` data URL（不支持时保持纯文本路径）；调试事件里的 `initial_messages` 与 `llm_request` 用 `redact_image_payload` 去掉 base64。所选模型不支持图片时，输入区下方显示一行灰字提示。
+6. **技能按钮**：选技能后插入 `/文件夹名` 的 chip（标签为展示名），不再往正文里写一行说明；工具栏计数改为数输入框里的技能 token，删掉 `composer_skills` 冗余字段。
+7. **编辑器「添加到聊天」**：改为插入 `路径:1-N` 的文件 chip（保留已有 chip 的追加方式），不再写围栏正文；`composer_with_prompt` 的纯文本追加（技能添加对话框的 Agent 需求）改走 `append_composer_text`，同样不丢已有 chip。
+8. **六语文案**：补 `composerMentionFiles/Skills/Hint/Empty/NoWorkspace`、`composerAttach`、`composerImageSaveFailed`、`composerImageModelUnsupported` 8 键。
+
+Consequences:
+
+- 输入框里文件 / 图片 / 技能都是可整体退格、可点击选中的 chip；`@` 候选按当前会话工作区列文件，无工作区的孤儿会话回落到已打开的编程模式根，仍没有时显示「当前会话没有工作区」。
+- 已知限制：图片只随当轮请求发送，任务行与历史里仍只存查询文本（路径留在 `Attached images` 清单里），后续轮次不会重发 base64；文件引用不内嵌正文，模型需用 `read_file` 读取（`ask` 模式若禁用了工具，则只能看到路径）。候选面板不因点窗外关闭，只由 Esc、选中、文本变化或发送收起，以免点击候选行时先丢焦点把面板关掉。
+- 与源的偏离：文件块从「路径 + 围栏正文」改成紧凑引用清单；技能选择从追加文本行改成 chip；「添加到聊天」从正文改成 chip；`code_chat_reference` 删除，源 `composerBlocks.js` 的解析回读暂未移植（编辑任务仍按纯文本预填）。
+- 验证：`cargo test -p agent-rs` 全部通过（新增 vision 4 项）；`cargo test --bin ngy-rust-agent` 200/201 通过，唯一失败为既有的 `theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`；新增 `tests/composer_rich.rs` 9 项与 `file_index` 2 项。临时库副本 + `NGY_UI` 隔离、125% DPI 实拍：`@src/` 列出 `lib.rs` / `main.rs`，`@src/main.rs:1-2` 显示 `main.rs:1-2` chip，`@shot` 显示图片图标 chip，行首 `/` 列出 `gpu-kit` 并在 Enter 后成为带星标的 chip、技能按钮计数变 1；鼠标点候选与 Enter 插入均生效。

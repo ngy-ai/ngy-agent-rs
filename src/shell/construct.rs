@@ -145,6 +145,28 @@ impl Shell {
         let (tool_search, tool_search_sub) = tool_search_input(window, cx, prefs.lang);
         let (task_search, task_search_sub) = task_search_input(window, cx, prefs.lang);
         let composer_query = composer_inputs(window, cx, prefs.lang);
+        let composer_query_subscription = cx.subscribe(
+            &composer_query,
+            |this, _, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.sync_composer_mention(cx);
+                    cx.notify();
+                }
+            },
+        );
+        let composer_key_target = cx.weak_entity();
+        let composer_key_interceptor = cx.intercept_keystrokes(move |event, window, cx| {
+            let Some(target) = composer_key_target.upgrade() else {
+                return;
+            };
+            let mut handled = false;
+            target.update(cx, |this, cx| {
+                handled = this.handle_composer_mention_key(&event.keystroke, window, cx);
+            });
+            if handled {
+                cx.stop_propagation();
+            }
+        });
         let policy_root = path.parent().map(Path::to_path_buf).unwrap_or_default();
         let theme_choice = prefs.theme;
         let appearance_subscription = follow_appearance(theme_choice, window, cx);
@@ -306,8 +328,13 @@ impl Shell {
             composer_permission: None,
             composer_editing: None,
             composer_error: None,
+            composer_refs: HashMap::new(),
+            composer_mention: None,
+            composer_mention_root: None,
+            composer_mention_files: Vec::new(),
+            _composer_query_subscription: composer_query_subscription,
+            _composer_key_interceptor: composer_key_interceptor,
             task_runtime: TaskRuntimeState::default(),
-            composer_skills: Vec::new(),
             open_memory: None,
             memories_scroll: ScrollHandle::default(),
             memory_search,

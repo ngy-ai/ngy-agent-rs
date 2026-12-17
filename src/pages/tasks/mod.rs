@@ -19,6 +19,9 @@
 
 mod actions;
 pub(crate) mod composer;
+pub(crate) mod composer_rich;
+pub(crate) mod composer_rich_ui;
+pub(crate) mod file_index;
 pub(crate) mod detail;
 pub(crate) mod event_detail;
 mod events;

@@ -7,10 +7,10 @@
 //!   的关闭范围同口径，但窗口沿用 `close_code_tab_path` 的直接关闭（不弹确认）；
 //! - 重新打开方式只列窗口真实有的四条路（文本编辑器 / 图片查看器 / 媒体播放器 /
 //!   系统默认应用，ADR-136）；
-//! - 添加到聊天按源 `utils/composerBlocks.js::formatReferencePrompt` 的引用块
-//!   格式把当前编辑器文本追加到任务窗口的输入框（输入框是纯文本，没有 chip）。
+//! - 添加到聊天把当前编辑器页签追加成任务窗口里的文件 chip（ADR-194）。
 
 use super::CodeView;
+use crate::pages::tasks::composer_rich::ComposerMentionItem;
 use crate::*;
 
 /// 一个页签在菜单构建时需要的快照；`Clone` 是因为上下文菜单的构建闭包是 `Fn`，
@@ -274,15 +274,27 @@ impl Shell {
         let Some(value) = value else {
             return;
         };
-        let reference = code_chat_reference(path, &value);
         let current = self.composer_query.read(cx).value().to_string();
-        let next = if current.trim().is_empty() {
-            reference
-        } else {
-            format!("{}\n\n{}", current.trim_end(), reference)
-        };
-        self.composer_query
-            .update(cx, |state, cx| state.set_value(next, window, cx));
+        let lines = value.split('\n').count().max(1).min(u32::MAX as usize) as u32;
+        let display = path.to_string();
+        let absolute = self
+            .code
+            .root
+            .clone()
+            .map(|root| root.join(path))
+            .unwrap_or_else(|| PathBuf::from(path));
+        let prefix = if current.is_empty() { "" } else { "\n\n" };
+        self.append_composer_item(
+            ComposerMentionItem::File {
+                display,
+                path: absolute,
+                from: 1,
+                to: lines,
+            },
+            prefix,
+            window,
+            cx,
+        );
         if self.code.open {
             // 源 `addSelectionToChat` 先把智能体列展开，再塞进输入框。
             self.code.ai_open = true;

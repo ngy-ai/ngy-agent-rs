@@ -24,6 +24,7 @@ impl Shell {
     pub(crate) fn composer(&self, cx: &Context<Self>, theme: &Theme) -> AnyElement {
         let lang = self.lang;
         let weak: WeakEntity<Self> = cx.weak_entity();
+        let picked_skills = self.composer_skill_count(cx);
         let editing = self.composer_editing.is_some();
         let title = if editing {
             tr(lang, "taskComposerEditTitle")
@@ -87,7 +88,8 @@ impl Shell {
             .gap_1()
             .min_w(px(0.))
             .flex_wrap()
-            .child(self.skills_button(weak.clone()));
+            .child(self.skills_button(weak.clone(), picked_skills))
+            .child(self.attach_button(weak.clone()));
         if !self.data.agents.is_empty() {
             left = left.child(self.agent_dropdown(weak.clone()));
         }
@@ -110,6 +112,16 @@ impl Shell {
         // 间距刻度才是 `gap_1p5`（`rems(0.375)` = 6px）。百分比 gap 在 intrinsic
         // sizing 里按 0 计、渲染时又按容器高展开，composer 的 flex-basis 因此被算小
         // 整整两个 gap，工具行被挤出窗口（2026-12-15 实拍确认）。
+        let paste_target = weak.clone();
+        let textarea = Textarea::new(&self.composer_query)
+            .h(px(56.))
+            .token(|context, _, _| super::composer_rich_ui::composer_token_chip(context))
+            .on_paste(move |item: &ClipboardItem, window, cx| {
+                paste_target
+                    .update(cx, |this, cx| this.composer_paste(item, window, cx))
+                    .unwrap_or(false)
+            });
+
         let mut composer = v_flex()
             .id("console-composer")
             .flex_shrink_0()
@@ -118,8 +130,12 @@ impl Shell {
             .border_t_1()
             .border_color(theme.border)
             .bg(theme.muted)
-            .child(header)
-            .child(Textarea::new(&self.composer_query).h(px(56.)))
+            .child(header);
+        if self.composer_mention.is_some() {
+            composer = composer.child(self.composer_mention_panel(theme, weak.clone()));
+        }
+        composer = composer
+            .child(textarea)
             .child(
                 h_flex()
                     .items_center()
@@ -133,6 +149,14 @@ impl Shell {
         if let Some(error) = &self.composer_error {
             composer = composer.child(div().text_xs().text_color(theme.red).child(error.clone()));
         }
+        if self.composer_has_images(cx) && !self.composer_model_supports_images() {
+            composer = composer.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(tr(lang, "composerImageModelUnsupported").to_string()),
+            );
+        }
         composer.into_any_element()
     }
 
@@ -140,12 +164,11 @@ impl Shell {
     /// skill library; picking one appends a 「使用技能 …」 line to the query, which
     /// is what the model sees — the picked names themselves are only the badge
     /// count and a dedupe set, exactly `pickedSkills` in the source.
-    fn skills_button(&self, weak: WeakEntity<Self>) -> AnyElement {
+    fn skills_button(&self, weak: WeakEntity<Self>, picked: usize) -> AnyElement {
         use std::rc::Rc;
 
         let lang = self.lang;
         let skills = Rc::new(self.data.skills.clone());
-        let picked = self.composer_skills.len();
         // The menu builder runs again on every open and is an `Fn`, so the entity
         // handle travels in an `Rc` like the skill rows do.
         let weak = Rc::new(weak);
@@ -230,39 +253,6 @@ impl Shell {
     /// 保留紧凑的整数百分比；悬停时由 `context_meter_view` 弹出 Token 明细。
     pub(crate) fn context_meter(&self, theme: &Theme) -> AnyElement {
         context_meter_view(theme, self.lang, self.context_usage.as_ref())
-    }
-
-    /// Picking a skill appends the source's line (`applySkill`): 「使用技能 名称」,
-    /// plus the description when there is one, so the model receives the same
-    /// prompt the Web composer would have sent. The pick is remembered only for
-    /// the badge count and to avoid doubling the same name.
-    pub(crate) fn apply_composer_skill(
-        &mut self,
-        skill: Skill,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let label = skill_label(&skill);
-        let line = if skill.description.is_empty() {
-            trf(self.lang, "composerSkillLine", &[&label])
-        } else {
-            trf(
-                self.lang,
-                "composerSkillLineDesc",
-                &[&label, &skill.description],
-            )
-        };
-        let current = self.composer_query.read(cx).value().to_string();
-        let next = if current.is_empty() {
-            line
-        } else {
-            format!("{current}\n{line}")
-        };
-        self.composer_query
-            .update(cx, |state, cx| state.set_value(next, window, cx));
-        if !self.composer_skills.iter().any(|name| name == &skill.name) {
-            self.composer_skills.push(skill.name.clone());
-        }
     }
 
     /// The composer's agent picker. The current value is the selected agent, or

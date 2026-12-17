@@ -55,6 +55,7 @@ pub struct LoopError {
 /// Everything one loop run reads; built by the runner (or by tests).
 pub struct RunSpec {
     pub user_query: String,
+    pub user_images: Vec<String>,
     pub history_messages: Option<Vec<Value>>,
     pub initial_messages: Option<Vec<Value>>,
     pub append_user_query: bool,
@@ -104,6 +105,8 @@ pub fn run_react_loop(spec: RunSpec) -> Result<String, LoopError> {
             history_messages: spec.history_messages.as_deref(),
             append_user_query: spec.append_user_query,
             user_query: &spec.user_query,
+            user_images: &spec.user_images,
+            supports_image_input: provider_config.supports_image_input,
             agent: spec.agent.as_ref(),
             agent_id: &spec.agent_id,
             enable_tools: spec.enable_tools,
@@ -140,7 +143,7 @@ pub fn run_react_loop(spec: RunSpec) -> Result<String, LoopError> {
             "mcp_status": Vec::<Value>::new(),
             "history_messages": spec.history_messages.as_ref().map(Vec::len).unwrap_or(0),
             "first_step": spec.first_step,
-            "initial_messages": messages.clone(),
+            "initial_messages": crate::vision::redact_image_payload(&Value::Array(messages.clone())),
         }),
         true,
     );
@@ -203,7 +206,7 @@ fn advance(
             .build_request_payload(messages, tools_for_request, &options);
     let use_stream = spec.stream && spec.provider.supports_streaming();
 
-    let mut logged_request = raw_request_payload.clone();
+    let mut logged_request = crate::vision::redact_image_payload(&raw_request_payload);
     if use_stream {
         if let Value::Object(map) = &mut logged_request {
             map.insert("stream".to_string(), json!(true));

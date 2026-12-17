@@ -16,6 +16,7 @@ fn parse_json(text: &str) -> Value {
 fn request_from(input: &Value) -> LaunchRequest {
     LaunchRequest {
         query: input["query"].as_str().unwrap_or("").to_string(),
+        images: Vec::new(),
         session_id: input["session_id"].as_str().map(str::to_string),
         model_id: input["model_id"].as_str().map(str::to_string),
         agent_id: input["agent_id"].as_str().map(str::to_string),
