@@ -253,6 +253,9 @@ pub(crate) struct Shell {
     pub(crate) task_pane: TaskPaneState,
     pub(crate) tasks_scroll: ScrollHandle,
     pub(crate) events_scroll: ScrollHandle,
+    /// 工作台左侧会话列的滚动位置（ADR-171）：从列头「+」新建工作区后，折叠其它组，
+    /// 再把新工作区的组头滚进视口；`.track_scroll` 由 `workbench_session_column` 挂上。
+    pub(crate) session_scroll: ScrollHandle,
     /// Set when the console was opened from a workspace: the session column then
     /// shows only that folder's conversations (`openWorkspaceConsole` in
     /// `App.jsx` does the same with `workspaceScopeId`).
@@ -558,6 +561,8 @@ impl Shell {
         self.event_data = None;
         self.event_raw_editor = None;
         self.refresh_task_detail();
+        // 任务详情展开着这件事也要记住：下次启动时「如果是任务，就折叠所有工作区」。
+        self.remember_open_session();
     }
 
     /// Toggle one event's detail. Opening reads its payload through the store;

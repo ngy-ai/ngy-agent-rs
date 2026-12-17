@@ -65,6 +65,7 @@ mod ui_state {
                         lang,
                         git_view,
                         open_session: None,
+                        open_task: None,
                     };
                     let text = ui_prefs_state(&prefs);
                     assert_eq!(
@@ -83,10 +84,12 @@ mod ui_state {
     fn the_open_session_survives_the_file_and_bad_ids_do_not() {
         let prefs = UiPrefs {
             open_session: Some("session-42".to_string()),
+            open_task: Some("task-9".to_string()),
             ..UiPrefs::fallback()
         };
         let text = ui_prefs_state(&prefs);
         assert!(text.contains("\"openSession\":\"session-42\""), "{text:?}");
+        assert!(text.contains("\"openTask\":\"task-9\""), "{text:?}");
         assert_eq!(ui_prefs_from_state(&text), prefs);
 
         let quoted = UiPrefs {
@@ -110,6 +113,19 @@ mod ui_state {
                 ui_prefs_from_state(text).open_session,
                 None,
                 "{text:?} 不该被认成一条记住的会话"
+            );
+        }
+        // 任务 id 同一规矩：没有、空串、类型不对都不算打开过。
+        for text in [
+            r#"{"openTask":""}"#,
+            r#"{"openTask":null}"#,
+            r#"{"openTask":7}"#,
+            r#"{"theme":"dark"}"#,
+        ] {
+            assert_eq!(
+                ui_prefs_from_state(text).open_task,
+                None,
+                "{text:?} 不该被认成一条记住的任务"
             );
         }
     }
@@ -180,6 +196,7 @@ mod ui_state {
                 lang: i18n::from_os(),
                 git_view: GitViewChoice::Tree,
                 open_session: None,
+                open_task: None,
             }
         );
     }
@@ -209,6 +226,7 @@ mod ui_state {
             lang: Lang::Ru,
             git_view: GitViewChoice::List,
             open_session: Some("s-42".to_string()),
+            open_task: Some("t-9".to_string()),
         };
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, ui_prefs_state(&prefs)).unwrap();

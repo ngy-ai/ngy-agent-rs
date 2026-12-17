@@ -137,6 +137,7 @@ impl Shell {
             task_pane: TaskPaneState::default(),
             tasks_scroll: ScrollHandle::default(),
             events_scroll: ScrollHandle::default(),
+            session_scroll: ScrollHandle::default(),
             workspace_scope: None,
             workspace_menu: WorkspaceMenuState::default(),
             session_menu: SessionUiState::default(),

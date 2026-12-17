@@ -1,7 +1,7 @@
 //! 工作台壳层：默认首页、状态栏按钮与右侧面板的纯状态约定。
 
 use crate::*;
-use crate::pages::tasks::folded_workspaces_for;
+use crate::pages::tasks::{folded_workspaces_for, kept_workspace_for_restore};
 
 #[test]
 fn workbench_starts_on_the_task_pane_without_sidebar() {
@@ -454,4 +454,55 @@ fn restoring_a_session_folds_every_other_workspace_group() {
         folded_workspaces_for(&[], Some("beta")).is_empty(),
         "库里没有工作区时没有可折的组"
     );
+}
+
+/// 「如果是任务，就折叠所有工作区」的两种读法（ADR-170）：会话在「任务」组没有
+/// 工作区；关闭时展开着任务详情也一样，不能因为会话有工作区就留一组展开。
+#[test]
+fn an_open_task_folds_all_workspace_groups() {
+    assert_eq!(
+        kept_workspace_for_restore(Some("beta"), false),
+        Some("beta"),
+        "只打开会话时留所属工作区展开"
+    );
+    assert_eq!(
+        kept_workspace_for_restore(Some("beta"), true),
+        None,
+        "任务详情开着时所有工作区都折起"
+    );
+    assert_eq!(kept_workspace_for_restore(None, false), None);
+    assert_eq!(kept_workspace_for_restore(None, true), None);
+}
+
+/// 新建工作区后的滚动定位（ADR-171）：其它组都折起时，每个前序工作区在滚动容器里
+/// 只占组头一行；列标题、列头（与可选复制回执）排在组头之前。
+#[test]
+fn new_workspace_header_child_index_counts_folded_groups() {
+    use crate::pages::tasks::workspace_header_child_index;
+
+    let workspaces = ["alpha", "beta", "gamma"].map(|id| dao_rs::Workspace {
+        workspace_id: id.to_string(),
+        name: id.to_string(),
+        root_path: String::new(),
+        created_at: String::new(),
+        updated_at: String::new(),
+        session_count: 0,
+    });
+    assert_eq!(
+        workspace_header_child_index(&workspaces, "alpha", false),
+        Some(2),
+        "第一个工作区的组头紧跟列标题与列头"
+    );
+    assert_eq!(
+        workspace_header_child_index(&workspaces, "gamma", false),
+        Some(4),
+        "新建的工作区排在最后，前面两个折起的组各占一行"
+    );
+    assert_eq!(
+        workspace_header_child_index(&workspaces, "gamma", true),
+        Some(5),
+        "复制回执也在列标题与列头之间占一行"
+    );
+    assert_eq!(workspace_header_child_index(&workspaces, "gone", false), None);
+    assert_eq!(workspace_header_child_index(&[], "alpha", false), None);
 }

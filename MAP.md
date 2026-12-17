@@ -216,7 +216,7 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **根路径带出工作空间名称 2026-12-16（ADR-169）**：`forms/workspace.rs` 加纯函数取路径末段目录名（两种斜杠、尾部分隔符、盘符根无名字），`Shell` 增 `workspace_auto_name` 与根路径输入订阅（两个构造器都挂），打字经 `InputEvent::Change`、选文件夹经显式调用汇到 `fill_workspace_name_from_root`；名字为空或仍是上次自动填的值才覆盖，手写名字保留；编辑态与取消 / 保存后清记录；`tests/workspace_form.rs` 四例，`cargo check` 通过、`cargo test --bin ngy-rust-agent` 156 通过；实拍确认输入路径带出末段、手写名不被覆盖、选文件夹后带出所选目录名。
 
-**关闭时记住任务台会话并在启动时恢复 2026-12-16（ADR-170）**：`UiPrefs` 增 `openSession`（不再 `Copy`），选中会话即整份写 `ui.json`，覆盖会话行 / 右键菜单 / 添加会话 / 打开工作区 / 从任务打开 / 分支 / 编程模式全部入口，失败静默；启动时 `restore_open_session` 用记住的 id 覆盖默认最新会话，纯函数 `folded_workspaces_for` 只留它所在工作区展开、其余折起，在「任务」组则折起所有工作区，`NGY_UI` 隔离副本库实拍两种情形均符合；`cargo check --workspace` 通过、`cargo test --bin ngy-rust-agent` 158 通过，改坏折叠规则后新测试确实红。
+**关闭时记住任务台会话并在启动时恢复 2026-12-17（ADR-170）**：`UiPrefs` 增 `openSession` / `openTask`（不再 `Copy`），选中会话或展开任务即整份写 `ui.json`，覆盖会话行 / 右键菜单 / 添加会话 / 打开工作区 / 从任务打开 / 分支 / 编程模式全部入口，失败静默；启动时 `restore_open_session` 用记住的 id 覆盖默认最新会话，`kept_workspace_for_restore` + `folded_workspaces_for` 只留会话所属工作区展开、其余折起，会话在「任务」组或关闭时展开着它的一条任务则折起所有工作区，`NGY_UI` 隔离副本库实拍三种情形均符合；`cargo check --workspace` 通过、`cargo test --bin ngy-rust-agent` 162 通过，两条新测试各自改坏后确实红。
 
 **会话列分组头对齐「工作台」标题与「任务」组去文件夹图标 2026-12-16（ADR-144）**：`pages/tasks/sessions.rs` 的 `session_workspaces_header` 与 `session_group_header` 在 `bare_row()` 后覆写 `.px_0()`，折叠按钮覆写 `.w(px(16.))`，让「工作空间」标题、工作区行和任务行与列顶「工作台」标题同从 `p_3` 12px 起排；`session_group_header` 仅在 `workspace_id.is_some()` 时画文件夹图标，无工作区的「任务」组保留折叠箭头 / 名称 / 计数 / `+` 且行高样式一致；`cargo test --bin ngy-rust-agent` 136 通过，125% DPI 临时副本库实拍确认左缘对齐。
 

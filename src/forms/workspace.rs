@@ -7,6 +7,7 @@
 //! 这一块只画内容：边框、底色与遮罩由 `Shell::workspace_modal` 的卡片给（ADR-083）。
 
 use crate::*;
+use crate::pages::tasks::workspace_header_child_index;
 
 /// 保存工作区表单后是否要绑一条空会话：只有工作台会话列的「+」新建时成立。
 /// 工作区管理页的同名表单与任何编辑都不碰会话与选中态（ADR-168）。
@@ -293,6 +294,17 @@ impl Shell {
                 self.workspace_auto_name = None;
                 if bind_session {
                     self.ensure_workspace_session(&workspace_id, window, cx);
+                    // 只展开新建的这一组，其余工作区折起，并把它的组头滚进视口
+                    // （用户要求 2026-12-17，ADR-171）。索引按折叠后的子项数算：
+                    // 列标题、可选回执、列头各占一行，前序工作区各占一行。
+                    self.fold_workspaces_except(&workspace_id);
+                    if let Some(index) = workspace_header_child_index(
+                        &self.data.workspaces,
+                        &workspace_id,
+                        self.workspace_menu.notice.is_some(),
+                    ) {
+                        self.session_scroll.scroll_to_item(index);
+                    }
                 }
             }
         }

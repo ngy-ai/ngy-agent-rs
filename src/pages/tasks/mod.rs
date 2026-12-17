@@ -28,8 +28,11 @@ pub(crate) mod runtime;
 pub(crate) mod session_menu;
 mod sessions;
 mod task_list;
+pub(crate) use actions::workspace_header_child_index;
 #[cfg(test)]
-pub(crate) use actions::{folded_workspaces_for, newest_workspace_session};
+pub(crate) use actions::{
+    folded_workspaces_for, kept_workspace_for_restore, newest_workspace_session,
+};
 pub(crate) use task_list::TaskRowLayout;
 pub(crate) mod workspace_menu;
 
@@ -120,6 +123,9 @@ impl Shell {
             .gap_0()
             .p_3()
             .overflow_y_scroll()
+            // 新建工作区后要把新组头滚进视口（ADR-171）：句柄由窗口持有，
+            // 这里只把这一列交给它跟踪，子项索引由 `workspace_header_child_index` 算。
+            .track_scroll(&self.session_scroll)
             .child(self.session_pane_title(cx, theme));
 
         // 复制根路径的回执（ADR-112）：源把菜单项文案换成「已复制」1600ms，

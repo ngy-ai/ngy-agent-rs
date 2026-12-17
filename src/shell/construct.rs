@@ -278,6 +278,7 @@ impl Shell {
             task_pane: TaskPaneState::default(),
             tasks_scroll: ScrollHandle::default(),
             events_scroll: ScrollHandle::default(),
+            session_scroll: ScrollHandle::default(),
             workspace_scope: None,
             workspace_menu: WorkspaceMenuState::default(),
             session_menu: SessionUiState::default(),
@@ -387,7 +388,7 @@ impl Shell {
         // 记住的会话压过默认的「最近更新的一条」：它带的不只是选中态，还有会话列里
         // 该展开哪一组工作区（ADR-170）。放在构造之后是为了让这条恢复路径和点击会话
         // 走同一批字段，不会多出第二套只启动时生效的逻辑。
-        shell.restore_open_session(prefs.open_session.as_deref());
+        shell.restore_open_session(prefs.open_session.as_deref(), prefs.open_task.as_deref());
         Self::start_clock(cx);
         if let Ok(task_id) = std::env::var("NGY_TASK") {
             if let Some(task) = shell

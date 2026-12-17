@@ -36,6 +36,32 @@ pub(crate) fn folded_workspaces_for(
         .collect()
 }
 
+/// 恢复时哪一组可以留着展开（ADR-170）：会话在「任务」组就没有可留的；关闭时
+/// 还展开着某条任务也一样——「如果是任务，就折叠所有工作区」，注意力在任务详情，
+/// 不在会话树上。纯函数，两种读法都能钉在单测里。
+pub(crate) fn kept_workspace_for_restore(
+    session_workspace: Option<&str>,
+    task_was_open: bool,
+) -> Option<&str> {
+    if task_was_open { None } else { session_workspace }
+}
+
+/// 新建工作区的组头在会话列滚动容器里的子索引（ADR-171）。容器依次画：列标题、
+/// (可选)复制回执、列头（未 scoped 时是「工作空间」标题行）、每个工作区的组头
+/// （其后才是该组展开的会话行）。新建发生在未 scoped 且列表非空时，且其它组都已
+/// 折起，所以每个前序工作区只占一行。目标不在列表里返回 `None`。
+pub(crate) fn workspace_header_child_index(
+    workspaces: &[Workspace],
+    target: &str,
+    has_notice: bool,
+) -> Option<usize> {
+    let position = workspaces
+        .iter()
+        .position(|workspace| workspace.workspace_id == target)?;
+    let before_groups = 1 + usize::from(has_notice) + 1;
+    Some(before_groups + position)
+}
+
 impl Shell {
     /// Fold one group's rows behind its header, or unfold it.
     pub(crate) fn toggle_group(&mut self, workspace_id: Option<&str>) {
@@ -90,10 +116,17 @@ impl Shell {
         }
     }
 
-    /// 回到上次打开的会话（ADR-170）：只展开它所在的工作区组，其余工作区折起；
-    /// 「任务」组里的会话没有工作区，就把所有工作区都折起。会话 id 已经不在库里
-    /// （换库或会话被删）时什么都不改，让启动路径保留自己的默认选择。
-    pub(crate) fn restore_open_session(&mut self, session_id: Option<&str>) {
+    /// 新建工作区后只留下它这一组展开（ADR-171）：其它工作区全折起，「任务」组
+    /// 保持原样。与 `restore_open_session` 用同一份折叠集合，`keep` 是新工作区 id。
+    pub(crate) fn fold_workspaces_except(&mut self, keep: &str) {
+        self.collapsed_workspaces = folded_workspaces_for(&self.data.workspaces, Some(keep));
+    }
+
+    /// 回到上次打开的会话（ADR-170）：只展开它所在的工作区组，其余工作区折起。
+    /// 两种情形折起所有工作区：会话在「任务」组（没有工作区），或关闭时展开着一条
+    /// 属于该会话的任务。会话 id 已经不在库里（换库或会话被删）时什么都不改，
+    /// 让启动路径保留自己的默认选择。
+    pub(crate) fn restore_open_session(&mut self, session_id: Option<&str>, task_id: Option<&str>) {
         let Some(id) = session_id else { return };
         let Some(session) = self
             .data
@@ -104,10 +137,18 @@ impl Shell {
         else {
             return;
         };
+        // 记住的任务必须仍属于这条会话：换过库、任务被删之后拿旧 id 去折全部，
+        // 用户会看到一棵全折的树却找不到那一条任务。
+        let task_was_open = task_id.is_some_and(|task_id| {
+            self.data
+                .tasks
+                .iter()
+                .any(|task| task.task_id == task_id && task.session_id.as_deref() == Some(id))
+        });
+        let keep = kept_workspace_for_restore(session.workspace_id.as_deref(), task_was_open);
         self.selected_session = Some(id.to_string());
         self.session_menu.active_workspace_id = session.workspace_id.clone();
-        self.collapsed_workspaces =
-            folded_workspaces_for(&self.data.workspaces, session.workspace_id.as_deref());
+        self.collapsed_workspaces = folded_workspaces_for(&self.data.workspaces, keep);
         self.collapsed_orphans = false;
     }
 

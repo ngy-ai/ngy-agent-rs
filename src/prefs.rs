@@ -127,6 +127,9 @@ pub(crate) struct UiPrefs {
     /// 任务台上次打开的会话 id（ADR-170）；下次启动回到它。没有就是走默认的
     /// 「最近更新的一条」，与旧版本行为一致。
     pub(crate) open_session: Option<String>,
+    /// 关闭时任务台里展开着的任务 id（ADR-170）。有它就把所有工作区折起——
+    /// 「如果是任务」按字面也管这条：那一份注意力在任务详情上，不在会话树上。
+    pub(crate) open_task: Option<String>,
 }
 
 impl UiPrefs {
@@ -138,6 +141,7 @@ impl UiPrefs {
             lang: i18n::from_os(),
             git_view: GitViewChoice::Tree,
             open_session: None,
+            open_task: None,
         }
     }
 
@@ -155,23 +159,27 @@ impl UiPrefs {
     }
 }
 
-/// 偏好文件长这样：`{"theme":"dark","lang":"zh-TW","gitView":"tree","openSession":"s-42"}`。
+/// 偏好文件长这样：`{"theme":"dark","lang":"zh-TW","gitView":"tree","openSession":"s-42","openTask":"t-9"}`。
 ///
 /// 一个键也写成对象，因为下一件要记的偏好（窗口尺寸、上次停在那一页）迟早会来，换格式
 /// 就要迁移；而多一层花括号是免费的。旧的只有 `theme` 的那份照样读得动：缺 `lang` 就
 /// 落到系统语言，缺 `gitView` 就落到默认的树形视图，缺 `openSession` 就回到最近更新
-/// 的那条会话。会话 id 交给 `serde_json` 转义，免得手拼字符串被引号打断。
-pub(crate) fn ui_prefs_state(prefs: &UiPrefs) -> String {
-    let open_session = match &prefs.open_session {
+/// 的那条会话。id 交给 `serde_json` 转义，免得手拼字符串被引号打断。
+fn json_string_field(value: &Option<String>) -> String {
+    match value {
         Some(id) => serde_json::to_string(id).unwrap_or_else(|_| "null".to_string()),
         None => "null".to_string(),
-    };
+    }
+}
+
+pub(crate) fn ui_prefs_state(prefs: &UiPrefs) -> String {
     format!(
-        "{{\"theme\":\"{}\",\"lang\":\"{}\",\"gitView\":\"{}\",\"openSession\":{}}}\n",
+        "{{\"theme\":\"{}\",\"lang\":\"{}\",\"gitView\":\"{}\",\"openSession\":{},\"openTask\":{}}}\n",
         prefs.theme.saved(),
         prefs.lang.code(),
         prefs.git_view.saved(),
-        open_session
+        json_string_field(&prefs.open_session),
+        json_string_field(&prefs.open_task)
     )
 }
 
@@ -194,6 +202,9 @@ pub(crate) fn ui_prefs_from_state(text: &str) -> UiPrefs {
             .map(GitViewChoice::from_saved)
             .unwrap_or(GitViewChoice::Tree),
         open_session: field("openSession")
+            .filter(|id| !id.is_empty())
+            .map(str::to_string),
+        open_task: field("openTask")
             .filter(|id| !id.is_empty())
             .map(str::to_string),
     }
@@ -268,6 +279,7 @@ impl Shell {
             lang: self.lang,
             git_view: self.git_view_default,
             open_session: self.selected_session.clone(),
+            open_task: self.selected_task.clone(),
         }
     }
 
