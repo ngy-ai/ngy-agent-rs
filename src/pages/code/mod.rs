@@ -121,6 +121,17 @@ pub(crate) enum CodeMediaPhase {
     Failed,
 }
 
+/// 视频详细信息层的页签：只列出当前文件真实存在的轨道类型。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum CodeMediaInfoTab {
+    #[default]
+    General,
+    Video,
+    Audio,
+    Subtitles,
+    Other,
+}
+
 /// 当前音频 / 视频页签的原生播放状态。
 ///
 /// 一次只保留一个媒体会话：切到别的页签、关闭文件或离开代码上下文就停止
@@ -135,6 +146,11 @@ pub(crate) struct CodeMediaSession {
     pub(crate) error: Option<String>,
     /// 探测成功但既没有音频也没有视频（例如把图片改名成音频后缀）。
     pub(crate) unsupported: bool,
+    /// 视频详情层状态；关闭后焦点回到打开它的按钮。
+    pub(crate) info_open: bool,
+    pub(crate) info_tab: CodeMediaInfoTab,
+    pub(crate) info_focus: Option<FocusHandle>,
+    pub(crate) info_return_focus: Option<FocusHandle>,
     pub(crate) player: Option<media_rs::MediaPlayer>,
     pub(crate) state: media_rs::PlaybackState,
     pub(crate) position: f64,
@@ -503,6 +519,14 @@ impl Shell {
         }
         if self.code.outside_prompt.is_some() {
             root = root.child(self.code_outside_modal(cx));
+        }
+        if self
+            .code
+            .media
+            .as_ref()
+            .is_some_and(|session| session.info_open)
+        {
+            root = root.child(self.code_media_info_modal(cx));
         }
         // 智能体列里的任务列表 / 详情 / 日志复用任务台的面板，它们打开的模态层
         // （删除确认、批量删除、全屏日志 / 结果）同样挂在编程模式根上：整页模式

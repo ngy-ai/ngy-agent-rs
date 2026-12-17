@@ -56,9 +56,14 @@ fn probe_reads_real_mp3_and_ignores_album_art() {
         "album art must not become a video track"
     );
     assert!(metadata.has_cover_art);
+    assert_eq!(metadata.audio_streams.len(), 1);
+    assert_eq!(metadata.video_streams.len(), 0);
+    assert_eq!(metadata.cover_art_streams.len(), 1);
+    assert_eq!(metadata.stream_count, 2);
     assert!((metadata.duration - 95.0).abs() < 0.5);
-    let audio = metadata.audio.expect("audio stream");
+    let audio = metadata.audio.clone().expect("audio stream");
     assert_eq!(audio.codec, "mp3");
+    assert_eq!(audio.index, 0);
     assert_eq!(audio.channels, 2);
     assert!(audio.sample_rate >= 44_100);
     assert!(metadata.bit_rate.unwrap_or(0) > 0);
@@ -163,6 +168,138 @@ fn generated_video_probes_and_yields_a_poster() {
     );
     let samples = decode_audio_prefix(&video, 0.2, 48_000).expect("video audio");
     assert!(!samples.is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn probe_collects_all_tracks_and_technical_details() {
+    if !have_ffmpeg() {
+        return;
+    }
+    let dir = temp_dir("details");
+    let subtitle = dir.join("sub.srt");
+    std::fs::write(&subtitle, "1\n00:00:00,000 --> 00:00:01,400\nHello\n")
+        .expect("write subtitle fixture");
+    let video = dir.join("multi.mkv");
+    run_ffmpeg(&[
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc2=size=160x120:rate=25:duration=1.5",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:sample_rate=48000:duration=1.5",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=880:sample_rate=44100:duration=1.5",
+        "-i",
+        subtitle.to_str().unwrap(),
+        "-map",
+        "0:v",
+        "-map",
+        "1:a",
+        "-map",
+        "2:a",
+        "-map",
+        "3:s",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-c:s",
+        "srt",
+        "-metadata:s:v:0",
+        "language=eng",
+        "-metadata:s:v:0",
+        "title=Main video",
+        "-metadata:s:a:0",
+        "language=eng",
+        "-metadata:s:a:0",
+        "title=English",
+        "-metadata:s:a:1",
+        "language=zho",
+        "-metadata:s:a:1",
+        "title=Chinese",
+        "-metadata:s:s:0",
+        "language=eng",
+        "-metadata:s:s:0",
+        "title=English subtitles",
+        "-disposition:a:0",
+        "default",
+        "-disposition:a:1",
+        "0",
+        "-disposition:s:0",
+        "default+forced",
+        "-t",
+        "1.5",
+        video.to_str().unwrap(),
+    ]);
+
+    let metadata = probe(&video).expect("probe multi-track video");
+    assert!(metadata.has_audio());
+    assert!(metadata.has_video());
+    assert_eq!(metadata.stream_count, 4);
+    assert!(metadata.start_time.is_some());
+    assert!(
+        metadata
+            .all_tags
+            .iter()
+            .any(|tag| tag.key.eq_ignore_ascii_case("ENCODER"))
+    );
+
+    assert_eq!(metadata.video_streams.len(), 1);
+    let video_stream = &metadata.video_streams[0];
+    assert_eq!(video_stream.index, 0);
+    assert_eq!(video_stream.codec, "h264");
+    assert_eq!(video_stream.profile, "High");
+    assert_eq!((video_stream.width, video_stream.height), (160, 120));
+    assert_eq!(video_stream.sample_aspect_ratio, "1:1");
+    assert_eq!(video_stream.display_aspect_ratio, "4:3");
+    assert_eq!(video_stream.pix_fmt, "yuv420p");
+    assert_eq!(video_stream.bit_depth, Some(8));
+    assert_eq!(video_stream.color_range, "tv");
+    assert_eq!(video_stream.field_order, "progressive");
+    assert_eq!(video_stream.language.as_deref(), Some("eng"));
+    assert_eq!(video_stream.title.as_deref(), Some("Main video"));
+    assert!(!video_stream.is_default);
+    assert!(
+        video_stream.duration > 1.0,
+        "duration may live in DURATION tags"
+    );
+
+    assert_eq!(metadata.audio_streams.len(), 2);
+    let first_audio = &metadata.audio_streams[0];
+    assert_eq!(first_audio.index, 1);
+    assert_eq!(first_audio.codec, "aac");
+    assert_eq!(first_audio.profile, "LC");
+    assert_eq!(first_audio.sample_rate, 48_000);
+    assert_eq!(first_audio.channels, 1);
+    assert_eq!(first_audio.channel_layout, "mono");
+    assert_eq!(first_audio.sample_fmt, "fltp");
+    assert_eq!(first_audio.language.as_deref(), Some("eng"));
+    assert_eq!(first_audio.title.as_deref(), Some("English"));
+    assert!(first_audio.is_default);
+    assert!(first_audio.duration > 1.0);
+    let second_audio = &metadata.audio_streams[1];
+    assert_eq!(second_audio.index, 2);
+    assert_eq!(second_audio.sample_rate, 44_100);
+    assert_eq!(second_audio.language.as_deref(), Some("zho"));
+    assert_eq!(second_audio.title.as_deref(), Some("Chinese"));
+    assert!(!second_audio.is_default);
+    assert_eq!(metadata.audio.as_ref().map(|audio| audio.index), Some(1));
+
+    assert_eq!(metadata.subtitle_streams.len(), 1);
+    let subtitle_stream = &metadata.subtitle_streams[0];
+    assert_eq!(subtitle_stream.index, 3);
+    assert_eq!(subtitle_stream.codec, "subrip");
+    assert_eq!(subtitle_stream.language.as_deref(), Some("eng"));
+    assert_eq!(subtitle_stream.title.as_deref(), Some("English subtitles"));
+    assert!(subtitle_stream.is_default);
+    assert!(subtitle_stream.is_forced);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

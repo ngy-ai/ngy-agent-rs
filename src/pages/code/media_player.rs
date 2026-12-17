@@ -6,6 +6,7 @@
 
 mod audio;
 mod controls;
+mod info;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Sizable as _;
@@ -14,6 +15,9 @@ use gpui_kit::{ObjectFit, StyledImage as _, img};
 use crate::*;
 
 use controls::video_summary;
+
+#[cfg(test)]
+pub(crate) use info::code_media_info_tabs;
 
 impl Shell {
     pub(crate) fn code_audio_view(
@@ -109,6 +113,7 @@ impl Shell {
                             .child(video_summary(lang, session)),
                     ),
             )
+            .child(self.code_video_info_button(cx, session))
             .child(self.code_media_reveal_button(cx, tab))
             .into_any_element()
     }

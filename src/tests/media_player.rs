@@ -5,7 +5,9 @@
 //! WebView 子窗口。
 
 use crate::i18n::{self, Lang};
+use crate::pages::code::CodeMediaInfoTab;
 use crate::pages::code::media_control::code_media_render_image;
+use crate::pages::code::media_player::code_media_info_tabs;
 use crate::pages::code::model::{
     CodeMediaKind, code_effective_media_kind, code_media_kind_for_path,
 };
@@ -81,12 +83,20 @@ fn bgra_video_frames_keep_their_byte_order_for_render_image() {
 #[test]
 fn media_surfaces_use_native_gpui_controls_without_webview() {
     let player = include_str!("../pages/code/media_player.rs");
+    let audio = include_str!("../pages/code/media_player/audio.rs");
+    let controls = include_str!("../pages/code/media_player/controls.rs");
     let control = include_str!("../pages/code/media_control.rs");
     let preview = include_str!("../pages/code/preview.rs");
+    let info = include_str!("../pages/code/media_player/info.rs");
+    let sections = include_str!("../pages/code/media_player/info/sections.rs");
     for (name, source) in [
         ("media_player.rs", player),
+        ("media_player/audio.rs", audio),
+        ("media_player/controls.rs", controls),
         ("media_control.rs", control),
         ("preview.rs", preview),
+        ("info.rs", info),
+        ("info/sections.rs", sections),
     ] {
         assert!(!source.contains("wry::"), "{name} 不能嵌入 wry");
         assert!(
@@ -102,17 +112,73 @@ fn media_surfaces_use_native_gpui_controls_without_webview() {
             "{name} 不能保留子窗口元素"
         );
     }
-    assert!(player.contains("Slider::new(&session.seek_slider)"));
-    assert!(player.contains("Slider::new(&session.volume_slider)"));
+    assert!(controls.contains("Slider::new(&session.seek_slider)"));
+    assert!(controls.contains("Slider::new(&session.volume_slider)"));
     assert!(player.contains("img(image.clone())"));
     assert!(player.contains("ObjectFit::Contain"));
-    assert!(player.contains("IconName::Music"));
+    assert!(audio.contains("IconName::Music"));
     assert!(player.contains("IconName::Film"));
-    assert!(player.contains("IconName::Volume2"));
-    assert!(player.contains("IconName::VolumeX"));
+    assert!(controls.contains("IconName::Volume2"));
+    assert!(controls.contains("IconName::VolumeX"));
+    assert!(player.contains("code_video_info_button"));
+    assert!(info.contains("Button::new(\"code-video-info\")"));
+    assert!(info.contains("IconName::Info"));
+    assert!(info.contains("TabBar::new(\"code-media-info-tabs\")"));
+    assert!(info.contains(".segmented()"));
+    assert!(info.contains("focus_trap"));
+    assert!(info.contains("code_media_info_modal"));
     assert!(control.contains("media_rs::probe"));
     assert!(control.contains("media_rs::MediaPlayer::new"));
     assert!(control.contains("RenderImage::new"));
+}
+
+#[test]
+fn video_info_tabs_only_list_available_track_types() {
+    use media_rs::{
+        AttachmentStreamInfo, AudioStreamInfo, CoverArtStreamInfo, DataStreamInfo, MediaMetadata,
+        SubtitleStreamInfo, VideoStreamInfo,
+    };
+
+    let empty = MediaMetadata::default();
+    assert_eq!(code_media_info_tabs(None), vec![CodeMediaInfoTab::General]);
+    assert_eq!(
+        code_media_info_tabs(Some(&empty)),
+        vec![CodeMediaInfoTab::General]
+    );
+
+    let mut metadata = MediaMetadata {
+        video_streams: vec![VideoStreamInfo::default()],
+        ..MediaMetadata::default()
+    };
+    assert_eq!(
+        code_media_info_tabs(Some(&metadata)),
+        vec![CodeMediaInfoTab::General, CodeMediaInfoTab::Video]
+    );
+
+    metadata.audio_streams = vec![AudioStreamInfo::default(), AudioStreamInfo::default()];
+    metadata.subtitle_streams = vec![SubtitleStreamInfo::default()];
+    metadata.cover_art_streams = vec![CoverArtStreamInfo::default()];
+    metadata.attachment_streams = vec![AttachmentStreamInfo::default()];
+    metadata.data_streams = vec![DataStreamInfo::default()];
+    assert_eq!(
+        code_media_info_tabs(Some(&metadata)),
+        vec![
+            CodeMediaInfoTab::General,
+            CodeMediaInfoTab::Video,
+            CodeMediaInfoTab::Audio,
+            CodeMediaInfoTab::Subtitles,
+            CodeMediaInfoTab::Other,
+        ]
+    );
+
+    let other_only = MediaMetadata {
+        cover_art_streams: vec![CoverArtStreamInfo::default()],
+        ..MediaMetadata::default()
+    };
+    assert_eq!(
+        code_media_info_tabs(Some(&other_only)),
+        vec![CodeMediaInfoTab::General, CodeMediaInfoTab::Other]
+    );
 }
 
 #[test]
@@ -148,6 +214,51 @@ fn media_info_keys_exist_in_every_language() {
         "codeMediaUnmute",
         "codeMediaProbing",
         "codeMenuRevealSystem",
+        "codeVideoInfoTitle",
+        "codeMediaInfoTabGeneral",
+        "codeMediaInfoTabVideo",
+        "codeMediaInfoTabAudio",
+        "codeMediaInfoTabSubtitles",
+        "codeMediaInfoTabOther",
+        "codeMediaInfoFilename",
+        "codeMediaInfoFormatId",
+        "codeMediaInfoMimeType",
+        "codeMediaInfoStartTime",
+        "codeMediaInfoStreamCount",
+        "codeMediaInfoVideoTracks",
+        "codeMediaInfoAudioTracks",
+        "codeMediaInfoSubtitleTracks",
+        "codeMediaInfoAttachments",
+        "codeMediaInfoCoverArt",
+        "codeMediaInfoDataStreams",
+        "codeMediaInfoTags",
+        "codeMediaInfoStreamIndex",
+        "codeMediaInfoCodecId",
+        "codeMediaInfoProfile",
+        "codeMediaInfoLevel",
+        "codeMediaInfoResolution",
+        "codeMediaInfoFrameRate",
+        "codeMediaInfoAspectRatio",
+        "codeMediaInfoSampleAspectRatio",
+        "codeMediaInfoPixelFormat",
+        "codeMediaInfoColorRange",
+        "codeMediaInfoColorSpace",
+        "codeMediaInfoColorPrimaries",
+        "codeMediaInfoColorTransfer",
+        "codeMediaInfoChromaLocation",
+        "codeMediaInfoFieldOrder",
+        "codeMediaInfoRotation",
+        "codeMediaInfoSampleFormat",
+        "codeMediaInfoLanguage",
+        "codeMediaInfoDefault",
+        "codeMediaInfoForced",
+        "codeMediaInfoYes",
+        "codeMediaInfoNo",
+        "codeMediaInfoVideoTrack",
+        "codeMediaInfoAudioTrack",
+        "codeMediaInfoSubtitleTrack",
+        "codeMediaInfoAttachment",
+        "codeMediaInfoDataStream",
     ];
     for lang in [
         Lang::En,

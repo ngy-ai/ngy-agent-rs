@@ -19,4 +19,7 @@ pub use player::{
     MediaPlayer, PlaybackSnapshot, PlaybackState, VideoFrame, decode_audio_prefix, extract_poster,
     scaled_dimensions,
 };
-pub use probe::{AudioStreamInfo, MediaError, MediaMetadata, MediaTags, VideoStreamInfo, probe};
+pub use probe::{
+    AttachmentStreamInfo, AudioStreamInfo, CoverArtStreamInfo, DataStreamInfo, MediaError,
+    MediaMetadata, MediaTag, MediaTags, SubtitleStreamInfo, VideoStreamInfo, probe,
+};

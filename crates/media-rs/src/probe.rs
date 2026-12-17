@@ -65,30 +65,59 @@ impl MediaTags {
     }
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MediaTag {
+    pub key: String,
+    pub value: String,
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct AudioStreamInfo {
+    pub index: usize,
     pub codec: String,
     pub codec_long: String,
+    pub profile: String,
     pub sample_rate: u32,
     pub channels: u16,
     pub channel_layout: String,
+    pub sample_fmt: String,
     pub bit_rate: Option<u64>,
     pub bits_per_sample: Option<u32>,
     pub duration: f64,
+    pub language: Option<String>,
+    pub title: Option<String>,
+    pub is_default: bool,
+    pub is_forced: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct VideoStreamInfo {
+    pub index: usize,
     pub codec: String,
     pub codec_long: String,
+    pub profile: String,
     pub width: u32,
     pub height: u32,
+    pub sample_aspect_ratio: String,
+    pub display_aspect_ratio: String,
     pub fps: f64,
     pub bit_rate: Option<u64>,
     pub pix_fmt: String,
+    pub bit_depth: Option<u32>,
+    pub color_range: String,
+    pub color_space: String,
+    pub color_primaries: String,
+    pub color_transfer: String,
+    pub chroma_location: String,
+    pub field_order: String,
+    pub level: Option<i32>,
     pub duration: f64,
     /// Display-matrix rotation in degrees (0, 90, 180 or 270).
     pub rotation: i32,
+    pub language: Option<String>,
+    pub title: Option<String>,
+    pub is_default: bool,
+    pub is_forced: bool,
 }
 
 impl VideoStreamInfo {
@@ -104,26 +133,80 @@ impl VideoStreamInfo {
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
+pub struct SubtitleStreamInfo {
+    pub index: usize,
+    pub codec: String,
+    pub codec_long: String,
+    pub profile: String,
+    pub language: Option<String>,
+    pub title: Option<String>,
+    pub is_default: bool,
+    pub is_forced: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct CoverArtStreamInfo {
+    pub index: usize,
+    pub codec: String,
+    pub codec_long: String,
+    pub width: u32,
+    pub height: u32,
+    pub language: Option<String>,
+    pub title: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AttachmentStreamInfo {
+    pub index: usize,
+    pub codec: String,
+    pub codec_long: String,
+    pub filename: Option<String>,
+    pub mime_type: Option<String>,
+    pub language: Option<String>,
+    pub title: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct DataStreamInfo {
+    pub index: usize,
+    pub codec: String,
+    pub codec_long: String,
+    pub codec_type: String,
+    pub profile: String,
+    pub language: Option<String>,
+    pub title: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct MediaMetadata {
     pub path: PathBuf,
     pub file_size: u64,
     pub format_name: String,
     pub format_long_name: String,
+    pub start_time: Option<f64>,
+    pub stream_count: usize,
     pub duration: f64,
     pub bit_rate: Option<u64>,
     pub audio: Option<AudioStreamInfo>,
     pub video: Option<VideoStreamInfo>,
+    pub audio_streams: Vec<AudioStreamInfo>,
+    pub video_streams: Vec<VideoStreamInfo>,
+    pub subtitle_streams: Vec<SubtitleStreamInfo>,
+    pub cover_art_streams: Vec<CoverArtStreamInfo>,
+    pub attachment_streams: Vec<AttachmentStreamInfo>,
+    pub data_streams: Vec<DataStreamInfo>,
     pub has_cover_art: bool,
     pub tags: MediaTags,
+    pub all_tags: Vec<MediaTag>,
 }
 
 impl MediaMetadata {
     pub fn has_audio(&self) -> bool {
-        self.audio.is_some()
+        self.audio.is_some() || !self.audio_streams.is_empty()
     }
 
     pub fn has_video(&self) -> bool {
-        self.video.is_some()
+        self.video.is_some() || !self.video_streams.is_empty()
     }
 
     /// A human-readable container label; ffprobe's long name is the most

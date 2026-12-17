@@ -37,8 +37,8 @@ pub(crate) use code::model::{
 };
 pub(crate) use code::outside::*;
 pub(crate) use code::{
-    CodeBlockedReason, CodeMediaPhase, CodeMediaSession, CodeMode, CodePrompt, CodeTab,
-    CodeTabContent, CodeTerminalSession,
+    CodeBlockedReason, CodeMediaInfoTab, CodeMediaPhase, CodeMediaSession, CodeMode, CodePrompt,
+    CodeTab, CodeTabContent, CodeTerminalSession,
 };
 pub(crate) use tasks::TaskRowLayout;
 pub(crate) use tasks::workspace_menu::{fill_group_menu, workspace_delete_question};
