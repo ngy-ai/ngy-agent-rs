@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+cron-rs = { path = "../cron-rs" }
 dao-rs = { path = "../../dao-rs" }
 pycompat = { path = "../pycompat" }
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -17,4 +18,5 @@ base64 = "0.22"
 
 [dev-dependencies]
 policy-rs = { path = "../policy-rs" }
+rusqlite = { version = "0.41", features = ["bundled"] }
 tempfile = "3"

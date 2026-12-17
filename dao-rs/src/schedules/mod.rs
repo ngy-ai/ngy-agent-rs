@@ -29,6 +29,13 @@ use uuid::Uuid;
 
 use crate::Store;
 
+/// Launch outcomes of one run, from `dao/scheduled.py`.
+pub const RUN_STARTED: &str = "started";
+pub const RUN_FAILED: &str = "failed";
+pub const RUN_SKIPPED: &str = "skipped";
+pub const TRIGGER_CRON: &str = "cron";
+pub const TRIGGER_MANUAL: &str = "manual";
+
 /// One schedule definition, from `ScheduleEntity`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Schedule {
@@ -83,6 +90,18 @@ pub struct ScheduleRun {
     pub created_at: String,
 }
 
+/// The fields one run record needs, from `ScheduleRunCreate`; the id and the
+/// timestamp belong to the store.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScheduleRunCreate {
+    pub schedule_id: String,
+    pub trigger: String,
+    pub session_id: String,
+    pub task_id: String,
+    pub status: String,
+    pub error: String,
+}
+
 /// The columns `_RUN_COLUMNS` selects, with the two joins that supply the name and
 /// the task's state at read time.
 const RUN_COLUMNS: &str = "
@@ -102,6 +121,71 @@ impl Store {
             .prepare("SELECT * FROM schedules ORDER BY created_at ASC, schedule_id ASC")?;
         let rows = stmt.query_map([], schedule_from_row)?;
         rows.collect()
+    }
+
+    /// The lists the scheduler walks every tick; a paused one is not due, ever
+    /// (`list_enabled_schedules`).
+    pub fn list_enabled_schedules(&self) -> rusqlite::Result<Vec<Schedule>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT * FROM schedules WHERE enabled = 1 ORDER BY created_at ASC, schedule_id ASC",
+        )?;
+        let rows = stmt.query_map([], schedule_from_row)?;
+        rows.collect()
+    }
+
+    /// Mark this minute as fired, or report that somebody already did
+    /// (`claim_schedule_fire`).
+    ///
+    /// One conditional UPDATE instead of "read, then write": two ticks (or a tick
+    /// and a restarting process) cannot both observe the old marker and both fire.
+    pub fn claim_schedule_fire(
+        &self,
+        schedule_id: &str,
+        minute_marker: &str,
+    ) -> rusqlite::Result<bool> {
+        let now = stamp_now();
+        let changed = self.conn.execute(
+            "UPDATE schedules
+             SET last_fired = ?, last_run_at = ?, updated_at = ?
+             WHERE schedule_id = ?
+               AND (last_fired IS NULL OR last_fired != ?)",
+            params![minute_marker, now, now, schedule_id, minute_marker],
+        )?;
+        Ok(changed > 0)
+    }
+
+    /// Write one attempt row and read it back with the joined name and task state
+    /// (`create_schedule_run`).
+    pub fn create_schedule_run(&self, draft: &ScheduleRunCreate) -> rusqlite::Result<ScheduleRun> {
+        let run_id = Uuid::new_v4().to_string();
+        let now = stamp_now();
+        self.conn.execute(
+            "INSERT INTO schedule_runs (
+                 run_id, schedule_id, trigger, session_id, task_id, status, error, created_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            params![
+                run_id,
+                draft.schedule_id,
+                draft.trigger,
+                draft.session_id,
+                draft.task_id,
+                draft.status,
+                draft.error,
+                now,
+            ],
+        )?;
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {RUN_COLUMNS}
+             FROM schedule_runs r
+             LEFT JOIN schedules s ON s.schedule_id = r.schedule_id
+             LEFT JOIN tasks t ON t.task_id = r.task_id AND r.task_id != ''
+             WHERE r.run_id = ?"
+        ))?;
+        let mut rows = stmt.query((run_id,))?;
+        match rows.next()? {
+            Some(row) => run_from_row(row),
+            None => Err(rusqlite::Error::QueryReturnedNoRows),
+        }
     }
 
     /// The runs of one schedule, newest first, at most `limit` of them.
@@ -390,7 +474,8 @@ pub enum ManualRunPlan {
 }
 
 /// `fire_schedule`'s skip sentence, verbatim.
-const RUN_IN_FLIGHT_ERROR: &str = "The previous run is still in flight; this one was skipped.";
+pub const RUN_IN_FLIGHT_ERROR: &str =
+    "The previous run is still in flight; this one was skipped.";
 
 impl ManualRunPlan {
     /// The sentence a card should print, if any.

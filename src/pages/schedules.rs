@@ -238,11 +238,23 @@ impl Shell {
             let delete_target = weak.clone();
             let edit_id = schedule.schedule_id.clone();
             let edit_target = weak.clone();
+            let run_id = schedule.schedule_id.clone();
+            let run_target = weak.clone();
             card = card.child(
                 h_flex()
                     .gap_2()
                     .px_4()
                     .pb_3()
+                    .child(
+                        action_button(theme, tr(self.lang, "scheduleRunNow"), false)
+                            .id(SharedString::from(format!("run-{run_id}")))
+                            .click(theme, move |_, _, app| {
+                                let run_id = run_id.clone();
+                                let _ = run_target.update(app, |this, cx| {
+                                    this.run_schedule_now(run_id, cx);
+                                });
+                            }),
+                    )
                     .child(
                         action_button(theme, tr(self.lang, "scheduleRunsTitle"), false)
                             .id(SharedString::from(format!("runs-{runs_id}")))
@@ -511,12 +523,12 @@ impl Shell {
             );
         if !session_id.is_empty() && !task_id.is_empty() {
             let target = weak;
-            line = line.cursor_pointer().click(theme, move |_, _, app| {
+            line = line.cursor_pointer().click(theme, move |_, window, app| {
                 let session_id = session_id.clone();
                 let task_id = task_id.clone();
                 let _ = target.update(app, |this, cx| {
                     this.open_task(session_id, task_id);
-                    this.watch_selected_task(cx);
+                    this.watch_selected_task(window, cx);
                     cx.notify();
                 });
             });
@@ -589,12 +601,12 @@ impl Shell {
         if !run.session_id.is_empty() && !run.task_id.is_empty() {
             let session_id = run.session_id.clone();
             let task_id = run.task_id.clone();
-            row = row.cursor_pointer().click(theme, move |_, _, app| {
+            row = row.cursor_pointer().click(theme, move |_, window, app| {
                 let session_id = session_id.clone();
                 let task_id = task_id.clone();
                 let _ = weak.update(app, |this, cx| {
                     this.open_task(session_id, task_id);
-                    this.watch_selected_task(cx);
+                    this.watch_selected_task(window, cx);
                     cx.notify();
                 });
             });

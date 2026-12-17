@@ -420,6 +420,7 @@ impl Shell {
         shell.restore_open_session(prefs.open_session.as_deref(), prefs.open_task.as_deref());
         shell.refresh_context_usage();
         Self::start_clock(cx);
+        shell.start_scheduler(cx);
         if let Ok(task_id) = std::env::var("NGY_TASK") {
             if let Some(task) = shell
                 .data

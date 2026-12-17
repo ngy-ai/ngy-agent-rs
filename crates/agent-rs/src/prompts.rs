@@ -10,7 +10,7 @@
 //! task stops.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Map, Value, json};
@@ -435,4 +435,39 @@ impl Default for PromptBroker {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// One run's channels, keyed by task id. The source's `commons.state` keeps the
+/// same registry (`register_task_permission` / `get_task_permission_broker`) so
+/// the API can answer a task that is not the caller's own, and the window's
+/// "selected task" can find the prompt that belongs to a scheduled run.
+fn task_brokers() -> &'static Mutex<std::collections::HashMap<String, Arc<PromptBroker>>> {
+    static TASK_BROKERS: OnceLock<Mutex<std::collections::HashMap<String, Arc<PromptBroker>>>> =
+        OnceLock::new();
+    TASK_BROKERS.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+}
+
+/// Publish a running task's channels under its id.
+pub fn register_task_prompts(task_id: &str, broker: Arc<PromptBroker>) {
+    task_brokers()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .insert(task_id.to_string(), broker);
+}
+
+/// Forget a task's channels when its run ends.
+pub fn unregister_task_prompts(task_id: &str) {
+    task_brokers()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .remove(task_id);
+}
+
+/// The channels of a task that is still running, if any.
+pub fn task_prompts(task_id: &str) -> Option<Arc<PromptBroker>> {
+    task_brokers()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .get(task_id)
+        .cloned()
 }

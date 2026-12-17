@@ -37,6 +37,74 @@ fn schedules_match_the_python_store() {
     assert_eq!(got, fixture()["schedules"]);
 }
 
+#[test]
+fn enabled_schedules_are_the_scheduler_walk_list() {
+    let fixture = fixture();
+    let expected: Vec<serde_json::Value> = fixture["schedules"]
+        .as_array()
+        .expect("schedules")
+        .iter()
+        .filter(|schedule| schedule["enabled"] == serde_json::json!(true))
+        .cloned()
+        .collect();
+    assert_eq!(
+        to_json(&store().list_enabled_schedules().expect("enabled")),
+        serde_json::Value::Array(expected)
+    );
+}
+
+#[test]
+fn claim_schedule_fire_is_a_one_winning_update() {
+    let store = store();
+    let id = "e313c6a2-80a2-446c-9e2f-5a5717b1c627";
+    assert!(
+        store
+            .claim_schedule_fire(id, "2026-12-12 09:00")
+            .expect("claim")
+    );
+    assert!(
+        !store
+            .claim_schedule_fire(id, "2026-12-12 09:00")
+            .expect("second claim")
+    );
+    let row = store.get_schedule(id).expect("get").expect("row");
+    assert_eq!(row.last_fired, "2026-12-12 09:00");
+    assert!(row.last_run_at.is_some());
+    // A later minute is a fresh claim.
+    assert!(
+        store
+            .claim_schedule_fire(id, "2026-12-12 09:01")
+            .expect("next minute")
+    );
+}
+
+#[test]
+fn create_schedule_run_reads_back_the_joined_row() {
+    let store = store();
+    let run = store
+        .create_schedule_run(&ScheduleRunCreate {
+            schedule_id: "e313c6a2-80a2-446c-9e2f-5a5717b1c627".to_string(),
+            trigger: TRIGGER_MANUAL.to_string(),
+            session_id: String::new(),
+            task_id: String::new(),
+            status: RUN_SKIPPED.to_string(),
+            error: "already fired".to_string(),
+        })
+        .expect("create run");
+    assert_eq!(run.schedule_name, "无解表达式");
+    assert_eq!(run.trigger, "manual");
+    assert_eq!(run.status, "skipped");
+    assert_eq!(run.error, "already fired");
+    assert_eq!(run.task_status, None);
+    assert_eq!(
+        store
+            .list_schedule_runs(&run.schedule_id, 1)
+            .expect("list")
+            .len(),
+        1
+    );
+}
+
 /// The history of every schedule, at the page's depth and at depth 1: the
 /// limit is what decides "the latest run" in `_schedule_response`, so both the
 /// ordering and the cap have to agree.

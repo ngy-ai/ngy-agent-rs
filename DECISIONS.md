@@ -7784,3 +7784,35 @@ Consequences:
 - `ask` 模式下写 / 执行 / 敏感读取会暂停等待用户决定；「始终允许」会真正写入 `permission_rules` 并在后续任务/重启后生效；`ask_user_question` 在 `build` 与 `ask` 模式都暴露给模型。
 - 交互延迟来自 100ms 内存轮询，不增加数据库读取；任务停止会结束等待并把弹窗清掉。
 - 验证：`gen_tool_schemas.py` 重新生成 9 工具 schema；`gen_questions.py` / `gen_permission_prompt.py` 从真实 `UserQuestionBroker`、`PermissionBroker`、`normalize_questions`、`validate_answers`、`ask_user_question_impl` 生成 `questions.json` / `permission_prompt.json`；`cargo test -p agent-rs` 30 项全部通过（新增 `user_input_test` 4 项、`permission_prompt_test` 1 项，覆盖请求载荷、事件序列、拒绝文案、规则持久化与重放）；根包 `cargo test --bin ngy-rust-agent --offline` 231/232（唯一失败为既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`，与本条无关）；`cargo check --bin ngy-rust-agent --offline` / `cargo build --offline` 通过。临时副本库（`NGY_DB` / `NGY_UI` 隔离、`NGY_LANG=zh-CN`）+ 本地模拟 OpenAI 服务实拍：发送「permission test」出现确认弹窗（标题/提示/工具/目标/content 与 content_bytes、允许一次/本任务内允许/始终允许/拒绝），点「允许一次」后任务完成、文件写出且事件依次为 `permission_request` → `permission_decision(user_allowed)` → `tool_result` → `file_write`；再发送并点「始终允许」后 `permission_rules` 写入 `(write_file, <ws>/demo.txt, kind=write)`；发送「question test」出现提问弹窗（Approach/题干/两个选项/其他输入/提交/跳过），选「Patch it」提交后事件为 `user_question` → `user_answer`，模型收到 `{"answers": {"approach": {"answers": ["Patch it"]}}}`，任务完成。
+
+## ADR-211 — 定时任务调度器与「立即运行」
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- ADR-021 / 028 / 029 / 030 完成了定时任务页与定义的增删改查，但没有任何线程到点触发任务：`schedules` 的 `enabled` / `last_fired` / `last_run_at` 只有页面在读写，`schedule_runs` 除删除外无人写入；「立即运行」在 ADR-041 被明确按住（当时没有执行器），只在卡片上印 `launch_task` 的拒绝句（`plan_manual_run`）。
+- ADR-100 起窗口已有 `agent-rs` 执行器（`prepare_launch` + `run_prepared_task_with_broker`），ADR-210 又补全了确认 / 提问通道，因此 ADR-041 的前提不再成立。
+- 源实现 `agent/runtime/scheduling/` 三块：`cron.py`（已移植为 `cron-rs`）、`runner.py`（`fire_schedule`：先建 session、后建 task，每次尝试落一条 run 行，单次成功后暂停）、`loop.py`（每 2 秒 tick：只走 enabled，按 `last_fired` 分钟标记 + 条件 UPDATE 认领，保证同一分钟只触发一次）。
+
+Decision:
+
+1. **`dao-rs` 补调度写路径**：`schedules` 新增 `list_enabled_schedules`（`enabled = 1 ORDER BY created_at, schedule_id`）、`claim_schedule_fire`（一条条件 UPDATE：`last_fired != marker` 才写 `last_fired` / `last_run_at` / `updated_at`，返回是否赢下）、`create_schedule_run`（写一行并按 `RUN_COLUMNS` 的 LEFT JOIN 读回）；常量 `RUN_STARTED` / `RUN_FAILED` / `RUN_SKIPPED` / `TRIGGER_CRON` / `TRIGGER_MANUAL` 与 `ScheduleRunCreate` 与源同名。
+2. **`agent-rs` 新增 `scheduling` 模块**：`session_name`（名称去空白 → 提示词前 40 字 → `Scheduled run`，加本地 `MM-DD HH:MM`）；`fire_schedule`（进程内互斥锁；有在飞 run 记 `skipped` 与源句；否则校验 workspace 仍存在 → 先建 session → `prepare_launch`：拒绝记 `failed` + `detail` 且保留已建 session，成功记 `started` 并在非周期时把 `enabled` 置假）；`tick(store, now)`（只取 enabled；`last_fired == marker` 跳过；`cron_rs::matches` 出错跳过该行；`claim_schedule_fire` 赢下才 fire）；`spawn_scheduled_run`（独立线程、独立 SQLite 连接、每次运行一条新的 `PromptBroker`，runner 运行期按 task_id 注册、结束注销）。
+3. **窗口侧调度时钟**：`Shell::new` 成功后启动 `src/scheduler.rs::start_scheduler`，每 2 秒在后台执行器上开连接跑一次 `tick`，把触发的 `PreparedTask` 交给 `spawn_scheduled_run`。只要本轮有触发、有在飞 run（`list_running_schedule_runs` 非空）或页面上一帧还显示在飞，就重读定义 / 在飞 / 运行记录与任务台并重绘；tick 的错误写入定时任务页的 `schedule_write_error`。
+4. **定时任务卡补「立即运行」**：恢复源 `ScheduleList.jsx` 的第一枚动作按钮（`scheduleRunNow`），走真实 `fire_schedule(..., TRIGGER_MANUAL)` 并 `spawn_scheduled_run`；暂停的、单次的、会失败的排程都可以点，与源一致（失败会留下 `failed` run 行）；成功后选中该排程并重读定义、在飞、运行记录与任务台。`plan_manual_run` 与卡片红色预告保留，让操作员在时钟触发前就能看到会失败。
+5. **确认 / 提问通道覆盖后台任务**：`agent-rs::prompts` 新增进程级 `task_prompts` 注册表（`register_task_prompts` / `unregister_task_prompts` / `task_prompts`），`run_prepared_task_with_broker` 用 Drop guard 在运行期注册并保证任何返回路径注销；窗口的 `selected_prompt_broker` 先看自己正在跑的 active broker，否则按选中任务 id 查注册表，`sync_task_prompt`、回答入口与弹窗可见条件都改走它。因此时钟触发的排程以选中任务身份出现在任务台时，确认 / 提问仍可回答；无人选择时仍按超时失败关闭，与源「无人值班的排程会停在确认上」一致。
+
+Deviations / 明确未做：
+
+- 源 `launch_task` 把未知异常包成 `ClassName: message`；Rust 的 `prepare_launch` 把查询错误收成 `TaskLaunchError`（`Storage error: …`），`fire_schedule` 把它的 `detail` 原样写入 run 行。
+- 没有移植 `PeriodicWorker` 的日志打印与停机 join：窗口关闭即进程退出，后台线程随之结束；同一分钟的重复触发由数据库 `last_fired` 认领挡住（重启安全）。
+- 调度时钟由主窗 `Shell::new` 启动（对应源在服务进程启动时调用 `start_scheduler`）；`Shell::empty` 与失败态不起时钟，因为没有数据库可写。
+- 定时任务运行中不能在窗口里按停止（`stop_composer_task` 只停 composer 发起的那一轮）；按 task_id 取消需要另一条取消表，留待后续。
+- 排程在 `ask` 模式下若没人在任务台选中它回答确认，会等满 120 秒超时后失败关闭；给排程固定 `auto_approve`（源表单的建议）才会无人值守跑完。
+
+Consequences:
+
+- 到点的排程会真正建 session + task 并执行，运行记录、最近一次状态、运行中页签跟着刷新；单次排程成功后自动暂停；同一分钟最多触发一次。
+- 「立即运行」重新出现在卡片上并真正执行，不再只是提前印出失败句；`plan_manual_run` 仍是只读预告与测试参照。
+- 验证：`cargo test -p dao-rs schedule` 16 项通过（新增 `list_enabled_schedules`、`claim_schedule_fire` 双认领、`create_schedule_run` 三例回放）；`cargo test -p agent-rs` 38 项全部通过（新增 `schedule_test` 7 项：13 例手动触发夹具回放、tick 分钟认领与暂停跳过、坏 cron 行跳过且不被认领、单次成功后暂停、会话名回退、排程全链路执行到成功、独立线程运行；新增 `user_input_test` 注册表 1 项）；根包 `cargo test --bin ngy-rust-agent --offline` 231/232（唯一失败为既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`，与本条无关）；`cargo check --bin ngy-rust-agent --offline` 与 `cargo build --offline` 通过。临时副本库（`NGY_DB` / `NGY_UI` 隔离、`NGY_LANG=zh-CN`、`NGY_PAGE=schedules`）+ 本地模拟 OpenAI 服务实拍：`* * * * *` 排程打开窗口后在 19:09:18 自动触发一次（`schedule_runs` 记 `cron` / `started`，任务 `success`、「scheduled ok」，新会话「时钟验证 12-17 19:09」），19:10:01 再次自动触发成功；窗口显示「运行中」徽标与「最近一次 成功」，点「立即运行」后新增 `manual` / `started` 运行行并成功执行；真实库未被写入。

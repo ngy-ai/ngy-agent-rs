@@ -13,6 +13,7 @@ junction，两边看到的是同一批文件（ADR-002）。
 |---|---|
 | `src/main.rs` | 只剩 `mod` 声明、`use` 和 `fn main`——开窗口，别的都在下面 |
 | `src/shell/` | 窗口的框架：`mod.rs` 是 `Shell` 的状态与导航，`construct.rs` 是四种开法，`chrome.rs` 是侧栏与页头，`task_pane.rs` 是任务台窗口状态类型 |
+| `src/scheduler.rs` | 定时任务的后台时钟（每 2 秒 tick）与「立即运行」入口（ADR-211） |
 | `src/pages/` | 14 个页面，一页一文件；页面只画，读模型在 `dao-rs`、纯函数在 `search/` |
 | `src/forms/` | 写模式的表单：草稿、输入框、提交前的检查，一个表单一个文件 |
 | `src/ui/` | 两个以上页面共用的东西：表格框、卡片、徽章、分页、点击手感 |

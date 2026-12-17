@@ -47,6 +47,22 @@ pub fn run_prepared_task_with_broker(
 ) -> RunReport {
     let task_id = prepared.task_id.clone();
     let cancel = prepared.cancel.clone();
+    // Publish the run's channels under its task id for the duration of the run;
+    // the guard removes them on every return path.
+    struct PromptRegistration {
+        task_id: String,
+    }
+    impl Drop for PromptRegistration {
+        fn drop(&mut self) {
+            crate::prompts::unregister_task_prompts(&self.task_id);
+        }
+    }
+    let _prompt_registration = prompts.as_ref().map(|broker| {
+        crate::prompts::register_task_prompts(&task_id, broker.clone());
+        PromptRegistration {
+            task_id: task_id.clone(),
+        }
+    });
     let sink = Arc::new(StoreSink {
         store: store.clone(),
     });

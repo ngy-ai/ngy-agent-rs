@@ -11,15 +11,24 @@ use crate::*;
 pub(crate) use super::prompt_parts::*;
 
 impl Shell {
-    /// Whether the pending prompt belongs to the selected, window-run task.
+    /// Whether the pending prompt belongs to the selected task (any running
+    /// task: the window's own composer run or a scheduled run found by task id).
     /// The source reads `selectedTask?.pending_permission` / `pending_question`.
     pub(crate) fn task_prompt_visible(&self) -> bool {
-        let Some(active) = self.task_runtime.active.as_ref() else {
-            return false;
-        };
-        self.selected_task.as_deref() == Some(active.task_id.as_str())
-            && (self.task_runtime.prompt.permission.is_some()
-                || self.task_runtime.prompt.question.is_some())
+        let selected = self.selected_task.as_deref();
+        let permission = self
+            .task_runtime
+            .prompt
+            .permission
+            .as_ref()
+            .is_some_and(|prompt| selected == Some(prompt.request.task_id.as_str()));
+        let question = self
+            .task_runtime
+            .prompt
+            .question
+            .as_ref()
+            .is_some_and(|prompt| selected == Some(prompt.request.task_id.as_str()));
+        permission || question
     }
 
     pub(crate) fn task_prompt_modal(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -483,12 +492,10 @@ impl Shell {
         allowed: bool,
         scope: &str,
     ) {
-        let Some(active) = self.task_runtime.active.as_ref() else {
+        let Some(broker) = self.selected_prompt_broker() else {
             return;
         };
-        let resolved = active
-            .prompts
-            .resolve_permission(request_id, allowed, scope);
+        let resolved = broker.resolve_permission(request_id, allowed, scope);
         if resolved {
             if self
                 .task_runtime
@@ -544,10 +551,10 @@ impl Shell {
     }
 
     fn resolve_question_prompt(&mut self, request_id: String, answers: Vec<(String, Vec<String>)>) {
-        let Some(active) = self.task_runtime.active.as_ref() else {
+        let Some(broker) = self.selected_prompt_broker() else {
             return;
         };
-        let resolved = active.prompts.resolve_question(&request_id, answers);
+        let resolved = broker.resolve_question(&request_id, answers);
         if resolved {
             if self
                 .task_runtime

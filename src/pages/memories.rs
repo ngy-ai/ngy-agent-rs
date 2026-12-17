@@ -353,12 +353,12 @@ impl Shell {
                                     "guiOpenSourceTask",
                                     &[&short_id(&task_id)],
                                 ))
-                                .click(theme, move |_, _, app| {
+                                .click(theme, move |_, window, app| {
                                     let session_id = session_id.clone();
                                     let task_id = task_id.clone();
                                     let _ = target.update(app, |this, cx| {
                                         this.open_task(session_id.clone(), task_id.clone());
-                                        this.watch_selected_task(cx);
+                                        this.watch_selected_task(window, cx);
                                         cx.notify();
                                     });
                                 }),

@@ -296,12 +296,17 @@ impl Shell {
 
     /// 任务项上的折叠 / 展开箭头：展开一项要先选中它（详情和日志读的是选中任务），
     /// 单槽位保证其它任务项一起折叠。
-    pub(crate) fn toggle_task_expanded(&mut self, task_id: String, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_task_expanded(
+        &mut self,
+        task_id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.task_pane.is_task_expanded(&task_id) {
             self.task_pane.collapse_detail();
         } else {
             self.select_task(task_id);
-            self.watch_selected_task(cx);
+            self.watch_selected_task(window, cx);
         }
     }
 

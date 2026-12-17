@@ -219,9 +219,14 @@ impl Shell {
 
     /// 选中的一轮还在跑时启动定时刷新：从运行记录页点进来的任务（不是本窗口发起的）
     /// 也能像源的实时流那样继续长日志。
-    pub(crate) fn watch_selected_task(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn watch_selected_task(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.selected_task_running() {
             self.ensure_task_poll(cx);
+            self.ensure_prompt_poll(window, cx);
         }
     }
 
@@ -252,7 +257,7 @@ impl Shell {
                         if this.task_runtime.prompt_generation != generation {
                             return false;
                         }
-                        if this.task_runtime.active.is_none() {
+                        if this.task_runtime.active.is_none() && !this.selected_task_running() {
                             this.task_runtime.prompt_polling = false;
                             this.clear_task_prompt();
                             cx.notify();
@@ -276,10 +281,9 @@ impl Shell {
     /// 把 `PromptBroker` 的待处理请求同步到界面状态。同一条请求反复读到不重建
     /// 选项和输入框；请求被回答、超时或任务停止后，界面状态随之清空。
     fn sync_task_prompt(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(active) = self.task_runtime.active.as_ref() else {
+        let Some(broker) = self.selected_prompt_broker() else {
             return self.clear_task_prompt();
         };
-        let broker = active.prompts.clone();
         let pending_permission = broker.pending_permission();
         let pending_question = broker.pending_question();
         if let Some(request) = pending_permission {
@@ -357,6 +361,21 @@ impl Shell {
         true
     }
 
+    /// The channels of the selected task: the window's own active run when it is
+    /// the one selected, else the process-wide registry (a scheduled run).
+    pub(crate) fn selected_prompt_broker(
+        &self,
+    ) -> Option<std::sync::Arc<agent_rs::prompts::PromptBroker>> {
+        if let Some(active) = self.task_runtime.active.as_ref()
+            && self.selected_task.as_deref() == Some(active.task_id.as_str())
+        {
+            return Some(active.prompts.clone());
+        }
+        self.selected_task
+            .as_deref()
+            .and_then(agent_rs::prompts::task_prompts)
+    }
+
     fn selected_task_status(&self) -> Option<&str> {
         let task_id = self.selected_task.as_deref()?;
         self.data
@@ -410,7 +429,7 @@ impl Shell {
 
     /// 运行中刷新只换数据，不重置滚动位置，也不收起已经展开的事件明细：展开的那条
     /// 事件还在，它的载荷就仍然有效。
-    fn refresh_selected_events(&mut self) {
+    pub(crate) fn refresh_selected_events(&mut self) {
         let Some(task_id) = self.selected_task.clone() else {
             return;
         };

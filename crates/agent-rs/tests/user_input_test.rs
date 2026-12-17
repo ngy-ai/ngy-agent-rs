@@ -19,6 +19,17 @@ fn fixture() -> Value {
     serde_json::from_str(FIXTURE).expect("questions fixture")
 }
 
+#[test]
+fn the_task_prompt_registry_round_trips() {
+    let id = "task-registry-roundtrip";
+    assert!(agent_rs::prompts::task_prompts(id).is_none());
+    let broker = Arc::new(PromptBroker::new());
+    agent_rs::prompts::register_task_prompts(id, broker.clone());
+    assert!(agent_rs::prompts::task_prompts(id).is_some());
+    agent_rs::prompts::unregister_task_prompts(id);
+    assert!(agent_rs::prompts::task_prompts(id).is_none());
+}
+
 fn normalize_json(value: Value) -> Value {
     match value {
         Value::Object(map) => {

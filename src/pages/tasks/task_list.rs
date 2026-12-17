@@ -295,12 +295,12 @@ impl Shell {
                     "detailSectionExpand"
                 },
             ))
-            .on_click(move |_, _, cx| {
+            .on_click(move |_, window, cx| {
                 cx.stop_propagation();
                 let target = expand_target.clone();
                 let task_id = expand_id.clone();
                 let _ = target.update(cx, |this, cx| {
-                    this.toggle_task_expanded(task_id, cx);
+                    this.toggle_task_expanded(task_id, window, cx);
                     cx.notify();
                 });
             });
@@ -391,11 +391,11 @@ impl Shell {
             .min_w(px(0.))
             .id(SharedString::from(format!("task-{id}")))
             .child(body)
-            .click(theme, move |_, _, app| {
+            .click(theme, move |_, window, app| {
                 let id = id.clone();
                 let _ = select_target.update(app, |this, cx| {
                     this.select_task(id);
-                    this.watch_selected_task(cx);
+                    this.watch_selected_task(window, cx);
                     cx.notify();
                 });
             });

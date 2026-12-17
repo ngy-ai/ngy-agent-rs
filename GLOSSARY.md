@@ -50,6 +50,7 @@
 | composer file chip | 任务窗口输入区里指代一个文件 / 图片的原子 chip：`@` 选整文件、回形针、粘贴与资源管理器右键「添加到当前对话框」共用 `composer_file_item` 生成同一形状（工作区内相对路径、工作区外绝对路径，整文件 `from = to = 0`）；点击在编辑区打开（工作区外先确认），带行范围的 chip 仍只打开文件 | `ComposerToken::File { path, .. }` / `Shell::add_code_file_to_composer` / `Shell::open_composer_token`（ADR-194/196） |
 | event payload | 一条事件的 `data` 列载荷，按需读、按类别挑子对象后 pretty JSON 展示；键「存在」即胜（`null` 也算） | `dao_rs::event_payload`（ADR-086） |
 | executor | 任务台创建任务后的后端执行器：校验落任务行 → 后台线程跑 ReAct 循环（provider 流式解析、工具调用、事件落库）→ 收尾状态 | `crates/agent-rs`：`launch::prepare_launch` + `runner::run_prepared_task` + `loop_run`（ADR-100） |
+| schedule clock | 定时任务的后台时钟：窗口打开后每 2 秒执行 `tick`，按 `last_fired` 分钟标记与条件 UPDATE 认领到点排程，再在独立线程跑其任务；同一分钟最多触发一次，单次排程成功后暂停 | `agent_rs::scheduling::{tick, fire_schedule, spawn_scheduled_run}` + `src/scheduler.rs`（ADR-211） |
 | read ledger | 本任务内已完整读过的文件台账（mtime_ns + size），是覆盖写/删除前必须对得上的前置守卫 | `agent_rs::tools::ToolEnv::ledger`（ADR-100） |
 | tool outcome | 工具结果的两半：喂给模型的 `model_text`，以及需要另发事件的 `event_category` / `event_title` / `details` | `agent_rs::tools::ToolOutcome`（ADR-100） |
 | tool test | 工具详情模态层右侧的一次性试调：表单输入 → `build_tool_arguments` → （非 `none` 权限先确认）→ 后台调用 `/api/tools/{name}/test` 的 Rust 等价运行器 → `ok/result/details/error/truncated/duration_ms`；只对已移植的 8 个核心工具有控件 | `agent_rs::tool_test::run_tool_test` + `src/tool_test.rs` + `Shell::tool_test`（ADR-101/110） |
