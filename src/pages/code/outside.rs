@@ -28,6 +28,32 @@ pub(crate) fn code_path_is_outside(path: &str) -> bool {
     code_rs::is_absolute_code_path(path)
 }
 
+/// 切换工作区时保留旧页签的路径写法：旧工作区里的相对路径转成绝对路径，
+/// 从此走 ADR-181 的工作区外页签分支；本来就是绝对路径的页签原样留下。
+/// 不转的话，切走后保存会按新根拼出同名路径，写进另一个工作区。
+pub(crate) fn code_tab_path_after_workspace_change(root: &Path, path: &str) -> String {
+    if code_path_is_outside(path) {
+        return path.to_string();
+    }
+    code_rs::absolute_code_path(&root.join(path)).unwrap_or_else(|| path.to_string())
+}
+
+/// 页签与要打开的文件是不是同一份：相对路径按当前根拼，绝对路径直接用，
+/// 两边都过 `resolve_path`。切过工作区留下的绝对页签不会与同名的新文件混淆。
+pub(crate) fn code_tab_matches_path(root: &Path, tab_path: &str, path: &str) -> bool {
+    if tab_path == path {
+        return true;
+    }
+    let resolve = |candidate: &str| {
+        if code_path_is_outside(candidate) {
+            code_rs::paths::resolve_path(Path::new(candidate))
+        } else {
+            code_rs::paths::resolve_path(&root.join(candidate))
+        }
+    };
+    resolve(tab_path) == resolve(path)
+}
+
 /// 下面五个小函数按页签路径选沙箱内 / 工作区外那一份实现：工作区内外只差这
 /// 一处分支，页面里其余调用点不用各自记住 `if`。
 pub(crate) fn code_stat(

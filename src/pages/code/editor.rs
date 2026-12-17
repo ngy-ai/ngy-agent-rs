@@ -34,21 +34,29 @@ impl Shell {
         // `path` 既可以是工作区相对路径，也可以是工作区外文件的绝对路径（ADR-181；
         // 后者只在确认层放行后才会走到这里）：资源管理器只有工作区那棵树，不去定位它。
         let outside = code_path_is_outside(path);
+        let Some(root) = self.code.root.clone() else {
+            return;
+        };
         if !outside {
             self.code.explorer.active = Some(path.to_string());
             self.reveal_code_in_explorer(path, cx);
         }
-        if self.code.tabs.iter().any(|tab| tab.path == path) {
-            self.code.active_tab = Some(path.to_string());
+        // 切换工作区后旧页签是绝对路径（ADR-185）：按解析后的绝对路径判重，
+        // 切回旧工作区再点同名文件时激活原页签，而不是再开一份。
+        let existing = self
+            .code
+            .tabs
+            .iter()
+            .find(|tab| code_tab_matches_path(&root, &tab.path, path))
+            .map(|tab| tab.path.clone());
+        if let Some(existing) = existing {
+            self.code.active_tab = Some(existing);
             self.code.file_error = None;
             self.reveal_active_code_tab();
             self.sync_code_media_for_active_tab(cx);
             cx.notify();
             return;
         }
-        let Some(root) = self.code.root.clone() else {
-            return;
-        };
         let size = code_stat(&root, path).map(|stat| stat.size).unwrap_or(0);
         // 图片 / 音视频不读成文本（源 `useCodeFiles` 同样先认扩展名）：二进制
         // 字节进了编辑器只会被 415 拒绝，媒体卡片拿的是路径而不是内容。

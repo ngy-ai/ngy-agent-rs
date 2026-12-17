@@ -468,9 +468,10 @@ impl Shell {
     }
 
     /// 任务台里切换工作区 / 会话后，把右侧停靠面板的代码上下文跟到当前工作区。
-    /// 只有根目录真的换了才重建（同工作区切会话不重读），并按当前打开的面板
-    /// 补上需要随根目录刷新的东西（版本控制的 git 状态、终端会话）；整页编程
-    /// 模式有自己的工作区上下文，不在这里动。
+    /// 只有根目录真的换了才换（同工作区切会话不重读），并按当前打开的面板
+    /// 补上需要随根目录刷新的东西（版本控制的 git 状态、终端会话）；编辑区
+    /// 页签跟着搬过去，不因换工作区关闭（ADR-185）。整页编程模式有自己的
+    /// 工作区上下文，不在这里动。
     pub(crate) fn sync_workbench_workspace(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.code.open {
             return;
@@ -484,7 +485,7 @@ impl Shell {
         if self.code.root.is_some() && self.code.workspace_id == workspace.workspace_id {
             return;
         }
-        match self.prepare_code_context(&workspace.workspace_id, false, false, window, cx) {
+        match self.retarget_docked_code_workspace(&workspace.workspace_id, window, cx) {
             Ok(()) => {
                 self.workbench.dock_note = None;
                 match panel {
@@ -499,9 +500,8 @@ impl Shell {
                 }
             }
             Err(error) => {
-                // 根目录打不开时清掉旧工作区的上下文，免得之后切回旧工作区
-                // 命中「根目录没变」而继续停在错误提示上。
-                self.release_code_context();
+                // 新根打不开时保留旧上下文与编辑区，只把原因写进提示；切回
+                // 能打开的工作区仍会正常换根。
                 self.workbench.dock_note = Some(error);
             }
         }

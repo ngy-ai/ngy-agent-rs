@@ -7161,3 +7161,27 @@ Consequences:
 - 验证：`cargo test -p media-rs` 13 通过（ffprobe 读 mp3 并忽略封面、22 个真实音频样本（mp3/ape/3gp/aac/ac3/aiff/amr/au/caf/flac/m4a/mka/ogg/opus/spx/tta/w64/wav/wma/wv/alac）逐个探测与 ffmpeg 解码、生成视频的探测/首帧/音频、seek 目标帧颜色、纯视频播放器播放暂停 seek、真实输出设备播放）；`cargo test -p code-rs -p media-rs` 通过；`cargo test --bin ngy-rust-agent` 173/174 通过（唯一失败为既有 TabBar 主题用例 `tab_weight_never_sits_on_the_context_menu_trigger`，与本条无关）。实拍（临时库副本 + 临时工作区）：`luckynight.ape` 音频信息（时长 1:00 / 码率 861 kbps / 44.1 kHz / 2 声道 / 16 bit / 标签）与下方原生播放器，播放到 0:10、暂停停在 0:20、seek 到 0:30 后继续、静音图标切换；`sample.mp4` 首帧海报、播放画面随时间变化并到 0:04 结束、暂停态 seek 到 0:02 更新画面。
 - 已知限制：编辑器内播放器只做单文件播放，不含播放速度 / 循环 / 播放列表；ffmpeg 未安装时探测或播放给出明确错误，不退回 WebView。
 
+## ADR-185 — 切换工作台工作区时保留停靠编辑区
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 停靠编辑区（任务台中间的文件列）与右侧资源管理面板共用 `CodeMode`。切换左侧工作区时，`Shell::sync_workbench_workspace` 调 `prepare_code_context`，后者先 `release_code_context` 再新建 `CodeMode`，已打开的页签（含未保存内容）全部丢失。用户截图里 `analysis_options.yaml` 正开着，点另一个工作区后编辑区被清空。
+- 页签路径在停靠态是「当前工作区相对路径」，保存 / 重读按 `self.code.root` 拼接。只把 `tabs` 搬到新工作区而不改路径，保存会写到新工作区的同名文件，属于静默写错文件。
+- 整页编程模式有自己的工作区入口（`open_code_mode`），本次不改变它的行为。
+
+Decision:
+
+1. 新增 `src/pages/code/retarget.rs`：
+   - `CodeMode::retarget_tab_paths(old_root)` 把旧根下的页签、`active_tab`、`preview_path` 与媒体会话 `path` 转成正斜杠绝对路径；本来就是绝对路径的工作区外页签保持不变。
+   - `Shell::retarget_docked_code_workspace(workspace_id, window, cx)` 解析新根后只换工作区绑定、文件树、搜索输入与版本控制状态；终端关闭、搜索 / git 的后台代号自增以作废旧结果，编辑区页签与媒体会话保留。新根解析失败时不动任何状态，调用方只把错误写进 `dock_note`。
+2. `src/shell/workbench.rs::sync_workbench_workspace` 改调 `retarget_docked_code_workspace`，不再走 `prepare_code_context` / `release_code_context`；成功后的面板刷新（git / 终端）保持原样。
+3. 页签路径转换后按 ADR-181 的工作区外页签读写：`outside.rs` 新增 `code_tab_path_after_workspace_change` 与 `code_tab_matches_path`；`open_code_file` 的「已打开」判重改成按解析后的绝对路径比较，切回旧工作区再点同名文件会激活原页签，而不是再开一份。
+
+Consequences:
+
+- 切换工作区后编辑区页签与未保存内容原样留着；文件树、搜索与版本控制切到新工作区。旧工作区的页签保存 / 重读仍写回原文件。
+- 旧工作区的页签从此是「工作区外绝对路径页签」：右键「复制相对路径」与「在资源管理器中显示」置灰，「复制绝对路径」仍可用；切回旧工作区再点同一文件会复用原页签。
+- 新工作区根打不开时保留旧编辑区与旧树，只在停靠面板上方的红字位置显示原因；不再像以前那样清空上下文。
+- 验证：`cargo test code_workspace_switch` 4 项通过；把 `retarget_tab_paths` 改成 `tabs.clear()` 后 `retargeting_keeps_tabs_and_rebases_active_and_preview_paths` 失败，恢复后通过。全量 `cargo test` 177 通过、2 条失败（`theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger` 与 `media_player::media_surfaces_use_native_gpui_controls_without_webview`）来自工作树中未提交的媒体信息页签 / 页签条改动，与本条无关。

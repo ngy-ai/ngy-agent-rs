@@ -98,6 +98,7 @@
 | editor file drop | 从系统资源管理器拖进编辑区的文件：绝对路径解析后按工作区相对路径走 `open_code_file`，目录跳过，工作区外文件进确认层（ADR-181）；悬停时落点淡底色 | `code_rs::relative_from_absolute` + `code_drop_plan` + `Shell::drop_code_files` + `ExternalPaths`（ADR-180 / ADR-181） |
 | outside file confirmation | 打开工作区外文件前的确认层：未记住时弹「是否要允许打开工作区之外的文件？」模态卡（路径列表 + 记住决定勾选框 + 取消 / 打开），点打开前不读；勾选后写 `ui.json` 的 `openOutside` 直接放行；页签记正斜杠绝对路径，读写 / 媒体 / 系统打开 / 定位走 `code-rs` 的 `*_absolute_*` 变体；整页编程模式与停靠编辑区共用这一层 | `CodeOutsidePrompt` + `UiPrefs.open_outside` + `pages/code/outside.rs` + `shell/render.rs` + `code_rs::{read,stat,write}_absolute_file`（ADR-181 / ADR-183） |
 | explorer copy drop | 系统文件拖到资源管理器文件夹行即复制进该文件夹，拖到面板空白处复制进工作区根；目录跳过，同名 / 批内重名写前 409 不覆盖，成功后展开并重载目标目录 | `code_rs::copy_files_into` + `CodeCopy` + `Shell::drop_code_files_into` + `pages/code/explorer.rs`（ADR-182） |
+| docked workspace retarget | 任务台切换工作区时停靠编辑区只换根与文件树、保留页签：旧工作区页签转正斜杠绝对路径，保存 / 重读仍指向原文件 | `CodeMode::retarget_tab_paths` + `Shell::retarget_docked_code_workspace` + `code_tab_path_after_workspace_change`（ADR-185） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

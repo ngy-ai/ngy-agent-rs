@@ -26,6 +26,7 @@ pub(crate) mod modals;
 pub(crate) mod model;
 pub(crate) mod outside;
 pub(crate) mod preview;
+pub(crate) mod retarget;
 pub(crate) mod search;
 pub(crate) mod source;
 pub(crate) mod tab_menu;
