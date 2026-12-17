@@ -2,9 +2,11 @@
 
 use crate::pages::tasks::composer_rich::{
     ComposerMentionItem, ComposerMentionKind, ComposerSpan, ComposerToken, composer_file_item,
-    composer_trigger_at, compose_composer_prompt, file_token_label, filter_composer_files,
-    filter_composer_skills, is_image_path, save_pasted_image_in, split_file_range,
+    composer_token_opens_file, composer_trigger_at, compose_composer_prompt, file_token_label,
+    filter_composer_files, filter_composer_skills, is_image_path, save_pasted_image_in,
+    split_file_range,
 };
+use crate::pages::tasks::composer_rich_ui::composer_token_chip_cursor;
 use crate::*;
 
 #[test]
@@ -248,6 +250,33 @@ fn explorer_menu_adds_the_file_and_a_chip_click_opens_it() {
     assert!(rich.contains("open_composer_token"));
     assert!(rich.contains("open_code_file"));
     assert!(rich.contains("request_open_outside_files"));
+}
+
+#[test]
+fn only_file_and_image_chips_promise_a_click_with_the_hand_cursor() {
+    use gpui_kit::CursorStyle;
+    use gpui_kit::component::input::InputToken;
+
+    assert!(composer_token_opens_file("file:.python-version#0-0"));
+    assert!(composer_token_opens_file("image:C:/tmp/shot.png"));
+    assert!(!composer_token_opens_file("skill:E:/skills/demo"));
+
+    let mut file = composer_token_chip_cursor(
+        InputToken::label(".python-version"),
+        "file:.python-version#0-0",
+    );
+    assert_eq!(file.style().mouse_cursor, Some(CursorStyle::PointingHand));
+    let mut image =
+        composer_token_chip_cursor(InputToken::label("shot.png"), "image:C:/tmp/shot.png");
+    assert_eq!(image.style().mouse_cursor, Some(CursorStyle::PointingHand));
+    let mut skill = composer_token_chip_cursor(InputToken::label("demo"), "skill:E:/skills/demo");
+    assert_eq!(skill.style().mouse_cursor, None);
+
+    let rich = include_str!("../pages/tasks/composer_rich_ui.rs");
+    assert!(
+        rich.contains("composer_token_chip_cursor(InputToken::new(context).icon(icon), id)"),
+        "composer_token_chip 必须挂上悬停手型"
+    );
 }
 
 #[test]

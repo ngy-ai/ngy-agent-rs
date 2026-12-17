@@ -12,7 +12,8 @@ use super::composer_rich::*;
 use super::file_index::{MAX_INDEXED_FILES, list_workspace_files};
 use crate::*;
 
-/// chip 的绘制：文件是文件图标，图片是图片图标，技能是星标。
+/// chip 的绘制：文件是文件图标，图片是图片图标，技能是星标；文件 / 图片
+/// 可点击打开，悬停显示手型（ADR-217）。
 ///
 /// 其余尺寸与选中态交给 `InputToken::new`，它拿到的是行高与可用宽度——chip
 /// 永远占一行，长路径用省略号，不会把输入框挤宽。
@@ -25,7 +26,17 @@ pub(crate) fn composer_token_chip(context: &InlineTokenContext) -> InputToken {
     } else {
         IconName::FileText
     };
-    InputToken::new(context).icon(icon)
+    composer_token_chip_cursor(InputToken::new(context).icon(icon), id)
+}
+
+/// 悬停光标：`gpui-base` 给 token 外层默认设的是箭头（token 当对象、不当
+/// 文字）；可点开文件的 chip 要在自己的内层覆盖成手型，技能 chip 继续保持箭头。
+pub(crate) fn composer_token_chip_cursor(chip: InputToken, id: &str) -> InputToken {
+    if composer_token_opens_file(id) {
+        chip.cursor_pointer()
+    } else {
+        chip
+    }
 }
 
 impl Shell {

@@ -328,6 +328,14 @@ pub(crate) fn composer_file_item(root: Option<&Path>, path: &Path) -> ComposerMe
     }
 }
 
+/// 输入框里的这个 chip 点击时是否会在编辑区打开文件。
+///
+/// 文件与图片 chip 可点，技能 chip 没有打开动作（ADR-196 / ADR-217）；
+/// 悬停手型只给真正可点的 chip，免得技能 chip 也给出「点得动」的假承诺。
+pub(crate) fn composer_token_opens_file(id: &str) -> bool {
+    id.starts_with("file:") || id.starts_with("image:")
+}
+
 /// 发送前的展开：技能 chip 换成源实现那句「使用技能 …」，文件与图片的 chip
 /// 保持 `@…` 原文，末尾追加一张清单。
 ///
