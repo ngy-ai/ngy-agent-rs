@@ -1071,7 +1071,6 @@
   "guiSessionNoMessages": "This session has no conversation yet",
   "guiEventCount": "{} events",
   "guiPickConversationHint": "Pick a conversation to see its execution log",
-  "guiExecutionLog": "Execution log",
   "guiRoundNoEvents": "No events were recorded for this round",
   "guiCreate": "Create",
   "guiEditingName": "Editing: {}",

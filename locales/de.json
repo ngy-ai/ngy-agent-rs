@@ -1071,7 +1071,6 @@
   "guiSessionNoMessages": "Diese Sitzung hat noch keine Unterhaltung",
   "guiEventCount": "{} Ereignisse",
   "guiPickConversationHint": "Wählen Sie eine Unterhaltung, um ihr Ausführungsprotokoll zu sehen",
-  "guiExecutionLog": "Ausführungsprotokoll",
   "guiRoundNoEvents": "Für diesen Durchlauf wurden keine Ereignisse aufgezeichnet",
   "guiCreate": "Anlegen",
   "guiEditingName": "Bearbeiten: {}",

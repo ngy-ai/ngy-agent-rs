@@ -1071,7 +1071,6 @@
   "guiSessionNoMessages": "В этом сеансе пока нет диалога",
   "guiEventCount": "Событий: {}",
   "guiPickConversationHint": "Выберите диалог, чтобы увидеть журнал выполнения",
-  "guiExecutionLog": "Журнал выполнения",
   "guiRoundNoEvents": "Для этого раунда событий не записано",
   "guiCreate": "Создать",
   "guiEditingName": "Редактирование: {}",

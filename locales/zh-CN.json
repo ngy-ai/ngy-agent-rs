@@ -1071,7 +1071,6 @@
   "guiSessionNoMessages": "这个会话还没有对话",
   "guiEventCount": "{} 条事件",
   "guiPickConversationHint": "选择一个对话，查看它的执行日志",
-  "guiExecutionLog": "执行日志",
   "guiRoundNoEvents": "这一轮没有记录事件",
   "guiCreate": "创建",
   "guiEditingName": "编辑：{}",

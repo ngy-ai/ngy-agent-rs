@@ -252,18 +252,7 @@ impl TaskWindow {
         let mut body = v_flex()
             .w_full()
             .min_w(px(0.))
-            .gap_2()
-            .child(pane_title(
-                theme,
-                tr(lang, "guiExecutionLog"),
-                payload.events.len(),
-            ))
-            .child(
-                div()
-                    .text_sm()
-                    .min_w(px(0.))
-                    .child(shorten(&payload.task.query, 120)),
-            );
+            .gap_2();
         if payload.events.is_empty() {
             body = body.child(empty_note(theme, tr(lang, "guiRoundNoEvents")));
         }

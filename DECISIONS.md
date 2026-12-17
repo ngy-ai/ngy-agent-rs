@@ -7708,3 +7708,25 @@ Consequences:
 - 任务详情 / 任务日志页签获得 gpui-kit `Tabs` 的完整契约：`tablist` / `tab` 角色、`aria-selected`、单一 tab stop、左右方向键 / Home / End 移动焦点、Enter / Space 激活、可见焦点环、悬停与选中指示；外观改为标准 `TabVariant::Segmented` 分段控件，颜色与字号走主题 token 与 `small` 尺寸，不再有手写 `primary.opacity(0.12)` 填充。
 - 两个页签的点击语义、全屏层与内联面板的独立状态、切页签重置滚动位置、右侧两枚动作按钮全部保持原样；标题栏在 1009×600 窄窗与法语最长译文下仍与右侧按钮同排。
 - 验证：`cargo test --bin ngy-rust-agent --offline task_panel_header_uses_the_gpui_kit_tabs` 通过（改 `.segmented()` 为 `.pill()` 确实转红后复原）；`click_affordance` 2 项通过；全量根包 `cargo test --bin ngy-rust-agent --offline` 229/230，唯一失败是既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`（与本条无关）；`cargo build --offline` 通过。临时副本库（`NGY_DB` / `NGY_UI` 隔离、125% DPI）实拍：浅色中文 1280×800 展开任务项，标题栏左侧为分段 `任务详情 | 任务日志`、右侧全屏与外链图标，点 `任务日志` 滑块移过去并显示 36 条日志；全屏层沿用同一套标题栏且关闭按钮替换全屏；`NGY_LANG=fr` 深色 1009×600 下 `Détail de la tâche | Journal de la tâche` 与两枚图标同排不溢出；悬停未选中页签时仅其文字区域产生像素差异。
+
+## ADR-208 — 任务日志页移除执行日志标题与查询摘要
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户截图红框圈出任务面板「任务日志」页签下方的内容：顶部 `执行日志` 标题与右侧事件数（140），以及紧跟其后的 `shorten(&task.query, 120)` 任务查询摘要（截图中为 `Cannot resolve imported module \`dotenv\` …`）。
+- 任务行本身已显示任务名 `Install dotenv modul`，面板标题栏已有 `任务详情 / 任务日志` 分段页签；在日志页再重复显示「执行日志」与查询首段没有提供新的决策信息，还占用了窄面板里最宝贵的日志阅读高度。
+- 独立任务窗口 `task_window.rs::events_body` 与主面板 `pages/tasks/events.rs::task_console_body` 是同一套日志视图（ADR-121 / ADR-206），必须同步移除，避免同一份日志在两个窗口里长得不一样。
+
+Decision:
+
+1. `pages/tasks/events.rs::task_console_body` 的 `TaskTab::Events` 分支删除 `pane_title(theme, tr(self.lang, "guiExecutionLog"), self.events.len())` 与 `shorten(&task.query, 120)` 摘要行，日志列表直接排在页签栏下；容器加 `.pt_2()` 保留与页签栏的间距。`TaskTab::Detail` 分支不动。
+2. `task_window.rs::events_body` 同步删除同样的 `pane_title` 与查询摘要两行，独立窗口的日志页与主面板一致。
+3. `ui/mod.rs` 删除已无调用方的 `pane_title` 辅助函数；六份 `locales/*.json` 删除已无引用的 `guiExecutionLog` 键，保持六语键集一致。
+
+Consequences:
+
+- 任务日志页（主面板、全屏层、独立任务窗口）在页签栏下直接显示事件卡片（或空态提示），不再出现「执行日志 N」标题行和任务查询摘要；任务名仍可在任务行与独立窗口标题栏看到，完整查询仍可在「任务详情」页的提示词折叠区查看。
+- 移除标题行和摘要行后，窄窗与全屏层都多出约两行日志的垂直空间。
+- 验证：`cargo build --offline` 通过；`cargo test --bin ngy-rust-agent --offline` 229/230，唯一失败为工作区既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`（与本条无关），i18n 键集与 shell 键测试通过；临时副本库（`NGY_DB` / `NGY_UI` 隔离、`NGY_LANG=zh-CN`、`NGY_TASK=665171b1-…`）、125% DPI 实拍主面板与独立任务窗口的「任务日志」页，确认红框区域不再显示。

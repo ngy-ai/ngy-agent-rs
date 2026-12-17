@@ -127,18 +127,7 @@ impl Shell {
                     .w_full()
                     .min_w(px(0.))
                     .gap_1()
-                    .child(pane_title(
-                        theme,
-                        tr(self.lang, "guiExecutionLog"),
-                        self.events.len(),
-                    ))
-                    .child(
-                        div()
-                            .pb_2()
-                            .text_sm()
-                            .min_w(px(0.))
-                            .child(shorten(&task.query, 120)),
-                    );
+                    .pt_2();
                 if self.events.is_empty() {
                     body = body.child(empty_note(theme, tr(self.lang, "guiRoundNoEvents")));
                 }

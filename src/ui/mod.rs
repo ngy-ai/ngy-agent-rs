@@ -149,25 +149,6 @@ pub(crate) fn bare_row() -> Div {
     v_flex().px_2().py_1().rounded_md().cursor_pointer()
 }
 
-pub(crate) fn pane_title(theme: &Theme, title: &'static str, count: usize) -> impl IntoElement {
-    h_flex()
-        .items_center()
-        .justify_between()
-        .pb_1()
-        .child(
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(title),
-        )
-        .child(
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(count.to_string()),
-        )
-}
-
 /// The clock half of a stored ISO timestamp (`2026-12-10T08:21:54.841204+00:00`).
 pub(crate) fn clock_of(timestamp: &str) -> String {
     let time = timestamp.get(11..19).unwrap_or(timestamp);

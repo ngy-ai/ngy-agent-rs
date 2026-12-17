@@ -1071,7 +1071,6 @@
   "guiSessionNoMessages": "Cette session n'a pas encore de conversation",
   "guiEventCount": "{} événements",
   "guiPickConversationHint": "Choisissez une conversation pour voir son journal d'exécution",
-  "guiExecutionLog": "Journal d'exécution",
   "guiRoundNoEvents": "Aucun événement enregistré pour ce tour",
   "guiCreate": "Créer",
   "guiEditingName": "Modification : {}",

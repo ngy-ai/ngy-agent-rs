@@ -1071,7 +1071,6 @@
   "guiSessionNoMessages": "這個工作階段還沒有對話",
   "guiEventCount": "{} 筆事件",
   "guiPickConversationHint": "選擇一個對話，查看它的執行日誌",
-  "guiExecutionLog": "執行日誌",
   "guiRoundNoEvents": "這一輪沒有記錄事件",
   "guiCreate": "建立",
   "guiEditingName": "編輯：{}",
