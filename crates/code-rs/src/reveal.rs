@@ -44,10 +44,21 @@ pub fn open_command(target: &Path) -> OpenCommand {
 /// media decoder of its own, so audio / video play in the user's player.
 pub fn open_in_default_app(root: &Path, path: &str) -> Result<(), CodeError> {
     let target = resolve_in_workspace(root, path)?;
+    open_resolved_in_default_app(&target)
+}
+
+/// 工作区外文件的系统默认程序打开（ADR-181）：只在用户确认打开后调用，
+/// 路径必须是窗口记下的绝对写法。
+pub fn open_absolute_in_default_app(path: &str) -> Result<(), CodeError> {
+    let target = crate::paths::resolve_absolute_path(path)?;
+    open_resolved_in_default_app(&target)
+}
+
+fn open_resolved_in_default_app(target: &Path) -> Result<(), CodeError> {
     if !target.is_file() {
         return Err(CodeError::not_found("File not found."));
     }
-    launch_default_app(&target)
+    launch_default_app(target)
 }
 
 /// Hand `target` to `cmd /C start` (Windows) / `open` / `xdg-open`.
@@ -171,10 +182,20 @@ pub fn reveal_command(target: &Path) -> RevealCommand {
 /// Open the OS file manager on one file.
 pub fn reveal_in_file_manager(root: &Path, path: &str) -> Result<(), CodeError> {
     let target = resolve_in_workspace(root, path)?;
+    reveal_resolved_in_file_manager(&target)
+}
+
+/// 工作区外文件的「在文件管理器中显示」（ADR-181）。
+pub fn reveal_absolute_in_file_manager(path: &str) -> Result<(), CodeError> {
+    let target = crate::paths::resolve_absolute_path(path)?;
+    reveal_resolved_in_file_manager(&target)
+}
+
+fn reveal_resolved_in_file_manager(target: &Path) -> Result<(), CodeError> {
     if !target.exists() {
         return Err(CodeError::not_found("File not found."));
     }
-    let command = reveal_command(&target);
+    let command = reveal_command(target);
     match command {
         RevealCommand::WindowsLine(line) => {
             #[cfg(windows)]

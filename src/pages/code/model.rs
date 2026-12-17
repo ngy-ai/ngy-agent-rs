@@ -6,6 +6,7 @@
 //! the window keeps them free of gpui so they can be tested directly.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 
 use code_rs::{CodeEntry, CodeSearchMatch};
 
@@ -438,6 +439,25 @@ pub(crate) fn absolute_code_path(root: &str, relative: &str) -> String {
     } else {
         format!("{root}{separator}{}", tail.join(&separator.to_string()))
     }
+}
+
+/// 系统拖入的文件按工作区分流（ADR-181）：工作区内的相对路径直接打开；工作区
+/// 外的文件转成正斜杠绝对路径，交给确认层再决定是否打开。目录由调用方在上游
+/// 跳过，这里不碰文件系统。
+pub(crate) fn code_drop_plan(root: &Path, files: &[PathBuf]) -> (Vec<String>, Vec<String>) {
+    let mut inside = Vec::new();
+    let mut outside = Vec::new();
+    for file in files {
+        match code_rs::relative_from_absolute(root, file) {
+            Some(relative) => inside.push(relative),
+            None => {
+                if let Some(absolute) = code_rs::absolute_code_path(file) {
+                    outside.push(absolute);
+                }
+            }
+        }
+    }
+    (inside, outside)
 }
 
 /// The ancestor folders that must be open for "在资源管理器中定位" to see a file:

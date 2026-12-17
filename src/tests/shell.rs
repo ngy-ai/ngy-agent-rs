@@ -66,6 +66,7 @@ mod ui_state {
                         git_view,
                         open_session: None,
                         open_task: None,
+                        open_outside: false,
                     };
                     let text = ui_prefs_state(&prefs);
                     assert_eq!(
@@ -156,6 +157,34 @@ mod ui_state {
         assert_eq!(UiPrefs::fallback().git_view, GitViewChoice::Tree);
     }
 
+    /// 工作区外文件的确认层「记住」（ADR-181）：默认每次确认；写出去、读回来原样；
+    /// 只有布尔 `true` 才算记住，字符串 / 数字 / 缺键都回到每次确认。
+    #[test]
+    fn open_outside_defaults_to_asking_and_round_trips() {
+        assert!(!UiPrefs::fallback().open_outside);
+        let remembered = UiPrefs {
+            open_outside: true,
+            ..UiPrefs::fallback()
+        };
+        let text = ui_prefs_state(&remembered);
+        assert!(text.contains("\"openOutside\":true"), "{text:?}");
+        assert!(ui_prefs_from_state(&text).open_outside);
+        assert!(!ui_prefs_state(&UiPrefs::fallback()).contains("\"openOutside\":true"));
+        for text in [
+            r#"{"openOutside":false}"#,
+            r#"{"openOutside":"true"}"#,
+            r#"{"openOutside":1}"#,
+            r#"{"openOutside":null}"#,
+            r#"{"theme":"dark"}"#,
+            "not json",
+        ] {
+            assert!(
+                !ui_prefs_from_state(text).open_outside,
+                "{text:?} 不该被认成已记住允许"
+            );
+        }
+    }
+
     /// 别的版本写的、手改的、根本不是 JSON 的：外观落到「跟随系统」，语言落到系统语言。
     /// 猜一个比说不出来更糟——用户会以为程序记住了别的什么。
     #[test]
@@ -197,6 +226,7 @@ mod ui_state {
                 git_view: GitViewChoice::Tree,
                 open_session: None,
                 open_task: None,
+                open_outside: false,
             }
         );
     }
@@ -227,6 +257,7 @@ mod ui_state {
             git_view: GitViewChoice::List,
             open_session: Some("s-42".to_string()),
             open_task: Some("t-9".to_string()),
+            open_outside: true,
         };
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, ui_prefs_state(&prefs)).unwrap();

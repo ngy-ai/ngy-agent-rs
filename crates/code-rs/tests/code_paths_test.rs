@@ -2,9 +2,11 @@ use std::fs;
 use std::path::PathBuf;
 
 use code_rs::{
-    CodeError, OpenCommand, RevealCommand, open_command, open_in_default_app,
-    open_url_in_default_app, relative_from_absolute, relative_to_root, resolve_in_workspace,
-    reveal_command, stat_file, workspace_root, write_html_preview_file,
+    CodeError, OpenCommand, RevealCommand, absolute_code_path, copy_files_into,
+    is_absolute_code_path, open_absolute_in_default_app, open_command, open_in_default_app,
+    open_url_in_default_app, read_absolute_file, relative_from_absolute, relative_to_root,
+    resolve_in_workspace, reveal_absolute_in_file_manager, reveal_command, stat_absolute_file,
+    stat_file, workspace_root, write_absolute_file, write_html_preview_file,
 };
 
 fn temp_dir(label: &str) -> PathBuf {
@@ -87,6 +89,64 @@ fn resolve_rejects_escape_and_normalises_separators() {
 }
 
 #[test]
+fn copy_files_into_copies_into_workspace_folder_without_overwriting() {
+    let base = temp_dir("copy");
+    let root = base.join("ws");
+    fs::create_dir_all(root.join("docs")).unwrap();
+    let dropped = base.join("notes.txt");
+    let dropped_dir = base.join("folder");
+    fs::create_dir_all(&dropped_dir).unwrap();
+    fs::write(&dropped, b"hello").unwrap();
+
+    let copied = copy_files_into(&root, "docs", &[dropped.clone(), dropped_dir.clone()]).unwrap();
+    assert_eq!(copied.dir, "docs");
+    assert_eq!(copied.copied, vec!["docs/notes.txt".to_string()]);
+    assert_eq!(
+        fs::read_to_string(root.join("docs").join("notes.txt")).unwrap(),
+        "hello"
+    );
+
+    // 同名已存在是 409，且在写任何文件前就被拒绝：源目录不会覆盖目标。
+    fs::write(root.join("docs").join("notes.txt"), b"keep").unwrap();
+    assert_eq!(
+        copy_files_into(&root, "docs", &[dropped.clone()]).unwrap_err(),
+        CodeError::conflict("notes.txt already exists.")
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("docs").join("notes.txt")).unwrap(),
+        "keep"
+    );
+
+    // 同一批里两个同名文件也不能互相覆盖：第二份先报冲突。
+    let other = base.join("other");
+    fs::create_dir_all(&other).unwrap();
+    let same_a = other.join("same.txt");
+    let same_b = base.join("same.txt");
+    fs::write(&same_a, b"a").unwrap();
+    fs::write(&same_b, b"b").unwrap();
+    assert_eq!(
+        copy_files_into(&root, "", &[same_a, same_b]).unwrap_err(),
+        CodeError::conflict("same.txt already exists.")
+    );
+    assert!(!root.join("same.txt").exists());
+
+    // 目标目录必须存在且在工作区内（沙箱照旧）；源必须存在。
+    assert_eq!(
+        copy_files_into(&root, "missing", &[dropped.clone()]).unwrap_err(),
+        CodeError::not_found("Folder not found.")
+    );
+    assert_eq!(
+        copy_files_into(&root, "../outside", &[dropped.clone()]).unwrap_err(),
+        CodeError::forbidden()
+    );
+    assert_eq!(
+        copy_files_into(&root, "docs", &[base.join("nope.txt")]).unwrap_err(),
+        CodeError::not_found("File not found.")
+    );
+    let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
 fn dropped_absolute_path_maps_back_inside_the_root() {
     let base = temp_dir("drop");
     let root = base.join("ws");
@@ -149,6 +209,99 @@ fn reveal_command_matches_platform() {
             RevealCommand::Argv(vec!["xdg-open".to_string(), "C:/work".to_string()])
         );
     }
+}
+
+#[test]
+fn absolute_code_path_normalises_and_rejects_relative() {
+    let base = temp_dir("absolute-path");
+    let file = base.join("notes.txt");
+    fs::write(&file, b"hello").unwrap();
+    let absolute = absolute_code_path(&file).unwrap();
+    assert!(is_absolute_code_path(&absolute), "{absolute}");
+    assert!(absolute.ends_with("/notes.txt"), "{absolute}");
+    assert!(!absolute.contains('\\'), "{absolute}");
+    // Relative strings stay workspace paths: no absolute form, not outside.
+    assert_eq!(absolute_code_path(std::path::Path::new("relative/notes.txt")), None);
+    assert!(!is_absolute_code_path("relative/notes.txt"));
+    assert!(!is_absolute_code_path(""));
+    let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
+fn absolute_file_helpers_work_outside_the_root_and_refuse_relative_paths() {
+    let base = temp_dir("absolute-files");
+    let outside = base.join("outside.txt");
+    fs::write(&outside, b"old").unwrap();
+    let absolute = absolute_code_path(&outside).unwrap();
+
+    let file = read_absolute_file(&absolute).unwrap();
+    assert_eq!(file.path, absolute);
+    assert_eq!(file.content, "old");
+    assert_eq!(file.size, 3);
+    assert_eq!(stat_absolute_file(&absolute).unwrap().size, 3);
+
+    let written = write_absolute_file(&absolute, "new text").unwrap();
+    assert_eq!(written.path, absolute);
+    assert_eq!(written.size, 8);
+    assert_eq!(fs::read_to_string(&outside).unwrap(), "new text");
+
+    // 相对串、空串与 `..` 不走这条路：确认层之外没有再开一个沙箱口子。
+    for bad in ["outside.txt", "../outside.txt", "", "src/main.py"] {
+        assert_eq!(
+            read_absolute_file(bad).unwrap_err(),
+            CodeError::forbidden(),
+            "{bad}"
+        );
+        assert_eq!(
+            write_absolute_file(bad, "x").unwrap_err(),
+            CodeError::forbidden(),
+            "{bad}"
+        );
+        assert_eq!(
+            stat_absolute_file(bad).unwrap_err(),
+            CodeError::forbidden(),
+            "{bad}"
+        );
+        assert_eq!(
+            open_absolute_in_default_app(bad).unwrap_err(),
+            CodeError::forbidden(),
+            "{bad}"
+        );
+        assert_eq!(
+            reveal_absolute_in_file_manager(bad).unwrap_err(),
+            CodeError::forbidden(),
+            "{bad}"
+        );
+        assert_eq!(
+            code_rs::media::prepare_absolute(bad, |_| {})
+                .err()
+                .unwrap(),
+            CodeError::forbidden(),
+            "{bad}"
+        );
+    }
+
+    // 不存在 / 目录是 404，二进制是 415：与沙箱内的同类错误一致。
+    let missing = absolute_code_path(&base.join("missing.txt")).unwrap();
+    assert_eq!(
+        read_absolute_file(&missing),
+        Err(CodeError::not_found("File not found."))
+    );
+    let folder = base.join("folder");
+    fs::create_dir_all(&folder).unwrap();
+    let folder = absolute_code_path(&folder).unwrap();
+    assert_eq!(
+        read_absolute_file(&folder),
+        Err(CodeError::not_found("File not found."))
+    );
+    let binary = base.join("binary.bin");
+    fs::write(&binary, [0u8, 1, 2, 3]).unwrap();
+    let binary = absolute_code_path(&binary).unwrap();
+    assert_eq!(
+        read_absolute_file(&binary).unwrap_err().status,
+        415
+    );
+    let _ = fs::remove_dir_all(&base);
 }
 
 #[test]

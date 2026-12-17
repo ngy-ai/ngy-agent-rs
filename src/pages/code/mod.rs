@@ -21,6 +21,7 @@ pub(crate) mod media_control;
 pub(crate) mod media_player;
 pub(crate) mod modals;
 pub(crate) mod model;
+pub(crate) mod outside;
 pub(crate) mod preview;
 pub(crate) mod search;
 pub(crate) mod source;
@@ -30,6 +31,7 @@ pub(crate) mod terminal;
 use agent_pane::{CodeAiDrag, clamp_code_ai_width};
 
 pub(crate) use model::*;
+pub(crate) use outside::*;
 
 pub(crate) const CODE_SIDE_WIDTH: f32 = 280.;
 /// 编程模式活动栏宽度（源 `CodeModePage.jsx` 的 `RAIL_WIDTH` 42，桌面沿用 44）。
@@ -217,6 +219,8 @@ pub(crate) struct CodeMode {
     pub(crate) prompt_subscription: Option<Subscription>,
     pub(crate) prompt_error: Option<String>,
     pub(crate) delete_pending: Option<String>,
+    /// 拖入的工作区外文件在确认层的待决列表（ADR-181）；`None` 就是没有确认层。
+    pub(crate) outside_prompt: Option<CodeOutsidePrompt>,
     pub(crate) terminal: Option<CodeTerminalSession>,
     pub(crate) terminal_error: Option<String>,
     pub(crate) terminal_generation: u64,
@@ -457,6 +461,9 @@ impl Shell {
         }
         if self.code.confirm_leave {
             root = root.child(self.code_leave_modal(cx));
+        }
+        if self.code.outside_prompt.is_some() {
+            root = root.child(self.code_outside_modal(cx));
         }
         // 智能体列里的任务列表 / 详情 / 日志复用任务台的面板，它们打开的模态层
         // （删除确认、批量删除、全屏日志 / 结果）同样挂在编程模式根上：整页模式

@@ -39,7 +39,7 @@
 | tool dropdown | 黑名单表单里选工具的那一枚：收起写当前工具名，空选项在第一行（回到「没选」） | `ui::select::dropdown_button` 的 `deny-tool-dropdown`（ADR-078） |
 | argument field dropdown | 黑名单参数条件行里选参数名的那一枚：收起写当前参数名或「选择参数」，空选项在第一行 | `ui::select::dropdown_button` 的 `deny-field-{index}`（ADR-095） |
 | matcher dropdown | 黑名单表单里选「精确 / 正则」的那一枚（工具一行、每条参数条件一行），收起写当前档 | `ui::select::dropdown_button` 的 `deny-tool-kind` / `deny-arg-kind-{index}`（ADR-096） |
-| workspace context menu | 任务台会话列工作区分组头的右键五项菜单（编程模式 / 重命名 / 查看根路径 / 复制根路径 / 删除工作空间），无工作区的「任务」组没有 | `ContextMenuExt::context_menu` + `fill_workspace_menu` / `WorkspaceMenuState`（ADR-112） |
+| workspace context menu | 任务台会话列工作区分组头的分组菜单：右键与行尾「⋯」下拉共用同一份七项（折叠 / 展开、新建会话、编程模式 / 重命名 / 查看根路径 / 复制根路径 / 删除工作空间），每项前带图标；无工作区的「任务」组没有右键，下拉只有折叠 / 展开、新建会话两项 | `fill_group_menu` / `group_menu_entries` / `WorkspaceMenuEntry::icon` / `WorkspaceMenuState`（ADR-112/177/178） |
 | task window (composer) | 任务台任务列表底下的输入区：提示词 + 智能体 / 模型 / 权限模式三枚下拉；「编辑」预填进编辑态，发送经 `prepare_launch` 建任务并交后台执行器跑循环，编辑态不执行（ADR-100 后已有执行器） | `Shell::composer_*`（ADR-086/100） |
 | event payload | 一条事件的 `data` 列载荷，按需读、按类别挑子对象后 pretty JSON 展示；键「存在」即胜（`null` 也算） | `dao_rs::event_payload`（ADR-086） |
 | executor | 任务台创建任务后的后端执行器：校验落任务行 → 后台线程跑 ReAct 循环（provider 流式解析、工具调用、事件落库）→ 收尾状态 | `crates/agent-rs`：`launch::prepare_launch` + `runner::run_prepared_task` + `loop_run`（ADR-100） |
@@ -94,6 +94,8 @@
 | raw editor fit height | 独立事件窗口「原始文本」编辑器按文本实际行数定高（等宽字号 × 1.5 + 输入框上下内边距边框 18，封顶 450），切到 Raw 时同时把窗口视口缩到编辑框 + 固定头部 + 一点底部留白 | `layout.rs::raw_editor_fitted_height` + `EVENT_WINDOW_RAW_CHROME_HEIGHT` + `event_window.rs::EventWindow::select_tab`（ADR-158） |
 
 | media prepare | 音视频文件在播放前的一次备源：ffprobe 看容器与编解码器，能直播就直接用原文件，不能则 remux 或转成 h264/aac mp4、mp3，落在系统临时目录并按文件身份缓存；转失败回退原文件并把原因显示在播放器上 | `crates/code-rs/src/media.rs` + `pages/code/media_control.rs`（ADR-175） |
+| editor file drop | 从系统资源管理器拖进编辑区的文件：绝对路径解析后按工作区相对路径走 `open_code_file`，目录跳过，工作区外文件进确认层（ADR-181）；悬停时落点淡底色 | `code_rs::relative_from_absolute` + `code_drop_plan` + `Shell::drop_code_files` + `ExternalPaths`（ADR-180 / ADR-181） |
+| outside file confirmation | 打开工作区外文件前的确认层：未记住时弹「是否要允许打开工作区之外的文件？」模态卡（路径列表 + 记住决定勾选框 + 取消 / 打开），点打开前不读；勾选后写 `ui.json` 的 `openOutside` 直接放行；页签记正斜杠绝对路径，读写 / 媒体 / 系统打开 / 定位走 `code-rs` 的 `*_absolute_*` 变体 | `CodeOutsidePrompt` + `UiPrefs.open_outside` + `pages/code/outside.rs` + `code_rs::{read,stat,write}_absolute_file`（ADR-181） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

@@ -37,7 +37,9 @@ impl Shell {
     ) -> AnyElement {
         let lang = self.lang;
         let weak = cx.weak_entity();
+        let panel_drop_target = weak.clone();
         let refresh_target = weak;
+        let drop_highlight = theme.primary.opacity(0.08);
         let header = h_flex()
             .items_center()
             .justify_between()
@@ -101,6 +103,15 @@ impl Shell {
                     .overflow_y_scroll()
                     .child(body),
             )
+            // 拖到面板空白处 = 复制到工作区根目录（ADR-182）；文件夹行上的落点
+            // 会先接管并停止冒泡。
+            .on_drop::<ExternalPaths>(move |paths, _, cx| {
+                let target = panel_drop_target.clone();
+                let _ = target.update(cx, |this, cx| {
+                    this.drop_code_files_into("", paths, cx);
+                });
+            })
+            .drag_over::<ExternalPaths>(move |style, _, _, _| style.bg(drop_highlight))
             .into_any_element()
     }
 
@@ -129,6 +140,9 @@ impl Shell {
         let menu_path = entry.path.clone();
         let menu_root = self.code.root_path.clone();
         let menu_is_dir = entry.is_dir;
+        let drop_target = weak.clone();
+        let drop_path = entry.path.clone();
+        let drop_highlight = theme.primary.opacity(0.08);
         h_flex()
             .id(SharedString::from(format!("code-explorer-{}", entry.path)))
             .items_center()
@@ -167,6 +181,19 @@ impl Shell {
                     }
                 });
             })
+            .when(is_dir, move |el| {
+                let target = drop_target.clone();
+                let path = drop_path.clone();
+                el.on_drop::<ExternalPaths>(move |paths, _, cx| {
+                    let target = target.clone();
+                    let path = path.clone();
+                    let _ = target.update(cx, |this, cx| {
+                        this.drop_code_files_into(&path, paths, cx);
+                        cx.stop_propagation();
+                    });
+                })
+                .drag_over::<ExternalPaths>(move |style, _, _, _| style.bg(drop_highlight))
+            })
             .context_menu(move |menu, _, _| {
                 fill_code_explorer_menu(
                     menu,
@@ -177,6 +204,52 @@ impl Shell {
                     &menu_root,
                 )
             })
+    }
+
+    /// 从系统资源管理器把文件拖到资源管理器的某个文件夹上（ADR-182）：复制
+    /// 到该目录，目录行 / 根目录空白处都是落点。目录跳过（与编辑区拖入一致）；
+    /// 同名已存在不覆盖，交给 `copy_files_into` 报 409 并把原因写到面板顶部。
+    pub(crate) fn drop_code_files_into(
+        &mut self,
+        dir: &str,
+        paths: &ExternalPaths,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(root) = self.code.root.clone() else {
+            return;
+        };
+        let files: Vec<PathBuf> = paths
+            .paths()
+            .into_iter()
+            .filter(|dropped| !dropped.is_dir())
+            .map(|dropped| dropped.to_path_buf())
+            .collect();
+        if files.is_empty() {
+            return;
+        }
+        match code_rs::copy_files_into(&root, dir, &files) {
+            Ok(result) => {
+                eprintln!(
+                    "[code] dropped {} file(s) into {}",
+                    result.copied.len(),
+                    if result.dir.is_empty() {
+                        "."
+                    } else {
+                        result.dir.as_str()
+                    }
+                );
+                self.code.explorer.error = None;
+                if !dir.is_empty() {
+                    self.code.explorer.expanded.insert(dir.to_string());
+                }
+                self.reload_code_folder(dir, cx);
+            }
+            Err(error) => {
+                eprintln!("[code] drop copy into {dir} failed: {}", error.detail);
+                self.code.explorer.error = Some(error.detail);
+                cx.notify();
+            }
+        }
     }
 
     pub(crate) fn refresh_code_tree(&mut self, cx: &mut Context<Self>) {
@@ -246,6 +319,10 @@ impl Shell {
     /// 打开搜索 / 版本控制里的文件时把它的祖先目录都展开并补齐列表，让资源
     /// 管理器能看到当前文件（源里 `CodeModePage` 的定位逻辑同一件事）。
     pub(crate) fn reveal_code_in_explorer(&mut self, path: &str, cx: &mut Context<Self>) {
+        // 工作区外的绝对路径不在资源管理器这棵树里（ADR-181）：没有可展开的祖先。
+        if code_path_is_outside(path) {
+            return;
+        }
         for folder in code_ancestor_folders(path) {
             self.code.explorer.expanded.insert(folder.clone());
             if !self.code.explorer.children.contains_key(&folder) {
@@ -257,7 +334,7 @@ impl Shell {
     pub(crate) fn reveal_code_path(&mut self, path: &str) {        let Some(root) = self.code.root.clone() else {
             return;
         };
-        if let Err(error) = code_rs::reveal_in_file_manager(&root, path) {
+        if let Err(error) = code_reveal(&root, path) {
             eprintln!("[code] reveal {path} failed: {}", error.detail);
             self.code.notice = Some(tr(self.lang, "codeRevealFailed").to_string());
         }

@@ -271,6 +271,7 @@ impl Shell {
         self.code.prompt.is_some()
             || self.code.delete_pending.is_some()
             || self.code.confirm_leave
+            || self.code.outside_prompt.is_some()
             || self.provider_form_open
             || self.provider_delete_pending.is_some()
             || self.deny_form_open
@@ -531,6 +532,12 @@ impl Shell {
             return;
         };
         if target == from {
+            return;
+        }
+        // 预览里的链接指到工作区外（ADR-181）：和拖入一样先过确认层，不直接读。
+        if code_path_is_outside(&target) {
+            eprintln!("[code] preview link {from} -> outside {target}");
+            self.request_open_outside_files(vec![target], window, cx);
             return;
         }
         eprintln!("[code] preview link {from} -> {target}");

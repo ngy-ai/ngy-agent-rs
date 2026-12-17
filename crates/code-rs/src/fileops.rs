@@ -3,11 +3,14 @@
 
 use std::fs::{self, File, OpenOptions};
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::paths::{relative_to_root, resolve_in_workspace};
+use crate::paths::{
+    absolute_code_path, relative_to_root, resolve_absolute_path, resolve_in_workspace,
+    resolve_path,
+};
 use crate::{CodeError, MAX_FILE_BYTES, SKIP_DIRS};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -55,6 +58,12 @@ pub struct CodeEntryCreate {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CodeRename {
     pub path: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CodeCopy {
+    pub dir: String,
+    pub copied: Vec<String>,
 }
 
 /// One folder listing: sub-folders first, then files, both by name.
@@ -114,15 +123,14 @@ pub fn read_tree(root: &Path, path: &str) -> Result<TreeListing, CodeError> {
     })
 }
 
-/// The text of one file. Binary and oversized files are refused, not mangled.
-pub fn read_file(root: &Path, path: &str) -> Result<CodeFile, CodeError> {
-    let target = resolve_in_workspace(root, path)?;
+/// 读一份文本文件的内容与字节数：二进制 / 过大仍以 415 / 413 拒绝，不截断。
+fn read_text_at(target: &Path) -> Result<(String, u64), CodeError> {
     if !target.is_file() {
         return Err(CodeError::not_found("File not found."));
     }
     let mut head = [0u8; 8192];
     let (head_len, size) = {
-        let mut handle = File::open(&target)
+        let mut handle = File::open(target)
             .map_err(|error| CodeError::bad_request(format!("Cannot read file: {error}")))?;
         let read = handle
             .read(&mut head)
@@ -142,35 +150,68 @@ pub fn read_file(root: &Path, path: &str) -> Result<CodeFile, CodeError> {
             "File is larger than {MAX_FILE_BYTES} bytes; open it in another tool."
         )));
     }
-    let data = fs::read(&target)
+    let data = fs::read(target)
         .map_err(|error| CodeError::bad_request(format!("Cannot read file: {error}")))?;
+    Ok((String::from_utf8_lossy(&data).into_owned(), data.len() as u64))
+}
+
+/// The text of one file. Binary and oversized files are refused, not mangled.
+pub fn read_file(root: &Path, path: &str) -> Result<CodeFile, CodeError> {
+    let target = resolve_in_workspace(root, path)?;
+    let (content, size) = read_text_at(&target)?;
     Ok(CodeFile {
         path: relative_to_root(root, &target)?,
-        content: String::from_utf8_lossy(&data).into_owned(),
-        size: data.len() as u64,
+        content,
+        size,
         truncated: false,
     })
 }
 
-/// Size and relative path of one file, used by media and blocked-file cards
-/// without reading its bytes.
-pub fn stat_file(root: &Path, path: &str) -> Result<CodeFileStat, CodeError> {
-    let target = resolve_in_workspace(root, path)?;
+/// 工作区之外的一个文件（ADR-181）：只在用户确认打开后由窗口调用；`path`
+/// 必须本身就是绝对路径（相对串 403），工作区的沙箱没有放宽。
+pub fn read_absolute_file(path: &str) -> Result<CodeFile, CodeError> {
+    let target = resolve_absolute_path(path)?;
+    let (content, size) = read_text_at(&target)?;
+    Ok(CodeFile {
+        path: absolute_code_path(&target).unwrap_or_else(|| path.to_string()),
+        content,
+        size,
+        truncated: false,
+    })
+}
+
+fn stat_at(target: &Path) -> Result<u64, CodeError> {
     if !target.is_file() {
         return Err(CodeError::not_found("File not found."));
     }
     let metadata = target
         .metadata()
         .map_err(|error| CodeError::bad_request(format!("Cannot read file: {error}")))?;
+    Ok(metadata.len())
+}
+
+/// Size and relative path of one file, used by media and blocked-file cards
+/// without reading its bytes.
+pub fn stat_file(root: &Path, path: &str) -> Result<CodeFileStat, CodeError> {
+    let target = resolve_in_workspace(root, path)?;
+    let size = stat_at(&target)?;
     Ok(CodeFileStat {
         path: relative_to_root(root, &target)?,
-        size: metadata.len(),
+        size,
     })
 }
 
-/// Save one file. Missing parent folders are created.
-pub fn write_file(root: &Path, path: &str, content: &str) -> Result<CodeFileWrite, CodeError> {
-    let target = resolve_in_workspace(root, path)?;
+/// `stat_file` 的工作区外版本（ADR-181）：同样的字节数，路径记绝对写法。
+pub fn stat_absolute_file(path: &str) -> Result<CodeFileStat, CodeError> {
+    let target = resolve_absolute_path(path)?;
+    let size = stat_at(&target)?;
+    Ok(CodeFileStat {
+        path: absolute_code_path(&target).unwrap_or_else(|| path.to_string()),
+        size,
+    })
+}
+
+fn write_at(target: &Path, content: &str) -> Result<u64, CodeError> {
     if target.is_dir() {
         return Err(CodeError::bad_request("Path is a folder."));
     }
@@ -179,11 +220,28 @@ pub fn write_file(root: &Path, path: &str, content: &str) -> Result<CodeFileWrit
         fs::create_dir_all(parent)
             .map_err(|error| CodeError::internal(format!("Cannot write file: {error}")))?;
     }
-    fs::write(&target, data)
+    fs::write(target, data)
         .map_err(|error| CodeError::internal(format!("Cannot write file: {error}")))?;
+    Ok(data.len() as u64)
+}
+
+/// Save one file. Missing parent folders are created.
+pub fn write_file(root: &Path, path: &str, content: &str) -> Result<CodeFileWrite, CodeError> {
+    let target = resolve_in_workspace(root, path)?;
+    let size = write_at(&target, content)?;
     Ok(CodeFileWrite {
         path: relative_to_root(root, &target)?,
-        size: data.len() as u64,
+        size,
+    })
+}
+
+/// `write_file` 的工作区外版本（ADR-181）：写回用户确认打开的那个绝对路径。
+pub fn write_absolute_file(path: &str, content: &str) -> Result<CodeFileWrite, CodeError> {
+    let target = resolve_absolute_path(path)?;
+    let size = write_at(&target, content)?;
+    Ok(CodeFileWrite {
+        path: absolute_code_path(&target).unwrap_or_else(|| path.to_string()),
+        size,
     })
 }
 
@@ -230,6 +288,52 @@ pub fn create_entry(root: &Path, path: &str, is_dir: bool) -> Result<CodeEntryCr
 /// A name is one path segment. Separators would move the entry, and the rest
 /// are characters Windows refuses.
 const BAD_NAME_CHARS: &str = "/\\:*?\"<>|";
+
+/// Copy files dragged in from the operating system into one folder inside the
+/// workspace (ADR-182). Only files are copied: folders are skipped. Existing
+/// destinations and duplicate names inside one batch are a 409 checked before
+/// anything is written, so a drop neither overwrites nor leaves half a batch.
+pub fn copy_files_into(
+    root: &Path,
+    dir: &str,
+    sources: &[PathBuf],
+) -> Result<CodeCopy, CodeError> {
+    let target_dir = resolve_in_workspace(root, dir)?;
+    if !target_dir.is_dir() {
+        return Err(CodeError::not_found("Folder not found."));
+    }
+    let mut plan: Vec<(PathBuf, PathBuf)> = Vec::new();
+    for source in sources {
+        let source = resolve_path(source);
+        if source.is_dir() {
+            continue;
+        }
+        if !source.is_file() {
+            return Err(CodeError::not_found("File not found."));
+        }
+        let Some(name) = source.file_name() else {
+            return Err(CodeError::bad_request("Cannot copy: nameless file."));
+        };
+        let destination = target_dir.join(name);
+        if destination.exists() || plan.iter().any(|(_, planned)| planned == &destination) {
+            return Err(CodeError::conflict(format!(
+                "{} already exists.",
+                name.to_string_lossy()
+            )));
+        }
+        plan.push((source, destination));
+    }
+    let mut copied = Vec::new();
+    for (source, destination) in plan {
+        fs::copy(&source, &destination)
+            .map_err(|error| CodeError::bad_request(format!("Cannot copy file: {error}")))?;
+        copied.push(relative_to_root(root, &destination)?);
+    }
+    Ok(CodeCopy {
+        dir: relative_to_root(root, &target_dir)?,
+        copied,
+    })
+}
 
 /// Rename one file or folder in place: the parent folder never changes.
 pub fn rename_entry(root: &Path, path: &str, name: &str) -> Result<CodeRename, CodeError> {

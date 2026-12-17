@@ -114,6 +114,7 @@ impl Shell {
 
         let relative = path.to_string();
         let display_path = relative.clone();
+        let outside = code_path_is_outside(&relative);
         let build_state = state.clone();
         let report = progress_tx.clone();
         let prepare_target = cx.weak_entity();
@@ -121,9 +122,15 @@ impl Shell {
             let result = cx
                 .background_executor()
                 .spawn(async move {
-                    code_rs::media::prepare(&root, &relative, move |value| {
+                    let on_progress = move |value| {
                         let _ = report.send((generation, value));
-                    })
+                    };
+                    // 工作区外页签的路径是绝对路径（ADR-181）：确认层放行后照样探测 / 备源。
+                    if outside {
+                        code_rs::media::prepare_absolute(&relative, on_progress)
+                    } else {
+                        code_rs::media::prepare(&root, &relative, on_progress)
+                    }
                 })
                 .await;
             drop(progress_tx);

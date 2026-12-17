@@ -6917,6 +6917,29 @@ Consequences:
 - 实拍（临时副本库 + `NGY_UI` 隔离）：点工作台「工作空间」组头的 `+` 打开新建表单，再点「选择文件夹」；Win32 枚举确认对话框标题「选择文件夹」、`GetWindow(dialog, GW_OWNER)` 正是 `ngy agent` 的 HWND，且 `IsWindowEnabled(ngy agent)` 为 `False`——对话框开着时主窗口点不动，关掉才恢复。临时库与截图走完即删。
 - `tests/workspace_form.rs` 新增 `native_pickers_open_with_an_owner` 钉住源码形状；把 `dialog.Show(owner)` 临时改回 `Show(None)` 后这条确实红，恢复后绿。`cargo check --bin ngy-rust-agent` 与 `cargo build` 通过；`cargo test --bin ngy-rust-agent` 161 通过（原 160）。
 
+## ADR-174 — 任务详情 / 任务日志全屏层补上常显竖直滚动条
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户截图在其右沿用箭头指出：全屏查看层的正文（Tokens 行、Markdown 表格与长结果）一直往下走，但右边缘没有滚动条，看不出下面还有内容。
+- `pages/tasks/events.rs::task_panel_fullscreen_modal` 的正文容器只有 `overflow_y_scroll()`：能滚，但 gpui 的 `Div` 不为滚动条画轨道（ADR-059/060/087），所以截图里一条线都没有。ADR-121 做这个全屏层时同样漏了 `ScrollHandle` 与 `Scrollbar`。
+- 任务列表（ADR-087）与工具页（ADR-060）已经验证过正确的形状：视口 `track_scroll(&handle)`，兄弟节点挂 `Scrollbar::vertical(&handle).mode(Always)`，外面必须是 `v_flex().relative().flex_1().min_h(px(0.))`。
+
+Decision:
+
+1. `Shell` 新增 `task_panel_scroll: ScrollHandle`（两条构造路径都初始化）。切任务、清空选择、切详情 / 日志页签时一并复位，避免上一任务或另一页签的滚动位置被带到新内容上。
+2. 全屏正文外包一层 `v_flex().relative().flex_1().min_h(px(0.))`；视口保留 `overflow_y_scroll()`、补 `track_scroll(&self.task_panel_scroll)`，兄弟节点挂常显竖直滚动条。内联展开的面板仍由任务列表列负责滚动，这轮不动。
+3. 不改内容、页签、按钮与键盘语义，只让已经存在的滚动变得可见。
+
+Consequences:
+
+- 实拍（临时副本库 + `NGY_PAGE=tasks` / `NGY_TASK` 一次性首帧钩子）：点详情栏全屏后，右沿出现常显滑块；滚轮向下六格，正文从「提示词 / 基础事实」滚到 Markdown 表格与「前提检查」，1:1 裁切对比确认滑块从顶部移到中段。临时库与截图走完即删。
+- `cargo check` / `cargo build` 通过、`cargo test` 162 通过；这轮没有新增纯函数，证据是实拍。
+
+
+
 ## ADR-175 — 用 ffmpeg 备源 + WebView2 内嵌播放器播放音视频
 
 Status: Accepted (2026-12-17)
@@ -6939,3 +6962,154 @@ Consequences:
 - 实拍（临时副本库）：`demo.mp3` 直播时自定义协议收到 `/index.html` 与两次 `/current`，第二次是 Range 请求、回 206；`luckynight.ape` 经 ffmpeg 转成 1.1 MB mp3 后同样收到 206；临时生成的 h264/aac 测试视频看到真实测试图画面、0:03/0:03 时钟与可用进度条。构建探针与临时视频、截图走完即删。
 - `cargo test` 164 通过（新增 Range 头解析与六语播放器页面用例），`cargo clippy --all-targets` 本次改动文件无告警。日志文件不在提交里。
 - `code-rs` 因 ffprobe JSON 把 `serde_json` 从 dev-dependency 升为正式依赖；根二进制本来就在用同一版本。
+
+## ADR-176 — 工作空间根路径必须唯一
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户要求：新建工作空间时，如果空间根路径已存在就不能添加，工作空间的根路径必须唯一。
+- 源实现（`routes/workspace_api.py` + `dao/sessions.py`）没有这层检查，同一 `root_path` 可以写进两行；这里按用户要求有意偏离源行为。
+
+Decision:
+
+1. `dao-rs/src/workspaces.rs` 新增 `WorkspaceWriteError::DuplicateRoot`（status 409，文案「该空间根路径已存在。」），`create_workspace` 与 `update_workspace` 在写入前检查是否已有其他工作区占用同一根路径；更新时排除自身，改名或保持自己原根路径不受影响。
+2. 比较用 `skills::norm_key`（`os.path.normcase(normpath(..))` 同款）：去除首尾空白，比较时忽略 `.`/`..`、分隔符风格、结尾分隔符与 Windows 大小写；数据库里仍按用户输入存原拼写。
+3. 界面沿用现有表单错误行显示 `error.detail()`，不改布局与文案键。
+
+Consequences:
+
+- 新增 `dao-rs/src/tests/workspace_unique_root.rs` 五项用例：重复新建被拒且不落库、Windows 不同拼写视为同一目录、不同根路径可建、编辑成别人的根路径被拒且原行不变、改自己名字或保留自己根路径仍可保存。
+- 源夹具 `dao-rs/fixtures/gen_workspace_write.py` 首个 create 用例改用 `E:/seed2`（种子行已占 `E:/seed`），重跑生成器后 `workspace_write_fixture` 通过；`overview_fixture` 中读取真实库的用例因真实库新增了工作区而失败，与本次改动无关。
+
+## ADR-177 — 工作区右键菜单与分组头「⋯」下拉合并成同一份菜单
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户指出工作区行右键菜单与行尾「⋯」下拉只是触发方式不同，菜单项应合并：右键现在只有源 `SessionTabs.jsx` 的五项（编程模式 / 重命名 / 查看根路径 / 复制根路径 / 删除工作空间），「⋯」只有组操作（折叠 / 展开 / 新建会话）加工作区组的编程模式，同一行两种入口看到两套不相交的菜单。
+- 源实现只有 `onContextMenu` 的五项菜单，没有「⋯」下拉的组操作；合并是桌面端按用户要求有意做的交互调整，不改变五项菜单的动作与危险样式。
+
+Decision:
+
+1. `src/pages/tasks/workspace_menu.rs` 新增 `GroupMenuEntry` 与 `group_menu_entries(has_workspace)`：工作区组顺序为折叠 / 展开、新建会话，再接 `WorkspaceMenuEntry::ALL` 五项；无工作区的「任务」组只有前两项。`fill_group_menu` 按这份列表同时服务「⋯」下拉与工作区右键，工作区组最小宽沿用 `WORKSPACE_MENU_WIDTH = 220`，任务组保持 176。
+2. `src/pages/tasks/sessions.rs::session_group_header` 的右键 `ContextMenu` 与「⋯」`dropdown_menu_with_anchor` 都调 `fill_group_menu`；`fill_workspace_menu` 被合并移除，`pages/mod.rs` 改导出 `fill_group_menu`。
+3. `src/layout.rs::group_menu_height` 按合并后的 7 项估算（高 202），`group_menu_opens_upward` 的方向判定与 `tests/session_menu.rs` 的边界随之更新。
+4. `tests/workspace_menu.rs` 新增 `group_menu_merges_context_and_dropdown_entries` 钉住合并顺序与任务组两项。
+
+Consequences:
+
+- 同一条工作区行，无论右键还是点右端「⋯」，都看到同一份七项菜单（顺序、文案、删除红色危险项一致）；无工作区的「任务」组仍只有「⋯」的两项组操作。
+- `WorkspaceMenuEntry::ALL` 仍是源右键五项的原顺序，`workspace_menu.json` 夹具与按源顺序的断言不变。
+- `cargo check --bin ngy-rust-agent` 无告警，`cargo test --bin ngy-rust-agent` 165 通过（`code_ai_column.rs` 的 `unused import` 警告是工作树里既有的，不属本次改动）；实拍待运行中的实例关闭后进行。
+
+## ADR-178 — 分组头菜单项前添加图标
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户要求分组头菜单（右键与「⋯」下拉共用）的每个菜单项前加图标，和主流桌面菜单一样能快速扫视动作类别。
+- `PopupMenuItem` 支持 `.icon(Icon::new(IconName::...))`；窗口的 `AppAssets` 只内嵌默认包加上 `ExtraIcons` 名单（ADR-064/098），名单外图标会编译通过但运行时画成空白。
+
+Decision:
+
+1. `pages/tasks/workspace_menu.rs` 给 `WorkspaceMenuEntry` 增 `icon()`：编程模式 `Code`、重命名 `Pencil`、查看根路径 `FolderSearch`、复制根路径 `Copy`、删除工作空间 `Trash`；组操作折叠/展开按当前状态用 `ChevronsDownUp` / `ChevronsUpDown`，新建会话用 `MessageSquarePlus`；`fill_group_menu` 逐项 `.icon(Icon::new(icon))`。
+2. `src/assets.rs` 的 `ExtraIcons` 补 `MessageSquarePlus`、`Pencil`、`FolderSearch` 三个默认包外的 Lucide 图标，保证菜单打开时图标能从 `AppAssets` 读出。
+
+Consequences:
+
+- 右键与「⋯」下拉的所有菜单项前都出现对应图标，危险项仍是红色 `Trash`；项顺序、文案与点击逻辑不变。
+- `tests::icons::every_named_icon_is_in_the_asset_source` 随源码扫描覆盖新引用的图标并通过；`cargo test --bin ngy-rust-agent` 165 通过（仅工作树既有的 `code_ai_column.rs` 警告）。
+
+## ADR-179 — 工作区行右侧「⋯」只在悬停时显示
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户要求：工作空间右侧的三点按钮不要一直显示；只有鼠标指向该行标题时才显示。
+- 源 `SessionTabs.jsx` 的组头没有这枚「⋯」；桌面端按 ADR-177 将其放回行尾，常显会让每一条工作区行都在右端挂一个不常点的按钮。
+
+Decision:
+
+1. `pages/tasks/sessions.rs::session_group_header` 给整条 `row` 挂唯一的悬停组名 `session-row-hover-{group_key}`；把「⋯」按钮包在 `div().flex_none().invisible().group_hover(hover_group, |style| style.visible())` 里。
+2. 默认 `invisible()` 保留按钮布局占位，标题宽度不随悬停跳动；行内悬停时切回 `visible()`。隐藏时的元素既不绘制也不参与命中，所以看不到也点不到，显形后才能点击。
+
+Consequences:
+
+- 未悬停时工作区行右侧没有「⋯」；鼠标移入该行时「⋯」出现，移出后消失。无工作区的「任务」组同样如此。
+- 右键菜单不依赖按钮可见性；点击「⋯」后的弹层仍走 ADR-177 的 `fill_group_menu`，行为不变。
+- `cargo check` / `cargo build` / `cargo test --bin ngy-rust-agent` 165 通过；实拍确认未悬停时所有工作区行均无三点，移到 `ngy-audio-player` 行后按钮出现且该行高亮，移开后消失。
+
+## ADR-180 — 系统文件拖进编辑区即打开
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户截图圈出编程模式的编辑区，要求从系统资源管理器把文件拖进来时自动打开。
+- 编辑区按工作区相对路径管理工作（ADR-111 的沙箱与 `open_code_file`），而系统拖放给的是绝对路径（gpui 平台层把 `CF_HDROP` 变成 `ExternalPaths` 内部拖拽，鼠标松开时经 `on_drop::<ExternalPaths>` 发出）；目录、工作区外文件与根目录本身不能直接作为页签打开。
+
+Decision:
+
+1. `crates/code-rs/src/paths.rs` 新增 `relative_from_absolute(root, target)`：两侧都先过 `resolve_path`（解析 `..`、符号链接与 Windows 大小写），再交给 `relative_to_root`；根目录自身和越界路径返回 `None`。
+2. `pages/code/editor.rs` 的编辑区容器挂 `.id("code-editor-pane")`、`.on_drop::<ExternalPaths>` 与 `.drag_over::<ExternalPaths>`；`Shell::drop_code_files` 跳过目录，把工作区内文件按相对路径交给现有 `open_code_file`（已开页签只激活），工作区外文件不打开，改用编辑区顶部红字 `codeDropOutsideWorkspace` 说明。
+3. 拖拽悬停时用 `theme.primary.opacity(0.08)` 底色标出落点；多文件逐个打开，最后一个是当前页签。六份语言包补 `codeDropOutsideWorkspace`。
+
+Consequences:
+
+- 从 Explorer 拖一个或多个工作区内文件到编辑区即打开页签，复用文本 / 媒体 / 阻断页签的全部现有规则与未保存判断。
+- 拖目录不会打开任何东西；工作区外路径被拒绝并提示，不破坏工作区沙箱。
+- 验证：`cargo test -p code-rs` 10 项路径用例（含 Windows 大小写与 `..`）、`cargo test --bin ngy-rust-agent` 166 通过，clippy 对本次改动文件无告警；未实拍（运行中的旧实例占用主二进制，真实拖放需在桌面手动确认）。
+
+## ADR-181 — 打开工作区外文件前先确认（照 VS Code 的不受信任文件对话框）
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户截图指出：编程模式里拖入工作区外的文件时只有一行红字「只能打开当前工作区内的文件。」；要求照 VS Code 的做法，打开非工作区文件前先弹确认（VS Code：「是否要允许此工作区中不受信任的文件？」+「记住我对所有工作区的决定」+ 打开 / 在受限模式中打开 / 取消）。
+- ADR-111 的沙箱（`resolve_in_workspace`）是所有工作区操作的边界；ADR-180 只把工作区内文件拖放接进 `open_code_file`，工作区外直接拒绝。系统拖放给的是绝对路径（`ExternalPaths`），是窗口里第一份需要越过沙箱的显式入口。
+- 本窗口没有工作区信任模型，也没有「受限模式」这种东西：画一枚没有执行器的「在受限模式中打开」违反「没有执行器不画按钮」（ADR-041/037/048）。
+
+Decision:
+
+1. `crates/code-rs/src/paths.rs` 新增 `absolute_code_path(target)`（仅接受绝对路径输入，先 `resolve_path` 再转正斜杠）、`is_absolute_code_path(path)` 与 `resolve_absolute_path(path)`（相对串 / 空串 403）；`fileops.rs` 增 `read_absolute_file` / `stat_absolute_file` / `write_absolute_file`，`media.rs` 增 `prepare_absolute`，`reveal.rs` 增 `open_absolute_in_default_app` / `reveal_absolute_in_file_manager`；原有带 `root` 的函数与 `resolve_in_workspace` 沙箱一概不动。
+2. `pages/code/model.rs` 增 `code_drop_plan(root, files)`：工作区内文件照旧返回相对路径直接打开，工作区外文件转成正斜杠绝对路径进确认层；`drop_code_files` 目录跳过、按这份两级结果分流，不再写旧红字 `codeDropOutsideWorkspace`（六语键删除）。
+3. `pages/code/outside.rs`：`CodeMode.outside_prompt: Option<CodeOutsidePrompt>` 挂确认层；未记住时弹模态卡（标题「是否要允许打开工作区之外的文件？」、说明、待打开文件的绝对路径列表、勾选框「记住我对所有工作区的决定」、取消 / 打开），点「打开」前不读、不放页签；勾选框并把 `openOutside` 写进 `ui.json`（`UiPrefs.open_outside` / `Shell.open_outside`）后，将来再遇到工作区外文件直接打开；点取消或遮罩只丢弃、不记决定。
+4. 页签路径对工作区外文件记绝对路径（正斜杠）；`outside.rs` 的 `code_stat` / `code_read` / `code_write` / `code_open_default` / `code_reveal` 按 `code_path_is_outside` 在沙箱内 / 绝对路径实现间分支，`open_code_file`、保存、重开、媒体、图片预览、系统默认应用、文件管理器定位、HTML 预览链接都改走它们；工作区外页签不碰资源管理器（不设 active、不展开祖先、菜单里「复制相对路径」与「在资源管理器中显示」置灰，「复制路径」给绝对路径本身）。
+5. `doc_preview.rs::window_modal_open` 把确认层算进模态态；HTML 预览里点到指向工作区外的链接同样先过确认层。
+6. 测试：`crates/code-rs/tests/code_paths_test.rs` 覆盖绝对路径规范化、读写 / stat / 媒体 / 打开 / 定位的相对串 403、不存在 / 目录 404、二进制 415；`src/tests/code.rs` 覆盖 `code_drop_plan` 分流与确认层接线、键存在；`src/tests/shell.rs` 覆盖 `openOutside` 默认 false / 读写往返 / 非布尔 `true` 不算记住。
+
+Consequences:
+
+- 拖入工作区外文件不再被一行红字拒绝：先看到类似 VS Code 的确认层，点「打开」后它成为一个普通页签（文本可编辑保存，音视频走同一套备源播放），路径以绝对路径显示在状态栏与页签上。
+- 记住决定只记「允许」这一边；取消不写盘，所以之后仍会被询问，偏好文件删掉 `openOutside` 即回到每次确认。
+- 相对「在受限模式中打开」这一项是有意偏离：本窗口没有受限模式可执行，故不画该按钮；工作区内的 `resolve_in_workspace` 沙箱与 ADR-111 的所有断言保持原样，越界只走「用户确认过的绝对路径」这一条窄路。
+- 验证：`cargo test -p code-rs`（12 + 4 + 3 通过）与 `cargo test`（根包 168 通过；`tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger` 失败来自并发中的页签条 TabBar 改动，ADR-181 未触及）；未实拍。
+
+## ADR-182 — 文件拖到资源管理器文件夹上即复制到该文件夹
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户截图指出：把系统文件拖到右侧「资源管理」面板的红框区域（文件树 / 文件夹行）时，期望把文件复制进对应的文件夹。此前只有编辑区挂了 `ExternalPaths` 拖放（ADR-180），资源管理器行与面板没有落点，拖到那里什么也不发生。
+- 复制必须仍在工作区沙箱内落盘：目标文件夹要经 `resolve_in_workspace` 校验，源文件来自系统拖放的绝对路径（可以在工作区外）；与现有 `create_entry` / `rename_entry` 一致，不能静默覆盖已存在的同名文件。
+
+Decision:
+
+1. `crates/code-rs/src/fileops.rs` 新增 `CodeCopy { dir, copied }` 与 `copy_files_into(root, dir, sources: &[PathBuf])`：目标目录用 `resolve_in_workspace` 解析且必须已是文件夹（404）；逐个源路径先 `resolve_path` 再跳过目录、非文件报 404；目标同名已存在或同一批内重名，在写任何文件之前统一报 409 `"{name} already exists."`，避免覆盖与半批写入；成功返回被复制文件相对工作区的路径列表。
+2. `src/pages/code/explorer.rs` 新增 `Shell::drop_code_files_into(dir, paths, cx)`：过滤目录后调 `copy_files_into`，成功清空面板红字、把目标文件夹插入 `expanded` 并 `reload_code_folder(dir)` 立即显示；失败把 `error.detail` 写到面板顶部既有红字位置。
+3. 落点：文件夹行的 `h_flex()` 在 `context_menu` 之前挂 `.when(is_dir, ...)` 的 `.on_drop::<ExternalPaths>` / `.drag_over::<ExternalPaths>`（淡底色 `primary` 8%），目录行处理完 `cx.stop_propagation()` 防止冒泡到面板根；资源管理器面板根（`code_explorer_panel` 外层 `v_flex`）挂同一对事件、目标目录为 `""`（工作区根），拖到面板空白 / 标题 / 文件行上即复制到根目录；文件行自身不接受落点。
+4. 测试：`crates/code-rs/tests/code_paths_test.rs` 新增 `copy_files_into_copies_into_workspace_folder_without_overwriting`（复制成功与内容、跳过目录、已存在 409 且不覆盖、同批重名 409 且不写入、目标不存在 / 越界 403、源不存在 404）；`src/tests/code.rs` 新增 `explorer_folders_accept_files_dropped_from_the_os` 源码扫描（`drop_code_files_into` / `.on_drop` / `.drag_over` / `copy_files_into` / `stop_propagation`）。
+
+Consequences:
+
+- 资源管理器文件夹行与面板空白处都能接收系统文件拖放并复制到对应文件夹（面板空白 = 工作区根）；目录跳过（与编辑器拖入一致），不做递归目录复制。
+- 同名冲突不覆盖，沿用现有「先报冲突再写」的风格；一次拖多个文件时任何一个冲突则整批都不复制，不会留下半批。
+- 验证：`cargo test -p code-rs` 13 项路径用例通过；`cargo test --bin ngy-rust-agent` 169 通过、1 项既有失败（`tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`，来自未提交的页签条 TabBar 改动，与本条无关）；未实拍（需手动从资源管理器拖放验证）。
+

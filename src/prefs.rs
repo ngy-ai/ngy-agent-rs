@@ -130,11 +130,14 @@ pub(crate) struct UiPrefs {
     /// 关闭时任务台里展开着的任务 id（ADR-170）。有它就把所有工作区折起——
     /// 「如果是任务」按字面也管这条：那一份注意力在任务详情上，不在会话树上。
     pub(crate) open_task: Option<String>,
+    /// 用户曾在工作区外文件的确认层勾选「记住我对所有工作区的决定」并点了打开
+    /// （ADR-181）：之后拖入的工作区外文件直接打开，不再询问。
+    pub(crate) open_outside: bool,
 }
 
 impl UiPrefs {
     /// 第一次启动（没有文件）时的默认：跟随系统外观、系统语言、树形版本控制视图，
-    /// 任务台会话走最近更新的一条。
+    /// 任务台会话走最近更新的一条，工作区外文件每次确认。
     pub(crate) fn fallback() -> Self {
         Self {
             theme: ThemeChoice::System,
@@ -142,6 +145,7 @@ impl UiPrefs {
             git_view: GitViewChoice::Tree,
             open_session: None,
             open_task: None,
+            open_outside: false,
         }
     }
 
@@ -159,7 +163,7 @@ impl UiPrefs {
     }
 }
 
-/// 偏好文件长这样：`{"theme":"dark","lang":"zh-TW","gitView":"tree","openSession":"s-42","openTask":"t-9"}`。
+/// 偏好文件长这样：`{"theme":"dark","lang":"zh-TW","gitView":"tree","openSession":"s-42","openTask":"t-9","openOutside":false}`。
 ///
 /// 一个键也写成对象，因为下一件要记的偏好（窗口尺寸、上次停在那一页）迟早会来，换格式
 /// 就要迁移；而多一层花括号是免费的。旧的只有 `theme` 的那份照样读得动：缺 `lang` 就
@@ -174,18 +178,20 @@ fn json_string_field(value: &Option<String>) -> String {
 
 pub(crate) fn ui_prefs_state(prefs: &UiPrefs) -> String {
     format!(
-        "{{\"theme\":\"{}\",\"lang\":\"{}\",\"gitView\":\"{}\",\"openSession\":{},\"openTask\":{}}}\n",
+        "{{\"theme\":\"{}\",\"lang\":\"{}\",\"gitView\":\"{}\",\"openSession\":{},\"openTask\":{},\"openOutside\":{}}}\n",
         prefs.theme.saved(),
         prefs.lang.code(),
         prefs.git_view.saved(),
         json_string_field(&prefs.open_session),
-        json_string_field(&prefs.open_task)
+        json_string_field(&prefs.open_task),
+        prefs.open_outside
     )
 }
 
 /// 读回偏好。字段坏掉只影响它自己：`theme` 认不出就跟随系统，`lang` 认不出就系统语言，
 /// `gitView` 认不出就树形视图，`openSession` 不是字符串或空串就当没有——这是启动路径上
-/// 最不重要的一件事，不该拦住窗口。
+/// 最不重要的一件事，不该拦住窗口。`openOutside` 只有明确的布尔 `true` 才算记住，
+/// 没有、`null`、字符串或数字都回到「每次确认」。
 pub(crate) fn ui_prefs_from_state(text: &str) -> UiPrefs {
     let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
         return UiPrefs::fallback();
@@ -207,6 +213,10 @@ pub(crate) fn ui_prefs_from_state(text: &str) -> UiPrefs {
         open_task: field("openTask")
             .filter(|id| !id.is_empty())
             .map(str::to_string),
+        open_outside: value
+            .get("openOutside")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false),
     }
 }
 
@@ -280,6 +290,7 @@ impl Shell {
             git_view: self.git_view_default,
             open_session: self.selected_session.clone(),
             open_task: self.selected_task.clone(),
+            open_outside: self.open_outside,
         }
     }
 

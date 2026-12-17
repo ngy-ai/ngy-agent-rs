@@ -253,6 +253,8 @@ pub(crate) struct Shell {
     pub(crate) task_pane: TaskPaneState,
     pub(crate) tasks_scroll: ScrollHandle,
     pub(crate) events_scroll: ScrollHandle,
+    /// 任务详情 / 任务日志全屏层的滚动位置（滚动条常显在内容区右沿，ADR-121）。
+    pub(crate) task_panel_scroll: ScrollHandle,
     /// 工作台左侧会话列的滚动位置（ADR-171）：从列头「+」新建工作区后，折叠其它组，
     /// 再把新工作区的组头滚进视口；`.track_scroll` 由 `workbench_session_column` 挂上。
     pub(crate) session_scroll: ScrollHandle,
@@ -505,6 +507,10 @@ pub(crate) struct Shell {
     /// 版本控制面板打开时的默认视图（ADR-139）。全局配置页可改，写进 `ui.json`；
     /// 面板菜单里的切换只改当前这次的 `code.git_tree_view`，不改这个默认值。
     pub(crate) git_view_default: GitViewChoice,
+    /// 是否已允许直接打开工作区外文件（ADR-181）：工作区外文件的确认层里勾选
+    /// 「记住我对所有工作区的决定」并点打开后为真，写进 `ui.json`；之后拖入的
+    /// 工作区外文件不再逐次询问。
+    pub(crate) open_outside: bool,
     /// 系统外观的订阅。只有「跟随系统」用得上，但不能不收：丢掉它，窗口这一辈子停在
     /// 启动时那一套，而那条路径没有编译错误也没有测试会红。
     pub(crate) _appearance_subscription: Subscription,
@@ -555,6 +561,7 @@ impl Shell {
         // 这一步展开（单槽位）。
         self.task_pane.expand_task(&task_id);
         self.events_scroll = ScrollHandle::default();
+        self.task_panel_scroll = ScrollHandle::default();
         // The expanded detail belongs to the turn it was opened from: a stale
         // payload under a different task would read as if it belonged to it.
         self.open_event = None;

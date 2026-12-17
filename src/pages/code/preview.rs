@@ -35,7 +35,13 @@ impl Shell {
             Some(root) => {
                 let color = theme.red;
                 let fallback_lang = lang;
-                img(root.join(&tab.path))
+                // 工作区外页签的路径本来就是绝对路径（ADR-181），不再拼工作区根。
+                let image_path = if code_path_is_outside(&tab.path) {
+                    PathBuf::from(&tab.path)
+                } else {
+                    root.join(&tab.path)
+                };
+                img(image_path)
                     .w_full()
                     .h_full()
                     .object_fit(ObjectFit::Contain)

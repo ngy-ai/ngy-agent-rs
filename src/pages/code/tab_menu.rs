@@ -120,8 +120,14 @@ pub(crate) fn fill_code_tab_menu(
     }
     menu = menu.separator();
 
-    // 复制路径（绝对路径）与复制相对路径。
-    let absolute = absolute_code_path(&state.root_path, &path);
+    // 复制路径（绝对路径）与复制相对路径。工作区外页签的路径本身就是绝对路径
+    // （ADR-181）：复制路径就是它；它没有工作区相对写法，那一项置灰。
+    let outside = code_path_is_outside(&path);
+    let absolute = if outside {
+        path.clone()
+    } else {
+        absolute_code_path(&state.root_path, &path)
+    };
     menu = menu.item(
         PopupMenuItem::new(tr(lang, "codeTabCopyPath").to_string()).on_click(
             move |_, _, cx| {
@@ -131,11 +137,11 @@ pub(crate) fn fill_code_tab_menu(
     );
     let relative = path.clone();
     menu = menu.item(
-        PopupMenuItem::new(tr(lang, "codeTabCopyRelativePath").to_string()).on_click(
-            move |_, _, cx| {
+        PopupMenuItem::new(tr(lang, "codeTabCopyRelativePath").to_string())
+            .disabled(outside)
+            .on_click(move |_, _, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(relative.clone()));
-            },
-        ),
+            }),
     );
     menu = menu.separator();
 
@@ -214,15 +220,16 @@ pub(crate) fn fill_code_tab_menu(
         let target = weak.clone();
         let target_path = path.clone();
         menu = menu.item(
-            PopupMenuItem::new(tr(lang, "codeMenuRevealExplorer").to_string()).on_click(
-                move |_, _, cx| {
+            PopupMenuItem::new(tr(lang, "codeMenuRevealExplorer").to_string())
+                // 工作区外的文件不在资源管理器那棵树里（ADR-181），没有可定位的项。
+                .disabled(outside)
+                .on_click(move |_, _, cx| {
                     let target = target.clone();
                     let target_path = target_path.clone();
                     let _ = target.update(cx, |this, cx| {
                         this.reveal_code_tab_in_explorer(&target_path, cx);
                     });
-                },
-            ),
+                }),
         );
     }
     menu = menu.separator();
@@ -302,7 +309,7 @@ impl Shell {
                 let Some(root) = self.code.root.clone() else {
                     return;
                 };
-                if let Err(error) = code_rs::open_in_default_app(&root, path) {
+                if let Err(error) = code_open_default(&root, path) {
                     eprintln!("[code] reopen {path} with system app failed: {}", error.detail);
                     self.code.file_error = Some(error.detail);
                 }
@@ -339,7 +346,7 @@ impl Shell {
             return;
         };
         let language = code_grammar_for_path(path);
-        match code_rs::read_file(&root, path) {
+        match code_read(&root, path) {
             Ok(file) if !file.truncated => {
                 let content = file.content.clone();
                 let size = file.size;
@@ -409,7 +416,7 @@ impl Shell {
             .code
             .root
             .clone()
-            .and_then(|root| code_rs::stat_file(&root, path).ok())
+            .and_then(|root| code_stat(&root, path).ok())
             .map(|stat| stat.size)
             .unwrap_or(0);
         self.code.tabs[index].saved = String::new();
@@ -427,6 +434,9 @@ impl Shell {
     /// 器，展开该文件的祖先目录并标成当前项（源 `revealInExplorer` 的
     /// `setView` + `setSideOpen`）。
     pub(crate) fn reveal_code_tab_in_explorer(&mut self, path: &str, cx: &mut Context<Self>) {
+        if code_path_is_outside(path) {
+            return;
+        }
         self.code.view = CodeView::Explorer;
         if self.code.open {
             self.code.side_open = true;

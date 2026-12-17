@@ -358,14 +358,28 @@ pub fn prepare(
     on_progress: impl Fn(f64),
 ) -> Result<PreparedMedia, CodeError> {
     let target = crate::resolve_in_workspace(root, relative)?;
+    prepare_at(&target, on_progress)
+}
+
+/// 工作区外文件的准备（ADR-181）：路径已由用户在确认层放行，其余与
+/// `prepare` 完全一致。
+pub fn prepare_absolute(
+    path: &str,
+    on_progress: impl Fn(f64),
+) -> Result<PreparedMedia, CodeError> {
+    let target = crate::paths::resolve_absolute_path(path)?;
+    prepare_at(&target, on_progress)
+}
+
+fn prepare_at(target: &Path, on_progress: impl Fn(f64)) -> Result<PreparedMedia, CodeError> {
     if !target.is_file() {
         return Err(CodeError::not_found("File not found."));
     }
-    let ext = extension(&target);
-    match probe(&target) {
+    let ext = extension(target);
+    match probe(target) {
         Ok(info) if !is_direct_playable(&ext, &info) => {
             let plan = plan_conversion(&info);
-            match convert::prepare_conversion(&target, &plan, info.duration, on_progress) {
+            match convert::prepare_conversion(target, &plan, info.duration, on_progress) {
                 Ok(play_path) => {
                     let mime = if plan.extension == ".mp4" {
                         "video/mp4"
@@ -383,8 +397,8 @@ pub fn prepare(
                 // The raw file is the honest fallback even when ffmpeg refuses
                 // it: the browser may still know the format (ADR-175).
                 Err(error) => Ok(PreparedMedia {
-                    mime: mime_for_path(&target).to_string(),
-                    play_path: target,
+                    mime: mime_for_path(target).to_string(),
+                    play_path: target.to_path_buf(),
                     converted: false,
                     note: error.detail,
                     info,
@@ -392,15 +406,15 @@ pub fn prepare(
             }
         }
         Ok(info) => Ok(PreparedMedia {
-            mime: mime_for_path(&target).to_string(),
-            play_path: target,
+            mime: mime_for_path(target).to_string(),
+            play_path: target.to_path_buf(),
             converted: false,
             note: String::new(),
             info,
         }),
         Err(error) => Ok(PreparedMedia {
-            mime: mime_for_path(&target).to_string(),
-            play_path: target,
+            mime: mime_for_path(target).to_string(),
+            play_path: target.to_path_buf(),
             converted: false,
             note: error.detail,
             info: MediaInfo::default(),

@@ -317,4 +317,20 @@ aw_json_editor_filling（lex_1 + h_full，编辑器自身滚动长内容），b
 **事件字段列表改成两列表格 2026-12-16（ADR-164）**：`pages/tasks/event_detail.rs::render_rows` 把友好展示里的 `标签：值` 文本块换成 `table_frame` + 表头「字段 / 值」的两列表格（列宽常量 `EVENT_FIELD_LABEL_WIDTH` 进 `layout.rs`，值列的折行/省略策略不变）；六语补 `guiEventField` / `guiEventValue`，渲染函数透传 `lang`；`cargo build` 通过、`cargo test` 150 通过，实拍确认表头、列分隔与长标识显示。
 
 **任务详情重排成一条阅读脊柱 2026-12-16（ADR-165）**：`pages/tasks/result.rs` 把结果区拆成标题行 / 灰字元信息行 / 独立阅读面，渲染·源码改用 `ButtonGroup` 分段控件；事实、提示词、待办、看板与结果统一由上边缘发丝线分组，`task_window.rs` 同步；`cargo check` / `cargo build` 通过、`cargo test` 150 通过，副本库实拍确认源码切换、Tokens 浮层与深浅两套主题。
+
+**任务详情全屏层补常显滚动条 2026-12-17（ADR-174）**：`Shell` 新增 `task_panel_scroll`（切任务 / 清选择 / 换页签时复位），`pages/tasks/events.rs::task_panel_fullscreen_modal` 的正文视口补 `track_scroll` 并挂 `Scrollbar::vertical(...).mode(Always)`，外层 `v_flex().relative().flex_1().min_h(0)` 保证滚动成立；`cargo check` / `cargo build` 通过、`cargo test` 162 通过，临时副本库实拍确认滑块出现且随滚轮下移。
 **ffmpeg 备源 + WebView2 内嵌播放器播放音视频 2026-12-17（ADR-175）**：`code-rs/src/media.rs` 与 `media/convert.rs` 搬 ffprobe 探测 / 直播判定 / remux 或转码 / 临时目录缓存，`pages/code/media_player.rs` 用 `ngymedia` 自定义协议提供播放器页面与带 Range 的媒体字节（206），`pages/code/media_control.rs` 把播放按钮接后台执行器并回传进度，切页签 / 模态时隐藏子窗口；`cargo test` 164 通过、clippy 本次改动文件无告警，副本库实拍确认 mp3 直播、ape 转 mp3 与 mp4 画面均正常。
+
+**工作空间根路径必须唯一 2026-12-17（ADR-176）**：`dao-rs/src/workspaces.rs` 新增 `WorkspaceWriteError::DuplicateRoot`（409，「该空间根路径已存在。」），`create_workspace` 与 `update_workspace` 排除自身后按 `skills::norm_key` 比较根路径；新增 `tests/workspace_unique_root.rs` 五项用例，`gen_workspace_write.py` 首例改根路径后夹具重生成，`workspace_write_fixture` 通过。
+
+**工作区右键菜单与「⋯」下拉合并 2026-12-17（ADR-177）**：`pages/tasks/workspace_menu.rs` 新增 `GroupMenuEntry` / `group_menu_entries` / `fill_group_menu`，工作区组菜单统一为折叠 / 展开、新建会话 + 源右键五项，任务组只保留两项组操作；`pages/tasks/sessions.rs::session_group_header` 的右键与「⋯」下拉共用同一份菜单，`layout.rs::group_menu_height` 改按 7 项估算，`tests/session_menu.rs` 边界与 `tests/workspace_menu.rs` 新增合并顺序用例同步；`cargo check` 无告警、`cargo test --bin ngy-rust-agent` 165 通过（未实拍：运行中实例占用 exe）。
+
+**分组头菜单项前加图标 2026-12-17（ADR-178）**：`pages/tasks/workspace_menu.rs` 的 `WorkspaceMenuEntry::icon` 与 `fill_group_menu` 给每项挂 `Icon::new(...)`（编程模式 Code、重命名 Pencil、查看根路径 FolderSearch、复制根路径 Copy、删除 Trash，组操作用 ChevronsDownUp/ChevronsUpDown 与 MessageSquarePlus）；`src/assets.rs` 的 `ExtraIcons` 补 `MessageSquarePlus` / `Pencil` / `FolderSearch`，图标资源测试与 `cargo test --bin ngy-rust-agent` 165 通过。
+
+**工作区行三点按钮改悬停显隐 2026-12-17（ADR-179）**：`pages/tasks/sessions.rs::session_group_header` 给 `row` 挂 `session-row-hover-{group_key}` 悬停组，行尾「⋯」包 `div().flex_none().invisible().group_hover(..., |s| s.visible())` 只在鼠标指向该行时显示；`cargo check` / `cargo build` / `cargo test --bin ngy-rust-agent` 165 通过，实拍确认悬停前隐藏、悬停 `ngy-audio-player` 行出现、移开消失。
+
+**打开工作区外文件前先确认 2026-12-17（ADR-181）**：`code-rs` 增绝对路径的读写 / stat / 媒体备源 / 系统打开 / 文件管理器定位；`pages/code/outside.rs` 挂确认层（「是否要允许打开工作区之外的文件？」+ 待打开路径 + 记住决定勾选框 + 取消 / 打开），勾选后写 `ui.json` 的 `openOutside` 直接放行；`code_drop_plan` 把拖入文件按工作区分流，页签路径对工作区外记正斜杠绝对路径，保存 / 重开 / 预览 / 媒体按 `code_path_is_outside` 分支、资源管理器相关菜单置灰；`cargo test -p code-rs` 12 路径用例 + `cargo test` 168 通过（另 1 条主题用例因并发 TabBar 改动失败，未实拍）。
+
+**编辑区接受系统文件拖放打开 2026-12-17（ADR-180）**：`code-rs/src/paths.rs` 新增 `relative_from_absolute`（两侧 `resolve_path` 后取工作区相对路径，拒绝根目录与越界）；`pages/code/editor.rs` 编辑区挂 `.on_drop::<ExternalPaths>` / `.drag_over::<ExternalPaths>` 与 `Shell::drop_code_files`，拖入的工作区内文件走 `open_code_file`，目录跳过，工作区外红字提示 `codeDropOutsideWorkspace`，六语补齐；`cargo test -p code-rs` 10 项与根包 166 通过，clippy 本次改动文件无告警（未实拍：未关闭运行中的旧实例）。
+
+**文件拖到资源管理器文件夹即复制 2026-12-17（ADR-182）**：`code-rs/src/fileops.rs` 新增 `CodeCopy` / `copy_files_into`（目标目录经 `resolve_in_workspace`，目录跳过，同名或批内重名写前统一 409，成功后返回相对路径）；`pages/code/explorer.rs` 新增 `Shell::drop_code_files_into`，文件夹行在 `context_menu` 前挂 `.when(is_dir, ...)` 的 `.on_drop::<ExternalPaths>` / `.drag_over::<ExternalPaths>` 并 `stop_propagation`，资源管理器面板根同挂一对事件落到工作区根 `""`，成功展开目标目录并 `reload_code_folder`、失败写面板红字；`crates/code-rs/tests/code_paths_test.rs` 新增复制 / 冲突 / 越界用例，`src/tests/code.rs` 新增落点源码扫描；`cargo test -p code-rs` 13 路径用例通过、`cargo test --bin ngy-rust-agent` 169 通过（另 1 条既有 TabBar 主题用例失败，与本条无关）；未实拍（需手动从资源管理器拖文件验证）。

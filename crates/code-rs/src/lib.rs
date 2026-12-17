@@ -16,14 +16,19 @@ pub mod which;
 
 pub use error::CodeError;
 pub use fileops::{
-    CodeEntry, CodeEntryCreate, CodeFile, CodeFileStat, CodeFileWrite, CodeRename, TreeListing,
-    create_entry, delete_file, read_file, read_tree, rename_entry, stat_file, write_file,
+    CodeCopy, CodeEntry, CodeEntryCreate, CodeFile, CodeFileStat, CodeFileWrite, CodeRename,
+    TreeListing, copy_files_into, create_entry, delete_file, read_absolute_file, read_file,
+    read_tree, rename_entry, stat_absolute_file, stat_file, write_absolute_file, write_file,
 };
 pub use git::{CodeGitChange, CodeGitResponse, git_status, parse_git_status};
-pub use paths::{relative_from_absolute, relative_to_root, resolve_in_workspace, workspace_root};
+pub use paths::{
+    absolute_code_path, is_absolute_code_path, relative_from_absolute, relative_to_root,
+    resolve_in_workspace, workspace_root,
+};
 pub use reveal::{
-    OpenCommand, RevealCommand, open_command, open_html_preview_in_default_app,
-    open_in_default_app, open_url_in_default_app, reveal_command, reveal_in_file_manager,
+    OpenCommand, RevealCommand, open_absolute_in_default_app, open_command,
+    open_html_preview_in_default_app, open_in_default_app, open_url_in_default_app,
+    reveal_absolute_in_file_manager, reveal_command, reveal_in_file_manager,
     write_html_preview_file,
 };
 pub use search::{CodeSearchMatch, CodeSearchResponse, search_files};

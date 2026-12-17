@@ -78,6 +78,38 @@ pub fn relative_from_absolute(root: &Path, target: &Path) -> Option<String> {
     }
 }
 
+/// Absolute path of a file outside the workspace, as a tab path (ADR-181):
+/// resolved through `resolve_path` (same `..` / symlink / casing rules as
+/// `relative_from_absolute`) and written with forward slashes so the window's
+/// `/`-split label and extension helpers keep working.
+pub fn absolute_code_path(target: &Path) -> Option<String> {
+    if !target.is_absolute() {
+        return None;
+    }
+    let resolved = resolve_path(target);
+    if !resolved.is_absolute() {
+        return None;
+    }
+    Some(resolved.to_string_lossy().replace('\\', "/"))
+}
+
+/// Whether a tab path names a file outside the workspace (ADR-181): workspace
+/// paths are relative, outside ones are absolute. Empty and relative strings
+/// answer false.
+pub fn is_absolute_code_path(path: &str) -> bool {
+    !path.is_empty() && Path::new(path).is_absolute()
+}
+
+/// Resolve an absolute path the window hands in after the user confirmed
+/// opening a file outside the workspace (ADR-181). Relative strings stay
+/// refused: only the drop / confirmation flow produces absolute paths.
+pub(crate) fn resolve_absolute_path(path: &str) -> Result<PathBuf, CodeError> {
+    if !is_absolute_code_path(path) {
+        return Err(CodeError::forbidden());
+    }
+    Ok(resolve_path(Path::new(path)))
+}
+
 /// `Path.resolve()` on a path that may not exist yet: resolve the existing
 /// ancestor (following symlinks) and normalise the rest lexically.
 pub fn resolve_path(path: &Path) -> PathBuf {
