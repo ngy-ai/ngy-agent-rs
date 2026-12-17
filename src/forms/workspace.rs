@@ -82,6 +82,10 @@ impl Shell {
         // 的模态，而不是一扇可以丢到后面、还能点回主窗口的无主窗口（ADR-173）。
         let pick_root = action_button(theme, tr(self.lang, "workspaceFormPickRoot"), false)
             .id("pick-workspace-root")
+            // 这一行用 items_stretch，按钮会被拉到和 Input 一样的高度；Div 里的文字
+            // 默认贴顶，补一个 flex + items_center 让字在拉高后的按钮里垂直居中。
+            .flex()
+            .items_center()
             .click(theme, move |_, window, app| {
                 let target = pick_target.clone();
                 let handle = window.window_handle();
@@ -117,9 +121,11 @@ impl Shell {
                     .gap_1()
                     .child(caption(tr(self.lang, "workspaceFormRoot")))
                     .child(
+                        // items_stretch 让按钮自动拉到和 Input 同高（Input 默认 Size::Medium，
+                        // 高 h_8），不在这一处写死像素，输入框换尺寸时按钮会自己跟上。
                         h_flex()
                             .gap_2()
-                            .items_center()
+                            .items_stretch()
                             .child(
                                 div()
                                     .flex_1()
