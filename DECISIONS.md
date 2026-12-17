@@ -7512,7 +7512,7 @@ Decision:
 1. 新增 `pages/code/open_with.rs`：`CodeOpenMode`（`Text` / `HtmlPreview` / `MarkdownPreview` / `MarkdownSplit` / `ImageViewer`），`code_open_modes_for_path` 按上述矩阵返回固定顺序。`CodeTab` 新增 `open_mode` 与 `editor_subscription`，删除 `CodeMode.preview_path`；切页签、重命名与换工作区时方式跟着页签保留，不再单独重定位预览路径。
 2. 面包屑右端：多读法文本页签用 gpui-kit `Button` + `PopupMenu` 下拉（右对齐、当前项带勾），HTML 分隔后保留「在新标签页中打开预览」；只有一种读法的文件继续显示语言模式。删除页签条右端的 `code_doc_preview_controls`。
 3. MD 混合：`code_markdown_split_body` 左半是可编辑 `Editor`、右半是 `markdown_view`（50/50、1px 分隔线、右侧独立滚动）；文本页签订阅 `EditorState` 的 `InputEvent::Change` 通知 `Shell`，右侧预览随输入实时重画。
-4. SVG 图片查看器：同一个文本页签只换渲染方式，用 `Image::from_bytes(ImageFormat::Svg, 编辑器当前缓冲区)` 渲染，未保存的修改也能看到；切回文本保留缓冲区与撤销栈。右键「重新打开编辑器的方式」里的图片查看器也接受 SVG。
+4. SVG 图片查看器：同一个文本页签只换渲染方式，用 `Image::from_bytes(ImageFormat::Svg, 编辑器当前缓冲区)` 渲染，未保存的修改也能看到；切回文本保留缓冲区与撤销栈。右键「重新打开编辑器的方式」仍不接管 SVG，避免把未保存的文本页签换成媒体页签而丢编辑内容。
 5. HTML 预览是原生 WebView2 子窗口：打开方式菜单展开时把 `open_with_menu_open` 纳入 `window_modal_open`，预览先隐藏，菜单收起后恢复（与 ADR-156 同口径）。
 6. 六份语言包补 `codeOpenWith` / `codeOpenWithHtmlPreview` / `codeOpenWithMarkdownPreview` / `codeOpenWithMarkdownSplit`；新增 `tests/code_open_with.rs` 5 项；顺手删掉 `shell/workbench.rs` 遗留的 `NGY_VERIFY_PREVIEW` 临时验收钩子。
 

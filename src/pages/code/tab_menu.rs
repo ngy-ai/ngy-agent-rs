@@ -425,10 +425,7 @@ impl Shell {
             return;
         };
         let matches_file = match mode {
-            CodeOpenWith::Image => {
-                code_media_kind_for_path(path) == Some(CodeMediaKind::Image)
-                    || code_is_svg_path(path)
-            }
+            CodeOpenWith::Image => code_media_kind_for_path(path) == Some(CodeMediaKind::Image),
             CodeOpenWith::Media => matches!(kind, CodeMediaKind::Audio | CodeMediaKind::Video),
             _ => false,
         };

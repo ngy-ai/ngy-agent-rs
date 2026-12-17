@@ -10,9 +10,7 @@ use std::path::{Path, PathBuf};
 
 use code_rs::{CodeEntry, CodeSearchMatch};
 
-pub(crate) use super::file_kind::{
-    code_format_bytes, code_is_archive_path, code_is_svg_path, code_mime_for_path,
-};
+pub(crate) use super::file_kind::{code_format_bytes, code_is_archive_path, code_mime_for_path};
 
 /// Monaco language ids from `web-admin/src/utils/language.js`, plus the file
 /// kinds the agent writes that the source map missed (ADR-134: jsonl, diff /
@@ -457,9 +455,7 @@ impl CodeOpenWith {
         let kind = code_media_kind_for_path(path);
         match self {
             CodeOpenWith::Text => is_text_tab,
-            CodeOpenWith::Image => {
-                kind == Some(CodeMediaKind::Image) || code_is_svg_path(path)
-            }
+            CodeOpenWith::Image => kind == Some(CodeMediaKind::Image),
             CodeOpenWith::Media => {
                 matches!(kind, Some(CodeMediaKind::Audio | CodeMediaKind::Video))
             }

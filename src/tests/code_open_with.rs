@@ -2,7 +2,7 @@
 //! 确实是左编辑器右预览（ADR-199）。
 
 use crate::i18n::{self, Lang};
-use crate::pages::code::model::{CodeOpenWith, CodePreviewKind};
+use crate::pages::code::model::CodePreviewKind;
 use crate::pages::code::open_with::{
     code_default_preview_mode, code_open_mode_available, code_open_modes_for_path, CodeOpenMode,
 };
@@ -59,8 +59,6 @@ fn svg_stays_text_first_but_can_open_in_the_image_viewer() {
         "icon.svg",
         CodeOpenMode::ImageViewer
     ));
-    assert!(CodeOpenWith::Image.available("icon.svg", true));
-    assert!(!CodeOpenWith::Media.available("icon.svg", true));
     assert_eq!(code_default_preview_mode("icon.svg"), None);
 }
 

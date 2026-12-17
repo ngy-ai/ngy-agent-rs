@@ -475,14 +475,11 @@ fn open_with_options_only_list_real_window_openers() {
         available("notes.pak", true),
         [CodeOpenWith::Text, CodeOpenWith::Archive, CodeOpenWith::System]
     );
-    // SVG 默认仍按文本打开，但右键也能切到图片查看器（ADR-199）。
+    // 源 `media.js` 把 svg 留给文本编辑器；被阻断的二进制页签只剩系统默认
+    // 应用这一条真实出口。
     assert_eq!(
         available("images/icon.svg", true),
-        [
-            CodeOpenWith::Text,
-            CodeOpenWith::Image,
-            CodeOpenWith::System
-        ]
+        [CodeOpenWith::Text, CodeOpenWith::System]
     );
     assert_eq!(available("bin/blob.dat", false), [CodeOpenWith::System]);
     assert_eq!(CodeOpenWith::Text.label_key(), "codeTabOpenWithText");

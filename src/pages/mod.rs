@@ -31,9 +31,9 @@ pub(crate) use code::model::{
     CodeMediaKind, CodeOpenWith, CodePreviewKind, CodeTabCloseScope, GitChangeTone, GitTreeRow,
     absolute_code_path, code_ancestor_folders, code_drop_plan, code_format_bytes,
     code_editor_profile, code_git_branch_label, code_git_tree_rows, code_grammar_for_path,
-    code_is_archive_path, code_is_svg_path, code_media_kind_for_path, code_mime_for_path,
-    code_preview_kind_for_path, code_search_groups, code_tab_close_targets, code_tab_dirty,
-    code_tree_rows, git_change_tone, is_external_code_href, resolve_code_preview_path,
+    code_is_archive_path, code_media_kind_for_path, code_mime_for_path, code_preview_kind_for_path,
+    code_search_groups, code_tab_close_targets, code_tab_dirty, code_tree_rows, git_change_tone,
+    is_external_code_href, resolve_code_preview_path,
 };
 pub(crate) use code::open_with::{
     CodeOpenMode, code_default_preview_mode, code_open_mode_available,
