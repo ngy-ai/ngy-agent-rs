@@ -419,7 +419,7 @@ impl Shell {
         };
         match code_rs::delete_file(&root, &path) {
             Ok(()) => {
-                self.close_code_tab_path(&path);
+                self.close_code_tab_path(&path, cx);
                 self.reload_code_parent(&path, cx);
                 self.code.notice = None;
             }

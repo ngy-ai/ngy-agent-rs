@@ -1,18 +1,14 @@
-//! 文件列里的非文本内容：图片预览、音视频播放入口、被拒绝文件的文件信息卡。
+//! 文件列里的非文本内容：图片预览、原生音视频播放器、被拒绝文件的文件信息卡。
 //!
-//! 源页面用 `<img>` / `<audio>` / `<video>` 内嵌预览；gpui 有图片元素，没有
-//! 音视频解码管线，所以图片直接渲染，音视频走 ffmpeg 备源 + WebView2 内嵌
-//! 播放器（ADR-175）。准备期间这张卡片显示探测 / 转码进度。
+//! 图片直接渲染；音频 / 视频走 `media-rs` 解码与 GPUI 原生控件（ADR-184），
+//! 不再创建 WebView 子窗口。元数据探测期间显示文件标题与「正在检查文件…」。
 
 use gpui_kit::{ObjectFit, StyledImage as _, img};
 
 use crate::*;
 
-use super::MediaPreparePhase;
-
 impl Shell {
-    /// 媒体页签的主体：图片自己显示，音频 / 视频交给播放器控制流——没准备好
-    /// 时是带进度的文件卡片，准备好后是内嵌的 WebView2 播放器。
+    /// 媒体页签的主体：图片直接显示；音频 / 视频显示原生信息区与播放器。
     pub(crate) fn code_media_view(
         &self,
         cx: &mut Context<Self>,
@@ -23,8 +19,51 @@ impl Shell {
         match kind {
             CodeMediaKind::Image => self.code_image_view(theme, tab),
             CodeMediaKind::Audio | CodeMediaKind::Video => {
-                self.code_media_player_body(cx, theme, tab)
+                self.code_media_session_view(cx, theme, tab)
             }
+        }
+    }
+
+    fn code_media_session_view(
+        &self,
+        cx: &mut Context<Self>,
+        theme: &Theme,
+        tab: &CodeTab,
+    ) -> AnyElement {
+        let Some(session) = self
+            .code
+            .media
+            .as_ref()
+            .filter(|session| session.path == tab.path)
+        else {
+            let lang = self.lang;
+            let name = tab.path.rsplit('/').next().unwrap_or(&tab.path).to_string();
+            return v_flex()
+                .flex_1()
+                .min_h(px(0.))
+                .min_w(px(0.))
+                .w_full()
+                .items_center()
+                .justify_center()
+                .gap_2()
+                .p_3()
+                .child(
+                    div()
+                        .text_sm()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(name),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(tr(lang, "codeMediaProbing")),
+                )
+                .into_any_element();
+        };
+        match session.effective_kind() {
+            CodeMediaKind::Video => self.code_video_view(cx, theme, tab, session),
+            _ => self.code_audio_view(cx, theme, tab, session),
         }
     }
 
@@ -79,146 +118,6 @@ impl Shell {
                     .child(stage),
             )
             .child(self.code_file_info_strip(theme, tab))
-            .into_any_element()
-    }
-
-    /// 音频 / 视频卡片：文件事实、准备进度与两枚按钮——在文件管理器中显示、
-    /// 播放（ffmpeg 备好后内嵌播放）。播放器就绪时这张卡片让位给子窗口。
-    pub(crate) fn code_player_card(
-        &self,
-        cx: &mut Context<Self>,
-        theme: &Theme,
-        tab: &CodeTab,
-    ) -> AnyElement {
-        let lang = self.lang;
-        let weak = cx.weak_entity();
-        let reveal_target = weak.clone();
-        let play_target = weak;
-        let reveal_path = tab.path.clone();
-        let play_path = tab.path.clone();
-        let name = tab
-            .path
-            .rsplit('/')
-            .next()
-            .unwrap_or(&tab.path)
-            .to_string();
-        let reveal_button = action_button(theme, tr(lang, "codeMenuRevealSystem"), false)
-            .id("code-media-reveal")
-            .click(theme, move |_, _, app| {
-                let target = reveal_target.clone();
-                let path = reveal_path.clone();
-                let _ = target.update(app, |this, cx| {
-                    this.reveal_code_path(&path);
-                    cx.notify();
-                });
-            });
-        let play_button = action_button(theme, tr(lang, "codeMediaPlay"), false)
-            .id("code-media-play")
-            .click(theme, move |_, window, app| {
-                let target = play_target.clone();
-                let path = play_path.clone();
-                let _ = target.update(app, |this, cx| {
-                    this.play_code_media(&path, window, cx);
-                });
-            });
-        let prepare = self
-            .code
-            .media_prepare
-            .as_ref()
-            .filter(|state| state.path == tab.path)
-            .cloned();
-        let mut card = v_flex()
-            .w_full()
-            .max_w(px(380.))
-            .gap_2()
-            .p_3()
-            .rounded_lg()
-            .border_1()
-            .border_color(theme.border)
-            .child(
-                div()
-                    .text_sm()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .whitespace_nowrap()
-                    .text_ellipsis()
-                    .child(name),
-            )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(code_mime_for_path(&tab.path)),
-            )
-            .child(self.code_file_facts(theme, tab));
-        if let Some(state) = prepare {
-            let (label, detail): (&str, Option<String>) = match state.phase {
-                MediaPreparePhase::Probing => (tr(lang, "codeMediaProbing"), None),
-                MediaPreparePhase::Preparing => (
-                    tr(lang, "codeMediaPreparing"),
-                    Some(tr(lang, "codeMediaPreparingHint").to_string()),
-                ),
-                MediaPreparePhase::Failed => (
-                    tr(lang, "codeMediaPrepareFailed"),
-                    state.error.clone(),
-                ),
-                MediaPreparePhase::Ready => (tr(lang, "codeLoading"), None),
-            };
-            card = card.child(
-                div()
-                    .text_xs()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(label),
-            );
-            if matches!(
-                state.phase,
-                MediaPreparePhase::Probing | MediaPreparePhase::Preparing
-            ) {
-                let percent = if state.phase == MediaPreparePhase::Probing {
-                    5.
-                } else {
-                    state.progress
-                };
-                card = card.child(
-                    div()
-                        .h(px(6.))
-                        .w_full()
-                        .rounded_full()
-                        .bg(theme.border)
-                        .child(
-                            div()
-                                .h_full()
-                                .w(px((percent.clamp(0., 100.) * 3.8) as f32))
-                                .max_w_full()
-                                .rounded_full()
-                                .bg(theme.accent),
-                        ),
-                );
-            }
-            if let Some(detail) = detail {
-                card = card.child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(detail),
-                );
-            }
-        }
-        v_flex()
-            .id("code-player-card-wrap")
-            .flex_1()
-            .min_h(px(0.))
-            .min_w(px(0.))
-            .w_full()
-            .items_center()
-            .justify_center()
-            .p_3()
-            .child(card.child(
-                h_flex()
-                    .justify_end()
-                    .gap_2()
-                    .child(reveal_button)
-                    .child(play_button),
-            ))
             .into_any_element()
     }
 
@@ -292,10 +191,7 @@ impl Shell {
         for (key, value) in [
             ("codeMediaInfoPath", tab.path.clone()),
             ("codeMediaInfoBytes", code_format_bytes(tab.size)),
-            (
-                "codeBlockedType",
-                code_mime_for_path(&tab.path).to_string(),
-            ),
+            ("codeBlockedType", code_mime_for_path(&tab.path).to_string()),
         ] {
             facts = facts.child(fact(theme, tr(lang, key), value));
         }
@@ -322,16 +218,11 @@ impl Shell {
                     .text_ellipsis()
                     .child(tab.path.clone()),
             )
-            .child(
-                div()
-                    .flex_shrink_0()
-                    .whitespace_nowrap()
-                    .child(format!(
-                        "{} \u{00b7} {}",
-                        code_mime_for_path(&tab.path),
-                        code_format_bytes(tab.size)
-                    )),
-            )
+            .child(div().flex_shrink_0().whitespace_nowrap().child(format!(
+                "{} \u{00b7} {}",
+                code_mime_for_path(&tab.path),
+                code_format_bytes(tab.size)
+            )))
             .into_any_element()
     }
 }

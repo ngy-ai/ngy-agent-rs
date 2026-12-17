@@ -272,13 +272,6 @@ fn absolute_file_helpers_work_outside_the_root_and_refuse_relative_paths() {
             CodeError::forbidden(),
             "{bad}"
         );
-        assert_eq!(
-            code_rs::media::prepare_absolute(bad, |_| {})
-                .err()
-                .unwrap(),
-            CodeError::forbidden(),
-            "{bad}"
-        );
     }
 
     // 不存在 / 目录是 404，二进制是 415：与沙箱内的同类错误一致。

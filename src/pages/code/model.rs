@@ -496,9 +496,12 @@ pub(crate) enum CodeMediaKind {
 const CODE_IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "avif"];
 
 const CODE_AUDIO_EXTENSIONS: &[&str] = &[
-    "mp3", "mp2", "mp1", "wav", "wave", "ogg", "oga", "ogx", "spx", "opus", "weba", "m4a", "m4b",
-    "aac", "flac", "wma", "ape", "aiff", "aif", "aifc", "amr", "ac3", "eac3", "dts", "au", "snd",
-    "mka", "wv", "tta", "caf", "rf64",
+    "mp3", "mp2", "mp1", "mpa", "wav", "wave", "ogg", "oga", "ogx", "spx", "opus", "weba",
+    "m4a", "m4b", "m4r", "m4p", "alac", "aac", "adts", "flac", "wma", "ape", "aiff", "aif",
+    "aifc", "amr", "awb", "ac3", "eac3", "ec3", "dts", "dtshd", "au", "snd", "mka", "wv", "tta",
+    "tak", "shn", "mpc", "dsf", "dff", "ra", "voc", "w64", "paf", "svx", "ircam", "sf", "mod",
+    "xm", "s3m", "it", "mtm", "umx", "gme", "nsf", "spc", "vgm", "vgz", "ay", "gbs", "hes",
+    "kss", "sap", "caf", "rf64", "mid", "midi",
 ];
 
 const CODE_VIDEO_EXTENSIONS: &[&str] = &[
@@ -531,6 +534,20 @@ pub(crate) fn code_media_kind_for_path(path: &str) -> Option<CodeMediaKind> {
         Some(CodeMediaKind::Video)
     } else {
         None
+    }
+}
+
+/// ffprobe 结果比扩展名更权威：纯音频的 `.3gp` / `.mp4` 该按音频展示，
+/// 带视频轨的文件即使落在音频扩展名上也按视频展示（ADR-184）。
+pub(crate) fn code_effective_media_kind(
+    requested: CodeMediaKind,
+    has_audio: bool,
+    has_video: bool,
+) -> CodeMediaKind {
+    match (has_audio, has_video) {
+        (_, true) => CodeMediaKind::Video,
+        (true, false) => CodeMediaKind::Audio,
+        (false, false) => requested,
     }
 }
 
@@ -667,11 +684,19 @@ pub(crate) fn code_mime_for_path(path: &str) -> &'static str {
         "avif" => "image/avif",
         "svg" => "image/svg+xml",
         "mp3" => "audio/mpeg",
-        "wav" | "wave" => "audio/wav",
-        "ogg" | "oga" => "audio/ogg",
-        "m4a" => "audio/mp4",
+        "wav" | "wave" | "w64" | "rf64" => "audio/wav",
+        "ogg" | "oga" | "opus" | "spx" => "audio/ogg",
+        "m4a" | "m4b" | "m4r" | "m4p" | "alac" => "audio/mp4",
         "flac" => "audio/flac",
         "aac" => "audio/aac",
+        "ape" => "audio/x-ape",
+        "wma" => "audio/x-ms-wma",
+        "aiff" | "aif" | "aifc" => "audio/aiff",
+        "amr" | "awb" => "audio/amr",
+        "mid" | "midi" => "audio/midi",
+        "mka" => "audio/x-matroska",
+        "ac3" | "eac3" | "ec3" => "audio/ac3",
+        "dts" | "dtshd" => "audio/vnd.dts",
         "mp4" | "m4v" => "video/mp4",
         "webm" => "video/webm",
         "mkv" => "video/x-matroska",

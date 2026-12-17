@@ -11,11 +11,6 @@ impl Render for Shell {
         if !self.code_html_preview_shown() {
             self.hide_code_html_preview();
         }
-        // 媒体播放器同样是原生子窗口（ADR-175），页签切走 / 弹层打开时藏起
-        // 来，否则它会浮在 GPUI 画出的别的页面之上。
-        if !self.code_media_player_shown() {
-            self.hide_code_media_player();
-        }
         // 颜色先取出来（`Hsla` 是 Copy）：下面 `sidebar` / `body` 要 `cx` 的可变借用，
         // 与 `cx.theme()` 借出的那一个不能同时活着。
         let background = cx.theme().background;

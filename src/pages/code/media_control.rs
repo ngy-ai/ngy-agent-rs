@@ -1,243 +1,438 @@
-//! 播放按钮到播放器之间的控制流：后台探测 / 转码、进度回传、WebView 生命周期。
+//! 原生媒体页签的控制流（ADR-184）：后台 ffprobe 探测、播放器生命周期、
+//! 进度轮询与视频帧转换。界面绘制在 `media_player.rs` 与 `preview.rs`。
 //!
-//! 源 `useMediaSource` 先问服务端文件能不能直接播，不能就起一个转码任务并
-//! 每 700ms 轮询进度。桌面端没有服务端，这一步落在 `code_rs::media`，跑在
-//! GPUI 后台执行器上；进度用一条 channel 回到窗口，WebView 在结果就绪后
-//! 才建，避免把「正在转码」的文件交给解码器。
+//! 一次只保留活动页签的媒体会话：切页签、关文件、离开代码上下文都停止
+//! 播放并丢弃播放器；播放器在第一次点播放时才创建，打开页签只读元数据。
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use std::time::Duration;
 
-use gpui_kit::{Context, Window};
+use gpui_kit::RenderImage;
+use gpui_kit::component::slider::{SliderEvent, SliderState};
 
 use crate::*;
 
-use super::{MediaPreparePhase, MediaPrepareState};
-use super::media_player::{
-    CodeMediaPlayer, ProtocolState, SourceFile, build_player, media_player_body, player_html,
-    player_parent_window,
-};
-
 impl Shell {
-    /// 播放器此时是否该显示在屏幕上：活动页签是音视频、准备完成、并且没有
-    /// 模态层压住（原生子窗口会盖住模态层，ADR-156）。
-    pub(crate) fn code_media_player_shown(&self) -> bool {
-        let Some(tab) = self.active_tab_ref() else {
-            return false;
-        };
-        if !matches!(
-            tab.content,
-            CodeTabContent::Media(CodeMediaKind::Audio | CodeMediaKind::Video)
-        ) {
-            return false;
+    /// 页签路径对应的磁盘绝对路径（工作区外页签本身就是绝对路径）。
+    pub(crate) fn code_media_abs_path(&self, path: &str) -> Option<PathBuf> {
+        if code_path_is_outside(path) {
+            Some(PathBuf::from(path))
+        } else {
+            self.code.root.as_ref().map(|root| root.join(path))
         }
-        if self.window_modal_open() {
-            return false;
-        }
-        let ready = self.code.media_prepare.as_ref().is_some_and(|state| {
-            state.path == tab.path && state.phase == MediaPreparePhase::Ready
+    }
+
+    /// 让媒体会话跟上当前活动页签：音频 / 视频页签启动探测，其余页签停止播放。
+    pub(crate) fn sync_code_media_for_active_tab(&mut self, cx: &mut Context<Self>) {
+        let target = self.code.active_tab.as_deref().and_then(|active| {
+            self.code
+                .tabs
+                .iter()
+                .find(|tab| tab.path == active)
+                .and_then(|tab| match &tab.content {
+                    CodeTabContent::Media(kind @ (CodeMediaKind::Audio | CodeMediaKind::Video)) => {
+                        Some((tab.path.clone(), *kind))
+                    }
+                    _ => None,
+                })
         });
-        if !ready {
-            return false;
-        }
-        if self.code.open {
-            return true;
-        }
-        !self.workbench.management_view
-            && self.workbench.right_panel.is_some()
-            && self.workbench.dock_note.is_none()
-    }
-
-    pub(crate) fn hide_code_media_player(&self) {
-        if let Some(player) = &self.code.media_player {
-            player.hide();
+        match target {
+            Some((path, kind)) => self.start_code_media_session(&path, kind, cx),
+            None => self.stop_code_media_session(),
         }
     }
 
-    /// 点「播放」：先在后台探测 / 转码，再把 WebView2 播放器挂到编辑区。
-    /// 转码期间卡片上画进度，完成后页面自动开始播放（源 `useMediaSource`）。
-    pub(crate) fn play_code_media(
+    pub(crate) fn start_code_media_session(
         &mut self,
         path: &str,
-        window: &mut Window,
+        kind: CodeMediaKind,
         cx: &mut Context<Self>,
     ) {
-        let Some(root) = self.code.root.clone() else {
-            return;
-        };
-        if code_media_kind_for_path(path).is_none() {
+        if matches!(kind, CodeMediaKind::Image) {
+            self.stop_code_media_session();
             return;
         }
-        let lang = self.lang;
-        let dark = cx.theme().mode == ThemeMode::Dark;
-        let name = path.rsplit('/').next().unwrap_or(path).to_string();
-
-        self.code.media_generation += 1;
-        let generation = self.code.media_generation;
-        self.code.media_player = None;
-        self.code.media_prepare = Some(MediaPrepareState {
-            path: path.to_string(),
-            phase: MediaPreparePhase::Probing,
-            progress: 0.,
-            error: None,
-        });
-
-        let Some(parent) = player_parent_window(window) else {
-            self.code.media_prepare = None;
-            self.code.file_error = Some(tr(lang, "codeFileOpenFailed").to_string());
-            cx.notify();
+        if self
+            .code
+            .media
+            .as_ref()
+            .is_some_and(|session| session.path == path && session.kind == kind)
+        {
+            return;
+        }
+        let (volume, muted) = self
+            .code
+            .media
+            .as_ref()
+            .map(|session| (session.volume, session.muted))
+            .unwrap_or((1.0, false));
+        self.stop_code_media_session();
+        let Some(absolute_path) = self.code_media_abs_path(path) else {
             return;
         };
-        let state = Arc::new(Mutex::new(ProtocolState::default()));
+        let generation = self.code.media_generation;
+        let seek_slider = cx.new(|_| {
+            SliderState::new()
+                .min(0.0)
+                .max(1.0)
+                .step(0.001)
+                .default_value(0.0)
+        });
+        let volume_slider = cx.new(|_| {
+            SliderState::new()
+                .min(0.0)
+                .max(1.0)
+                .step(0.01)
+                .default_value(volume)
+        });
+        let seek_subscription = cx.subscribe(&seek_slider, |this, _, event: &SliderEvent, cx| {
+            this.on_code_media_seek_event(event, cx);
+        });
+        let volume_subscription =
+            cx.subscribe(&volume_slider, |this, _, event: &SliderEvent, cx| {
+                this.on_code_media_volume_event(event, cx);
+            });
 
-        // 进度和结果分两条异步链：进度只是界面数字，转码才能放到后台执行器
-        // 上跑（一次可能几分钟）。代号把迟到消息挡在旧一轮之外。
-        let (progress_tx, progress_rx) = flume::unbounded::<(u64, f64)>();
-        let progress_target = cx.weak_entity();
-        cx.spawn(async move |_, cx| {
-            while let Ok((gen_id, value)) = progress_rx.recv_async().await {
-                let Some(shell) = progress_target.upgrade() else {
-                    break;
-                };
-                shell.update(cx, |this, cx| {
-                    if this.code.media_generation != gen_id {
-                        return;
-                    }
-                    if let Some(prep) = &mut this.code.media_prepare {
-                        prep.phase = MediaPreparePhase::Preparing;
-                        prep.progress = value;
-                    }
-                    cx.notify();
-                });
-            }
-        })
-        .detach();
+        self.code.media = Some(CodeMediaSession {
+            path: path.to_string(),
+            absolute_path: absolute_path.clone(),
+            kind,
+            phase: CodeMediaPhase::Loading,
+            metadata: None,
+            error: None,
+            unsupported: false,
+            player: None,
+            state: media_rs::PlaybackState::Paused,
+            position: 0.0,
+            duration: 0.0,
+            volume,
+            muted,
+            seek_slider,
+            volume_slider,
+            _subscriptions: vec![seek_subscription, volume_subscription],
+            seek_dragging: false,
+            image: None,
+            frame_serial: 0,
+            generation,
+        });
 
-        let relative = path.to_string();
-        let display_path = relative.clone();
-        let outside = code_path_is_outside(&relative);
-        let build_state = state.clone();
-        let report = progress_tx.clone();
-        let prepare_target = cx.weak_entity();
-        cx.spawn(async move |_, cx| {
+        cx.spawn(async move |this, cx| {
             let result = cx
                 .background_executor()
-                .spawn(async move {
-                    let on_progress = move |value| {
-                        let _ = report.send((generation, value));
-                    };
-                    // 工作区外页签的路径是绝对路径（ADR-181）：确认层放行后照样探测 / 备源。
-                    if outside {
-                        code_rs::media::prepare_absolute(&relative, on_progress)
-                    } else {
-                        code_rs::media::prepare(&root, &relative, on_progress)
-                    }
-                })
+                .spawn(async move { media_rs::probe(&absolute_path) })
                 .await;
-            drop(progress_tx);
-            // 先写协议状态再建 WebView：`build_player` 的 `with_url` 是唯一会
-            // 把 `ngymedia://` 改写成 WebView2 可注册地址的路径（wry 的
-            // `WebView::load_url` 不改），建好之后再导航只会得到空白页。
-            if let Ok(prepared) = &result {
-                // 源按扩展名决定 `<video>` / `<audio>`；纯音频的 .3gp / .mov
-                // 转码后是 mp3，按探测结果选才能画出音频占位而不是黑框。
-                let html_kind = if prepared.info.has_video { "video" } else { "audio" };
-                let html = player_html(
-                    lang,
-                    &name,
-                    html_kind,
-                    prepared.converted,
-                    &prepared.note,
-                    dark,
-                );
-                let source = SourceFile {
-                    path: prepared.play_path.clone(),
-                    mime: prepared.mime.clone(),
-                };
-                if let Ok(mut guard) = state.lock() {
-                    guard.html = html;
-                    guard.source = Some(source);
-                }
-            }
-            let built = match &result {
-                Ok(_) => Some(build_player(&parent, build_state).await),
-                Err(_) => None,
-            };
-            let Some(shell) = prepare_target.upgrade() else {
-                return;
-            };
-            shell.update(cx, |this, cx| {
-                if this.code.media_generation != generation {
-                    return;
-                }
-                match (result, built) {
-                    (Ok(_), Some(Ok(webview))) => {
-                        let player = CodeMediaPlayer::new(webview);
-                        this.code.media_player = Some(player);
-                        this.code.media_prepare = Some(MediaPrepareState {
-                            path: display_path.clone(),
-                            phase: MediaPreparePhase::Ready,
-                            progress: 100.,
-                            error: None,
-                        });
-                        this.code.file_error = None;
-                        eprintln!("[code] media player ready {display_path}");
-                    }
-                    (Ok(prepared), Some(Err(error))) => {
-                        let message = error.to_string();
-                        eprintln!("[code] media player failed: {message}");
-                        this.code.media_prepare = Some(MediaPrepareState {
-                            path: display_path.clone(),
-                            phase: MediaPreparePhase::Failed,
-                            progress: 100.,
-                            error: Some(message),
-                        });
-                        this.code.file_error = Some(format!(
-                            "{}: {}",
-                            tr(lang, "codeFileOpenFailed"),
-                            prepared.note
-                        ));
-                    }
-                    (Ok(_), None) => {
-                        let message = tr(lang, "codeFileOpenFailed").to_string();
-                        this.code.media_prepare = Some(MediaPrepareState {
-                            path: display_path.clone(),
-                            phase: MediaPreparePhase::Failed,
-                            progress: 100.,
-                            error: Some(message.clone()),
-                        });
-                        this.code.file_error = Some(message);
-                    }
-                    (Err(error), _) => {
-                        eprintln!("[code] media prepare {display_path} failed: {}", error.detail);
-                        this.code.media_prepare = Some(MediaPrepareState {
-                            path: display_path.clone(),
-                            phase: MediaPreparePhase::Failed,
-                            progress: 0.,
-                            error: Some(error.detail.clone()),
-                        });
-                        this.code.file_error = Some(error.detail);
-                    }
-                }
-                cx.notify();
+            let _ = this.update(cx, |this, cx| {
+                this.finish_code_media_probe(generation, result, cx);
             });
         })
         .detach();
         cx.notify();
     }
 
-    /// 编辑区主体：准备完成就显示播放器子窗口，否则显示带进度 / 错误的卡片。
-    pub(crate) fn code_media_player_body(
-        &self,
+    fn finish_code_media_probe(
+        &mut self,
+        generation: u64,
+        result: Result<media_rs::MediaMetadata, media_rs::MediaError>,
         cx: &mut Context<Self>,
-        theme: &Theme,
-        tab: &CodeTab,
-    ) -> AnyElement {
-        let ready = self.code.media_prepare.as_ref().is_some_and(|state| {
-            state.path == tab.path && state.phase == MediaPreparePhase::Ready
-        });
-        if ready && let Some(player) = &self.code.media_player {
-            return media_player_body(player, !self.code.open);
+    ) {
+        let poster_request = {
+            let Some(session) = self.code.media.as_mut() else {
+                return;
+            };
+            if session.generation != generation {
+                return;
+            }
+            match result {
+                Ok(metadata) => {
+                    let has_audio = metadata.has_audio();
+                    let has_video = metadata.has_video();
+                    if !has_audio && !has_video {
+                        session.phase = CodeMediaPhase::Failed;
+                        session.unsupported = true;
+                        session.error = None;
+                        cx.notify();
+                        return;
+                    }
+                    session.duration = metadata.duration.max(0.0);
+                    session.phase = CodeMediaPhase::Ready;
+                    session.error = None;
+                    session.unsupported = false;
+                    let poster = metadata
+                        .video
+                        .clone()
+                        .map(|video| (session.absolute_path.clone(), video));
+                    session.metadata = Some(metadata);
+                    poster
+                }
+                Err(error) => {
+                    session.phase = CodeMediaPhase::Failed;
+                    session.unsupported = false;
+                    session.error = Some(error.message);
+                    cx.notify();
+                    return;
+                }
+            }
+        };
+        if let Some((path, video)) = poster_request {
+            self.spawn_code_media_poster(generation, path, video, cx);
         }
-        self.code_player_card(cx, theme, tab)
+        cx.notify();
     }
+
+    fn spawn_code_media_poster(
+        &mut self,
+        generation: u64,
+        path: PathBuf,
+        video: media_rs::VideoStreamInfo,
+        cx: &mut Context<Self>,
+    ) {
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move { media_rs::extract_poster(&path, &video) })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                let Some(session) = this.code.media.as_mut() else {
+                    return;
+                };
+                if session.generation != generation {
+                    return;
+                }
+                if session.frame_serial > 0 {
+                    return;
+                }
+                if let Ok(frame) = result
+                    && let Some(image) = code_media_render_image(&frame)
+                {
+                    session.image = Some(image);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// 停止当前媒体会话并让迟到的探测 / 轮询结果失效。
+    pub(crate) fn stop_code_media_session(&mut self) {
+        self.code.media_generation = self.code.media_generation.wrapping_add(1);
+        if let Some(session) = self.code.media.take()
+            && let Some(player) = &session.player
+        {
+            player.stop();
+        }
+    }
+
+    pub(crate) fn toggle_code_media_play(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (generation, need_poll) = {
+            let Some(session) = self.code.media.as_mut() else {
+                return;
+            };
+            if session.phase != CodeMediaPhase::Ready {
+                return;
+            }
+            if session.player.is_none() {
+                let Some(metadata) = session.metadata.clone() else {
+                    return;
+                };
+                let player = media_rs::MediaPlayer::new(session.absolute_path.clone(), metadata);
+                player.set_volume(session.volume);
+                player.set_muted(session.muted);
+                if session.position > 0.001 {
+                    player.seek(session.position);
+                }
+                session.player = Some(player);
+                session.state = media_rs::PlaybackState::Paused;
+                (session.generation, true)
+            } else {
+                (session.generation, false)
+            }
+        };
+        if need_poll {
+            self.spawn_code_media_poll(generation, window, cx);
+        }
+        let Some(session) = self.code.media.as_mut() else {
+            return;
+        };
+        if session.generation != generation {
+            return;
+        }
+        let Some(player) = session.player.as_ref() else {
+            return;
+        };
+        if player.snapshot().state == media_rs::PlaybackState::Playing {
+            player.pause();
+            session.state = media_rs::PlaybackState::Paused;
+        } else {
+            player.play();
+            session.state = media_rs::PlaybackState::Playing;
+        }
+        cx.notify();
+    }
+
+    fn spawn_code_media_poll(
+        &mut self,
+        generation: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.spawn_in(window, async move |this, cx| {
+            let mut interval = Duration::from_millis(16);
+            loop {
+                cx.background_executor().timer(interval).await;
+                let state = this.update_in(cx, |this, window, cx| {
+                    let Some(session) = this.code.media.as_mut() else {
+                        return (false, false);
+                    };
+                    if session.generation != generation {
+                        return (false, false);
+                    }
+                    let Some(player) = session.player.as_ref() else {
+                        return (false, false);
+                    };
+                    let snapshot = player.snapshot();
+                    let mut changed = false;
+                    if session.state != snapshot.state
+                        || (session.position - snapshot.position).abs() >= 0.001
+                        || session.error != snapshot.error
+                        || session.muted != snapshot.muted
+                        || (session.volume - snapshot.volume).abs() >= 0.001
+                    {
+                        session.state = snapshot.state;
+                        if !session.seek_dragging {
+                            session.position = snapshot.position;
+                        }
+                        session.error = snapshot.error.clone();
+                        session.muted = snapshot.muted;
+                        session.volume = snapshot.volume;
+                        changed = true;
+                    }
+                    if session.duration <= 0.0 && snapshot.duration > 0.0 {
+                        session.duration = snapshot.duration;
+                        changed = true;
+                    }
+                    if snapshot.frame_serial != session.frame_serial
+                        && let Some((serial, frame)) = player.latest_frame(session.frame_serial)
+                    {
+                        if let Some(image) = code_media_render_image(&frame) {
+                            session.image = Some(image);
+                        }
+                        session.frame_serial = serial;
+                        changed = true;
+                    }
+                    if !session.seek_dragging && session.duration > 0.0 {
+                        let fraction = (session.position / session.duration).clamp(0.0, 1.0) as f32;
+                        let current = session.seek_slider.read(cx).value().end();
+                        if (current - fraction).abs() > 0.002 {
+                            session.seek_slider.update(cx, |state, cx| {
+                                state.set_value(fraction, window, cx);
+                            });
+                            changed = true;
+                        }
+                    }
+                    if changed {
+                        cx.notify();
+                    }
+                    (true, session.state == media_rs::PlaybackState::Playing)
+                });
+                match state {
+                    Ok((true, playing)) => {
+                        interval = if playing {
+                            Duration::from_millis(16)
+                        } else {
+                            Duration::from_millis(40)
+                        };
+                    }
+                    _ => break,
+                }
+            }
+        })
+        .detach();
+    }
+
+    fn on_code_media_seek_event(&mut self, event: &SliderEvent, cx: &mut Context<Self>) {
+        let Some(session) = self.code.media.as_mut() else {
+            return;
+        };
+        match event {
+            SliderEvent::Change(value) => {
+                session.seek_dragging = true;
+                if session.duration > 0.0 {
+                    session.position = (value.end().clamp(0.0, 1.0) as f64 * session.duration)
+                        .min(session.duration);
+                }
+                cx.notify();
+            }
+            SliderEvent::Release(value) => {
+                session.seek_dragging = false;
+                if session.duration > 0.0 {
+                    let position = (value.end().clamp(0.0, 1.0) as f64 * session.duration)
+                        .min(session.duration);
+                    session.position = position;
+                    if let Some(player) = &session.player {
+                        player.seek(position);
+                        if session.state == media_rs::PlaybackState::Ended {
+                            session.state = media_rs::PlaybackState::Paused;
+                        }
+                    }
+                }
+                cx.notify();
+            }
+        }
+    }
+
+    fn on_code_media_volume_event(&mut self, event: &SliderEvent, cx: &mut Context<Self>) {
+        let value = match event {
+            SliderEvent::Change(value) | SliderEvent::Release(value) => value.end(),
+        };
+        self.set_code_media_volume(value, cx);
+    }
+
+    fn set_code_media_volume(&mut self, volume: f32, cx: &mut Context<Self>) {
+        let Some(session) = self.code.media.as_mut() else {
+            return;
+        };
+        let volume = if volume.is_finite() {
+            volume.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        let changed = (session.volume - volume).abs() > 0.0005;
+        session.volume = volume;
+        if changed && volume > 0.0 && session.muted {
+            session.muted = false;
+            if let Some(player) = &session.player {
+                player.set_muted(false);
+            }
+        }
+        if let Some(player) = &session.player {
+            player.set_volume(volume);
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn toggle_code_media_mute(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = self.code.media.as_mut() else {
+            return;
+        };
+        let effective_muted = session.muted || session.volume <= 0.001;
+        session.muted = !effective_muted;
+        if !session.muted && session.volume <= 0.001 {
+            session.volume = 0.8;
+            session.volume_slider.update(cx, |state, cx| {
+                state.set_value(0.8, window, cx);
+            });
+        }
+        if let Some(player) = &session.player {
+            player.set_muted(session.muted);
+            player.set_volume(session.volume);
+        }
+        cx.notify();
+    }
+}
+
+/// ffmpeg 输出 BGRA；GPUI 的 `RenderImage` 也按 BGRA 上传（gpui-pre 解码
+/// 静态图片时会把 RGBA 交换成 BGRA）。`RgbaImage` 这里只是四字节像素容器。
+pub(crate) fn code_media_render_image(frame: &media_rs::VideoFrame) -> Option<Arc<RenderImage>> {
+    let buffer = image::RgbaImage::from_raw(frame.width, frame.height, frame.pixels.clone())?;
+    Some(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
 }

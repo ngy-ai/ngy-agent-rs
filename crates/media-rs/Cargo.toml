@@ -1,0 +1,12 @@
+[package]
+name = "media-rs"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# ffprobe writes JSON; the player reads container and stream fields.
+serde_json = "1"
+# 音频输出：Windows 走 WASAPI，macOS / Linux 走各自后端；不依赖 GPUI。
+cpal = "0.18"
+# 解码线程 → 音频回调的无锁环形缓冲。
+ringbuf = "0.4"

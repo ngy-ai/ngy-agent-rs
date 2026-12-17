@@ -7,8 +7,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use gpui_kit::FocusHandle;
+use gpui_kit::RenderImage;
+use gpui_kit::component::slider::SliderState;
 
 use crate::*;
 
@@ -108,24 +111,62 @@ pub(crate) enum CodeBlockedReason {
     TooLarge,
 }
 
-/// 媒体准备到哪一步。源 `useMediaSource` 的 `probing` / `preparing` / `ready` /
-/// `failed`：转码可能要几分钟，窗口得把进度画出来而不是卡住。
+/// 媒体页签的加载阶段：ffprobe 探测中 / 就绪 / 失败。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum MediaPreparePhase {
+pub(crate) enum CodeMediaPhase {
     #[default]
-    Probing,
-    Preparing,
+    Loading,
     Ready,
     Failed,
 }
 
-/// 当前媒体文件的准备状态（一次只准备一个文件）。
-#[derive(Clone, Debug, Default)]
-pub(crate) struct MediaPrepareState {
+/// 当前音频 / 视频页签的原生播放状态。
+///
+/// 一次只保留一个媒体会话：切到别的页签、关闭文件或离开代码上下文就停止
+/// 播放并丢弃播放器（ADR-184）。播放器在第一次点播放时才创建，打开页签
+/// 只做后台 ffprobe 探测，所以不会有「一打开就出声」的意外。
+pub(crate) struct CodeMediaSession {
     pub(crate) path: String,
-    pub(crate) phase: MediaPreparePhase,
-    pub(crate) progress: f64,
+    pub(crate) absolute_path: PathBuf,
+    pub(crate) kind: CodeMediaKind,
+    pub(crate) phase: CodeMediaPhase,
+    pub(crate) metadata: Option<media_rs::MediaMetadata>,
     pub(crate) error: Option<String>,
+    /// 探测成功但既没有音频也没有视频（例如把图片改名成音频后缀）。
+    pub(crate) unsupported: bool,
+    pub(crate) player: Option<media_rs::MediaPlayer>,
+    pub(crate) state: media_rs::PlaybackState,
+    pub(crate) position: f64,
+    pub(crate) duration: f64,
+    pub(crate) volume: f32,
+    pub(crate) muted: bool,
+    /// 进度条与音量条存 0..1 的比例；倍率固定，元数据晚到也不用改范围。
+    pub(crate) seek_slider: Entity<SliderState>,
+    pub(crate) volume_slider: Entity<SliderState>,
+    pub(crate) _subscriptions: Vec<Subscription>,
+    pub(crate) seek_dragging: bool,
+    /// 视频画面（或暂停时的首帧海报），直接用 GPUI 的 `RenderImage` 绘制。
+    pub(crate) image: Option<Arc<RenderImage>>,
+    pub(crate) frame_serial: u64,
+    pub(crate) generation: u64,
+}
+
+impl CodeMediaSession {
+    pub(crate) fn effective_kind(&self) -> CodeMediaKind {
+        match &self.metadata {
+            Some(metadata) => {
+                code_effective_media_kind(self.kind, metadata.has_audio(), metadata.has_video())
+            }
+            None => self.kind,
+        }
+    }
+
+    pub(crate) fn has_audio(&self) -> bool {
+        self.metadata
+            .as_ref()
+            .is_some_and(|metadata| metadata.has_audio())
+    }
+
 }
 
 /// 一个页签的内容：文本可编辑，图片/音视频是媒体预览，被拒绝的文件是文件信息卡。
@@ -203,10 +244,8 @@ pub(crate) struct CodeMode {
     pub(crate) html_preview_error: Option<String>,
     /// 创建 / 释放代号：释放代码上下文后迟到的创建回调按代号丢弃。
     pub(crate) html_preview_generation: u64,
-    /// 内嵌音视频播放器（ADR-175）：转码完成后建的 WebView2 子窗口，跟着
-    /// 代码上下文一起创建 / 释放；切换页签时只隐藏不销毁。
-    pub(crate) media_player: Option<Rc<media_player::CodeMediaPlayer>>,
-    pub(crate) media_prepare: Option<MediaPrepareState>,
+    /// 当前媒体页签的原生播放会话（ADR-184）。
+    pub(crate) media: Option<CodeMediaSession>,
     /// 迟到回调的代号：切工作区 / 换文件时丢弃旧一轮的探测与转码结果。
     pub(crate) media_generation: u64,
     pub(crate) active_tab: Option<String>,
@@ -334,8 +373,7 @@ impl Shell {
         self.code.git_generation += 1;
         self.code.html_preview_generation += 1;
         self.code.media_generation += 1;
-        self.code.media_prepare = None;
-        self.code.media_player = None;
+        self.code.media = None;
         if let Some(session) = self.code.terminal.as_mut() {
             session.terminal.close();
         }

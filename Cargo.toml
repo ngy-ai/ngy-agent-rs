@@ -7,7 +7,7 @@ edition = "2024"
 # an explicit workspace they still build, but `cargo test -p dao-rs` refuses to run a
 # package that has dev-dependencies and is "not a member" — so they are named here.
 [workspace]
-members = ["dao-rs", "crates/agent-rs", "crates/code-rs", "crates/cron-rs", "crates/skill-rs", "crates/mcp-probe", "crates/policy-rs", "crates/terminal-rs"]
+members = ["dao-rs", "crates/agent-rs", "crates/code-rs", "crates/cron-rs", "crates/skill-rs", "crates/mcp-probe", "crates/media-rs", "crates/policy-rs", "crates/terminal-rs"]
 resolver = "3"
 
 [dependencies]
@@ -34,6 +34,12 @@ agent-rs = { path = "crates/agent-rs" }
 # 编程模式的后端（ADR-111）：工作区文件树 / 读写 / 搜索 / git 状态，以及 ConPTY 终端。
 # 和上面几个 crate 一样不依赖 gpui，窗口只调函数、拿结构体。
 code-rs = { path = "crates/code-rs" }
+# 音视频的原生播放内核（ADR-184）：ffprobe 元数据 + ffmpeg 解码 + cpal 输出。
+# 和上面几个 crate 一样不依赖 gpui，窗口只发命令、读快照、拿视频帧。
+media-rs = { path = "crates/media-rs" }
+# 视频帧以 BGRA 字节送入 GPUI 的 `RenderImage`；`image` 0.25 已在 gpui-pre
+# 的依赖树里，这里只借用它的 `Frame` / `RgbaImage` 容器，不新增版本。
+image = { version = "0.25.10", default-features = false }
 terminal-rs = { path = "crates/terminal-rs" }
 chrono = "0.4"
 # 窗口自己的偏好写一行 JSON（ADR-054）。它已经在依赖树里（dao-rs 用它读写 settings

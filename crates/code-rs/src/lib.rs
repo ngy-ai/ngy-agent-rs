@@ -8,7 +8,6 @@
 pub mod error;
 pub mod fileops;
 pub mod git;
-pub mod media;
 pub mod paths;
 pub mod reveal;
 pub mod search;

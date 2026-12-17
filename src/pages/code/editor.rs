@@ -42,6 +42,7 @@ impl Shell {
             self.code.active_tab = Some(path.to_string());
             self.code.file_error = None;
             self.reveal_active_code_tab();
+            self.sync_code_media_for_active_tab(cx);
             cx.notify();
             return;
         }
@@ -64,6 +65,7 @@ impl Shell {
             self.code.file_error = None;
             self.code.notice = None;
             self.reveal_active_code_tab();
+            self.sync_code_media_for_active_tab(cx);
             cx.notify();
             return;
         }
@@ -82,6 +84,7 @@ impl Shell {
                     self.code.active_tab = Some(path.to_string());
                     self.code.file_error = None;
                     self.reveal_active_code_tab();
+                    self.sync_code_media_for_active_tab(cx);
                     cx.notify();
                     return;
                 }
@@ -111,6 +114,7 @@ impl Shell {
                 self.code.file_error = None;
                 self.code.notice = None;
                 self.reveal_active_code_tab();
+                self.sync_code_media_for_active_tab(cx);
             }
             Err(error) => {
                 // 415（二进制）/ 413（过大）是编辑器拒绝，不是打开失败：源里
@@ -133,6 +137,7 @@ impl Shell {
                     self.code.file_error = None;
                     self.code.notice = None;
                     self.reveal_active_code_tab();
+                    self.sync_code_media_for_active_tab(cx);
                 } else {
                     eprintln!("[code] open file {path} failed: {}", error.detail);
                     self.code.file_error = Some(error.detail);
@@ -176,7 +181,7 @@ impl Shell {
         }
     }
 
-    pub(crate) fn close_code_tab_path(&mut self, path: &str) {
+    pub(crate) fn close_code_tab_path(&mut self, path: &str, cx: &mut Context<Self>) {
         let Some(index) = self.code.tabs.iter().position(|tab| tab.path == path) else {
             return;
         };
@@ -192,6 +197,7 @@ impl Shell {
         }
         self.code.file_error = None;
         self.reveal_active_code_tab();
+        self.sync_code_media_for_active_tab(cx);
         eprintln!("[code] close tab {path}");
     }
 
@@ -199,7 +205,7 @@ impl Shell {
         let Some(path) = self.code.active_tab.clone() else {
             return;
         };
-        self.close_code_tab_path(&path);
+        self.close_code_tab_path(&path, cx);
         cx.notify();
     }
 
@@ -252,6 +258,7 @@ impl Shell {
             self.code.file_error = None;
         }
         self.reveal_active_code_tab();
+        self.sync_code_media_for_active_tab(cx);
         eprintln!(
             "[code] close tabs scope={scope:?} by={path} remaining={}",
             self.code.tabs.len()
@@ -270,6 +277,15 @@ impl Shell {
         }
         if self.code.preview_path.as_deref() == Some(old) {
             self.code.preview_path = Some(new.to_string());
+        }
+        let new_abs = self.code_media_abs_path(new);
+        if let Some(session) = self.code.media.as_mut()
+            && session.path == old
+        {
+            session.path = new.to_string();
+            if let Some(absolute) = new_abs {
+                session.absolute_path = absolute;
+            }
         }
     }
 
@@ -468,6 +484,7 @@ impl Shell {
                                         let _ = target.update(cx, |this, cx| {
                                             this.code.active_tab = Some(path);
                                             this.reveal_active_code_tab();
+                                            this.sync_code_media_for_active_tab(cx);
                                             cx.notify();
                                         });
                                     },
@@ -612,7 +629,7 @@ impl Shell {
                             let target = close_target.clone();
                             let path = close_path.clone();
                             let _ = target.update(cx, |this, cx| {
-                                this.close_code_tab_path(&path);
+                                this.close_code_tab_path(&path, cx);
                                 cx.notify();
                             });
                         }),
@@ -624,6 +641,7 @@ impl Shell {
                 let _ = target.update(app, |this, cx| {
                     this.code.active_tab = Some(path);
                     this.reveal_active_code_tab();
+                    this.sync_code_media_for_active_tab(cx);
                     cx.notify();
                 });
             })

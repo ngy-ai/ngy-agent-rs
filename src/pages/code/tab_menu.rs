@@ -90,7 +90,7 @@ pub(crate) fn fill_code_tab_menu(
                     let target = target.clone();
                     let target_path = target_path.clone();
                     let _ = target.update(cx, |this, cx| {
-                        this.close_code_tab_path(&target_path);
+                        this.close_code_tab_path(&target_path, cx);
                         cx.notify();
                     });
                 },
@@ -367,6 +367,7 @@ impl Shell {
                 self.code.file_error = None;
                 self.code.notice = None;
                 self.reveal_active_code_tab();
+                self.sync_code_media_for_active_tab(cx);
                 eprintln!("[code] reopen {path} as text ({size} bytes, {language})");
             }
             Ok(_) => {
@@ -426,6 +427,7 @@ impl Shell {
         self.code.file_error = None;
         self.code.notice = None;
         self.reveal_active_code_tab();
+        self.sync_code_media_for_active_tab(cx);
         eprintln!("[code] reopen {path} as media ({kind:?}, {size} bytes)");
         cx.notify();
     }
