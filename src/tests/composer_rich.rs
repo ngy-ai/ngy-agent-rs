@@ -1,9 +1,9 @@
 //! 富输入区的纯语义：触发词、行范围、候选排序、发送前展开与图片落盘。
 
 use crate::pages::tasks::composer_rich::{
-    ComposerMentionKind, ComposerSpan, ComposerToken, composer_trigger_at,
-    compose_composer_prompt, file_token_label, filter_composer_files, filter_composer_skills,
-    is_image_path, save_pasted_image_in, split_file_range,
+    ComposerMentionItem, ComposerMentionKind, ComposerSpan, ComposerToken, composer_file_item,
+    composer_trigger_at, compose_composer_prompt, file_token_label, filter_composer_files,
+    filter_composer_skills, is_image_path, save_pasted_image_in, split_file_range,
 };
 use crate::*;
 
@@ -128,6 +128,7 @@ fn the_prompt_keeps_file_references_compact_and_expands_skills() {
             "file:src/a.rs#2-4".to_string(),
             ComposerToken::File {
                 display: "src/a.rs".to_string(),
+                path: PathBuf::from("src/a.rs"),
                 from: 2,
                 to: 4,
             },
@@ -193,4 +194,76 @@ fn the_chip_label_shows_the_name_and_the_range_not_the_folder() {
     assert_eq!(file_token_label("src/a.rs", 0, 0), "a.rs");
     assert_eq!(file_token_label("src/a.rs", 2, 2), "a.rs:2");
     assert_eq!(file_token_label("src/a.rs", 2, 9), "a.rs:2-9");
+}
+
+#[test]
+fn the_explorer_menu_and_the_at_picker_build_the_same_file_chip() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let absolute = root.join("AGENTS.md");
+    let item = composer_file_item(Some(root), &absolute);
+    match &item {
+        ComposerMentionItem::File {
+            display,
+            path,
+            from,
+            to,
+        } => {
+            assert_eq!(display, "AGENTS.md");
+            assert_eq!(path, &absolute);
+            assert_eq!((*from, *to), (0, 0));
+        }
+        ComposerMentionItem::Skill(_) => panic!("expected a file mention"),
+    }
+    assert_eq!(item.label(), "AGENTS.md");
+    assert_eq!(item.token_text(), "@AGENTS.md");
+
+    // 工作区外的文件仍是正斜杠绝对路径，和回形针 / 粘贴得到同一形态。
+    let outside = std::env::temp_dir().join("ngy-composer-outside.png");
+    let outside_item = composer_file_item(Some(root), &outside);
+    let display = match outside_item {
+        ComposerMentionItem::File { display, .. } => display,
+        ComposerMentionItem::Skill(_) => panic!("expected a file mention"),
+    };
+    assert!(!display.contains('\\'), "{display}");
+    assert!(display.ends_with("ngy-composer-outside.png"), "{display}");
+}
+
+#[test]
+fn explorer_menu_adds_the_file_and_a_chip_click_opens_it() {
+    let explorer = include_str!("../pages/code/explorer.rs");
+    assert!(
+        explorer.contains("codeMenuAddToComposer"),
+        "资源管理器文件右键菜单要有「添加到当前对话框」"
+    );
+    assert!(
+        explorer.contains("add_code_file_to_composer"),
+        "菜单项要走和 @ 相同的 chip 插入路径"
+    );
+    let composer = include_str!("../pages/tasks/composer.rs");
+    assert!(
+        composer.contains(".on_token_click("),
+        "输入框的 chip 要接点击事件"
+    );
+    let rich = include_str!("../pages/tasks/composer_rich_ui.rs");
+    assert!(rich.contains("open_composer_token"));
+    assert!(rich.contains("open_code_file"));
+    assert!(rich.contains("request_open_outside_files"));
+}
+
+#[test]
+fn the_add_to_composer_menu_label_exists_in_every_language() {
+    use crate::i18n::{self, Lang};
+    for lang in [
+        Lang::En,
+        Lang::ZhCn,
+        Lang::ZhTw,
+        Lang::Fr,
+        Lang::De,
+        Lang::Ru,
+    ] {
+        assert!(
+            i18n::has_key(lang, "codeMenuAddToComposer"),
+            "{lang:?} 缺 codeMenuAddToComposer"
+        );
+    }
 }

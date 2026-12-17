@@ -962,6 +962,7 @@
   "codeMenuRevealSystem": "Open in file explorer",
   "codeRevealFailed": "Cannot open the file explorer.",
   "codeMenuOpen": "Open",
+  "codeMenuAddToComposer": "Add to current chat",
   "codeMenuCopyPath": "Copy path",
   "codeMenuCopyFullPath": "Copy absolute path",
   "codeMenuRename": "Rename",

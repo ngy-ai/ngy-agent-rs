@@ -1,4 +1,4 @@
-//! 任务窗口输入区的富文本语义（ADR-190）：输入框里的原子 chip、`@` / `/`
+//! 任务窗口输入区的富文本语义（ADR-194）：输入框里的原子 chip、`@` / `/`
 //! 触发词、文件索引过滤，以及发送前把 chip 展开成模型读到的那段话。
 //!
 //! 文本本身仍归 `TextareaState`：它已经会编辑、撤销、输入法、并且自带
@@ -129,6 +129,8 @@ pub(crate) struct ComposerMention {
 pub(crate) enum ComposerToken {
     File {
         display: String,
+        /// 绝对路径；点击 chip 时据此在编辑区打开（工作区内转相对路径）。
+        path: PathBuf,
         from: u32,
         to: u32,
     },
@@ -308,6 +310,21 @@ pub(crate) fn file_token_text(display: &str, from: u32, to: u32) -> String {
         format!("@{display}:{from}-{to}")
     } else {
         format!("@{display}:{from}")
+    }
+}
+
+/// 把一个绝对路径变成整文件候选：工作区内的写相对路径（与 `@` 候选同一形状），
+/// 工作区外的写正斜杠绝对路径。回形针、粘贴与资源管理器右键共用它，所以三种
+/// 入口得到的 chip 完全一样（ADR-196）。
+pub(crate) fn composer_file_item(root: Option<&Path>, path: &Path) -> ComposerMentionItem {
+    let display = root
+        .and_then(|root| code_rs::relative_from_absolute(root, path))
+        .unwrap_or_else(|| path.to_string_lossy().replace('\\', "/"));
+    ComposerMentionItem::File {
+        display,
+        path: path.to_path_buf(),
+        from: 0,
+        to: 0,
     }
 }
 

@@ -485,6 +485,20 @@ fn fill_code_explorer_menu(
                 },
             ),
         );
+        // 与 `@` 选中整文件同一枚 chip，只是入口不同（ADR-196）。
+        let w = weak.clone();
+        let target_path = path.to_string();
+        menu = menu.item(
+            PopupMenuItem::new(tr(lang, "codeMenuAddToComposer").to_string()).on_click(
+                move |_, window, cx| {
+                    let target = w.clone();
+                    let target_path = target_path.clone();
+                    let _ = target.update(cx, |this, cx| {
+                        this.add_code_file_to_composer(&target_path, window, cx);
+                    });
+                },
+            ),
+        );
     }
     let w = weak.clone();
     let target_path = path.to_string();

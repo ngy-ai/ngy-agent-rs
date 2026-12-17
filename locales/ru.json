@@ -962,6 +962,7 @@
   "codeMenuRevealSystem": "Открыть в проводнике",
   "codeRevealFailed": "Не удалось открыть проводник.",
   "codeMenuOpen": "Открыть",
+  "codeMenuAddToComposer": "Добавить в текущий чат",
   "codeMenuCopyPath": "Копировать путь",
   "codeMenuCopyFullPath": "Копировать абсолютный путь",
   "codeMenuRename": "Переименовать",

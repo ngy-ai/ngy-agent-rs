@@ -962,6 +962,7 @@
   "codeMenuRevealSystem": "在檔案總管中開啟",
   "codeRevealFailed": "無法開啟檔案總管。",
   "codeMenuOpen": "開啟",
+  "codeMenuAddToComposer": "添加到目前對話框",
   "codeMenuCopyPath": "複製路徑",
   "codeMenuCopyFullPath": "複製絕對路徑",
   "codeMenuRename": "重新命名",

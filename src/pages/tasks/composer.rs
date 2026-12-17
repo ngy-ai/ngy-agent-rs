@@ -113,9 +113,17 @@ impl Shell {
         // sizing 里按 0 计、渲染时又按容器高展开，composer 的 flex-basis 因此被算小
         // 整整两个 gap，工具行被挤出窗口（2026-12-15 实拍确认）。
         let paste_target = weak.clone();
+        let token_click_target = weak.clone();
         let textarea = Textarea::new(&self.composer_query)
             .h(px(56.))
             .token(|context, _, _| super::composer_rich_ui::composer_token_chip(context))
+            .on_token_click(move |event, window, cx| {
+                let target = token_click_target.clone();
+                let id = event.token().id().to_string();
+                let _ = target.update(cx, |this, cx| {
+                    this.open_composer_token(&id, window, cx);
+                });
+            })
             .on_paste(move |item: &ClipboardItem, window, cx| {
                 paste_target
                     .update(cx, |this, cx| this.composer_paste(item, window, cx))

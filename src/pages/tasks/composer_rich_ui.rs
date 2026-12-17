@@ -1,5 +1,6 @@
-//! 任务窗口富输入的窗口侧接线（ADR-190）：`@` / `/` 面板、chip 插入、附件按钮、
-//! 粘贴图片、发送前展开。纯语义在 `composer_rich.rs`，这里只碰实体、焦点和绘制。
+//! 任务窗口富输入的窗口侧接线（ADR-194 / ADR-196）：`@` / `/` 面板、chip 插入、
+//! 附件按钮、粘贴图片、资源管理器右键加入、点击 chip 打开文件、发送前展开。
+//! 纯语义在 `composer_rich.rs`，这里只碰实体、焦点和绘制。
 
 use gpui_kit::ClipboardEntry;
 use gpui_kit::Focusable as _;
@@ -366,27 +367,72 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let display = self.composer_display_path(&path);
-        let _ = self.insert_composer_item(
-            ComposerMentionItem::File {
-                display,
-                path,
-                from: 0,
-                to: 0,
-            },
-            None,
-            window,
-            cx,
-        );
+        let item = composer_file_item(self.composer_workspace_root().as_deref(), &path);
+        let _ = self.insert_composer_item(item, None, window, cx);
     }
 
-    pub(crate) fn composer_display_path(&self, path: &Path) -> String {
-        if let Some(root) = self.composer_workspace_root()
-            && let Some(relative) = code_rs::relative_from_absolute(&root, path)
-        {
-            return relative;
+    /// 资源管理器文件右键「添加到当前对话框」：与 `@` 选中整文件走同一个
+    /// `composer_file_item`，追加到草稿末尾并展开任务窗口（代码页里展开 AI 列）。
+    pub(crate) fn add_code_file_to_composer(
+        &mut self,
+        path: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let absolute = self
+            .code
+            .root
+            .clone()
+            .map(|root| root.join(path))
+            .unwrap_or_else(|| PathBuf::from(path));
+        let item = composer_file_item(self.composer_workspace_root().as_deref(), &absolute);
+        let current = self.composer_query.read(cx).value().to_string();
+        let prefix = if current.is_empty() { "" } else { "\n\n" };
+        let _ = self.append_composer_item(item, prefix, window, cx);
+        if self.code.open {
+            self.code.ai_open = true;
+            self.code.notice = Some(tr(self.lang, "codeTabAddedToChat").to_string());
+        } else {
+            self.enter_task_workbench();
+            self.workbench.console_pane_visible = true;
         }
-        path.to_string_lossy().replace('\\', "/")
+        cx.notify();
+    }
+
+    /// 点击输入框里的文件 / 图片 chip：在编辑区打开它（工作区内同时定位到
+    /// 资源管理器，工作区外仍走 ADR-181 的确认层）。技能 chip 没有文件可开。
+    pub(crate) fn open_composer_token(
+        &mut self,
+        id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(token) = self.composer_refs.get(id).cloned() else {
+            return;
+        };
+        let path = match token {
+            ComposerToken::File { path, .. } | ComposerToken::Image { path, .. } => path,
+            ComposerToken::Skill { .. } => return,
+        };
+        if !self.code.open {
+            if self.workbench.right_panel.is_none() {
+                self.workbench.right_panel = Some(WorkbenchPanel::Explorer);
+            }
+            if self.code.root.is_none() {
+                self.open_default_workbench_dock(window, cx);
+            }
+        }
+        let Some(root) = self.code.root.clone() else {
+            return;
+        };
+        if let Some(relative) = code_rs::relative_from_absolute(&root, &path) {
+            self.open_code_file(&relative, window, cx);
+        } else {
+            let absolute = code_rs::absolute_code_path(&path)
+                .unwrap_or_else(|| path.to_string_lossy().replace('\\', "/"));
+            self.request_open_outside_files(vec![absolute], window, cx);
+        }
+        cx.notify();
     }
 
     /// 粘贴拦截：截图存到应用数据目录，复制来的文件按原路径；文本仍然交给
@@ -462,11 +508,16 @@ impl Shell {
                 },
             ),
             ComposerMentionItem::File {
-                display, from, to, ..
+                display,
+                path,
+                from,
+                to,
+                ..
             } => (
                 format!("file:{display}#{from}-{to}"),
                 ComposerToken::File {
                     display: display.clone(),
+                    path: path.clone(),
                     from: *from,
                     to: *to,
                 },

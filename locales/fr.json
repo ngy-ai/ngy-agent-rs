@@ -962,6 +962,7 @@
   "codeMenuRevealSystem": "Ouvrir dans l'explorateur de fichiers",
   "codeRevealFailed": "Impossible d'ouvrir l'explorateur de fichiers.",
   "codeMenuOpen": "Ouvrir",
+  "codeMenuAddToComposer": "Ajouter au chat actuel",
   "codeMenuCopyPath": "Copier le chemin",
   "codeMenuCopyFullPath": "Copier le chemin absolu",
   "codeMenuRename": "Renommer",

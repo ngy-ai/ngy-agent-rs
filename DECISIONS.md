@@ -7431,6 +7431,30 @@ Consequences:
 - 只有会话列变化，概览页卡片日期仍为完整 `YYYY-MM-DD`。
 - 验证：`cargo test --bin ngy-rust-agent --offline session_dates` 5 项通过（临时把 `date_of_current_year` 改回 `date_of` 后 `session_rows_use_the_current_local_year` 变红）；全量根包 205 通过 / 1 失败（仅既有 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`，与本次无关）；临时副本库 + `NGY_UI` 隔离实拍左侧日期列显示 `12-17`，标题 `2026-12-17 11:21:07` 保留原样。
 
+## ADR-196 — 资源管理器右键把文件加入当前对话框，点击文件 chip 在编辑区打开
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户截图红框：任务窗口输入区里已有一枚 `@` 添加的 `AGENTS.md` chip，要求资源管理器文件右键菜单加「添加到当前对话框」，并说明它和 `@` 只是添加方式不同；同时要求点击该 chip 在文件编辑区打开 `AGENTS.md`。
+- 资源管理器右键菜单（`pages/code/explorer.rs::fill_code_explorer_menu`）此前只有打开 / 在文件资源管理器中打开 / 复制路径 / 复制绝对路径 / 重命名 / 删除；编辑器页签的「添加到聊天」走的是 `路径:1-N` 的带行范围 chip，而 `@` 选整文件得到的是整文件 chip。
+- `ComposerToken::File` 只存显示名与行范围，没有真实路径，点击 chip 时无法定位文件。
+
+Decision:
+
+1. **右键菜单**：`fill_code_explorer_menu` 的文件分支在「打开」之后加「添加到当前对话框」（新键 `codeMenuAddToComposer`，六语补齐），点击调 `Shell::add_code_file_to_composer`；目录不显示这一项。
+2. **与 `@` 同一枚 chip**：新增纯函数 `composer_rich::composer_file_item(root, path)`——工作区内写相对路径、工作区外写正斜杠绝对路径，`from = to = 0` 表示整文件；`@` 选整文件、回形针、粘贴、资源管理器右键共用同一形状，所以右键加入的 chip 与 `@` 完全一致（无行范围）。`ComposerToken::File` 增 `path: PathBuf` 保存真实绝对路径，供点击打开使用。
+3. **追加与展开**：右键添加追加到草稿末尾（草稿非空时前隔一个空行，与编辑器页签「添加到聊天」一致），并展开任务窗口——代码页里展开 AI 列并写 `codeTabAddedToChat` 提示，工作台里展开任务面板。
+4. **点击 chip 打开**：`Textarea::on_token_click` → `Shell::open_composer_token`：文件 / 图片 token 转成工作区相对路径交给 `open_code_file`（同时在资源管理器定位）；工作区外路径仍走 ADR-181 的确认层；工作台停靠面板收起时先展开资源管理器并准备当前工作区的代码上下文；技能 token 没有文件可开，保持只选中。
+
+Consequences:
+
+- 资源管理器右键加入、`@` 选文件、回形针、粘贴四条入口得到同一枚文件 chip，发送展开与点击打开共用一套路径语义。
+- 与源的偏离：源没有资源管理器右键「添加到当前对话框」，也没有点击 chip 打开文件；这是桌面端新增，不改变源的消息形态。
+- 已知限制：点击带行范围的 chip 只打开文件并激活页签，不滚动 / 选中到对应行（`open_code_file` 不接收行号）；同一文件可重复加入，发送时引用清单按 `(路径, 起, 止)` 去重。
+- 验证：`cargo test --bin ngy-rust-agent composer_rich` 12 项通过（新增 3 项；把 `composer_file_item` 的 `from` 改成 1 后 `the_explorer_menu_and_the_at_picker_build_the_same_file_chip` 变红）；全量根包 219/220（工作区含其它未提交改动；提交树内 214/215），唯一失败为既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`（与本次无关）。临时副本库 + `NGY_UI` 隔离、125% DPI 实拍：资源管理器右键 `AGENTS.md` 的菜单出现「添加到当前对话框」（目录菜单没有这一项），点击后输入区出现与 `@AGENTS` + Enter 相同的 `AGENTS.md` chip；再点击 chip，日志依次打出 `token click id=file:AGENTS.md#0-0` 与 `open file AGENTS.md (66 bytes, markdown, read_only=false)`，编辑区打开 `AGENTS.md` 页签（面包屑 `rich demo > AGENTS.md`、正文与资源管理器选中均正确）。
+
 ## ADR-197 — 归档页签的上下分隔线可拖动调整列表与预览高度
 
 Status: Accepted (2026-12-17)
