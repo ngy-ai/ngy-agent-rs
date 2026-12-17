@@ -7816,3 +7816,25 @@ Consequences:
 - 到点的排程会真正建 session + task 并执行，运行记录、最近一次状态、运行中页签跟着刷新；单次排程成功后自动暂停；同一分钟最多触发一次。
 - 「立即运行」重新出现在卡片上并真正执行，不再只是提前印出失败句；`plan_manual_run` 仍是只读预告与测试参照。
 - 验证：`cargo test -p dao-rs schedule` 16 项通过（新增 `list_enabled_schedules`、`claim_schedule_fire` 双认领、`create_schedule_run` 三例回放）；`cargo test -p agent-rs` 38 项全部通过（新增 `schedule_test` 7 项：13 例手动触发夹具回放、tick 分钟认领与暂停跳过、坏 cron 行跳过且不被认领、单次成功后暂停、会话名回退、排程全链路执行到成功、独立线程运行；新增 `user_input_test` 注册表 1 项）；根包 `cargo test --bin ngy-rust-agent --offline` 231/232（唯一失败为既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`，与本条无关）；`cargo check --bin ngy-rust-agent --offline` 与 `cargo build --offline` 通过。临时副本库（`NGY_DB` / `NGY_UI` 隔离、`NGY_LANG=zh-CN`、`NGY_PAGE=schedules`）+ 本地模拟 OpenAI 服务实拍：`* * * * *` 排程打开窗口后在 19:09:18 自动触发一次（`schedule_runs` 记 `cron` / `started`，任务 `success`、「scheduled ok」，新会话「时钟验证 12-17 19:09」），19:10:01 再次自动触发成功；窗口显示「运行中」徽标与「最近一次 成功」，点「立即运行」后新增 `manual` / `started` 运行行并成功执行；真实库未被写入。
+
+## ADR-212 — 资源管理器右键菜单项统一加图标
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户截图红框标出资源管理器文件右键菜单（打开 / 添加到当前对话框 / 在文件资源管理器中打开 / 复制路径 / 复制绝对路径 / 重命名 / 删除），要求给菜单项添加图标。
+- gpui-component 的 `PopupMenuItem` 自带左侧图标槽位，菜单行几何、图标 / 勾选位与危险态由组件统一管理；资源管理器菜单此前未调用 `.icon(...)`，而工作区分组菜单（ADR-112/177）已经按项配 Lucide 图标并对删除项用 `.danger()`。
+
+Decision:
+
+1. `src/pages/code/explorer.rs` 新增 `CodeExplorerMenuEntry` 枚举与 `code_explorer_menu_entries(is_dir)` 纯列表：文件 7 项、目录 6 项，顺序保持不变。图标与危险态集中在枚举上——打开 `FileText`、添加到当前对话框 `MessageSquarePlus`、在文件资源管理器中打开 `FolderOpen`、复制路径 / 复制绝对路径 `Copy`、重命名 `Pencil`、删除 `Trash` + 危险态；目录额外两项为新建文件 `FilePlus`、新建文件夹 `FolderPlus`。
+2. `fill_code_explorer_menu` 按列表循环填充，对每项直接构造 `PopupMenuItem::new(...).icon(Icon::new(...))`，删除项追加 `.danger()`；点击仍按枚举项分发到原有方法，复制路径仍写工作区相对路径、复制绝对路径仍写 `absolute_code_path`。
+3. `src/assets.rs` 的 `ExtraIcons` 增补 `FilePlus`、`FolderPlus`；默认图标包不含这两个，缺失时 `AppAssets` 会画出空白，并由既有 icons 扫描测试拦截。
+4. 新增 `src/tests/explorer_menu.rs` 2 项并接入 `src/tests.rs`，断言文件 / 目录菜单顺序、每项图标映射、只有删除项是危险态，以及填充循环使用枚举列表并挂图标。
+
+Consequences:
+
+- 文件与目录右键菜单每一项都有统一对齐的左侧图标，删除项保持红色危险态与原有文案、动作。
+- 后续新增菜单项只需改枚举与列表；漏挂图标或漏登记图标资源会被 `tests/explorer_menu.rs` 与 `tests/icons.rs` 拦住。
+- 验证：`cargo build --offline` 通过；`cargo test --bin ngy-rust-agent --offline explorer_menu` 4 项通过（含新增 2 项；故意删掉 `.icon(...)` 后 `explorer_menu_items_are_built_through_the_entry_list` 变红，复原后通过）；`cargo test --bin ngy-rust-agent --offline click_affordance` 2 项通过；`cargo test --bin ngy-rust-agent --offline every_named_icon_is_in_the_asset_source` 1 项通过；全量根包 `cargo test --bin ngy-rust-agent --offline` 233 通过 / 1 失败（唯一失败为既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`，与本条无关）。临时副本库（`NGY_DB` / `NGY_UI` 隔离、`NGY_LANG=zh-CN`、125% DPI）实拍：文件菜单 7 项全部带左侧图标、删除项为红色；目录菜单 6 项全部带左侧图标；点「打开」后编辑区正常打开文件，确认菜单动作分发未受循环重构影响。临时库与截图已删。
