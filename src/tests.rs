@@ -9,6 +9,7 @@ mod source;
 mod agents_workspaces;
 mod code;
 mod code_ai_column;
+mod code_drop;
 mod deny_and_paging;
 mod event_window;
 mod icons;

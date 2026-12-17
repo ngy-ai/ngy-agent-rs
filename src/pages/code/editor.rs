@@ -142,7 +142,7 @@ impl Shell {
         cx.notify();
     }
 
-    /// 从系统资源管理器拖进编辑区的文件（ADR-179）：目录跳过；工作区内文件按
+    /// 从系统资源管理器拖进编辑区的文件（ADR-180）：目录跳过；工作区内文件按
     /// 相对路径立即打开；工作区外文件交给确认层（ADR-181）——用户点「打开」前
     /// 不读、不放页签。
     pub(crate) fn drop_code_files(
@@ -320,7 +320,7 @@ impl Shell {
             .min_h(px(0.))
             .min_w(px(0.))
             .w_full()
-            // ADR-179：系统文件拖进编辑区时打开文件；`.drag_over` 只在指针悬停
+            // ADR-180：系统文件拖进编辑区时打开文件；`.drag_over` 只在指针悬停
             // 编辑区且拖的是 `ExternalPaths` 时加一层淡底色作为落点提示。
             .on_drop::<ExternalPaths>(move |paths, window, cx| {
                 let target = drop_target.clone();

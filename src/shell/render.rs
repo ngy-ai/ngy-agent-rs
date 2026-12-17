@@ -313,6 +313,13 @@ impl Render for Shell {
             if self.code.delete_pending.is_some() {
                 frame = frame.child(self.code_delete_modal(cx));
             }
+            // 工作区外文件的确认层（ADR-181 / ADR-183）也属于停靠态：红框里的编辑区
+            // 与整页编程模式共用 `code_editor_pane`，拖入工作区外文件时
+            // `outside_prompt` 会在这里挂上；只挂在 `code_page` 上时，停靠态
+            // 的确认层会被静默吞掉，用户只看到页签没有出现。
+            if self.code.outside_prompt.is_some() {
+                frame = frame.child(self.code_outside_modal(cx));
+            }
         }
         frame
     }
