@@ -208,7 +208,9 @@ impl Shell {
             let detail = match &tab.content {
                 CodeTabContent::Text { editor } => {
                     let dirty = code_tab_dirty(editor.read(cx).value().as_ref(), &tab.saved);
-                    let state = if dirty {
+                    let state = if tab.read_only {
+                        tr(lang, "codeFileReadOnly")
+                    } else if dirty {
                         tr(lang, "codeFileUnsaved")
                     } else {
                         tr(lang, "codeFileSaved")
@@ -216,7 +218,7 @@ impl Shell {
                     format!("{} \u{00b7} {}", code_language_for_path(&tab.path), state)
                 }
                 CodeTabContent::Media(_) => tr(lang, "codeFileMedia").to_string(),
-                CodeTabContent::Blocked(_) => tr(lang, "codeFileBlocked").to_string(),
+                CodeTabContent::Archive(_) => tr(lang, "codeFileArchive").to_string(),
             };
             bar = bar.child(
                 div()

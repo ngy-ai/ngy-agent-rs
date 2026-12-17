@@ -50,6 +50,7 @@ fn retargeting_keeps_tabs_and_rebases_active_and_preview_paths() {
         saved: String::new(),
         content: CodeTabContent::Media(CodeMediaKind::Image),
         size: 0,
+        read_only: false,
         pinned: false,
     });
     code.active_tab = Some("assets/logo.png".to_string());

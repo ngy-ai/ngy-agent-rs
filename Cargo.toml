@@ -7,7 +7,7 @@ edition = "2024"
 # an explicit workspace they still build, but `cargo test -p dao-rs` refuses to run a
 # package that has dev-dependencies and is "not a member" — so they are named here.
 [workspace]
-members = ["dao-rs", "crates/agent-rs", "crates/code-rs", "crates/cron-rs", "crates/skill-rs", "crates/mcp-probe", "crates/media-rs", "crates/policy-rs", "crates/terminal-rs"]
+members = ["dao-rs", "crates/agent-rs", "crates/archive-rs", "crates/code-rs", "crates/cron-rs", "crates/skill-rs", "crates/mcp-probe", "crates/media-rs", "crates/policy-rs", "crates/terminal-rs"]
 resolver = "3"
 
 [dependencies]
@@ -34,6 +34,9 @@ agent-rs = { path = "crates/agent-rs" }
 # 编程模式的后端（ADR-111）：工作区文件树 / 读写 / 搜索 / git 状态，以及 ConPTY 终端。
 # 和上面几个 crate 一样不依赖 gpui，窗口只调函数、拿结构体。
 code-rs = { path = "crates/code-rs" }
+# 编辑区打开的 Chromium pak / Electron asar 容器：只看索引与按偏移读一个条目，
+# 不把整个包解到磁盘。和 code-rs 一样不依赖 gpui。
+archive-rs = { path = "crates/archive-rs" }
 # 音视频的原生播放内核（ADR-184）：ffprobe 元数据 + ffmpeg 解码 + cpal 输出。
 # 和上面几个 crate 一样不依赖 gpui，窗口只发命令、读快照、拿视频帧。
 media-rs = { path = "crates/media-rs" }

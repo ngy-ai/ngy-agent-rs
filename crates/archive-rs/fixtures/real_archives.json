@@ -1,0 +1,21 @@
+{
+  "_why": "Parsed by gen_archives.py from the installed Electron shell; the Rust reader must agree with it.",
+  "pak": {
+    "version": 5,
+    "encoding": 1,
+    "resources": 1600,
+    "aliases": 7,
+    "gzip": 727,
+    "first_id": 102,
+    "last_id": 65160,
+    "data_offset": 9646,
+    "file_size": 6038096
+  },
+  "asar": {
+    "files": 24591,
+    "dirs": 3228,
+    "unpacked": 161,
+    "data_offset": 6451680,
+    "file_size": 516371834
+  }
+}

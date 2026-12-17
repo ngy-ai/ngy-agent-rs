@@ -44,13 +44,13 @@ impl CodeTabMenuState {
             CodeTabContent::Text { editor } => {
                 code_tab_dirty(editor.read(cx).value().as_ref(), &tab.saved)
             }
-            CodeTabContent::Media(_) | CodeTabContent::Blocked(_) => false,
+            CodeTabContent::Media(_) | CodeTabContent::Archive(_) => false,
         };
         let current = match &tab.content {
             CodeTabContent::Text { .. } => Some(CodeOpenWith::Text),
             CodeTabContent::Media(CodeMediaKind::Image) => Some(CodeOpenWith::Image),
             CodeTabContent::Media(_) => Some(CodeOpenWith::Media),
-            CodeTabContent::Blocked(_) => None,
+            CodeTabContent::Archive(_) => Some(CodeOpenWith::Archive),
         };
         Self {
             path: tab.path.clone(),
@@ -85,16 +85,14 @@ pub(crate) fn fill_code_tab_menu(
         let target = weak.clone();
         let target_path = path.clone();
         menu = menu.item(
-            PopupMenuItem::new(tr(lang, "codeTabClose").to_string()).on_click(
-                move |_, _, cx| {
-                    let target = target.clone();
-                    let target_path = target_path.clone();
-                    let _ = target.update(cx, |this, cx| {
-                        this.close_code_tab_path(&target_path, cx);
-                        cx.notify();
-                    });
-                },
-            ),
+            PopupMenuItem::new(tr(lang, "codeTabClose").to_string()).on_click(move |_, _, cx| {
+                let target = target.clone();
+                let target_path = target_path.clone();
+                let _ = target.update(cx, |this, cx| {
+                    this.close_code_tab_path(&target_path, cx);
+                    cx.notify();
+                });
+            }),
         );
     }
     for (scope, key) in [
@@ -129,11 +127,9 @@ pub(crate) fn fill_code_tab_menu(
         absolute_code_path(&state.root_path, &path)
     };
     menu = menu.item(
-        PopupMenuItem::new(tr(lang, "codeTabCopyPath").to_string()).on_click(
-            move |_, _, cx| {
-                cx.write_to_clipboard(ClipboardItem::new_string(absolute.clone()));
-            },
-        ),
+        PopupMenuItem::new(tr(lang, "codeTabCopyPath").to_string()).on_click(move |_, _, cx| {
+            cx.write_to_clipboard(ClipboardItem::new_string(absolute.clone()));
+        }),
     );
     let relative = path.clone();
     menu = menu.item(
@@ -238,7 +234,14 @@ pub(crate) fn fill_code_tab_menu(
     {
         let target = weak;
         let target_path = path;
-        let label = tr(lang, if state.pinned { "codeTabUnpin" } else { "codeTabPin" });
+        let label = tr(
+            lang,
+            if state.pinned {
+                "codeTabUnpin"
+            } else {
+                "codeTabPin"
+            },
+        );
         menu = menu.item(
             PopupMenuItem::new(label.to_string()).on_click(move |_, _, cx| {
                 let target = target.clone();
@@ -267,9 +270,14 @@ impl Shell {
             .tabs
             .iter()
             .find(|tab| tab.path == path)
-            .and_then(|tab| match &tab.content {
-                CodeTabContent::Text { editor } => Some(editor.read(cx).value().to_string()),
-                CodeTabContent::Media(_) | CodeTabContent::Blocked(_) => None,
+            .and_then(|tab| {
+                if tab.read_only {
+                    return None;
+                }
+                match &tab.content {
+                    CodeTabContent::Text { editor } => Some(editor.read(cx).value().to_string()),
+                    CodeTabContent::Media(_) | CodeTabContent::Archive(_) => None,
+                }
             });
         let Some(value) = value else {
             return;
@@ -322,7 +330,10 @@ impl Shell {
                     return;
                 };
                 if let Err(error) = code_open_default(&root, path) {
-                    eprintln!("[code] reopen {path} with system app failed: {}", error.detail);
+                    eprintln!(
+                        "[code] reopen {path} with system app failed: {}",
+                        error.detail
+                    );
                     self.code.file_error = Some(error.detail);
                 }
             }
@@ -346,6 +357,9 @@ impl Shell {
             CodeOpenWith::Image | CodeOpenWith::Media => {
                 self.load_code_tab_as_media(path, mode, cx);
             }
+            CodeOpenWith::Archive => {
+                self.load_code_tab_as_archive(path, window, cx);
+            }
         }
         cx.notify();
     }
@@ -357,17 +371,18 @@ impl Shell {
         let Some(index) = self.code.tabs.iter().position(|tab| tab.path == path) else {
             return;
         };
-        let language = code_grammar_for_path(path);
         match code_read(&root, path) {
-            Ok(file) if !file.truncated => {
+            Ok(file) => {
+                let profile = code_editor_profile(path, file.size, file.binary);
                 let content = file.content.clone();
                 let size = file.size;
                 let editor = cx.new(|cx| {
                     let state = EditorState::new(window, cx)
-                        .folding(true)
+                        .folding(profile.folding)
+                        .soft_wrap(profile.soft_wrap)
                         .default_value(content.clone());
-                    if language != "plaintext" {
-                        state.language(language)
+                    if profile.language != "plaintext" {
+                        state.language(profile.language)
                     } else {
                         state
                     }
@@ -375,32 +390,20 @@ impl Shell {
                 self.code.tabs[index].saved = file.content;
                 self.code.tabs[index].content = CodeTabContent::Text { editor };
                 self.code.tabs[index].size = size;
+                self.code.tabs[index].read_only = profile.read_only;
                 self.code.active_tab = Some(path.to_string());
                 self.code.file_error = None;
                 self.code.notice = None;
                 self.reveal_active_code_tab();
                 self.sync_code_media_for_active_tab(cx);
-                eprintln!("[code] reopen {path} as text ({size} bytes, {language})");
-            }
-            Ok(_) => {
-                self.code.tabs[index].saved = String::new();
-                self.code.tabs[index].content = CodeTabContent::Blocked(CodeBlockedReason::TooLarge);
-                self.code.file_error = None;
+                eprintln!(
+                    "[code] reopen {path} as text ({size} bytes, {}, read_only={})",
+                    profile.language, profile.read_only
+                );
             }
             Err(error) => {
-                let blocked = match error.status {
-                    413 => Some(CodeBlockedReason::TooLarge),
-                    415 => Some(CodeBlockedReason::Binary),
-                    _ => None,
-                };
-                if let Some(reason) = blocked {
-                    self.code.tabs[index].saved = String::new();
-                    self.code.tabs[index].content = CodeTabContent::Blocked(reason);
-                    self.code.file_error = None;
-                } else {
-                    eprintln!("[code] reopen {path} as text failed: {}", error.detail);
-                    self.code.file_error = Some(error.detail);
-                }
+                eprintln!("[code] reopen {path} as text failed: {}", error.detail);
+                self.code.file_error = Some(error.detail);
             }
         }
     }
@@ -435,12 +438,61 @@ impl Shell {
         self.code.tabs[index].saved = String::new();
         self.code.tabs[index].content = CodeTabContent::Media(kind);
         self.code.tabs[index].size = size;
+        self.code.tabs[index].read_only = false;
         self.code.active_tab = Some(path.to_string());
         self.code.file_error = None;
         self.code.notice = None;
         self.reveal_active_code_tab();
         self.sync_code_media_for_active_tab(cx);
         eprintln!("[code] reopen {path} as media ({kind:?}, {size} bytes)");
+        cx.notify();
+    }
+
+    /// 「归档查看器」：重新读头部并确认字节，确认不了就保留原页签、在编辑区
+    /// 顶部说明原因（不把一份其实不是 pak/asar 的文件塞进归档视图）。
+    fn load_code_tab_as_archive(
+        &mut self,
+        path: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !code_is_archive_path(path) {
+            return;
+        }
+        let Some(index) = self.code.tabs.iter().position(|tab| tab.path == path) else {
+            return;
+        };
+        let Some(absolute) = self.code_media_abs_path(path) else {
+            return;
+        };
+        let size = self
+            .code
+            .root
+            .clone()
+            .and_then(|root| code_stat(&root, path).ok())
+            .map(|stat| stat.size)
+            .unwrap_or(0);
+        match archive_rs::open(&absolute) {
+            Ok(Some(listing)) => {
+                let view = self.new_code_archive_tab(listing, window, cx);
+                self.code.tabs[index].saved = String::new();
+                self.code.tabs[index].content = CodeTabContent::Archive(Box::new(view));
+                self.code.tabs[index].size = size;
+                self.code.tabs[index].read_only = false;
+                self.code.active_tab = Some(path.to_string());
+                self.code.file_error = None;
+                self.code.notice = None;
+                self.reveal_active_code_tab();
+                self.sync_code_media_for_active_tab(cx);
+                eprintln!("[code] reopen {path} as archive ({size} bytes)");
+            }
+            Ok(None) => {
+                self.code.file_error = Some(tr(self.lang, "codeArchiveNotRecognized").to_string());
+            }
+            Err(error) => {
+                self.code.file_error = Some(error.to_string());
+            }
+        }
         cx.notify();
     }
 

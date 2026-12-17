@@ -53,9 +53,6 @@ pub const SKIP_DIRS: [&str; 16] = [
     ".next",
 ];
 
-/// A file bigger than this is refused rather than truncated: the editor could
-/// not save it back without destroying the part it never received.
-pub const MAX_FILE_BYTES: u64 = 2_000_000;
 /// Search is a convenience, so it reads small files only and stops early.
 pub const MAX_SEARCH_FILE_BYTES: u64 = 512_000;
 pub const MAX_SEARCH_FILES: usize = 3000;

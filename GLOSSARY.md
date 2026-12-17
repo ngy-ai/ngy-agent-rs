@@ -77,7 +77,10 @@
 | task detail window | 任务详情 / 任务日志标题栏「在新窗口中打开」开出的独立快照窗口（760×640），窗口内可切详情 / 日志页签；与全屏遮罩层同为当前内容的快照 | `src/task_window.rs::TaskWindow` + `Shell::open_task_window`（ADR-121） |
 | workbench agents button | 状态栏最右侧的智能体（星芒 `Sparkles`）图标按钮：点击显示 / 隐藏任务台的合并任务面板（任务列表 + 任务窗口），会话列开关不受影响；打开任务台页面保留显隐状态 | `status-agents` + `WorkbenchState.console_pane_visible` / `Shell::toggle_workbench_console_pane`（ADR-123） |
 | workbench file column | 停靠态打开文件时插在正文与右侧面板之间的文件列（默认 400、最窄 240，左边缘分隔线可拖动调宽）：复用编程模式编辑区，按页签类型显示文本编辑器、图片、音视频卡片或二进制信息卡 | `Shell::workbench_file_column` + `clamp_file_column_width` + `workbench_file_column_visible` + `FileColumnDrag` + `pages/code/preview.rs`（ADR-124/135） |
-| code tab content | 一个文件页签的内容三态：`Text { editor }` 可编辑并参与未保存判断，`Media(CodeMediaKind)` 图片 / 音频 / 视频，`Blocked(CodeBlockedReason)` 二进制或过大而留下文件信息卡 | `CodeTabContent` + `CodeMediaKind` + `CodeBlockedReason`（ADR-124） |
+| code tab content | 一个文件页签的内容三态：`Text { editor }`（`read_only` 的二进制有损文本只读并跳过保存 / 加入聊天）、`Media(CodeMediaKind)` 图片 / 音频 / 视频、`Archive(Box<CodeArchiveTab>)` 由字节确认的 pak / asar | `CodeTabContent` + `CodeMediaKind` + `code_editor_profile`（ADR-191 / ADR-193） |
+| chromium resource pack | Chromium `data_pack`（grit 生成）：v5 为 12 字节头 + `(u16 id, u32 offset)` 索引与哨兵 + 别名表 + 资源字节；没有文件名，文本资源多为 gzip | `crates/archive-rs/src/pak.rs`（ADR-193） |
+| electron asar | Electron 归档：两层 Pickle 包 JSON 目录树 + 未压缩文件字节，`unpacked` 条目在 `<archive>.unpacked/`；只按字节确认，不看后缀 | `crates/archive-rs/src/asar.rs`（ADR-193） |
+| archive tab | 编辑区里由 `archive-rs` 确认字节后的 pak / asar 页签：头部事实、筛选、`uniform_list` 索引与 256 KB 只读预览，不解包到磁盘 | `pages/code/archive.rs` + `archive_rows.rs` + `CodeArchiveTab` + `Shell::code_archive_view`（ADR-193） |
 | native media player | 音视频页签的内置播放器（ADR-184）：音频上方是文件与音频元数据、下方是进度 / 播放暂停 / 静音 / 音量原生控制条；视频是信息头 + `RenderImage` 画面舞台 + 同一控制条；两种页签头部都有信息图标按钮打开详情层（ADR-186 / ADR-187）；不使用 WebView2，解码与输出交给 `media-rs` | `pages/code/media_player.rs` + `pages/code/media_control.rs` + `crates/media-rs`（ADR-184，取代 ADR-175） |
 | media session | 当前活动媒体页签的会话：后台 ffprobe 探测、播放器、进度、视频帧与 Slider 实体；切页签 / 关文件 / 离开代码上下文即停止并丢弃 | `CodeMediaSession` + `CodeMediaPhase` + `Shell::{sync_code_media_for_active_tab,stop_code_media_session}`（ADR-184） |
 | media details | 音视频页签头部信息按钮打开的原生详情层（ADR-186 / ADR-187）：窗口根模态卡片，正文用 gpui-kit `TabBar` / `Tab` 分段展示概览与全部视频 / 音频 / 字幕 / 其他流；只生成有轨道的页签，字段取自 `MediaMetadata`，支持滚动、Esc / 遮罩 / 关闭按钮与焦点恢复；详情标题按媒体类型区分音频 / 视频 | `pages/code/media_player/info.rs` + `info/sections.rs` + `CodeMediaInfoTab` + `Shell::code_media_info_modal`（ADR-186 / ADR-187） |
@@ -103,6 +106,7 @@
 | explorer copy drop | 系统文件拖到资源管理器文件夹行即复制进该文件夹，拖到面板空白处复制进工作区根；目录跳过，同名 / 批内重名写前 409 不覆盖，成功后展开并重载目标目录 | `code_rs::copy_files_into` + `CodeCopy` + `Shell::drop_code_files_into` + `pages/code/explorer.rs`（ADR-182） |
 | docked workspace retarget | 任务台切换工作区时停靠编辑区只换根与文件树、保留页签：旧工作区页签转正斜杠绝对路径，保存 / 重读仍指向原文件 | `CodeMode::retarget_tab_paths` + `Shell::retarget_docked_code_workspace` + `code_tab_path_after_workspace_change`（ADR-185） |
 | context meter tooltip | 任务台输入区右下角上下文徽章的悬停明细：首行 `百分比 · 已用 / 上限 上下文已使用`，下两行为输入 / 输出与上限来源 / 模型；数据来自 `ContextUsage`，没有读数时不弹 | `pages/tasks/composer.rs::context_meter_view` / `context_meter_tip` + `effective_model_id`（ADR-189） |
+| whole-file open | 打开文件不再按体积或 NUL 嗅探拒绝：整份读入，只有分配内存失败才算打不开；二进制按有损 UTF-8 只读展示，10 MB 以上只关高亮 / 折叠 / 软换行 | `code_rs::read_text_at` + `CodeFile.binary` + `code_editor_profile` + `CodeTab.read_only`（ADR-191） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

@@ -5,13 +5,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::pages::code::explorer::join_code_path;
 use crate::pages::code::doc_preview::preview_navigate_href;
+use crate::pages::code::archive::code_archive_hex_dump;
 use crate::pages::code::model::{
     CodeMediaKind, CodeOpenWith, CodePreviewKind, CodeTabCloseScope, GitChangeTone, GitTreeRow,
     absolute_code_path, code_ancestor_folders, code_drop_plan, code_format_bytes,
-    code_git_tree_rows, code_grammar_for_path, code_language_for_path, code_media_kind_for_path,
-    code_mime_for_path, code_preview_kind_for_path, code_search_groups, code_tab_close_targets,
-    code_tab_dirty, code_tree_rows, git_change_tone, is_external_code_href,
-    resolve_code_preview_path,
+    code_editor_profile, code_git_tree_rows, code_grammar_for_path, code_is_archive_path,
+    code_language_for_path, code_media_kind_for_path, code_mime_for_path,
+    code_preview_kind_for_path, code_search_groups, code_tab_close_targets, code_tab_dirty,
+    code_tree_rows, git_change_tone, is_external_code_href, resolve_code_preview_path,
 };
 use crate::pages::code::terminal::terminal_display;
 use gpui_kit::component::Theme;
@@ -458,6 +459,19 @@ fn open_with_options_only_list_real_window_openers() {
         available("video/clip.mp4", false),
         [CodeOpenWith::Media, CodeOpenWith::System]
     );
+    assert_eq!(
+        available("lib/resources.pak", false),
+        [CodeOpenWith::Archive, CodeOpenWith::System]
+    );
+    assert_eq!(
+        available("web/app.asar", false),
+        [CodeOpenWith::Archive, CodeOpenWith::System]
+    );
+    // 后缀只决定是否可试；文本内容仍可回到文本编辑器。
+    assert_eq!(
+        available("notes.pak", true),
+        [CodeOpenWith::Text, CodeOpenWith::Archive, CodeOpenWith::System]
+    );
     // 源 `media.js` 把 svg 留给文本编辑器；被阻断的二进制页签只剩系统默认
     // 应用这一条真实出口。
     assert_eq!(
@@ -491,6 +505,7 @@ fn code_tab_menu_keys_exist_in_every_language() {
         "codeTabOpenWithText",
         "codeTabOpenWithImage",
         "codeTabOpenWithMedia",
+        "codeTabOpenWithArchive",
         "codeTabOpenWithSystem",
         "codeAddToChat",
         "codeMenuRevealSystem",
@@ -507,6 +522,38 @@ fn code_tab_menu_keys_exist_in_every_language() {
     for mode in CodeOpenWith::ALL {
         assert!(i18n::has_key(Lang::En, mode.label_key()));
     }
+}
+
+#[test]
+fn archive_suffixes_and_hex_dump_are_local_decisions() {
+    assert!(code_is_archive_path("resources.pak"));
+    assert!(code_is_archive_path(r"E:\elo\resources\APP.ASAR"));
+    assert!(!code_is_archive_path("notes.pak.txt"));
+    assert!(!code_is_archive_path("archive.pak/readme"));
+    assert!(!code_is_archive_path("resources.pakx"));
+
+    let dump = code_archive_hex_dump(b"AB\x00");
+    assert!(dump.starts_with("00000000  41 42 00 "), "{dump:?}");
+    assert!(dump.trim_end().ends_with("|AB.|"), "{dump:?}");
+}
+
+#[test]
+fn archive_tabs_are_probed_before_text_and_rendered_as_a_list() {
+    let editor = include_str!("../pages/code/editor.rs");
+    let probe = editor
+        .find("archive_rs::open")
+        .expect("编辑区必须在读文本之前探测 pak / asar 字节");
+    let text = editor
+        .find("match code_read(&root, path)")
+        .expect("文本打开路径仍在");
+    assert!(probe < text, "归档探测必须先于文本读取");
+
+    let archive = include_str!("../pages/code/archive.rs");
+    let rows = include_str!("../pages/code/archive_rows.rs");
+    assert!(archive.contains("uniform_list("), "条目列表必须只画可见行");
+    assert!(archive.contains("archive_rs::read_entry"), "预览按偏移读取条目");
+    assert!(archive.contains("codeArchivePreviewBinary"), "二进制条目有十六进制提示");
+    assert!(rows.contains("code_archive_hex_dump"), "二进制预览有本地十六进制渲染");
 }
 
 #[test]
@@ -747,4 +794,28 @@ fn outside_files_are_only_read_after_the_confirmation_modal() {
         page.contains("code_outside_modal"),
         "确认层必须挂在编程模式整页根上"
     );
+}
+
+#[test]
+fn editor_profile_opens_every_file_and_only_degrades_the_display() {
+    let normal = code_editor_profile("src/main.rs", 10, false);
+    assert_eq!(normal.language, "rust");
+    assert!(normal.folding);
+    assert!(normal.soft_wrap);
+    assert!(!normal.read_only);
+
+    // Binary bytes are shown as lossy text and never written back.
+    let binary = code_editor_profile("assets/logo.bin", 64, true);
+    assert_eq!(binary.language, "plaintext");
+    assert!(!binary.folding);
+    assert!(!binary.soft_wrap);
+    assert!(binary.read_only);
+
+    // 14.6 MB, the size that used to trigger the refusal: still editable, with
+    // the expensive display work turned off.
+    let heavy = code_editor_profile("LICENSES.chromium.html", 14_600_000, false);
+    assert_eq!(heavy.language, "plaintext");
+    assert!(!heavy.folding);
+    assert!(!heavy.soft_wrap);
+    assert!(!heavy.read_only);
 }

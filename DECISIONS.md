@@ -7304,6 +7304,31 @@ Consequences:
 - 编程模式最右侧智能体列复用 `task_column` 且 `page_padding = 0`，其留白由 12 变 6，同样是减半。
 - 验证：`cargo test --bin ngy-rust-agent tests::workbench` 17 通过；把 `task_column_side_padding` 改回 `page_padding + 12.` 后新断言变红（36 ≠ 18），恢复后通过；全量根包 200 通过、1 条既有 `tab_weight_never_sits_on_the_context_menu_trigger` 失败（来自未提交的页签条改动，与本条无关）。实拍（临时库副本 + `NGY_UI` 隔离，125% DPI）：1294 逻辑宽与 1009×600 窄窗下任务列左右留白均减半，列表、详情与输入区不再贴出宽白边。
 
+## ADR-191 — 编辑器不再按体积或「二进制」拒绝打开文件
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户截图：在「elo install」工作区打开 `LICENSES.chromium.html`（14.6 MB），编辑区只显示红卡「文件过大，编辑器无法打开它。」和「可以在文件资源管理器中用其他工具打开它。」，没有内容。用户要求：不要出现不能打开的提示，除非真物理限（如内存限制）打不开。
+- 源实现 `routes/code_api.py::read_file` 以 `MAX_FILE_BYTES = 2_000_000` 返回 413，前 8 KiB 含 NUL 时返回 415；`crates/code-rs/src/fileops.rs` 原样移植，窗口把 413 / 415 画成 `CodeTabContent::Blocked` 信息卡。桌面端读的是本机文件，2 MB 与「是否二进制」都是策略判断，不是能力边界。
+- 14.6 MB 的 HTML 在 64 位进程里只是一份十几 MB 的字符串加 rope；真正会阻止打开的是地址空间 / 内存分配失败。继续保留体积门槛会让用户去找一份更小的副本，而那份副本同样会被拒绝。
+
+Decision:
+
+1. `crates/code-rs/src/fileops.rs::read_text_at` 移除 2 MB 上限与 415 拒绝：按文件长度 `try_reserve_exact` 后整份读入；分配失败（`try_reserve` 返回 `Err`，或长度超出 `usize`）才返回 413 文案 `Not enough memory to open this file.`。不再走 `fs::read` 的 panic-on-OOM 路径。
+2. `CodeFile` 增加 `binary` 标志（`#[serde(default, skip_serializing)]`，只给窗口看，不改变 fixture JSON）：前 8 KiB 含 NUL 视为二进制，与源嗅探口径一致；内容按 UTF-8 有损解码。
+3. 窗口侧删除 `CodeBlockedReason`、`CodeTabContent::Blocked` 与 `code_blocked_view`：`open_code_file` 与右键「以文本方式打开」都只产生文本页签。二进制页签 `read_only`，`Editor::readonly(true)`、保存按钮与 Ctrl+S 都不写回（有损解码写回会抹掉解不出来的字节），状态栏显示「只读」（新键 `codeFileReadOnly`，六语）。
+4. 大文件只降级显示、不拒绝：`CODE_HEAVY_FILE_BYTES = 10_000_000`，达到后关语法高亮、折叠与软换行（`code_editor_profile`）；二进制同样 plaintext、不折行。14.6 MB 的 HTML 走这一档，内容完整可编辑。
+
+Consequences:
+
+- 体积不再是拒绝理由：2 MB 以上的文本、DLL、数据库等只要进程能分配内存就开成页签；`LICENSES.chromium.html` 的 15,270,664 字节全部读入（`bytes=15270664 chars=15270664`），编辑区直接显示正文，没有信息卡。
+- 二进制不再出现「无法显示」信息卡，而是只读有损文本页签；不会通过保存破坏原文件，也不会被「添加到对话」当作正文发送。
+- 源夹具里的 `read too large` 与 `read binary` 两条成为已知偏离：`code_fixture.rs` 跳过这两条比对，改为断言 2,000,001 字节全读、`binary.dat` 读出 7 字节且 `binary = true`；`code_paths_test.rs` 的工作区外二进制用例同样改为成功读取。
+- 10 MB 以上的文件没有高亮 / 折叠 / 软换行；这是显示降级，不是拒绝。读取仍在 UI 线程同步进行，超大文件会先停顿再出现，异步打开留待需要时再做。
+- 验证：`cargo test -p code-rs --offline` 18 项通过（2 单元 + 3 fixture + 13 路径）；根包 `cargo test --bin ngy-rust-agent --offline` 200/201 通过，唯一失败是既有的 `theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`（来自未提交的页签条改动）；`cargo build --offline` 通过；真实 14.6 MB 文件的读取探针 `bytes=15270664 chars=15270664` 后删除。实拍（临时库副本 + `NGY_UI` 隔离，125% DPI）：把工作区根指到含 `LICENSES.chromium.html` 的临时目录，点击文件后编辑区显示完整 HTML 正文与页签，没有「文件过大」卡片。
+
 ## ADR-192 — 编辑器页签条下面加一行路径面包屑与语言模式
 
 Status: Accepted (2026-12-17)
@@ -7328,27 +7353,33 @@ Consequences:
 - 与 VS Code 的差异：没有符号段（无 LSP），没有下拉选择兄弟文件；路径段点击的落点是资源管理器定位，与源窗口其它「打开文件」入口一致。面包屑不改变当前页签，也不触发重新读文件。
 - 验证：`cargo test --bin ngy-rust-agent --offline code_breadcrumbs` 5 项通过（把根段的 `target` 改成 `None` 后 2 项变红）；全量根包 200 通过 / 1 失败（仅既有 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`，来自未提交的页签条改动）；`cargo clippy --bin ngy-rust-agent --offline --no-deps` 对本次改动文件无告警。临时库副本 + `NGY_UI` 隔离、125% DPI 实拍：`README.md` 显示 `ngy-pinyin-study > README.md` 与 `Markdown`；`assets/audio/base/a.mp3` 显示 `…in-study > assets > audio > base > a.mp3` 与「媒体文件」，点 `base` 段后资源管理器选中 `base`。
 
-## ADR-195 — 任务台会话日期在当年省略年份
+## ADR-193 — 编辑区按字节确认并浏览 Chromium pak / Electron asar
 
 Status: Accepted (2026-12-17)
 
 Context:
 
-- 用户截图红框圈出工作台左侧会话列右端的日期，要求「如果是当年的，就不显示年」。
-- 会话列原先直接调用 `date_of(&session.updated_at)`，把 `YYYY-MM-DD` 整段画出；数据库时间戳是 UTC ISO 字符串，显示也一直取它的日期前缀。
-- 概览页的 `session_card` 也用 `date_of`，但不在本次红框范围内；本次只改会话列，避免顺带改变总览卡片。
+- 用户打开 `E:\dev\elo\resources.pak` 时只看到二进制占位；此前已经确认它是 Chromium 的 `data_pack`，旁边 `resources\app.asar` 是 Electron 归档。用户要求把这两种格式也做成可打开，并强调先确认是这两种格式才打开。
+- 两种容器都没有可依赖的魔数：pak v4/v5 开头是裸 `u32` 版本号，asar 开头是 Pickle 的 `u32 4`；`.pak` 还被 Quake PACK、Unreal pak 共用，只看后缀会把完全不同的字节当成同一种。
+- 按 Chromium `tools/grit/grit/format/data_pack.py` 核对真实文件时纠正了先前的口头读法：v5 头是 12 字节（version、encoding、3 字节 padding、`u16 resource_count`、`u16 alias_count`），索引是 `resource_count + 1` 条（最后一条是哨兵，offset 等于文件大小），之后才是别名表；`resources.pak` 为 1600 条资源 + 7 个别名、727 条 gzip。asar 头部是两层 Pickle 包一段 JSON，文件字节在头部之后按 offset 直接拼接。
 
 Decision:
 
-1. `src/ui/mod.rs` 新增 `date_of_current_year` / `date_of_in_year`：取时间戳前 10 位的日期，若前 4 位年份等于当前本地年份且是完整的 `YYYY-MM-DD`，只返回 `MM-DD`；跨年保持 `YYYY-MM-DD`，空串、过短或非日期格式原样返回。
-2. `pages/tasks/mod.rs` 的 `session_row` 日期列改调 `date_of_current_year(&session.updated_at)`；`date_of` 保留给概览页卡片。
-3. 新增 `src/tests/session_dates.rs` 5 项：当年省略、跨年保留、短串 / 坏串回退、当前本地年份包装、会话列接线。
+1. 新增 `crates/archive-rs`：
+   - `open` 只按字节识别 pak v4 / v5 与 asar；头部长度、索引越界、哨兵不等于文件大小、ID 不递增、padding 非零、JSON 损坏、路径含 `..`、文件 offset 越界等一律返回 `None`，不猜。
+   - pak 解析资源 ID、绝对偏移、存储大小、gzip / PNG / JPEG / 原始类型与别名数量；asar 解析完整目录树、文件、链接、`unpacked` 标记，并按路径排序。
+   - `read_entry` 按偏移读一个条目，pak 的 gzip 条目先解压，asar 的 `unpacked` 条目从 `<archive>.unpacked/<path>` 读；单次读取上限 8 MB（预览只用 256 KB），不解包到磁盘。
+2. 编辑区只对 `.pak` / `.asar` 后缀尝试 `archive_rs::open`：确认成功建 `CodeTabContent::Archive` 页签；确认失败继续走普通文本 / 只读有损文本路径，不误开成归档。归档页签只读，保存、加入聊天与未保存判断都不参与。
+3. `pages/code/archive.rs` 与 `archive_rows.rs` 画归档页签：头部显示格式 / 版本 / 条目数 / 数据起点 / 文件大小；筛选框按路径、十进制资源 ID 与十六进制 ID 过滤；列表用 `uniform_list` 只画可见行（asar 有两万多节点），pak 显示 `#id` 与 `0x` 十六进制，asar 保留层级缩进与目录 / 链接 / 外置状态。
+4. 选中条目后底部只读预览：UTF-8 进 `Editor`（asar 按扩展名选语法），二进制只画前 8 KB 十六进制，目录 / 链接给一句说明；预览头部显示存储类型、大小与偏移。页签右键「重新打开编辑器的方式」增加「归档查看器」。
+5. 六份语言包通过 `tools/i18n_add.py` 新增 30 个 `codeArchive*` / `codeFileArchive` / `codeTabOpenWithArchive` 键。
 
 Consequences:
 
-- 当前年份的会话日期显示 `12-17`，其它年份仍显示 `2025-12-08`；跨年后上一年的日期会自动恢复显示年份。
-- 只有会话列变化，概览页卡片日期仍为完整 `YYYY-MM-DD`。
-- 验证：`cargo test --bin ngy-rust-agent --offline session_dates` 5 项通过（临时把 `date_of_current_year` 改回 `date_of` 后 `session_rows_use_the_current_local_year` 变红）；全量根包 205 通过 / 1 失败（仅既有 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`，与本次无关）；临时副本库 + `NGY_UI` 隔离实拍左侧日期列显示 `12-17`，标题 `2026-12-17 11:21:07` 保留原样。
+- `.pak` / `.asar` 打开后看到索引、筛选与只读条目预览；pak 没有文件名是格式本身的限制，界面明确写出「pak 只存数字资源 ID」；别名只在头部计数，不单独成行。
+- 只有通过结构校验的字节才进入归档视图；Quake PACK、Unreal pak、损坏的 asar 或伪造后缀都会退回普通文件路径。
+- 证据：`crates/archive-rs/fixtures/gen_archives.py` 从安装目录里的真实 `resources.pak` / `app.asar` 独立解析并生成 `real_archives.json`；Rust 测试在有这两个文件的机器上比对 1600 / 7 / 727、24591 / 3228 / 161 等事实，并用真实 `package.json` 与首条 gzip 资源验证 offset 读取。合成字节用例覆盖 v4 / v5、别名、目录 / 链接 / 外置、坏头部与越界。
+- 验证：`cargo test -p archive-rs --offline` 8 项通过；`cargo test --bin ngy-rust-agent --offline tests::code` 通过；全量根包 200 通过 / 1 失败（仅既有 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`）；`cargo build --offline` 通过；`cargo clippy -p archive-rs --all-targets --offline -- -D warnings` 通过。临时库副本 + `NGY_UI` 隔离、125% DPI 实拍：`resources.pak` 显示 1600 条资源 / 727 gzip / 首条 #102 与偏移 9646，选中 #102 显示 gzip 十六进制预览；`resources/app.asar` 显示 24591 文件 / 3228 目录 / 161 外置，筛选 `package.json` 后列表收窄，选中 `dist-electron/config/elo-public...` 显示带行号的 JSON 预览；1009×600 窄窗下事实行换行、路径省略、列表与预览仍可用。
 
 ## ADR-194 — 任务窗口输入区改为内联 chip 的富输入框
 
@@ -7377,3 +7408,25 @@ Consequences:
 - 已知限制：图片只随当轮请求发送，任务行与历史里仍只存查询文本（路径留在 `Attached images` 清单里），后续轮次不会重发 base64；文件引用不内嵌正文，模型需用 `read_file` 读取（`ask` 模式若禁用了工具，则只能看到路径）。候选面板不因点窗外关闭，只由 Esc、选中、文本变化或发送收起，以免点击候选行时先丢焦点把面板关掉。
 - 与源的偏离：文件块从「路径 + 围栏正文」改成紧凑引用清单；技能选择从追加文本行改成 chip；「添加到聊天」从正文改成 chip；`code_chat_reference` 删除，源 `composerBlocks.js` 的解析回读暂未移植（编辑任务仍按纯文本预填）。
 - 验证：`cargo test -p agent-rs` 全部通过（新增 vision 4 项）；`cargo test --bin ngy-rust-agent` 200/201 通过，唯一失败为既有的 `theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`；新增 `tests/composer_rich.rs` 9 项与 `file_index` 2 项。临时库副本 + `NGY_UI` 隔离、125% DPI 实拍：`@src/` 列出 `lib.rs` / `main.rs`，`@src/main.rs:1-2` 显示 `main.rs:1-2` chip，`@shot` 显示图片图标 chip，行首 `/` 列出 `gpu-kit` 并在 Enter 后成为带星标的 chip、技能按钮计数变 1；鼠标点候选与 Enter 插入均生效。
+
+## ADR-195 — 任务台会话日期在当年省略年份
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户截图红框圈出工作台左侧会话列右端的日期，要求「如果是当年的，就不显示年」。
+- 会话列原先直接调用 `date_of(&session.updated_at)`，把 `YYYY-MM-DD` 整段画出；数据库时间戳是 UTC ISO 字符串，显示也一直取它的日期前缀。
+- 概览页的 `session_card` 也用 `date_of`，但不在本次红框范围内；本次只改会话列，避免顺带改变总览卡片。
+
+Decision:
+
+1. `src/ui/mod.rs` 新增 `date_of_current_year` / `date_of_in_year`：取时间戳前 10 位的日期，若前 4 位年份等于当前本地年份且是完整的 `YYYY-MM-DD`，只返回 `MM-DD`；跨年保持 `YYYY-MM-DD`，空串、过短或非日期格式原样返回。
+2. `pages/tasks/mod.rs` 的 `session_row` 日期列改调 `date_of_current_year(&session.updated_at)`；`date_of` 保留给概览页卡片。
+3. 新增 `src/tests/session_dates.rs` 5 项：当年省略、跨年保留、短串 / 坏串回退、当前本地年份包装、会话列接线。
+
+Consequences:
+
+- 当前年份的会话日期显示 `12-17`，其它年份仍显示 `2025-12-08`；跨年后上一年的日期会自动恢复显示年份。
+- 只有会话列变化，概览页卡片日期仍为完整 `YYYY-MM-DD`。
+- 验证：`cargo test --bin ngy-rust-agent --offline session_dates` 5 项通过（临时把 `date_of_current_year` 改回 `date_of` 后 `session_rows_use_the_current_local_year` 变红）；全量根包 205 通过 / 1 失败（仅既有 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`，与本次无关）；临时副本库 + `NGY_UI` 隔离实拍左侧日期列显示 `12-17`，标题 `2026-12-17 11:21:07` 保留原样。

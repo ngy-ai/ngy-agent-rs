@@ -1,0 +1,15 @@
+[package]
+name = "archive-rs"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# The ASAR header is a JSON directory tree; serde_json is already in the tree
+# for every other JSON fixture and setting.
+serde_json = "1"
+# Chromium data packs gzip text resources. flate2 is already in the tree through
+# the skill ZIP reader, so this adds no second build.
+flate2 = "1"
+
+[dev-dependencies]
+tempfile = "3"

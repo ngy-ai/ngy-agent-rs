@@ -16,11 +16,14 @@ use gpui_kit::component::slider::SliderState;
 use crate::*;
 
 pub(crate) mod agent_pane;
+pub(crate) mod archive;
+pub(crate) mod archive_rows;
 pub(crate) mod breadcrumbs;
 pub(crate) mod chrome;
 pub(crate) mod editor;
 pub(crate) mod doc_preview;
 pub(crate) mod explorer;
+pub(crate) mod file_kind;
 pub(crate) mod media_control;
 pub(crate) mod media_player;
 pub(crate) mod modals;
@@ -105,14 +108,6 @@ pub(crate) struct CodeExplorer {
     pub(crate) error: Option<String>,
 }
 
-/// 打开文件被拒绝的两种原因（源 `useCodeFiles` 的 `413` / `415`）：二进制不能
-/// 当文本编辑，过大的文件读不完整；两者都仍然留下一个显示文件信息的页签。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum CodeBlockedReason {
-    Binary,
-    TooLarge,
-}
-
 /// 媒体页签的加载阶段：ffprobe 探测中 / 就绪 / 失败。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum CodeMediaPhase {
@@ -187,22 +182,25 @@ impl CodeMediaSession {
 
 }
 
-/// 一个页签的内容：文本可编辑，图片/音视频是媒体预览，被拒绝的文件是文件信息卡。
+/// 一个页签的内容：文本可编辑（二进制解码后的文本只读），图片/音视频是媒体
+/// 预览，压缩包是条目列表。
 pub(crate) enum CodeTabContent {
     Text { editor: Entity<EditorState> },
     Media(CodeMediaKind),
-    Blocked(CodeBlockedReason),
+    Archive(Box<archive::CodeArchiveTab>),
 }
 
 /// 编辑器里的一个文件页签。
 pub(crate) struct CodeTab {
     pub(crate) path: String,
     /// 最近一次从磁盘读到 / 写回磁盘的内容，用来判断「未保存」；媒体与
-    /// 被拒绝的页签没有文本，记空串。
+    /// 压缩包页签没有文本，记空串。
     pub(crate) saved: String,
     pub(crate) content: CodeTabContent,
-    /// 打开时记下的文件字节数，供媒体 / 阻断卡片显示（`stat_file` 失败记 0）。
+    /// 打开时记下的文件字节数，供媒体卡片显示（`stat_file` 失败记 0）。
     pub(crate) size: u64,
+    /// 二进制文件按有损文本展示，禁止写回，否则会把解不出来的字节抹掉。
+    pub(crate) read_only: bool,
     /// 右键菜单「固定」后为真（ADR-136）：页签显示图钉、稳定排到页签条左侧，
     /// 并且不被「关闭其他 / 左侧 / 右侧 / 全部」批量关掉。
     pub(crate) pinned: bool,
@@ -423,7 +421,7 @@ impl Shell {
             CodeTabContent::Text { editor } => {
                 code_tab_dirty(editor.read(cx).value().as_ref(), &tab.saved)
             }
-            CodeTabContent::Media(_) | CodeTabContent::Blocked(_) => false,
+            CodeTabContent::Media(_) | CodeTabContent::Archive(_) => false,
         })
     }
 

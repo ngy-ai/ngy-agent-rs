@@ -325,6 +325,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "archive-rs"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "arg_enum_proc_macro"
 version = "0.3.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5190,6 +5199,7 @@ name = "ngy-rust-agent"
 version = "0.1.0"
 dependencies = [
  "agent-rs",
+ "archive-rs",
  "chrono",
  "code-rs",
  "cron-rs",
