@@ -464,11 +464,13 @@ impl Shell {
                     .child(
                         action_button(theme, tr(self.lang, "skillAddPickZip"), false)
                             .id("skill-add-pick-zip")
-                            .click(theme, move |_, _, app| {
+                            .click(theme, move |_, window, app| {
                                 if busy {
                                     return;
                                 }
-                                let picked = crate::dialogs::pick_zip();
+                                // 与新建工作空间同一个原生 picker，带上 owner 才是
+                                // 模态的：对话框没关之前点不回主窗口（ADR-173）。
+                                let picked = crate::dialogs::pick_zip(crate::dialogs::owner_hwnd(window));
                                 let _ = zip_target.update(app, |this, cx| {
                                     this.install_skill_zip(picked);
                                     cx.notify();
@@ -478,11 +480,11 @@ impl Shell {
                     .child(
                         action_button(theme, tr(self.lang, "skillAddPickFolder"), false)
                             .id("skill-add-pick-folder")
-                            .click(theme, move |_, _, app| {
+                            .click(theme, move |_, window, app| {
                                 if busy {
                                     return;
                                 }
-                                let picked = crate::dialogs::pick_folder();
+                                let picked = crate::dialogs::pick_folder(crate::dialogs::owner_hwnd(window));
                                 let _ = folder_target.update(app, |this, cx| {
                                     this.install_skill_folder(picked);
                                     cx.notify();

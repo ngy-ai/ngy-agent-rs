@@ -77,13 +77,16 @@ impl Shell {
         // Windows 消息，侧栏秒级时钟在泵里再次 `shell.update`，直接在 on_click（或
         // 同一轮还在借用里的 `defer`）里阻塞会拿到 `RefCell already borrowed` 并让
         // 整个进程 panic（ADR-167）。前台 executor 的任务在借用还回去后才跑。
+        // owner 句柄要在这时候从活着的窗口取好；`Show` 拿到它才把对话框做成主窗口
+        // 的模态，而不是一扇可以丢到后面、还能点回主窗口的无主窗口（ADR-173）。
         let pick_root = action_button(theme, tr(self.lang, "workspaceFormPickRoot"), false)
             .id("pick-workspace-root")
             .click(theme, move |_, window, app| {
                 let target = pick_target.clone();
                 let handle = window.window_handle();
+                let owner = crate::dialogs::owner_hwnd(window);
                 app.spawn(async move |cx| {
-                    let Some(root) = crate::dialogs::pick_folder() else {
+                    let Some(root) = crate::dialogs::pick_folder(owner) else {
                         return;
                     };
                     let _ = handle.update(cx, |_, window, app| {

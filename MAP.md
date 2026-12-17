@@ -222,6 +222,10 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 
 **智能体页头带上当前工作区名 2026-12-17（ADR-172）**：`shell/chrome.rs::page_title` 在「智能体」大字下补一行 `当前工作区 · <名字>`；`shell/workbench.rs` 新增 `current_workspace_name`，复用 `workbench_workspace` 的优先级链保证与右侧资源管理面板指同一工作区，纯函数 `workspace_display_name` 统一空名退回 id，会话列 scoped 条同步改用它；`tests/workbench.rs` 补显示名用例，`cargo check` 通过、`cargo test --bin ngy-rust-agent` 160 通过；副本库 + `NGY_UI` 隔离实拍：会话列展开时页头报 `ngy-lab-python`，点状态栏「工作台」收起会话列后变成 `ngy-llm-audit` 且仍在，1:1 裁图确认这行小字清晰。
 
+**新建工作区后只展开它并滚到组头 2026-12-17（ADR-171）**：`Shell` 增 `session_scroll: ScrollHandle`，`workbench_session_column` 挂 `.track_scroll`；工作台 `+` 新建保存成功后（`bind_session` 为真）调 `fold_workspaces_except` 复用 `folded_workspaces_for` 折起其它工作区，再按纯函数 `workspace_header_child_index`（列标题 + 可选回执 + 列头 + 前序组各一行）算索引并 `scroll_to_item` 把新组头滚进视口；`tests/workbench.rs` 补首 / 末 / 带回执 / 不存在 / 空表五例，`cargo build` 通过、`cargo test` 159 通过；副本库实拍确认保存 `verify-171` 后其余组全折起、新组与空会话可见，写只落在副本库。
+
+**选择文件夹对话框改为主窗口的模态 2026-12-17（ADR-173）**：`dialogs.rs` 增 `owner_hwnd(window)` 从 gpui 窗口取原生 HWND，`pick_folder` / `pick_zip` 收一个 `owner: isize`，`IFileOpenDialog::Show` 只有 0 才传 `None`、非 0 传 `HWND`，无主窗口的对话框因此变成主窗口的模态；新建工作空间在点击回调里先把 owner 取好再移进 `app.spawn`（ADR-167 的防重入不动），技能安装页两个 picker 同样带 owner；`tests/workspace_form.rs` 加源码形状用例并验过能红，`cargo build` 通过、`cargo test --bin ngy-rust-agent` 161 通过；副本库 + `NGY_UI` 隔离实拍：对话框开着时 `GetWindow(GW_OWNER)` 指向 `ngy agent`、`IsWindowEnabled(ngy agent)` 为 `False`，临时库与截图走完即删。
+
 ## 依赖替换对照
 
 | Python | Rust | 备注 |

@@ -6856,6 +6856,27 @@ Consequences:
 - 点击路径未能实拍：`LockApp.exe` 占着前台，`shot.py` 拒绝把点击落给被截窗口（与既往锁屏走查一致）。写盘路径由 `ui_prefs_state` / `ui_prefs_from_state` 的单测与真磁盘往返覆盖。
 - `cargo check --workspace` 通过；`cargo test --bin ngy-rust-agent` 158 通过（原 156）。把 `folded_workspaces_for` 的过滤临时改成恒真后，新测试红一条，恢复后绿——新测试确实能红。
 
+## ADR-171 — 新建工作区后只展开它并滚到组头
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户截图反馈：从会话列「工作空间」行的 `+` 新建工作区（ADR-166/168）并保存后，旧会话树保持原样，一堆工作区仍展开、列表还停在原滚动位置。新工作区虽然按 `created_at ASC` 排在末尾，却可能被埋在视口外，用户看不到刚建的东西。
+- ADR-170 已有纯函数 `folded_workspaces_for`（只留指定工作区展开），但只在启动恢复时调用；新建这条写路径还没用上。会话列的滚动容器当时没有可跟踪的句柄，程序无法把它滚到某一行。
+
+Decision:
+
+1. `Shell` 增 `session_scroll: ScrollHandle`，`workbench_session_column` 的滚动容器挂 `.track_scroll(&self.session_scroll)`；两个构造器都初始化。
+2. 只有工作台 `+` 的新建（`bind_session_after_workspace_create` 为真，ADR-168）在 `submit_workspace` 保存成功后多走两步：`fold_workspaces_except(&workspace_id)` 把其它工作区全折起（复用 `folded_workspaces_for`），`session_scroll.scroll_to_item(index)` 把新组头滚进视口。工作区管理页的同名表单与编辑照旧不动会话树与滚动。
+3. `workspace_header_child_index(workspaces, target, has_notice)` 是纯函数：折叠后每个前序工作区只占组头一行，索引 = 列标题 + 可选复制回执 + 列头 + 前序工作区数；目标不在列表里返回 `None`，不滚。
+
+Consequences:
+
+- 新建后立即得到干净的任务台：只有新工作区展开并高亮，紧跟着就是它的空会话，任务窗口可直接提问；其它工作区与「任务」组只是折起，内容没丢。
+- 滚动交给 gpui 的 `scroll_to_item`（首帧也能排队等测量），不手算像素偏移；`ScrollHandle` 只由窗口持有，不写盘。
+- 验证：`cargo build` 通过；`cargo test` 159 通过（新增 `new_workspace_header_child_index_counts_folded_groups` 覆盖首 / 末 / 带回执 / 不存在 / 空表五组边界）；副本库实拍：保存 `verify-171` 后其余工作区全折起，新组与空会话出现在会话列中部，写只落在副本库（真实库 `verify-171` 计数 0）。
+
 ## ADR-172 — 智能体页头带上当前工作区名
 
 Status: Accepted (2026-12-17)
@@ -6875,4 +6896,24 @@ Consequences:
 
 - 会话列收起后，页头仍报得出当前工作区：实拍（副本库 + `NGY_UI` 隔离，125% DPI）先用 `智能体 / 当前工作区 · ngy-lab-python` 确认展开态，再点状态栏「工作台」收起会话列，页头变成 `当前工作区 · ngy-llm-audit` 且仍在，1:1 裁图读得出这行小字。
 - `cargo check --bin ngy-rust-agent` 通过；`cargo test --bin ngy-rust-agent` 160 通过（原 158）。`tests/workbench.rs` 新增显示名纯函数用例，覆盖空名退回 id。
+
+## ADR-173 — 原生选择文件夹对话框改成主窗口的模态
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户截图圈出「新建工作空间」点「选择文件夹」弹出的系统对话框：`dialogs.rs` 的 `IFileOpenDialog::Show(None)` 没有 owner，是一扇无主窗口的对话框——能丢到主窗口后面，关掉之前还能点回主窗口的表单和侧栏。ADR-167 只解决了打开时机（不能在事件分发的借用期内泵消息），没管窗口关系。
+- 这个对话框是 Windows 原生 picker，不是 gpui-kit 的 `Dialog`，窗口根上的遮罩卡片管不到它；模态只能由 Win32 的 owner 关系给。
+
+Decision:
+
+1. `dialogs.rs` 新增 `owner_hwnd(window)`：经 `raw-window-handle` 取 gpui 窗口的 `Win32WindowHandle.hwnd`；取不到（非 Win32 或句柄失效）退回 0，不让选路径流程因为句柄问题整个废掉。
+2. `pick_folder` / `pick_zip` 增加一个 `owner: isize` 参数；`show_dialog` 里只有 0 才传 `None`，非 0 构造成 `HWND` 交给 `IFileOpenDialog::Show`。技能安装页与新建工作空间共用同一条 picker，两个入口一并带上 owner。
+3. `forms/workspace.rs` 仍在 `app.spawn` 的前台任务里开对话框（ADR-167 的防重入不动），但 owner 要在点击回调里趁窗口还活着先取好，再移进 async 闭包。
+
+Consequences:
+
+- 实拍（临时副本库 + `NGY_UI` 隔离）：点工作台「工作空间」组头的 `+` 打开新建表单，再点「选择文件夹」；Win32 枚举确认对话框标题「选择文件夹」、`GetWindow(dialog, GW_OWNER)` 正是 `ngy agent` 的 HWND，且 `IsWindowEnabled(ngy agent)` 为 `False`——对话框开着时主窗口点不动，关掉才恢复。临时库与截图走完即删。
+- `tests/workspace_form.rs` 新增 `native_pickers_open_with_an_owner` 钉住源码形状；把 `dialog.Show(owner)` 临时改回 `Show(None)` 后这条确实红，恢复后绿。`cargo check --bin ngy-rust-agent` 与 `cargo build` 通过；`cargo test --bin ngy-rust-agent` 161 通过（原 160）。
 

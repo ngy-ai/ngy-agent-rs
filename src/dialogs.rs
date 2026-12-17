@@ -5,10 +5,39 @@
 //! input, so the same two choices open the Windows file dialog
 //! (`IFileOpenDialog`); only the picked path comes back, the caller reads it.
 //! A cancelled dialog (or any failure) is `None` — the dialog in the page stays
-//! exactly where it was.
+//! exactly where it was. The caller hands over the window's native handle so
+//! `IFileOpenDialog::Show` opens a modal dialog owned by that window.
+
+use crate::*;
+
+/// 取 gpui 窗口的原生 HWND，交给 `IFileOpenDialog::Show` 当 owner。
+///
+/// `Show(None)` 开出来的是一扇无主窗口的对话框：能丢到主窗口后面、也能绕过它
+/// 去点别的控件。传了 owner 之后 Windows 会禁用主窗口，把对话框压在它上面，
+/// 关掉才恢复——这才是「选择文件夹」该有的模态。取不到句柄时退回 0，让原本
+/// 能用的选路径流程不至于因为句柄问题整个废掉。
+pub(crate) fn owner_hwnd(window: &Window) -> isize {
+    #[cfg(windows)]
+    {
+        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        let Ok(handle) = HasWindowHandle::window_handle(window) else {
+            return 0;
+        };
+        match handle.as_raw() {
+            RawWindowHandle::Win32(win32) => win32.hwnd.get(),
+            _ => 0,
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = window;
+        0
+    }
+}
 
 #[cfg(windows)]
 mod platform {
+    use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Com::{
         CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
     };
@@ -17,22 +46,22 @@ mod platform {
         FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH,
     };
 
-    /// Open the folder picker; `None` when cancelled.
-    pub(crate) fn pick_folder() -> Option<String> {
-        open_dialog(true)
+    /// Open the folder picker, modal to `owner` (0 = no owner); `None` when cancelled.
+    pub(crate) fn pick_folder(owner: isize) -> Option<String> {
+        open_dialog(true, owner)
     }
 
-    /// Open the file picker for a ZIP archive; `None` when cancelled.
-    pub(crate) fn pick_zip() -> Option<String> {
-        open_dialog(false)
+    /// Open the file picker for a ZIP archive, modal to `owner`; `None` when cancelled.
+    pub(crate) fn pick_zip(owner: isize) -> Option<String> {
+        open_dialog(false, owner)
     }
 
-    fn open_dialog(folders: bool) -> Option<String> {
-        let path = unsafe { show_dialog(folders) }?;
+    fn open_dialog(folders: bool, owner: isize) -> Option<String> {
+        let path = unsafe { show_dialog(folders, owner) }?;
         if path.trim().is_empty() { None } else { Some(path) }
     }
 
-    unsafe fn show_dialog(folders: bool) -> Option<String> {
+    unsafe fn show_dialog(folders: bool, owner: isize) -> Option<String> {
         // GPUI already initializes the UI thread as STA (`OleInitialize`); a second
         // CoInitializeEx just bumps the count and a failure means COM is usable
         // through the other apartment already.
@@ -46,7 +75,9 @@ mod platform {
             options |= FOS_PICKFOLDERS;
         }
         unsafe { dialog.SetOptions(options) }.ok()?;
-        if unsafe { dialog.Show(None) }.is_err() {
+        // `Show` 的 owner 决定模态：非 0 时主窗口被禁用，对话框关掉才恢复。
+        let owner = (owner != 0).then_some(HWND(owner as *mut core::ffi::c_void));
+        if unsafe { dialog.Show(owner) }.is_err() {
             // E_CANCELLED (0x800704C7) is the normal way out of a cancelled picker.
             return None;
         }
@@ -80,11 +111,11 @@ mod platform {
 
 #[cfg(not(windows))]
 mod platform {
-    pub(crate) fn pick_folder() -> Option<String> {
+    pub(crate) fn pick_folder(_owner: isize) -> Option<String> {
         None
     }
 
-    pub(crate) fn pick_zip() -> Option<String> {
+    pub(crate) fn pick_zip(_owner: isize) -> Option<String> {
         None
     }
 }
