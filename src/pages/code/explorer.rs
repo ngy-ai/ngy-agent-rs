@@ -466,7 +466,7 @@ impl CodeExplorerMenuEntry {
             Self::NewFile => IconName::FilePlus,
             Self::NewFolder => IconName::FolderPlus,
             Self::Open => IconName::FileText,
-            Self::AddToComposer => IconName::MessageSquarePlus,
+            Self::AddToComposer => IconName::Sparkles,
             Self::RevealSystem => IconName::FolderOpen,
             Self::CopyPath | Self::CopyFullPath => IconName::Copy,
             Self::Rename => IconName::Pencil,
