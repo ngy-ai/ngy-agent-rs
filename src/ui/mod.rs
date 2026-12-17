@@ -24,6 +24,7 @@ pub(crate) use tool_test::*;
 pub(crate) use tools::*;
 
 use crate::*;
+use chrono::Datelike as _;
 
 /// 可点元素的三种状态，只在一个地方装配（ADR-050）。
 ///
@@ -372,6 +373,27 @@ pub(crate) fn shorten(text: &str, limit: usize) -> String {
 /// The date half of a stored `datetime.now(UTC).isoformat()` string.
 pub(crate) fn date_of(timestamp: &str) -> String {
     timestamp.chars().take(10).collect()
+}
+
+/// 会话列表里的日期：当年只显示「月-日」，跨年保留完整「年-月-日」。
+pub(crate) fn date_of_current_year(timestamp: &str) -> String {
+    date_of_in_year(timestamp, Local::now().year())
+}
+
+/// [`date_of_current_year`] 的纯函数形式，测试可以直接钉住「当年」。
+pub(crate) fn date_of_in_year(timestamp: &str, current_year: i32) -> String {
+    let date = date_of(timestamp);
+    let mut chars = date.chars();
+    let year: String = chars.by_ref().take(4).collect();
+    let separator = chars.next();
+    if date.chars().count() >= 10
+        && separator == Some('-')
+        && year.parse::<i32>().ok() == Some(current_year)
+    {
+        chars.collect()
+    } else {
+        date
+    }
 }
 
 /// `datetime.now(UTC).isoformat()` with the `T` and offset taken off: the column is

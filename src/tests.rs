@@ -22,6 +22,7 @@ mod material_icons;
 mod media_player;
 mod schedules;
 mod search;
+mod session_dates;
 mod session_menu;
 mod shell;
 mod skills_add;

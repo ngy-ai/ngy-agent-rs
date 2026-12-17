@@ -430,7 +430,7 @@ impl Shell {
                     .flex_shrink_0()
                     .text_xs()
                     .text_color(theme.muted_foreground)
-                    .child(date_of(&session.updated_at)),
+                    .child(date_of_current_year(&session.updated_at)),
             );
         let menu_session_id = Rc::new(id.clone());
         bare_row()
