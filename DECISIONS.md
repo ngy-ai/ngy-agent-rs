@@ -7496,3 +7496,28 @@ Consequences:
 - HTML 预览的可用大小只受进程内存与 WebView2 自身能力限制，2 MB 不再是拒绝理由；15,270,664 字节的 `LICENSES.chromium.html` 首次进入预览即显示完整正文。
 - 与 `with_html` 的差异：页面来源从 `about:` 变成自定义协议源并带 `Cache-Control: no-store`，每次编辑按 `rev` 重新加载；不写临时文件，仍显示编辑器当前缓冲区而不是磁盘旧内容。
 - 验证：`cargo test --bin ngy-rust-agent --offline preview` 8 项通过（含本次 2 项，另 6 项为既有预览 / 归档用例）；`cargo check --bin ngy-rust-agent --offline` 通过；临时库副本 + `NGY_UI` 隔离启动最新构建，`NGY_VERIFY_PREVIEW=LICENSES.chromium.html` 实拍确认日志 `html preview ready`、预览区显示 Chromium Credits / Apache License 正文，无「无法打开该文件」卡片。
+
+## ADR-199 — 编辑器面包屑右端改「打开方式」下拉，补 MD 混合与 SVG 图片查看器
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户图 1 红框：页签条右侧是源码 / 预览切换图标与 HTML 外部预览，面包屑右端只是静态语言模式「HTML」；要求把源码 / 预览收进右端「打开方式」，点开是 VS Code 风格下拉（图 2）。
+- 用户指定各文件真实打开方式：HTML = 文本编辑器、HTML 预览；MD = 文本编辑器、MD 预览、MD 混合（左侧文本编辑器、右侧 MD 预览）；SVG = 文本编辑器、图片查看器。
+- 旧 `CodeMode.preview_path` 只能记「当前预览的那一份路径」，没有分栏，也没有 SVG 图片模式；SVG 在 `code_media_kind_for_path` 里留给文本，右键「图片查看器」也不可用。
+
+Decision:
+
+1. 新增 `pages/code/open_with.rs`：`CodeOpenMode`（`Text` / `HtmlPreview` / `MarkdownPreview` / `MarkdownSplit` / `ImageViewer`），`code_open_modes_for_path` 按上述矩阵返回固定顺序。`CodeTab` 新增 `open_mode` 与 `editor_subscription`，删除 `CodeMode.preview_path`；切页签、重命名与换工作区时方式跟着页签保留，不再单独重定位预览路径。
+2. 面包屑右端：多读法文本页签用 gpui-kit `Button` + `PopupMenu` 下拉（右对齐、当前项带勾），HTML 分隔后保留「在新标签页中打开预览」；只有一种读法的文件继续显示语言模式。删除页签条右端的 `code_doc_preview_controls`。
+3. MD 混合：`code_markdown_split_body` 左半是可编辑 `Editor`、右半是 `markdown_view`（50/50、1px 分隔线、右侧独立滚动）；文本页签订阅 `EditorState` 的 `InputEvent::Change` 通知 `Shell`，右侧预览随输入实时重画。
+4. SVG 图片查看器：同一个文本页签只换渲染方式，用 `Image::from_bytes(ImageFormat::Svg, 编辑器当前缓冲区)` 渲染，未保存的修改也能看到；切回文本保留缓冲区与撤销栈。右键「重新打开编辑器的方式」里的图片查看器也接受 SVG。
+5. HTML 预览是原生 WebView2 子窗口：打开方式菜单展开时把 `open_with_menu_open` 纳入 `window_modal_open`，预览先隐藏，菜单收起后恢复（与 ADR-156 同口径）。
+6. 六份语言包补 `codeOpenWith` / `codeOpenWithHtmlPreview` / `codeOpenWithMarkdownPreview` / `codeOpenWithMarkdownSplit`；新增 `tests/code_open_with.rs` 5 项；顺手删掉 `shell/workbench.rs` 遗留的 `NGY_VERIFY_PREVIEW` 临时验收钩子。
+
+Consequences:
+
+- HTML、Markdown、SVG 的菜单项严格按用户清单出现，当前方式带勾；普通源码文件不出现空下拉。HTML 的浏览器预览入口仍可从菜单底部使用。
+- 与 VS Code 图 2 的差异：没有「为 *.md 设置默认值」；用户未要求持久化默认打开方式，本版也不伪造该能力。MD 混合固定 50/50，分隔线不可拖动。
+- 验证：`cargo test --bin ngy-rust-agent --offline code_open_with` 5 项通过；全量根包 219/220，唯一失败是既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`（来自未提交的页签条改动，与本条无关）。临时库副本 + `NGY_UI` 隔离、125% DPI 实拍：`page.html` 文本 → 菜单 → HTML 预览 → 菜单展开时预览让位、关闭后恢复；`guide.md` MD 预览 → 菜单 → MD 混合，左侧输入 `XYZ` 后右侧标题同步变为 `清单XYZ`；`icon.svg` 文本 → 菜单 → 图片查看器显示缓冲区图形，编辑后视图随之变化；`notes.txt` 仍只显示语言模式。

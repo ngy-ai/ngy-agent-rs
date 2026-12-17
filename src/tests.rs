@@ -11,6 +11,7 @@ mod code;
 mod code_ai_column;
 mod code_breadcrumbs;
 mod code_drop;
+mod code_open_with;
 mod code_workspace_switch;
 mod composer_context;
 mod deny_and_paging;

@@ -175,6 +175,9 @@ impl Shell {
             _ if code_breadcrumb_archive_path(&tab.path) => tr(lang, "codeFileArchive").to_string(),
             _ => tr(lang, "codeFileMedia").to_string(),
         };
+        // HTML / Markdown / SVG 右端改成当前「打开方式」下拉（ADR-199）；
+        // 只有一种读法的文件继续显示语言模式，避免多一个没有选择空间的按钮。
+        let open_with = self.code_open_with_control(cx);
         // 0 是根、每段前还有一枚分隔图标：最后一个子元素的下标是 2n-2。
         // 页签路径变长或编辑区变窄时，把文件名这一段滚进视野；已经看得见时
         // `scroll_to_item` 只走最小的距离。
@@ -265,7 +268,7 @@ impl Shell {
                 }
             }
         }
-        h_flex()
+        let mut bar = h_flex()
             .id("code-breadcrumbs")
             .items_center()
             .gap_1()
@@ -277,15 +280,19 @@ impl Shell {
             .bg(theme.tab_bar)
             .text_xs()
             .text_color(theme.muted_foreground)
-            .child(trail)
-            .child(
+            .child(trail);
+        if let Some(control) = open_with {
+            bar = bar.child(control);
+        } else {
+            bar = bar.child(
                 div()
                     .flex_shrink_0()
                     .px(px(4.))
                     .whitespace_nowrap()
                     .child(mode),
-            )
-            .into_any_element()
+            );
+        }
+        bar.into_any_element()
     }
 
     /// 点面包屑：把资源管理器切到前台并定位到这一段。文件段走既有的

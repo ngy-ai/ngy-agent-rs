@@ -14,8 +14,6 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
-use gpui_kit::assets::IconName;
-use gpui_kit::component::Sizable as _;
 use gpui_kit::{
     App, ContentMask, Element, ElementId, GlobalElementId, Hitbox, HitboxBehavior,
     InspectorElementId, LayoutId, MouseDownEvent, Pixels, Size, Style, Window, div,
@@ -283,13 +281,11 @@ impl Element for CodeHtmlPreviewElement {
 impl Shell {
     /// 当前页签是否正在以文档预览方式阅读；是则返回预览种类。
     fn active_code_preview_kind(&self, tab: &CodeTab) -> Option<CodePreviewKind> {
-        if self.code.preview_path.as_deref() != Some(tab.path.as_str()) {
-            return None;
-        }
         if !matches!(tab.content, CodeTabContent::Text { .. }) {
             return None;
         }
-        code_preview_kind_for_path(&tab.path)
+        let kind = tab.open_mode.preview_kind()?;
+        (code_preview_kind_for_path(&tab.path) == Some(kind)).then_some(kind)
     }
 
     /// HTML 预览此时是否真的显示在屏幕上（编辑区在整页模式或停靠文件列里
@@ -356,6 +352,7 @@ impl Shell {
             || self.schedule_delete_pending.is_some()
             || self.tool_detail.is_some()
             || self.tool_test.confirm.is_some()
+            || self.code.open_with_menu_open
     }
 
     pub(crate) fn hide_code_html_preview(&self) {
@@ -364,96 +361,13 @@ impl Shell {
         }
     }
 
-    /// 页签条右侧的「源码 / 预览」切换按钮：单枚图标按钮，点击在源码与预览
-    /// 之间来回切（连同 HTML 的「在新标签页中打开预览」）；只有 Markdown /
-    /// HTML 文本页签才有。
-    pub(crate) fn code_doc_preview_controls(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let tab = self.active_tab_ref()?;
-        if !matches!(tab.content, CodeTabContent::Text { .. }) {
-            return None;
-        }
-        let kind = code_preview_kind_for_path(&tab.path)?;
-        let lang = self.lang;
-        let shown = self.code.preview_path.as_deref() == Some(tab.path.as_str());
-        let weak = cx.weak_entity();
-        let toggle_target = weak.clone();
-        let toggle_path = tab.path.clone();
-        let toggle = Button::new("code-editor-view-toggle")
-            .ghost()
-            .small()
-            .icon(if shown { IconName::Code } else { IconName::Eye })
-            .tooltip(tr(
-                lang,
-                if shown {
-                    "codeEditorSource"
-                } else {
-                    "codeEditorPreview"
-                },
-            ))
-            .when(shown, |button| button.primary())
-            .on_click(move |_, window, cx| {
-                let target = toggle_target.clone();
-                let path = toggle_path.clone();
-                let _ = target.update(cx, |this, cx| {
-                    let show = this.code.preview_path.as_deref() != Some(path.as_str());
-                    this.set_code_doc_preview(&path, show, show.then_some(window), cx);
-                });
-            });
-        let mut group = h_flex().items_center().gap_0().child(toggle);
-        if kind == CodePreviewKind::Html {
-            let tab_target = weak;
-            let tab_path = tab.path.clone();
-            group = group.child(
-                Button::new("code-editor-preview-tab")
-                    .ghost()
-                    .small()
-                    .icon(IconName::ExternalLink)
-                    .tooltip(tr(lang, "codeEditorPreviewTab"))
-                    .on_click(move |_, _, cx| {
-                        let target = tab_target.clone();
-                        let path = tab_path.clone();
-                        let _ = target.update(cx, |this, cx| {
-                            this.open_code_html_preview_tab(&path, cx);
-                        });
-                    }),
-            );
-        }
-        Some(group.into_any_element())
-    }
-
-    /// 切换当前页签的阅读方式（源 `previewPath`）：`show=false` 清空按预览读
-    /// 的路径；`show=true` 把它指向这个页签，HTML 第一次进入预览时顺手建好
-    /// WebView2。切到别的页签不用调这里：`preview_path` 不等于那个页签，
-    /// 预览自然不显示。
-    pub(crate) fn set_code_doc_preview(
-        &mut self,
-        path: &str,
-        show: bool,
-        window: Option<&mut Window>,
-        cx: &mut Context<Self>,
-    ) {
-        if !show {
-            self.code.preview_path = None;
-            self.code.html_preview_error = None;
-            self.hide_code_html_preview();
-            cx.notify();
-            return;
-        }
-        if code_preview_kind_for_path(path).is_none() {
-            return;
-        }
-        self.code.preview_path = Some(path.to_string());
-        if code_preview_kind_for_path(path) == Some(CodePreviewKind::Html)
-            && let Some(window) = window
-        {
-            self.ensure_code_html_preview(window, cx);
-        }
-        cx.notify();
-    }
-
     /// 按当前编辑器缓冲区里的 HTML 建 WebView2（异步，免得同步创建里套的
     /// 消息泵重入窗口过程）；建好后窗体重绘，HTML 预览区域从占位切到实窗。
-    fn ensure_code_html_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn ensure_code_html_preview(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.code.html_preview.is_some() || self.code.html_preview_loading {
             return;
         }
@@ -462,9 +376,12 @@ impl Shell {
             self.code.html_preview_error = Some(tr(self.lang, "codeFileOpenFailed").to_string());
             return;
         };
-        let Some(path) = self.code.preview_path.clone() else {
+        let Some(path) = self.code.active_tab.clone() else {
             return;
         };
+        if code_preview_kind_for_path(&path) != Some(CodePreviewKind::Html) {
+            return;
+        }
         let html = self
             .code
             .tabs
@@ -576,7 +493,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(from) = self.code.preview_path.clone() else {
+        let Some(from) = self.active_tab_ref().map(|tab| tab.path.clone()) else {
             return;
         };
         if is_external_code_href(href) {
@@ -598,8 +515,11 @@ impl Shell {
             return;
         }
         eprintln!("[code] preview link {from} -> {target}");
-        self.code.preview_path = Some(target.clone());
+        let target_mode = code_default_preview_mode(&target);
         self.open_code_file(&target, window, cx);
+        if let Some(mode) = target_mode {
+            self.set_code_open_mode(&target, mode, window, cx);
+        }
     }
 
     /// 把缓冲区里的 HTML 写到临时文件交给系统浏览器（源

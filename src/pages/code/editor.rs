@@ -69,6 +69,8 @@ impl Shell {
                 size,
                 read_only: false,
                 pinned: false,
+                open_mode: CodeOpenMode::Text,
+                editor_subscription: None,
             });
             self.code.active_tab = Some(path.to_string());
             self.code.file_error = None;
@@ -122,6 +124,12 @@ impl Shell {
                     "[code] open file {path} ({} bytes, {}, read_only={})",
                     file.size, profile.language, profile.read_only
                 );
+                let editor_subscription =
+                    cx.subscribe(&editor, |_, _, event: &InputEvent, cx| {
+                        if matches!(event, InputEvent::Change) {
+                            cx.notify();
+                        }
+                    });
                 self.code.tabs.push(CodeTab {
                     path: path.to_string(),
                     saved: file.content,
@@ -129,6 +137,8 @@ impl Shell {
                     size,
                     read_only: profile.read_only,
                     pinned: false,
+                    open_mode: CodeOpenMode::Text,
+                    editor_subscription: Some(editor_subscription),
                 });
                 self.code.active_tab = Some(path.to_string());
                 self.code.file_error = None;
@@ -267,13 +277,13 @@ impl Shell {
         for tab in &mut self.code.tabs {
             if tab.path == old {
                 tab.path = new.to_string();
+                if !code_open_mode_available(new, tab.open_mode) {
+                    tab.open_mode = CodeOpenMode::Text;
+                }
             }
         }
         if self.code.active_tab.as_deref() == Some(old) {
             self.code.active_tab = Some(new.to_string());
-        }
-        if self.code.preview_path.as_deref() == Some(old) {
-            self.code.preview_path = Some(new.to_string());
         }
         let new_abs = self.code_media_abs_path(new);
         if let Some(session) = self.code.media.as_mut()
@@ -417,9 +427,6 @@ impl Shell {
                 .bg(theme.tab_bar)
                 .child(tabs);
             let save_target = cx.weak_entity();
-            if let Some(controls) = self.code_doc_preview_controls(cx) {
-                bar = bar.child(controls);
-            }
             let active_text = self.active_tab_ref().and_then(|tab| {
                 if tab.read_only {
                     return None;
@@ -509,24 +516,7 @@ impl Shell {
         }
         let body = match self.active_tab_ref() {
             Some(tab) => match &tab.content {
-                CodeTabContent::Text { editor } => {
-                    if let Some(preview) = self.code_doc_preview_body(cx, theme, tab) {
-                        preview
-                    } else {
-                        div()
-                            .flex_1()
-                            .min_h(px(0.))
-                            .min_w(px(0.))
-                            .w_full()
-                            .child(
-                                Editor::new(editor)
-                                    .readonly(tab.read_only)
-                                    .w_full()
-                                    .h_full(),
-                            )
-                            .into_any_element()
-                    }
-                }
+                CodeTabContent::Text { editor } => self.code_text_body(cx, theme, tab, editor),
                 CodeTabContent::Media(kind) => self.code_media_view(cx, theme, tab, *kind),
                 CodeTabContent::Archive(view) => {
                     self.code_archive_view(cx, theme, tab, view)

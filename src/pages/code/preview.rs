@@ -3,6 +3,8 @@
 //! 图片直接渲染；音频 / 视频走 `media-rs` 解码与 GPUI 原生控件（ADR-184），
 //! 不再创建 WebView 子窗口。元数据探测期间显示文件标题与「正在检查文件…」。
 
+use std::sync::Arc;
+
 use gpui_kit::{ObjectFit, StyledImage as _, img};
 
 use crate::*;
@@ -99,6 +101,47 @@ impl Shell {
                 .child(tr(lang, "codeFileOpenFailed"))
                 .into_any_element(),
         };
+        self.code_image_frame(theme, tab, "code-image-stage", stage)
+    }
+
+    /// SVG 的图片查看器按编辑器缓冲区里的当前文本渲染，未保存的修改也能立刻
+    /// 在图片视图里看到；文件读不回来时仍由 `with_fallback` 给出错误文案。
+    pub(crate) fn code_svg_image_view(
+        &self,
+        cx: &mut Context<Self>,
+        theme: &Theme,
+        tab: &CodeTab,
+        editor: &Entity<EditorState>,
+    ) -> AnyElement {
+        let svg = editor.read(cx).value().to_string();
+        let image = Arc::new(gpui_kit::Image::from_bytes(
+            ImageFormat::Svg,
+            svg.into_bytes(),
+        ));
+        let color = theme.red;
+        let lang = self.lang;
+        let stage = img(image)
+            .w_full()
+            .h_full()
+            .object_fit(ObjectFit::Contain)
+            .with_fallback(move || {
+                div()
+                    .text_xs()
+                    .text_color(color)
+                    .child(tr(lang, "codeFileOpenFailed"))
+                    .into_any_element()
+            })
+            .into_any_element();
+        self.code_image_frame(theme, tab, "code-svg-image-stage", stage)
+    }
+
+    fn code_image_frame(
+        &self,
+        theme: &Theme,
+        tab: &CodeTab,
+        stage_id: &'static str,
+        stage: AnyElement,
+    ) -> AnyElement {
         v_flex()
             .flex_1()
             .min_h(px(0.))
@@ -106,7 +149,7 @@ impl Shell {
             .w_full()
             .child(
                 div()
-                    .id("code-image-stage")
+                    .id(stage_id)
                     .flex_1()
                     .min_h(px(0.))
                     .min_w(px(0.))

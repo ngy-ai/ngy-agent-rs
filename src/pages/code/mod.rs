@@ -28,6 +28,7 @@ pub(crate) mod media_control;
 pub(crate) mod media_player;
 pub(crate) mod modals;
 pub(crate) mod model;
+pub(crate) mod open_with;
 pub(crate) mod outside;
 pub(crate) mod preview;
 pub(crate) mod retarget;
@@ -204,6 +205,12 @@ pub(crate) struct CodeTab {
     /// 右键菜单「固定」后为真（ADR-136）：页签显示图钉、稳定排到页签条左侧，
     /// 并且不被「关闭其他 / 左侧 / 右侧 / 全部」批量关掉。
     pub(crate) pinned: bool,
+    /// 这个文本页签当前按哪种方式读（ADR-199）：切走再回来保持原样；
+    /// 媒体与归档页签不用它。
+    pub(crate) open_mode: open_with::CodeOpenMode,
+    /// 文本编辑器的 `InputEvent::Change` 订阅：MD 混合靠它让右侧预览随输入
+    /// 重画，页签关闭时随 `CodeTab` 一起释放。
+    pub(crate) editor_subscription: Option<Subscription>,
 }
 
 /// 终端面板的会话：子进程、VT 屏幕、解码器与自动滚动句柄。
@@ -249,10 +256,6 @@ pub(crate) struct CodeMode {
     pub(crate) git_tree_view: bool,
     pub(crate) git_collapsed: BTreeSet<String>,
     pub(crate) tabs: Vec<CodeTab>,
-    /// 当前按「预览」读的页签路径（源 `CodeEditorPane.jsx` 的 `previewPath`）：
-    /// 预览是某一份文件的一种读法，不是全局开关——切到别的页签显示源码，切
-    /// 回来仍显示预览（ADR-147）。
-    pub(crate) preview_path: Option<String>,
     /// HTML 预览的 WebView2 子窗口：第一次把 HTML 页签切到预览时异步创建，
     /// 之后在这个代码上下文里复用；切走只隐藏（ADR-147）。
     pub(crate) html_preview: Option<Rc<doc_preview::CodeHtmlPreview>>,
@@ -260,6 +263,9 @@ pub(crate) struct CodeMode {
     pub(crate) html_preview_error: Option<String>,
     /// 创建 / 释放代号：释放代码上下文后迟到的创建回调按代号丢弃。
     pub(crate) html_preview_generation: u64,
+    /// 面包屑右端「打开方式」菜单是否展开。HTML 预览是原生 WebView2 子窗口，
+    /// 会盖住 GPUI 弹层，所以菜单开着时先让位（同 ADR-156）。
+    pub(crate) open_with_menu_open: bool,
     /// 当前媒体页签的原生播放会话（ADR-184）。
     pub(crate) media: Option<CodeMediaSession>,
     /// 迟到回调的代号：切工作区 / 换文件时丢弃旧一轮的探测与转码结果。

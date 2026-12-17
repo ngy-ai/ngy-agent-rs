@@ -92,3 +92,10 @@ pub(crate) fn code_format_bytes(value: u64) -> String {
 pub(crate) fn code_is_archive_path(path: &str) -> bool {
     matches!(code_extension(path).as_str(), "pak" | "asar")
 }
+
+/// SVG is the one image format the editor also edits as text. It opens in the
+/// text editor by default, and the open-with menu can switch the same tab to
+/// the image viewer without throwing away the editor buffer.
+pub(crate) fn code_is_svg_path(path: &str) -> bool {
+    code_extension(path) == "svg"
+}

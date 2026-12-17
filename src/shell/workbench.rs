@@ -466,13 +466,6 @@ impl Shell {
             self.workbench.dock_note = Some(error);
         } else {
             self.workbench.dock_note = None;
-            // TEMP-VERIFY: 验收钩子，提交前删除
-            if let Ok(path) = std::env::var("NGY_VERIFY_PREVIEW")
-                && !path.is_empty()
-            {
-                self.open_code_file(&path, window, cx);
-                self.set_code_doc_preview(&path, true, Some(window), cx);
-            }
         }
         cx.notify();
     }

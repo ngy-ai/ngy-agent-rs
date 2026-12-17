@@ -41,7 +41,7 @@ fn tab_lookup_matches_a_rebased_tab_through_its_absolute_path() {
 }
 
 #[test]
-fn retargeting_keeps_tabs_and_rebases_active_and_preview_paths() {
+fn retargeting_keeps_tabs_active_path_and_open_mode() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let expected = code_rs::absolute_code_path(&root.join("assets/logo.png")).unwrap();
     let mut code = CodeMode::default();
@@ -52,16 +52,17 @@ fn retargeting_keeps_tabs_and_rebases_active_and_preview_paths() {
         size: 0,
         read_only: false,
         pinned: false,
+        open_mode: CodeOpenMode::Text,
+        editor_subscription: None,
     });
     code.active_tab = Some("assets/logo.png".to_string());
-    code.preview_path = Some("assets/logo.png".to_string());
 
     code.retarget_tab_paths(root);
 
     assert_eq!(code.tabs.len(), 1, "换根不能丢掉页签");
     assert_eq!(code.tabs[0].path, expected);
+    assert_eq!(code.tabs[0].open_mode, CodeOpenMode::Text);
     assert_eq!(code.active_tab.as_deref(), Some(expected.as_str()));
-    assert_eq!(code.preview_path.as_deref(), Some(expected.as_str()));
 }
 
 #[test]

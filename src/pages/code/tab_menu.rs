@@ -387,10 +387,17 @@ impl Shell {
                         state
                     }
                 });
+                let editor_subscription = cx.subscribe(&editor, |_, _, event: &InputEvent, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        cx.notify();
+                    }
+                });
                 self.code.tabs[index].saved = file.content;
                 self.code.tabs[index].content = CodeTabContent::Text { editor };
                 self.code.tabs[index].size = size;
                 self.code.tabs[index].read_only = profile.read_only;
+                self.code.tabs[index].open_mode = CodeOpenMode::Text;
+                self.code.tabs[index].editor_subscription = Some(editor_subscription);
                 self.code.active_tab = Some(path.to_string());
                 self.code.file_error = None;
                 self.code.notice = None;
@@ -418,7 +425,10 @@ impl Shell {
             return;
         };
         let matches_file = match mode {
-            CodeOpenWith::Image => code_media_kind_for_path(path) == Some(CodeMediaKind::Image),
+            CodeOpenWith::Image => {
+                code_media_kind_for_path(path) == Some(CodeMediaKind::Image)
+                    || code_is_svg_path(path)
+            }
             CodeOpenWith::Media => matches!(kind, CodeMediaKind::Audio | CodeMediaKind::Video),
             _ => false,
         };
@@ -439,6 +449,8 @@ impl Shell {
         self.code.tabs[index].content = CodeTabContent::Media(kind);
         self.code.tabs[index].size = size;
         self.code.tabs[index].read_only = false;
+        self.code.tabs[index].open_mode = CodeOpenMode::Text;
+        self.code.tabs[index].editor_subscription = None;
         self.code.active_tab = Some(path.to_string());
         self.code.file_error = None;
         self.code.notice = None;
@@ -479,6 +491,8 @@ impl Shell {
                 self.code.tabs[index].content = CodeTabContent::Archive(Box::new(view));
                 self.code.tabs[index].size = size;
                 self.code.tabs[index].read_only = false;
+                self.code.tabs[index].open_mode = CodeOpenMode::Text;
+                self.code.tabs[index].editor_subscription = None;
                 self.code.active_tab = Some(path.to_string());
                 self.code.file_error = None;
                 self.code.notice = None;

@@ -12,7 +12,7 @@ use super::{CodeExplorer, CodeView};
 use crate::*;
 
 impl CodeMode {
-    /// 把旧根下的页签、当前页签、预览页签和媒体会话的路径都转成绝对路径；
+    /// 把旧根下的页签、当前页签和媒体会话的路径都转成绝对路径；
     /// 工作区外页签与没有旧根的上下文保持原样。
     pub(crate) fn retarget_tab_paths(&mut self, old_root: &Path) {
         for tab in &mut self.tabs {
@@ -20,9 +20,6 @@ impl CodeMode {
         }
         if let Some(active) = self.active_tab.as_deref() {
             self.active_tab = Some(code_tab_path_after_workspace_change(old_root, active));
-        }
-        if let Some(preview) = self.preview_path.as_deref() {
-            self.preview_path = Some(code_tab_path_after_workspace_change(old_root, preview));
         }
         if let Some(session) = self.media.as_mut() {
             session.path = code_tab_path_after_workspace_change(old_root, &session.path);
