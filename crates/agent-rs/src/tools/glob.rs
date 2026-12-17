@@ -123,6 +123,9 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
             continue;
         }
         let path = entry.path();
+        if !env.access.is_permitted(path, "read") {
+            continue;
+        }
         if !is_within(path, &root) {
             continue;
         }

@@ -39,6 +39,9 @@ mod workspaces;
 
 pub use tasks::{NewEvent, StoredEvent, TaskCreate, TaskFinish};
 
+pub use policies::DenyMatch;
+pub use policy_rs::file_access::FileAccessConfig;
+
 pub use agents::{
     Agent, AgentInput, AgentPatch, AgentWriteError, DEFAULT_MCP_TRANSPORT, LEGACY_MCP_PREFIX,
     LegacyMcp, MAX_AGENT_DESCRIPTION_CHARS, MAX_AGENT_ICON_CHARS, MAX_AGENT_NAME_CHARS,

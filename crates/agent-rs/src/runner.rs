@@ -66,7 +66,13 @@ pub fn run_prepared_task(
         prepared.task.agent_id.clone()
     };
     let tool_names = allowed_tool_names(Some(&prepared.agent), &agent_id, enable_tools);
+    let access_policy = store
+        .lock()
+        .ok()
+        .and_then(|store| store.file_access_config().ok())
+        .unwrap_or_default();
     let mut env = ToolEnv::new(prepared.base_dir.as_deref(), prepared.permission_mode);
+    env.access.set_policy(access_policy);
     env.store = Some(store.clone());
     env.session_id = prepared.task.session_id.clone();
     env.task_id = task_id.clone();

@@ -13,8 +13,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 pycompat = { path = "../pycompat" }
 # Python's `re` accepts lookbehind and backreferences; the `regex` crate does not.
-# Validation only — nothing here runs a pattern — but a rule that Python keeps must
-# not be reported as broken.
+# Validation and the runtime deny-list matcher share this engine, so a rule Python
+# keeps is neither reported as broken nor matched with different semantics.
 fancy-regex = "0.16"
 # `created_at` is `datetime.now(timezone.utc).isoformat()`. The formatting is
 # spelled out in `write::now_utc_iso` rather than taken from a preset, because

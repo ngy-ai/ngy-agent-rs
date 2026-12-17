@@ -2,7 +2,9 @@
 //! problems reported for rows a hand-edited database no longer parses.
 
 use super::*;
+use crate::policies::FILE_ACCESS_IMPORT_KEY;
 use policy_rs::deny::{ArgumentMatcher, DenyRule, MatchSpec};
+use policy_rs::file_access::FileAccessConfig;
 use policy_rs::permission::{PermissionRule, PermissionRuleError};
 use rusqlite::params;
 
@@ -492,4 +494,143 @@ fn deny_remove_strips_the_id_and_add_moves_a_replaced_rule_to_the_end() {
         store.remove_deny_rule(""),
         Err(policy_rs::deny::DenyRuleError::Invalid("id"))
     );
+}
+
+#[test]
+fn file_access_imports_even_when_the_policy_marker_already_exists() {
+    let store = store();
+    let dir = tempfile::tempdir().expect("tempdir");
+    std::fs::create_dir_all(dir.path().join("data")).expect("data dir");
+    std::fs::write(
+        dir.path().join("data/file_access.json"),
+        r#"{"deny_dirs":[" /blocked "],"deny_files":["/secret.txt"],"allow_dirs":[]}"#,
+    )
+    .expect("write file access");
+    store
+        .conn
+        .execute(
+            "INSERT INTO settings (key, value, updated_at)
+             VALUES ('policy_legacy_imported', '2026-01-01T00:00:00+00:00', '2026-01-01T00:00:00+00:00')",
+            [],
+        )
+        .expect("mark ADR-205 import done");
+
+    store.prepare_policy_storage(dir.path()).expect("import");
+    let config = store.file_access_config().expect("file access config");
+    assert_eq!(
+        config,
+        FileAccessConfig {
+            deny_dirs: vec!["/blocked".into()],
+            deny_files: vec!["/secret.txt".into()],
+            allow_dirs: Vec::new(),
+        }
+    );
+    assert!(store.setting(FILE_ACCESS_IMPORT_KEY).expect("marker").is_some());
+    assert!(store.list_permission_rules().expect("permissions").is_empty());
+    assert!(store.list_deny_rules().expect("denylist").0.is_empty());
+
+    // Changing the legacy file afterwards must not rewrite the database row.
+    std::fs::write(
+        dir.path().join("data/file_access.json"),
+        r#"{"deny_dirs":["/changed"]}"#,
+    )
+    .expect("rewrite legacy");
+    store.prepare_policy_storage(dir.path()).expect("second call");
+    assert_eq!(
+        store.file_access_config().expect("config").deny_dirs,
+        vec!["/blocked".to_string()]
+    );
+}
+
+#[test]
+fn file_access_imports_empty_on_missing_or_corrupt_file_and_marks_done() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("file_access.json");
+
+    let missing = store();
+    missing.migrate_legacy_file_access(&path).expect("missing import");
+    assert_eq!(
+        missing.file_access_config().expect("config"),
+        FileAccessConfig::default()
+    );
+    assert!(missing.setting(FILE_ACCESS_IMPORT_KEY).expect("marker").is_some());
+
+    std::fs::write(&path, "{broken").expect("write corrupt");
+    let corrupt = store();
+    corrupt.migrate_legacy_file_access(&path).expect("corrupt import");
+    assert_eq!(
+        corrupt.file_access_config().expect("config"),
+        FileAccessConfig::default()
+    );
+}
+
+#[test]
+fn file_access_config_degrades_to_empty_for_a_bad_settings_row() {
+    let store = store();
+    store
+        .conn
+        .execute(
+            "INSERT INTO settings (key, value, updated_at) VALUES ('file_access_config', '{broken', '')",
+            [],
+        )
+        .expect("seed bad row");
+    assert_eq!(
+        store.file_access_config().expect("config"),
+        FileAccessConfig::default()
+    );
+
+    let config = FileAccessConfig {
+        deny_dirs: vec!["/a".into()],
+        deny_files: vec!["/b".into()],
+        allow_dirs: vec!["/c".into()],
+    };
+    store.set_file_access_config(&config).expect("set config");
+    assert_eq!(store.file_access_config().expect("config"), config);
+}
+
+#[test]
+fn runtime_queries_match_permission_and_deny_rules() {
+    let store = store();
+    store
+        .add_permission_rule("write_file", "E:/out.txt")
+        .expect("permission rule");
+    assert!(
+        store
+            .has_permission_rule("write_file", "E:/out.txt")
+            .expect("query")
+    );
+    assert!(
+        !store
+            .has_permission_rule("write_file", "e:/out.txt")
+            .expect("exact match")
+    );
+
+    store
+        .add_deny_rule(&DenyRule {
+            id: "no-force".into(),
+            tool: MatchSpec::Fixed("exec_command".into()),
+            args: vec![ArgumentMatcher {
+                field: "command".into(),
+                spec: MatchSpec::Regex("git\\s+push.*--force".into()),
+            }],
+            reason: "Force pushing rewrites history.".into(),
+        })
+        .expect("deny rule");
+    let arguments = serde_json::json!({"command": "git push origin --force"})
+        .as_object()
+        .cloned()
+        .expect("object");
+    let hit = store
+        .match_deny_rule("exec_command", &arguments)
+        .expect("match")
+        .expect("rule matches");
+    assert_eq!(hit.rule_id, "no-force");
+    assert_eq!(hit.reason, "Force pushing rewrites history.");
+    assert_eq!(hit.fields, vec!["command".to_string()]);
+
+    let safe = serde_json::json!({"command": "git status"})
+        .as_object()
+        .cloned()
+        .expect("object");
+    assert!(store.match_deny_rule("exec_command", &safe).expect("match").is_none());
 }

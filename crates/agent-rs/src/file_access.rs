@@ -9,14 +9,17 @@
 //!   `path`, `reason`) the model can read and correct;
 //! * display paths are relative to the workspace using forward slashes.
 //!
-//! The global policy file (`data/file_access.json`) is not read in this slice:
-//! without it the workspace root is the only writable area and there are no extra
-//! read roots.
+//! The global policy (`data/file_access.json` in the source, now the
+//! `file_access_config` row in SQLite) is applied on top of the workspace boundary:
+//! `deny_dirs` / `deny_files` are hard refusals, and a non-empty `allow_dirs`
+//! restricts access to those trees. Deny rules always win over allow rules, and the
+//! policy also applies to additional read roots.
 
 use std::env;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
+use dao_rs::FileAccessConfig;
 use serde_json::{Value, json};
 
 pub const DEFAULT_WORKSPACE_DIRNAME: &str = "data/default_workspace";
@@ -45,10 +48,42 @@ impl AccessDenied {
 pub struct FileAccess {
     pub workspace: Option<PathBuf>,
     pub extra_read_roots: Vec<PathBuf>,
+    pub policy: FileAccessPolicy,
+}
+
+/// The normalized form of [`FileAccessConfig`]. Paths are resolved once when the
+/// run starts, so `glob`/`grep` can check thousands of entries without touching the
+/// filesystem for every comparison.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FileAccessPolicy {
+    pub deny_dirs: Vec<PathBuf>,
+    pub deny_files: Vec<PathBuf>,
+    pub allow_dirs: Vec<PathBuf>,
+}
+
+impl FileAccessPolicy {
+    pub fn from_config(config: FileAccessConfig) -> Self {
+        Self {
+            deny_dirs: normalize_policy_paths(config.deny_dirs),
+            deny_files: normalize_policy_paths(config.deny_files),
+            allow_dirs: normalize_policy_paths(config.allow_dirs),
+        }
+    }
+}
+
+fn normalize_policy_paths(paths: Vec<String>) -> Vec<PathBuf> {
+    paths
+        .into_iter()
+        .map(|text| normalize(&expand_user(&text)))
+        .collect()
 }
 
 impl FileAccess {
     pub fn new(base_dir: Option<&str>) -> Self {
+        Self::with_policy(base_dir, FileAccessConfig::default())
+    }
+
+    pub fn with_policy(base_dir: Option<&str>, policy: FileAccessConfig) -> Self {
         let root = base_dir
             .map(str::trim)
             .filter(|text| !text.is_empty())
@@ -57,7 +92,12 @@ impl FileAccess {
         Self {
             workspace: root,
             extra_read_roots: Vec::new(),
+            policy: FileAccessPolicy::from_config(policy),
         }
+    }
+
+    pub fn set_policy(&mut self, policy: FileAccessConfig) {
+        self.policy = FileAccessPolicy::from_config(policy);
     }
 
     fn active_root(&self, create: bool) -> PathBuf {
@@ -79,18 +119,20 @@ impl FileAccess {
 
     pub fn resolve_read_path(&self, raw: &str) -> Result<(PathBuf, Option<PathBuf>), AccessDenied> {
         let resolved = self.resolve_candidate(raw, false);
+        if self
+            .extra_read_roots
+            .iter()
+            .any(|allowed| is_within(&resolved, allowed))
+        {
+            self.enforce_policy(&resolved, "read")?;
+            return Ok((resolved, self.workspace.clone()));
+        }
         if let Some(root) = &self.workspace {
             if !is_within(&resolved, root) {
-                if self
-                    .extra_read_roots
-                    .iter()
-                    .any(|allowed| is_within(&resolved, allowed))
-                {
-                    return Ok((resolved, None));
-                }
                 return Err(self.escape_error("read", raw, &resolved, root));
             }
         }
+        self.enforce_policy(&resolved, "read")?;
         Ok((resolved, self.workspace.clone()))
     }
 
@@ -99,12 +141,68 @@ impl FileAccess {
         raw: &str,
     ) -> Result<(PathBuf, Option<PathBuf>), AccessDenied> {
         let resolved = self.resolve_candidate(raw, true);
+        if self
+            .extra_read_roots
+            .iter()
+            .any(|allowed| is_within(&resolved, allowed))
+        {
+            return Err(AccessDenied {
+                message: "This area holds tool output that was moved out of the conversation; it is read-only, so read it but do not modify it. Write the file somewhere else."
+                    .to_string(),
+                path: display_absolute(&resolved),
+                reason: "read_only_root",
+            });
+        }
         if let Some(root) = &self.workspace {
             if !is_within(&resolved, root) {
                 return Err(self.escape_error("modified", raw, &resolved, root));
             }
         }
+        self.enforce_policy(&resolved, "modified")?;
         Ok((resolved, self.workspace.clone()))
+    }
+
+    /// Whether the global policy allows `path` for `action` (`read` or `modified`).
+    /// Enumeration tools (`glob`, `grep`) use this to drop entries the model must
+    /// not see.
+    pub fn is_permitted(&self, path: &Path, action: &str) -> bool {
+        self.enforce_policy(path, action).is_ok()
+    }
+
+    fn enforce_policy(&self, path: &Path, action: &str) -> Result<(), AccessDenied> {
+        let display = display_absolute(path);
+        for denied in &self.policy.deny_files {
+            if same_file(path, denied) {
+                return Err(AccessDenied {
+                    message: "This file is blocked by the global deny list.".to_string(),
+                    path: display,
+                    reason: "deny_file",
+                });
+            }
+        }
+        for denied in &self.policy.deny_dirs {
+            if is_within(path, denied) {
+                return Err(AccessDenied {
+                    message: "This directory is blocked by the global deny list.".to_string(),
+                    path: display,
+                    reason: "deny_dir",
+                });
+            }
+        }
+        if !self.policy.allow_dirs.is_empty()
+            && !self
+                .policy
+                .allow_dirs
+                .iter()
+                .any(|allowed| is_within(path, allowed))
+        {
+            return Err(AccessDenied {
+                message: format!("Only files inside the global allow list can be {action}."),
+                path: display,
+                reason: "outside_allow_dirs",
+            });
+        }
+        Ok(())
     }
 
     fn escape_error(
@@ -230,6 +328,10 @@ fn fold(path: &Path) -> String {
     }
 }
 
+fn same_file(path: &Path, other: &Path) -> bool {
+    fold(path) == fold(other)
+}
+
 /// Whether `path` is `root` itself or lies below it (case-insensitive on Windows).
 pub fn is_within(path: &Path, root: &Path) -> bool {
     let candidate = fold(path);
@@ -265,4 +367,76 @@ pub fn display_path(path: &Path, root: Option<&Path>) -> String {
 /// The absolute path used in permission events.
 pub fn display_absolute(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
+}
+
+/// `is_sensitive_path`: whether a read looks like a credential store or key
+/// material. Reads of these paths are confirmable even inside the workspace.
+pub fn is_sensitive_path(path: &Path) -> bool {
+    let parts: Vec<String> = path
+        .components()
+        .filter_map(|component| match component {
+            Component::Normal(part) => Some(part.to_string_lossy().to_lowercase()),
+            _ => None,
+        })
+        .collect();
+    let Some(name) = parts.last().map(String::as_str) else {
+        return false;
+    };
+    if parts[..parts.len().saturating_sub(1)]
+        .iter()
+        .any(|part| matches!(part.as_str(), ".ssh" | ".aws" | ".gnupg" | ".docker"))
+    {
+        return true;
+    }
+    if matches!(name, ".netrc" | ".npmrc" | ".pypirc" | ".git-credentials")
+        || has_dot_suffix(name, ".env")
+        || has_dot_suffix(name, "vault")
+        || has_dot_suffix(name, "secret")
+        || has_dot_suffix(name, "secrets")
+        || has_dot_suffix(name, "credential")
+        || has_dot_suffix(name, "credentials")
+    {
+        return true;
+    }
+    if ["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"]
+        .iter()
+        .any(|prefix| name.starts_with(prefix))
+    {
+        return true;
+    }
+    [".pem", ".key", ".pfx", ".p12", ".keystore", ".jks", ".kdbx"]
+        .iter()
+        .any(|suffix| name.ends_with(suffix))
+}
+
+/// Python's `name(\..+)?`: the bare name or the name with a non-empty extension.
+fn has_dot_suffix(name: &str, base: &str) -> bool {
+    name == base
+        || name
+            .strip_prefix(base)
+            .is_some_and(|rest| rest.starts_with('.') && rest.len() > 1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sensitive_names_and_directories_match_the_source() {
+        for path in [
+            "/ws/.env",
+            "/ws/.env.local",
+            "/ws/vault.json",
+            "/ws/.ssh/config",
+            "/ws/.aws/credentials",
+            "/ws/id_rsa.pub",
+            "/ws/server.pem",
+            "/ws/credentials.bak",
+        ] {
+            assert!(is_sensitive_path(Path::new(path)), "{path}");
+        }
+        for path in ["/ws/readme.md", "/ws/.gitignore", "/ws/env.txt"] {
+            assert!(!is_sensitive_path(Path::new(path)), "{path}");
+        }
+    }
 }

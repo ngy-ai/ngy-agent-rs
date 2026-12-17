@@ -1,5 +1,5 @@
-//! The whitelist and blacklist tables, and the one-time import from the two JSON
-//! files they used to live in (ADR-205).
+//! The whitelist, blacklist and global file-access policy tables/storage, and the
+//! one-time import from the JSON files they used to live in (ADR-205 / ADR-208).
 //!
 //! `permission_rules` stores one remembered approval per `(tool, target)` pair;
 //! `deny_rules` stores one rule per `id`. Both lists keep the order the file had
@@ -15,18 +15,38 @@
 //! transaction as the rows: a failed import leaves neither rows nor marker, so the
 //! next launch retries; a missing or corrupt file imports zero rules, which is the
 //! safe direction both source stores chose.
+//!
+//! `file_access_config` is one `settings` row holding the three path lists the
+//! source kept in `data/file_access.json`; its own import marker
+//! (`file_access_legacy_imported`) is checked independently so an installation that
+//! already ran ADR-205 still imports the file-access policy once.
 
 use std::path::Path;
 
 use policy_rs::deny::{ArgumentMatcher, DenyRule, DenyRuleError, MatchSpec};
+use policy_rs::file_access::FileAccessConfig;
 use policy_rs::permission::{PermissionRule, PermissionRuleError};
 use rusqlite::{OptionalExtension, Row, params};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::{Store, stamp_now};
 
 /// `settings` key that records the one-time legacy JSON import.
 pub const POLICY_IMPORT_KEY: &str = "policy_legacy_imported";
+/// `settings` key holding the global file-access policy (`deny_dirs`, `deny_files`,
+/// `allow_dirs`) as one JSON object.
+pub const FILE_ACCESS_CONFIG_KEY: &str = "file_access_config";
+/// `settings` key that records the one-time `file_access.json` import.
+pub const FILE_ACCESS_IMPORT_KEY: &str = "file_access_legacy_imported";
+
+/// The first blacklist rule that matches a call, plus the argument fields that
+/// matched. Mirrors `DenyMatch` from `agent/tools/denylist.py`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DenyMatch {
+    pub rule_id: String,
+    pub reason: String,
+    pub fields: Vec<String>,
+}
 
 const POLICY_SCHEMA: &str = "
     CREATE TABLE IF NOT EXISTS permission_rules (
@@ -58,12 +78,16 @@ impl Store {
     /// to find the files to import; afterwards the database is the only store.
     pub fn prepare_policy_storage(&self, root: &Path) -> rusqlite::Result<()> {
         self.ensure_policy_tables()?;
-        if self.setting(POLICY_IMPORT_KEY)?.is_some() {
-            return Ok(());
+        if self.setting(POLICY_IMPORT_KEY)?.is_none() {
+            let permission_path = policy_rs::permission::resolve_path(root);
+            let deny_path = policy_rs::deny::resolve_path(root);
+            self.migrate_legacy_policies(&permission_path, &deny_path)?;
         }
-        let permission_path = policy_rs::permission::resolve_path(root);
-        let deny_path = policy_rs::deny::resolve_path(root);
-        self.migrate_legacy_policies(&permission_path, &deny_path)
+        if self.setting(FILE_ACCESS_IMPORT_KEY)?.is_none() {
+            let path = policy_rs::file_access::resolve_path(root);
+            self.migrate_legacy_file_access(&path)?;
+        }
+        Ok(())
     }
 
     /// Import the two legacy files once and mark them imported, atomically.
@@ -104,6 +128,86 @@ impl Store {
             params![POLICY_IMPORT_KEY, imported_at, imported_at],
         )?;
         transaction.commit()
+    }
+
+    /// Import the legacy `data/file_access.json` once and mark it imported,
+    /// atomically. A missing or corrupt file stores an empty policy, which the
+    /// source also treats as "no policy".
+    pub(crate) fn migrate_legacy_file_access(&self, path: &Path) -> rusqlite::Result<()> {
+        if self.setting(FILE_ACCESS_IMPORT_KEY)?.is_some() {
+            return Ok(());
+        }
+        let config = policy_rs::file_access::load(path);
+        let value = config.to_json();
+        let imported_at = stamp_now();
+        let transaction = self.conn.unchecked_transaction()?;
+        transaction.execute(
+            "INSERT INTO settings (key, value, updated_at) VALUES (?1, ?2, ?3)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+            params![FILE_ACCESS_CONFIG_KEY, &value, &imported_at],
+        )?;
+        transaction.execute(
+            "INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?1, ?2, ?3)",
+            params![FILE_ACCESS_IMPORT_KEY, &imported_at, &imported_at],
+        )?;
+        transaction.commit()
+    }
+
+    /// The global file-access policy. Missing or malformed JSON means "no policy",
+    /// matching `load_access_config`'s degradation.
+    pub fn file_access_config(&self) -> rusqlite::Result<FileAccessConfig> {
+        let Some(text) = self.setting(FILE_ACCESS_CONFIG_KEY)? else {
+            return Ok(FileAccessConfig::default());
+        };
+        Ok(FileAccessConfig::from_json(&text))
+    }
+
+    /// Replace the global file-access policy row. The source had no admin route for
+    /// this file; the method exists for the one-time import and for callers/tests
+    /// that own the configuration.
+    pub fn set_file_access_config(&self, config: &FileAccessConfig) -> rusqlite::Result<()> {
+        let value = config.to_json();
+        let updated_at = stamp_now();
+        self.conn.execute(
+            "INSERT INTO settings (key, value, updated_at) VALUES (?1, ?2, ?3)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+            params![FILE_ACCESS_CONFIG_KEY, &value, &updated_at],
+        )?;
+        Ok(())
+    }
+
+    /// Whether `(tool, target)` is remembered in the whitelist.
+    pub fn has_permission_rule(&self, tool: &str, target: &str) -> rusqlite::Result<bool> {
+        let found = self
+            .conn
+            .query_row(
+                "SELECT 1 FROM permission_rules WHERE tool = ?1 AND target = ?2 LIMIT 1",
+                params![tool, target],
+                |_| Ok(()),
+            )
+            .optional()?;
+        Ok(found.is_some())
+    }
+
+    /// The first blacklist rule that matches this call, or `None`. Rows that no
+    /// longer parse are already dropped by [`Self::list_deny_rules`], so a broken
+    /// rule never matches anything.
+    pub fn match_deny_rule(
+        &self,
+        tool: &str,
+        arguments: &Map<String, Value>,
+    ) -> rusqlite::Result<Option<DenyMatch>> {
+        let (rules, _problems) = self.list_deny_rules()?;
+        for rule in rules {
+            if let Some(fields) = rule.matched_fields(tool, arguments) {
+                return Ok(Some(DenyMatch {
+                    rule_id: rule.id,
+                    reason: rule.reason,
+                    fields,
+                }));
+            }
+        }
+        Ok(None)
     }
 
     /// `GET /api/admin/permission-rules`: every remembered approval, in file order.

@@ -231,6 +231,9 @@ fn collect_candidates(
             continue;
         }
         let path = entry.path();
+        if !env.access.is_permitted(path, "read") {
+            continue;
+        }
         let Ok(relative) = path.strip_prefix(root) else {
             continue;
         };

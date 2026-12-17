@@ -134,3 +134,72 @@ fn a_null_literal_is_not_a_value() {
         ]
     );
 }
+
+/// `ToolDenyRule.matched_fields`: fixed and regex tool matchers, every argument
+/// matcher must hold, and non-strings are compared in their Python JSON spelling.
+#[test]
+fn matching_follows_the_runtime_rule() {
+    let (rules, problems) = parse_rules(&json!([
+        {
+            "id": "rm",
+            "tool": "exec_command",
+            "args": [
+                {"field": "command", "match": "regex", "pattern": "rm\\s+-rf"},
+                {"field": "timeout", "match": "fixed", "value": "30"}
+            ]
+        },
+        {
+            "id": "nested",
+            "tool": {"match": "regex", "pattern": "^write_"},
+            "args": [
+                {"field": "meta.tags.-1", "match": "fixed", "value": "secret"},
+                {"field": "flag", "match": "fixed", "value": "true"}
+            ]
+        }
+    ]));
+    assert!(problems.is_empty(), "{problems:?}");
+
+    let hit: serde_json::Map<String, Value> = json!({
+        "command": "sudo rm -rf /tmp/x",
+        "timeout": 30
+    })
+    .as_object()
+    .cloned()
+    .expect("object");
+    assert_eq!(
+        rules[0].matched_fields("exec_command", &hit),
+        Some(vec!["command".to_string(), "timeout".to_string()])
+    );
+
+    let wrong_tool: serde_json::Map<String, Value> = json!({"command": "rm -rf /"})
+        .as_object()
+        .cloned()
+        .expect("object");
+    assert_eq!(rules[0].matched_fields("write_file", &wrong_tool), None);
+
+    let nested: serde_json::Map<String, Value> = json!({
+        "meta": {"tags": ["a", "secret"]},
+        "flag": true
+    })
+    .as_object()
+    .cloned()
+    .expect("object");
+    assert_eq!(
+        rules[1].matched_fields("write_file", &nested),
+        Some(vec!["meta.tags.-1".to_string(), "flag".to_string()])
+    );
+
+    let missing: serde_json::Map<String, Value> = json!({"command": "rm -rf /"})
+        .as_object()
+        .cloned()
+        .expect("object");
+    assert_eq!(rules[0].matched_fields("exec_command", &missing), None);
+}
+
+/// A malformed regex can be present in a hand-edited database; it must fail
+/// closed as "does not match" rather than panicking.
+#[test]
+fn a_broken_regex_does_not_match() {
+    let spec = MatchSpec::Regex("(".to_string());
+    assert!(!spec.matches("anything"));
+}

@@ -7730,3 +7730,27 @@ Consequences:
 - 任务日志页（主面板、全屏层、独立任务窗口）在页签栏下直接显示事件卡片（或空态提示），不再出现「执行日志 N」标题行和任务查询摘要；任务名仍可在任务行与独立窗口标题栏看到，完整查询仍可在「任务详情」页的提示词折叠区查看。
 - 移除标题行和摘要行后，窄窗与全屏层都多出约两行日志的垂直空间。
 - 验证：`cargo build --offline` 通过；`cargo test --bin ngy-rust-agent --offline` 229/230，唯一失败为工作区既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`（与本条无关），i18n 键集与 shell 键测试通过；临时副本库（`NGY_DB` / `NGY_UI` 隔离、`NGY_LANG=zh-CN`、`NGY_TASK=665171b1-…`）、125% DPI 实拍主面板与独立任务窗口的「任务日志」页，确认红框区域不再显示。
+
+## ADR-209 — 黑白名单与全局文件访问策略接入运行期
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- ADR-205 把白名单 / 黑名单从 JSON 迁入 SQLite，但 `agent-rs` 的运行期 `ToolRegistry` 仍只有 `ask` / `auto_approve` / `deny_all` 三个分支：既不查 `permission_rules`，也不查 `deny_rules`。管理页保存的规则因而只存在于页面，运行中的任务不会使用它们；黑名单在 `auto_approve` 下更不会拦截任何调用。
+- 原 Python 还有一份全局文件访问策略 `data/file_access.json`（`deny_dirs` / `deny_files` / `allow_dirs`）。Rust 的 `file_access.rs` 明确写着「not read in this slice」，导致 `deny_dirs` / `deny_files` / `allow_dirs` 都没有运行时效果。
+- 用户已确认由 Rust 端完全替代原 Python 程序。若继续保留「策略存在库/文件里但执行层不读」的状态，就不是完整替代；策略存储与执行必须在同一次收口里接上。
+
+Decision:
+
+1. **黑名单先于权限门禁**：`ToolRegistry::execute_tool` 在 `check_permission` 之前查 `Store::match_deny_rule`；命中时直接返回 `ToolOutcome`（事件类别 `permission_decision`、标题 `Blocked by deny-list: <tool>`，details 带 `reason: "denylist"`、`rule`、`matched_fields`、`allowed: false`），不询问、不执行；查询失败按 fail-closed 返回 `denylist_error`。匹配逻辑移植 `agent/tools/denylist.py`：`fixed` 全等、`regex` 用 `re.search`（`fancy-regex`），参数路径支持 `a.b` 与列表下标（含负下标），非字符串按 `json.dumps(..., ensure_ascii=False, sort_keys=True)` 的文本匹配。
+2. **白名单只在 `ask` 模式跳过确认**：按 `(tool, target)` 查 `permission_rules`，命中时发 `permission_decision`（`allowed: true`、`reason: "persistent_rule"`、`scope: "always"`）并直接放行；`deny_all` 仍先于白名单，`auto_approve` 不查表。目标字符串沿用源契约：路径是解析后的正斜杠绝对路径，`exec_command` 保留命令原文（是否为空按 trim 判断，但存入 target 的仍是原串）。
+3. **敏感读取也进入确认流程**：`ask` 模式下 `.env`、`.ssh` / `.aws` / `.gnupg` / `.docker` 目录、`vault*`、`secrets*`、`credentials*`、`id_rsa*` 等私钥与 `.pem` / `.key` / `.p12` 等证书后缀的读取不再按普通读取静默放行，走与写 / 执行相同的确认队列（未命中白名单且没有回执时按超时拒绝）。
+4. **文件访问策略迁入 `settings.file_access_config`**：`policy-rs::file_access` 读取旧 `data/file_access.json`（`FILE_ACCESS_CONFIG` 可覆盖），`dao-rs` 在 `settings` 存一行 `file_access_config`，用独立标记 `file_access_legacy_imported` 首次导入一次（已经跑过 ADR-205 的库也会补导，不影响已有黑白名单）；缺失 / 坏文件导入空策略。任务启动时 `runner` 把配置装入 `FileAccess`，`read` / `write` / `edit` / `delete` 与 `glob` / `grep` 枚举统一执行：`deny_files` / `deny_dirs` 优先于 `allow_dirs`；`allow_dirs` 非空时只允许其内路径；额外读根对写只读且仍受全局策略约束；枚举工具不泄露被拒条目。
+5. **不新增管理页**：源 Web Admin 没有 `file_access.json` 的编辑路由，本次也不加页面；写入入口留给配置 / 测试（`Store::set_file_access_config`），与源保持一致。
+
+Consequences:
+
+- 管理页保存的白名单与黑名单在下一次工具调用生效；策略全部随 `monitor_tasks.db` 进入启动备份，运行期不再读取任何策略 JSON。
+- 仍然保留的缺口（本轮未做）：`ask` 模式没有交互式确认弹窗，未命中白名单的写 / 执行 / 敏感读取会按超时拒绝；`vault.json` / `vault_http` 未移植，`exec_command` 输出持久化、checkpoint、MCP、team/workflow、上下文压缩等运行时功能也未移植。这些是功能缺口，不是策略存储残留。
+- 验证：`cargo test -p policy-rs` 12 通过；`cargo test -p dao-rs policy_storage` 16 通过（新增文件访问策略导入 / 查询与运行期匹配 4 项）；`cargo test -p agent-rs` 全通过（新增 `permission_policy_test` 4 项，覆盖黑名单优先且 `auto_approve` 仍拦截、白名单按精确目标放行、敏感读取需授权、`file_access` 对读写与 `glob` / `grep` 生效）；`cargo check --bin ngy-rust-agent --offline` 通过；根包 `cargo test --bin ngy-rust-agent --offline` 229/230，唯一失败是既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`（与本条无关）；`cargo build --offline` 因正在运行的 `ngy-rust-agent.exe` 占用输出文件而未能完成最终复制（`ngy-rust-agent` 本身编译已通过）。`dao-rs` 全量仍只有 4 项既有的 `overview_fixture` 失败（真实库相对旧夹具漂移，与本条无关）。

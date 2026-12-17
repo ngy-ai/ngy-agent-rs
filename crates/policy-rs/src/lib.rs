@@ -11,6 +11,10 @@
 //! * [`deny`] — `agent/tools/denylist.py`: "this tool with these arguments never
 //!   runs". [`deny::load`] / [`deny::parse_rules`] read `data/tool_denylist.json`
 //!   the same way, and [`deny::build_rule`] turns the form draft into a rule.
+//! * [`file_access`] — `agent/tools/file_access.py`: the global `deny_dirs` /
+//!   `deny_files` / `allow_dirs` policy that used to live in
+//!   `data/file_access.json`. It is imported into the `settings` table once
+//!   (`file_access_config`) and enforced by the file tools.
 //!
 //! A missing or unparsable legacy file means "no rules" on both sides. That
 //! direction is deliberate in the source — neither store can widen access by
@@ -19,6 +23,7 @@
 #![forbid(unsafe_code)]
 
 pub mod deny;
+pub mod file_access;
 pub mod permission;
 
 use std::path::PathBuf;

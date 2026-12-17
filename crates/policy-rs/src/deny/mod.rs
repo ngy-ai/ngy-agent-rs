@@ -7,6 +7,7 @@
 //! which must hold. Both sides are either `fixed` (the whole value equals the text)
 //! or `regex` (`re.search`, so a substring pattern is enough). Non-string values
 //! match their JSON form, which is how the value appears in the call the model sent.
+//! [`DenyRule::matched_fields`] is the runtime form of the same rule.
 //!
 //! Two properties the source is careful about, and this reader keeps:
 //!
@@ -22,7 +23,7 @@
 
 use std::path::{Path, PathBuf};
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::{expand_user, posix, str_or_empty, truthy};
 
@@ -71,6 +72,18 @@ impl MatchSpec {
             }
         }
     }
+
+    /// `MatchSpec.matches`: fixed compares the whole string; regex uses
+    /// `re.search`, so a substring pattern is enough.
+    pub fn matches(&self, value: &str) -> bool {
+        match self {
+            MatchSpec::Fixed(text) => value == text,
+            MatchSpec::Regex(pattern) => fancy_regex::Regex::new(pattern)
+                .ok()
+                .and_then(|regex| regex.is_match(value).ok())
+                .unwrap_or(false),
+        }
+    }
 }
 
 /// One argument that must exist and match; a missing argument never matches.
@@ -93,6 +106,12 @@ impl ArgumentMatcher {
         };
         payload.extend(spec);
         Value::Object(payload)
+    }
+
+    /// `ArgumentMatcher.matches`: the field must exist and its text must match.
+    pub fn matches(&self, arguments: &Map<String, Value>) -> bool {
+        lookup_argument(arguments, &self.field)
+            .is_some_and(|value| self.spec.matches(&as_text(value)))
     }
 }
 
@@ -122,6 +141,50 @@ impl DenyRule {
         }
         Value::Object(payload)
     }
+
+    /// `ToolDenyRule.matched_fields`: `None` when any part of the rule does not
+    /// match; otherwise the argument fields that matched, in rule order.
+    pub fn matched_fields(
+        &self,
+        tool: &str,
+        arguments: &Map<String, Value>,
+    ) -> Option<Vec<String>> {
+        if !self.tool.matches(tool) {
+            return None;
+        }
+        let mut fields = Vec::with_capacity(self.args.len());
+        for matcher in &self.args {
+            if !matcher.matches(arguments) {
+                return None;
+            }
+            fields.push(matcher.field.clone());
+        }
+        Some(fields)
+    }
+}
+
+/// Python `_lookup`: `a.b` follows objects, and numeric segments index lists
+/// (including negative indexes, as Python does). A missing path is `None`.
+fn lookup_argument<'a>(arguments: &'a Map<String, Value>, field: &str) -> Option<&'a Value> {
+    let mut parts = field.split('.');
+    let first = parts.next()?;
+    let mut current = arguments.get(first)?;
+    for part in parts {
+        current = match current {
+            Value::Object(map) => map.get(part)?,
+            Value::Array(items) => {
+                let index: isize = part.parse().ok()?;
+                let len = items.len() as isize;
+                let resolved = if index < 0 { len + index } else { index };
+                if resolved < 0 || resolved >= len {
+                    return None;
+                }
+                items.get(resolved as usize)?
+            }
+            _ => return None,
+        };
+    }
+    Some(current)
 }
 
 /// The file plus what was in it. `problems` are the rules that were dropped and

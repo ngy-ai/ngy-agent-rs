@@ -7,12 +7,14 @@
 //! (`fixtures/tool_schemas.json`), so parameter names and descriptions are byte-for-
 //! byte what the Python registry advertised.
 //!
-//! Permission scope of this slice: `auto_approve` and `deny_all` behave as in the
-//! source (including the `permission_decision` event every gated call emits).
-//! `ask` has no confirmation dialog in the window yet, so write/exec calls fail
-//! closed after emitting the request: the decision recorded is `timeout` and the
-//! model gets the source's timeout denial text. Read tools inside the workspace
-//! are not gated, exactly as the source's read-only skip.
+//! Permission scope: the deny-list and remembered approvals are read from the
+//! policy tables in the run's `Store` (ADR-209); `auto_approve` and `deny_all`
+//! behave as in the source (including the `permission_decision` event every gated
+//! call emits). `ask` has no confirmation dialog in the window yet, so calls that
+//! are not remembered approvals fail closed after emitting the request: the
+//! decision recorded is `timeout` and the model gets the source's timeout denial
+//! text. Ordinary reads inside the workspace are not gated; credential-like paths
+//! are.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -22,7 +24,7 @@ use dao_rs::Store;
 use serde_json::{Map, Value, json};
 
 use crate::events::EventEmitter;
-use crate::file_access::{FileAccess, display_absolute};
+use crate::file_access::{FileAccess, display_absolute, is_sensitive_path};
 use crate::jsonutil::dumps_ascii;
 
 pub mod delete_file;
@@ -284,8 +286,8 @@ impl ToolRegistry {
                     .map(|(path, _)| display_absolute(&path))
             }
             "exec_command" => {
-                let command = arguments.get("command").and_then(Value::as_str)?.trim();
-                if command.is_empty() {
+                let command = arguments.get("command").and_then(Value::as_str)?;
+                if command.trim().is_empty() {
                     None
                 } else {
                     Some(command.to_string())
@@ -293,6 +295,69 @@ impl ToolRegistry {
             }
             _ => None,
         }
+    }
+
+    /// `_denylist_denial`: checked before the permission gate; a deny-listed call
+    /// never runs and never asks. A broken deny-list fails closed.
+    fn denylist_denial(&self, name: &str, arguments: &Map<String, Value>) -> Option<ToolOutcome> {
+        let store = self.env.store.as_ref()?;
+        let matched = match store.lock() {
+            Ok(store) => store.match_deny_rule(name, arguments),
+            Err(error) => {
+                return Some(Self::denylist_error(
+                    name,
+                    &format!("Lock poisoned: {error}"),
+                ));
+            }
+        };
+        match matched {
+            Ok(Some(hit)) => {
+                let reason = if hit.reason.trim().is_empty() {
+                    "this tool and argument combination is blocked by policy".to_string()
+                } else {
+                    hit.reason
+                };
+                let text = format!(
+                    "Tool call blocked: {name} matches deny rule '{}'.\nreason: {reason}\n\
+                     This call is disabled by policy. Do not retry it and do not look for a way around it; continue without it or ask the user what to do instead.",
+                    hit.rule_id
+                );
+                let details = json!({
+                    "reason": "denylist",
+                    "tool": name,
+                    "rule": hit.rule_id,
+                    "matched_fields": hit.fields,
+                    "allowed": false,
+                });
+                Some(ToolOutcome::with_event(
+                    text,
+                    "permission_decision",
+                    format!("Blocked by deny-list: {name}"),
+                    details,
+                ))
+            }
+            Ok(None) => None,
+            Err(error) => Some(Self::denylist_error(name, &error.to_string())),
+        }
+    }
+
+    fn denylist_error(name: &str, error: &str) -> ToolOutcome {
+        let text = format!(
+            "The tool deny-list could not be evaluated for {name}: {error}\n\
+             The call was blocked. This is a defect in the deny-list layer; retrying the same call will not help."
+        );
+        let details = json!({
+            "reason": "denylist_error",
+            "tool": name,
+            "error": error,
+            "allowed": false,
+        });
+        ToolOutcome::with_event(
+            text,
+            "permission_decision",
+            format!("Blocked by deny-list: {name}"),
+            details,
+        )
     }
 
     /// Gate one call; returns a denial outcome when the call must not run.
@@ -346,8 +411,31 @@ impl ToolRegistry {
                 None
             }
             PermissionMode::Ask => {
-                if kind == "read" {
-                    // Read tools inside the workspace are not confirmable in the source.
+                if kind == "read" && !is_sensitive_path(std::path::Path::new(&target)) {
+                    // Ordinary reads inside the workspace are not confirmable in the
+                    // source; credential-like paths are.
+                    return None;
+                }
+                let remembered = self
+                    .env
+                    .store
+                    .as_ref()
+                    .and_then(|store| store.lock().ok())
+                    .and_then(|store| store.has_permission_rule(name, &target).ok())
+                    .unwrap_or(false);
+                if remembered {
+                    emitter.publish(
+                        "permission_decision",
+                        &format!("Permission granted: {name}"),
+                        json!({
+                            "allowed": true,
+                            "reason": "persistent_rule",
+                            "scope": "always",
+                            "tool": name,
+                            "target": json_target,
+                        }),
+                        true,
+                    );
                     return None;
                 }
                 let request_id = uuid::Uuid::new_v4().to_string();
@@ -418,6 +506,9 @@ impl ToolRegistry {
             return Ok(ToolOutcome::from_payload(
                 &json!({"error": format!("Tool '{name}' not found")}),
             ));
+        }
+        if let Some(blocked) = self.denylist_denial(name, arguments) {
+            return Ok(blocked);
         }
         if let Some(denied) = self.check_permission(name, arguments, emitter) {
             return Ok(denied);
