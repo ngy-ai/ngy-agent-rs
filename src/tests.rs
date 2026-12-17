@@ -23,6 +23,7 @@ mod layout;
 mod markdown;
 mod material_icons;
 mod media_player;
+mod result_window;
 mod schedules;
 mod search;
 mod session_dates;

@@ -7665,3 +7665,25 @@ Consequences:
 - 与源实现的差异：存储改为 SQLite；手改文件里的重复条目在导入时只留第一条；手工改坏的 `deny_rules` 行不会因一次无关保存被清理，而是持续进「无法解析」区；外部直接改 JSON 不再生效；Store 错误文案去掉 file。
 - 安全级别不变（两种方式都是本机明文）；本次不改权限判定 / 门禁行为，Rust 执行器是否消费这两张表仍按后续单元处理。
 - 验证：`cargo test -p policy-rs` 7 通过；`cargo test -p dao-rs policy_storage` 12 通过（含 43 例夹具重放）；`cargo test -p dao-rs` 有 4 个 `overview_fixture` 失败，是真实库相对 12-11 快照新增了会话 / 工作区 / 模型带来的既有漂移（本次未写真实库：库中没有两张策略表与标记）；`cargo test --bin ngy-rust-agent` 225/226，唯一失败为既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`；`cargo build --offline` 通过。临时副本库（12 条白名单、2 条黑名单）+ `NGY_UI` 隔离、125% DPI 实拍：白名单页只显示「记住的许可 12 条 / 工具 4 个」且 12 条规则与时间戳完整导入；黑名单页显示「规则 2 条 / 无法解析 0 条」、两条规则及数据库备份说明，两页均无规则文件路径与文件不存在提示。
+
+## ADR-206 — 任务结果可在独立窗口中打开
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户截图红框圈出任务结果标题栏的复制 / 全屏按钮，要求在全屏图标后边添加「在新窗口打开」图标按钮和相关功能。
+- 任务详情 / 任务日志（ADR-121）、事件详情与归档条目预览（ADR-200）都已有快照式独立窗口；结果阅读器此前只有面板和窗口根全屏层，无法把结果留在旁边对照。
+
+Decision:
+
+1. `pages/tasks/result.rs` 的结果标题栏在 `task-result-fullscreen` 之后新增 `IconName::ExternalLink` 图标按钮（`task-result-open-window`），tooltip 沿用 `eventOpenInNewTab`（「在新窗口打开」）；结果为空时与复制 / 全屏一致只留 `opacity(0.4)` 的禁用外观。全屏层的关闭按钮左侧保留同形入口（`task-result-fullscreen-open-window`），与面板按钮不重号。
+2. 新增 `src/result_window.rs`：`TaskResultWindowPayload` 在打开时抄下结果文本（沿用面板的 `trim` 口径，空串 / 纯空白不开窗）、当前渲染 / 源码视图、任务标题与语言；`TaskResultWindow` 以 900×660 独立窗口展示结果，原生标题为「结果 — 任务名」（无任务名时为「结果」），窗口内保留渲染 / 源码分段切换，切页签只改这扇窗自己的状态，不跟随主窗切任务、结果或页签。
+3. 把结果页签与正文渲染抽成 `pages/tasks/result.rs::{task_result_view_tabs, task_result_body}`，面板、全屏层与独立窗口共用同一套 `ButtonGroup` 与 Markdown / 源码渲染；独立窗口按阅读尺寸（`fullscreen = true`）渲染。
+4. 新增 `tests/result_window.rs` 3 项：快照裁剪与初始视图、空结果拒绝与标题回退、按钮顺序 / 图标 / 提示语 / 窗口接线与共用视图；`tests/source.rs` 的扫描清单加入 `result_window.rs`。
+
+Consequences:
+
+- 结果标题栏的全屏按钮右侧出现「在新窗口打开」按钮，可把当前结果放进独立快照窗口并排阅读；全屏层内也可直接弹出。
+- 结果面板的「渲染 / 源码」与独立窗口互不影响；独立窗口打开后保持当时快照，不随后续任务切换刷新。
+- 验证：`cargo test --bin ngy-rust-agent --offline tests::result_window` 3 项通过（故意改坏取 text / 按钮 ID 后确认转红再复原）；`cargo build --offline` 通过；`cargo test --bin ngy-rust-agent --offline` 228/230，失败为工作区既有 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger` 与另一路未提交的 `tests::task_detail::task_panel_header_uses_the_gpui_kit_tabs`（均与本条无关）；临时库副本（`NGY_DB` / `NGY_UI` 隔离、`NGY_LANG=zh-CN`、`NGY_TASK=f68bd201-…`）、125% DPI 实拍：结果标题栏依次为复制 / 全屏 / 外链按钮，悬停显示「在新窗口打开」；点击打开 1143×872 物理像素（900×660 逻辑）窗口，标题「结果 — 逐个确认下，然后写个复现手册」，切到「源码」后主窗仍保持渲染视图；全屏层关闭按钮左侧可见同一入口。

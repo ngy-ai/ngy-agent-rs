@@ -1,7 +1,8 @@
-//! 任务详情里的结果阅读器：渲染 / 源码两个视图、用量提示、复制与全屏阅读层。
+//! 任务详情里的结果阅读器：渲染 / 源码两个视图、用量提示、复制、全屏阅读层，
+//! 以及把当前结果放进独立窗口。
 //!
 //! 从 `detail.rs` 拆出（ADR-109，守住单文件上限）：状态仍住在 `TaskPaneState`，
-//! 这里只画结果面板本身与它自己的全屏窗口层。
+//! 这里只画结果面板本身、它的全屏窗口层，以及与独立结果窗口共用的阅读视图。
 //!
 //! 面板按「标题行 / 元信息行 / 阅读面」三段排，渲染 / 源码由 `ButtonGroup` 分段控件承担（ADR-165）。
 
@@ -37,8 +38,8 @@ impl Shell {
         let output = self.task_pane.usage.output_tokens;
 
         // 标题行只放「结果」与改变阅读方式的控件：渲染 / 源码合成一个分段选择，
-        // 复制与全屏是结果自己的图标命令。用量与「查看变更」退到下一行元信息，
-        // 不再和标题挤在同一条脊柱上（ADR-165）。
+        // 复制、全屏与在新窗口打开是结果自己的图标命令。用量与「查看变更」退到
+        // 下一行元信息，不再和标题挤在同一条脊柱上（ADR-165）。
         let mut header = h_flex()
             .w_full()
             .min_w(px(0.))
@@ -55,7 +56,7 @@ impl Shell {
             ))
             .child(div().flex_1());
         if open && !empty {
-            header = header.child(self.result_view_tabs(theme, weak.clone(), "panel"));
+            header = header.child(self.result_view_tabs(weak.clone(), "panel"));
         }
         if open {
             let is_empty = empty;
@@ -111,6 +112,12 @@ impl Shell {
                 });
             }
             header = header.child(expand);
+            header = header.child(result_open_window_button(
+                lang,
+                weak.clone(),
+                "task-result-open-window",
+                is_empty,
+            ));
         }
 
         // 用量是元信息，不是徽章：token 数仍点得开明细，但读起来只是一行灰字。
@@ -163,7 +170,7 @@ impl Shell {
             .child(meta);
         if open {
             let body = if let Some(text) = result {
-                self.result_body(theme, &text, false)
+                task_result_body(theme, &text, self.task_pane.result_view, false)
             } else {
                 div()
                     .text_xs()
@@ -248,59 +255,20 @@ impl Shell {
             .into_any_element()
     }
 
-    fn result_view_tabs(
-        &self,
-        _theme: &Theme,
-        weak: WeakEntity<Self>,
-        scope: &'static str,
-    ) -> AnyElement {
-        let lang = self.lang;
+    fn result_view_tabs(&self, weak: WeakEntity<Self>, scope: &'static str) -> AnyElement {
         let target = weak;
-        // 一个 ButtonGroup 就是一个分段控件：首尾贴容器圆角、中间只有一条分隔线，
-        // 选中态由组件自己画，键盘也能在两个选项间走（ADR-165）。
-        ButtonGroup::new(SharedString::from(format!("task-result-view-{scope}")))
-            .outline()
-            .compact()
-            .child(
-                Button::new(SharedString::from(format!("task-result-tab-{scope}-rendered")))
-                    .text_xs()
-                    .label(tr(lang, "detailResultRendered"))
-                    .selected(self.task_pane.result_view == TaskResultView::Rendered),
-            )
-            .child(
-                Button::new(SharedString::from(format!("task-result-tab-{scope}-source")))
-                    .text_xs()
-                    .label(tr(lang, "detailResultSource"))
-                    .selected(self.task_pane.result_view == TaskResultView::Source),
-            )
-            .on_click(move |selected, _, app| {
-                let view = if selected.first() == Some(&0) {
-                    TaskResultView::Rendered
-                } else {
-                    TaskResultView::Source
-                };
+        task_result_view_tabs(
+            self.lang,
+            self.task_pane.result_view,
+            scope,
+            move |view, _, app| {
                 let target = target.clone();
                 let _ = target.update(app, |this, cx| {
                     this.set_task_result_view(view);
                     cx.notify();
                 });
-            })
-            .into_any_element()
-    }
-
-    fn result_body(&self, theme: &Theme, text: &str, fullscreen: bool) -> AnyElement {
-        match self.task_pane.result_view {
-            TaskResultView::Rendered => div()
-                .w_full()
-                .min_w(px(0.))
-                .child(markdown_view(theme, text, fullscreen))
-                .into_any_element(),
-            TaskResultView::Source => div()
-                .w_full()
-                .min_w(px(0.))
-                .child(code_block(theme, text, !fullscreen))
-                .into_any_element(),
-        }
+            },
+        )
     }
 
     /// The full-screen reader: whole-window layer above the console, closed by
@@ -321,6 +289,7 @@ impl Shell {
         };
         let weak = cx.weak_entity();
         let close_target = weak.clone();
+        let open_window_target = weak.clone();
         div()
             .id("task-result-fullscreen")
             .absolute()
@@ -346,8 +315,14 @@ impl Shell {
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .child(tr(lang, "detailResult")),
                             )
-                            .child(self.result_view_tabs(theme, weak, "fullscreen"))
+                            .child(self.result_view_tabs(weak, "fullscreen"))
                             .child(div().flex_1())
+                            .child(result_open_window_button(
+                                lang,
+                                open_window_target,
+                                "task-result-fullscreen-open-window",
+                                false,
+                            ))
                             .child(
                                 Button::new("task-result-fullscreen-close")
                                     .ghost()
@@ -373,11 +348,106 @@ impl Shell {
                             .w_full()
                             .overflow_y_scroll()
                             .p_4()
-                            .child(self.result_body(theme, &text, true)),
+                            .child(task_result_body(
+                                theme,
+                                &text,
+                                self.task_pane.result_view,
+                                true,
+                            )),
                     ),
             )
             .into_any_element()
     }
+}
+
+/// 结果面板、全屏层与独立结果窗口共用同一排「渲染 / 源码」分段按钮；`scope`
+/// 只用来区分同一窗口内不同位置的控件身份。一个 `ButtonGroup` 就是一个分段
+/// 控件：首尾贴容器圆角、中间只有一条分隔线，选中态由组件自己画，键盘也能在
+/// 两个选项间走（ADR-165）。
+pub(crate) fn task_result_view_tabs(
+    lang: Lang,
+    view: TaskResultView,
+    scope: &'static str,
+    on_change: impl Fn(TaskResultView, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    ButtonGroup::new(SharedString::from(format!("task-result-view-{scope}")))
+        .outline()
+        .compact()
+        .child(
+            Button::new(SharedString::from(format!(
+                "task-result-tab-{scope}-rendered"
+            )))
+            .text_xs()
+            .label(tr(lang, "detailResultRendered"))
+            .selected(view == TaskResultView::Rendered),
+        )
+        .child(
+            Button::new(SharedString::from(format!(
+                "task-result-tab-{scope}-source"
+            )))
+            .text_xs()
+            .label(tr(lang, "detailResultSource"))
+            .selected(view == TaskResultView::Source),
+        )
+        .on_click(move |selected, window, app| {
+            let next = if selected.first() == Some(&0) {
+                TaskResultView::Rendered
+            } else {
+                TaskResultView::Source
+            };
+            on_change(next, window, app);
+        })
+        .into_any_element()
+}
+
+/// 结果正文的唯一渲染口径：面板、全屏层与独立结果窗口共用；独立阅读界面按
+/// `fullscreen = true` 使用更大的正文与代码字号。
+pub(crate) fn task_result_body(
+    theme: &Theme,
+    text: &str,
+    view: TaskResultView,
+    fullscreen: bool,
+) -> AnyElement {
+    match view {
+        TaskResultView::Rendered => div()
+            .w_full()
+            .min_w(px(0.))
+            .child(markdown_view(theme, text, fullscreen))
+            .into_any_element(),
+        TaskResultView::Source => div()
+            .w_full()
+            .min_w(px(0.))
+            .child(code_block(theme, text, !fullscreen))
+            .into_any_element(),
+    }
+}
+
+/// 结果标题栏的「在新窗口打开」按钮：面板与全屏层各用独立 ID（同一窗口里不能
+/// 重号）；结果为空时只留禁用外观，与复制 / 全屏同一口径。
+fn result_open_window_button(
+    lang: Lang,
+    weak: WeakEntity<Shell>,
+    id: &'static str,
+    empty: bool,
+) -> Button {
+    let mut button = Button::new(id)
+        .ghost()
+        .compact()
+        .icon(gpui_kit::assets::IconName::ExternalLink)
+        .tooltip(tr(lang, "eventOpenInNewTab"));
+    if empty {
+        button = button.opacity(0.4);
+    } else {
+        button = button.on_click(move |_, _, cx| {
+            cx.stop_propagation();
+            let target = weak.clone();
+            let _ = target.update(cx, |this, cx| {
+                this.open_task_result_window(cx);
+                cx.notify();
+            });
+        });
+    }
+    button
 }
 
 fn usage_tip_row(theme: &Theme, label: &'static str, value: i64, total: bool) -> Div {

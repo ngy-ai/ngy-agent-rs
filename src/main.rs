@@ -23,6 +23,7 @@ mod layout;
 mod pages;
 mod prefs;
 mod prelude;
+mod result_window;
 mod search;
 mod shell;
 mod task_window;
