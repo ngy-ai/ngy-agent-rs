@@ -274,7 +274,7 @@ fn absolute_file_helpers_work_outside_the_root_and_refuse_relative_paths() {
         );
     }
 
-    // 不存在 / 目录是 404，二进制是 415：与沙箱内的同类错误一致。
+    // 不存在 / 目录是 404；二进制照读，并标记成只读文本（ADR-191）。
     let missing = absolute_code_path(&base.join("missing.txt")).unwrap();
     assert_eq!(
         read_absolute_file(&missing),
@@ -290,10 +290,9 @@ fn absolute_file_helpers_work_outside_the_root_and_refuse_relative_paths() {
     let binary = base.join("binary.bin");
     fs::write(&binary, [0u8, 1, 2, 3]).unwrap();
     let binary = absolute_code_path(&binary).unwrap();
-    assert_eq!(
-        read_absolute_file(&binary).unwrap_err().status,
-        415
-    );
+    let binary = read_absolute_file(&binary).unwrap();
+    assert!(binary.binary);
+    assert_eq!(binary.size, 4);
     let _ = fs::remove_dir_all(&base);
 }
 

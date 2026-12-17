@@ -11,7 +11,7 @@ use crate::paths::{
     absolute_code_path, relative_to_root, resolve_absolute_path, resolve_in_workspace,
     resolve_path,
 };
-use crate::{CodeError, MAX_FILE_BYTES, SKIP_DIRS};
+use crate::{CodeError, SKIP_DIRS};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CodeEntry {
@@ -41,6 +41,10 @@ pub struct CodeFile {
     pub size: u64,
     #[serde(default)]
     pub truncated: bool,
+    /// The first 8 KiB contained a NUL byte, so the text is a display-only
+    /// decoding of binary bytes. The window opens these read-only (ADR-191).
+    #[serde(default, skip_serializing)]
+    pub binary: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -123,47 +127,50 @@ pub fn read_tree(root: &Path, path: &str) -> Result<TreeListing, CodeError> {
     })
 }
 
-/// 读一份文本文件的内容与字节数：二进制 / 过大仍以 415 / 413 拒绝，不截断。
-fn read_text_at(target: &Path) -> Result<(String, u64), CodeError> {
+/// 读一份文件的内容与字节数。只有磁盘 / 内存这类物理条件不满足才失败：
+/// 大小不设上限；二进制按 UTF-8 有损解码并标记出来，交给窗口只读展示。
+fn read_text_at(target: &Path) -> Result<(String, u64, bool), CodeError> {
     if !target.is_file() {
         return Err(CodeError::not_found("File not found."));
     }
-    let mut head = [0u8; 8192];
-    let (head_len, size) = {
-        let mut handle = File::open(target)
-            .map_err(|error| CodeError::bad_request(format!("Cannot read file: {error}")))?;
-        let read = handle
-            .read(&mut head)
-            .map_err(|error| CodeError::bad_request(format!("Cannot read file: {error}")))?;
-        let metadata = target
-            .metadata()
-            .map_err(|error| CodeError::bad_request(format!("Cannot read file: {error}")))?;
-        (read, metadata.len())
-    };
-    if head[..head_len].contains(&0) {
-        return Err(CodeError::unsupported_media_type(
-            "File is binary and cannot be edited here.",
-        ));
-    }
-    if size > MAX_FILE_BYTES {
-        return Err(CodeError::too_large(format!(
-            "File is larger than {MAX_FILE_BYTES} bytes; open it in another tool."
-        )));
-    }
-    let data = fs::read(target)
+    let handle = File::open(target)
         .map_err(|error| CodeError::bad_request(format!("Cannot read file: {error}")))?;
-    Ok((String::from_utf8_lossy(&data).into_owned(), data.len() as u64))
+    let size = target
+        .metadata()
+        .map_err(|error| CodeError::bad_request(format!("Cannot read file: {error}")))?
+        .len();
+    // `fs::read` aborts the process on allocation failure. Reserving the buffer
+    // by hand turns the one real physical limit into a status the window can
+    // show, instead of a crash.
+    let capacity = usize::try_from(size)
+        .map_err(|_| CodeError::too_large("Not enough memory to open this file."))?;
+    let mut data = Vec::new();
+    data.try_reserve_exact(capacity)
+        .map_err(|_| CodeError::too_large("Not enough memory to open this file."))?;
+    handle
+        .take(size)
+        .read_to_end(&mut data)
+        .map_err(|error| CodeError::bad_request(format!("Cannot read file: {error}")))?;
+    let size = data.len() as u64;
+    let binary = data.iter().take(8192).any(|byte| *byte == 0);
+    let content = match String::from_utf8(data) {
+        Ok(text) => text,
+        Err(error) => String::from_utf8_lossy(error.as_bytes()).into_owned(),
+    };
+    Ok((content, size, binary))
 }
 
-/// The text of one file. Binary and oversized files are refused, not mangled.
+/// The text of one file. Binary files are decoded for display and flagged;
+/// they are never refused for their size (ADR-191).
 pub fn read_file(root: &Path, path: &str) -> Result<CodeFile, CodeError> {
     let target = resolve_in_workspace(root, path)?;
-    let (content, size) = read_text_at(&target)?;
+    let (content, size, binary) = read_text_at(&target)?;
     Ok(CodeFile {
         path: relative_to_root(root, &target)?,
         content,
         size,
         truncated: false,
+        binary,
     })
 }
 
@@ -171,12 +178,13 @@ pub fn read_file(root: &Path, path: &str) -> Result<CodeFile, CodeError> {
 /// 必须本身就是绝对路径（相对串 403），工作区的沙箱没有放宽。
 pub fn read_absolute_file(path: &str) -> Result<CodeFile, CodeError> {
     let target = resolve_absolute_path(path)?;
-    let (content, size) = read_text_at(&target)?;
+    let (content, size, binary) = read_text_at(&target)?;
     Ok(CodeFile {
         path: absolute_code_path(&target).unwrap_or_else(|| path.to_string()),
         content,
         size,
         truncated: false,
+        binary,
     })
 }
 
