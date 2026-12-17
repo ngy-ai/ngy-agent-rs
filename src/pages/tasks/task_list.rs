@@ -56,7 +56,7 @@ impl Shell {
         let visible = &tasks[start..end];
 
         // 页面不再套外层 padding（任务窗口要贴边），列表内容自行保留原左右留白。
-        let side = px(page_padding + 12.);
+        let side = px(task_column_side_padding(page_padding));
         let mut column = v_flex()
             .id("console-tasks")
             .flex_1()

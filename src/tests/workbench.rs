@@ -138,7 +138,17 @@ fn dock_width_clamps_between_panel_min_and_left_console_floor() {
 #[test]
 fn task_row_hides_meta_only_when_the_console_is_too_narrow() {
     let padding = NARROW_PAGE_PADDING;
-    let chrome = (padding + 12. + 8.) * 2. + 2.;
+    assert_eq!(
+        task_column_side_padding(PAGE_PADDING),
+        18.,
+        "宽窗任务列左右留白 18（原 36 的一半，ADR-190）"
+    );
+    assert_eq!(
+        task_column_side_padding(NARROW_PAGE_PADDING),
+        14.,
+        "窄窗任务列左右留白 14（原 28 的一半）"
+    );
+    let chrome = (task_column_side_padding(padding) + 8.) * 2. + 2.;
     // 默认 1280 窗：会话列 240 + 停靠面板 320 后中间任务台 720，标题与元信息同行。
     let console = WINDOW_SIZE.0 - SESSION_PANE_WIDTH - WORKBENCH_DOCK_WIDTH;
     assert!(
@@ -161,7 +171,7 @@ fn task_row_hides_meta_only_when_the_console_is_too_narrow() {
     assert!(task_row_inline_meta(boundary, padding));
     assert!(!task_row_inline_meta(boundary - 1., padding));
     assert_eq!(
-        task_row_content_width(50., padding),
+        task_row_content_width(20., padding),
         0.,
         "窄到扣完留白是负数时夹到 0"
     );

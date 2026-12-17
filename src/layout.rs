@@ -45,11 +45,17 @@ pub(crate) fn is_narrow(width: f32) -> bool {
 /// 点行首的展开箭头后在标题下方一行显示（ADR-151）。
 pub(crate) const TASK_ROW_INLINE_META_MIN_WIDTH: f32 = 500.;
 
-/// 任务行内容区可用宽度：任务台列左右留白 `page_padding + 12`、行卡片
+/// 任务台列左右留白。原为 `page_padding + 12`（宽窗 36）；用户指出任务列表
+/// 两侧空白过宽，要求减半，宽窗即 18、窄窗 14（ADR-190）。
+pub(crate) fn task_column_side_padding(page_padding: f32) -> f32 {
+    (page_padding + 12.) / 2.
+}
+
+/// 任务行内容区可用宽度：任务台列左右留白 `task_column_side_padding`、行卡片
 /// `px_2` 与 1 px 边框两侧都扣掉。`console_width` 是中间「智能体」面板的
 /// 实际宽度（逻辑像素）。
 pub(crate) fn task_row_content_width(console_width: f32, page_padding: f32) -> f32 {
-    (console_width - (page_padding + 12. + 8.) * 2. - 2.).max(0.)
+    (console_width - (task_column_side_padding(page_padding) + 8.) * 2. - 2.).max(0.)
 }
 
 /// 任务行能不能把元信息组并排放在标题右边：宽度够就保持单行（ADR-122），
