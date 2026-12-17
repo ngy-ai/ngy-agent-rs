@@ -405,6 +405,7 @@ impl Shell {
             theme_choice,
             lang: prefs.lang,
             git_view_default: prefs.git_view,
+            open_with_defaults: prefs.open_with,
             open_outside: prefs.open_outside,
             _appearance_subscription: appearance_subscription,
             narrow,

@@ -36,7 +36,7 @@ pub(crate) use code::model::{
     is_external_code_href, resolve_code_preview_path,
 };
 pub(crate) use code::open_with::{
-    CodeOpenMode, code_default_preview_mode, code_open_mode_available,
+    CodeOpenFamily, CodeOpenMode, code_default_preview_mode, code_open_mode_available,
 };
 pub(crate) use code::outside::*;
 pub(crate) use code::{

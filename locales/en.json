@@ -873,6 +873,7 @@
   "codeOpenWithHtmlPreview": "HTML preview",
   "codeOpenWithMarkdownPreview": "MD preview",
   "codeOpenWithMarkdownSplit": "MD split view",
+  "codeOpenWithSetDefault": "Set default editor for \"{}\"",
   "codeFullscreenEnter": "Fullscreen",
   "codeFullscreenExit": "Exit fullscreen",
   "codeActivityAria": "Coding views",

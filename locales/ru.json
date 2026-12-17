@@ -873,6 +873,7 @@
   "codeOpenWithHtmlPreview": "Предпросмотр HTML",
   "codeOpenWithMarkdownPreview": "Предпросмотр MD",
   "codeOpenWithMarkdownSplit": "MD разделённый вид",
+  "codeOpenWithSetDefault": "Настроить редактор по умолчанию для «{}»",
   "codeFullscreenEnter": "Полный экран",
   "codeFullscreenExit": "Выйти из полноэкранного режима",
   "codeActivityAria": "Режимы программирования",

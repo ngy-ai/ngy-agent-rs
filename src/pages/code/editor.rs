@@ -143,19 +143,26 @@ impl Shell {
                                 cx.notify();
                             }
                         });
+                    let open_mode = self.default_code_open_mode(path);
                     self.code.tabs.push(CodeTab {
                         path: path.to_string(),
                         saved: file.content,
                         content: CodeTabContent::Text { editor },
                         size: file.size,
                         pinned: false,
-                        open_mode: CodeOpenMode::Text,
+                        open_mode,
                         editor_subscription: Some(editor_subscription),
                     });
                 }
                 self.code.active_tab = Some(path.to_string());
                 self.code.file_error = None;
                 self.code.notice = None;
+                if self
+                    .active_tab_ref()
+                    .is_some_and(|tab| tab.open_mode == CodeOpenMode::HtmlPreview)
+                {
+                    self.ensure_code_html_preview(window, cx);
+                }
                 self.reveal_active_code_tab();
                 self.sync_code_media_for_active_tab(cx);
             }

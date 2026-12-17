@@ -7943,3 +7943,27 @@ Consequences:
 - 悬停在任务窗口输入区的文件 / 图片引用（含行范围的 chip）上时显示手型，与点击打开文件一致；技能 chip 仍显示箭头，不误导成可点。
 - 后续新增可点击 chip 类型只需扩展 `composer_token_opens_file`，悬停手型与点击动作保持同一个判断入口。
 - 验证：`cargo test --bin ngy-rust-agent --offline composer_rich` 13 项通过（把 `composer_token_chip_cursor` 的条件改成恒假时 `only_file_and_image_chips_promise_a_click_with_the_hand_cursor` 变红，复原后通过）；`cargo test --bin ngy-rust-agent --offline click_affordance` 2 项通过；`cargo check --bin ngy-rust-agent --offline` 通过。临时副本库（`NGY_DB` / `NGY_UI` 隔离、`NGY_LANG=zh-CN`、`NGY_PAGE=tasks`）启动新构建的真实窗口，用 `@LICENSE.electron.txt` 插入文件 chip 后调用 Windows `GetCursorInfo`：空输入区 `IDC_IBEAM`、文件 chip `IDC_HAND`、任务列表空白 `IDC_ARROW`、会话行 `IDC_HAND`；真实库未被写入，临时目录与探针窗口已删。
+
+## ADR-218 — 打开方式菜单支持为文件类别设置默认编辑器
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户在图 1 红框圈出面包屑右端的「打开方式」菜单，要求按图 2（VS Code）加入「为 *.xxx 设置默认编辑器」；ADR-199 当时明确没有持久化默认打开方式，HTML / Markdown / SVG 每次打开都从文本编辑器开始。
+- `ui.json` 已经是窗口自己的偏好文件（ADR-054 / 139 / 181），适合保存按文件类别记住的默认读法；后续的实时预览又把 HTML 的可用读法扩展，默认值必须按类别校验其可用性。
+- `src/shell/mod.rs` 已到 748 行，按 700 行规则先把末尾的任务 / 事件 / 工作区选中动作拆到 `src/shell/selection.rs`（2144e8c）再给 `Shell` 加字段，`mod.rs` 回到 543 行。
+
+Decision:
+
+1. `pages/code/open_with.rs` 新增 `CodeOpenFamily::{Html, Markdown, Svg}`：`for_path` 复用现有的 HTML / Markdown / SVG 类别判定，`modes()` 复用三个类别的方式表，`pattern()` 给出菜单显示范围 `*.{html,htm}` / `*.{md,markdown}` / `*.svg`——与 VS Code 图 2 一样，同类别后缀共用一条默认。`CodeOpenMode` 增加稳定的英文落盘词（`text` / `html-preview` / `markdown-preview` / `markdown-split` / `image-viewer` 等），改变体名不会读不回旧文件。
+2. `UiPrefs` 新增 `open_with: BTreeMap<CodeOpenFamily, CodeOpenMode>`，写进 `ui.json` 的 `openWith` 对象（顺序由 `BTreeMap` 固定）；读取时丢弃未知类别、未知读法或对该类别不可用的方式，缺失 / 坏值回退到文本编辑器。`Shell.open_with_defaults` 持有当前值，`ui_prefs()` 每次整份写回，写盘失败仍静默（ADR-054）。
+3. 打开方式菜单在读法列表（以及 HTML 的「在新标签页中打开预览」）之后加分隔线与子菜单 `codeOpenWithSetDefault`：`为「{}」设置默认编辑器`。子菜单列出该类别的全部可用读法，勾选的是**默认读法**（未设置时为文本编辑器）；顶层列表勾选的仍是**当前读法**。点选子菜单写 `ui.json` 并立刻把当前页签切到所选方式；临时切换顶层读法不改默认值。
+4. `open_code_file` 新建文本页签时改用 `default_code_open_mode(path)` 决定初始 `CodeTab.open_mode`；HTML 默认读法是预览时仍调用 `ensure_code_html_preview`（实时预览按其监视器入口处理，启动失败回退 HTML 预览）。已打开的其它同类别页签保持各自读法。
+5. 六份语言包补 `codeOpenWithSetDefault`；`tests/code_open_with.rs` 增加类别分组与模式范围、默认模式校验 / 回退、默认值 vs 当前值、`ui.json` 往返与坏值丢弃、子菜单接线与六语插值测试；`tests/shell.rs` 显式构造的 `UiPrefs` 补 `open_with`。
+
+Consequences:
+
+- 三类文件可分别记住默认编辑器（HTML：文本 / HTML 预览，Markdown：文本 / MD 预览 / MD 混合，SVG：文本 / 图片查看器）；之后从资源管理器、搜索、拖拽、聊天 chip 等任意入口打开该类文件都会直接采用默认读法。
+- 同一类别的后缀一起设置（`html` / `htm`、`md` / `markdown` 共享），与 VS Code 的分组一致；只有一种读法的普通源码文件不出现打开方式下拉，也不会出现无意义的默认设置项。
+- 验证：`cargo test --bin ngy-rust-agent --offline code_open_with` 8 项通过、`tests::shell::ui_state` 7 项通过；`cargo build --offline` 通过；根包 `cargo test --bin ngy-rust-agent --offline` 244 通过 / 1 失败（唯一失败为既有 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`，与本条无关）。临时副本库（`NGY_DB` / `NGY_UI` 隔离、`NGY_LANG=zh-CN`、125% DPI）实拍 `ngy-lab-python/test.svg`：打开方式菜单出现「为「*.svg」设置默认编辑器」子菜单，初始勾选文本编辑器；选图片查看器后当前页签立即切到图片查看器且 `ui.json` 写入 `"openWith":{"svg":"image-viewer"}`；重开菜单顶层与子菜单均勾图片查看器；临时切回文本编辑器后顶层勾文本编辑器而子菜单仍勾图片查看器；关闭页签再开 `test.svg` 直接以图片查看器打开。真实库未被写入，临时库与截图已删。

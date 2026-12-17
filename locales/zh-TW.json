@@ -873,6 +873,7 @@
   "codeOpenWithHtmlPreview": "HTML 預覽",
   "codeOpenWithMarkdownPreview": "MD 預覽",
   "codeOpenWithMarkdownSplit": "MD 混合",
+  "codeOpenWithSetDefault": "為「{}」設定預設編輯器",
   "codeFullscreenEnter": "全螢幕",
   "codeFullscreenExit": "退出全螢幕",
   "codeActivityAria": "程式模式檢視",

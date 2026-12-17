@@ -6,6 +6,8 @@
 //! Python store (ADR-054). The rest is the opening of that store: it is always
 //! opened read-write, after a backup (ADR-069).
 
+use std::collections::BTreeMap;
+
 use crate::*;
 
 /// 外观三态：跟随系统、固定浅色、固定深色（ADR-051）。
@@ -124,6 +126,8 @@ pub(crate) struct UiPrefs {
     pub(crate) lang: Lang,
     /// 版本控制面板打开时的默认视图（ADR-139）；默认树形。
     pub(crate) git_view: GitViewChoice,
+    /// 编辑器按文件类别记住的默认打开方式（ADR-218）；缺省是文本编辑器。
+    pub(crate) open_with: BTreeMap<CodeOpenFamily, CodeOpenMode>,
     /// 任务台上次打开的会话 id（ADR-170）；下次启动回到它。没有就是走默认的
     /// 「最近更新的一条」，与旧版本行为一致。
     pub(crate) open_session: Option<String>,
@@ -143,6 +147,7 @@ impl UiPrefs {
             theme: ThemeChoice::System,
             lang: i18n::from_os(),
             git_view: GitViewChoice::Tree,
+            open_with: BTreeMap::new(),
             open_session: None,
             open_task: None,
             open_outside: false,
@@ -163,7 +168,7 @@ impl UiPrefs {
     }
 }
 
-/// 偏好文件长这样：`{"theme":"dark","lang":"zh-TW","gitView":"tree","openSession":"s-42","openTask":"t-9","openOutside":false}`。
+/// 偏好文件长这样：`{"theme":"dark","lang":"zh-TW","gitView":"tree","openSession":"s-42","openTask":"t-9","openOutside":false,"openWith":{"svg":"image-viewer"}}`。
 ///
 /// 一个键也写成对象，因为下一件要记的偏好（窗口尺寸、上次停在那一页）迟早会来，换格式
 /// 就要迁移；而多一层花括号是免费的。旧的只有 `theme` 的那份照样读得动：缺 `lang` 就
@@ -176,15 +181,26 @@ fn json_string_field(value: &Option<String>) -> String {
     }
 }
 
+/// `openWith` 是一层对象：键为类别（`html` / `markdown` / `svg`），值为
+/// `CodeOpenMode::saved` 的英文词。`BTreeMap` 让输出顺序固定。
+fn json_open_with_field(defaults: &BTreeMap<CodeOpenFamily, CodeOpenMode>) -> String {
+    let entries: Vec<String> = defaults
+        .iter()
+        .map(|(family, mode)| format!("\"{}\":\"{}\"", family.saved(), mode.saved()))
+        .collect();
+    format!("{{{}}}", entries.join(","))
+}
+
 pub(crate) fn ui_prefs_state(prefs: &UiPrefs) -> String {
     format!(
-        "{{\"theme\":\"{}\",\"lang\":\"{}\",\"gitView\":\"{}\",\"openSession\":{},\"openTask\":{},\"openOutside\":{}}}\n",
+        "{{\"theme\":\"{}\",\"lang\":\"{}\",\"gitView\":\"{}\",\"openSession\":{},\"openTask\":{},\"openOutside\":{},\"openWith\":{}}}\n",
         prefs.theme.saved(),
         prefs.lang.code(),
         prefs.git_view.saved(),
         json_string_field(&prefs.open_session),
         json_string_field(&prefs.open_task),
-        prefs.open_outside
+        prefs.open_outside,
+        json_open_with_field(&prefs.open_with)
     )
 }
 
@@ -207,6 +223,20 @@ pub(crate) fn ui_prefs_from_state(text: &str) -> UiPrefs {
         git_view: field("gitView")
             .map(GitViewChoice::from_saved)
             .unwrap_or(GitViewChoice::Tree),
+        open_with: value
+            .get("openWith")
+            .and_then(serde_json::Value::as_object)
+            .map(|entries| {
+                entries
+                    .iter()
+                    .filter_map(|(key, raw)| {
+                        let family = CodeOpenFamily::from_saved(key)?;
+                        let mode = CodeOpenMode::from_saved(raw.as_str()?)?;
+                        family.modes().contains(&mode).then_some((family, mode))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default(),
         open_session: field("openSession")
             .filter(|id| !id.is_empty())
             .map(str::to_string),
@@ -288,6 +318,7 @@ impl Shell {
             theme: self.theme_choice,
             lang: self.lang,
             git_view: self.git_view_default,
+            open_with: self.open_with_defaults.clone(),
             open_session: self.selected_session.clone(),
             open_task: self.selected_task.clone(),
             open_outside: self.open_outside,

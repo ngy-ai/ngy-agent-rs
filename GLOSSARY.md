@@ -125,6 +125,7 @@
 | web search tool | 联网搜索工具（`permission: read`）：校验查询 / 域名过滤 / 结果数 / 搜索深度 / 上下文上限，按配置调用 DuckDuckGo HTML 或 DeepSeek / Tavily / Serper / Bing，统一成 `SearchHit` 后本地过滤、去重并渲染 Markdown；`ask` 模式按任务询问一次（target=`web_search`），结果可落盘供 `read_file` 回读 | `agent_rs::tools::web_search` + `web_config::search_backend`（ADR-215） |
 | web fetch tool | 网页读取工具（`permission: read`）：仅接受无内嵌凭据的 http/https URL，手写同 host 最多 5 跳重定向（跨 host 返回 `redirect_to`），HTML 转 Markdown、文本按 BOM/charset 解码、二进制原样落盘；可切内置或 DeepSeek Fetch 后端 | `agent_rs::tools::web_fetch` + `web_urls` + `web_encoding` + `web_config::fetch_backend`（ADR-215） |
 | web output store | 两个联网工具共享的结果预算与落盘：超过 `max_input_tokens`（缺省 25k）或字节边界时写入临时 scratch 目录并返回预览、`persisted_path`、`original_tokens`，runner 把目录登记为只读根 | `agent_rs::output_store` + `token_budget` + `ToolEnv::{max_tokens, scratch_dir}`（ADR-215） |
+| editor default open mode | 编辑器按文件类别记住的默认读法：`UiPrefs.open_with` 存进 `ui.json` 的 `openWith`（键 `html` / `markdown` / `svg`，缺省文本编辑器），在面包屑「打开方式」菜单底部的子菜单修改；新建文本页签按它选初始 `CodeTab.open_mode`，已打开页签保持各自读法 | `CodeOpenFamily` + `code_default_open_mode_for` + `UiPrefs.open_with` + `Shell::set_code_default_open_mode`（ADR-218） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

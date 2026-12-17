@@ -4,8 +4,11 @@
 use crate::i18n::{self, Lang};
 use crate::pages::code::model::CodePreviewKind;
 use crate::pages::code::open_with::{
-    code_default_preview_mode, code_open_mode_available, code_open_modes_for_path, CodeOpenMode,
+    CodeOpenFamily, CodeOpenMode, code_default_open_mode_for, code_default_preview_mode,
+    code_open_mode_available, code_open_modes_for_path, code_set_default_open_mode,
 };
+use crate::{UiPrefs, ui_prefs_from_state, ui_prefs_state};
+use std::collections::BTreeMap;
 
 #[test]
 fn open_modes_match_the_requested_file_types() {
@@ -63,6 +66,110 @@ fn svg_stays_text_first_but_can_open_in_the_image_viewer() {
 }
 
 #[test]
+fn open_with_families_group_suffixes_and_show_their_scope() {
+    assert_eq!(
+        CodeOpenFamily::for_path("docs/page.HTML"),
+        Some(CodeOpenFamily::Html)
+    );
+    assert_eq!(
+        CodeOpenFamily::for_path("docs/page.htm"),
+        Some(CodeOpenFamily::Html)
+    );
+    assert_eq!(
+        CodeOpenFamily::for_path("README.md"),
+        Some(CodeOpenFamily::Markdown)
+    );
+    assert_eq!(
+        CodeOpenFamily::for_path("docs/guide.markdown"),
+        Some(CodeOpenFamily::Markdown)
+    );
+    assert_eq!(
+        CodeOpenFamily::for_path("assets/icon.SVG"),
+        Some(CodeOpenFamily::Svg)
+    );
+    assert_eq!(CodeOpenFamily::for_path("src/main.rs"), None);
+    assert_eq!(CodeOpenFamily::Html.pattern(), "*.{html,htm}");
+    assert_eq!(CodeOpenFamily::Markdown.pattern(), "*.{md,markdown}");
+    assert_eq!(CodeOpenFamily::Svg.pattern(), "*.svg");
+}
+
+#[test]
+fn default_open_mode_is_per_family_and_falls_back_to_text() {
+    let mut defaults = BTreeMap::new();
+    assert_eq!(
+        code_default_open_mode_for("assets/icon.svg", &defaults),
+        CodeOpenMode::Text
+    );
+    assert!(code_set_default_open_mode(
+        &mut defaults,
+        "assets/icon.svg",
+        CodeOpenMode::ImageViewer
+    ));
+    assert_eq!(
+        code_default_open_mode_for("other/LOGO.SVG", &defaults),
+        CodeOpenMode::ImageViewer
+    );
+    assert_eq!(
+        code_default_open_mode_for("src/main.rs", &defaults),
+        CodeOpenMode::Text
+    );
+    assert!(
+        !code_set_default_open_mode(&mut defaults, "src/main.rs", CodeOpenMode::Text),
+        "没有多种读法的文件不该写默认编辑器"
+    );
+    assert!(
+        !code_set_default_open_mode(&mut defaults, "docs/page.html", CodeOpenMode::ImageViewer),
+        "不属于该类别的读法必须拒绝"
+    );
+    assert!(code_set_default_open_mode(
+        &mut defaults,
+        "docs/page.html",
+        CodeOpenMode::HtmlPreview
+    ));
+    assert_eq!(
+        code_default_open_mode_for("docs/other.HTM", &defaults),
+        CodeOpenMode::HtmlPreview
+    );
+    assert!(code_set_default_open_mode(
+        &mut defaults,
+        "README.md",
+        CodeOpenMode::MarkdownSplit
+    ));
+    assert_eq!(
+        code_default_open_mode_for("notes.markdown", &defaults),
+        CodeOpenMode::MarkdownSplit
+    );
+}
+
+#[test]
+fn default_open_with_preferences_survive_ui_json_and_drop_bad_entries() {
+    let prefs = UiPrefs {
+        open_with: BTreeMap::from([
+            (CodeOpenFamily::Html, CodeOpenMode::HtmlPreview),
+            (CodeOpenFamily::Svg, CodeOpenMode::ImageViewer),
+        ]),
+        ..UiPrefs::fallback()
+    };
+    let text = ui_prefs_state(&prefs);
+    assert!(
+        text.contains("\"openWith\":{\"html\":\"html-preview\",\"svg\":\"image-viewer\"}"),
+        "{text:?}"
+    );
+    assert_eq!(ui_prefs_from_state(&text), prefs);
+
+    let parsed = ui_prefs_from_state(
+        r#"{"openWith":{"svg":"image-viewer","html":"image-viewer","md":"bogus","pdf":"text","other":7}}"#,
+    );
+    assert_eq!(
+        parsed.open_with,
+        BTreeMap::from([(CodeOpenFamily::Svg, CodeOpenMode::ImageViewer)]),
+        "不认识或对该类别不可用的值必须丢弃"
+    );
+    assert!(ui_prefs_from_state(r#"{"theme":"dark"}"#).open_with.is_empty());
+    assert!(ui_prefs_from_state(r#"{"openWith":[]}"#).open_with.is_empty());
+}
+
+#[test]
 fn only_full_preview_modes_map_to_a_document_preview_kind() {
     assert_eq!(
         CodeOpenMode::HtmlPreview.preview_kind(),
@@ -117,6 +224,18 @@ fn open_with_menu_lives_in_the_breadcrumb_row_and_old_top_toggle_is_gone() {
         "SVG 的图片查看器从编辑器缓冲区渲染，未保存的修改也能看到"
     );
     assert!(
+        open_with.contains(".submenu(")
+            && open_with.contains("codeOpenWithSetDefault")
+            && open_with.contains(".checked(mode == default_mode)")
+            && open_with.contains("save_ui_prefs(&self.ui_prefs())"),
+        "打开方式菜单要带「为 *.xxx 设置默认编辑器」子菜单并写进 ui.json"
+    );
+    assert!(
+        editor.contains("self.default_code_open_mode(path)")
+            && editor.contains("ensure_code_html_preview(window, cx)"),
+        "新打开的文本页签要按默认编辑器选初始方式，HTML 默认预览要建预览"
+    );
+    assert!(
         editor.contains("cx.subscribe(&editor")
             && editor.contains("InputEvent::Change")
             && editor.contains("self.code_text_body(cx, theme, tab, editor)"),
@@ -139,6 +258,7 @@ fn open_with_labels_exist_in_every_language() {
         "codeOpenWithHtmlPreview",
         "codeOpenWithMarkdownPreview",
         "codeOpenWithMarkdownSplit",
+        "codeOpenWithSetDefault",
         "codeTabOpenWithText",
         "codeTabOpenWithImage",
         "codeEditorPreviewTab",
@@ -148,4 +268,12 @@ fn open_with_labels_exist_in_every_language() {
             assert!(i18n::has_key(lang, key), "{lang:?} 缺打开方式键 {key}");
         }
     }
+    assert_eq!(
+        i18n::trf(Lang::ZhCn, "codeOpenWithSetDefault", &["*.svg"]),
+        "为「*.svg」设置默认编辑器"
+    );
+    assert_eq!(
+        i18n::trf(Lang::En, "codeOpenWithSetDefault", &["*.{html,htm}"]),
+        "Set default editor for \"*.{html,htm}\""
+    );
 }

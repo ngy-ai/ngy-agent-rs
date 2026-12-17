@@ -13,6 +13,8 @@ mod selection;
 pub(crate) mod task_pane;
 pub(crate) mod workbench;
 
+use std::collections::BTreeMap;
+
 use crate::pages::tasks::composer_rich::{ComposerMention, ComposerToken};
 use crate::*;
 pub(crate) use task_pane::*;
@@ -519,6 +521,9 @@ pub(crate) struct Shell {
     /// 版本控制面板打开时的默认视图（ADR-139）。全局配置页可改，写进 `ui.json`；
     /// 面板菜单里的切换只改当前这次的 `code.git_tree_view`，不改这个默认值。
     pub(crate) git_view_default: GitViewChoice,
+    /// 编辑器按文件类别记住的默认打开方式（ADR-218），来自 `ui.json` 的
+    /// `openWith`；打开可预览文件时用它决定初始 `CodeTab.open_mode`。
+    pub(crate) open_with_defaults: BTreeMap<CodeOpenFamily, CodeOpenMode>,
     /// 是否已允许直接打开工作区外文件（ADR-181）：工作区外文件的确认层里勾选
     /// 「记住我对所有工作区的决定」并点打开后为真，写进 `ui.json`；之后拖入的
     /// 工作区外文件不再逐次询问。

@@ -873,6 +873,7 @@
   "codeOpenWithHtmlPreview": "HTML-Vorschau",
   "codeOpenWithMarkdownPreview": "MD-Vorschau",
   "codeOpenWithMarkdownSplit": "MD geteilt",
+  "codeOpenWithSetDefault": "Standardeditor für „{}“ festlegen",
   "codeFullscreenEnter": "Vollbild",
   "codeFullscreenExit": "Vollbild beenden",
   "codeActivityAria": "Ansichten des Programmiermodus",
