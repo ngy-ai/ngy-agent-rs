@@ -6,10 +6,13 @@
 //! `lb-wry`）。WebView2 是挂在 GPUI 窗口下的原生子窗口：元素在 `prepaint`
 //! 里按自己的布局框摆放子窗口、`paint` 里把子窗口外部的点击焦点还给宿主，
 //! 切回源码 / 别的页签 / 离开代码上下文时由窗口显式隐藏，否则它会浮在
-//! GPUI 画出的别的页面内容之上。
+//! GPUI 画出的别的页面内容之上。预览正文经 `ngypreview` 自定义协议整份返回，
+//! 不经过 WebView2 `NavigateToString` 的 2 MB 限制（ADR-198）。
 
-use std::cell::{Cell, RefCell};
+use std::borrow::Cow;
+use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Sizable as _;
@@ -20,6 +23,10 @@ use gpui_kit::{
 use wry::{
     Rect, WebViewBuilder,
     dpi::{self, LogicalPosition, LogicalSize},
+    http::{
+        Response, StatusCode,
+        header::{CACHE_CONTROL, CONTENT_TYPE},
+    },
 };
 
 use crate::*;
@@ -28,6 +35,14 @@ use crate::*;
 /// `window.ipc.postMessage`。桌面端没有控制台的 URL 可做基址，点到的链接先
 /// 拦下来交给窗口，由窗口按被预览文件所在目录解析成工作区路径。
 const PREVIEW_NAVIGATE_TYPE: &str = "code-preview-navigate";
+
+/// WebView2 的 `NavigateToString` 最多只能接收 2 MB 的 HTML，超过会在建窗时
+/// 返回 `E_INVALIDARG (0x80070057)`——15 MB 的 `LICENSES.chromium.html` 就是
+/// 这样失败的（ADR-198）。改用自定义协议把缓冲区里的整份 HTML 交给 WebView2；
+/// 在 Windows 上 wry 用 `http://<scheme>.localhost/...` 注册资源拦截器，初始
+/// 加载和后续重载都直接走这条固定地址。
+const PREVIEW_PROTOCOL: &str = "ngypreview";
+const PREVIEW_DOCUMENT_URL: &str = "http://ngypreview.localhost/index.html";
 
 const PREVIEW_BRIDGE_SCRIPT: &str = r##"
 document.addEventListener("click", function (event) {
@@ -54,14 +69,15 @@ pub(crate) fn preview_navigate_href(body: &str) -> Option<String> {
     }
 }
 
-/// 主框架的导航放行规则：`about:` / `data:` / `blob:` 是页面自身的地址
-/// （`with_html` 的初始文档就在 `about:` 下）；别的导航交给系统默认浏览器
-/// 并拦在当前预览里，免得子窗口离开这份文档后回不到源码视图。
-fn preview_navigation_allowed(url: &str) -> bool {
+/// 主框架的导航放行规则：`about:` / `data:` / `blob:` 是页面自身的地址，
+/// `PREVIEW_DOCUMENT_URL` 是自定义协议提供的预览正文；别的导航交给系统默认
+/// 浏览器并拦在当前预览里，免得子窗口离开这份文档后回不到源码视图。
+pub(crate) fn preview_navigation_allowed(url: &str) -> bool {
     if url.is_empty()
         || url.starts_with("about:")
         || url.starts_with("data:")
         || url.starts_with("blob:")
+        || url.starts_with(PREVIEW_DOCUMENT_URL)
     {
         return true;
     }
@@ -69,6 +85,29 @@ fn preview_navigation_allowed(url: &str) -> bool {
         let _ = code_rs::open_url_in_default_app(url);
     }
     false
+}
+
+/// 每次重载递增查询参数，让 WebView2 重新向自定义协议取正文，而不是复用旧
+/// 导航结果。初始加载也走同一个地址形状。
+pub(crate) fn preview_document_url(revision: u64) -> String {
+    format!("{PREVIEW_DOCUMENT_URL}?rev={revision}")
+}
+
+/// 自定义协议响应：整份 HTML 直接作为响应体返回，不再经过
+/// `NavigateToString` 的 2 MB 限制；只有非文档资源（如 favicon）返回 404。
+pub(crate) fn preview_protocol_response(path: &str, html: &str) -> Response<Cow<'static, [u8]>> {
+    if !matches!(path, "/" | "/index.html") {
+        return Response::builder()
+            .status(StatusCode::NOT_FOUND)
+            .body(Cow::Owned(Vec::new()))
+            .unwrap_or_else(|_| Response::new(Cow::Owned(Vec::new())));
+    }
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(CONTENT_TYPE, "text/html; charset=utf-8")
+        .header(CACHE_CONTROL, "no-store")
+        .body(Cow::Owned(html.as_bytes().to_vec()))
+        .unwrap_or_else(|_| Response::new(Cow::Owned(Vec::new())))
 }
 
 /// 从 gpui `Window` 复制出的原生句柄，供异步创建 WebView2 的 future 使用。
@@ -100,30 +139,41 @@ fn preview_parent_window(window: &Window) -> Option<PreviewParentWindow> {
 /// 一次摆放的布局框（避免每帧重复 `SetWindowPos` / `SetIsVisible`）。
 pub(crate) struct CodeHtmlPreview {
     webview: Rc<wry::WebView>,
+    document: Arc<Mutex<String>>,
     visible: Cell<bool>,
-    loaded: RefCell<Option<String>>,
+    revision: Cell<u64>,
     bounds: Cell<Option<Bounds<Pixels>>>,
 }
 
 impl CodeHtmlPreview {
-    fn new(webview: wry::WebView, html: String) -> Rc<Self> {
+    fn new(webview: wry::WebView, document: Arc<Mutex<String>>) -> Rc<Self> {
         let webview = Rc::new(webview);
         let _ = webview.set_visible(false);
         Rc::new(Self {
             webview,
+            document,
             visible: Cell::new(false),
-            loaded: RefCell::new(Some(html)),
+            revision: Cell::new(0),
             bounds: Cell::new(None),
         })
     }
 
     /// 装进编辑器缓冲区的当前文字；内容没变就不重新导航（源 `srcDoc={html}`）。
     pub(crate) fn load(&self, html: &str) {
-        if self.loaded.borrow().as_deref() == Some(html) {
+        let mut document = self
+            .document
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if document.as_str() == html {
             return;
         }
-        let _ = self.webview.load_html(html);
-        *self.loaded.borrow_mut() = Some(html.to_string());
+        *document = html.to_string();
+        drop(document);
+        let revision = self.revision.get().saturating_add(1);
+        self.revision.set(revision);
+        if let Err(error) = self.webview.load_url(&preview_document_url(revision)) {
+            eprintln!("[code] html preview reload failed: {error}");
+        }
     }
 
     /// 隐藏子窗口并把焦点还给宿主窗口。
@@ -431,7 +481,8 @@ impl Shell {
         self.code.html_preview_error = None;
         self.code.html_preview_generation += 1;
         let generation = self.code.html_preview_generation;
-        let loaded_html = html.clone();
+        let document = Arc::new(Mutex::new(html));
+        let protocol_document = document.clone();
         // `gpui_kit::open_window` 把应用视图包在 `base::Root` 里，窗口根视图类型
         // 是 `Root` 而不是 `Shell`，`downcast::<Shell>()` 永远找不到它（ADR-153）。
         // 直接记下当前窗口的 gpui 句柄，IPC 回来时只在这扇窗里取 `Window`，再经
@@ -443,17 +494,23 @@ impl Shell {
         let builder = WebViewBuilder::new()
             .with_visible(false)
             .with_background_color((255, 255, 255, 255))
-            .with_html(html)
+            .with_url(preview_document_url(0))
             .with_initialization_script(PREVIEW_BRIDGE_SCRIPT)
             .with_ipc_handler(move |request| {
                 let _ = ipc_tx.send(request.body().clone());
             })
-            .with_navigation_handler(|url| preview_navigation_allowed(&url));
+            .with_navigation_handler(|url| preview_navigation_allowed(&url))
+            .with_custom_protocol(PREVIEW_PROTOCOL.into(), move |_, request| {
+                let document = protocol_document
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                preview_protocol_response(request.uri().path(), document.as_str())
+            });
         eprintln!("[code] html preview create {path}");
         cx.spawn(async move |this, cx| {
             let built = builder.build_as_child_async(&parent).await;
             let preview = match built {
-                Ok(webview) => CodeHtmlPreview::new(webview, loaded_html),
+                Ok(webview) => CodeHtmlPreview::new(webview, document),
                 Err(error) => {
                     let message = error.to_string();
                     eprintln!("[code] html preview failed: {message}");

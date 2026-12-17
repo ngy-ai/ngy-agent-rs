@@ -7451,3 +7451,24 @@ Consequences:
 - 拖动分隔线可把预览拉高到列表只剩约 4 行，或把预览压到只剩标题 + 一行内容 + 页脚；上下限夹取保证两边都留着最小可用高度，选中条目、筛选与滚动照常。
 - 与其它分隔线一致：只改当前归档页签的状态，不改窗口宽度，也不触发重新读条目。
 - 验证：`cargo test --bin ngy-rust-agent --offline tests::code::archive` 4 项通过（把 `ARCHIVE_LIST_MIN_HEIGHT` 从 96 改成 80 后 `archive_preview_split_height_clamps_between_both_panels` 变红）；临时库副本 + `NGY_UI` 隔离、125% DPI 实拍：`resources/app.asar` 选中条目后分隔线悬停出现拖动手柄，向上拖预览由 220 增至 340 逻辑像素，向下拖停在下限 96，向上拖到上限时列表保留 96；1009×600 窄窗下列表仍保留 96、预览自动缩到剩余高度。
+
+## ADR-198 — HTML 预览改走自定义协议，绕开 WebView2 的 2 MB 限制
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户截图红框：在「elo install」工作区打开 15,270,664 字节的 `LICENSES.chromium.html`，切到 HTML 预览后只显示「无法打开该文件。WebView2 error: WindowsError(Error { code: HRESULT(0x80070057), message: "参数错误。" })」；用户要求除真物理限制（如内存不足）外，不出现「打不开」。
+- ADR-191 已让编辑器整份读入这个文件，但 HTML 预览仍走 `WebViewBuilder::with_html` → wry 的 `webview.NavigateToString`。wry 的 Windows `with_html` 文档写明上限 2 MB，`lb-wry` 在 `webview2/mod.rs` 直接调用 `NavigateToString`；超过 2 MB 时 WebView2 返回 `E_INVALIDARG (0x80070057)`，建窗失败后把原始错误画成红卡。
+
+Decision:
+
+1. `pages/code/doc_preview.rs` 去掉 `with_html` / `load_html`：注册 `ngypreview` 自定义协议，用 `Arc<Mutex<String>>` 保存当前缓冲区的 HTML；初始加载与后续重载都导航到 `http://ngypreview.localhost/index.html?rev=N`（wry 在 Windows 上拦截自定义协议的地址形状）。协议回调把整份 HTML 作为 `text/html; charset=utf-8` 响应体返回，带 `Cache-Control: no-store`，其它路径 404。
+2. `CodeHtmlPreview::load` 在正文变化时更新共享内容并递增 `rev`，通过 `webview.load_url` 重新导航；初始构建也使用同一协议地址。`preview_navigation_allowed` 放行预览文档 URL，避免首次加载 / 刷新被自己的导航拦截，外链仍交给系统默认浏览器。
+3. `src/tests/code.rs` 新增 2 项：预览文档地址与内部导航放行；3 MB HTML 的协议响应完整返回 200（大于 `NavigateToString` 的 2 MB 上限），非文档路径 404。
+
+Consequences:
+
+- HTML 预览的可用大小只受进程内存与 WebView2 自身能力限制，2 MB 不再是拒绝理由；15,270,664 字节的 `LICENSES.chromium.html` 首次进入预览即显示完整正文。
+- 与 `with_html` 的差异：页面来源从 `about:` 变成自定义协议源并带 `Cache-Control: no-store`，每次编辑按 `rev` 重新加载；不写临时文件，仍显示编辑器当前缓冲区而不是磁盘旧内容。
+- 验证：`cargo test --bin ngy-rust-agent --offline preview` 8 项通过（含本次 2 项，另 6 项为既有预览 / 归档用例）；`cargo check --bin ngy-rust-agent --offline` 通过；临时库副本 + `NGY_UI` 隔离启动最新构建，`NGY_VERIFY_PREVIEW=LICENSES.chromium.html` 实拍确认日志 `html preview ready`、预览区显示 Chromium Credits / Apache License 正文，无「无法打开该文件」卡片。

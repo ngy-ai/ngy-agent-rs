@@ -108,6 +108,7 @@
 | docked workspace retarget | 任务台切换工作区时停靠编辑区只换根与文件树、保留页签：旧工作区页签转正斜杠绝对路径，保存 / 重读仍指向原文件 | `CodeMode::retarget_tab_paths` + `Shell::retarget_docked_code_workspace` + `code_tab_path_after_workspace_change`（ADR-185） |
 | context meter tooltip | 任务台输入区右下角上下文徽章的悬停明细：首行 `百分比 · 已用 / 上限 上下文已使用`，下两行为输入 / 输出与上限来源 / 模型；数据来自 `ContextUsage`，没有读数时不弹 | `pages/tasks/composer.rs::context_meter_view` / `context_meter_tip` + `effective_model_id`（ADR-189） |
 | whole-file open | 打开文件不再按体积或 NUL 嗅探拒绝：整份读入，只有分配内存失败才算打不开；二进制按有损 UTF-8 只读展示，10 MB 以上只关高亮 / 折叠 / 软换行 | `code_rs::read_text_at` + `CodeFile.binary` + `code_editor_profile` + `CodeTab.read_only`（ADR-191） |
+| preview document protocol | HTML 预览正文不经过 WebView2 `NavigateToString`（Windows 上限 2 MB），改走 `ngypreview` 自定义协议：共享缓冲区保存编辑器 HTML，`http://ngypreview.localhost/index.html?rev=N` 返回 `text/html; charset=utf-8` + `Cache-Control: no-store`，编辑后递增 rev 刷新 | `pages/code/doc_preview.rs::{preview_document_url, preview_protocol_response}`（ADR-198） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

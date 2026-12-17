@@ -4,7 +4,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::pages::code::explorer::join_code_path;
-use crate::pages::code::doc_preview::preview_navigate_href;
+use crate::pages::code::doc_preview::{
+    preview_document_url, preview_navigate_href, preview_navigation_allowed,
+    preview_protocol_response,
+};
 use crate::pages::code::archive::{clamp_code_archive_preview_height, code_archive_hex_dump};
 use crate::pages::code::model::{
     CodeMediaKind, CodeOpenWith, CodePreviewKind, CodeTabCloseScope, GitChangeTone, GitTreeRow,
@@ -702,6 +705,27 @@ fn preview_bridge_accepts_only_navigate_messages() {
         None
     );
     assert_eq!(preview_navigate_href("not json"), None);
+}
+
+#[test]
+fn preview_uses_custom_protocol_instead_of_navigate_to_string() {
+    assert_eq!(
+        preview_document_url(0),
+        "http://ngypreview.localhost/index.html?rev=0"
+    );
+    assert_ne!(preview_document_url(1), preview_document_url(2));
+    assert!(preview_navigation_allowed(&preview_document_url(0)));
+    assert!(preview_navigation_allowed("about:blank"));
+}
+
+#[test]
+fn preview_protocol_serves_html_larger_than_navigate_to_string_limit() {
+    let html = format!("<!doctype html><p>{}</p>", "a".repeat(3 * 1024 * 1024));
+    let response = preview_protocol_response("/index.html", &html);
+    assert_eq!(response.status(), 200);
+    assert_eq!(response.headers()["content-type"], "text/html; charset=utf-8");
+    assert_eq!(response.body().len(), html.len());
+    assert_eq!(preview_protocol_response("/favicon.ico", &html).status(), 404);
 }
 
 #[test]
