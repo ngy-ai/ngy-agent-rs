@@ -7889,6 +7889,40 @@ Consequences:
 - 资源管理器文件右键菜单「添加到当前对话框」与输入框左下角技能按钮显示同一枚四角星图标；菜单项顺序、文案、点击行为不变。
 - 验证：`cargo test --bin ngy-rust-agent --offline explorer_menu` 5 项通过（把 `AddToComposer` 临时改回 `MessageSquarePlus` 时 `file_and_folder_menus_keep_order_and_every_entry_has_an_icon` 变红，复原后通过）；`cargo build --offline` 通过；根包全量 `cargo test --bin ngy-rust-agent --offline` 234 通过 / 1 失败（唯一失败为既有 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`，与本条无关）。临时副本库（`NGY_DB` / `NGY_UI` 隔离、`NGY_LANG=zh-CN`、125% DPI）实拍确认文件右键菜单「添加到当前对话框」显示 Sparkles，与输入框左下角技能按钮一致。临时库与截图已删。
 
+## ADR-215 — 联网读写工具 `web_search` / `web_fetch` 接入运行期
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- ADR-213 后 `agent-rs` 已执行 17 / 32 个源工具，`web_search` 与 `web_fetch` 仍被 `modes.rs` 的交集隐藏；这两个工具在源 `ask` 模式中都是只读白名单成员，`build` 模式也默认可用，缺少它们时联网资料只能靠 `exec_command` 绕行。
+- 原 Python 的联网层分成两套完整管线：`web_search` 校验查询 / 域名 / 数量 / 深度 / 上下文上限，经 DuckDuckGo HTML 或 DeepSeek / Tavily / Serper / Bing 取回统一 `SearchHit`，在本地做域名过滤、去重和 Markdown 渲染；`web_fetch` 校验 URL（仅 http / https、拒绝内嵌凭据、去 fragment、保留非默认端口），手写同域重定向（最多 5 跳，跨域返回 `redirect_to`），解码并按 HTML / 文本 / 二进制分流，二进制原样落盘；两者都把超出输出预算的内容写成预览 + `persisted_path`。
+- Rust 执行器此前没有 `output_store` / `token_budget` 这一层，工具权限门也把普通 `read` 直接放行，没有「同一任务对 `web_search` 只问一次、对 `web_fetch` 按 host 询问」的网络读目标；直接注册工具会同时缺少落盘回读和正确确认语义。
+
+Decision:
+
+1. 按源包边界新增 `agent-rs::tools::web_search`（`limits` / `query` / `hits` / `render` / `http` / `duckduckgo` / `providers` / `mod`）与 `tools::web_fetch`（`limits` / `fetch` / `deepseek` / `extract` / `html_text` / `render` / `providers` / `mod`），并抽出共享的 `web_urls`、`web_encoding`、`web_http`、`web_error`、`web_config`。五个搜索后端与两个抓取后端均按源实现发送请求与解析响应（包括 DeepSeek 搜索优先 `summary`、Tavily 的 `include_domains` / `exclude_domains` / `search_depth`、Serper 的 `X-API-KEY`、Bing 的 `webPages.value`、`deepsearch` → `deepseek` 别名）；校验、域名过滤、去重、截断、错误 `error` + `reason` + details 与 receipt 字段顺序逐项对齐。
+2. HTML→Markdown 文本转换器用 `html5ever` 的 tokenizer 重放源 `_Converter` 的状态机（标题、列表、链接解析、代码围栏、表格行、隐藏 / 站点导航剔除、标题补一级标题）；`web_fetch` 在 http / https URL 上手动跟随 301 / 302 / 303 / 307 / 308 的同 host 重定向（最多 5 跳），跨 host 返回 `redirect_to`，超过 2 MiB 标 `body_truncated`，二进制按 `mime_guess` 扩展名原样保存，HTML / 文本按 BOM、响应头 charset、UTF-8、latin-1 依次解码。
+3. 新增 `output_store` 与 `token_budget`：结果超过预算时写入 `<temp>/ngy-rust-agent/output/<workspace-slug>/<session-slug>/<search|fetch>-<时间>-<随机>.md`，返回预览与 `persisted_path`；`runner` 把模型行的 `max_input_tokens` 作为 `ToolEnv::max_tokens`，把该 scratch 目录注册为只读根，`read_file` 可分段读回落盘结果。没有 Store 的一次性工具测试仍按同一目录布局推导。
+4. 运行时后端配置在每次调用时从 `settings` 的 `web_search_config` / `web_fetch_config` 读取（`WebEnv` 环境变量作无库回退），因此管理页保存后无需重启；`web_search` 与 `web_fetch` 加回 `IMPLEMENTED_TOOLS`（17 → 19，按源注册顺序）并重新生成 19 工具 schema，`ask` 模式自动获得两者。
+5. 权限门按网络读目标处理：`web_fetch` 的 target 是解析后的 host，`web_search` 在无可用 URL 时 target 为 `web_search`；`ask` 模式不再把这两个 `read` 工具当普通文件读放行，确认请求 details 写入 `query` + `network_search` 或 `url` + `network_fetch`，同一任务内按 `(tool, target)` 复用 session / always 规则。黑名单与 `auto_approve` / `deny_all` 的优先级保持不变。
+
+Deliberate differences:
+
+- HTTP 传输由 `ureq` 承担（原 `requests`）；状态句使用规范的 `HTTPStatus` 短语表，非标准 reason 文本和底层连接异常措辞可能与 Python 不同，但 `reason`、状态码与结果字段一致。
+- 输出预算沿用 ADR-100 的精简口径：保留字节上下界与 `ceil(bytes/3)` 估算，不加载 `tiktoken` / HuggingFace 分词器，因此落在字节上下界之间的精确 token 数可能与源不同；触发落盘的边界用例已用字节下界夹具钉住。
+- 解码不引入 `charset-normalizer` 的猜测候选，只用 BOM、响应头 charset、UTF-8、latin-1 四层。
+- 临时输出根目录改用 `ngy-rust-agent/output`（布局与只读语义不变），避免与仍在磁盘上的旧 Python 程序 scratch 文件混用；User-Agent 也标明 `ngy-rust-agent-web-search/0.1` / `ngy-rust-agent-web-fetch/0.1`。
+- 二进制文件扩展名用 `mime_guess`（常用类型先按 `mimetypes` 的常见选择映射，未知回退 `.bin`）；极端 MIME 类型可能与 Python `mimetypes` 选出的扩展名不同。
+- HTML 解析基于 `html5ever` token 流而非 Python `html.parser`，18 组夹具（含不闭合标签、SVG title、隐藏节点、实体）逐字一致，畸形 HTML 的恢复细节仍可能有边角差异。
+- 搜索 / 抓取后端由窗口每次调用读 SQLite 行，等价于源在启动和每次后台写入时调用 `configure` 的可见效果；没有 Store 时走环境变量回退。
+
+Consequences:
+
+- `build` 模式可调用 `web_search` / `web_fetch`，`ask` 模式可调用两者并在首次访问时看到正确的网络读确认；`web_fetch` 对同站点后续页面不再询问，跨站重定向不会偷偷继承原站授权。
+- 大结果落盘后由 `read_file` 可读回；工具详情页的试调入口随 `IMPLEMENTED_TOOLS` 自动开放；搜索 / 抓取后端仍由设置页决定。
+- 验证：`gen_web_tools.py` / `gen_web_backends.py` → `web_tools.json` / `web_backends.json`（27 个 URL 规则、18 个 HTML 转换、21 个查询校验、7 个 hit、4 个渲染、3 个 DuckDuckGo 解析 + 5 个链接解包、11 个提取、3 个权限载荷、18 个搜索后端场景、16 个抓取后端场景）；`cargo test -p agent-rs --offline` 59 项全部通过（新增 `web_tools_test` 8 项、`web_network_test` 4 项，含运行时从 SQLite 读取后端、落盘与 `read_file` 回读）；`cargo check --bin ngy-rust-agent --offline` 通过；主 target 的 `cargo build --offline` 因运行中的窗口锁住 exe 未能覆盖，改用独立临时 target 目录的 `cargo build --offline` 通过（5m13s）；根包 `cargo test --bin ngy-rust-agent --offline` 244 通过 / 1 失败（唯一失败为既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`）。
+
 ## ADR-217 — 输入框里的文件 / 图片引用 chip 悬停显示手型
 
 Status: Accepted (2026-12-17)

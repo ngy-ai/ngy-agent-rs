@@ -11,6 +11,9 @@ use crate::prompts::{
     permission_request_details, timeout_seconds, unix_now,
 };
 use crate::tools::{PermissionMode, ToolError, ToolOutcome, ToolRegistry};
+use crate::web_urls::host_of;
+
+const NETWORK_READ_TOOLS: [&str; 2] = ["web_fetch", "web_search"];
 
 impl ToolRegistry {
     /// `_tool_permission`: `none`, `read`, `write` or `exec`.
@@ -26,7 +29,7 @@ impl ToolRegistry {
             | "task_claim"
             | "task_complete"
             | "ask_user_question" => "none",
-            "glob" | "grep" | "read_file" => "read",
+            "glob" | "grep" | "read_file" | "web_fetch" | "web_search" => "read",
             "edit_file" | "write_file" | "delete_file" => "write",
             "exec_command" => "exec",
             _ => "none",
@@ -38,6 +41,16 @@ impl ToolRegistry {
             .get("file_path")
             .or_else(|| arguments.get("path"))
             .and_then(Value::as_str);
+        if NETWORK_READ_TOOLS.contains(&name) {
+            if let Some(host) = host_of(arguments.get("url").unwrap_or(&Value::Null)) {
+                return Some(host);
+            }
+            if name == "web_search" {
+                let query = arguments.get("query").and_then(Value::as_str)?;
+                return (!query.trim().is_empty()).then(|| "web_search".to_string());
+            }
+            return None;
+        }
         match name {
             "read_file" | "glob" | "grep" => {
                 let candidate = raw.filter(|text| !text.trim().is_empty()).unwrap_or(".");
@@ -190,7 +203,10 @@ impl ToolRegistry {
                 None
             }
             PermissionMode::Ask => {
-                if kind == "read" && !is_sensitive_path(std::path::Path::new(&target)) {
+                if kind == "read"
+                    && !NETWORK_READ_TOOLS.contains(&name)
+                    && !is_sensitive_path(std::path::Path::new(&target))
+                {
                     // Ordinary reads inside the workspace are not confirmable in the
                     // source; credential-like paths are.
                     return None;

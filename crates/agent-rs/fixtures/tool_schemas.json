@@ -344,6 +344,77 @@
    "strict": false
   }
  },
+ "web_search": {
+  "type": "function",
+  "function": {
+   "name": "web_search",
+   "description": "Search the web and return ranked results: a title, a URL and a snippet for each. It does not open the pages it finds - call web_fetch on a URL to read one. The backend is configured for this deployment (a keyless default, or an API provider such as DeepSeek Search, Tavily, Serper or Bing); it is not a tool argument. 'allowed_domains' keeps only those sites and 'blocked_domains' removes them; the two cannot be combined and passing both is an error. A domain also covers its subdomains, so 'example.com' allows 'docs.example.com'. 'num_results' defaults to 8 and is clamped to 20. 'search_type' is 'auto' (default), 'fast' or 'deep'; only some providers can honour it, and the result says via 'search_type_applied' whether they could. 'context_max_characters' (default 10000) caps how much of the list is returned; results beyond it are dropped and 'context_truncated' reports how many. The result carries 'query', 'provider', 'result_count', 'results' (each with 'title', 'url', 'snippet'), 'duration_ms' and 'content' - the same list as Markdown with links. A search that finds nothing returns 'result_count': 0 and a sentence saying so; that is an answer, not an error, and repeating the same query will not help. When you use anything from these results, cite the source of each claim as a Markdown link. The first search in a task asks the user for permission; later searches in the same task do not ask again. Searching is read-only and safe to run in parallel.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "What to search for. At least 2 characters; write it the way you would type it into a search box."
+     },
+     "allowed_domains": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Return results only from these sites, as bare domains such as 'example.com' (subdomains included). Cannot be combined with 'blocked_domains'."
+     },
+     "blocked_domains": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Never return results from these sites, as bare domains. Cannot be combined with 'allowed_domains'."
+     },
+     "num_results": {
+      "type": "integer",
+      "description": "How many results to return. Default 8; values above 20 are clamped to 20."
+     },
+     "search_type": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "fast",
+       "deep"
+      ],
+      "description": "'auto' (default) balances speed and coverage, 'fast' asks for fewer results quickly, 'deep' asks for a more thorough search. Only the providers that support a depth setting honour it."
+     },
+     "context_max_characters": {
+      "type": "integer",
+      "description": "Upper bound on the characters of the returned result list. Default 10000; results beyond it are dropped and reported."
+     }
+    },
+    "required": [
+     "query"
+    ]
+   },
+   "strict": false
+  }
+ },
+ "web_fetch": {
+  "type": "function",
+  "function": {
+   "name": "web_fetch",
+   "description": "Fetch a web page and return its text. Only http and https URLs work, and only pages that need no login: a page behind authentication answers with a login page or an HTTP error, so report that to the user instead of retrying. HTML is converted to Markdown-style plain text (headings, lists, links, code blocks and table rows survive; scripts, styles and hidden elements are dropped). Plain text, JSON and XML come back unchanged. Any other content type (PDF, image, archive) is saved to a file in the run's scratch directory and the result names the path. Redirects to the same host are followed, at most five. A redirect to a different host is not followed: the result carries 'redirect_to' and you should fetch that URL in a separate call, so the new site gets its own permission decision. The deployment may use a server-side fetcher instead: it returns Markdown, handles redirects upstream, and does not save binary originals, so 'redirect_to' and a 'persisted_path' for PDFs or images are absent then. The result reports 'code' and 'code_text' (the HTTP status), 'bytes', 'duration_ms', 'content_type', 'encoding' and 'content'. When the text does not fit the output token budget it is written to a file and 'content' holds a preview plus 'persisted_path', which read_file reads back in slices. The first fetch from a host in a task asks the user for permission; later pages from the same host do not ask again.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "url": {
+      "type": "string",
+      "description": "Absolute http:// or https:// URL of the page to read. URLs with an embedded user name or password are refused."
+     }
+    },
+    "required": [
+     "url"
+    ]
+   },
+   "strict": false
+  }
+ },
  "read_file": {
   "type": "function",
   "function": {

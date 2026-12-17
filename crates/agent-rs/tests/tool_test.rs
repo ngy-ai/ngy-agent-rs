@@ -30,11 +30,13 @@ fn implemented_tools_are_dispatched_and_unported_tools_are_rejected() {
     let env = Arc::new(ToolEnv::new(Some(&base), PermissionMode::DenyAll));
     assert!(agent_rs::tools::is_implemented("read_file"));
     assert!(agent_rs::tools::is_implemented("memory_search"));
-    assert!(!agent_rs::tools::is_implemented("web_search"));
+    assert!(agent_rs::tools::is_implemented("web_search"));
+    assert!(agent_rs::tools::is_implemented("web_fetch"));
+    assert!(!agent_rs::tools::is_implemented("web_browser"));
 
-    let unknown = run_tool_test_with_env(&env, "web_search", &Map::new());
+    let unknown = run_tool_test_with_env(&env, "web_browser", &Map::new());
     assert!(unknown.is_err());
-    let unknown = run_tool_test("web_search", &Map::new());
+    let unknown = run_tool_test("web_browser", &Map::new());
     assert!(unknown.is_err());
 
     let _ = fs::remove_dir_all(&root);

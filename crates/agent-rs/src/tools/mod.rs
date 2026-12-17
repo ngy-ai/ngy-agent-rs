@@ -15,6 +15,7 @@
 //! Ordinary reads inside the workspace are not gated; credential-like paths are.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -40,9 +41,11 @@ pub mod task_tools;
 pub mod todo_write;
 pub mod write_file;
 pub mod ask_user_question;
+pub mod web_fetch;
+pub mod web_search;
 
 /// Tools this crate can execute, in the source registry's registration order.
-pub const IMPLEMENTED_TOOLS: [&str; 17] = [
+pub const IMPLEMENTED_TOOLS: [&str; 19] = [
     "todo_write",
     "memory_search",
     "memory_save",
@@ -54,6 +57,8 @@ pub const IMPLEMENTED_TOOLS: [&str; 17] = [
     "task_complete",
     "glob",
     "grep",
+    "web_search",
+    "web_fetch",
     "read_file",
     "edit_file",
     "write_file",
@@ -168,6 +173,10 @@ pub struct ToolEnv {
     pub board_tasks: Mutex<Vec<dao_rs::BoardTask>>,
     /// The deployment's memory switch at run start (`MemoryBook.enabled`).
     pub memory_enabled: bool,
+    /// Output token budget for one tool result; 0 resolves to the default.
+    pub max_tokens: i64,
+    /// Scratch directory for large tool output; `None` derives the default tree.
+    pub scratch_dir: Option<PathBuf>,
     /// The window's confirmation/question channel. `None` means nobody can be
     /// asked: confirmations fail closed with `timeout`, questions answer
     /// `no_client` (the source's library-caller shape).
@@ -189,6 +198,8 @@ impl ToolEnv {
             memories: Mutex::new(Vec::new()),
             board_tasks: Mutex::new(Vec::new()),
             memory_enabled: true,
+            max_tokens: 0,
+            scratch_dir: None,
             prompts: None,
             session_rules: Mutex::new(Vec::new()),
             session_id: String::new(),
@@ -241,6 +252,20 @@ impl ToolEnv {
     /// `max_tokens` for read_file's budget: the setting's read limit or the default.
     pub fn read_max_tokens(&self) -> i64 {
         25_000
+    }
+
+    /// Where large tool output goes: the bound scratch tree, or the source layout
+    /// derived from the workspace and session ids.
+    pub fn output_directory(&self) -> PathBuf {
+        if let Some(directory) = &self.scratch_dir {
+            return directory.clone();
+        }
+        let workspace = self
+            .access
+            .workspace
+            .as_ref()
+            .map(|path| path.to_string_lossy().into_owned());
+        crate::output_store::output_root_path(workspace.as_deref(), &self.session_id)
     }
 }
 
@@ -331,6 +356,8 @@ pub fn run_implemented(
         "task_complete" => Some(Ok(task_tools::complete(env, arguments))),
         "glob" => Some(Ok(glob::execute(env, &args))),
         "grep" => Some(Ok(grep::execute(env, &args))),
+        "web_search" => Some(Ok(web_search::execute(env, arguments))),
+        "web_fetch" => Some(Ok(web_fetch::execute(env, arguments))),
         "read_file" => Some(Ok(read_file::execute(env, &args))),
         "edit_file" => Some(Ok(edit_file::execute(env, &args))),
         "write_file" => Some(Ok(write_file::execute(env, &args))),

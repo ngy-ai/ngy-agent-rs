@@ -1,0 +1,1310 @@
+{
+ "_source": "fixtures/gen_web_tools.py - real pure web_search/web_fetch helpers",
+ "url_cases": [
+  {
+   "input": "  https://example.com/a  ",
+   "expected": {
+    "ok": true,
+    "url": "https://example.com/a",
+    "scheme": "https",
+    "host": "example.com",
+    "authority": "example.com",
+    "origin": "https://example.com"
+   }
+  },
+  {
+   "input": "https://example.com/a#section",
+   "expected": {
+    "ok": true,
+    "url": "https://example.com/a",
+    "scheme": "https",
+    "host": "example.com",
+    "authority": "example.com",
+    "origin": "https://example.com"
+   }
+  },
+  {
+   "input": "https://example.com/search?q=hello world",
+   "expected": {
+    "ok": true,
+    "url": "https://example.com/search?q=hello%20world",
+    "scheme": "https",
+    "host": "example.com",
+    "authority": "example.com",
+    "origin": "https://example.com"
+   }
+  },
+  {
+   "input": "https://example.com",
+   "expected": {
+    "ok": true,
+    "url": "https://example.com/",
+    "scheme": "https",
+    "host": "example.com",
+    "authority": "example.com",
+    "origin": "https://example.com"
+   }
+  },
+  {
+   "input": "https://Example.COM./a",
+   "expected": {
+    "ok": true,
+    "url": "https://example.com/a",
+    "scheme": "https",
+    "host": "example.com",
+    "authority": "example.com",
+    "origin": "https://example.com"
+   }
+  },
+  {
+   "input": "https://example.com:443/a",
+   "expected": {
+    "ok": true,
+    "url": "https://example.com/a",
+    "scheme": "https",
+    "host": "example.com",
+    "authority": "example.com",
+    "origin": "https://example.com"
+   }
+  },
+  {
+   "input": "https://example.com:8443/a",
+   "expected": {
+    "ok": true,
+    "url": "https://example.com:8443/a",
+    "scheme": "https",
+    "host": "example.com",
+    "authority": "example.com:8443",
+    "origin": "https://example.com"
+   }
+  },
+  {
+   "input": "http://example.com:443/a",
+   "expected": {
+    "ok": true,
+    "url": "http://example.com:443/a",
+    "scheme": "http",
+    "host": "example.com",
+    "authority": "example.com:443",
+    "origin": "http://example.com"
+   }
+  },
+  {
+   "input": "https://example.com:80/a",
+   "expected": {
+    "ok": true,
+    "url": "https://example.com:80/a",
+    "scheme": "https",
+    "host": "example.com",
+    "authority": "example.com:80",
+    "origin": "https://example.com"
+   }
+  },
+  {
+   "input": "http://[::1]:8080/a",
+   "expected": {
+    "ok": true,
+    "url": "http://[::1]:8080/a",
+    "scheme": "http",
+    "host": "::1",
+    "authority": "[::1]:8080",
+    "origin": "http://::1"
+   }
+  },
+  {
+   "input": "https://example.com/a?x=1#frag",
+   "expected": {
+    "ok": true,
+    "url": "https://example.com/a?x=1",
+    "scheme": "https",
+    "host": "example.com",
+    "authority": "example.com",
+    "origin": "https://example.com"
+   }
+  },
+  {
+   "input": "",
+   "expected": {
+    "error": {
+     "error": "'url' must not be empty.",
+     "reason": "invalid_argument",
+     "argument": "url"
+    }
+   }
+  },
+  {
+   "input": "   ",
+   "expected": {
+    "error": {
+     "error": "'url' must not be empty.",
+     "reason": "invalid_argument",
+     "argument": "url"
+    }
+   }
+  },
+  {
+   "input": "example.com",
+   "expected": {
+    "error": {
+     "error": "The URL has no scheme; start it with http:// or https://.",
+     "reason": "invalid_url"
+    }
+   }
+  },
+  {
+   "input": "http://",
+   "expected": {
+    "error": {
+     "error": "The URL has no host.",
+     "reason": "invalid_url"
+    }
+   }
+  },
+  {
+   "input": "http:///x",
+   "expected": {
+    "error": {
+     "error": "The URL has no host.",
+     "reason": "invalid_url"
+    }
+   }
+  },
+  {
+   "input": "http:example.com",
+   "expected": {
+    "error": {
+     "error": "The URL has no host.",
+     "reason": "invalid_url"
+    }
+   }
+  },
+  {
+   "input": "//example.com/a",
+   "expected": {
+    "error": {
+     "error": "The URL has no scheme; start it with http:// or https://.",
+     "reason": "invalid_url"
+    }
+   }
+  },
+  {
+   "input": "ftp://example.com/x",
+   "expected": {
+    "error": {
+     "error": "Scheme 'ftp' is not supported; only http and https URLs can be fetched.",
+     "reason": "unsupported_scheme",
+     "scheme": "ftp"
+    }
+   }
+  },
+  {
+   "input": "file:///etc/passwd",
+   "expected": {
+    "error": {
+     "error": "Scheme 'file' is not supported; only http and https URLs can be fetched.",
+     "reason": "unsupported_scheme",
+     "scheme": "file"
+    }
+   }
+  },
+  {
+   "input": "http://user:pw@example.com/",
+   "expected": {
+    "error": {
+     "error": "URLs with embedded credentials are refused; a password in the URL would be echoed back in the result.",
+     "reason": "credentials_in_url"
+    }
+   }
+  },
+  {
+   "input": "http://example.com/a\nb",
+   "expected": {
+    "error": {
+     "error": "'url' must not contain control characters or line breaks.",
+     "reason": "invalid_url"
+    }
+   }
+  },
+  {
+   "input": "http://example.com:/",
+   "expected": {
+    "ok": true,
+    "url": "http://example.com/",
+    "scheme": "http",
+    "host": "example.com",
+    "authority": "example.com",
+    "origin": "http://example.com"
+   }
+  },
+  {
+   "input": "http://example.com:abc/",
+   "expected": {
+    "error": {
+     "error": "Cannot parse the URL port: Port could not be cast to integer value as 'abc'",
+     "reason": "invalid_url"
+    }
+   }
+  },
+  {
+   "input": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "expected": {
+    "error": {
+     "error": "'url' is longer than 4096 characters.",
+     "reason": "invalid_url",
+     "url_length": 5020
+    }
+   }
+  },
+  {
+   "input": null,
+   "expected": {
+    "error": {
+     "error": "'url' must be a string.",
+     "reason": "invalid_argument",
+     "argument": "url"
+    }
+   }
+  },
+  {
+   "input": 123,
+   "expected": {
+    "error": {
+     "error": "'url' must be a string.",
+     "reason": "invalid_argument",
+     "argument": "url"
+    }
+   }
+  }
+ ],
+ "html_cases": [
+  {
+   "label": "headings",
+   "markup": "<h2>Title</h2><p>One</p><p>Two</p><hr>",
+   "base_url": "",
+   "expected": {
+    "text": "## Title\n\nOne\n\nTwo\n\n---",
+    "title": ""
+   }
+  },
+  {
+   "label": "nested lists",
+   "markup": "<ol><li>one</li><li>two<ul><li>two-a</li></ul></li></ol>",
+   "base_url": "",
+   "expected": {
+    "text": "1. one\n2. two\n  - two-a",
+    "title": ""
+   }
+  },
+  {
+   "label": "links",
+   "markup": "<p><a href=\"/docs\">Docs</a> and <a href=\"guide\">Guide</a></p>",
+   "base_url": "https://example.com/a/b",
+   "expected": {
+    "text": "[Docs](https://example.com/docs) and [Guide](https://example.com/a/guide)",
+    "title": ""
+   }
+  },
+  {
+   "label": "unfetchable links",
+   "markup": "<p><a href=\"mailto:x@example.com\">mail</a> <a href=\"#top\">top</a> <a href=\"javascript:void(0)\">js</a></p>",
+   "base_url": "",
+   "expected": {
+    "text": "mail top js",
+    "title": ""
+   }
+  },
+  {
+   "label": "code block",
+   "markup": "<pre>if x:\n    y()</pre>",
+   "base_url": "",
+   "expected": {
+    "text": "```\nif x:\n    y()\n```",
+    "title": ""
+   }
+  },
+  {
+   "label": "inline code",
+   "markup": "<p>call <code>f()</code> now</p>",
+   "base_url": "",
+   "expected": {
+    "text": "call `f()` now",
+    "title": ""
+   }
+  },
+  {
+   "label": "empty emphasis",
+   "markup": "<p>a<b></b> b</p>",
+   "base_url": "",
+   "expected": {
+    "text": "a b",
+    "title": ""
+   }
+  },
+  {
+   "label": "hidden and scripted",
+   "markup": "<body><script>var x = 1;</script><div hidden>nope</div><p aria-hidden=\"true\">nope</p><p>kept</p></body>",
+   "base_url": "",
+   "expected": {
+    "text": "kept",
+    "title": ""
+   }
+  },
+  {
+   "label": "site chrome",
+   "markup": "<body><nav><a href='/a'>Menu</a></nav><div role=\"navigation\">Sidebar</div><main><p>Article</p></main><footer>© 2026 Example</footer></body>",
+   "base_url": "",
+   "expected": {
+    "text": "Article",
+    "title": ""
+   }
+  },
+  {
+   "label": "table",
+   "markup": "<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>",
+   "base_url": "",
+   "expected": {
+    "text": "| A | B |\n| 1 | 2 |",
+    "title": ""
+   }
+  },
+  {
+   "label": "entities",
+   "markup": "<p>a &amp; b &lt;c&gt; &#8212; d</p>",
+   "base_url": "",
+   "expected": {
+    "text": "a & b <c> — d",
+    "title": ""
+   }
+  },
+  {
+   "label": "title heading",
+   "markup": "<html><head><title>My Page</title></head><body><p>Body</p></body></html>",
+   "base_url": "",
+   "expected": {
+    "text": "# My Page\n\nBody",
+    "title": "My Page"
+   }
+  },
+  {
+   "label": "existing heading",
+   "markup": "<html><head><title>Example Domain</title></head><body><h1>Example Domain</h1></body></html>",
+   "base_url": "",
+   "expected": {
+    "text": "# Example Domain",
+    "title": "Example Domain"
+   }
+  },
+  {
+   "label": "svg title",
+   "markup": "<body><svg><title>icon</title><path/></svg><p>after</p></body>",
+   "base_url": "",
+   "expected": {
+    "text": "after",
+    "title": ""
+   }
+  },
+  {
+   "label": "unclosed",
+   "markup": "<div><p>one<p>two",
+   "base_url": "",
+   "expected": {
+    "text": "one\n\ntwo",
+    "title": ""
+   }
+  },
+  {
+   "label": "empty",
+   "markup": "",
+   "base_url": "",
+   "expected": {
+    "text": "",
+    "title": ""
+   }
+  },
+  {
+   "label": "image",
+   "markup": "<p><img src=\"/pic.png\" alt=\"Picture\"> <img alt=\"Only alt\"></p>",
+   "base_url": "https://example.com/a/b",
+   "expected": {
+    "text": "![Picture](https://example.com/pic.png) Only alt",
+    "title": ""
+   }
+  },
+  {
+   "label": "full page",
+   "markup": "<!DOCTYPE html>\n<html>\n<head>\n  <title>Example Domain</title>\n  <style>body { color: red; }</style>\n  <script>alert('not content')</script>\n</head>\n<body>\n  <h1>Example Domain</h1>\n  <p>This domain is for <b>examples</b> and <a href=\"/docs\">docs</a>.</p>\n  <ul>\n    <li>first</li>\n    <li>second\n      <ul><li>nested</li></ul>\n    </li>\n  </ul>\n  <pre>def add(a, b):\n    return a + b</pre>\n  <table>\n    <tr><th>Name</th><th>Value</th></tr>\n    <tr><td>a</td><td>1</td></tr>\n  </table>\n  <div hidden>secret-token</div>\n</body>\n</html>\n",
+   "base_url": "http://example.test/page.html",
+   "expected": {
+    "text": "# Example Domain\n\nThis domain is for **examples** and [docs](http://example.test/docs).\n\n- first\n- second\n  - nested\n\n```\ndef add(a, b):\n    return a + b\n```\n\n| Name | Value |\n| a | 1 |",
+    "title": "Example Domain"
+   }
+  }
+ ],
+ "query_cases": [
+  {
+   "label": "{\"query\": \"  react   19 \"}",
+   "args": {
+    "query": "  react   19 "
+   },
+   "expected": {
+    "request": {
+     "query": "react 19",
+     "num_results": 8,
+     "search_type": "auto",
+     "allowed_domains": [],
+     "blocked_domains": [],
+     "context_max_characters": 10000
+    }
+   }
+  },
+  {
+   "label": "{\"query\": \"react 19\", \"allowed_domains\": [\"https://Example.COM/docs\", \"*.foo.com\", \"example.com\"], \"num_results\": \"3\", \"search_type\": \"DEEP\", \"context_max_characters\": \"1\"}",
+   "args": {
+    "query": "react 19",
+    "allowed_domains": [
+     "https://Example.COM/docs",
+     "*.foo.com",
+     "example.com"
+    ],
+    "num_results": "3",
+    "search_type": "DEEP",
+    "context_max_characters": "1"
+   },
+   "expected": {
+    "request": {
+     "query": "react 19",
+     "num_results": 3,
+     "search_type": "deep",
+     "allowed_domains": [
+      "example.com",
+      "foo.com"
+     ],
+     "blocked_domains": [],
+     "context_max_characters": 500
+    }
+   }
+  },
+  {
+   "label": "{\"query\": \"x y\", \"blocked_domains\": \"example.com\"}",
+   "args": {
+    "query": "x y",
+    "blocked_domains": "example.com"
+   },
+   "expected": {
+    "request": {
+     "query": "x y",
+     "num_results": 8,
+     "search_type": "auto",
+     "allowed_domains": [],
+     "blocked_domains": [
+      "example.com"
+     ],
+     "context_max_characters": 10000
+    }
+   }
+  },
+  {
+   "label": "{\"query\": \"x y\", \"allowed_domains\": [\"a.com\"], \"blocked_domains\": [\"b.com\"]}",
+   "args": {
+    "query": "x y",
+    "allowed_domains": [
+     "a.com"
+    ],
+    "blocked_domains": [
+     "b.com"
+    ]
+   },
+   "expected": {
+    "error": {
+     "error": "'allowed_domains' and 'blocked_domains' cannot be combined: pass only one of them.",
+     "reason": "conflicting_domain_filters"
+    }
+   }
+  },
+  {
+   "label": "{\"query\": \"\"}",
+   "args": {
+    "query": ""
+   },
+   "expected": {
+    "error": {
+     "error": "'query' is too short: give at least 2 characters describing what to search for.",
+     "reason": "invalid_query",
+     "query": "",
+     "min_chars": 2
+    }
+   }
+  },
+  {
+   "label": "{\"query\": \"a\"}",
+   "args": {
+    "query": "a"
+   },
+   "expected": {
+    "error": {
+     "error": "'query' is too short: give at least 2 characters describing what to search for.",
+     "reason": "invalid_query",
+     "query": "a",
+     "min_chars": 2
+    }
+   }
+  },
+  {
+   "label": "{\"query\": \"   \"}",
+   "args": {
+    "query": "   "
+   },
+   "expected": {
+    "error": {
+     "error": "'query' is too short: give at least 2 characters describing what to search for.",
+     "reason": "invalid_query",
+     "query": "",
+     "min_chars": 2
+    }
+   }
+  },
+  {
+   "label": "{\"query\": null}",
+   "args": {
+    "query": null
+   },
+   "expected": {
+    "error": {
+     "error": "'query' must be a string.",
+     "reason": "invalid_argument",
+     "argument": "query"
+    }
+   }
+  },
+  {
+   "label": "{\"query\": 123}",
+   "args": {
+    "query": 123
+   },
+   "expected": {
+    "error": {
+     "error": "'query' must be a string.",
+     "reason": "invalid_argument",
+     "argument": "query"
+    }
+   }
+  },
+  {
+   "label": "{\"query\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+   "args": {
+    "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "expected": {
+    "error": {
+     "error": "'query' is longer than 1000 characters; shorten it to the words that matter.",
+     "reason": "invalid_query",
+     "query_length": 1001,
+     "max_chars": 1000
+    }
+   }
+  },
+  {
+   "label": "{\"query\": \"x y\", \"num_results\": true}",
+   "args": {
+    "query": "x y",
+    "num_results": true
+   },
+   "expected": {
+    "error": {
+     "error": "'num_results' must be a number.",
+     "reason": "invalid_argument",
+     "argument": "num_results"
+    }
+   }
+  },
+  {
+   "label": "{\"query\": \"x y\", \"num_results\": \"nope\"}",
+   "args": {
+    "query": "x y",
+    "num_results": "nope"
+   },
+   "expected": {
+    "error": {
+     "error": "'num_results' must be a number, got 'nope'.",
+     "reason": "invalid_argument",
+     "argument": "num_results"
+    }
+   }
+  },
+  {
+   "label": "{\"query\": \"x y\", \"num_results\": 100}",
+   "args": {
+    "query": "x y",
+    "num_results": 100
+   },
+   "expected": {
+    "request": {
+     "query": "x y",
+     "num_results": 20,
+     "search_type": "auto",
+     "allowed_domains": [],
+     "blocked_domains": [],
+     "context_max_characters": 10000
+    }
+   }
+  },
+  {
+   "label": "{\"query\": \"x y\", \"num_results\": 0}",
+   "args": {
+    "query": "x y",
+    "num_results": 0
+   },
+   "expected": {
+    "request": {
+     "query": "x y",
+     "num_results": 1,
+     "search_type": "auto",
+     "allowed_domains": [],
+     "blocked_domains": [],
+     "context_max_characters": 10000
+    }
+   }
+  },
+  {
+   "label": "{\"query\": \"x y\", \"search_type\": \"sideways\"}",
+   "args": {
+    "query": "x y",
+    "search_type": "sideways"
+   },
+   "expected": {
+    "error": {
+     "error": "'search_type' must be one of auto, fast, deep; got 'sideways'.",
+     "reason": "invalid_argument",
+     "argument": "search_type",
+     "supported": [
+      "auto",
+      "fast",
+      "deep"
+     ]
+    }
+   }
+  },
+  {
+   "label": "{\"query\": \"x y\", \"search_type\": 3}",
+   "args": {
+    "query": "x y",
+    "search_type": 3
+   },
+   "expected": {
+    "error": {
+     "error": "'search_type' must be one of auto, fast, deep.",
+     "reason": "invalid_argument",
+     "argument": "search_type"
+    }
+   }
+  },
+  {
+   "label": "{\"query\": \"x y\", \"allowed_domains\": [\"bad domain\"]}",
+   "args": {
+    "query": "x y",
+    "allowed_domains": [
+     "bad domain"
+    ]
+   },
+   "expected": {
+    "error": {
+     "error": "'bad domain' is not a domain; pass a bare host name such as 'example.com'.",
+     "reason": "invalid_domain",
+     "domain": "bad domain"
+    }
+   }
+  },
+  {
+   "label": "{\"query\": \"x y\", \"allowed_domains\": 3}",
+   "args": {
+    "query": "x y",
+    "allowed_domains": 3
+   },
+   "expected": {
+    "error": {
+     "error": "'allowed_domains' must be a list of domain names.",
+     "reason": "invalid_argument",
+     "argument": "allowed_domains"
+    }
+   }
+  },
+  {
+   "label": "{\"query\": \"x y\", \"context_max_characters\": 70000}",
+   "args": {
+    "query": "x y",
+    "context_max_characters": 70000
+   },
+   "expected": {
+    "request": {
+     "query": "x y",
+     "num_results": 8,
+     "search_type": "auto",
+     "allowed_domains": [],
+     "blocked_domains": [],
+     "context_max_characters": 50000
+    }
+   }
+  },
+  {
+   "label": "{\"query\": \"x y\", \"context_max_characters\": 1}",
+   "args": {
+    "query": "x y",
+    "context_max_characters": 1
+   },
+   "expected": {
+    "request": {
+     "query": "x y",
+     "num_results": 8,
+     "search_type": "auto",
+     "allowed_domains": [],
+     "blocked_domains": [],
+     "context_max_characters": 500
+    }
+   }
+  },
+  {
+   "label": "{\"query\": \"x y\", \"allowed_domains\": []}",
+   "args": {
+    "query": "x y",
+    "allowed_domains": []
+   },
+   "expected": {
+    "request": {
+     "query": "x y",
+     "num_results": 8,
+     "search_type": "auto",
+     "allowed_domains": [],
+     "blocked_domains": [],
+     "context_max_characters": 10000
+    }
+   }
+  }
+ ],
+ "hit_cases": [
+  {
+   "label": "normal",
+   "title": "React 19",
+   "url": "https://react.dev/x",
+   "snippet": "Latest release",
+   "expected": {
+    "title": "React 19",
+    "url": "https://react.dev/x",
+    "snippet": "Latest release"
+   }
+  },
+  {
+   "label": "collapse",
+   "title": "  React\n\t19  ",
+   "url": "https://react.dev/x",
+   "snippet": "  many   spaces  ",
+   "expected": {
+    "title": "React 19",
+    "url": "https://react.dev/x",
+    "snippet": "many spaces"
+   }
+  },
+  {
+   "label": "long",
+   "title": "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+   "url": "https://example.com/x",
+   "snippet": "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS",
+   "expected": {
+    "title": "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT…",
+    "url": "https://example.com/x",
+    "snippet": "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS…"
+   }
+  },
+  {
+   "label": "empty title",
+   "title": "",
+   "url": "https://example.com/x",
+   "snippet": "snippet",
+   "expected": {
+    "title": "https://example.com/x",
+    "url": "https://example.com/x",
+    "snippet": "snippet"
+   }
+  },
+  {
+   "label": "no url",
+   "title": "No URL",
+   "url": "",
+   "snippet": "snippet",
+   "expected": null
+  },
+  {
+   "label": "javascript url",
+   "title": "JS",
+   "url": "javascript:void(0)",
+   "snippet": "snippet",
+   "expected": null
+  },
+  {
+   "label": "numeric fields",
+   "title": 123,
+   "url": "https://example.com/x",
+   "snippet": 456,
+   "expected": {
+    "title": "123",
+    "url": "https://example.com/x",
+    "snippet": "456"
+   }
+  }
+ ],
+ "render_cases": [
+  {
+   "label": "two hits",
+   "query": "react 19",
+   "provider": "duckduckgo",
+   "hits": [
+    {
+     "title": "React 19 release",
+     "url": "https://react.dev/blog/react-19",
+     "snippet": "The latest React is 19.2."
+    },
+    {
+     "title": "Docs",
+     "url": "https://docs.example.com/guide",
+     "snippet": "Guide text"
+    },
+    {
+     "title": "No snippet",
+     "url": "https://example.com/none",
+     "snippet": ""
+    }
+   ],
+   "max_characters": 10000,
+   "expected": {
+    "content": "Search results for \"react 19\" via duckduckgo (3 shown):\n1. [React 19 release](https://react.dev/blog/react-19)\n   The latest React is 19.2.\n2. [Docs](https://docs.example.com/guide)\n   Guide text\n3. [No snippet](https://example.com/none)\n\nCite the sources you use: give each claim a Markdown link to the result it came from.",
+    "hits": [
+     {
+      "title": "React 19 release",
+      "url": "https://react.dev/blog/react-19",
+      "snippet": "The latest React is 19.2."
+     },
+     {
+      "title": "Docs",
+      "url": "https://docs.example.com/guide",
+      "snippet": "Guide text"
+     },
+     {
+      "title": "No snippet",
+      "url": "https://example.com/none",
+      "snippet": ""
+     }
+    ],
+    "dropped": 0
+   }
+  },
+  {
+   "label": "no snippets",
+   "query": "docs",
+   "provider": "duckduckgo",
+   "hits": [
+    {
+     "title": "No snippet",
+     "url": "https://example.com/none",
+     "snippet": ""
+    }
+   ],
+   "max_characters": 10000,
+   "expected": {
+    "content": "Search results for \"docs\" via duckduckgo (1 shown):\n1. [No snippet](https://example.com/none)\n\nCite the sources you use: give each claim a Markdown link to the result it came from.",
+    "hits": [
+     {
+      "title": "No snippet",
+      "url": "https://example.com/none",
+      "snippet": ""
+     }
+    ],
+    "dropped": 0
+   }
+  },
+  {
+   "label": "small cap",
+   "query": "react 19",
+   "provider": "duckduckgo",
+   "hits": [
+    {
+     "title": "React 19 release",
+     "url": "https://react.dev/blog/react-19",
+     "snippet": "The latest React is 19.2."
+    },
+    {
+     "title": "Docs",
+     "url": "https://docs.example.com/guide",
+     "snippet": "Guide text"
+    },
+    {
+     "title": "No snippet",
+     "url": "https://example.com/none",
+     "snippet": ""
+    }
+   ],
+   "max_characters": 120,
+   "expected": {
+    "content": "Search results for \"react 19\" via duckduckgo (1 shown):\n1. [React 19 release](https://react.dev/blog/react-19)\n   The latest React is 19.2.\n\n[... 2 more result(s) were dropped to stay within context_max_characters]\n\nCite the sources you use: give each claim a Markdown link to the result it came from.",
+    "hits": [
+     {
+      "title": "React 19 release",
+      "url": "https://react.dev/blog/react-19",
+      "snippet": "The latest React is 19.2."
+     }
+    ],
+    "dropped": 2
+   }
+  },
+  {
+   "label": "many dropped",
+   "query": "items",
+   "provider": "duckduckgo",
+   "hits": [
+    {
+     "title": "Item 0",
+     "url": "https://example.com/item/0",
+     "snippet": "A snippet with some words in it."
+    },
+    {
+     "title": "Item 1",
+     "url": "https://example.com/item/1",
+     "snippet": "A snippet with some words in it."
+    },
+    {
+     "title": "Item 2",
+     "url": "https://example.com/item/2",
+     "snippet": "A snippet with some words in it."
+    },
+    {
+     "title": "Item 3",
+     "url": "https://example.com/item/3",
+     "snippet": "A snippet with some words in it."
+    },
+    {
+     "title": "Item 4",
+     "url": "https://example.com/item/4",
+     "snippet": "A snippet with some words in it."
+    },
+    {
+     "title": "Item 5",
+     "url": "https://example.com/item/5",
+     "snippet": "A snippet with some words in it."
+    },
+    {
+     "title": "Item 6",
+     "url": "https://example.com/item/6",
+     "snippet": "A snippet with some words in it."
+    },
+    {
+     "title": "Item 7",
+     "url": "https://example.com/item/7",
+     "snippet": "A snippet with some words in it."
+    },
+    {
+     "title": "Item 8",
+     "url": "https://example.com/item/8",
+     "snippet": "A snippet with some words in it."
+    },
+    {
+     "title": "Item 9",
+     "url": "https://example.com/item/9",
+     "snippet": "A snippet with some words in it."
+    }
+   ],
+   "max_characters": 500,
+   "expected": {
+    "content": "Search results for \"items\" via duckduckgo (3 shown):\n1. [Item 0](https://example.com/item/0)\n   A snippet with some words in it.\n2. [Item 1](https://example.com/item/1)\n   A snippet with some words in it.\n3. [Item 2](https://example.com/item/2)\n   A snippet with some words in it.\n\n[... 7 more result(s) were dropped to stay within context_max_characters]\n\nCite the sources you use: give each claim a Markdown link to the result it came from.",
+    "hits": [
+     {
+      "title": "Item 0",
+      "url": "https://example.com/item/0",
+      "snippet": "A snippet with some words in it."
+     },
+     {
+      "title": "Item 1",
+      "url": "https://example.com/item/1",
+      "snippet": "A snippet with some words in it."
+     },
+     {
+      "title": "Item 2",
+      "url": "https://example.com/item/2",
+      "snippet": "A snippet with some words in it."
+     }
+    ],
+    "dropped": 7
+   }
+  }
+ ],
+ "duckduckgo": {
+  "parse_cases": [
+   {
+    "label": "results",
+    "markup": "<!DOCTYPE html>\n<html><body>\n<div class=\"result results_links\">\n  <h2 class=\"result__title\">\n    <a rel=\"nofollow\" class=\"result__a\"\n       href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Freact.dev%2Fblog%2Freact-19&amp;rut=abc\">React\n      <b>19</b> release</a>\n  </h2>\n  <a class=\"result__snippet\" href=\"#\">The latest <b>React</b> is 19.2.</a>\n</div>\n<div class=\"result results_links\">\n  <h2 class=\"result__title\"><a class=\"result__a\" href=\"https://docs.example.com/guide\">Docs</a></h2>\n  <a class=\"result__snippet\" href=\"#\">Guide text</a>\n</div>\n<h2><a class=\"result__a\" href=\"javascript:void(0)\">Sponsored</a></h2>\n</body></html>\n",
+    "expected": {
+     "hits": [
+      {
+       "title": "React 19 release",
+       "url": "https://react.dev/blog/react-19",
+       "snippet": "The latest React is 19.2."
+      },
+      {
+       "title": "Docs",
+       "url": "https://docs.example.com/guide",
+       "snippet": "Guide text"
+      }
+     ],
+     "challenge": false
+    }
+   },
+   {
+    "label": "empty",
+    "markup": "<html><body><div class=\"no-results\">No results.</div></body></html>",
+    "expected": {
+     "hits": [],
+     "challenge": false
+    }
+   },
+   {
+    "label": "challenge",
+    "markup": "<html><body><div class=\"anomaly-modal\">Unfortunately, bots use DuckDuckGo too.</div></body></html>",
+    "expected": {
+     "hits": [],
+     "challenge": true
+    }
+   }
+  ],
+  "unwrap_cases": [
+   {
+    "href": "//duckduckgo.com/l/?uddg=https%3A%2F%2Freact.dev%2Fblog%2Freact-19&rut=abc",
+    "expected": "https://react.dev/blog/react-19"
+   },
+   {
+    "href": "https://docs.example.com/guide",
+    "expected": "https://docs.example.com/guide"
+   },
+   {
+    "href": "/l/?uddg=https%3A%2F%2Fexample.com",
+    "expected": ""
+   },
+   {
+    "href": "javascript:void(0)",
+    "expected": ""
+   },
+   {
+    "href": "",
+    "expected": ""
+   }
+  ]
+ },
+ "extract_cases": [
+  {
+   "label": "html utf-8",
+   "content_type": "text/html; charset=utf-8",
+   "body_b64": "PCFET0NUWVBFIGh0bWw+CjxodG1sPgo8aGVhZD4KICA8dGl0bGU+RXhhbXBsZSBEb21haW48L3RpdGxlPgogIDxzdHlsZT5ib2R5IHsgY29sb3I6IHJlZDsgfTwvc3R5bGU+CiAgPHNjcmlwdD5hbGVydCgnbm90IGNvbnRlbnQnKTwvc2NyaXB0Pgo8L2hlYWQ+Cjxib2R5PgogIDxoMT5FeGFtcGxlIERvbWFpbjwvaDE+CiAgPHA+VGhpcyBkb21haW4gaXMgZm9yIDxiPmV4YW1wbGVzPC9iPiBhbmQgPGEgaHJlZj0iL2RvY3MiPmRvY3M8L2E+LjwvcD4KICA8dWw+CiAgICA8bGk+Zmlyc3Q8L2xpPgogICAgPGxpPnNlY29uZAogICAgICA8dWw+PGxpPm5lc3RlZDwvbGk+PC91bD4KICAgIDwvbGk+CiAgPC91bD4KICA8cHJlPmRlZiBhZGQoYSwgYik6CiAgICByZXR1cm4gYSArIGI8L3ByZT4KICA8dGFibGU+CiAgICA8dHI+PHRoPk5hbWU8L3RoPjx0aD5WYWx1ZTwvdGg+PC90cj4KICAgIDx0cj48dGQ+YTwvdGQ+PHRkPjE8L3RkPjwvdHI+CiAgPC90YWJsZT4KICA8ZGl2IGhpZGRlbj5zZWNyZXQtdG9rZW48L2Rpdj4KPC9ib2R5Pgo8L2h0bWw+Cg==",
+   "url": "http://example.test/page.html",
+   "page_title": "",
+   "expected": {
+    "kind": "html",
+    "text": "# Example Domain\n\nThis domain is for **examples** and [docs](http://example.test/docs).\n\n- first\n- second\n  - nested\n\n```\ndef add(a, b):\n    return a + b\n```\n\n| Name | Value |\n| a | 1 |",
+    "title": "Example Domain",
+    "media_type": "text/html",
+    "encoding": "utf-8"
+   }
+  },
+  {
+   "label": "html latin1",
+   "content_type": "text/html; charset=iso-8859-1",
+   "body_b64": "PGh0bWw+PGhlYWQ+PHRpdGxlPkthZmZlZTwvdGl0bGU+PC9oZWFkPjxib2R5PjxwPmNhZuk8L3A+PC9ib2R5PjwvaHRtbD4=",
+   "url": "http://example.test/latin",
+   "page_title": "",
+   "expected": {
+    "kind": "html",
+    "text": "# Kaffee\n\ncafé",
+    "title": "Kaffee",
+    "media_type": "text/html",
+    "encoding": "iso8859-1"
+   }
+  },
+  {
+   "label": "html bom",
+   "content_type": "text/html",
+   "body_b64": "77u/PGh0bWw+PGhlYWQ+PHRpdGxlPkJPTTwvdGl0bGU+PC9oZWFkPjxib2R5PjxwPm9rPC9wPjwvYm9keT48L2h0bWw+",
+   "url": "http://example.test/bom",
+   "page_title": "",
+   "expected": {
+    "kind": "html",
+    "text": "# BOM\n\nok",
+    "title": "BOM",
+    "media_type": "text/html",
+    "encoding": "utf-8"
+   }
+  },
+  {
+   "label": "html sniff",
+   "content_type": "",
+   "body_b64": "PCFkb2N0eXBlIGh0bWw+PGh0bWw+PGJvZHk+PHA+c25pZmZlZDwvcD48L2JvZHk+PC9odG1sPg==",
+   "url": "http://example.test/sniff",
+   "page_title": "",
+   "expected": {
+    "kind": "html",
+    "text": "sniffed",
+    "title": "",
+    "media_type": "text/html",
+    "encoding": "utf-8"
+   }
+  },
+  {
+   "label": "html utf16le bom",
+   "content_type": "text/html",
+   "body_b64": "//48AGgAdABtAGwAPgA8AGIAbwBkAHkAPgA8AHAAPgBoAGkAPAAvAHAAPgA8AC8AYgBvAGQAeQA+ADwALwBoAHQAbQBsAD4A",
+   "url": "http://example.test/u16",
+   "page_title": "",
+   "expected": {
+    "kind": "html",
+    "text": "hi",
+    "title": "",
+    "media_type": "text/html",
+    "encoding": "utf-16-le"
+   }
+  },
+  {
+   "label": "plain",
+   "content_type": "text/plain; charset=utf-8",
+   "body_b64": "bGluZSBvbmUKbGluZSB0d28K",
+   "url": "http://example.test/plain",
+   "page_title": "",
+   "expected": {
+    "kind": "text",
+    "text": "line one\nline two\n",
+    "title": "",
+    "media_type": "text/plain",
+    "encoding": "utf-8"
+   }
+  },
+  {
+   "label": "json",
+   "content_type": "application/json",
+   "body_b64": "eyJvayI6IHRydWV9",
+   "url": "http://example.test/j",
+   "page_title": "",
+   "expected": {
+    "kind": "text",
+    "text": "{\"ok\": true}",
+    "title": "",
+    "media_type": "application/json",
+    "encoding": "utf-8"
+   }
+  },
+  {
+   "label": "binary",
+   "content_type": "application/octet-stream",
+   "body_b64": "AAECQklOQVJZ",
+   "url": "http://example.test/bin",
+   "page_title": "",
+   "expected": {
+    "kind": "binary",
+    "text": "",
+    "title": "",
+    "media_type": "application/octet-stream",
+    "encoding": ""
+   }
+  },
+  {
+   "label": "nul text",
+   "content_type": "text/plain",
+   "body_b64": "YQBi",
+   "url": "http://example.test/nul",
+   "page_title": "",
+   "expected": {
+    "kind": "binary",
+    "text": "",
+    "title": "",
+    "media_type": "text/plain",
+    "encoding": ""
+   }
+  },
+  {
+   "label": "no type text",
+   "content_type": "",
+   "body_b64": "cGxhaW4gd29yZHM=",
+   "url": "http://example.test/t",
+   "page_title": "",
+   "expected": {
+    "kind": "text",
+    "text": "plain words",
+    "title": "",
+    "media_type": "",
+    "encoding": "utf-8"
+   }
+  },
+  {
+   "label": "deepseek markdown",
+   "content_type": "text/markdown; charset=utf-8",
+   "body_b64": "IyBIZWFkaW5nCgpSZW5kZXJlZC4=",
+   "url": "http://example.test/ds",
+   "page_title": "DeepSeek Rendered",
+   "expected": {
+    "kind": "text",
+    "text": "# Heading\n\nRendered.",
+    "title": "DeepSeek Rendered",
+    "media_type": "text/markdown",
+    "encoding": "utf-8"
+   }
+  }
+ ],
+ "permission_cases": [
+  {
+   "label": "search",
+   "tool": "web_search",
+   "args": {
+    "query": "react 19"
+   },
+   "expected": {
+    "task_id": "",
+    "tool": "web_search",
+    "kind": "read",
+    "summary": "Search the web: react 19",
+    "target": "web_search",
+    "details": {
+     "kind": "read",
+     "query": "react 19",
+     "reason": "network_search"
+    },
+    "scopes": [
+     "once",
+     "session",
+     "always"
+    ]
+   }
+  },
+  {
+   "label": "fetch",
+   "tool": "web_fetch",
+   "args": {
+    "url": "https://example.com/a?x=1"
+   },
+   "expected": {
+    "task_id": "",
+    "tool": "web_fetch",
+    "kind": "read",
+    "summary": "Fetch example.com",
+    "target": "example.com",
+    "details": {
+     "kind": "read",
+     "url": "https://example.com/a?x=1",
+     "reason": "network_fetch"
+    },
+    "scopes": [
+     "once",
+     "session",
+     "always"
+    ]
+   }
+  },
+  {
+   "label": "search without query",
+   "tool": "web_search",
+   "args": {},
+   "expected": null
+  }
+ ]
+}

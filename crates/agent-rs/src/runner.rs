@@ -125,6 +125,13 @@ pub fn run_prepared_task_with_broker(
     };
     let mut env = ToolEnv::new(prepared.base_dir.as_deref(), prepared.permission_mode);
     env.access.set_policy(access_policy);
+    let scratch_dir = crate::output_store::output_root_path(
+        prepared.base_dir.as_deref(),
+        &prepared.task.session_id,
+    );
+    env.access.extra_read_roots.push(scratch_dir.clone());
+    env.scratch_dir = Some(scratch_dir);
+    env.max_tokens = prepared.model.max_input_tokens;
     env.store = Some(store.clone());
     env.memory_enabled = memory_enabled;
     env.prompts = prompts;

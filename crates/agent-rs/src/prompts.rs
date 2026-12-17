@@ -151,6 +151,16 @@ pub fn permission_request_details(
         details.insert("old_string".to_string(), json!(truncate_preview(&old)));
         details.insert("new_string".to_string(), json!(truncate_preview(&new)));
         summary = format!("Edit {target}");
+    } else if kind == "read" && tool == "web_search" {
+        let query = truncate_preview(py_text_or_empty(arguments.get("query")).trim());
+        details.insert("query".to_string(), json!(query));
+        details.insert("reason".to_string(), json!("network_search"));
+        summary = format!("Search the web: {query}");
+    } else if kind == "read" && tool == "web_fetch" {
+        let url = py_text_or_empty(arguments.get("url"));
+        details.insert("url".to_string(), json!(url));
+        details.insert("reason".to_string(), json!("network_fetch"));
+        summary = format!("Fetch {target}");
     } else if kind == "read" {
         details.insert("reason".to_string(), json!("sensitive_path"));
         summary = format!("Read {target}");

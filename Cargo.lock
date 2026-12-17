@@ -197,7 +197,10 @@ dependencies = [
  "chrono",
  "cron-rs",
  "dao-rs",
+ "encoding_rs",
  "glob",
+ "html5ever 0.27.0",
+ "mime_guess",
  "policy-rs",
  "pycompat",
  "regex",
@@ -205,6 +208,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "ureq",
+ "url",
  "uuid",
  "walkdir",
 ]
@@ -1109,6 +1113,7 @@ name = "code-rs"
 version = "0.1.0"
 dependencies = [
  "dunce",
+ "notify",
  "serde",
  "serde_json",
 ]

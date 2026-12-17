@@ -35,6 +35,8 @@ IMPLEMENTED = [
     "task_complete",
     "glob",
     "grep",
+    "web_search",
+    "web_fetch",
     "read_file",
     "edit_file",
     "write_file",

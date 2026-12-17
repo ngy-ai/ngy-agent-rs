@@ -122,6 +122,9 @@
 | whole-file open | 打开文件不再按体积或 NUL 嗅探拒绝：整份读入，只有分配内存失败才算打不开；二进制 / 非 UTF-8 文件不进编辑器而显示文件信息卡，10 MB 以上文本只关高亮 / 折叠 / 软换行 | `code_rs::read_text_at` + `CodeFile.binary` + `code_editor_profile` + `CodeTabContent::Binary`（ADR-191 / ADR-201） |
 | preview document protocol | HTML 预览正文不经过 WebView2 `NavigateToString`（Windows 上限 2 MB），改走 `ngypreview` 自定义协议：共享缓冲区保存编辑器 HTML，`http://ngypreview.localhost/index.html?rev=N` 返回 `text/html; charset=utf-8` + `Cache-Control: no-store`，编辑后递增 rev 刷新 | `pages/code/doc_preview.rs::{preview_document_url, preview_protocol_response}`（ADR-198） |
 | editor open mode | 编辑器文本页签当前的读法：文本编辑器、HTML 预览、MD 预览、MD 混合（左编辑器右预览）或 SVG 图片查看器；存在 `CodeTab.open_mode`，由面包屑右端的打开方式下拉切换并带当前项勾选；单读法文件仍显示语言模式 | `pages/code/open_with.rs::CodeOpenMode` + `Shell::code_open_with_control` + `Shell::set_code_open_mode`（ADR-199） |
+| web search tool | 联网搜索工具（`permission: read`）：校验查询 / 域名过滤 / 结果数 / 搜索深度 / 上下文上限，按配置调用 DuckDuckGo HTML 或 DeepSeek / Tavily / Serper / Bing，统一成 `SearchHit` 后本地过滤、去重并渲染 Markdown；`ask` 模式按任务询问一次（target=`web_search`），结果可落盘供 `read_file` 回读 | `agent_rs::tools::web_search` + `web_config::search_backend`（ADR-215） |
+| web fetch tool | 网页读取工具（`permission: read`）：仅接受无内嵌凭据的 http/https URL，手写同 host 最多 5 跳重定向（跨 host 返回 `redirect_to`），HTML 转 Markdown、文本按 BOM/charset 解码、二进制原样落盘；可切内置或 DeepSeek Fetch 后端 | `agent_rs::tools::web_fetch` + `web_urls` + `web_encoding` + `web_config::fetch_backend`（ADR-215） |
+| web output store | 两个联网工具共享的结果预算与落盘：超过 `max_input_tokens`（缺省 25k）或字节边界时写入临时 scratch 目录并返回预览、`persisted_path`、`original_tokens`，runner 把目录登记为只读根 | `agent_rs::output_store` + `token_budget` + `ToolEnv::{max_tokens, scratch_dir}`（ADR-215） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

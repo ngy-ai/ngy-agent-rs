@@ -169,6 +169,8 @@ fn tool_scenarios_match_the_source() {
             memories: std::sync::Mutex::new(Vec::new()),
             board_tasks: std::sync::Mutex::new(Vec::new()),
             memory_enabled: true,
+            max_tokens: 0,
+            scratch_dir: None,
             prompts: None,
             session_rules: std::sync::Mutex::new(Vec::new()),
             session_id: String::new(),
