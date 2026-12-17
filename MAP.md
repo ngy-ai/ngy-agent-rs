@@ -376,3 +376,5 @@ aw_json_editor_filling（lex_1 + h_full，编辑器自身滚动长内容），b
 **全局配置卡不再重复展示只读当前值 2026-12-17（ADR-202）**：`ui/cards.rs::config_card` 删掉 `facts` 只读行，`pages/config.rs` 六张卡只保留标题 / 来源徽标 / 带当前值的输入框或下拉 / 保存 / 提示 / `settings` 键，保存成功后 `sync_config_editor` 把重读值回填到刚保存的控件（修掉 `007` 仍显示原文的旧瑕疵）；`cargo build --offline` 通过、根包 `cargo test` 225/226（仅既有 TabBar 主题用例失败）；临时副本库 125% DPI 实拍顶部与滚动后的全部六卡，确认不再重复显示当前值。
 
 **状态栏配置按钮移到左侧智能体按钮之后 2026-12-17（ADR-203）**：`shell/workbench.rs::workbench_status_bar` 把 `status-config` 从右侧工具按钮组移到左侧容器并紧跟 `status-agents`，同步更新模块与方法注释；`cargo test --bin ngy-rust-agent tests::workbench` 17 通过、`cargo build --offline` 通过；临时副本库 + `NGY_UI` 隔离、125% DPI 实拍确认左端顺序为「主页 / 工作台 / 智能体 / 齿轮」，右侧仍为四个工具图标。
+
+**全局配置页移除过时「写模式」提示 2026-12-17（ADR-204）**：`pages/config.rs::config_page` 删掉「写模式：五项……」总说明，六份语言包同步删 `guiConfigWriteNote` 死键，模块注释改为「窗口偏好卡 + 五张数据库设置卡」；`cargo build --offline` 通过、根包 `cargo test` 225/226（仅既有 TabBar 主题用例失败）、i18n 两项键测试通过；临时副本库 125% DPI 实拍顶部与滚动后的六张卡，确认提示行消失。

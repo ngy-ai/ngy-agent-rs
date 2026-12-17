@@ -1,8 +1,8 @@
-//! The global-config page: five cards, each a source badge and its own editable
-//! control and save button.
+//! The global-config page: the window-preference card plus five database settings
+//! cards, each a source badge and its own editable control and save button.
 //!
 //! Every card carries where its answer came from (`database` / `default` /
-//! `env`), because the number alone cannot say whether editing it would do
+//! `env` / `ui`), because the number alone cannot say whether editing it would do
 //! anything (ADR-024/031). The current value lives in the input or dropdown
 //! itself; the card does not repeat it as a read-only summary above the form.
 
@@ -367,7 +367,8 @@ impl Shell {
         editor.into_any_element()
     }
 
-    /// The global settings page: five panels from `SettingsPanels.jsx`.
+    /// The global settings page: the version-control default view card plus the five
+    /// panels from `SettingsPanels.jsx`.
     ///
     /// Each card keeps what the control cannot show on its own: the **source** that
     /// decided the value, the `settings` key and the hint. The current value lives in
@@ -428,7 +429,6 @@ impl Shell {
                 self.lang,
             ));
 
-        let note = tr(self.lang, "guiConfigWriteNote");
         let git_view_card = self.config_git_view_card(theme, &weak);
 
         v_flex()
@@ -438,12 +438,6 @@ impl Shell {
             .overflow_y_scroll()
             .track_scroll(&self.config_scroll)
             .child(git_view_card)
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(note),
-            )
             .child(cards)
             .into_any_element()
     }

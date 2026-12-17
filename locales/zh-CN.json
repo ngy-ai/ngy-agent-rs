@@ -1179,7 +1179,6 @@
   "guiRetentionCleanupHint": "设置为 0 表示保留全部任务记录；清理由后台每小时扫一次，不在保存时执行。",
   "guiTranslationCardHint": "任务完成后，用这个模型把深度思考内容翻译成当前界面语言；不指定模型就不翻译。选了模型又被删除的，按未配置处理。",
   "guiPermissionCardHint": "自动批准会关闭确认弹窗；全部拒绝会拒绝所有受门禁的工具调用。除非弹窗确实妨碍你，否则保持每次都确认。",
-  "guiConfigWriteNote": "写模式：五项各自是一个 settings 行，保存后立刻对下一个任务生效，不等重启。来源一栏说明当前值是谁定的——数据库里没有行时才会读环境变量或代码默认值。",
   "guiByteCount": "{} 字节（{} KB）",
   "guiLoadScheduleBlockersFailed": "读取定时任务启动预检失败：{}",
   "guiOnce": "仅一次",

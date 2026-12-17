@@ -1179,7 +1179,6 @@
   "guiRetentionCleanupHint": "0 behält alle Aufgabenaufzeichnungen; das Aufräumen läuft stündlich im Hintergrund, nicht beim Speichern.",
   "guiTranslationCardHint": "Nach Abschluss einer Aufgabe übersetzt dieses Modell die Denkspur in die Sprache der Konsole; ohne Modell wird nichts übersetzt. Ein gewähltes, aber gelöschtes Modell gilt als nicht gesetzt.",
   "guiPermissionCardHint": "Automatisch genehmigen schaltet die Bestätigungsdialoge ab; Alles ablehnen weist jeden geschützten Werkzeugaufruf zurück. Bleiben Sie bei „Jede Änderung bestätigen“, außer die Dialoge stören wirklich.",
-  "guiConfigWriteNote": "Schreibmodus: Jede der fünf Einstellungen ist eine Zeile in settings, und Speichern gilt sofort für die nächste Aufgabe — ohne Neustart. Die Quellenzeile sagt, wer den aktuellen Wert gesetzt hat: Umgebungsvariablen und Code-Standards werden nur gelesen, wenn die Datenbank keine Zeile hat.",
   "guiByteCount": "{} Bytes ({} KB)",
   "guiLoadScheduleBlockersFailed": "Vorabprüfung der geplanten Aufgabe fehlgeschlagen: {}",
   "guiOnce": "Einmalig",

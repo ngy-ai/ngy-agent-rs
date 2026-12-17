@@ -1179,7 +1179,6 @@
   "guiRetentionCleanupHint": "Set to 0 to keep every task record; cleanup runs as an hourly background sweep, not on save.",
   "guiTranslationCardHint": "When a task finishes, this model translates its deep-thinking text into the console's language; with no model chosen nothing is translated. A chosen model that was deleted counts as unset.",
   "guiPermissionCardHint": "Approve automatically turns the confirmation dialogs off; Deny all refuses every gated tool call. Stay on Confirm every change unless the dialogs actually get in your way.",
-  "guiConfigWriteNote": "Write mode: each of the five is a row in settings, and saving applies to the next task at once — no restart. The source line says who set the current value: environment variables and code defaults are only read when the database has no row.",
   "guiByteCount": "{} bytes ({} KB)",
   "guiLoadScheduleBlockersFailed": "Could not run the scheduled task's preflight: {}",
   "guiOnce": "Once",

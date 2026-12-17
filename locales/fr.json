@@ -1179,7 +1179,6 @@
   "guiRetentionCleanupHint": "0 conserve tous les enregistrements de tâche ; le nettoyage est un balayage horaire en arrière-plan, pas au moment d'enregistrer.",
   "guiTranslationCardHint": "Une fois la tâche finie, ce modèle traduit le raisonnement profond dans la langue de la console ; sans modèle choisi, rien n'est traduit. Un modèle choisi puis supprimé compte comme non défini.",
   "guiPermissionCardHint": "Approuver automatiquement coupe les fenêtres de confirmation ; Tout refuser refuse chaque appel d'outil soumis. Gardez « Confirmer à chaque changement » sauf si les fenêtres vous gênent vraiment.",
-  "guiConfigWriteNote": "Mode écriture : chacun des cinq est une ligne de settings, et l'enregistrement s'applique aussitôt à la tâche suivante — sans redémarrage. La ligne Source dit qui a fixé la valeur : les variables d'environnement et les défauts du code ne sont lus que si la base n'a pas de ligne.",
   "guiByteCount": "{} octets ({} Ko)",
   "guiLoadScheduleBlockersFailed": "Impossible d'exécuter le contrôle préalable de la tâche planifiée : {}",
   "guiOnce": "Une seule fois",
