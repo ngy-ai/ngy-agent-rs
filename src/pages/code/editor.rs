@@ -503,6 +503,9 @@ impl Shell {
                 );
             }
             pane = pane.child(bar);
+            if let Some(tab) = self.active_tab_ref() {
+                pane = pane.child(self.code_breadcrumbs_bar(cx, theme, tab));
+            }
         }
         if let Some(error) = &self.code.file_error {
             pane = pane.child(

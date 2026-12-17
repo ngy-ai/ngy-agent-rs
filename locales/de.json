@@ -1304,5 +1304,6 @@
   "codeMediaInfoSubtitleTrack": "Untertitelspur",
   "codeMediaInfoAttachment": "Anhang",
   "codeMediaInfoDataStream": "Datenstream",
-  "codeAudioDetailsTitle": "Audiodetails"
+  "codeAudioDetailsTitle": "Audiodetails",
+  "codeEditorPlainText": "Nur Text"
 }

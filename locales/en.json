@@ -1304,5 +1304,6 @@
   "codeMediaInfoSubtitleTrack": "Subtitle track",
   "codeMediaInfoAttachment": "Attachment",
   "codeMediaInfoDataStream": "Data stream",
-  "codeAudioDetailsTitle": "Audio details"
+  "codeAudioDetailsTitle": "Audio details",
+  "codeEditorPlainText": "Plain Text"
 }

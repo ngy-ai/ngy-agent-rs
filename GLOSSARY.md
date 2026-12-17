@@ -40,6 +40,7 @@
 | argument field dropdown | 黑名单参数条件行里选参数名的那一枚：收起写当前参数名或「选择参数」，空选项在第一行 | `ui::select::dropdown_button` 的 `deny-field-{index}`（ADR-095） |
 | matcher dropdown | 黑名单表单里选「精确 / 正则」的那一枚（工具一行、每条参数条件一行），收起写当前档 | `ui::select::dropdown_button` 的 `deny-tool-kind` / `deny-arg-kind-{index}`（ADR-096） |
 | workspace context menu | 任务台会话列工作区分组头的分组菜单：右键与行尾「⋯」下拉共用同一份七项（折叠 / 展开、新建会话、编程模式 / 重命名 / 查看根路径 / 复制根路径 / 删除工作空间），每项前带图标；无工作区的「任务」组没有右键，下拉只有折叠 / 展开、新建会话两项 | `fill_group_menu` / `group_menu_entries` / `WorkspaceMenuEntry::icon` / `WorkspaceMenuState`（ADR-112/177/178） |
+| editor breadcrumbs | 编辑器页签条与正文之间的路径行：工作区名 / 目录 / 文件分段 + 右端语言模式；工作区外文件按绝对路径只读展示，窄编辑区横向滚到文件名 | `pages/code/breadcrumbs.rs` 的 `code_breadcrumbs` / `Shell::code_breadcrumbs_bar`（ADR-192） |
 | task window (composer) | 任务台任务列表底下的输入区：提示词 + 智能体 / 模型 / 权限模式三枚下拉；「编辑」预填进编辑态，发送经 `prepare_launch` 建任务并交后台执行器跑循环，编辑态不执行（ADR-100 后已有执行器） | `Shell::composer_*`（ADR-086/100） |
 | event payload | 一条事件的 `data` 列载荷，按需读、按类别挑子对象后 pretty JSON 展示；键「存在」即胜（`null` 也算） | `dao_rs::event_payload`（ADR-086） |
 | executor | 任务台创建任务后的后端执行器：校验落任务行 → 后台线程跑 ReAct 循环（provider 流式解析、工具调用、事件落库）→ 收尾状态 | `crates/agent-rs`：`launch::prepare_launch` + `runner::run_prepared_task` + `loop_run`（ADR-100） |

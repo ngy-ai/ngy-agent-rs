@@ -16,6 +16,7 @@ use gpui_kit::component::slider::SliderState;
 use crate::*;
 
 pub(crate) mod agent_pane;
+pub(crate) mod breadcrumbs;
 pub(crate) mod chrome;
 pub(crate) mod editor;
 pub(crate) mod doc_preview;
@@ -269,6 +270,8 @@ pub(crate) struct CodeMode {
     /// 编辑器页签条的横向滚动位置；切到视口外的页签时由
     /// `reveal_active_code_tab` 把当前页签滚进可见区域。
     pub(crate) tabs_scroll: ScrollHandle,
+    /// 面包屑行的横向滚动位置：深路径在窄编辑区里把文件名一段滚进视野。
+    pub(crate) breadcrumbs_scroll: ScrollHandle,
     pub(crate) file_error: Option<String>,
     pub(crate) prompt: Option<CodePrompt>,
     pub(crate) prompt_input: Option<Entity<InputState>>,
