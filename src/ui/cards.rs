@@ -304,9 +304,9 @@ pub(crate) fn run_state_for(
     }
 }
 
-/// One panel of the config page: title, the source the value came from, the values
-/// themselves, the `settings` key behind them, and the sentence the source page puts
-/// under the form.
+/// One panel of the config page: title, the source the value came from, the editable
+/// control seeded with the current value, the `settings` key behind it, and the
+/// sentence the source page puts under the form.
 ///
 /// The key is on the card because the panels differ only in which row they read:
 /// without it, "why does this say 10,000" has no answer from the screen alone.
@@ -314,16 +314,11 @@ pub(crate) fn config_card(
     theme: &Theme,
     title: &'static str,
     source: &str,
-    facts: &[(&'static str, String)],
     key: &'static str,
     hint: &'static str,
     editor: Option<AnyElement>,
     lang: Lang,
 ) -> AnyElement {
-    let mut rows = h_flex().flex_wrap().gap_6();
-    for (label, value) in facts {
-        rows = rows.child(fact(theme, label, value.clone()));
-    }
     let mut card = v_flex()
         .flex_shrink_0()
         .gap_2()
@@ -337,10 +332,9 @@ pub(crate) fn config_card(
                 .justify_between()
                 .child(div().text_base().child(title))
                 .child(source_badge(theme, source, lang)),
-        )
-        .child(rows);
-    // Between the facts and the prose: the form is the card's action, and the
-    // sentence below it explains what the setting does rather than how to save it.
+        );
+    // Before the prose: the control is the card's action, and the sentence below it
+    // explains what the setting does rather than how to save it.
     if let Some(editor) = editor {
         card = card.child(editor);
     }

@@ -1,9 +1,10 @@
-//! The global-config page: five cards, each a value, a source badge and, in
-//! write mode, its own save button.
+//! The global-config page: five cards, each a source badge and its own editable
+//! control and save button.
 //!
 //! Every card carries where its answer came from (`database` / `default` /
 //! `env`), because the number alone cannot say whether editing it would do
-//! anything (ADR-024/031).
+//! anything (ADR-024/031). The current value lives in the input or dropdown
+//! itself; the card does not repeat it as a read-only summary above the form.
 
 use std::rc::Rc;
 
@@ -52,7 +53,12 @@ impl Shell {
     /// store (ADR-031). What lands on the page is the store's own sentence, except for
     /// the text-to-integer step, which the source does in the browser and the window
     /// has to do somewhere.
-    pub(crate) fn save_config(&mut self, section: ConfigSection, cx: &mut Context<Self>) {
+    pub(crate) fn save_config(
+        &mut self,
+        section: ConfigSection,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let lang = self.lang;
         self.config_write_error = None;
         let steps_text = self.config_max_steps_input.read(cx).value().to_string();
@@ -112,10 +118,56 @@ impl Shell {
             Ok(()) => {
                 if let Err(error) = self.reload_config() {
                     self.config_write_error = Some((section, error));
+                } else {
+                    self.sync_config_editor(section, window, cx);
                 }
             }
             Err(error) => {
                 self.config_write_error = Some((section, error.detail().to_string()));
+            }
+        }
+    }
+
+    /// Put the reloaded value back into the control that was just saved.
+    ///
+    /// The cards no longer print a separate read-only value above the form, so the
+    /// input itself has to show what the next task will obey — including when the
+    /// store accepted a different spelling than the text typed (`007` → `7`, or a
+    /// hidden bytes field kept while AGENTS.md is turned off). Only this card's
+    /// controls are touched: other cards may hold unsaved drafts.
+    fn sync_config_editor(
+        &mut self,
+        section: ConfigSection,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match section {
+            ConfigSection::MaxSteps => {
+                let value = self.data.config.max_steps.max_steps.to_string();
+                self.config_max_steps_input
+                    .update(cx, |state, cx| state.set_value(value, window, cx));
+            }
+            ConfigSection::Translation => {
+                let model_id = self.data.config.translation.model_id.clone();
+                self.config_translation_choice = if model_id.is_empty() {
+                    None
+                } else {
+                    Some(model_id)
+                };
+            }
+            ConfigSection::AgentsMd => {
+                self.config_agents_md_enabled = self.data.config.agents_md.enabled;
+                let value = self.data.config.agents_md.max_bytes.to_string();
+                self.config_agents_md_bytes_input
+                    .update(cx, |state, cx| state.set_value(value, window, cx));
+            }
+            ConfigSection::Permission => {
+                self.config_permission_choice = Some(self.data.config.permission_mode.mode.clone());
+            }
+            ConfigSection::Retention => {
+                let value = self.data.config.retention.retention_days.to_string();
+                self.config_retention_days_input
+                    .update(cx, |state, cx| state.set_value(value, window, cx));
             }
         }
     }
@@ -171,7 +223,6 @@ impl Shell {
             theme,
             tr(lang, "guiGitDefaultView"),
             "ui",
-            &[(tr(lang, "guiGitDefaultViewCurrent"), current_label)],
             "ui.json · gitView",
             tr(lang, "guiGitDefaultViewHint"),
             Some(editor.into_any_element()),
@@ -181,9 +232,8 @@ impl Shell {
 
     /// The controls under one config card.
     ///
-    /// The fields are seeded from the loaders (see `config_inputs`), so the first thing
-    /// an operator does is confirm or correct a value they can already read on the card
-    /// above.
+    /// The fields are seeded from the loaders (see `config_inputs`), so an operator
+    /// reads the current value in the control itself and confirms or corrects it.
     pub(crate) fn config_editor(
         &self,
         section: ConfigSection,
@@ -300,9 +350,9 @@ impl Shell {
         row = row.child(
             action_button(theme, tr(self.lang, "webSearchSave"), false)
                 .id(SharedString::from(format!("save-{section:?}")))
-                .click(theme, move |_, _, app| {
+                .click(theme, move |_, window, app| {
                     let _ = target.update(app, |this, cx| {
-                        this.save_config(section, cx);
+                        this.save_config(section, window, cx);
                         cx.notify();
                     });
                 }),
@@ -319,34 +369,15 @@ impl Shell {
 
     /// The global settings page: five panels from `SettingsPanels.jsx`.
     ///
-    /// Each card keeps the two things a form's input box cannot show: the value in
-    /// force and the **source** that decided it. The card also carries the form — the
-    /// same value pre-filled, a save button, and the store's refusal under the card
-    /// that produced it.
+    /// Each card keeps what the control cannot show on its own: the **source** that
+    /// decided the value, the `settings` key and the hint. The current value lives in
+    /// the editable control, with a save button and the store's refusal under the
+    /// card that produced it.
     pub(crate) fn config_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
         let config = &self.data.config;
 
-        let translation_value = if config.translation.model_name.is_empty() {
-            tr(self.lang, "translationModelOff").to_string()
-        } else {
-            config.translation.model_name.clone()
-        };
-        let translation_id = if config.translation.model_id.is_empty() {
-            "—".to_string()
-        } else {
-            config.translation.model_id.clone()
-        };
-        let retention_value = if config.retention.retention_days == 0 {
-            tr(self.lang, "guiRetentionKeepAllDays").to_string()
-        } else {
-            trf(
-                self.lang,
-                "guiDayCount",
-                &[&config.retention.retention_days.to_string()],
-            )
-        };
         let editor = |section: ConfigSection| Some(self.config_editor(section, theme, &weak));
 
         let cards = v_flex()
@@ -355,20 +386,6 @@ impl Shell {
                 theme,
                 tr(self.lang, "maxStepsTitle"),
                 &config.max_steps.source,
-                &[
-                    (
-                        tr(self.lang, "guiMaxSteps"),
-                        trf(
-                            self.lang,
-                            "guiStepCount",
-                            &[&config.max_steps.max_steps.to_string()],
-                        ),
-                    ),
-                    (
-                        tr(self.lang, "guiAllowedRange"),
-                        tr(self.lang, "guiAllowedRangeSteps").to_string(),
-                    ),
-                ],
                 "settings.agent_max_steps",
                 tr(self.lang, "maxStepsHint"),
                 editor(ConfigSection::MaxSteps),
@@ -378,10 +395,6 @@ impl Shell {
                 theme,
                 tr(self.lang, "translationTitle"),
                 &config.translation.source,
-                &[
-                    (tr(self.lang, "translationModelLabel"), translation_value),
-                    (tr(self.lang, "guiModelId"), translation_id),
-                ],
                 "settings.translation_model_id",
                 tr(self.lang, "guiTranslationCardHint"),
                 editor(ConfigSection::Translation),
@@ -391,23 +404,6 @@ impl Shell {
                 theme,
                 tr(self.lang, "agentsMdTitle"),
                 &config.agents_md.source,
-                &[
-                    (
-                        tr(self.lang, "agentsMdEnabled"),
-                        yes_no(config.agents_md.enabled, self.lang),
-                    ),
-                    (
-                        tr(self.lang, "agentsMdMaxBytes"),
-                        trf(
-                            self.lang,
-                            "guiByteCount",
-                            &[
-                                &config.agents_md.max_bytes.to_string(),
-                                &(config.agents_md.max_bytes / 1024).to_string(),
-                            ],
-                        ),
-                    ),
-                ],
                 "settings.agents_md_config",
                 tr(self.lang, "agentsMdHint"),
                 editor(ConfigSection::AgentsMd),
@@ -417,16 +413,6 @@ impl Shell {
                 theme,
                 tr(self.lang, "permissionModeTitle"),
                 &config.permission_mode.source,
-                &[
-                    (
-                        tr(self.lang, "permissionModeSet"),
-                        permission_mode_label(&config.permission_mode.mode, self.lang),
-                    ),
-                    (
-                        tr(self.lang, "guiModeValue"),
-                        config.permission_mode.mode.clone(),
-                    ),
-                ],
                 tr(self.lang, "guiPermissionModeSource"),
                 tr(self.lang, "guiPermissionCardHint"),
                 editor(ConfigSection::Permission),
@@ -436,7 +422,6 @@ impl Shell {
                 theme,
                 tr(self.lang, "retentionTitle"),
                 &config.retention.source,
-                &[(tr(self.lang, "guiRetentionDays"), retention_value)],
                 "settings.task_retention_days",
                 tr(self.lang, "guiRetentionCleanupHint"),
                 editor(ConfigSection::Retention),

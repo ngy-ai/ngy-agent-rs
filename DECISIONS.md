@@ -7567,3 +7567,27 @@ Consequences:
 - 与源实现的已知偏离：`bad_utf8.txt` 不再按 `errors="replace"` 显示替换字符，而走同一张信息卡；这是用户要求的「二进制或不受支持的文本编码」口径。
 - 大二进制文件（前 8 KiB 含 NUL）不再整份分配内存，只有整份文本读取或无法提前判定的文件才可能遇到内存不足；「打开失败」仍只发生在磁盘 / 内存等物理条件不满足时。
 - 验证：`cargo test -p code-rs --offline` fixture 3 项 + 路径 15 项通过（新增 `non_utf8_text_and_late_nul_bytes_are_not_shown_as_text` / `utf8_sequence_split_across_read_chunks_stays_text`）；`cargo test --bin ngy-rust-agent --offline` 225/226 通过（唯一失败为既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`）；新增 `tests/code_binary.rs` 3 项通过。临时库副本 + `NGY_UI` 隔离、`NGY_LANG=zh-CN` 实拍 `elo install` 工作区的 `libEGL.dll` / `libGLESv2.dll` / `vk_swiftshader.dll`：停靠文件列显示文件名、提示「此文件是二进制文件或使用了不受支持的文本编码，所以无法在文本编辑器中显示。」、大小 / 类型 / 路径与两枚按钮，面包屑右端为「二进制」；同列再点 `LICENSE.electron.txt` 仍正常进入文本编辑器并显示「纯文本」。
+
+## ADR-202 — 全局配置卡不再重复展示只读当前值
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户截图红框：全局配置页「保留设置」卡先有一行只读事实「保留天数 / 36600 天」，下面又是「保留天数（0 表示保留全部）」输入框（预填 36600）与「保存」；用户要求红框里只保留输入框就能知道当前值，页面其它配置项也按此修改。
+- 此前 `config_card` 固定画一组只读事实（`fact()`），再由 `config_editor` 画同一值的控件：版本控制默认视图、全局最大步数、深度思考翻译、AGENTS.md、工具确认、保留设置六张卡都把当前值展示了两遍。范围内说明已写在输入框标签里，真正独有的只有翻译模型 ID、权限模式值、AGENTS.md 的 KB 换算。
+- ADR-031 记录过一个小瑕疵：保存后重读更新的是卡片事实，输入框仍显示原文（如 `007` 存成 `7` 后框里还是 `007`）；去掉事实后，输入框必须自己成为权威显示，否则用户无法从输入框知道当前值。
+
+Decision:
+
+1. `ui/cards.rs::config_card` 去掉 `facts` 参数与只读事实行，卡片只保留标题、来源徽标、可编辑控件（输入框 / 下拉）、提示与 `settings` 键；`pages/config.rs` 六张卡（版本控制默认视图、全局最大步数、深度思考翻译、AGENTS.md、工具确认、保留设置）全部不再传事实数组，也不再计算只读展示用的 `translation_value` / `translation_id` / `retention_value`。
+2. 控件自身的字段标签保留（如「保留天数（0 表示保留全部）」「单文件字节上限（1024–1048576）」），来源徽标、提示语与 `settings` 键保留；翻译模型的「模型 ID」与权限的「模式值」不再单独列出，下拉显示当前选项（模型被删时仍按 `config_dropdown` 的兜底显示原 id）。
+3. `save_config` 接上点击闭包里的 `window`；写库并 `reload_config` 成功后调用 `sync_config_editor(section, window, cx)`，只把刚保存这张卡的控件回填成重读后的权威值（三个数字框 `set_value`，翻译 / 权限 / AGENTS.md 开关同步选项状态），其它卡未保存的草稿不动。这样 `007` 保存后显示 `7`，关闭 AGENTS.md 时隐藏的上限框也回到库里的当前值。
+4. 六份语言包里不再被引用的旧 `gui*` 键暂不删除（键集一致性不变），不新增键。
+
+Consequences:
+
+- 全局配置页每项只出现一次当前值：就在输入框或下拉里；卡片高度缩短，保留设置卡从「值 + 标范围输入框 + 保存」变成「标签 + 输入框 + 保存」一行表单。
+- 与源 `SettingsPanels.jsx` 的进一步偏离：源的五个面板只有表单，桌面端此前额外加的只读事实行被移除；来源徽标（`database` / `default` / `env` / `ui`）仍保留，回答「这个值是谁定的」。
+- AGENTS.md 选「不读取」时上限输入框仍隐藏（ADR-097），卡片不再另画一行显示字节数；重新选「读取」时输入框显示库里的上限。
+- 验证：`cargo build --offline` 通过；`cargo test --bin ngy-rust-agent --offline` 225/226，唯一失败是工作区既有的 `tests::layout::theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger`（与本条无关）；临时库副本 + `NGY_UI` 隔离、125% DPI 实拍全局配置页：顶部三卡（版本控制默认视图 / 全局最大步数 / 深度思考翻译）与滚动后的三卡（AGENTS.md / 工具确认 / 保留设置）都只保留控件内当前值，红框位置不再出现「保留天数 36600 天」。
