@@ -7185,3 +7185,4 @@ Consequences:
 - 旧工作区的页签从此是「工作区外绝对路径页签」：右键「复制相对路径」与「在资源管理器中显示」置灰，「复制绝对路径」仍可用；切回旧工作区再点同一文件会复用原页签。
 - 新工作区根打不开时保留旧编辑区与旧树，只在停靠面板上方的红字位置显示原因；不再像以前那样清空上下文。
 - 验证：`cargo test code_workspace_switch` 4 项通过；把 `retarget_tab_paths` 改成 `tabs.clear()` 后 `retargeting_keeps_tabs_and_rebases_active_and_preview_paths` 失败，恢复后通过。全量 `cargo test` 177 通过、2 条失败（`theme_tokens::tab_weight_never_sits_on_the_context_menu_trigger` 与 `media_player::media_surfaces_use_native_gpui_controls_without_webview`）来自工作树中未提交的媒体信息页签 / 页签条改动，与本条无关。
+- 实拍（临时库副本 + `--target-dir` 独立构建，不碰运行中的实例）：初始工作区 `ngy-pinyin-study` 打开 `E:\projects\ngy-lab-python\README.md`，双击左侧 `ngy-lab-rust` 后资源树换成 `Cargo.toml` / `src` / `zh-CN.pak`，编辑区 `README.md` 页签与正文保留；日志 `[code] retarget docked workspace=040e2b11... name=ngy-lab-rust ... tabs=1`。
