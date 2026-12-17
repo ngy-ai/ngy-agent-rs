@@ -6917,3 +6917,25 @@ Consequences:
 - 实拍（临时副本库 + `NGY_UI` 隔离）：点工作台「工作空间」组头的 `+` 打开新建表单，再点「选择文件夹」；Win32 枚举确认对话框标题「选择文件夹」、`GetWindow(dialog, GW_OWNER)` 正是 `ngy agent` 的 HWND，且 `IsWindowEnabled(ngy agent)` 为 `False`——对话框开着时主窗口点不动，关掉才恢复。临时库与截图走完即删。
 - `tests/workspace_form.rs` 新增 `native_pickers_open_with_an_owner` 钉住源码形状；把 `dialog.Show(owner)` 临时改回 `Show(None)` 后这条确实红，恢复后绿。`cargo check --bin ngy-rust-agent` 与 `cargo build` 通过；`cargo test --bin ngy-rust-agent` 161 通过（原 160）。
 
+## ADR-175 — 用 ffmpeg 备源 + WebView2 内嵌播放器播放音视频
+
+Status: Accepted (2026-12-17)
+
+Context:
+
+- 用户截图里 `demo.mp3` 卡片只有「在文件资源管理器中打开」与「播放」，点了只是交给系统默认程序（ADR-124）。`testdata/` 里还有 ape / opus / tta / w64 / aac 等 Windows 默认播放器未必认得的格式，视频文件也没有播放器。
+- 原 web 应用不是直接丢给系统：`useMediaSource.js` 先问 `/api/code/media/info`，不能直播就起转码任务轮询进度，`MediaPlayer.jsx` 再用 HTML5 `<audio>` / `<video>` 自绘控件播放。本仓库的 `codeMediaProbing` / `codeMediaPreparing` / `codeMediaConverted` 六个文案一直留着没用上。
+- 桌面端已有 HTML 预览用的 WebView2 子窗口（ADR-147）与摆放/避让约定（ADR-155/156），wry 也支持自定义协议；缺的只是 ffmpeg 那一半。
+
+Decision:
+
+1. `crates/code-rs/src/media.rs`（配 `media/convert.rs`）照原 `routes/code_media.py` 搬：ffprobe 取容器/编解码器/时长（封面轨道的 `attached_pic` 兼容 `0`/`1` 数字与布尔），能直播就不动；不能则 remux（mkv+h264）或转码（video → h264/yuv420p+aac mp4，audio → mp3），写到系统临时目录的 `ngy-code-media/` 并以 `.part` → rename 落地，键由路径、mtime、大小、模式做 FNV 哈希。ffmpeg 失败时退回原文件并带上原因，跟原实现一样不拦播放。
+2. `pages/code/media_player.rs` 建一只 WebView2 子窗口：`ngymedia://localhost/index.html` 出播放器页面，`ngymedia://localhost/current` 出媒体字节并自己解析 Range 回 206。页面照 `MediaPlayer.jsx` 给播放/暂停、时钟、进度、静音与音量，转过码的挂「ffmpeg 转码」角标。构建前先写好协议状态——wry 的 `with_url` 会把自定义协议改写成 WebView2 可注册的 `http://ngymedia.localhost/...`，而 `WebView::load_url` 不改，建好后再导航只会得到空白页。
+3. `pages/code/media_control.rs` 把「播放」按钮接到后台执行器：进度经 channel 回到卡片，代号隔离迟到的回调；就绪才建 WebView。切页签 / 开模态 / 退上下文时跟 HTML 预览一样隐藏子窗口。
+4. 一处有意偏离源实现：`<audio>` / `<video>` 按 ffprobe 探测到的流选，不按扩展名。纯音频的 `.3gp` / `.mov` 转出来是 mp3，源端按扩展名会给它一个 `<video>` 只剩黑框；这里改画音频占位。
+
+Consequences:
+
+- 实拍（临时副本库）：`demo.mp3` 直播时自定义协议收到 `/index.html` 与两次 `/current`，第二次是 Range 请求、回 206；`luckynight.ape` 经 ffmpeg 转成 1.1 MB mp3 后同样收到 206；临时生成的 h264/aac 测试视频看到真实测试图画面、0:03/0:03 时钟与可用进度条。构建探针与临时视频、截图走完即删。
+- `cargo test` 164 通过（新增 Range 头解析与六语播放器页面用例），`cargo clippy --all-targets` 本次改动文件无告警。日志文件不在提交里。
+- `code-rs` 因 ffprobe JSON 把 `serde_json` 从 dev-dependency 升为正式依赖；根二进制本来就在用同一版本。

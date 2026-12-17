@@ -93,6 +93,8 @@
 | preview dock inset | 停靠态文件列里 HTML 预览（原生 WebView2 子窗口）让开文件列左缘 5px 拖动手柄带的左边距：`!code.open` 时预览容器加 `pl(FILE_COLUMN_HANDLE_BAND_WIDTH)`，避免子窗口盖住 `resize_handle` 命中带 | `layout.rs::FILE_COLUMN_HANDLE_BAND_WIDTH` + `pages/code/doc_preview.rs::code_html_preview_body`（ADR-155） |
 | raw editor fit height | 独立事件窗口「原始文本」编辑器按文本实际行数定高（等宽字号 × 1.5 + 输入框上下内边距边框 18，封顶 450），切到 Raw 时同时把窗口视口缩到编辑框 + 固定头部 + 一点底部留白 | `layout.rs::raw_editor_fitted_height` + `EVENT_WINDOW_RAW_CHROME_HEIGHT` + `event_window.rs::EventWindow::select_tab`（ADR-158） |
 
+| media prepare | 音视频文件在播放前的一次备源：ffprobe 看容器与编解码器，能直播就直接用原文件，不能则 remux 或转成 h264/aac mp4、mp3，落在系统临时目录并按文件身份缓存；转失败回退原文件并把原因显示在播放器上 | `crates/code-rs/src/media.rs` + `pages/code/media_control.rs`（ADR-175） |
+
 ## 命名硬约束（来自原仓库 AGENTS.md）
 
 - `provider_protocol` 与 `provider_name` 不得互换；事件与 API 里既有的键名 `provider` 保持原样。

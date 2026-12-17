@@ -317,3 +317,4 @@ aw_json_editor_filling（lex_1 + h_full，编辑器自身滚动长内容），b
 **事件字段列表改成两列表格 2026-12-16（ADR-164）**：`pages/tasks/event_detail.rs::render_rows` 把友好展示里的 `标签：值` 文本块换成 `table_frame` + 表头「字段 / 值」的两列表格（列宽常量 `EVENT_FIELD_LABEL_WIDTH` 进 `layout.rs`，值列的折行/省略策略不变）；六语补 `guiEventField` / `guiEventValue`，渲染函数透传 `lang`；`cargo build` 通过、`cargo test` 150 通过，实拍确认表头、列分隔与长标识显示。
 
 **任务详情重排成一条阅读脊柱 2026-12-16（ADR-165）**：`pages/tasks/result.rs` 把结果区拆成标题行 / 灰字元信息行 / 独立阅读面，渲染·源码改用 `ButtonGroup` 分段控件；事实、提示词、待办、看板与结果统一由上边缘发丝线分组，`task_window.rs` 同步；`cargo check` / `cargo build` 通过、`cargo test` 150 通过，副本库实拍确认源码切换、Tokens 浮层与深浅两套主题。
+**ffmpeg 备源 + WebView2 内嵌播放器播放音视频 2026-12-17（ADR-175）**：`code-rs/src/media.rs` 与 `media/convert.rs` 搬 ffprobe 探测 / 直播判定 / remux 或转码 / 临时目录缓存，`pages/code/media_player.rs` 用 `ngymedia` 自定义协议提供播放器页面与带 Range 的媒体字节（206），`pages/code/media_control.rs` 把播放按钮接后台执行器并回传进度，切页签 / 模态时隐藏子窗口；`cargo test` 164 通过、clippy 本次改动文件无告警，副本库实拍确认 mp3 直播、ape 转 mp3 与 mp4 画面均正常。

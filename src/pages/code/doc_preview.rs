@@ -267,7 +267,7 @@ impl Shell {
 
     /// 是否有窗口根上的模态层 / 全屏覆盖层正开着。HTML 预览是压在 GPUI 画布
     /// 之上的原生 WebView2 子窗口，这些层画在画布上会被它盖住（ADR-156）。
-    fn window_modal_open(&self) -> bool {
+    pub(crate) fn window_modal_open(&self) -> bool {
         self.code.prompt.is_some()
             || self.code.delete_pending.is_some()
             || self.code.confirm_leave

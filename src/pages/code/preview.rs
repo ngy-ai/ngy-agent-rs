@@ -1,16 +1,18 @@
 //! 文件列里的非文本内容：图片预览、音视频播放入口、被拒绝文件的文件信息卡。
 //!
 //! 源页面用 `<img>` / `<audio>` / `<video>` 内嵌预览；gpui 有图片元素，没有
-//! 音视频解码管线，所以图片直接渲染，音视频卡片显示路径 / 大小 / 类型并交
-//! 给系统默认播放器（ADR-124）。
+//! 音视频解码管线，所以图片直接渲染，音视频走 ffmpeg 备源 + WebView2 内嵌
+//! 播放器（ADR-175）。准备期间这张卡片显示探测 / 转码进度。
 
 use gpui_kit::{ObjectFit, StyledImage as _, img};
 
 use crate::*;
 
+use super::MediaPreparePhase;
+
 impl Shell {
-    /// 媒体页签的主体：图片自己显示，音频 / 视频给一个带文件事实与「播放」
-    /// 按钮的卡片（点击后交给系统默认播放器）。
+    /// 媒体页签的主体：图片自己显示，音频 / 视频交给播放器控制流——没准备好
+    /// 时是带进度的文件卡片，准备好后是内嵌的 WebView2 播放器。
     pub(crate) fn code_media_view(
         &self,
         cx: &mut Context<Self>,
@@ -21,7 +23,7 @@ impl Shell {
         match kind {
             CodeMediaKind::Image => self.code_image_view(theme, tab),
             CodeMediaKind::Audio | CodeMediaKind::Video => {
-                self.code_player_card(cx, theme, tab)
+                self.code_media_player_body(cx, theme, tab)
             }
         }
     }
@@ -74,9 +76,9 @@ impl Shell {
             .into_any_element()
     }
 
-    /// 音频 / 视频：卡片上先列文件事实，底部两枚按钮——在文件管理器中显示、
-    /// 播放（系统默认播放器）。
-    fn code_player_card(
+    /// 音频 / 视频卡片：文件事实、准备进度与两枚按钮——在文件管理器中显示、
+    /// 播放（ffmpeg 备好后内嵌播放）。播放器就绪时这张卡片让位给子窗口。
+    pub(crate) fn code_player_card(
         &self,
         cx: &mut Context<Self>,
         theme: &Theme,
@@ -106,13 +108,95 @@ impl Shell {
             });
         let play_button = action_button(theme, tr(lang, "codeMediaPlay"), false)
             .id("code-media-play")
-            .click(theme, move |_, _, app| {
+            .click(theme, move |_, window, app| {
                 let target = play_target.clone();
                 let path = play_path.clone();
                 let _ = target.update(app, |this, cx| {
-                    this.play_code_media(&path, cx);
+                    this.play_code_media(&path, window, cx);
                 });
             });
+        let prepare = self
+            .code
+            .media_prepare
+            .as_ref()
+            .filter(|state| state.path == tab.path)
+            .cloned();
+        let mut card = v_flex()
+            .w_full()
+            .max_w(px(380.))
+            .gap_2()
+            .p_3()
+            .rounded_lg()
+            .border_1()
+            .border_color(theme.border)
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(name),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(code_mime_for_path(&tab.path)),
+            )
+            .child(self.code_file_facts(theme, tab));
+        if let Some(state) = prepare {
+            let (label, detail): (&str, Option<String>) = match state.phase {
+                MediaPreparePhase::Probing => (tr(lang, "codeMediaProbing"), None),
+                MediaPreparePhase::Preparing => (
+                    tr(lang, "codeMediaPreparing"),
+                    Some(tr(lang, "codeMediaPreparingHint").to_string()),
+                ),
+                MediaPreparePhase::Failed => (
+                    tr(lang, "codeMediaPrepareFailed"),
+                    state.error.clone(),
+                ),
+                MediaPreparePhase::Ready => (tr(lang, "codeLoading"), None),
+            };
+            card = card.child(
+                div()
+                    .text_xs()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(label),
+            );
+            if matches!(
+                state.phase,
+                MediaPreparePhase::Probing | MediaPreparePhase::Preparing
+            ) {
+                let percent = if state.phase == MediaPreparePhase::Probing {
+                    5.
+                } else {
+                    state.progress
+                };
+                card = card.child(
+                    div()
+                        .h(px(6.))
+                        .w_full()
+                        .rounded_full()
+                        .bg(theme.border)
+                        .child(
+                            div()
+                                .h_full()
+                                .w(px((percent.clamp(0., 100.) * 3.8) as f32))
+                                .max_w_full()
+                                .rounded_full()
+                                .bg(theme.accent),
+                        ),
+                );
+            }
+            if let Some(detail) = detail {
+                card = card.child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(detail),
+                );
+            }
+        }
         v_flex()
             .id("code-player-card-wrap")
             .flex_1()
@@ -122,38 +206,13 @@ impl Shell {
             .items_center()
             .justify_center()
             .p_3()
-            .child(
-                v_flex()
-                    .w_full()
-                    .max_w(px(380.))
+            .child(card.child(
+                h_flex()
+                    .justify_end()
                     .gap_2()
-                    .p_3()
-                    .rounded_lg()
-                    .border_1()
-                    .border_color(theme.border)
-                    .child(
-                        div()
-                            .text_sm()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .child(name),
-                    )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .child(code_mime_for_path(&tab.path)),
-                    )
-                    .child(self.code_file_facts(theme, tab))
-                    .child(
-                        h_flex()
-                            .justify_end()
-                            .gap_2()
-                            .child(reveal_button)
-                            .child(play_button),
-                    ),
-            )
+                    .child(reveal_button)
+                    .child(play_button),
+            ))
             .into_any_element()
     }
 
@@ -268,23 +327,5 @@ impl Shell {
                     )),
             )
             .into_any_element()
-    }
-
-    /// 点「播放」：让系统默认播放器打开当前媒体文件；失败时写进编辑区顶部的
-    /// 错误条（整页与停靠文件列都能看到）。
-    pub(crate) fn play_code_media(&mut self, path: &str, cx: &mut Context<Self>) {
-        let Some(root) = self.code.root.clone() else {
-            return;
-        };
-        match code_rs::open_in_default_app(&root, path) {
-            Ok(()) => {
-                self.code.file_error = None;
-            }
-            Err(error) => {
-                eprintln!("[code] play media {path} failed: {}", error.detail);
-                self.code.file_error = Some(error.detail);
-            }
-        }
-        cx.notify();
     }
 }

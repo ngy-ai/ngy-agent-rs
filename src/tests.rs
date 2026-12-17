@@ -15,6 +15,7 @@ mod icons;
 mod layout;
 mod markdown;
 mod material_icons;
+mod media_player;
 mod schedules;
 mod search;
 mod session_menu;

@@ -17,6 +17,8 @@ pub(crate) mod agent_pane;
 pub(crate) mod editor;
 pub(crate) mod doc_preview;
 pub(crate) mod explorer;
+pub(crate) mod media_control;
+pub(crate) mod media_player;
 pub(crate) mod modals;
 pub(crate) mod model;
 pub(crate) mod preview;
@@ -104,6 +106,26 @@ pub(crate) enum CodeBlockedReason {
     TooLarge,
 }
 
+/// 媒体准备到哪一步。源 `useMediaSource` 的 `probing` / `preparing` / `ready` /
+/// `failed`：转码可能要几分钟，窗口得把进度画出来而不是卡住。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum MediaPreparePhase {
+    #[default]
+    Probing,
+    Preparing,
+    Ready,
+    Failed,
+}
+
+/// 当前媒体文件的准备状态（一次只准备一个文件）。
+#[derive(Clone, Debug, Default)]
+pub(crate) struct MediaPrepareState {
+    pub(crate) path: String,
+    pub(crate) phase: MediaPreparePhase,
+    pub(crate) progress: f64,
+    pub(crate) error: Option<String>,
+}
+
 /// 一个页签的内容：文本可编辑，图片/音视频是媒体预览，被拒绝的文件是文件信息卡。
 pub(crate) enum CodeTabContent {
     Text { editor: Entity<EditorState> },
@@ -179,6 +201,12 @@ pub(crate) struct CodeMode {
     pub(crate) html_preview_error: Option<String>,
     /// 创建 / 释放代号：释放代码上下文后迟到的创建回调按代号丢弃。
     pub(crate) html_preview_generation: u64,
+    /// 内嵌音视频播放器（ADR-175）：转码完成后建的 WebView2 子窗口，跟着
+    /// 代码上下文一起创建 / 释放；切换页签时只隐藏不销毁。
+    pub(crate) media_player: Option<Rc<media_player::CodeMediaPlayer>>,
+    pub(crate) media_prepare: Option<MediaPrepareState>,
+    /// 迟到回调的代号：切工作区 / 换文件时丢弃旧一轮的探测与转码结果。
+    pub(crate) media_generation: u64,
     pub(crate) active_tab: Option<String>,
     /// 编辑器页签条的横向滚动位置；切到视口外的页签时由
     /// `reveal_active_code_tab` 把当前页签滚进可见区域。
@@ -301,6 +329,9 @@ impl Shell {
         self.code.search_gen += 1;
         self.code.git_generation += 1;
         self.code.html_preview_generation += 1;
+        self.code.media_generation += 1;
+        self.code.media_prepare = None;
+        self.code.media_player = None;
         if let Some(session) = self.code.terminal.as_mut() {
             session.terminal.close();
         }
