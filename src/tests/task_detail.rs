@@ -147,3 +147,22 @@ fn expanding_a_turn_collapses_the_one_open_before() {
     pane.collapse_detail();
     assert!(pane.expanded_task.is_none());
 }
+
+/// 任务面板标题栏（ADR-207）：两个页签由 gpui-kit 的 TabBar / Tab 提供，
+/// 内联与全屏层各自用独立 id，切换时仍清掉详情 / 日志的滚动位置。
+#[test]
+fn task_panel_header_uses_the_gpui_kit_tabs() {
+    let source = include_str!("../pages/tasks/events.rs");
+    assert!(source.contains("use gpui_kit::component::tab::{Tab, TabBar};"));
+    assert!(source.contains("TabBar::new(if scope == \"fullscreen\" {"));
+    assert!(source.contains("\"task-fullscreen-tabs\""));
+    assert!(source.contains("\"task-tabs\""));
+    assert!(source.contains(".segmented()"));
+    assert!(source.contains(".selected_index(selected_index)"));
+    assert!(source.contains("tr(lang, \"taskDetailTitle\")"));
+    assert!(source.contains("tr(lang, \"taskEventsTitle\")"));
+    assert!(source.contains(".children(tabs.iter().map(|(_, label)| Tab::new().label(*label)))"));
+    assert!(source.contains("this.events_scroll = ScrollHandle::default();"));
+    assert!(source.contains("this.task_panel_scroll = ScrollHandle::default();"));
+    assert!(!source.contains("fn console_tab("), "页签不能退回手写 div");
+}

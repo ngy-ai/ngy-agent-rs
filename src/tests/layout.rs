@@ -333,12 +333,16 @@ mod click_affordance {
     /// 窄窗入口就是这个按钮）——它和侧栏菜单项同属一类，不是漏装。
     /// `Button::new`（gpui-component 的按钮）与 `PopupMenuItem::new`（弹出菜单项）
     /// 同理：悬停、按下、禁用都由组件自己画，任务台的图标按钮和「⋯」菜单依赖它们。
-    const COMPONENT_OWNED: [&str; 5] = [
+    /// `TabBar::new` / `Tab::new` 也是组件自己负责悬停、焦点、选中与键盘切换
+    /// （ADR-207 任务面板标题栏）。
+    const COMPONENT_OWNED: [&str; 7] = [
         "SidebarMenuItem::new",
         "Checkbox::new",
         "SidebarToggleButton::new",
         "Button::new",
         "PopupMenuItem::new",
+        "TabBar::new",
+        "Tab::new",
     ];
 
     fn line_of(source: &str, offset: usize) -> usize {

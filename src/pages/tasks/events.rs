@@ -8,6 +8,8 @@
 //! the port of `friendlyEvent.js`.
 
 use crate::*;
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::tab::{Tab, TabBar};
 
 impl Shell {
     /// 展开在任务项下边的任务详情 / 任务日志面板（ADR-121）。原第三列合并进来，
@@ -31,7 +33,7 @@ impl Shell {
             .border_1()
             .border_color(theme.border)
             .bg(theme.muted.opacity(0.15))
-            .child(self.task_panel_header(theme, weak.clone(), "inline"));
+            .child(self.task_panel_header(weak.clone(), "inline"));
         if !self.task_pane.todos.is_empty() {
             panel = panel.child(self.todo_panel(theme, weak.clone()));
         }
@@ -45,12 +47,7 @@ impl Shell {
 
     /// 面板标题栏：页签在左，右侧是「全屏」与「在新窗口中打开」两枚图标按钮；
     /// 全屏层自己的标题栏把全屏按钮换成关闭按钮（ADR-121）。
-    fn task_panel_header(
-        &self,
-        theme: &Theme,
-        weak: WeakEntity<Self>,
-        scope: &'static str,
-    ) -> AnyElement {
+    fn task_panel_header(&self, weak: WeakEntity<Self>, scope: &'static str) -> AnyElement {
         let lang = self.lang;
         let mut right = h_flex().items_center().gap_1().flex_shrink_0();
         if scope != "fullscreen" {
@@ -111,7 +108,7 @@ impl Shell {
             .w_full()
             .min_w(px(0.))
             .flex_wrap()
-            .child(self.task_console_tabs(theme, weak, scope))
+            .child(self.task_console_tabs(weak, scope))
             .child(div().flex_1())
             .child(right)
             .into_any_element()
@@ -153,39 +150,43 @@ impl Shell {
         }
     }
 
-    fn task_console_tabs(
-        &self,
-        theme: &Theme,
-        weak: WeakEntity<Self>,
-        scope: &'static str,
-    ) -> AnyElement {
+    /// 面板标题栏的两个页签用 gpui-kit 的 TabBar / Tab（ADR-207）：tab 语义、
+    /// 焦点环与方向键切换由组件负责；内联与全屏层各用一份独立 id，状态不串。
+    fn task_console_tabs(&self, weak: WeakEntity<Self>, scope: &'static str) -> AnyElement {
         let lang = self.lang;
-        let (detail_id, events_id) = if scope == "fullscreen" {
-            ("task-fullscreen-tab-detail", "task-fullscreen-tab-events")
+        let tabs = [
+            (TaskTab::Detail, tr(lang, "taskDetailTitle")),
+            (TaskTab::Events, tr(lang, "taskEventsTitle")),
+        ];
+        let selected_index = tabs
+            .iter()
+            .position(|(tab, _)| *tab == self.task_pane.tab)
+            .unwrap_or(0);
+        TabBar::new(if scope == "fullscreen" {
+            "task-fullscreen-tabs"
         } else {
-            ("task-tab-detail", "task-tab-events")
-        };
-        h_flex()
-            .items_center()
-            .gap_1()
-            .flex_shrink_0()
-            .child(console_tab(
-                theme,
-                weak.clone(),
-                detail_id,
-                tr(lang, "taskDetailTitle"),
-                self.task_pane.tab == TaskTab::Detail,
-                TaskTab::Detail,
-            ))
-            .child(console_tab(
-                theme,
-                weak,
-                events_id,
-                tr(lang, "taskEventsTitle"),
-                self.task_pane.tab == TaskTab::Events,
-                TaskTab::Events,
-            ))
-            .into_any_element()
+            "task-tabs"
+        })
+        .segmented()
+        .small()
+        .selected_index(selected_index)
+        .children(tabs.iter().map(|(_, label)| Tab::new().label(*label)))
+        .on_click(move |index, _window, app| {
+            let Some((tab, _)) = tabs.get(*index) else {
+                return;
+            };
+            let tab = *tab;
+            let target = weak.clone();
+            let _ = target.update(app, |this, cx| {
+                if this.task_pane.tab != tab {
+                    this.task_pane.tab = tab;
+                    this.events_scroll = ScrollHandle::default();
+                    this.task_panel_scroll = ScrollHandle::default();
+                }
+                cx.notify();
+            });
+        })
+        .into_any_element()
     }
 
     /// 全屏查看：任务详情 / 任务日志盖满整窗，标题栏页签与「在新窗口中打开」仍在，
@@ -219,7 +220,7 @@ impl Shell {
                             .py_2()
                             .border_b_1()
                             .border_color(theme.border)
-                            .child(self.task_panel_header(theme, weak.clone(), "fullscreen")),
+                            .child(self.task_panel_header(weak.clone(), "fullscreen")),
                     )
                     .child(
                         // 外面必须是 flex 盒：`div()` 是 block，`flex_1` 在 block 里不
@@ -369,46 +370,4 @@ impl Shell {
             )
             .into_any_element()
     }
-}
-
-fn console_tab(
-    theme: &Theme,
-    weak: WeakEntity<Shell>,
-    id: &'static str,
-    label: &'static str,
-    active: bool,
-    tab: TaskTab,
-) -> Stateful<Div> {
-    div()
-        .id(id)
-        .px_3()
-        .py_1()
-        .rounded_md()
-        .border_1()
-        .border_color(if active { theme.primary } else { theme.border })
-        .when(active, |this| this.bg(theme.primary.opacity(0.12)))
-        .text_xs()
-        .font_weight(if active {
-            FontWeight::SEMIBOLD
-        } else {
-            FontWeight::NORMAL
-        })
-        .text_color(if active {
-            theme.primary
-        } else {
-            theme.muted_foreground
-        })
-        .cursor_pointer()
-        .child(label)
-        .click(theme, move |_, _, app| {
-            let target = weak.clone();
-            let _ = target.update(app, |this, cx| {
-                if this.task_pane.tab != tab {
-                    this.task_pane.tab = tab;
-                    this.events_scroll = ScrollHandle::default();
-                    this.task_panel_scroll = ScrollHandle::default();
-                }
-                cx.notify();
-            });
-        })
 }
