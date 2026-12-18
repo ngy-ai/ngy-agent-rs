@@ -8,6 +8,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::pages::code::open_with::{code_open_suffix_is_builtin, normalize_code_open_suffix};
 use crate::*;
 
 /// 外观三态：跟随系统、固定浅色、固定深色（ADR-051）。
@@ -128,6 +129,9 @@ pub(crate) struct UiPrefs {
     pub(crate) git_view: GitViewChoice,
     /// 编辑器按文件类别记住的默认打开方式（ADR-218）；缺省是文本编辑器。
     pub(crate) open_with: BTreeMap<CodeOpenFamily, CodeOpenMode>,
+    /// 用户通过「文件编辑器配置」页添加的自定义后缀规则（ADR-233）：键为
+    /// 小写后缀（如 `tpl`），值为文件类型与默认编辑器；内置三类仍走 `open_with`。
+    pub(crate) open_with_suffixes: BTreeMap<String, CodeOpenRule>,
     /// 任务台上次打开的会话 id（ADR-170）；下次启动回到它。没有就是走默认的
     /// 「最近更新的一条」，与旧版本行为一致。
     pub(crate) open_session: Option<String>,
@@ -148,6 +152,7 @@ impl UiPrefs {
             lang: i18n::from_os(),
             git_view: GitViewChoice::Tree,
             open_with: BTreeMap::new(),
+            open_with_suffixes: BTreeMap::new(),
             open_session: None,
             open_task: None,
             open_outside: false,
@@ -168,7 +173,7 @@ impl UiPrefs {
     }
 }
 
-/// 偏好文件长这样：`{"theme":"dark","lang":"zh-TW","gitView":"tree","openSession":"s-42","openTask":"t-9","openOutside":false,"openWith":{"svg":"image-viewer"}}`。
+/// 偏好文件长这样：`{"theme":"dark","lang":"zh-TW","gitView":"tree","openSession":"s-42","openTask":"t-9","openOutside":false,"openWith":{"svg":"image-viewer"},"openWithSuffixes":{"*.tpl":{"kind":"html","mode":"html-preview"}}}`。
 ///
 /// 一个键也写成对象，因为下一件要记的偏好（窗口尺寸、上次停在那一页）迟早会来，换格式
 /// 就要迁移；而多一层花括号是免费的。旧的只有 `theme` 的那份照样读得动：缺 `lang` 就
@@ -191,17 +196,68 @@ fn json_open_with_field(defaults: &BTreeMap<CodeOpenFamily, CodeOpenMode>) -> St
     format!("{{{}}}", entries.join(","))
 }
 
+/// `openWithSuffixes` 保存用户添加的后缀规则：键写回带 `*.` 的形式，值同时
+/// 记录文件类型和默认编辑器（两者都必须合法，读回时才不会猜错类别）。
+fn json_open_with_suffixes_field(suffixes: &BTreeMap<String, CodeOpenRule>) -> String {
+    let entries: Vec<String> = suffixes
+        .iter()
+        .filter_map(|(suffix, rule)| {
+            let key = serde_json::to_string(&format!("*.{suffix}")).ok()?;
+            Some(format!(
+                "{key}:{{\"kind\":\"{}\",\"mode\":\"{}\"}}",
+                rule.kind.saved(),
+                rule.mode.saved()
+            ))
+        })
+        .collect();
+    format!("{{{}}}", entries.join(","))
+}
+
 pub(crate) fn ui_prefs_state(prefs: &UiPrefs) -> String {
     format!(
-        "{{\"theme\":\"{}\",\"lang\":\"{}\",\"gitView\":\"{}\",\"openSession\":{},\"openTask\":{},\"openOutside\":{},\"openWith\":{}}}\n",
+        "{{\"theme\":\"{}\",\"lang\":\"{}\",\"gitView\":\"{}\",\"openSession\":{},\"openTask\":{},\"openOutside\":{},\"openWith\":{},\"openWithSuffixes\":{}}}\n",
         prefs.theme.saved(),
         prefs.lang.code(),
         prefs.git_view.saved(),
         json_string_field(&prefs.open_session),
         json_string_field(&prefs.open_task),
         prefs.open_outside,
-        json_open_with_field(&prefs.open_with)
+        json_open_with_field(&prefs.open_with),
+        json_open_with_suffixes_field(&prefs.open_with_suffixes)
     )
+}
+
+fn parse_open_with_suffixes(value: Option<&serde_json::Value>) -> BTreeMap<String, CodeOpenRule> {
+    let Some(entries) = value.and_then(serde_json::Value::as_object) else {
+        return BTreeMap::new();
+    };
+    let mut suffixes = BTreeMap::new();
+    for (raw_key, raw_rule) in entries {
+        let Some(suffix) = normalize_code_open_suffix(raw_key) else {
+            continue;
+        };
+        if code_open_suffix_is_builtin(&suffix) || suffixes.contains_key(&suffix) {
+            continue;
+        }
+        let Some(rule) = raw_rule.as_object() else {
+            continue;
+        };
+        let kind = rule
+            .get("kind")
+            .and_then(serde_json::Value::as_str)
+            .and_then(CodeOpenKind::from_saved);
+        let mode = rule
+            .get("mode")
+            .and_then(serde_json::Value::as_str)
+            .and_then(CodeOpenMode::from_saved);
+        let (Some(kind), Some(mode)) = (kind, mode) else {
+            continue;
+        };
+        if let Some(rule) = CodeOpenRule::new(kind, mode) {
+            suffixes.insert(suffix, rule);
+        }
+    }
+    suffixes
 }
 
 /// 读回偏好。字段坏掉只影响它自己：`theme` 认不出就跟随系统，`lang` 认不出就系统语言，
@@ -237,6 +293,7 @@ pub(crate) fn ui_prefs_from_state(text: &str) -> UiPrefs {
                     .collect()
             })
             .unwrap_or_default(),
+        open_with_suffixes: parse_open_with_suffixes(value.get("openWithSuffixes")),
         open_session: field("openSession")
             .filter(|id| !id.is_empty())
             .map(str::to_string),
@@ -319,6 +376,7 @@ impl Shell {
             lang: self.lang,
             git_view: self.git_view_default,
             open_with: self.open_with_defaults.clone(),
+            open_with_suffixes: self.open_with_suffixes.clone(),
             open_session: self.selected_session.clone(),
             open_task: self.selected_task.clone(),
             open_outside: self.open_outside,

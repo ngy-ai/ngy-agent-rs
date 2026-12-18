@@ -138,6 +138,17 @@ mod layout_budget {
             ],
             200.,
         );
+        // 文件编辑器配置（ADR-229 / ADR-233）：后缀、默认编辑器与操作列固定，
+        // 文件类型列吃剩余宽度；按包含自定义规则操作列的最宽一档算。
+        fits(
+            "文件编辑器配置",
+            &[
+                FILE_EDITOR_PATTERN_WIDTH,
+                FILE_EDITOR_MODE_WIDTH,
+                FILE_EDITOR_ACTIONS_WIDTH,
+            ],
+            200.,
+        );
     }
 
     /// The arithmetic above is only as good as this number. If the window, the

@@ -37,8 +37,8 @@ pub(crate) use code::model::{
     is_external_code_href, resolve_code_preview_path,
 };
 pub(crate) use code::open_with::{
-    CodeOpenFamily, CodeOpenMode, code_default_open_mode_for_family, code_default_preview_mode,
-    code_open_mode_available,
+    CodeOpenFamily, CodeOpenKind, CodeOpenMode, CodeOpenRule, code_default_open_mode_for_family,
+    code_default_preview_mode,
 };
 pub(crate) use code::outside::*;
 pub(crate) use code::{
@@ -48,4 +48,5 @@ pub(crate) use code::{
 pub(crate) use tasks::{TaskChangesState, TaskRowLayout};
 pub(crate) use tasks::workspace_menu::{fill_group_menu, workspace_delete_question};
 pub(crate) use overview::*;
+pub(crate) use file_editors::FileEditorForm;
 pub(crate) use skills::*;

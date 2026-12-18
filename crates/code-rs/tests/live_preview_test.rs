@@ -267,3 +267,41 @@ fn editor_buffers_override_disk_and_clear_with_the_watch() {
     assert_eq!(state.root(), None);
     assert_eq!(state.response("/index.html").status, 404);
 }
+
+#[test]
+fn custom_html_suffixes_are_served_as_html() {
+    let tree = TempTree::new("custom-html");
+    write(&tree.root, "page.tpl", "<h1>tpl</h1>");
+    write(&tree.root, "notes.mdx", "# notes");
+
+    let state = LivePreviewState::new();
+    let watch = LivePreviewWatch::start(state.clone(), &tree.root).unwrap();
+    assert_eq!(
+        state.response("/page.tpl").content_type,
+        "application/octet-stream",
+        "没有配置规则时扩展名按原样回落"
+    );
+
+    let before = state.revision();
+    state.set_html_suffixes(["tpl".to_string()]);
+    assert!(state.revision() > before);
+    let tpl = state.response("/page.tpl");
+    assert_eq!(tpl.status, 200);
+    assert_eq!(tpl.content_type, "text/html; charset=utf-8");
+    assert_eq!(tpl.body, b"<h1>tpl</h1>");
+    assert_eq!(
+        state.response("/notes.mdx").content_type,
+        "application/octet-stream"
+    );
+
+    // 编辑器未保存的覆盖正文沿用同一个自定义后缀的 HTML 类型。
+    state.set_buffer("page.tpl", "<h1>dirty</h1>");
+    let dirty = state.response("/page.tpl");
+    assert_eq!(dirty.content_type, "text/html; charset=utf-8");
+    assert_eq!(dirty.body, b"<h1>dirty</h1>");
+
+    let stable = state.revision();
+    state.set_html_suffixes(["tpl".to_string()]);
+    assert_eq!(state.revision(), stable);
+    drop(watch);
+}

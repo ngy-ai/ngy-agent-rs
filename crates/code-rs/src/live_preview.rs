@@ -6,7 +6,7 @@
 //! directory indexes / listings, and watches the workspace so the window can
 //! reload the webview when a file changes.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
@@ -20,7 +20,7 @@ use crate::CodeError;
 
 mod file;
 pub use file::live_preview_mime;
-use file::file_response;
+use file::preview_file_response;
 
 pub const LIVE_PREVIEW_PROTOCOL: &str = "ngylive";
 pub const LIVE_PREVIEW_ORIGIN: &str = "http://ngylive.localhost";
@@ -82,6 +82,9 @@ impl LivePreviewResponse {
 pub struct LivePreviewState {
     root: RwLock<Option<PathBuf>>,
     buffers: RwLock<BTreeMap<String, String>>,
+    /// 用户按 HTML 类型添加的额外后缀（ADR-233）；内置 html / htm 仍由
+    /// `live_preview_mime` 直接匹配。
+    html_suffixes: RwLock<BTreeSet<String>>,
     revision: AtomicU64,
     watch_token: AtomicU64,
 }
@@ -103,6 +106,25 @@ impl LivePreviewState {
                 .clear();
         }
         self.bump();
+    }
+
+    /// 记住按 HTML 提供内容类型的自定义后缀（ADR-233）：配置了自定义 HTML
+    /// 规则后，实时预览里的 `.tpl` 等文件才能被 WebView 当文档渲染。
+    pub fn set_html_suffixes(&self, suffixes: impl IntoIterator<Item = String>) {
+        let next: BTreeSet<String> = suffixes
+            .into_iter()
+            .map(|suffix| suffix.trim().trim_start_matches("*.").to_ascii_lowercase())
+            .filter(|suffix| !suffix.is_empty())
+            .collect();
+        let mut current = self
+            .html_suffixes
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if *current != next {
+            *current = next;
+            drop(current);
+            self.bump();
+        }
     }
 
     pub fn root(&self) -> Option<PathBuf> {
@@ -195,7 +217,17 @@ impl LivePreviewState {
         let Some(root) = self.root() else {
             return LivePreviewResponse::status(404);
         };
-        live_preview_response_with_buffers(&root, url_path, |relative| self.buffer(relative))
+        let html_suffixes = self
+            .html_suffixes
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone();
+        live_preview_response_with_buffers_and_html_suffixes(
+            &root,
+            url_path,
+            |relative| self.buffer(relative),
+            &html_suffixes,
+        )
     }
 }
 
@@ -570,7 +602,12 @@ fn directory_listing(dir: &Path, segments: &[String]) -> LivePreviewResponse {
 
 /// Serve one `ngylive` protocol request from `root`.
 pub fn live_preview_response(root: &Path, url_path: &str) -> LivePreviewResponse {
-    live_preview_response_with_buffers(root, url_path, |_| None)
+    live_preview_response_with_buffers_and_html_suffixes(
+        root,
+        url_path,
+        |_| None,
+        &BTreeSet::new(),
+    )
 }
 
 /// Serve a request, letting `buffer` replace the body of any resolved
@@ -579,6 +616,23 @@ pub fn live_preview_response_with_buffers<F>(
     root: &Path,
     url_path: &str,
     buffer: F,
+) -> LivePreviewResponse
+where
+    F: Fn(&str) -> Option<String>,
+{
+    live_preview_response_with_buffers_and_html_suffixes(
+        root,
+        url_path,
+        buffer,
+        &BTreeSet::new(),
+    )
+}
+
+fn live_preview_response_with_buffers_and_html_suffixes<F>(
+    root: &Path,
+    url_path: &str,
+    buffer: F,
+    html_suffixes: &BTreeSet<String>,
 ) -> LivePreviewResponse
 where
     F: Fn(&str) -> Option<String>,
@@ -624,24 +678,12 @@ where
             };
         }
         if let Some(index) = directory_index(&canonical) {
-            return preview_file_response(&root, &index, &buffer);
+            return preview_file_response(&root, &index, &buffer, html_suffixes);
         }
         return directory_listing(&canonical, &segments);
     }
     if canonical.is_file() {
-        return preview_file_response(&root, &canonical, &buffer);
+        return preview_file_response(&root, &canonical, &buffer, html_suffixes);
     }
     LivePreviewResponse::status(404)
-}
-
-fn preview_file_response<F>(root: &Path, canonical: &Path, buffer: &F) -> LivePreviewResponse
-where
-    F: Fn(&str) -> Option<String>,
-{
-    if let Some(relative) = relative_from_absolute(root, canonical)
-        && let Some(body) = buffer(&relative)
-    {
-        return LivePreviewResponse::ok(live_preview_mime(canonical), body.into_bytes());
-    }
-    file_response(canonical)
 }

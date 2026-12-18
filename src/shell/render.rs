@@ -307,6 +307,11 @@ impl Render for Shell {
         if self.schedule_delete_pending.is_some() {
             frame = frame.child(self.schedule_delete_modal(cx));
         }
+        // 文件编辑器配置页的「添加」模态层（ADR-233）：遮罩点一下收起，卡片
+        // 自己 `occlude`，与其它管理页表单同一形状。
+        if self.file_editor_form.is_some() {
+            frame = frame.child(self.file_editor_modal(cx));
+        }
         // 工具详情模态层（ADR-110）：遮罩 + 居中卡片，卡片内是元信息、参数、
         // 测试输入与结果；点遮罩或关闭按钮收起。
         if self.tool_detail.is_some() {

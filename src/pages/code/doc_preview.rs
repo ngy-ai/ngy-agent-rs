@@ -263,7 +263,7 @@ impl Shell {
             return None;
         }
         let kind = tab.open_mode.preview_kind()?;
-        (code_preview_kind_for_path(&tab.path) == Some(kind)).then_some(kind)
+        (self.code_path_preview_kind(&tab.path) == Some(kind)).then_some(kind)
     }
 
     /// HTML 预览此时是否真的显示在屏幕上（编辑区在整页模式或停靠文件列里
@@ -332,6 +332,7 @@ impl Shell {
             || self.task_pane.panel_fullscreen
             || self.schedule_form_open
             || self.schedule_delete_pending.is_some()
+            || self.file_editor_form.is_some()
             || self.tool_detail.is_some()
             || self.tool_test.confirm.is_some()
             || self.code.open_with_menu_open
@@ -350,6 +351,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.sync_code_live_preview_html_suffixes();
         if self.code.html_preview.is_some() || self.code.html_preview_loading {
             return;
         }
@@ -361,7 +363,7 @@ impl Shell {
         let Some(path) = self.code.active_tab.clone() else {
             return;
         };
-        if code_preview_kind_for_path(&path) != Some(CodePreviewKind::Html) {
+        if self.code_path_preview_kind(&path) != Some(CodePreviewKind::Html) {
             return;
         }
         let html = self

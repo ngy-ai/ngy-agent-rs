@@ -361,6 +361,8 @@ impl Shell {
             lang: prefs.lang,
             git_view_default: prefs.git_view,
             open_with_defaults: prefs.open_with,
+            open_with_suffixes: prefs.open_with_suffixes,
+            file_editor_form: None,
             open_outside: prefs.open_outside,
             _appearance_subscription: appearance_subscription,
             narrow,

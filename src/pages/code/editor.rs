@@ -1,6 +1,7 @@
 //! 编辑区：页签条、当前文件的编辑器和空态。支持 Ctrl+S 保存、Ctrl+W 关页签，
 //! 未保存的页签在标题上带一个点、状态栏写「未保存」。
 
+use super::open_with::code_open_modes_for_path_with;
 use crate::*;
 
 impl Shell {
@@ -344,6 +345,7 @@ impl Shell {
     }
 
     pub(crate) fn rename_code_tab(&mut self, old: &str, new: &str) {
+        let new_modes = code_open_modes_for_path_with(new, &self.open_with_suffixes);
         for tab in &mut self.code.tabs {
             if tab.checkpoint_view {
                 continue;
@@ -353,7 +355,7 @@ impl Shell {
                 if tab.key == old {
                     tab.key = new.to_string();
                 }
-                if !code_open_mode_available(new, tab.open_mode) {
+                if !new_modes.contains(&tab.open_mode) {
                     tab.open_mode = CodeOpenMode::Text;
                 }
             }

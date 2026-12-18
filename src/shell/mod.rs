@@ -529,6 +529,11 @@ pub(crate) struct Shell {
     /// 编辑器按文件类别记住的默认打开方式（ADR-218），来自 `ui.json` 的
     /// `openWith`；打开可预览文件时用它决定初始 `CodeTab.open_mode`。
     pub(crate) open_with_defaults: BTreeMap<CodeOpenFamily, CodeOpenMode>,
+    /// 用户通过「文件编辑器配置」页添加的自定义后缀规则（ADR-233），来自
+    /// `ui.json` 的 `openWithSuffixes`；打开文件时优先于内置类别。
+    pub(crate) open_with_suffixes: BTreeMap<String, CodeOpenRule>,
+    /// 文件编辑器配置页的添加模态层草稿；`None` 表示未打开。
+    pub(crate) file_editor_form: Option<FileEditorForm>,
     /// 是否已允许直接打开工作区外文件（ADR-181）：工作区外文件的确认层里勾选
     /// 「记住我对所有工作区的决定」并点打开后为真，写进 `ui.json`；之后拖入的
     /// 工作区外文件不再逐次询问。

@@ -318,6 +318,15 @@ pub(crate) const WORKSPACE_RENAME_WIDTH: f32 = 420.;
 /// 查看根路径层（ADR-112）：路径要整行读，560 让长路径少折一行。
 pub(crate) const WORKSPACE_ROOT_VIEW_WIDTH: f32 = 560.;
 
+/// 文件编辑器配置表（ADR-229 / ADR-233）：后缀范围、弹性的文件类型列、
+/// 默认编辑器下拉与自定义规则的操作列。按 977 内容宽算，固定列加左右内边距
+/// 共 648，给文件类型列留 329，长后缀与俄语选项都放得下。
+pub(crate) const FILE_EDITOR_PATTERN_WIDTH: f32 = 220.;
+pub(crate) const FILE_EDITOR_MODE_WIDTH: f32 = 300.;
+pub(crate) const FILE_EDITOR_ACTIONS_WIDTH: f32 = 96.;
+/// 添加文件编辑器配置模态层的宽度：与另外几处表单模态层同一个 640。
+pub(crate) const FILE_EDITOR_MODAL_WIDTH: f32 = 640.;
+
 /// 定时任务表单模态层的宽度：与另外几处表单模态层同一个 640。
 pub(crate) const SCHEDULE_MODAL_WIDTH: f32 = 640.;
 /// 定时任务删除确认层：与另外几处确认层同一个 480。

@@ -344,6 +344,7 @@ impl Shell {
             Page::Workspaces => Some(self.workspaces_header_actions(cx)),
             Page::Skills => Some(self.skills_header_actions(cx)),
             Page::Schedules => self.schedules_header_actions(cx),
+            Page::FileEditors => Some(self.file_editors_header_actions(cx)),
             _ => None,
         }
     }

@@ -15,14 +15,35 @@
 mod rules;
 pub(crate) use rules::*;
 
-use super::{code_preview_kind_for_path, CodePreviewKind, CodeTab, CodeTabContent};
+use super::{CodePreviewKind, CodeTab, CodeTabContent};
 use crate::*;
 use gpui_kit::component::Sizable as _;
 
 impl Shell {
     /// 打开文件时的初始读法：按 `ui.json` 里记住的类别默认值。
     pub(crate) fn default_code_open_mode(&self, path: &str) -> CodeOpenMode {
-        code_default_open_mode_for(path, &self.open_with_defaults)
+        code_default_open_mode_for_path_with(
+            path,
+            &self.open_with_defaults,
+            &self.open_with_suffixes,
+        )
+    }
+
+    /// 路径在用户规则与内置类别下真正的预览种类；HTML / Markdown 自定义
+    /// 后缀的预览靠它放行。
+    pub(crate) fn code_path_preview_kind(&self, path: &str) -> Option<CodePreviewKind> {
+        code_preview_kind_for_path_with(path, &self.open_with_suffixes)
+    }
+
+    fn code_open_pattern(&self, path: &str) -> String {
+        let suffix = code_open_extension(path);
+        if self.open_with_suffixes.contains_key(&suffix) {
+            return format!("*.{suffix}");
+        }
+        CodeOpenFamily::for_path(path)
+            .map(CodeOpenFamily::pattern)
+            .unwrap_or("")
+            .to_string()
     }
 
     /// 面包屑右端的打开方式下拉。只有文本页签且确有多种读法时才出现；
@@ -32,7 +53,7 @@ impl Shell {
         if !matches!(tab.content, CodeTabContent::Text { .. }) {
             return None;
         }
-        let modes = code_open_modes_for_path(&tab.path);
+        let modes = code_open_modes_for_path_with(&tab.path, &self.open_with_suffixes);
         if modes.len() <= 1 {
             return None;
         }
@@ -42,15 +63,13 @@ impl Shell {
         let label = tr(lang, current.label_key()).to_string();
         let tooltip = tr(lang, "codeOpenWith").to_string();
         let default_mode = self.default_code_open_mode(&path);
-        let pattern = CodeOpenFamily::for_path(&path)
-            .map(CodeOpenFamily::pattern)
-            .unwrap_or("");
+        let pattern = self.code_open_pattern(&path);
         let weak = cx.weak_entity();
         let menu_target = weak.clone();
         let menu_path = path.clone();
         let set_default_target = weak.clone();
         let set_default_path = path.clone();
-        let browser_preview = code_preview_kind_for_path(&path) == Some(CodePreviewKind::Html);
+        let browser_preview = self.code_path_preview_kind(&path) == Some(CodePreviewKind::Html);
         let browser_target = weak.clone();
         let browser_path = path;
         let menu_open_target = cx.weak_entity();
@@ -101,7 +120,7 @@ impl Shell {
                     let submenu_target = set_default_target.clone();
                     let submenu_path = set_default_path.clone();
                     menu = menu.separator().submenu(
-                        trf(lang, "codeOpenWithSetDefault", &[pattern]),
+                        trf(lang, "codeOpenWithSetDefault", &[pattern.as_str()]),
                         window,
                         cx,
                         move |submenu, _, _| {
@@ -150,7 +169,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !code_open_mode_available(path, mode) {
+        if !code_open_modes_for_path_with(path, &self.open_with_suffixes).contains(&mode) {
             return;
         }
         let Some(tab) = self.code.tabs.iter().find(|tab| tab.key == path) else {
@@ -203,11 +222,61 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !code_set_default_open_mode(&mut self.open_with_defaults, path, mode) {
+        if !code_set_default_open_mode_with(
+            &mut self.open_with_defaults,
+            &mut self.open_with_suffixes,
+            path,
+            mode,
+        ) {
             return;
         }
         self.persist_code_default_open_mode(cx);
         self.set_code_open_mode(path, mode, window, cx);
+    }
+
+    /// 配置页对自定义行切换默认编辑器（ADR-233）：只改该后缀规则并写盘，
+    /// 不触碰已打开页签。
+    pub(crate) fn set_code_open_suffix_mode(
+        &mut self,
+        suffix: &str,
+        mode: CodeOpenMode,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(rule) = self.open_with_suffixes.get_mut(suffix) else {
+            return false;
+        };
+        if !rule.kind.modes().contains(&mode) {
+            return false;
+        }
+        rule.mode = mode;
+        self.persist_code_default_open_mode(cx);
+        true
+    }
+
+    /// 添加一条自定义后缀规则并立刻写盘；返回归一化后的后缀。
+    pub(crate) fn add_code_open_suffix(
+        &mut self,
+        raw: &str,
+        kind: CodeOpenKind,
+        mode: CodeOpenMode,
+        cx: &mut Context<Self>,
+    ) -> Result<String, CodeOpenSuffixError> {
+        let suffix = validate_code_open_suffix(raw, &self.open_with_suffixes)?;
+        let Some(rule) = CodeOpenRule::new(kind, mode) else {
+            return Err(CodeOpenSuffixError::Invalid);
+        };
+        self.open_with_suffixes.insert(suffix.clone(), rule);
+        self.persist_code_default_open_mode(cx);
+        Ok(suffix)
+    }
+
+    /// 移除一条自定义后缀规则；内置三类不存进 `open_with_suffixes`，点不到这里。
+    pub(crate) fn remove_code_open_suffix(&mut self, suffix: &str, cx: &mut Context<Self>) -> bool {
+        if self.open_with_suffixes.remove(suffix).is_none() {
+            return false;
+        }
+        self.persist_code_default_open_mode(cx);
+        true
     }
 
     /// 记住一类文件的默认编辑器并立刻写盘（ADR-218 / 229）：本次运行后续
@@ -226,7 +295,20 @@ impl Shell {
         true
     }
 
+    /// 把自定义 HTML 后缀同步给实时预览协议（ADR-233）：`.tpl` 等文件按
+    /// `text/html` 返回，WebView 才会把它们当文档渲染。
+    pub(crate) fn sync_code_live_preview_html_suffixes(&self) {
+        let suffixes: Vec<String> = self
+            .open_with_suffixes
+            .iter()
+            .filter(|(_, rule)| rule.kind == CodeOpenKind::Html)
+            .map(|(suffix, _)| suffix.clone())
+            .collect();
+        self.code.live_preview_shared.set_html_suffixes(suffixes);
+    }
+
     fn persist_code_default_open_mode(&mut self, cx: &mut Context<Self>) {
+        self.sync_code_live_preview_html_suffixes();
         save_ui_prefs(&self.ui_prefs());
         cx.notify();
     }

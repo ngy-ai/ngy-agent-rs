@@ -5,9 +5,14 @@ use std::collections::BTreeMap;
 
 use crate::i18n::{self, Lang};
 use crate::pages::code::open_with::{
-    CodeOpenFamily, CodeOpenMode, code_default_open_mode_for, code_set_default_open_mode_for_family,
+    CodeOpenFamily, CodeOpenKind, CodeOpenMode, CodeOpenRule, CodeOpenSuffixError,
+    code_default_open_mode_for, code_default_open_mode_for_path_with,
+    code_open_modes_for_path_with, code_preview_kind_for_path_with,
+    code_set_default_open_mode_for_family, code_set_default_open_mode_with,
+    normalize_code_open_suffix, validate_code_open_suffix,
 };
 use crate::{NAV_GROUPS, Page, UiPrefs, ui_prefs_from_state, ui_prefs_state};
+use crate::pages::code::model::CodePreviewKind;
 
 #[test]
 fn file_editor_page_sits_in_the_system_group_after_appearance() {
@@ -100,8 +105,10 @@ fn defaults_from_the_page_apply_in_session_and_survive_restart() {
 fn file_editor_page_uses_the_shared_defaults_and_persists_each_pick() {
     let page = include_str!("../pages/file_editors.rs");
     let chrome = include_str!("../shell/chrome.rs");
+    let render = include_str!("../shell/render.rs");
     let open_with = include_str!("../pages/code/open_with.rs");
     let editor = include_str!("../pages/code/editor.rs");
+    let doc_preview = include_str!("../pages/code/doc_preview.rs");
 
     assert!(
         page.contains("CodeOpenFamily::ALL")
@@ -128,6 +135,33 @@ fn file_editor_page_uses_the_shared_defaults_and_persists_each_pick() {
         chrome.contains("Page::FileEditors => self.file_editors_page(cx)"),
         "壳层必须把新页面接到侧栏导航"
     );
+    assert!(
+        page.contains("file_editors_header_actions")
+            && page.contains("guiFileEditorsAdd")
+            && page.contains("open_file_editor_form")
+            && page.contains("file_editor_modal")
+            && page.contains("CodeOpenKind::ALL")
+            && page.contains("set_code_open_suffix_mode")
+            && page.contains("remove_code_open_suffix"),
+        "配置页要有标题栏添加按钮、添加模态层与自定义行的编辑 / 移除"
+    );
+    assert!(
+        chrome.contains("Page::FileEditors => Some(self.file_editors_header_actions(cx))")
+            && render.contains("if self.file_editor_form.is_some()")
+            && render.contains("file_editor_modal"),
+        "壳层要把添加按钮放到标题栏右端并把模态层挂到窗口根"
+    );
+    assert!(
+        doc_preview.contains("self.code_path_preview_kind(&tab.path)")
+            && doc_preview.contains("self.code_path_preview_kind(&path)"),
+        "自定义 HTML / Markdown 后缀的预览要按规则放行"
+    );
+    assert!(
+        open_with.contains("code_open_modes_for_path_with")
+            && open_with.contains("code_default_open_mode_for_path_with")
+            && open_with.contains("code_open_pattern"),
+        "打开方式菜单与默认打开都要读取自定义后缀规则"
+    );
 }
 
 #[test]
@@ -138,10 +172,19 @@ fn file_editor_labels_exist_in_every_language() {
         "guiFileEditorsSuffix",
         "guiFileEditorsKind",
         "guiFileEditorsDefault",
+        "guiFileEditorsActions",
+        "guiFileEditorsAdd",
+        "guiFileEditorAddTitle",
+        "guiFileEditorSuffixPlaceholder",
         "guiFileEditorKindHtml",
         "guiFileEditorKindMarkdown",
         "guiFileEditorKindSvg",
+        "guiFileEditorKindText",
         "guiFileEditorsHint",
+        "guiFileEditorSuffixErrorEmpty",
+        "guiFileEditorSuffixErrorInvalid",
+        "guiFileEditorSuffixErrorBuiltin",
+        "guiFileEditorSuffixErrorDuplicate",
     ];
     for lang in i18n::LOCALES {
         for key in keys {
@@ -156,6 +199,17 @@ fn file_editor_labels_exist_in_every_language() {
         );
         assert!(!family.pattern().is_empty());
     }
+    for kind in CodeOpenKind::ALL {
+        for lang in i18n::LOCALES {
+            assert!(
+                i18n::has_key(lang, kind.label_key()),
+                "{} 缺 {} 的类型名",
+                lang.code(),
+                kind.saved()
+            );
+        }
+        assert_eq!(CodeOpenKind::from_saved(kind.saved()), Some(kind));
+    }
     assert_eq!(
         i18n::tr(Lang::ZhCn, "guiFileEditorConfig"),
         "文件编辑器配置"
@@ -163,5 +217,206 @@ fn file_editor_labels_exist_in_every_language() {
     assert_eq!(
         i18n::tr(Lang::En, "guiFileEditorConfig"),
         "File editor defaults"
+    );
+}
+
+#[test]
+fn custom_suffixes_are_normalized_and_validated() {
+    assert_eq!(
+        normalize_code_open_suffix("*.Tpl"),
+        Some("tpl".to_string())
+    );
+    assert_eq!(
+        normalize_code_open_suffix(" .mdx "),
+        Some("mdx".to_string())
+    );
+    assert_eq!(
+        normalize_code_open_suffix("c++"),
+        Some("c++".to_string())
+    );
+    for invalid in ["", "   ", "*", "*.", "a b", "a.b", "a/b", "a\\b", "x*"] {
+        assert_eq!(normalize_code_open_suffix(invalid), None, "{invalid:?}");
+    }
+
+    let mut suffixes = BTreeMap::new();
+    assert_eq!(
+        validate_code_open_suffix("   ", &suffixes),
+        Err(CodeOpenSuffixError::Empty)
+    );
+    assert_eq!(
+        validate_code_open_suffix("bad suffix", &suffixes),
+        Err(CodeOpenSuffixError::Invalid)
+    );
+    for builtin in ["html", "HTM", "*.md", "markdown", "svg"] {
+        assert_eq!(
+            validate_code_open_suffix(builtin, &suffixes),
+            Err(CodeOpenSuffixError::Builtin),
+            "{builtin} 已由内置行覆盖"
+        );
+    }
+    suffixes.insert(
+        "tpl".to_string(),
+        CodeOpenRule::new(CodeOpenKind::Html, CodeOpenMode::HtmlPreview).unwrap(),
+    );
+    assert_eq!(
+        validate_code_open_suffix("*.TPL", &suffixes),
+        Err(CodeOpenSuffixError::Duplicate)
+    );
+    assert_eq!(
+        validate_code_open_suffix("*.mdx", &suffixes),
+        Ok("mdx".to_string())
+    );
+    assert!(
+        CodeOpenRule::new(CodeOpenKind::Svg, CodeOpenMode::HtmlPreview).is_none(),
+        "不属于该类别的编辑器不能建规则"
+    );
+}
+
+#[test]
+fn custom_suffix_rules_drive_open_modes_and_survive_restart() {
+    let mut defaults = BTreeMap::new();
+    let mut suffixes = BTreeMap::new();
+    suffixes.insert(
+        "tpl".to_string(),
+        CodeOpenRule::new(CodeOpenKind::Html, CodeOpenMode::HtmlPreview).unwrap(),
+    );
+    suffixes.insert(
+        "mdx".to_string(),
+        CodeOpenRule::new(CodeOpenKind::Markdown, CodeOpenMode::MarkdownSplit).unwrap(),
+    );
+    suffixes.insert(
+        "svgx".to_string(),
+        CodeOpenRule::new(CodeOpenKind::Svg, CodeOpenMode::ImageViewer).unwrap(),
+    );
+    suffixes.insert(
+        "note".to_string(),
+        CodeOpenRule::new(CodeOpenKind::Text, CodeOpenMode::Text).unwrap(),
+    );
+
+    assert_eq!(
+        code_default_open_mode_for_path_with("templates/page.TPL", &defaults, &suffixes),
+        CodeOpenMode::HtmlPreview
+    );
+    assert_eq!(
+        code_open_modes_for_path_with("templates/page.tpl", &suffixes),
+        &[
+            CodeOpenMode::Text,
+            CodeOpenMode::HtmlPreview,
+            CodeOpenMode::LivePreview
+        ][..]
+    );
+    assert_eq!(
+        code_preview_kind_for_path_with("templates/page.tpl", &suffixes),
+        Some(CodePreviewKind::Html)
+    );
+    assert_eq!(
+        code_default_open_mode_for_path_with("C:\\tmp\\page.tpl", &defaults, &suffixes),
+        CodeOpenMode::HtmlPreview,
+        "Windows 反斜杠路径也要命中后缀规则"
+    );
+    assert_eq!(
+        code_default_open_mode_for_path_with("docs/guide.mdx", &defaults, &suffixes),
+        CodeOpenMode::MarkdownSplit
+    );
+    assert_eq!(
+        code_preview_kind_for_path_with("docs/guide.mdx", &suffixes),
+        Some(CodePreviewKind::Markdown)
+    );
+    assert_eq!(
+        code_open_modes_for_path_with("assets/icon.svgx", &suffixes),
+        &[CodeOpenMode::Text, CodeOpenMode::ImageViewer][..]
+    );
+    assert_eq!(
+        code_default_open_mode_for_path_with("notes/draft.note", &defaults, &suffixes),
+        CodeOpenMode::Text
+    );
+    assert_eq!(
+        code_open_modes_for_path_with("notes/draft.note", &suffixes).len(),
+        1,
+        "文本类型只有文本编辑器"
+    );
+    assert_eq!(
+        code_default_open_mode_for_path_with("src/main.rs", &defaults, &suffixes),
+        CodeOpenMode::Text
+    );
+
+    // 面包屑子菜单给自定义后缀改默认时写规则，不碰内置类别的默认值。
+    assert!(code_set_default_open_mode_with(
+        &mut defaults,
+        &mut suffixes,
+        "templates/page.tpl",
+        CodeOpenMode::LivePreview
+    ));
+    assert_eq!(suffixes["tpl"].mode, CodeOpenMode::LivePreview);
+    assert!(defaults.is_empty());
+    assert!(
+        !code_set_default_open_mode_with(
+            &mut defaults,
+            &mut suffixes,
+            "templates/page.tpl",
+            CodeOpenMode::MarkdownPreview
+        ),
+        "不属于 HTML 类型的方式必须被拒绝"
+    );
+
+    // 写进 ui.json 再读回来：本次运行与下次启动都按同一份规则打开文件。
+    let prefs = UiPrefs {
+        open_with_suffixes: suffixes,
+        ..UiPrefs::fallback()
+    };
+    let state = ui_prefs_state(&prefs);
+    assert!(
+        state.contains(
+            "\"openWithSuffixes\":{\"*.mdx\":{\"kind\":\"markdown\",\"mode\":\"markdown-split\"}"
+        ),
+        "{state:?}"
+    );
+    let reloaded = ui_prefs_from_state(&state);
+    assert_eq!(reloaded.open_with_suffixes, prefs.open_with_suffixes);
+    assert_eq!(
+        code_default_open_mode_for_path_with(
+            "templates/page.tpl",
+            &reloaded.open_with,
+            &reloaded.open_with_suffixes
+        ),
+        CodeOpenMode::LivePreview
+    );
+    assert_eq!(
+        code_default_open_mode_for_path_with(
+            "docs/guide.mdx",
+            &reloaded.open_with,
+            &reloaded.open_with_suffixes
+        ),
+        CodeOpenMode::MarkdownSplit
+    );
+}
+
+#[test]
+fn bad_custom_suffix_entries_in_ui_json_are_dropped() {
+    let parsed = ui_prefs_from_state(
+        r#"{
+          "openWithSuffixes": {
+            "*.tpl": {"kind":"html","mode":"html-preview"},
+            "*.html": {"kind":"html","mode":"html-preview"},
+            "*.bad.key": {"kind":"html","mode":"html-preview"},
+            "*.foo": {"kind":"markdown","mode":"image-viewer"},
+            "*.bar": {"kind":"unknown","mode":"text"},
+            "*.baz": "text",
+            "*.qux": {"kind":"text","mode":"nope"}
+          }
+        }"#,
+    );
+    assert_eq!(
+        parsed.open_with_suffixes,
+        BTreeMap::from([(
+            "tpl".to_string(),
+            CodeOpenRule::new(CodeOpenKind::Html, CodeOpenMode::HtmlPreview).unwrap()
+        )]),
+        "内置后缀、坏键、未知类型 / 方式都必须丢掉"
+    );
+    assert!(
+        ui_prefs_from_state(r#"{"openWithSuffixes":[]}"#)
+            .open_with_suffixes
+            .is_empty()
     );
 }
