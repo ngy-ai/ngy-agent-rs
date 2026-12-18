@@ -6,6 +6,7 @@
 //! visible rather than to file the code by theme.
 
 pub(crate) mod cards;
+pub(crate) mod event_badges;
 pub(crate) mod markdown;
 pub(crate) mod pager;
 pub(crate) mod permissions;
@@ -15,6 +16,7 @@ pub(crate) mod tool_test;
 pub(crate) mod tools;
 
 pub(crate) use cards::*;
+pub(crate) use event_badges::*;
 pub(crate) use markdown::*;
 pub(crate) use pager::*;
 pub(crate) use permissions::*;

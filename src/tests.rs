@@ -21,6 +21,7 @@ mod code_web;
 mod code_workspace_switch;
 mod composer_context;
 mod deny_and_paging;
+mod event_badges;
 mod event_window;
 mod explorer_menu;
 mod file_editors;

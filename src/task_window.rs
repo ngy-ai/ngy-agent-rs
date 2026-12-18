@@ -281,17 +281,7 @@ impl TaskWindow {
                                     .text_color(theme.muted_foreground)
                                     .child(clock_of(&event.timestamp)),
                             )
-                            .child(
-                                div()
-                                    .flex_shrink_0()
-                                    .px_1()
-                                    .rounded_sm()
-                                    .border_1()
-                                    .border_color(theme.border)
-                                    .text_xs()
-                                    .text_color(theme.muted_foreground)
-                                    .child(event.category.clone()),
-                            )
+                            .child(event_category_badge(theme, &event.category))
                             .child(
                                 div()
                                     .flex_1()
