@@ -1,5 +1,6 @@
-//! HTML 预览的协议与地址规则（ADR-198 / ADR-219）：`ngypreview` 协议返回
-//! 编辑器缓冲区里的整份 HTML，`ngylive` 协议服务实时预览的工作区文件。
+//! 预览的协议与地址规则（ADR-198 / ADR-219 / ADR-231）：`ngypreview` 协议
+//! 只返回编辑器缓冲区里的单份 HTML（受限模式，不加载工作区资源）；`ngylive`
+//! 协议服务实时预览的工作区文件，并允许 `code-rs` 叠加未保存的编辑器文本。
 //! 这里只放常量与纯函数，WebView2 窗口封装留在 `doc_preview.rs`。
 
 use std::borrow::Cow;
@@ -14,8 +15,11 @@ use crate::*;
 
 /// 预览里的链接桥：源 `CodeHtmlPreview.jsx` 的 `BRIDGE_SCRIPT` 改走 wry 的
 /// `window.ipc.postMessage`。桌面端没有控制台的 URL 可做基址，点到的链接先
-/// 拦下来交给窗口，由窗口按被预览文件所在目录解析成工作区路径。
+/// 拦下来交给窗口，由窗口按被预览文件所在目录解析成工作区路径。受限 HTML
+/// 预览和实时预览共用同一段脚本，用消息类型区分：实时预览里的相对链接交给
+/// 编辑器继续以实时预览打开目标文件。
 pub(crate) const PREVIEW_NAVIGATE_TYPE: &str = "code-preview-navigate";
+pub(crate) const LIVE_PREVIEW_NAVIGATE_TYPE: &str = "code-live-preview-navigate";
 
 /// WebView2 的 `NavigateToString` 最多只能接收 2 MB 的 HTML，超过会在建窗时
 /// 返回 `E_INVALIDARG (0x80070057)`——15 MB 的 `LICENSES.chromium.html` 就是
@@ -27,20 +31,27 @@ pub(crate) const PREVIEW_DOCUMENT_URL: &str = "http://ngypreview.localhost/index
 
 pub(crate) const PREVIEW_BRIDGE_SCRIPT: &str = r##"
 document.addEventListener("click", function (event) {
-  if (location.origin !== "http://ngypreview.localhost") return;
+  var origin = location.origin;
+  if (origin !== "http://ngypreview.localhost" && origin !== "http://ngylive.localhost") return;
   var anchor = event.target && event.target.closest ? event.target.closest("a") : null;
   if (!anchor) return;
   var href = anchor.getAttribute("href") || "";
   if (!href || href.charAt(0) === "#") return;
+  if (origin === "http://ngylive.localhost") {
+    if (href.charAt(0) === "?") return;
+    if (href.slice(0, 2) === "//" || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(href)) return;
+    event.preventDefault();
+    window.ipc.postMessage(JSON.stringify({ type: "code-live-preview-navigate", href: href }));
+    return;
+  }
   event.preventDefault();
   window.ipc.postMessage(JSON.stringify({ type: "code-preview-navigate", href: href }));
 }, true);
 "##;
 
-/// 从 WebView2 的 IPC 正文里读出一次链接跳转请求；其它消息忽略。
-pub(crate) fn preview_navigate_href(body: &str) -> Option<String> {
+fn navigate_href(body: &str, kind: &str) -> Option<String> {
     let value: serde_json::Value = serde_json::from_str(body).ok()?;
-    if value.get("type")?.as_str()? != PREVIEW_NAVIGATE_TYPE {
+    if value.get("type")?.as_str()? != kind {
         return None;
     }
     let href = value.get("href")?.as_str()?.trim();
@@ -49,6 +60,16 @@ pub(crate) fn preview_navigate_href(body: &str) -> Option<String> {
     } else {
         Some(href.to_string())
     }
+}
+
+/// 从 WebView2 的 IPC 正文里读出一次链接跳转请求；其它消息忽略。
+pub(crate) fn preview_navigate_href(body: &str) -> Option<String> {
+    navigate_href(body, PREVIEW_NAVIGATE_TYPE)
+}
+
+/// 实时预览的链接请求走单独的消息类型，交给编辑器切换目标文件。
+pub(crate) fn live_preview_navigate_href(body: &str) -> Option<String> {
+    navigate_href(body, LIVE_PREVIEW_NAVIGATE_TYPE)
 }
 
 /// 主框架的导航放行规则：`about:` / `data:` / `blob:` 是页面自身的地址，

@@ -203,3 +203,67 @@ fn watch_bumps_revision_and_clears_root_on_drop() {
     drop(watch);
     assert_eq!(state.root(), None);
 }
+
+#[test]
+fn editor_buffers_override_disk_and_clear_with_the_watch() {
+    let tree = TempTree::new("buffers");
+    write(&tree.root, "index.html", "<h1>disk index</h1>");
+    write(&tree.root, "style.css", "body { color: red; }");
+    write(&tree.root, "docs/index.html", "<h1>disk docs</h1>");
+
+    let state = LivePreviewState::new();
+    let watch = LivePreviewWatch::start(state.clone(), &tree.root).unwrap();
+
+    let before = state.revision();
+    state.set_buffer("index.html", "<h1>buffer index</h1>");
+    assert!(state.revision() > before);
+    let home = state.response("/index.html");
+    assert_eq!(home.status, 200);
+    assert_eq!(home.content_type, "text/html; charset=utf-8");
+    assert_eq!(home.body, b"<h1>buffer index</h1>");
+    assert_eq!(state.response("/").body, b"<h1>buffer index</h1>");
+    assert_eq!(state.response("/style.css").body, b"body { color: red; }");
+
+    let before = state.revision();
+    state.set_buffer("style.css", "body { color: blue; }");
+    assert!(state.revision() > before);
+    let css = state.response("/style.css");
+    assert_eq!(css.content_type, "text/css; charset=utf-8");
+    assert_eq!(css.body, b"body { color: blue; }");
+    let stable = state.revision();
+    state.set_buffer("style.css", "body { color: blue; }");
+    assert_eq!(state.revision(), stable);
+
+    let before = state.revision();
+    state.set_buffer("Docs/Index.HTML", "<h1>buffer docs</h1>");
+    assert!(state.revision() > before);
+    assert_eq!(state.response("/docs/").body, b"<h1>buffer docs</h1>");
+
+    let before = state.revision();
+    state.remove_buffer("index.html");
+    assert!(state.revision() > before);
+    assert_eq!(state.response("/index.html").body, b"<h1>disk index</h1>");
+
+    state.rename_buffer("style.css", "theme.css");
+    write(&tree.root, "theme.css", "body { color: green; }");
+    assert_eq!(
+        state.response("/theme.css").body,
+        b"body { color: blue; }"
+    );
+    assert_eq!(state.response("/style.css").body, b"body { color: red; }");
+
+    let before = state.revision();
+    state.clear_buffers();
+    assert!(state.revision() > before);
+    assert_eq!(
+        state.response("/theme.css").body,
+        b"body { color: green; }"
+    );
+
+    state.set_buffer("index.html", "<h1>buffer again</h1>");
+    let before = state.revision();
+    drop(watch);
+    assert!(state.revision() > before);
+    assert_eq!(state.root(), None);
+    assert_eq!(state.response("/index.html").status, 404);
+}

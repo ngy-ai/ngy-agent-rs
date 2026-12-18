@@ -58,6 +58,7 @@ pub(crate) struct CodeHtmlPreview {
     webview: Rc<wry::WebView>,
     document: Arc<Mutex<String>>,
     loaded_url: RefCell<Option<String>>,
+    live_state_revision: Cell<u64>,
     visible: Cell<bool>,
     revision: Cell<u64>,
     bounds: Cell<Option<Bounds<Pixels>>>,
@@ -68,6 +69,7 @@ impl CodeHtmlPreview {
         webview: wry::WebView,
         document: Arc<Mutex<String>>,
         loaded_url: Option<String>,
+        live_state_revision: u64,
     ) -> Rc<Self> {
         let webview = Rc::new(webview);
         let _ = webview.set_visible(false);
@@ -75,6 +77,7 @@ impl CodeHtmlPreview {
             webview,
             document,
             loaded_url: RefCell::new(loaded_url),
+            live_state_revision: Cell::new(live_state_revision),
             visible: Cell::new(false),
             revision: Cell::new(0),
             bounds: Cell::new(None),
@@ -103,11 +106,12 @@ impl CodeHtmlPreview {
     /// 切到实时预览的地址；同一个地址不重复导航，保留用户在预览里点的链接。
     /// 首次导航也带上 `live=<rev>`，否则 WebView2 会复用上次运行缓存的自定义
     /// 协议响应（和 `preview_document_url` 的 `rev=` 同一个原因）。
-    pub(crate) fn load_url(&self, url: &str) {
+    pub(crate) fn load_url(&self, url: &str, live_state_revision: u64) {
         if self.loaded_url.borrow().as_deref() == Some(url) {
             return;
         }
         self.loaded_url.replace(Some(url.to_string()));
+        self.live_state_revision.set(live_state_revision);
         let revision = self.revision.get().saturating_add(1);
         self.revision.set(revision);
         let next = live_preview_reload_url(url, revision);
@@ -121,8 +125,16 @@ impl CodeHtmlPreview {
         self.loaded_url.replace(None);
     }
 
+    /// 最近一次实际装载的实时预览状态版本；轮询循环用它判断磁盘或编辑器
+    /// 缓冲区是否有新变化需要重载（同地址 `load_url` 不重复导航，因此不会
+    /// 在这里误报已更新）。
+    pub(crate) fn live_revision(&self) -> u64 {
+        self.live_state_revision.get()
+    }
+
     /// 文件监视器发现变化后重载当前页面（保留用户已经点到的子页面）。
-    pub(crate) fn reload(&self) {
+    pub(crate) fn reload(&self, live_state_revision: u64) {
+        self.live_state_revision.set(live_state_revision);
         let revision = self.revision.get().saturating_add(1);
         self.revision.set(revision);
         let next = self
@@ -367,9 +379,28 @@ impl Shell {
         let live = self
             .active_tab_ref()
             .is_some_and(|tab| tab.open_mode == CodeOpenMode::LivePreview);
+        let saved = self
+            .code
+            .tabs
+            .iter()
+            .find(|tab| tab.key == path)
+            .map(|tab| tab.saved.clone())
+            .unwrap_or_default();
+        let initial_live_revision = if live {
+            if code_tab_dirty(&html, &saved) {
+                self.code.live_preview_shared.set_buffer(&path, &html);
+            } else {
+                self.code.live_preview_shared.remove_buffer(&path);
+            }
+            self.code.live_preview_shared.revision()
+        } else {
+            0
+        };
         let initial_live_url = live.then(|| code_rs::live_preview_url(&path));
-        let initial_url =
-            initial_live_url.clone().unwrap_or_else(|| preview_document_url(0));
+        let initial_url = match &initial_live_url {
+            Some(url) => live_preview_reload_url(url, 0),
+            None => preview_document_url(0),
+        };
         self.code.html_preview_loading = true;
         self.code.html_preview_error = None;
         self.code.html_preview_generation += 1;
@@ -407,7 +438,12 @@ impl Shell {
         cx.spawn(async move |this, cx| {
             let built = builder.build_as_child_async(&parent).await;
             let preview = match built {
-                Ok(webview) => CodeHtmlPreview::new(webview, document, initial_live_url),
+                Ok(webview) => CodeHtmlPreview::new(
+                    webview,
+                    document,
+                    initial_live_url,
+                    initial_live_revision,
+                ),
                 Err(error) => {
                     let message = error.to_string();
                     eprintln!("[code] html preview failed: {message}");
@@ -445,7 +481,12 @@ impl Shell {
                 return;
             }
             while let Ok(body) = rx.recv_async().await {
-                let Some(href) = preview_navigate_href(&body) else {
+                let request = if let Some(href) = live_preview_navigate_href(&body) {
+                    Some((true, href))
+                } else {
+                    preview_navigate_href(&body).map(|href| (false, href))
+                };
+                let Some((live, href)) = request else {
                     continue;
                 };
                 let Some(shell) = this.upgrade() else {
@@ -456,7 +497,11 @@ impl Shell {
                         if this.code.html_preview_generation != generation {
                             return;
                         }
-                        this.navigate_code_preview(&href, window, cx);
+                        if live {
+                            this.navigate_code_live_preview(&href, window, cx);
+                        } else {
+                            this.navigate_code_preview(&href, window, cx);
+                        }
                     });
                 });
             }
@@ -464,37 +509,47 @@ impl Shell {
         .detach();
     }
 
-    /// 预览里的链接点击：外链交给系统默认程序；相对链接按被预览文件所在
-    /// 目录解析成工作区路径，像点资源管理器一样打开那个文件并继续预览
-    /// （源 `CodeEditorPane.jsx` 的 `navigatePreview`）。
+    /// 解析预览里点到的链接：外链交给系统默认程序；相对链接按被预览文件
+    /// 所在目录解析成工作区路径；指到工作区外的先过确认层。
+    pub(crate) fn code_preview_link_target(
+        &mut self,
+        href: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<String> {
+        let from = self.active_tab_ref()?.path.clone();
+        if is_external_code_href(href) {
+            if let Err(error) = code_rs::open_url_in_default_app(href) {
+                eprintln!("[code] preview link {href} refused: {}", error.detail);
+            }
+            return None;
+        }
+        let target = resolve_code_preview_path(&from, href)?;
+        if target == from {
+            return None;
+        }
+        // 预览里的链接指到工作区外（ADR-181）：和拖入一样先过确认层，不直接读。
+        if code_path_is_outside(&target) {
+            eprintln!("[code] preview link {from} -> outside {target}");
+            self.request_open_outside_files(vec![target], window, cx);
+            return None;
+        }
+        eprintln!("[code] preview link {from} -> {target}");
+        Some(target)
+    }
+
+    /// 受限 HTML 预览里的链接点击：把目标文件按默认预览方式打开（源
+    /// `CodeEditorPane.jsx` 的 `navigatePreview`）。实时预览的链接走
+    /// `live_preview.rs::navigate_code_live_preview`。
     pub(crate) fn navigate_code_preview(
         &mut self,
         href: &str,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(from) = self.active_tab_ref().map(|tab| tab.path.clone()) else {
+        let Some(target) = self.code_preview_link_target(href, window, cx) else {
             return;
         };
-        if is_external_code_href(href) {
-            if let Err(error) = code_rs::open_url_in_default_app(href) {
-                eprintln!("[code] preview link {href} refused: {}", error.detail);
-            }
-            return;
-        }
-        let Some(target) = resolve_code_preview_path(&from, href) else {
-            return;
-        };
-        if target == from {
-            return;
-        }
-        // 预览里的链接指到工作区外（ADR-181）：和拖入一样先过确认层，不直接读。
-        if code_path_is_outside(&target) {
-            eprintln!("[code] preview link {from} -> outside {target}");
-            self.request_open_outside_files(vec![target], window, cx);
-            return;
-        }
-        eprintln!("[code] preview link {from} -> {target}");
         let target_mode = code_default_preview_mode(&target);
         self.open_code_file(&target, window, cx);
         if let Some(mode) = target_mode {
@@ -560,7 +615,7 @@ impl Shell {
                 .into_any_element(),
             CodePreviewKind::Html => {
                 if tab.open_mode == CodeOpenMode::LivePreview {
-                    self.code_live_preview_body(theme, tab)
+                    self.code_live_preview_body(theme, tab, &text)
                 } else {
                     self.code_html_preview_body(theme, &text)
                 }

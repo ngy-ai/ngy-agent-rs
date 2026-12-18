@@ -5,6 +5,7 @@ use crate::i18n::{self, Lang};
 use crate::pages::code::live_preview::{is_live_preview_url, live_preview_protocol_response};
 use crate::pages::code::model::CodePreviewKind;
 use crate::pages::code::open_with::{CodeOpenMode, code_open_mode_available};
+use crate::pages::code::preview_protocol::{live_preview_navigate_href, preview_navigate_href};
 
 #[test]
 fn explorer_header_uses_an_ellipsis_menu_for_refresh_and_live_preview() {
@@ -107,6 +108,8 @@ fn live_preview_wires_watcher_reload_and_preview_body() {
     let protocol = include_str!("../pages/code/preview_protocol.rs");
     let live = include_str!("../pages/code/live_preview.rs");
     let open_with = include_str!("../pages/code/open_with.rs");
+    let editor = include_str!("../pages/code/editor.rs");
+    let tab_menu = include_str!("../pages/code/tab_menu.rs");
 
     assert!(
         doc.contains("LIVE_PREVIEW_PROTOCOL")
@@ -115,12 +118,29 @@ fn live_preview_wires_watcher_reload_and_preview_body() {
         "WebView2 要注册 ngylive 协议并分派实时预览正文"
     );
     assert!(
-        protocol.contains("location.origin !== \"http://ngypreview.localhost\""),
-        "缓冲区预览的链接桥不能拦截实时预览页面的链接"
+        protocol.contains("http://ngylive.localhost")
+            && protocol.contains("code-live-preview-navigate"),
+        "实时预览页面也要由链接桥拦截相对链接并单独上报"
+    );
+    assert!(
+        doc.contains("live_preview_navigate_href")
+            && doc.contains("navigate_code_live_preview")
+            && live.contains("pub(crate) fn navigate_code_live_preview(")
+            && live.contains("self.enter_code_live_preview(&target, &root, window, cx)"),
+        "实时预览里的 HTML 链接要交回编辑器继续以实时预览打开"
+    );
+    assert!(
+        doc.contains("code_live_preview_body(theme, tab, &text)")
+            && live.contains("set_buffer")
+            && live.contains("sync_code_live_preview_editor_buffer")
+            && live.contains("preview.live_revision() != current")
+            && editor.contains("sync_code_live_preview_editor_buffer")
+            && tab_menu.contains("sync_code_live_preview_editor_buffer"),
+        "实时预览要叠加编辑器未保存文本，并在编辑器或磁盘版本变化时重载"
     );
     assert!(
         live.contains("LivePreviewWatch::start")
-            && live.contains("preview.reload()")
+            && live.contains("preview.reload(current)")
             && live.contains("LIVE_PREVIEW_RELOAD_INTERVAL")
             && live.contains("stop_code_live_preview_if_unused"),
         "实时预览要启动文件监视器、定时重载并在不用时停掉"
@@ -187,6 +207,27 @@ fn protocol_response_maps_status_headers_and_location() {
     assert_eq!(home.headers()["cache-control"], "no-store");
     assert_eq!(home.body().as_ref(), b"<h1>live</h1>");
 
+    state.set_buffer("index.html", "<h1>editor buffer</h1>");
+    let buffered = live_preview_protocol_response(&state, "/index.html");
+    assert_eq!(buffered.status(), 200);
+    assert_eq!(buffered.headers()["content-type"], "text/html; charset=utf-8");
+    assert_eq!(buffered.headers()["cache-control"], "no-store");
+    assert_eq!(buffered.body().as_ref(), b"<h1>editor buffer</h1>");
+    state.set_buffer("docs/index.html", "<h1>docs buffer</h1>");
+    assert_eq!(
+        live_preview_protocol_response(&state, "/docs/")
+            .body()
+            .as_ref(),
+        b"<h1>docs buffer</h1>"
+    );
+    state.remove_buffer("index.html");
+    assert_eq!(
+        live_preview_protocol_response(&state, "/index.html")
+            .body()
+            .as_ref(),
+        b"<h1>live</h1>"
+    );
+
     let redirect = live_preview_protocol_response(&state, "/docs");
     assert_eq!(redirect.status(), 302);
     assert_eq!(redirect.headers()["location"], "/docs/");
@@ -195,4 +236,31 @@ fn protocol_response_maps_status_headers_and_location() {
         403
     );
     let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn live_preview_link_messages_are_separate_from_html_preview() {
+    assert_eq!(
+        live_preview_navigate_href(
+            r#"{"type":"code-live-preview-navigate","href":"next.html"}"#
+        )
+        .as_deref(),
+        Some("next.html")
+    );
+    assert_eq!(
+        live_preview_navigate_href(
+            r#"{"type":"code-live-preview-navigate","href":"  "}"#
+        ),
+        None
+    );
+    assert_eq!(
+        live_preview_navigate_href(r#"{"type":"code-preview-navigate","href":"next.html"}"#),
+        None,
+        "受限 HTML 预览的消息不能当成实时预览链接"
+    );
+    assert_eq!(
+        preview_navigate_href(r#"{"type":"code-live-preview-navigate","href":"next.html"}"#),
+        None,
+        "实时预览的消息不能当成受限 HTML 预览链接"
+    );
 }

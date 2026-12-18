@@ -141,9 +141,16 @@ impl Shell {
                         "[code] open file {path} ({} bytes, {})",
                         file.size, profile.language
                     );
+                    let live_editor = editor.clone();
+                    let live_state = self.code.live_preview_shared.clone();
                     let editor_subscription =
-                        cx.subscribe(&editor, |_, _, event: &InputEvent, cx| {
+                        cx.subscribe(&editor, move |this, _, event: &InputEvent, cx| {
                             if matches!(event, InputEvent::Change) {
+                                this.sync_code_live_preview_editor_buffer(
+                                    &live_editor,
+                                    &live_state,
+                                    cx,
+                                );
                                 cx.notify();
                             }
                         });
@@ -237,7 +244,10 @@ impl Shell {
         let Some(index) = self.code.tabs.iter().position(|tab| tab.key == key) else {
             return;
         };
-        self.code.tabs.remove(index);
+        let removed = self.code.tabs.remove(index);
+        if matches!(removed.content, CodeTabContent::Text { .. }) {
+            self.code.live_preview_shared.remove_buffer(&removed.path);
+        }
         if self.code.active_tab.as_deref() == Some(key) {
             let next = self
                 .code
@@ -303,6 +313,19 @@ impl Shell {
             .active_tab
             .as_deref()
             .is_some_and(|active| targets.iter().any(|target| target.as_str() == active));
+        let closed_buffers: Vec<String> = self
+            .code
+            .tabs
+            .iter()
+            .filter(|tab| {
+                targets.iter().any(|target| target == &tab.key)
+                    && matches!(tab.content, CodeTabContent::Text { .. })
+            })
+            .map(|tab| tab.path.clone())
+            .collect();
+        for path in closed_buffers {
+            self.code.live_preview_shared.remove_buffer(&path);
+        }
         self.code
             .tabs
             .retain(|tab| !targets.iter().any(|target| target == &tab.key));
@@ -338,6 +361,7 @@ impl Shell {
         if self.code.active_tab.as_deref() == Some(old) {
             self.code.active_tab = Some(new.to_string());
         }
+        self.code.live_preview_shared.rename_buffer(old, new);
         self.stop_code_live_preview_if_unused();
         let new_abs = self.code_media_abs_path(new);
         if let Some(session) = self.code.media.as_mut()
@@ -375,6 +399,7 @@ impl Shell {
         match code_write(&root, &path, &value) {
             Ok(written) => {
                 self.code.tabs[index].saved = value;
+                self.code.live_preview_shared.remove_buffer(&path);
                 self.code.file_error = None;
                 eprintln!("[code] saved {path} ({} bytes)", written.size);
             }

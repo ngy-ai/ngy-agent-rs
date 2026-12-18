@@ -415,9 +415,16 @@ impl Shell {
                             state
                         }
                     });
+                    let live_editor = editor.clone();
+                    let live_state = self.code.live_preview_shared.clone();
                     let editor_subscription =
-                        cx.subscribe(&editor, |_, _, event: &InputEvent, cx| {
+                        cx.subscribe(&editor, move |this, _, event: &InputEvent, cx| {
                             if matches!(event, InputEvent::Change) {
+                                this.sync_code_live_preview_editor_buffer(
+                                    &live_editor,
+                                    &live_state,
+                                    cx,
+                                );
                                 cx.notify();
                             }
                         });
@@ -431,6 +438,7 @@ impl Shell {
                         profile.language
                     );
                 }
+                self.code.live_preview_shared.remove_buffer(&path);
                 self.code.active_tab = Some(key.to_string());
                 self.code.file_error = None;
                 self.code.notice = None;
@@ -474,6 +482,7 @@ impl Shell {
             .unwrap_or(0);
         self.code.tabs[index].saved = String::new();
         self.code.tabs[index].content = CodeTabContent::Media(kind);
+        self.code.live_preview_shared.remove_buffer(&path);
         self.code.tabs[index].size = size;
         self.code.tabs[index].open_mode = CodeOpenMode::Text;
         self.code.tabs[index].editor_subscription = None;
@@ -516,6 +525,7 @@ impl Shell {
                 let view = self.new_code_archive_tab(listing, window, cx);
                 self.code.tabs[index].saved = String::new();
                 self.code.tabs[index].content = CodeTabContent::Archive(Box::new(view));
+                self.code.live_preview_shared.remove_buffer(&path);
                 self.code.tabs[index].size = size;
                 self.code.tabs[index].open_mode = CodeOpenMode::Text;
                 self.code.tabs[index].editor_subscription = None;

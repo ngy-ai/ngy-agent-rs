@@ -8270,3 +8270,28 @@ Consequences:
 - 状态栏左侧多出文件编辑区开关：有文件打开时可一键收起 / 恢复停靠态文件列，收起时任务台获得空间、页签与未保存内容不丢；重新打开文件或点击文件编辑区按钮会恢复显示；HTML 预览不会留在屏幕上。
 - `shell/workbench.rs` 拆分（`geometry.rs` / `state.rs`）先作为独立提交 `5384288` 完成，本功能改动与其分开，便于回滚。
 - 验证：`cargo test --bin ngy-rust-agent --offline` 268 项全部通过（含 `tests::workbench` 21 项，覆盖按钮顺序 / 可见性 / 自动展开 / 停靠重开 / HTML 预览联动）；`cargo check --bin ngy-rust-agent --offline` 与 `cargo build --offline` 通过。变红验证：把 `next_file_pane_visible` 临时改成忽略实际可见性、只做 `!file_pane_visible` 时，`file_pane_button_toggles_the_file_column_and_open_reveals_it` 在「右侧面板全收起时……重新展开」断言失败，复原后 21 项 workbench 测试通过。临时副本库 + 隔离 `NGY_UI`（`NGY_DB` / `NGY_LANG=zh-CN`、125% DPI）实拍：状态栏左端图标为「主页 / 工作台 / 智能体 / 文件编辑区 / 配置」，悬停出现「文件编辑区」提示；资源管理打开 `.gitignore` 后文件列出现，点新按钮收起、任务台变宽，再点恢复原页签；隐藏后点 `AGENTS.md` 自动展开并打开；关闭资源管理面板后文件列隐藏，再点新按钮自动展开资源管理并恢复 `AGENTS.md`；1009×600 窄窗下状态栏与三列均正常。临时库、`ui.json`、截图与隔离窗口已清理，真实库未写。
+
+---
+
+## ADR-231 — 实时预览改用编辑器文本优先、双向刷新与编辑器接管链接
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- ADR-219 / ADR-224 的实时预览经 `ngylive` 自定义协议读取工作区磁盘文件，编辑器里未保存的修改不会反映到预览；HTML 预览虽然读取编辑器缓冲区，但只服务单份 `/index.html`，相对 CSS/JS/图片一律 404。
+- 用户要求调整实时预览：内容来源改为编辑器当前文本（含未保存修改）；刷新由编辑器内容变化和磁盘文件变化共同触发；点击页面里的链接由桥脚本拦截后交给编辑器继续实时预览新目标文件。HTML 预览保留为受限的单文件模式。
+
+Decision:
+
+1. **协议层缓冲区覆盖**：`code-rs/src/live_preview.rs` 的 `LivePreviewState` 增加 `buffers: BTreeMap<String, String>`，键为规范化的工作区相对路径（正斜杠、去前导 `/`、小写，兼容 Windows 大小写）；`revision` 同时由磁盘监视器和缓冲区变化递增。新增 `set_buffer` / `remove_buffer` / `rename_buffer` / `clear_buffers` / `buffer` / `response` 与 `live_preview_response_with_buffers`：解析并校验请求路径后，命中文件（含目录 `index.html`）时优先返回缓冲区正文，MIME 按磁盘文件扩展名决定，没有覆盖时回落磁盘；换工作区或监视器 `Drop` 清空缓冲区。
+2. **编辑器缓冲区同步**：`ensure_code_live_preview_watch` 启动监视器后扫描所有工作区内的文本页签，把 `code_tab_dirty(text, saved)` 为真的未保存文本登记为覆盖；`open_code_file` 与 `load_code_tab_as_text` 的 `InputEvent::Change` 订阅在监视器存活时调用 `sync_code_live_preview_editor_buffer`（未保存写入 / 改回保存态撤回）；保存成功、关闭页签、重命名、切换媒体 / 归档 / 二进制内容及换工作区时同步清理或迁移；实时预览正文渲染也按活动页签当前文本与 `saved` 对账。
+3. **双向刷新**：400ms 轮询改为比较 `CodeHtmlPreview::live_revision()`（最近一次实际装载时的 `LivePreviewState` 版本）与 `state.revision()`；同地址 `load_url` 不重复导航也不更新装载版本，真正导航或 `reload(state_revision)` 才更新，因此磁盘 `notify` 事件和编辑器缓冲区变化都会触发重载。实时预览首次导航地址也带 `live=0` 查询参数，避免 WebView2 复用旧导航结果。
+4. **链接桥与编辑器接管**：`PREVIEW_BRIDGE_SCRIPT` 同时识别 `http://ngypreview.localhost` 与 `http://ngylive.localhost`；实时预览里非 `#`、非 `?`、非协议 scheme / `//` 的相对链接阻止 WebView 默认跳转并发送 `code-live-preview-navigate`（受限 HTML 预览继续发送 `code-preview-navigate`）。窗口按消息类型分派：新增 `Shell::navigate_code_live_preview`，经共享的 `code_preview_link_target` 处理外链与越界确认后，HTML 目标走 `enter_code_live_preview` 打开或切换到实时预览，其它目标保持普通打开 / 默认预览方式。
+5. **HTML 预览保持受限模式**：`ngypreview` 仍只返回 `/index.html` 的编辑器缓冲区 HTML，其它路径 404，不启动工作区监视器。
+
+Consequences:
+
+- 实时预览优先显示未保存的 HTML / CSS / JS 等编辑器文本，保存后自动回落到磁盘；磁盘上的任意工作区文件变化仍会触发预览重载。
+- 实时预览页面里的相对链接会打开或切换到编辑器里的目标 HTML 实时预览页签，复用已打开页签的编辑器状态与撤销栈。
+- 验证：`cargo test -p code-rs --offline` 6 项通过（新增 `editor_buffers_override_disk_and_clear_with_the_watch`）；`cargo test --bin ngy-rust-agent --offline` 269 项通过（新增 `live_preview_link_messages_are_separate_from_html_preview`，更新接线、协议与转换测试）；`cargo check --bin ngy-rust-agent --offline`、独立 target `cargo build --offline` 通过。变红验证：临时让 `preview_file_response` 忽略缓冲区后 `editor_buffers_override_disk_and_clear_with_the_watch` 失败，恢复后通过。临时副本库 + 隔离 `NGY_UI`（`NGY_DB` / `NGY_LANG=zh-CN`、125% DPI）实拍：编辑 `index.html` 不保存切到实时预览显示 `UNSAVED-EDIT` 且相对 CSS/JS 正常加载；修改磁盘 `style.css` 背景变蓝并自动重载；点击页面链接在编辑器新页签以实时预览打开 `second.html`；在 `style.css` 页签追加未保存紫色规则后切回 `index.html` 自动变紫；切回 HTML 预览只显示白底单文件（CSS/JS 不加载）。临时库、截图与隔离窗口已清理，真实库未写。

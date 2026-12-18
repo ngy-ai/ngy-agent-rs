@@ -66,6 +66,7 @@ impl Shell {
         // 实时预览只服务工作区内的相对路径（ADR-219）：换根后旧页签变成
         // 工作区外绝对路径，停掉旧监视器并退回缓冲区 HTML 预览。
         self.code.live_preview = None;
+        self.code.live_preview_shared.clear_buffers();
         self.code.live_preview_reload_gen = self.code.live_preview_reload_gen.wrapping_add(1);
         for tab in &mut self.code.tabs {
             if tab.open_mode == CodeOpenMode::LivePreview {

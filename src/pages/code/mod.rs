@@ -287,7 +287,8 @@ pub(crate) struct CodeMode {
     /// 实时预览的文件监视器（ADR-219）：当前工作区根目录与 `notify` 句柄；
     /// 最后一个实时预览页签关闭 / 切回其它方式时停止。
     pub(crate) live_preview: Option<live_preview::CodeLivePreview>,
-    /// `ngylive` 协议处理器与窗口重载循环共享的状态：根目录 + 文件变化版本号。
+    /// `ngylive` 协议处理器与窗口重载循环共享的状态：根目录、未保存编辑器
+    /// 缓冲区覆盖与文件 / 输入变化版本号（ADR-231）。
     pub(crate) live_preview_shared: Arc<code_rs::LivePreviewState>,
     /// 每次启动监视器递增；旧的 400ms 重载循环看到代号变了就退出。
     pub(crate) live_preview_reload_gen: u64,

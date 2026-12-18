@@ -145,6 +145,7 @@
 | context compaction | ReAct 循环的四步压缩：`snip_compact` 保留有界消息窗口并归档 transcript，`result_budget` 落盘单批超大工具结果，`micro_compact` / `fit_tool_results` 在有字符上限压力时缩短已读或预览未读结果，`compact_history` 最后调用模型摘要旧历史；归档与结果都在 `.ngy-agent` 下可回读且写工具只读 | `agent_rs::context::{snip_compact, result_budget, micro_compact, compact_history}` + `loop_run.rs`（ADR-225） |
 | todo reminder | 当允许工具表包含 `todo_write` 时，连续 3 轮未更新计划就把 `<reminder>Update your todos.</reminder>` 附在本轮最后一个 tool 结果末尾 | `agent_rs::context::todo_reminder` + `RunSpec.todo_reminder`（ADR-225） |
 | workbench file pane toggle | 状态栏左侧「文件编辑区」开关：显示或隐藏停靠态文件列（`WorkbenchState.file_pane_visible`），按实际可见性切换；收起时释放列宽、保留页签与未保存内容并藏起 HTML 预览 WebView2，重新打开文件自动展开，右侧停靠面板全收起时点击会先重开资源管理面板 | `shell/workbench/{geometry,state}.rs` + `Shell::{toggle_workbench_file_pane, show_workbench_file_pane}` + `status-file-pane` + `workbench_file_column_visible`（ADR-230） |
+| live preview buffer overlay | 实时预览的编辑器文本覆盖层：`LivePreviewState.buffers` 按规范化（正斜杠、小写）工作区相对路径保存未保存文本，`ngylive` 协议优先返回覆盖正文（MIME 按磁盘扩展名），没有覆盖时读取磁盘；编辑器 `InputEvent::Change` 与磁盘 `notify` 都递增同一版本，400ms 轮询按 `CodeHtmlPreview::live_revision()` 判断重载；实时预览相对链接经桥脚本上报 `code-live-preview-navigate` 由编辑器打开或切换目标 HTML 实时预览 | `code_rs::LivePreviewState` + `pages/code/{live_preview,preview_protocol,doc_preview}.rs`（ADR-231） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

@@ -1,9 +1,10 @@
 //! 资源管理器「⋯」菜单、HTML 文件右键菜单与打开方式里的 Live Preview
-//! （ADR-219 / ADR-224）。
+//! （ADR-219 / ADR-224 / ADR-231）。
 //!
 //! 预览走 WebView2 的 `ngylive` 自定义协议（`http://ngylive.localhost/...`），
-//! 不监听端口（ADR-001）：`code-rs` 把工作区文件按请求路径返回，本模块持有
-//! 文件监视器与 400ms 轮询，把变化重载到编辑区里已经打开的 WebView2。
+//! 不监听端口（ADR-001）：`code-rs` 把工作区文件按请求路径返回，并优先用
+//! 编辑器里未保存的文本覆盖对应文件；本模块持有文件监视器与 400ms 轮询，
+//! 磁盘变化和编辑器输入都会把页面重载到编辑区里已经打开的 WebView2。
 
 use std::borrow::Cow;
 use std::time::Duration;
@@ -99,6 +100,37 @@ impl Shell {
         self.enter_code_live_preview(path, &root, window, cx);
     }
 
+    /// 实时预览页里的相对链接（ADR-231）：HTML 目标交给编辑器继续以实时
+    /// 预览打开，其它目标沿用普通文件的打开 / 默认预览方式。
+    pub(crate) fn navigate_code_live_preview(
+        &mut self,
+        href: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(target) = self.code_preview_link_target(href, window, cx) else {
+            return;
+        };
+        if code_preview_kind_for_path(&target) == Some(CodePreviewKind::Html) {
+            let Some(root) = self.code.root.clone() else {
+                return;
+            };
+            if let Err(error) = self.ensure_code_live_preview_watch(&root, cx) {
+                self.code.file_error =
+                    Some(trf(self.lang, "codeLivePreviewFailed", &[&error]));
+                cx.notify();
+                return;
+            }
+            self.enter_code_live_preview(&target, &root, window, cx);
+            return;
+        }
+        let target_mode = code_default_preview_mode(&target);
+        self.open_code_file(&target, window, cx);
+        if let Some(mode) = target_mode {
+            self.set_code_open_mode(&target, mode, window, cx);
+        }
+    }
+
     /// 打开目标 HTML 并把活动页签切到实时预览：已经打开的页签沿用编辑器和
     /// 撤销栈，只换读法；新页签走 `open_code_file` 的正常读取与默认方式。
     fn enter_code_live_preview(
@@ -162,10 +194,63 @@ impl Shell {
             root: root.to_path_buf(),
             _watch: watch,
         });
+        self.sync_code_live_preview_dirty_buffers(cx);
         self.code.live_preview_reload_gen = self.code.live_preview_reload_gen.wrapping_add(1);
         let generation = self.code.live_preview_reload_gen;
         self.spawn_code_live_preview_reload(generation, cx);
         Ok(())
+    }
+
+    /// 把当前打开且已修改（未保存）的工作区文本页签登记到 `ngylive` 协议状态；
+    /// 已保存的页签清掉覆盖，让请求回落到磁盘。实时预览启动时全量同步一次，
+    /// 之后由编辑器订阅增量维护。
+    pub(crate) fn sync_code_live_preview_dirty_buffers(&self, cx: &mut Context<Self>) {
+        let state = &self.code.live_preview_shared;
+        for tab in &self.code.tabs {
+            if tab.checkpoint_view || code_path_is_outside(&tab.path) {
+                continue;
+            }
+            let CodeTabContent::Text { editor } = &tab.content else {
+                continue;
+            };
+            let text = editor.read(cx).value();
+            if code_tab_dirty(text.as_ref(), &tab.saved) {
+                state.set_buffer(&tab.path, text.as_ref());
+            } else {
+                state.remove_buffer(&tab.path);
+            }
+        }
+    }
+
+    /// 编辑器 `InputEvent::Change`：该页签未保存时更新协议覆盖并递增版本，
+    /// 改回保存态时撤回覆盖；实时预览未启动时不占用内存。
+    pub(crate) fn sync_code_live_preview_editor_buffer(
+        &self,
+        editor: &Entity<EditorState>,
+        state: &code_rs::LivePreviewState,
+        cx: &mut Context<Self>,
+    ) {
+        if self.code.live_preview.is_none() {
+            return;
+        }
+        let Some(tab) = self.code.tabs.iter().find(|tab| {
+            matches!(
+                &tab.content,
+                CodeTabContent::Text { editor: current }
+                    if current.entity_id() == editor.entity_id()
+            )
+        }) else {
+            return;
+        };
+        if tab.checkpoint_view || code_path_is_outside(&tab.path) {
+            return;
+        }
+        let text = editor.read(cx).value();
+        if code_tab_dirty(text.as_ref(), &tab.saved) {
+            state.set_buffer(&tab.path, text.as_ref());
+        } else {
+            state.remove_buffer(&tab.path);
+        }
     }
 
     /// 没有页签再用实时预览时停掉监视器；WebView2 留在原地，下次再启动。
@@ -176,16 +261,16 @@ impl Shell {
             .iter()
             .any(|tab| tab.open_mode == CodeOpenMode::LivePreview);
         if !used && self.code.live_preview.take().is_some() {
+            self.code.live_preview_shared.clear_buffers();
             self.code.live_preview_reload_gen = self.code.live_preview_reload_gen.wrapping_add(1);
         }
     }
 
-    /// 每 400ms 看一次监视器版本；活动页签是实时预览时，有变化就 `reload()`。
-    /// 其它页签在前台时只记下版本，等切回来再重载，避免白刷隐藏的 WebView2。
+    /// 每 400ms 看一次监视器 / 编辑器缓冲区版本；活动页签是实时预览且实际
+    /// 装载的版本落后时重载。其它页签在前台时先不刷，等切回来再补一次。
     fn spawn_code_live_preview_reload(&self, generation: u64, cx: &mut Context<Self>) {
         let state = self.code.live_preview_shared.clone();
         cx.spawn(async move |this, cx| {
-            let mut seen = state.revision();
             loop {
                 cx.background_executor()
                     .timer(LIVE_PREVIEW_RELOAD_INTERVAL)
@@ -204,10 +289,9 @@ impl Shell {
                             && !code_path_is_outside(&tab.path)
                     }) && this.code_html_preview_shown();
                     let current = state.revision();
-                    if active_live && current != seen {
-                        seen = current;
-                        if let Some(preview) = &this.code.html_preview {
-                            preview.reload();
+                    if active_live && let Some(preview) = &this.code.html_preview {
+                        if preview.live_revision() != current {
+                            preview.reload(current);
                         }
                     }
                     true
@@ -222,8 +306,20 @@ impl Shell {
 
     /// 实时预览页签的正文：走 `ngylive` 自定义协议；未就绪或工作区外文件
     /// 显示占位卡，并确保旧的 WebView2 先藏起来。
-    pub(crate) fn code_live_preview_body(&self, theme: &Theme, tab: &CodeTab) -> AnyElement {
+    pub(crate) fn code_live_preview_body(
+        &self,
+        theme: &Theme,
+        tab: &CodeTab,
+        text: &str,
+    ) -> AnyElement {
         let lang = self.lang;
+        if self.code.live_preview.is_some() && !code_path_is_outside(&tab.path) {
+            if code_tab_dirty(text, &tab.saved) {
+                self.code.live_preview_shared.set_buffer(&tab.path, text);
+            } else {
+                self.code.live_preview_shared.remove_buffer(&tab.path);
+            }
+        }
         if !self.code_html_preview_shown() {
             return v_flex()
                 .id("code-live-preview")
@@ -238,7 +334,7 @@ impl Shell {
             && let Some(preview) = &self.code.html_preview
         {
             let url = code_rs::live_preview_url(&tab.path);
-            preview.load_url(&url);
+            preview.load_url(&url, self.code.live_preview_shared.revision());
             return v_flex()
                 .id("code-live-preview")
                 .flex_1()
@@ -293,15 +389,7 @@ pub(crate) fn live_preview_protocol_response(
     state: &code_rs::LivePreviewState,
     path: &str,
 ) -> Response<Cow<'static, [u8]>> {
-    let Some(root) = state.root() else {
-        return Response::builder()
-            .status(StatusCode::NOT_FOUND)
-            .header(CONTENT_TYPE, "text/plain; charset=utf-8")
-            .header(CACHE_CONTROL, "no-store")
-            .body(Cow::Borrowed(&b"404 Not Found"[..]))
-            .unwrap_or_else(|_| Response::new(Cow::Owned(Vec::new())));
-    };
-    let response = code_rs::live_preview_response(&root, path);
+    let response = state.response(path);
     let status =
         StatusCode::from_u16(response.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
     let mut builder = Response::builder()

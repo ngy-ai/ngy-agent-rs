@@ -6,6 +6,7 @@
 //! directory indexes / listings, and watches the workspace so the window can
 //! reload the webview when a file changes.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
@@ -71,10 +72,12 @@ impl LivePreviewResponse {
 }
 
 /// Shared between the protocol handler and the window's reload loop: the
-/// watched workspace root and a revision bumped by the file watcher.
+/// watched workspace root, unsaved editor buffers overlaid on disk files, and
+/// a revision bumped by either the file watcher or a buffer change.
 #[derive(Default)]
 pub struct LivePreviewState {
     root: RwLock<Option<PathBuf>>,
+    buffers: RwLock<BTreeMap<String, String>>,
     revision: AtomicU64,
     watch_token: AtomicU64,
 }
@@ -86,7 +89,15 @@ impl LivePreviewState {
 
     pub fn set_root(&self, root: Option<PathBuf>) {
         let mut slot = self.root.write().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let changed = *slot != root;
         *slot = root;
+        drop(slot);
+        if changed {
+            self.buffers
+                .write()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .clear();
+        }
         self.bump();
     }
 
@@ -104,6 +115,93 @@ impl LivePreviewState {
     pub fn bump(&self) {
         self.revision.fetch_add(1, Ordering::Relaxed);
     }
+
+    /// Overlay an editor buffer (including unsaved edits) for a workspace file.
+    pub fn set_buffer(&self, relative: &str, body: &str) {
+        let key = normalize_buffer_path(relative);
+        if key.is_empty() {
+            return;
+        }
+        let mut buffers = self
+            .buffers
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if buffers.get(&key).is_some_and(|current| current == body) {
+            return;
+        }
+        buffers.insert(key, body.to_string());
+        drop(buffers);
+        self.bump();
+    }
+
+    /// Drop one buffer overlay so requests fall back to the file on disk.
+    pub fn remove_buffer(&self, relative: &str) {
+        let key = normalize_buffer_path(relative);
+        let mut buffers = self
+            .buffers
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if buffers.remove(&key).is_some() {
+            drop(buffers);
+            self.bump();
+        }
+    }
+
+    /// Keep an open tab's unsaved content attached to its new path.
+    pub fn rename_buffer(&self, old_relative: &str, new_relative: &str) {
+        let old_key = normalize_buffer_path(old_relative);
+        let new_key = normalize_buffer_path(new_relative);
+        if old_key == new_key || new_key.is_empty() {
+            return;
+        }
+        let mut buffers = self
+            .buffers
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(body) = buffers.remove(&old_key) {
+            buffers.insert(new_key, body);
+            drop(buffers);
+            self.bump();
+        }
+    }
+
+    pub fn clear_buffers(&self) {
+        let mut buffers = self
+            .buffers
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if !buffers.is_empty() {
+            buffers.clear();
+            drop(buffers);
+            self.bump();
+        }
+    }
+
+    pub fn buffer(&self, relative: &str) -> Option<String> {
+        let key = normalize_buffer_path(relative);
+        self.buffers
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .get(&key)
+            .cloned()
+    }
+
+    /// Serve one protocol request with the current buffer overlays applied.
+    pub fn response(&self, url_path: &str) -> LivePreviewResponse {
+        let Some(root) = self.root() else {
+            return LivePreviewResponse::status(404);
+        };
+        live_preview_response_with_buffers(&root, url_path, |relative| self.buffer(relative))
+    }
+}
+
+fn normalize_buffer_path(path: &str) -> String {
+    // Windows paths are case-insensitive: a link or tab may spell the file
+    // with different casing than the canonical path read from disk.
+    path.trim()
+        .replace('\\', "/")
+        .trim_start_matches('/')
+        .to_lowercase()
 }
 
 /// Keeps a recursive workspace watcher alive. Dropping it stops watching and
@@ -515,6 +613,19 @@ pub fn live_preview_mime(path: &Path) -> &'static str {
 
 /// Serve one `ngylive` protocol request from `root`.
 pub fn live_preview_response(root: &Path, url_path: &str) -> LivePreviewResponse {
+    live_preview_response_with_buffers(root, url_path, |_| None)
+}
+
+/// Serve a request, letting `buffer` replace the body of any resolved
+/// workspace file with the editor's current text (including unsaved edits).
+pub fn live_preview_response_with_buffers<F>(
+    root: &Path,
+    url_path: &str,
+    buffer: F,
+) -> LivePreviewResponse
+where
+    F: Fn(&str) -> Option<String>,
+{
     let root = resolve_path(root);
     if !root.is_dir() {
         return LivePreviewResponse::status(404);
@@ -556,12 +667,24 @@ pub fn live_preview_response(root: &Path, url_path: &str) -> LivePreviewResponse
             };
         }
         if let Some(index) = directory_index(&canonical) {
-            return file_response(&index);
+            return preview_file_response(&root, &index, &buffer);
         }
         return directory_listing(&canonical, &segments);
     }
     if canonical.is_file() {
-        return file_response(&canonical);
+        return preview_file_response(&root, &canonical, &buffer);
     }
     LivePreviewResponse::status(404)
+}
+
+fn preview_file_response<F>(root: &Path, canonical: &Path, buffer: &F) -> LivePreviewResponse
+where
+    F: Fn(&str) -> Option<String>,
+{
+    if let Some(relative) = relative_from_absolute(root, canonical)
+        && let Some(body) = buffer(&relative)
+    {
+        return LivePreviewResponse::ok(live_preview_mime(canonical), body.into_bytes());
+    }
+    file_response(canonical)
 }
