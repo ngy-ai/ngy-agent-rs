@@ -74,6 +74,76 @@
    "rules": []
   },
   {
+   "label": "code_interpreter_allow_once",
+   "tool": "code_interpreter",
+   "kind": "exec",
+   "arguments": {
+    "code": "result = 2 + 2"
+   },
+   "mode": "ask",
+   "action": "allow",
+   "scope": "once",
+   "wait_seconds": 0.5,
+   "scopes": null,
+   "request": {
+    "request_id": "<id>",
+    "task_id": "task-1",
+    "tool": "code_interpreter",
+    "kind": "exec",
+    "summary": "Run Python code",
+    "target": "result = 2 + 2",
+    "details": {
+     "kind": "exec",
+     "code": "result = 2 + 2"
+    },
+    "scopes": [
+     "once",
+     "session",
+     "always"
+    ],
+    "created_at": "<now>",
+    "timeout_seconds": 0.5
+   },
+   "events": [
+    {
+     "category": "permission_request",
+     "title": "Permission required: code_interpreter",
+     "data": {
+      "request_id": "<id>",
+      "task_id": "task-1",
+      "tool": "code_interpreter",
+      "kind": "exec",
+      "summary": "Run Python code",
+      "target": "result = 2 + 2",
+      "details": {
+       "kind": "exec",
+       "code": "result = 2 + 2"
+      },
+      "scopes": [
+       "once",
+       "session",
+       "always"
+      ],
+      "created_at": "<now>",
+      "timeout_seconds": 0.5
+     }
+    },
+    {
+     "category": "permission_decision",
+     "title": "Permission granted: code_interpreter",
+     "data": {
+      "tool": "code_interpreter",
+      "target": "result = 2 + 2",
+      "allowed": true,
+      "reason": "user_allowed",
+      "scope": "once"
+     }
+    }
+   ],
+   "result": null,
+   "rules": []
+  },
+  {
    "label": "write_denied",
    "tool": "write_file",
    "kind": "write",

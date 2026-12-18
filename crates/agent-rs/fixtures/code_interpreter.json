@@ -1,0 +1,540 @@
+{
+ "_source": "agent/tools/code_interpreter/tool.py, agent/tools/registry.py",
+ "cases": [
+  {
+   "name": "result_arithmetic",
+   "arguments": {
+    "code": "result = 2 + 2"
+   },
+   "response": {
+    "result": 4,
+    "output": null,
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": 4, \"output\": null, \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "print_and_float",
+   "arguments": {
+    "code": "print('hi')\nresult = 3.5"
+   },
+   "response": {
+    "result": 3.5,
+    "output": "hi\n",
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": 3.5, \"output\": \"hi\\n\", \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "fallback_A",
+   "arguments": {
+    "code": "A = [1, 2, 3]"
+   },
+   "response": {
+    "result": [
+     1,
+     2,
+     3
+    ],
+    "output": null,
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": [1, 2, 3], \"output\": null, \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "fallback_order_total",
+   "arguments": {
+    "code": "total = 10\nsum = 20"
+   },
+   "response": {
+    "result": 10,
+    "output": null,
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": 10, \"output\": null, \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "fallback_sum",
+   "arguments": {
+    "code": "sum = 3\noutput = 4"
+   },
+   "response": {
+    "result": 3,
+    "output": null,
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": 3, \"output\": null, \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "fallback_answer",
+   "arguments": {
+    "code": "answer = 'yes'"
+   },
+   "response": {
+    "result": "yes",
+    "output": null,
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": \"yes\", \"output\": null, \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "fallback_final",
+   "arguments": {
+    "code": "final = True"
+   },
+   "response": {
+    "result": true,
+    "output": null,
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": true, \"output\": null, \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "fallback_value",
+   "arguments": {
+    "code": "value = {'k': 'v'}"
+   },
+   "response": {
+    "result": {
+     "k": "v"
+    },
+    "output": null,
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": {\"k\": \"v\"}, \"output\": null, \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "none_result_uses_fallback",
+   "arguments": {
+    "code": "result = None\nanswer = 42"
+   },
+   "response": {
+    "result": 42,
+    "output": null,
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": 42, \"output\": null, \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "explicit_none_A_stops_fallback",
+   "arguments": {
+    "code": "A = None\ntotal = 5"
+   },
+   "response": {
+    "result": null,
+    "output": null,
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": null, \"output\": null, \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "stdout_and_stderr",
+   "arguments": {
+    "code": "import sys\nprint('out')\nprint('err', file=sys.stderr)\nresult = 1"
+   },
+   "response": {
+    "result": 1,
+    "output": "out\n",
+    "stderr": "err\n",
+    "success": true
+   },
+   "model_text": "{\"result\": 1, \"output\": \"out\\n\", \"stderr\": \"err\\n\", \"success\": true}"
+  },
+  {
+   "name": "preloaded_modules",
+   "arguments": {
+    "code": "result = {\n    'math': math.sqrt(16),\n    'rand': random.Random(1).randint(0, 9),\n    'year': datetime(2020, 1, 2).year,\n    'json': json.loads('{\"k\": [1, 2]}'),\n    're': re.findall('a+', 'baaab'),\n    'py3': sys.version_info[0] == 3,\n}\n"
+   },
+   "response": {
+    "result": {
+     "math": 4.0,
+     "rand": 2,
+     "year": 2020,
+     "json": {
+      "k": [
+       1,
+       2
+      ]
+     },
+     "re": [
+      "aaa"
+     ],
+     "py3": true
+    },
+    "output": null,
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": {\"math\": 4.0, \"rand\": 2, \"year\": 2020, \"json\": {\"k\": [1, 2]}, \"re\": [\"aaa\"], \"py3\": true}, \"output\": null, \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "unicode_result",
+   "arguments": {
+    "code": "result = 'héllo 你好 😀'"
+   },
+   "response": {
+    "result": "héllo 你好 😀",
+    "output": null,
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": \"h\\u00e9llo \\u4f60\\u597d \\ud83d\\ude00\", \"output\": null, \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "nested_tuple_dict",
+   "arguments": {
+    "code": "result = (1, {'b': 2, 'a': [3.0, None]})"
+   },
+   "response": {
+    "result": [
+     1,
+     {
+      "b": 2,
+      "a": [
+       3.0,
+       null
+      ]
+     }
+    ],
+    "output": null,
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": [1, {\"b\": 2, \"a\": [3.0, null]}], \"output\": null, \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "dict_non_string_keys",
+   "arguments": {
+    "code": "result = {1: 'a', 2.5: 'b'}"
+   },
+   "response": {
+    "result": {
+     "1": "a",
+     "2.5": "b"
+    },
+    "output": null,
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": {\"1\": \"a\", \"2.5\": \"b\"}, \"output\": null, \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "big_int",
+   "arguments": {
+    "code": "result = 10 ** 30"
+   },
+   "response": {
+    "result": 1000000000000000000000000000000,
+    "output": null,
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": 1000000000000000000000000000000, \"output\": null, \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "float_exponent",
+   "arguments": {
+    "code": "result = 1e20"
+   },
+   "response": {
+    "result": 1e+20,
+    "output": null,
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": 1e+20, \"output\": null, \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "fence_python",
+   "arguments": {
+    "code": "```python\nresult = 7\n```"
+   },
+   "response": {
+    "result": 7,
+    "output": null,
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": 7, \"output\": null, \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "fence_py",
+   "arguments": {
+    "code": "```py\nresult = 8\n```"
+   },
+   "response": {
+    "result": 8,
+    "output": null,
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": 8, \"output\": null, \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "fence_bare",
+   "arguments": {
+    "code": "```\nresult = 9\n```"
+   },
+   "response": {
+    "result": 9,
+    "output": null,
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": 9, \"output\": null, \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "fence_leading_only",
+   "arguments": {
+    "code": "```python\nresult = 10"
+   },
+   "response": {
+    "result": 10,
+    "output": null,
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": 10, \"output\": null, \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "fence_with_surrounding_spaces",
+   "arguments": {
+    "code": "  \n```python\nprint('spaced')\nA = 5\n```\n  "
+   },
+   "response": {
+    "result": 5,
+    "output": "spaced\n",
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": 5, \"output\": \"spaced\\n\", \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "crlf_code",
+   "arguments": {
+    "code": "result = 1\r\nprint('x')\r\n"
+   },
+   "response": {
+    "result": 1,
+    "output": "x\n",
+    "stderr": null,
+    "success": true
+   },
+   "model_text": "{\"result\": 1, \"output\": \"x\\n\", \"stderr\": null, \"success\": true}"
+  },
+  {
+   "name": "syntax_error_unclosed",
+   "arguments": {
+    "code": "x = ("
+   },
+   "response": {
+    "error": "Syntax Error on line 1: '(' was never closed\nx = (\n",
+    "error_type": "SyntaxError",
+    "success": false
+   },
+   "model_text": "{\"error\": \"Syntax Error on line 1: '(' was never closed\\nx = (\\n\", \"error_type\": \"SyntaxError\", \"success\": false}"
+  },
+  {
+   "name": "syntax_error_later_line",
+   "arguments": {
+    "code": "a = 1\nb = 2\nc = ("
+   },
+   "response": {
+    "error": "Syntax Error on line 3: '(' was never closed\nc = (\n",
+    "error_type": "SyntaxError",
+    "success": false
+   },
+   "model_text": "{\"error\": \"Syntax Error on line 3: '(' was never closed\\nc = (\\n\", \"error_type\": \"SyntaxError\", \"success\": false}"
+  },
+  {
+   "name": "value_error",
+   "arguments": {
+    "code": "raise ValueError('boom')"
+   },
+   "response": {
+    "error": "boom",
+    "error_type": "ValueError",
+    "traceback": "  File \"<string>\", line 1, in <module>\nValueError: boom\n",
+    "success": false
+   },
+   "model_text": "{\"error\": \"boom\", \"error_type\": \"ValueError\", \"traceback\": \"  File \\\"<string>\\\", line 1, in <module>\\nValueError: boom\\n\", \"success\": false}"
+  },
+  {
+   "name": "zero_division",
+   "arguments": {
+    "code": "1 / 0"
+   },
+   "response": {
+    "error": "division by zero",
+    "error_type": "ZeroDivisionError",
+    "traceback": "  File \"<string>\", line 1, in <module>\nZeroDivisionError: division by zero\n",
+    "success": false
+   },
+   "model_text": "{\"error\": \"division by zero\", \"error_type\": \"ZeroDivisionError\", \"traceback\": \"  File \\\"<string>\\\", line 1, in <module>\\nZeroDivisionError: division by zero\\n\", \"success\": false}"
+  },
+  {
+   "name": "name_error",
+   "arguments": {
+    "code": "result = not_defined_anywhere"
+   },
+   "response": {
+    "error": "name 'not_defined_anywhere' is not defined",
+    "error_type": "NameError",
+    "traceback": "  File \"<string>\", line 1, in <module>\nNameError: name 'not_defined_anywhere' is not defined\n",
+    "success": false
+   },
+   "model_text": "{\"error\": \"name 'not_defined_anywhere' is not defined\", \"error_type\": \"NameError\", \"traceback\": \"  File \\\"<string>\\\", line 1, in <module>\\nNameError: name 'not_defined_anywhere' is not defined\\n\", \"success\": false}"
+  },
+  {
+   "name": "nested_function_exception",
+   "arguments": {
+    "code": "def f():\n    raise ValueError('boom')\nf()"
+   },
+   "response": {
+    "error": "boom",
+    "error_type": "ValueError",
+    "traceback": "  File \"<string>\", line 3, in <module>\n  File \"<string>\", line 2, in f\nValueError: boom\n",
+    "success": false
+   },
+   "model_text": "{\"error\": \"boom\", \"error_type\": \"ValueError\", \"traceback\": \"  File \\\"<string>\\\", line 3, in <module>\\n  File \\\"<string>\\\", line 2, in f\\nValueError: boom\\n\", \"success\": false}"
+  },
+  {
+   "name": "chained_exception",
+   "arguments": {
+    "code": "try:\n    1 / 0\nexcept Exception as inner:\n    raise ValueError('outer') from inner\n"
+   },
+   "response": {
+    "error": "outer",
+    "error_type": "ValueError",
+    "traceback": "  File \"<string>\", line 2, in <module>\nZeroDivisionError: division by zero\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"<string>\", line 4, in <module>\nValueError: outer\n",
+    "success": false
+   },
+   "model_text": "{\"error\": \"outer\", \"error_type\": \"ValueError\", \"traceback\": \"  File \\\"<string>\\\", line 2, in <module>\\nZeroDivisionError: division by zero\\n\\nThe above exception was the direct cause of the following exception:\\n\\nTraceback (most recent call last):\\n  File \\\"<string>\\\", line 4, in <module>\\nValueError: outer\\n\", \"success\": false}"
+  },
+  {
+   "name": "custom_exception_class",
+   "arguments": {
+    "code": "class CustomError(Exception):\n    pass\nraise CustomError('custom')\n"
+   },
+   "response": {
+    "error": "custom",
+    "error_type": "CustomError",
+    "traceback": "  File \"<string>\", line 3, in <module>\nCustomError: custom\n",
+    "success": false
+   },
+   "model_text": "{\"error\": \"custom\", \"error_type\": \"CustomError\", \"traceback\": \"  File \\\"<string>\\\", line 3, in <module>\\nCustomError: custom\\n\", \"success\": false}"
+  },
+  {
+   "name": "non_string_code_none",
+   "arguments": {
+    "code": null
+   },
+   "response": {
+    "error": "'NoneType' object has no attribute 'strip'",
+    "error_type": "AttributeError",
+    "traceback": "AttributeError: 'NoneType' object has no attribute 'strip'\n",
+    "success": false
+   },
+   "model_text": "{\"error\": \"'NoneType' object has no attribute 'strip'\", \"error_type\": \"AttributeError\", \"traceback\": \"AttributeError: 'NoneType' object has no attribute 'strip'\\n\", \"success\": false}"
+  },
+  {
+   "name": "non_string_code_int",
+   "arguments": {
+    "code": 7
+   },
+   "response": {
+    "error": "'int' object has no attribute 'strip'",
+    "error_type": "AttributeError",
+    "traceback": "AttributeError: 'int' object has no attribute 'strip'\n",
+    "success": false
+   },
+   "model_text": "{\"error\": \"'int' object has no attribute 'strip'\", \"error_type\": \"AttributeError\", \"traceback\": \"AttributeError: 'int' object has no attribute 'strip'\\n\", \"success\": false}"
+  },
+  {
+   "name": "non_string_code_bool",
+   "arguments": {
+    "code": true
+   },
+   "response": {
+    "error": "'bool' object has no attribute 'strip'",
+    "error_type": "AttributeError",
+    "traceback": "AttributeError: 'bool' object has no attribute 'strip'\n",
+    "success": false
+   },
+   "model_text": "{\"error\": \"'bool' object has no attribute 'strip'\", \"error_type\": \"AttributeError\", \"traceback\": \"AttributeError: 'bool' object has no attribute 'strip'\\n\", \"success\": false}"
+  },
+  {
+   "name": "non_string_code_list",
+   "arguments": {
+    "code": [
+     1,
+     2
+    ]
+   },
+   "response": {
+    "error": "'list' object has no attribute 'strip'",
+    "error_type": "AttributeError",
+    "traceback": "AttributeError: 'list' object has no attribute 'strip'\n",
+    "success": false
+   },
+   "model_text": "{\"error\": \"'list' object has no attribute 'strip'\", \"error_type\": \"AttributeError\", \"traceback\": \"AttributeError: 'list' object has no attribute 'strip'\\n\", \"success\": false}"
+  }
+ ],
+ "argument_errors": [
+  {
+   "name": "missing_code",
+   "arguments": {},
+   "error": "code_interpreter() missing 1 required positional argument: 'code'"
+  },
+  {
+   "name": "unexpected_only",
+   "arguments": {
+    "extra": 1
+   },
+   "error": "code_interpreter() got an unexpected keyword argument 'extra'"
+  },
+  {
+   "name": "unexpected_with_code",
+   "arguments": {
+    "code": "result = 1",
+    "extra": true
+   },
+   "error": "code_interpreter() got an unexpected keyword argument 'extra'"
+  },
+  {
+   "name": "first_unexpected_wins",
+   "arguments": {
+    "zzz": 1,
+    "code": "result = 1",
+    "aaa": 2
+   },
+   "error": "code_interpreter() got an unexpected keyword argument 'zzz'"
+  }
+ ],
+ "serialize_errors": [
+  {
+   "name": "set_result",
+   "arguments": {
+    "code": "result = {1, 2}"
+   },
+   "error": "Object of type set is not JSON serializable"
+  },
+  {
+   "name": "object_result",
+   "arguments": {
+    "code": "result = object()"
+   },
+   "error": "Object of type object is not JSON serializable"
+  }
+ ]
+}

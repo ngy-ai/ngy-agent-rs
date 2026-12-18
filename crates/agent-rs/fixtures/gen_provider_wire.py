@@ -49,6 +49,7 @@ IMPLEMENTED = [
     "task_get",
     "task_claim",
     "task_complete",
+    "code_interpreter",
     "glob",
     "grep",
     "web_search",

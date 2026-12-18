@@ -8639,3 +8639,32 @@ Consequences:
 
 - 任务台内联日志、全屏日志、独立任务窗口和独立事件窗口的类别标签现在按 debug 灰 / LLM 蓝 / 工具琥珀 / 输入绿 / error 红统一着色；三条工具链事件（`tool_call` → `permission_decision` → `tool_result`）连成同一色带，扫日志不必逐个读英文类别名。
 - 验证：`cargo test --bin ngy-rust-agent --offline event_badges` 4 项通过；`theme_tokens` 3 项通过；全量 `cargo test --bin ngy-rust-agent --offline` 295 项全部通过；因用户窗口占用默认 target，独立目标目录 `CARGO_TARGET_DIR=/tmp/ngy-verify-target cargo build --offline --bin ngy-rust-agent` 构建通过。变红验证：把 `EventCategoryKind::Tool => theme.yellow` 临时改为 `theme.blue`，`event_families_have_distinct_colours` 失败（LLM 与工具同色），复原后通过。临时库副本 + 隔离 `NGY_UI` + 隔离构建、125% DPI 实拍：主任务台“生成 README.md”日志与独立任务窗口“彻底掌握Transformer”在浅色 / 深色下分别显示 debug 灰、LLM 蓝、工具与权限琥珀、`user_question` / `user_answer` 绿、`error` 红；真实库未写，临时库、截图与进程已清理。
+
+## ADR-244 — `code_interpreter` 工具与子解释器运行路径
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- 上一轮清单里 `code_interpreter` 尚未移植：`modes.rs` 的 ask 模式早已按源 `agent/modes.py` 把 `code_interpreter` 列在 `tool_names` 中，但 `IMPLEMENTED_TOOLS` 停在 22 个，`tools_for_run` 会把它过滤掉；其余 10 个工具缺口也随之清零一项。
+- 源实现（`agent/tools/code_interpreter/{spec,tool}.py`）在 agent 进程内 `exec(code, namespace)`：剥离 markdown 代码围栏、预置 `math` / `random` / `datetime` / `sys` / `re` / `json` 与 `__builtins__`、重定向 stdout/stderr、结果先取 `result`，为 `None` 时再按 `A` / `total` / `sum` / `output` / `answer` / `final` / `value` 顺序取第一个存在的变量；成功返回 `{"result", "output", "stderr", "success": true}`，`SyntaxError` 返回 `Syntax Error on line {lineno}: {msg}\n{text}`，其他异常返回 `error` / `error_type` / `traceback` / `success: false`；registry 用 `json.dumps` 把 dict 变成模型文本。权限为 `exec`，目标为整段代码（非字符串或纯空白时无 target、不弹窗），弹窗摘要「Run Python code」。Rust 端没有内嵌 Python 解释器。
+
+Decision:
+
+1. **子解释器**：新增 `crates/agent-rs/src/tools/code_interpreter.rs` 与 `tools/code_interpreter/harness.py`。每次调用启动一个真实 Python 解释器（与源每调用新建 namespace 一致，变量不跨调用保留），通过 stdin 传入 `{"code": ...}`，harness 把 `json.dumps(response)` 写入临时结果文件，Rust 原样作为 `model_text`（保留 Python 的 `ensure_ascii`、逗号 / 冒号空格、浮点与大整数写法），`details` 保持 null。解释器按 `CODE_INTERPRETER_PYTHON` 覆盖 → Windows `python` / `py -3` / `python3`、POSIX `python3` / `python` 顺序查找；全部找不到时返回 `ToolError`。子进程用 `CREATE_NO_WINDOW` 启动，stdout 丢弃、stderr 管道回收只用于「未返回结果」的诊断，临时结果文件读取后删除。
+2. **harness 与源逐行对齐**：复制源四条正则剥离围栏、`namespace` 的 `builtins.__dict__` 与预置模块、`contextlib.redirect_stdout/stderr` 捕获、`result` 回退顺序与 `SyntaxError` / `Exception` 的响应字段与顺序；`json.dumps(response)` 失败（如 `result` 是 set / object）回传序列化错误，Rust 按源 registry 的行为返回 `Err(ToolError)`（loop 显示 `Error: ...` 并标 `is_error`）。traceback 只保留 `<string>` 用户代码帧与异常行（跳过 harness 帧，源 `tool.py` 包装帧按同一规则归一化）。
+3. **参数与权限门**：`execute` 先按 CPython 调用顺序检查未知关键字参数（`code_interpreter() got an unexpected keyword argument 'x'`）与缺失 `code`（`code_interpreter() missing 1 required positional argument: 'code'`）；非字符串 `code` 在 harness 内触发与源相同的 `AttributeError` 响应字典。`gate.rs` 将 `code_interpreter` 归为 `exec`，`permission_target` 取原始代码字符串（`str` 且 `strip()` 非空才返回，否则不询问，与源 `_target` 一致），scopes 保持三种；`prompts.rs` 走既有 `exec` 通用分支：summary「Run Python code」，details `{"kind": "exec", "code": <截断后的代码>}`。
+4. **注册、夹具与测试**：`tools/mod.rs` 的 `IMPLEMENTED_TOOLS` 扩至 23 个（按源注册顺序放在 `task_complete` 与 `glob` 之间），`gen_tool_schemas.py` / `gen_provider_wire.py` 同步并重生成 23 工具的 `tool_schemas.json` / `provider_wire.json`；`gen_permission_prompt.py` 增加 `code_interpreter_allow_once` 场景并重生成 `permission_prompt.json`。新增 `fixtures/gen_code_interpreter.py`，从真源生成 `fixtures/code_interpreter.json`：35 个响应场景（`result` 回退顺序、`A = None` 截断回退、stdout/stderr、预置模块、非 ASCII、dict 非字符串键、大整数与 `1e20` 文本、各类代码围栏、CRLF、语法错误、运行时异常、链式异常、自定义异常类、非字符串 code）加 4 个调用期 `TypeError` 与 2 个序列化 `TypeError`；新增 `tests/code_interpreter_test.rs` 5 项与 `tests/code_interpreter_env_test.rs` 1 项。
+
+Deviations:
+
+- Python 源在当前进程内 `exec`；Rust 每次启动子解释器，因此 `sys.executable` / `sys.path` / 可用第三方包来自找到的 Python 而非原应用 venv，`sys.argv` 是 `['-c', <临时结果文件>]`，`input()` 读到 EOF（stdin 用于传代码载荷），每次调用多一次解释器启动开销。
+- traceback 去掉了源 `tool.py` 包装帧，只保留用户 `<string>` 帧与异常行（链式异常的第二段 `Traceback` 头保留）；`code_interpreter.json` 与测试按同一规则归一化比较。
+- 子进程挂在与 `exec_command` 相同的 `ProcessTree` 上：Windows Job Object（默认 64 进程 / 2048 MB，`EXEC_ACTIVE_PROCESS_LIMIT` / `EXEC_JOB_MEMORY_LIMIT_MB` 可覆盖，`KILL_ON_JOB_CLOSE`），POSIX 独立进程组；用户代码派生且 `exec` 结束后仍存活的后代随调用结束被杀，源无此上限。
+- `SystemExit` / `KeyboardInterrupt` / `os._exit` 不是 `Exception` 子类：源不会转成响应字典；Rust 子进程无结果文件时返回 `ToolError`（`The Python interpreter did not return a result (exit code N).`）。
+- 与源一样没有超时与 `should_stop` 轮询：代码同步运行到结束；关闭应用时 Job 关闭终止残留子进程。
+
+Consequences:
+
+- `IMPLEMENTED_TOOLS` 扩至 23 个；ask 模式里早已列出的 `code_interpreter` 工具位恢复可见，模型获得真实的 Python 子解释器。
+- 验证：`cargo test -p agent-rs --offline` 152 项全部通过（新增 `code_interpreter_test` 5 项、`code_interpreter_env_test` 1 项，`permission_prompt_test` 含新场景）；`cargo test --bin ngy-rust-agent --offline` 295 项通过；`cargo check --workspace --all-targets --offline` 与 `cargo build --offline` 通过（仅既有 `src/tests/code_ai_column.rs` unused import 警告）。变红验证：临时把 harness 回退顺序 `total` / `sum` 互换后 `code_interpreter_cases_match_the_source` 在 `fallback_order_total` 失败；临时把 `permission_target` 的 `code_interpreter` 分支改为恒 `None` 后 `non_blank_code_is_gated_on_the_snippet_and_blank_code_is_not` 失败；复原后均通过。

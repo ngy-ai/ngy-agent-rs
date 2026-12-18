@@ -210,6 +210,22 @@
     }
    },
    {
+    "name": "code_interpreter",
+    "description": "Execute Python code for calculations and data processing. You MUST use this tool to perform any complex calculations or data processing.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "type": "string",
+       "description": "Python code to execute. Use Python operators: ** for exponentiation (2 ** 10), not ^. In Python, ^ is bitwise XOR."
+      }
+     },
+     "required": [
+      "code"
+     ]
+    }
+   },
+   {
     "name": "glob",
     "description": "List files by name pattern, recursively. One call searches the whole subtree below 'path': a bare '*' already returns every file at every depth and '**/*' is the same query, so ask one question per call - never send both '*' and '**/*', and never repeat a call with a variant of the same pattern. 'path' is a starting point, not a depth limit; only a pattern that names a level ('src/*') stops at that level. Use it to answer \"which files are here\", to find a file whose name you know but whose folder you do not, and before read_file instead of guessing at a path. Only regular files come back, never directories, so an empty 'filenames' means no matching file - not that the folder is missing. At most 100 paths are returned: project source first, installed dependencies and build output last, each group newest first; 'truncated' means the list is incomplete, so narrow 'path' or make 'pattern' more specific instead of paging. Patterns follow ripgrep's --glob: '*' matches within one path segment, '**' spans segments ('a/**/b' also matches 'a/b'), '?' matches one character, '[abc]' is a character class and '{a,b}' a list of alternatives; a pattern with no '/' matches the file name at any depth. Hidden files and files excluded by .gitignore are listed on purpose. Paths resolve against the workspace root and can never escape it; the global allow/deny policy still hides what it blocks. Returned paths are relative to the workspace root (absolute when outside it), so pass them to read_file unchanged. An absolute 'pattern' carries its own root and overrides 'path'.",
     "input_schema": {
@@ -909,6 +925,22 @@
     }
    },
    {
+    "name": "code_interpreter",
+    "description": "Execute Python code for calculations and data processing. You MUST use this tool to perform any complex calculations or data processing.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "type": "string",
+       "description": "Python code to execute. Use Python operators: ** for exponentiation (2 ** 10), not ^. In Python, ^ is bitwise XOR."
+      }
+     },
+     "required": [
+      "code"
+     ]
+    }
+   },
+   {
     "name": "glob",
     "description": "List files by name pattern, recursively. One call searches the whole subtree below 'path': a bare '*' already returns every file at every depth and '**/*' is the same query, so ask one question per call - never send both '*' and '**/*', and never repeat a call with a variant of the same pattern. 'path' is a starting point, not a depth limit; only a pattern that names a level ('src/*') stops at that level. Use it to answer \"which files are here\", to find a file whose name you know but whose folder you do not, and before read_file instead of guessing at a path. Only regular files come back, never directories, so an empty 'filenames' means no matching file - not that the folder is missing. At most 100 paths are returned: project source first, installed dependencies and build output last, each group newest first; 'truncated' means the list is incomplete, so narrow 'path' or make 'pattern' more specific instead of paging. Patterns follow ripgrep's --glob: '*' matches within one path segment, '**' spans segments ('a/**/b' also matches 'a/b'), '?' matches one character, '[abc]' is a character class and '{a,b}' a list of alternatives; a pattern with no '/' matches the file name at any depth. Hidden files and files excluded by .gitignore are listed on purpose. Paths resolve against the workspace root and can never escape it; the global allow/deny policy still hides what it blocks. Returned paths are relative to the workspace root (absolute when outside it), so pass them to read_file unchanged. An absolute 'pattern' carries its own root and overrides 'path'.",
     "input_schema": {
@@ -1604,6 +1636,22 @@
      },
      "required": [
       "task_id"
+     ]
+    }
+   },
+   {
+    "name": "code_interpreter",
+    "description": "Execute Python code for calculations and data processing. You MUST use this tool to perform any complex calculations or data processing.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "type": "string",
+       "description": "Python code to execute. Use Python operators: ** for exponentiation (2 ** 10), not ^. In Python, ^ is bitwise XOR."
+      }
+     },
+     "required": [
+      "code"
      ]
     }
    },
@@ -2337,6 +2385,26 @@
        },
        "required": [
         "task_id"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
+     "name": "code_interpreter",
+     "description": "Execute Python code for calculations and data processing. You MUST use this tool to perform any complex calculations or data processing.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "code": {
+         "type": "string",
+         "description": "Python code to execute. Use Python operators: ** for exponentiation (2 ** 10), not ^. In Python, ^ is bitwise XOR."
+        }
+       },
+       "required": [
+        "code"
        ]
       }
      }
@@ -3088,7 +3156,7 @@
       "content": [
        {
         "type": "tool_use",
-        "id": "6775c652-2235-4308-ad1b-a418873c5269",
+        "id": "5f46a540-a6df-48cd-80d1-2bd2d9dc8d25",
         "name": "glob",
         "input": {}
        },
@@ -3200,7 +3268,7 @@
       "content": [
        {
         "type": "tool_use",
-        "id": "d8c38197-b0ab-4892-8ad6-ded210cbfad6",
+        "id": "84715a75-8eb7-446d-8574-0818f9c2cb16",
         "name": "glob",
         "input": {}
        },

@@ -242,6 +242,26 @@
    "strict": false
   }
  },
+ "code_interpreter": {
+  "type": "function",
+  "function": {
+   "name": "code_interpreter",
+   "description": "Execute Python code for calculations and data processing. You MUST use this tool to perform any complex calculations or data processing.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "type": "string",
+      "description": "Python code to execute. Use Python operators: ** for exponentiation (2 ** 10), not ^. In Python, ^ is bitwise XOR."
+     }
+    },
+    "required": [
+     "code"
+    ]
+   },
+   "strict": false
+  }
+ },
  "glob": {
   "type": "function",
   "function": {

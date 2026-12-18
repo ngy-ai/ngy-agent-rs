@@ -28,6 +28,7 @@ use crate::jsonutil::dumps_ascii;
 
 mod gate;
 pub mod background;
+pub mod code_interpreter;
 pub mod mcp;
 pub mod process_group;
 pub mod pty;
@@ -53,7 +54,7 @@ pub mod web_fetch;
 pub mod web_search;
 
 /// Tools this crate can execute, in the source registry's registration order.
-pub const IMPLEMENTED_TOOLS: [&str; 22] = [
+pub const IMPLEMENTED_TOOLS: [&str; 23] = [
     "todo_write",
     "memory_search",
     "memory_save",
@@ -63,6 +64,7 @@ pub const IMPLEMENTED_TOOLS: [&str; 22] = [
     "task_get",
     "task_claim",
     "task_complete",
+    "code_interpreter",
     "glob",
     "grep",
     "web_search",
@@ -513,6 +515,7 @@ pub fn run_implemented(
         "task_get" => Some(Ok(task_tools::get(env, arguments))),
         "task_claim" => Some(Ok(task_tools::claim(env, arguments))),
         "task_complete" => Some(Ok(task_tools::complete(env, arguments))),
+        "code_interpreter" => Some(code_interpreter::execute(arguments)),
         "glob" => Some(Ok(glob::execute(env, &args))),
         "grep" => Some(Ok(grep::execute(env, &args))),
         "web_search" => Some(Ok(web_search::execute(env, arguments))),

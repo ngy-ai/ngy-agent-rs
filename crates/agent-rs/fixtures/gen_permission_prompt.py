@@ -224,6 +224,14 @@ def main() -> None:
             scope=SCOPE_ONCE,
         ),
         run_single(
+            "code_interpreter_allow_once",
+            tool="code_interpreter",
+            kind=PERMISSION_EXEC,
+            arguments={"code": "result = 2 + 2"},
+            action="allow",
+            scope=SCOPE_ONCE,
+        ),
+        run_single(
             "write_denied",
             tool="write_file",
             kind=PERMISSION_WRITE,

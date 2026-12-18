@@ -35,7 +35,7 @@ impl ToolRegistry {
             | "ask_user_question" => "none",
             "glob" | "grep" | "read_file" | "web_fetch" | "web_search" => "read",
             "edit_file" | "write_file" | "delete_file" | "skill_create" => "write",
-            "exec_command" | "write_stdin" => "exec",
+            "exec_command" | "write_stdin" | "code_interpreter" => "exec",
             "vault_http" => "vault",
             _ => "none",
         }
@@ -88,6 +88,12 @@ impl ToolRegistry {
                 let session = arguments.get("session_id").and_then(Value::as_str)?;
                 let session = session.trim();
                 (!session.is_empty()).then(|| format!("session:{session}"))
+            }
+            "code_interpreter" => {
+                // The source keys session rules on the whole snippet: "allow this
+                // code for the task" must not cover different code.
+                let code = arguments.get("code").and_then(Value::as_str)?;
+                (!code.trim().is_empty()).then(|| code.to_string())
             }
             "vault_http" => {
                 let key = arguments.get("vault_auth_key").and_then(Value::as_str)?;
