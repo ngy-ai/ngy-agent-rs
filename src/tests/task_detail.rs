@@ -2,6 +2,7 @@
 //! `utils/contextUsage.js`, `utils/format.js`, and `selectTask` in `App.jsx`.
 
 use crate::pages::tasks::detail::{detail_duration_ms, format_duration_ms, format_token_total};
+use crate::pages::tasks::event_detail::{event_tabs, selected_event_tab_index};
 use crate::*;
 
 #[test]
@@ -165,6 +166,56 @@ fn task_panel_header_uses_the_gpui_kit_tabs() {
     assert!(source.contains("this.events_scroll = ScrollHandle::default();"));
     assert!(source.contains("this.task_panel_scroll = ScrollHandle::default();"));
     assert!(!source.contains("fn console_tab("), "页签不能退回手写 div");
+}
+
+/// 事件明细页签（ADR-246）：深度思考只在事件带推理时出现，选中索引按过滤后的
+/// 页签列表计算，避免 `TabBar` 指向不存在的页签。
+#[test]
+fn event_tabs_omit_reasoning_when_absent_and_map_the_selected_index() {
+    let with_trace = event_tabs(true, Lang::ZhCn);
+    let labels: Vec<&str> = with_trace.iter().map(|(_, label)| *label).collect();
+    assert_eq!(labels, ["深度思考", "友好展示", "原始文本"]);
+    assert_eq!(
+        selected_event_tab_index(&with_trace, EventTab::Reasoning),
+        0
+    );
+    assert_eq!(selected_event_tab_index(&with_trace, EventTab::Friendly), 1);
+    assert_eq!(selected_event_tab_index(&with_trace, EventTab::Raw), 2);
+
+    let without_trace = event_tabs(false, Lang::ZhCn);
+    let labels: Vec<&str> = without_trace.iter().map(|(_, label)| *label).collect();
+    assert_eq!(labels, ["友好展示", "原始文本"]);
+    assert_eq!(
+        selected_event_tab_index(&without_trace, EventTab::Friendly),
+        0
+    );
+    assert_eq!(selected_event_tab_index(&without_trace, EventTab::Raw), 1);
+    assert_eq!(
+        selected_event_tab_index(&without_trace, EventTab::Reasoning),
+        0
+    );
+}
+
+/// 事件明细页签（ADR-246）：深度思考 / 友好展示 / 原始文本由 gpui-kit 的
+/// `TabBar` Underline 提供，内联与全屏层各自用独立 id，翻译按钮仍留在行尾。
+#[test]
+fn event_detail_tabs_use_the_gpui_kit_underline_tabs() {
+    let source = include_str!("../pages/tasks/event_detail.rs");
+    assert!(source.contains("use gpui_kit::component::tab::{Tab, TabBar};"));
+    assert!(
+        source.contains("let tab_scope = if fullscreen { \"fullscreen\" } else { \"inline\" };")
+    );
+    assert!(source.contains("\"event-tabs-{tab_scope}-{}\""));
+    assert!(source.contains(".underline()"));
+    assert!(source.contains(".small()"));
+    assert!(source.contains(".selected_index(selected_index)"));
+    assert!(source.contains(".children(tabs.iter().map(|(_, label)| Tab::new().label(*label)))"));
+    assert!(source.contains("this.select_event_tab(tab, window, cx);"));
+    assert!(source.contains("event-translation-toggle-{event_id}"));
+    assert!(
+        !source.contains("\"event-tab-"),
+        "事件页签不能退回手写 Button"
+    );
 }
 
 /// 事件卡只有标题行切换展开 / 折叠（ADR-223）：明细在标题行外，点页签、

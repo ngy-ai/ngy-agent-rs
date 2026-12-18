@@ -11,21 +11,37 @@ use super::payload_block;
 use crate::events::{FriendlyEvent, SectionKind, Tone};
 use crate::*;
 use gpui_kit::assets::IconName;
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::tab::{Tab, TabBar};
 
-/// The tabs of one event, in the order the source shows them. `None` for the
-/// reasoning tab is what hides it instead of opening it onto emptiness.
-fn tab_items(shell: &Shell, event: &EventMeta) -> Vec<(EventTab, &'static str, bool)> {
-    vec![
-        (EventTab::Reasoning, tr(shell.lang, "eventViewReasoning"), shell.has_reasoning(&event.event_id)),
-        (EventTab::Friendly, tr(shell.lang, "eventViewFriendly"), true),
-        (EventTab::Raw, tr(shell.lang, "eventViewRaw"), true),
-    ]
+/// The tabs of one event, in the order the source shows them. `Reasoning` is
+/// left out when the event carries no trace instead of opening onto emptiness.
+pub(crate) fn event_tabs(has_reasoning: bool, lang: Lang) -> Vec<(EventTab, &'static str)> {
+    let mut tabs = Vec::with_capacity(3);
+    if has_reasoning {
+        tabs.push((EventTab::Reasoning, tr(lang, "eventViewReasoning")));
+    }
+    tabs.push((EventTab::Friendly, tr(lang, "eventViewFriendly")));
+    tabs.push((EventTab::Raw, tr(lang, "eventViewRaw")));
+    tabs
+}
+
+/// The `TabBar` selected index for the current tab. A stale selection (for
+/// example a reasoning tab that is no longer offered) falls back to the first
+/// tab rather than pointing past the end of the bar.
+pub(crate) fn selected_event_tab_index(
+    tabs: &[(EventTab, &'static str)],
+    selected: EventTab,
+) -> usize {
+    tabs.iter()
+        .position(|(tab, _)| *tab == selected)
+        .unwrap_or(0)
 }
 
 impl Shell {
     /// One expanded event's detail: the tab row, then the view it points at.
-    /// `weak` is the card's handle — the tab row's buttons live on the shell's
-    /// state, so their clicks come back through the entity.
+    /// `weak` is the card's handle — the tab bar's selection lives on the
+    /// shell's state, so its clicks come back through the entity.
     pub(crate) fn event_detail(
         &self,
         weak: WeakEntity<Self>,
@@ -33,47 +49,45 @@ impl Shell {
         event: &EventMeta,
         fullscreen: bool,
     ) -> AnyElement {
-        let tabs = tab_items(self, event);
+        let tabs = event_tabs(self.has_reasoning(&event.event_id), self.lang);
+        let selected_index = selected_event_tab_index(&tabs, self.event_tab);
         let translation = self
             .reasoning_translation_for(&event.event_id)
             .map(str::to_string);
         let reasoning = self.reasoning_section(event);
         let translated_trace = translation.is_some() && reasoning.is_some();
         let show_translation = self.reasoning_translation.show_translation;
+        let clickable_tabs = tabs.clone();
+        let tab_target = weak.clone();
+        let tab_scope = if fullscreen { "fullscreen" } else { "inline" };
+        let tab_bar = TabBar::new(SharedString::from(format!(
+            "event-tabs-{tab_scope}-{}",
+            event.event_id
+        )))
+        .underline()
+        .small()
+        .flex_1()
+        .min_w(px(0.))
+        .selected_index(selected_index)
+        .children(tabs.iter().map(|(_, label)| Tab::new().label(*label)))
+        .on_click(move |index, window, app| {
+            let Some((tab, _)) = clickable_tabs.get(*index) else {
+                return;
+            };
+            let tab = *tab;
+            let target = tab_target.clone();
+            let _ = target.update(app, |this, cx| {
+                this.select_event_tab(tab, window, cx);
+            });
+        });
         let mut row = h_flex()
             .w_full()
             .items_center()
-            .gap_1()
-            .flex_wrap()
+            .gap_2()
             .min_w(px(0.))
-            .flex_shrink_0();
-        for (tab, label, offered) in tabs {
-            if !offered {
-                continue;
-            }
-            let active = self.event_tab == tab;
-            let target = weak.clone();
-            let mut button = Button::new(SharedString::from(format!(
-                "event-tab-{}-{tab:?}",
-                event.event_id
-            )))
-            .compact()
-            .text_xs()
-            .label(label.to_string());
-            button = if active {
-                button.outline()
-            } else {
-                button.ghost()
-            };
-            row = row.child(button.on_click(move |_, window, cx| {
-                let target = target.clone();
-                let _ = target.update(cx, |this, cx| {
-                    this.select_event_tab(tab, window, cx);
-                });
-            }));
-        }
+            .flex_shrink_0()
+            .child(tab_bar);
         if translated_trace {
-            row = row.child(div().flex_1());
             let toggle_target = weak.clone();
             let event_id = event.event_id.clone();
             let label = if show_translation {

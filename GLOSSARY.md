@@ -158,6 +158,7 @@
 | event category badge | 任务日志里的事件类别标签：输入（`user_question` / `user_answer`）绿、LLM（`llm_request` / `llm_response`）蓝、工具链（`tool_*`、`permission_*`、`file_*`、`exec`、`computer`、`workflow` / `subagent` / `team`）琥珀、debug 与未知类别中性灰、error 红；色相只作描边和填色、字用正文色（ADR-052），主任务台 / 独立任务窗口 / 独立事件窗口共用 | `ui/event_badges.rs::{event_category_badge, event_category_color, event_category_kind}`（ADR-243） |
 | code_interpreter | 执行模型给出的 Python 代码：Rust 每次调用启动一个子 Python 解释器（`CODE_INTERPRETER_PYTHON` → Windows `python` / `py -3` / `python3`，POSIX `python3` / `python`），由 `harness.py` 复刻源 `tool.py` 的围栏剥离、预置 `math`/`random`/`datetime`/`sys`/`re`/`json`、stdout/stderr 捕获、`result` → `A`/`total`/`sum`/`output`/`answer`/`final`/`value` 回退、SyntaxError/Exception 响应；Rust 原样转发 Python `json.dumps` 文本（不可序列化结果按源抛 `Error: ...`），traceback 只保留 `<string>` 帧；权限 `exec`，目标为整段代码（空白或非字符串不弹窗），prompt 摘要「Run Python code」 | `tools/code_interpreter.rs` + `tools/code_interpreter/harness.py` + `gate.rs`（ADR-244） |
 | folder tab | 编辑区页签条的 gpui-kit `TabVariant::Folder` 样式：选中页签用 `tab_active` 绘制顶部圆角与向下弯出的底部曲线，未选中页签之间有细竖分隔线、悬停为圆角浅底；紧贴其下的面包屑条同用 `tab_active` 底色，页签外框不再加底边线，曲线直接接进正文 | `pages/code/editor_tabs.rs::code_editor_tabs` + `pages/code/breadcrumbs.rs::code_breadcrumbs_bar`（ADR-245） |
+| event detail tabs | 事件卡展开后的「深度思考 / 友好展示 / 原始文本」页签（深度思考仅在事件带推理时出现）：用 gpui-kit `TabBar` 的 Underline 样式提供，选中索引按实际页签过滤，右侧「原文 / 语言名」翻译按钮不并入页签条；内联与全屏层按 scope + event id 分键 | `pages/tasks/event_detail.rs::{event_tabs, selected_event_tab_index, Shell::event_detail}`（ADR-246） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 
