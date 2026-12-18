@@ -305,7 +305,9 @@ impl Shell {
             .w_full()
             .flex_shrink_0()
             .overflow_hidden()
-            .bg(theme.tab_bar)
+            // 选中页签是 folder 形状，底部曲线要与紧贴着的面包屑、正文
+            // 连成同一种底色（tab_active），不能在这里退回 tab_bar。
+            .bg(theme.tab_active)
             .text_xs()
             .text_color(theme.muted_foreground)
             .child(trail);

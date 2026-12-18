@@ -16,9 +16,10 @@ use crate::*;
 impl Shell {
     pub(crate) fn code_editor_tabs(&self, cx: &mut Context<Self>, theme: &Theme) -> AnyElement {
         let lang = self.lang;
-        // 页签条用 gpui-kit 的 TabBar（TabVariant::Tab，ADR-141）：组件自带
+        // 页签条用 gpui-kit 的 TabBar（TabVariant::Folder，ADR-141）：组件自带
         // 单行横向滚动、当前页签聚焦与方向键切换、右键菜单按页签索引分发；
-        // 外层仍覆写细横向滚动条，与既有观感一致。
+        // 页签做成浏览器 / 文件夹索引标签的 folder 形状；外层仍覆写细横向
+        // 滚动条，与既有观感一致。
         let active_index = self
             .code
             .active_tab
@@ -34,6 +35,7 @@ impl Shell {
         );
         let menu_weak = cx.weak_entity();
         let mut tab_bar = TabBar::new("code-tabs-strip")
+            .folder()
             .flex_1()
             .min_w(px(0.))
             .selected_index(active_index)
@@ -73,11 +75,8 @@ impl Shell {
             .items_center()
             .gap_0()
             .px_1()
-            .pt_1()
             .w_full()
             .flex_shrink_0()
-            .border_b_1()
-            .border_color(theme.border)
             .bg(theme.tab_bar)
             .child(tabs);
         let save_target = cx.weak_entity();
