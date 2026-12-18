@@ -1,14 +1,15 @@
 //! `exec_command(run_in_background=True)`: register a live session and report
 //! its pid, session id and log path.
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::time::Instant;
 
 use chrono::Utc;
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::render::{describe_command, failure};
-use super::shell::shell_candidates;
+use super::shell::{full_argv, shell_candidates};
 use crate::output_store::{ensure_dir, new_stem, path_text};
 use crate::tools::ToolEnv;
 use crate::tools::ToolOutcome;
@@ -21,6 +22,9 @@ pub(super) fn execute(
     description: Option<&str>,
     disabled_by_caller: bool,
     cwd: &Path,
+    tty: bool,
+    child_env: &HashMap<String, String>,
+    withheld_env_vars: usize,
 ) -> ToolOutcome {
     let started = Instant::now();
     let directory = match ensure_dir(&env.output_directory()) {
@@ -42,19 +46,21 @@ pub(super) fn execute(
         command: command.to_string(),
         description: description_text.clone(),
         cwd: path_text(cwd),
-        tty: false,
+        tty,
     };
     let mut spawned = None;
-    let mut last_error: Option<std::io::Error> = None;
+    let mut last_error: Option<(String, &'static str)> = None;
     for (family, program, args) in shell_candidates(command) {
+        let argv = full_argv(program, &args);
         match process_sessions::spawn_background(
-            &args,
-            program,
+            &argv,
             cwd,
+            child_env,
             &log_path,
             &env.task_id,
             &workspace,
             meta.clone(),
+            tty,
         ) {
             Ok(session) => {
                 spawned = Some((session, family, format!("{program} ({family})")));
@@ -70,31 +76,37 @@ pub(super) fn execute(
                     vec![("limit", json!(limit))],
                 );
             }
-            Err(BackgroundStartError::Io(error)) => last_error = Some(error),
+            Err(BackgroundStartError::Io(error)) => {
+                last_error = Some((
+                    format!("Failed to start the command: {error}"),
+                    "spawn_failed",
+                ));
+            }
+            Err(BackgroundStartError::Pty(error)) => {
+                last_error = Some((error.message, error.reason));
+            }
         }
     }
     let Some((session, shell_family, shell_description)) = spawned else {
-        let detail = last_error
-            .map(|error| error.to_string())
-            .unwrap_or_else(|| "no shell available".to_string());
-        return failure(
-            command,
-            &format!("Failed to start the command: {detail}"),
-            "spawn_failed",
-            vec![],
-        );
+        let (detail, reason) = last_error.unwrap_or_else(|| {
+            (
+                "Failed to start the command: no shell available".to_string(),
+                "spawn_failed",
+            )
+        });
+        return failure(command, &detail, reason, vec![]);
     };
     let log_text = path_text(&log_path);
     let pid_file_path = directory.join(format!("{stem}.pid.json"));
     let pid_info = json!({
         "pid": session.pid,
         "session_id": session.process_id,
-        "kind": "plain",
+        "kind": session.kind_label(),
         "command": command,
         "description": description_text,
         "cwd": path_text(cwd),
         "shell": shell_description,
-        "tty": false,
+        "tty": tty,
         "started_at": Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Micros, false),
         "log": log_text,
     });
@@ -108,11 +120,12 @@ pub(super) fn execute(
             command: command.to_string(),
             description: description_text.clone(),
             log_path: log_text.clone(),
-            tty: false,
+            tty,
         });
     }
+    let on_terminal = if tty { " on a pseudo terminal" } else { "" };
     let model_text = format!(
-        "Started in the background (pid {}, session_id {}). Output is being written to {log_text}; read it with read_file, or use write_stdin to type into this session and read what it prints. It is stopped when the task ends.",
+        "Started in the background{on_terminal} (pid {}, session_id {}). Output is being written to {log_text}; read it with read_file, or use write_stdin to type into this session and read what it prints. It is stopped when the task ends.",
         session.pid, session.process_id
     );
     let details = json!({
@@ -125,15 +138,15 @@ pub(super) fn execute(
         "interrupted": false,
         "persistedOutputPath": log_text,
         "pidFile": path_text(&pid_file_path),
-        "containment": containment_report(disabled_by_caller),
+        "containment": session.containment_report(disabled_by_caller),
         "duration_ms": started.elapsed().as_millis() as i64,
         "command": command,
         "cwd": path_text(cwd),
         "description": description_text,
-        "tty": false,
+        "tty": tty,
         "shell": shell_description,
         "shell_family": shell_family,
-        "withheld_env_vars": 2,
+        "withheld_env_vars": withheld_env_vars,
     });
     ToolOutcome::with_event(
         model_text,
@@ -141,14 +154,4 @@ pub(super) fn execute(
         format!("exec_command : {}", describe_command(command, description)),
         details,
     )
-}
-
-fn containment_report(disabled_by_caller: bool) -> Value {
-    json!({
-        "disabled_by_caller": disabled_by_caller,
-        "integrity_level": "unchanged",
-        "note": "Resource limits and process-tree termination only; commands are not confined to the workspace and this is not a security boundary.",
-        "process_tree": "plain",
-        "resource_limits": Value::Null,
-    })
 }

@@ -25,6 +25,9 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from agent.tools.background import BackgroundCommand, BackgroundResult, _label, _tail
+from agent.tools import pty_session
+from agent.tools.exec_command import containment as containment_mod
+from agent.tools.exec_command import tty as tty_mod
 from agent.tools.write_stdin import render as render_mod
 from agent.tools.write_stdin import rules as rules_mod
 
@@ -266,19 +269,99 @@ def render_case() -> dict:
         wait_ms=250,
     )
     stopped_text = re.sub(r"Chunk ID: [0-9a-f]{6}", "Chunk ID: <chunk>", stopped_text)
+    tty_session = SimpleNamespace(
+        process_id="ab12cd34",
+        command=SimpleNamespace(terminal=object()),
+    )
+    tty_text, tty_details = render_mod.render(
+        tty_session,
+        rendered="hello output",
+        tokens=12,
+        truncated=False,
+        persisted=None,
+        running=True,
+        exit_code=None,
+        wall_seconds=0.123456,
+        chars_sent="",
+        wait_ms=5000,
+    )
+    tty_text = re.sub(r"Chunk ID: [0-9a-f]{6}", "Chunk ID: <chunk>", tty_text)
     return {
         "running": {"model_text": model_text, "details": details},
         "exited": {"model_text": stopped_text, "details": stopped_details},
+        "running_tty": {"model_text": tty_text, "details": tty_details},
+    }
+
+
+def process_cases() -> dict:
+    newlines = []
+    for raw in [b"", b"plain", b"hi\n", b"hi\r\n", b"hi\r", b"a\nb\r\n"]:
+        newlines.append(
+            {
+                "input": list(raw),
+                "expected": list(pty_session.normalize_windows_input(raw)),
+            }
+        )
+    line_endings = [
+        {"input": text, "expected": tty_mod.normalize_line_endings(text)}
+        for text in ["a\r\nb\r\n", "a\rb", "plain", ""]
+    ]
+    containments = []
+    for kind, limits, disabled in [
+        (
+            "windows-job",
+            {"active_process_limit": 64, "job_memory_limit_mb": 2048},
+            False,
+        ),
+        ("posix", {}, False),
+        ("plain", {}, True),
+    ]:
+        command = SimpleNamespace(kind=kind, limits=limits)
+        containments.append(
+            {
+                "kind": kind,
+                "limits": limits,
+                "disabled_by_caller": disabled,
+                "expected": containment_mod.containment_report(command, disabled),
+            }
+        )
+    env_names = [
+        "DEMO_API_KEY",
+        "GITHUB_TOKEN",
+        "CLIENT_SECRET",
+        "DB_PASSWORD",
+        "AWS_CREDENTIAL_FILE",
+        "USER_PASSWD",
+        "APPDATA",
+        "PATH",
+        "HOME",
+    ]
+    secrets = [
+        {
+            "name": name,
+            "expected": bool(containment_mod.SECRET_ENV_PATTERN.search(name)),
+        }
+        for name in env_names
+    ]
+    return {
+        "newlines": newlines,
+        "line_endings": line_endings,
+        "containments": containments,
+        "secrets": secrets,
+        "pass_secret_env_flag": containment_mod.PASS_SECRET_ENV_FLAG,
+        "secret_env_pattern": containment_mod.SECRET_ENV_PATTERN.pattern,
+        "integrity_unchanged": containment_mod.INTEGRITY_UNCHANGED,
     }
 
 
 def main() -> None:
     data = {
-        "_source": "agent/tools/write_stdin/{rules,render}.py, agent/tools/background.py",
+        "_source": "agent/tools/write_stdin/{rules,render}.py, agent/tools/background.py, agent/tools/{pty_session,process_group}.py, agent/tools/exec_command/{containment,tty}.py",
         "rules": rules_cases(),
         "fit_output": fit_output_cases(),
         "background": background_cases(),
         "render": render_case(),
+        "process": process_cases(),
     }
     output = Path(__file__).with_name("shell_tools.json")
     output.write_text(

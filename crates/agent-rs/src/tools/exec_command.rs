@@ -4,9 +4,10 @@
 //! Foreground commands capture stdout/stderr, honor the millisecond timeout and
 //! persist output over the token budget; `run_in_background` starts a session
 //! whose output is appended to a log file and whose stdin `write_stdin` can
-//! type into. Pseudo terminals (ConPTY), Windows Job Objects and POSIX process
-//! groups are not created in this port (ADR-235); `tty` is refused with the
-//! source's reason instead of falling back to pipes.
+//! type into. `tty` attaches either path to a pseudo terminal (ConPTY on
+//! Windows, `openpty` on POSIX) and never silently falls back to pipes; every
+//! command is held in a Windows Job Object or a POSIX process group so the
+//! whole tree can be stopped.
 
 mod background;
 mod foreground;
@@ -97,13 +98,17 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
             }
         }
     }
-    if arguments.get("tty").and_then(Value::as_bool) == Some(true) {
-        return failure(
-            &command,
-            "Terminal (tty) sessions are not available in this runtime yet.",
-            "tty_unavailable",
-            vec![],
-        );
+    let use_tty = arguments.get("tty").and_then(Value::as_bool) == Some(true);
+    if use_tty {
+        if let Err(error) = crate::tools::pty::availability() {
+            let platform = if cfg!(windows) { "nt" } else { "posix" };
+            return failure(
+                &command,
+                &error.message,
+                error.reason,
+                vec![("platform", json!(platform))],
+            );
+        }
     }
     let run_in_background =
         arguments.get("run_in_background").and_then(Value::as_bool) == Some(true);
@@ -126,7 +131,7 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
         return failure(
             &command,
             "The workspace root does not exist, so the command has nowhere to start.",
-            "workspace_missing",
+            "missing_workspace",
             vec![],
         );
     }
@@ -134,6 +139,7 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
         .get("dangerouslyDisableSandbox")
         .and_then(Value::as_bool)
         .unwrap_or(false);
+    let (child_env, withheld_env_vars) = crate::tools::process_group::child_env();
     if run_in_background {
         return execute_background(
             env,
@@ -141,6 +147,9 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
             description.as_deref(),
             disabled_by_caller,
             &cwd,
+            use_tty,
+            &child_env,
+            withheld_env_vars,
         );
     }
     foreground::execute(
@@ -150,6 +159,9 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
         disabled_by_caller,
         timeout_ms,
         &cwd,
+        use_tty,
+        &child_env,
+        withheld_env_vars,
     )
 }
 
@@ -159,6 +171,18 @@ fn execute_background(
     description: Option<&str>,
     disabled_by_caller: bool,
     cwd: &Path,
+    tty: bool,
+    child_env: &std::collections::HashMap<String, String>,
+    withheld_env_vars: usize,
 ) -> ToolOutcome {
-    background::execute(env, command, description, disabled_by_caller, cwd)
+    background::execute(
+        env,
+        command,
+        description,
+        disabled_by_caller,
+        cwd,
+        tty,
+        child_env,
+        withheld_env_vars,
+    )
 }

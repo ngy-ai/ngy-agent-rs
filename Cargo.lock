@@ -201,6 +201,7 @@ dependencies = [
  "encoding_rs",
  "glob",
  "html5ever 0.27.0",
+ "libc",
  "mcp-probe",
  "mime_guess",
  "policy-rs",
@@ -209,10 +210,12 @@ dependencies = [
  "rusqlite",
  "serde_json",
  "tempfile",
+ "terminal-rs",
  "ureq",
  "url",
  "uuid",
  "walkdir",
+ "windows 0.62.2",
 ]
 
 [[package]]

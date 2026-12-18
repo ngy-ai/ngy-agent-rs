@@ -21,6 +21,18 @@ url = "2"
 html5ever = "0.27"
 encoding_rs = "0.8"
 mime_guess = "2"
+terminal-rs = { path = "../terminal-rs" }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 [dev-dependencies]
 policy-rs = { path = "../policy-rs" }

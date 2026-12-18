@@ -29,6 +29,8 @@ use crate::jsonutil::dumps_ascii;
 mod gate;
 pub mod background;
 pub mod mcp;
+pub mod process_group;
+pub mod pty;
 pub mod delete_file;
 pub mod edit_file;
 pub mod exec_command;

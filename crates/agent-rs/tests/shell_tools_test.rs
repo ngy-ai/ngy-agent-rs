@@ -9,11 +9,15 @@ use agent_rs::tools::background::{
     BackgroundCommand, BackgroundResult, BackgroundTasks, command_label, inject_background_results,
     tail_text,
 };
+use agent_rs::tools::process_group::{
+    JobLimits, PASS_SECRET_ENV_FLAG, containment_value, is_secret_env_name,
+};
 use agent_rs::tools::process_sessions;
+use agent_rs::tools::pty::{normalize_line_endings, normalize_windows_input};
 use agent_rs::tools::write_stdin::{
     CTRL_C, DEFAULT_MAX_OUTPUT_TOKENS, DEFAULT_YIELD_MS, POLL_MAX_YIELD_MS, POLL_MIN_YIELD_MS,
     WRITE_MAX_YIELD_MS, WriteStdinError, as_chars, effective_yield_ms, fit_output, output_budget,
-    render_result,
+    render_result, render_result_with_tty,
 };
 use agent_rs::tools::{PermissionMode, ToolEnv, exec_command, write_stdin};
 use serde_json::{Value, json};
@@ -297,6 +301,79 @@ fn write_stdin_render_matches_the_source() {
         stopped_details, render["exited"]["details"],
         "exited details"
     );
+    let (tty_text, tty_details) = render_result_with_tty(
+        "ab12cd34",
+        true,
+        None,
+        "hello output",
+        12,
+        false,
+        None,
+        0.123456,
+        "",
+        5000,
+        true,
+    );
+    let normalized = regex::Regex::new(r"Chunk ID: [0-9a-f]{6}")
+        .unwrap()
+        .replace(&tty_text, "Chunk ID: <chunk>")
+        .to_string();
+    assert_eq!(normalized, render["running_tty"]["model_text"]);
+    assert_eq!(tty_details, render["running_tty"]["details"], "tty details");
+}
+
+#[test]
+fn process_group_rules_match_the_source() {
+    let data = fixture();
+    let process = &data["process"];
+    assert_eq!(
+        process["pass_secret_env_flag"].as_str().unwrap(),
+        PASS_SECRET_ENV_FLAG
+    );
+    for case in process["newlines"].as_array().unwrap() {
+        let input: Vec<u8> = case["input"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_u64().unwrap() as u8)
+            .collect();
+        let expected: Vec<u8> = case["expected"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_u64().unwrap() as u8)
+            .collect();
+        assert_eq!(normalize_windows_input(&input), expected);
+    }
+    for case in process["line_endings"].as_array().unwrap() {
+        assert_eq!(
+            normalize_line_endings(case["input"].as_str().unwrap()),
+            case["expected"].as_str().unwrap()
+        );
+    }
+    for case in process["containments"].as_array().unwrap() {
+        let kind = case["kind"].as_str().unwrap();
+        let limits = case["limits"].as_object().and_then(|map| {
+            Some(JobLimits {
+                active_process_limit: map.get("active_process_limit")?.as_u64()? as u32,
+                job_memory_limit_mb: map.get("job_memory_limit_mb")?.as_u64()?,
+            })
+        });
+        let actual = containment_value(
+            kind,
+            limits.as_ref(),
+            case["disabled_by_caller"].as_bool().unwrap(),
+        );
+        assert_eq!(actual, case["expected"], "{kind}");
+    }
+    for case in process["secrets"].as_array().unwrap() {
+        assert_eq!(
+            is_secret_env_name(case["name"].as_str().unwrap()),
+            case["expected"].as_bool().unwrap(),
+            "{}",
+            case["name"]
+        );
+    }
 }
 
 fn background_env(directory: &TempDir, task_id: &str) -> (ToolEnv, Arc<BackgroundTasks>) {

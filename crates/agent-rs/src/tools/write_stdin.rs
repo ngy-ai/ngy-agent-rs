@@ -147,7 +147,21 @@ fn collect_output(
             break;
         }
         if session.poll().is_some() {
-            let tail = session.read_new();
+            let tail = if session.is_tty() {
+                // The ConPTY/pty pump writes the last chunk on its own thread;
+                // give it a brief moment to land in the log before closing.
+                let mut tail = Vec::new();
+                for _ in 0..15 {
+                    tail = session.read_new();
+                    if !tail.is_empty() {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                tail
+            } else {
+                session.read_new()
+            };
             if !tail.is_empty() {
                 chunks.push(tail);
             }
@@ -280,7 +294,7 @@ fn write_stdin_impl(env: &ToolEnv, arguments: &Value) -> Result<(String, Value),
         process_sessions::retire(&session);
     }
 
-    let (model_text, details) = render_result(
+    let (model_text, details) = render_result_with_tty(
         &session.process_id,
         running,
         exit_code,
@@ -291,6 +305,7 @@ fn write_stdin_impl(env: &ToolEnv, arguments: &Value) -> Result<(String, Value),
         wall_seconds,
         &typed,
         wait_ms,
+        session.is_tty(),
     );
     Ok((model_text, details))
 }
@@ -308,6 +323,36 @@ pub fn render_result(
     wall_seconds: f64,
     chars_sent: &str,
     wait_ms: i64,
+) -> (String, Value) {
+    render_result_with_tty(
+        session_id,
+        running,
+        exit_code,
+        rendered,
+        tokens,
+        truncated,
+        persisted,
+        wall_seconds,
+        chars_sent,
+        wait_ms,
+        false,
+    )
+}
+
+/// Same rendering with the transport shape reported in `tty`.
+#[allow(clippy::too_many_arguments)]
+pub fn render_result_with_tty(
+    session_id: &str,
+    running: bool,
+    exit_code: Option<i32>,
+    rendered: &str,
+    tokens: i64,
+    truncated: bool,
+    persisted: Option<&str>,
+    wall_seconds: f64,
+    chars_sent: &str,
+    wait_ms: i64,
+    tty: bool,
 ) -> (String, Value) {
     let chunk_id: String = Uuid::new_v4()
         .simple()
@@ -347,7 +392,7 @@ pub fn render_result(
         "output_truncated": truncated,
         "persistedOutputPath": persisted,
         "output_bytes": rendered.len(),
-        "tty": false,
+        "tty": tty,
     });
     (model_text, details)
 }

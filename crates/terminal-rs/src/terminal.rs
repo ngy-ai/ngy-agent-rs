@@ -47,6 +47,10 @@ pub struct Terminal {
     receiver: Receiver<PtyEvent>,
 }
 
+// The handles are kernel object handles with no thread affinity; moving the
+// terminal to a background executor is safe as long as access is serialized.
+unsafe impl Send for Terminal {}
+
 impl Terminal {
     /// Start `argv` attached to a fresh pseudo terminal.
     pub fn spawn(

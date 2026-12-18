@@ -1,5 +1,6 @@
 //! Shell candidate selection and the pipe command spawner.
 
+use std::collections::HashMap;
 use std::io::Read;
 use std::path::PathBuf;
 use std::process::{Child, ChildStderr, ChildStdout, Command, Stdio};
@@ -12,7 +13,6 @@ pub(super) fn shell_candidates(command: &str) -> Vec<(&'static str, &'static str
             "powershell",
             "pwsh",
             vec![
-                "-NoLogo".to_string(),
                 "-NoProfile".to_string(),
                 "-NonInteractive".to_string(),
                 "-Command".to_string(),
@@ -23,14 +23,22 @@ pub(super) fn shell_candidates(command: &str) -> Vec<(&'static str, &'static str
             "powershell",
             "powershell",
             vec![
-                "-NoLogo".to_string(),
                 "-NoProfile".to_string(),
                 "-NonInteractive".to_string(),
                 "-Command".to_string(),
                 command.to_string(),
             ],
         ));
-        candidates.push(("cmd", "cmd", vec!["/C".to_string(), command.to_string()]));
+        candidates.push((
+            "cmd",
+            "cmd",
+            vec![
+                "/d".to_string(),
+                "/s".to_string(),
+                "/c".to_string(),
+                command.to_string(),
+            ],
+        ));
     }
     #[cfg(not(windows))]
     {
@@ -39,9 +47,17 @@ pub(super) fn shell_candidates(command: &str) -> Vec<(&'static str, &'static str
     candidates
 }
 
+pub(super) fn full_argv(program: &str, args: &[String]) -> Vec<String> {
+    let mut argv = Vec::with_capacity(args.len() + 1);
+    argv.push(program.to_string());
+    argv.extend(args.iter().cloned());
+    argv
+}
+
 pub(super) fn spawn_shell(
     command: &str,
     cwd: &PathBuf,
+    env: &HashMap<String, String>,
 ) -> std::io::Result<(Child, ChildStdout, ChildStderr, &'static str, String)> {
     let mut last_error = None;
     for (family, program, args) in shell_candidates(command) {
@@ -49,9 +65,21 @@ pub(super) fn spawn_shell(
         builder.args(&args);
         builder
             .current_dir(cwd)
+            .env_clear()
+            .envs(env)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            builder.creation_flags(0x0800_0000);
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            builder.process_group(0);
+        }
         match builder.spawn() {
             Ok(mut child) => {
                 let stdout = child

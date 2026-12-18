@@ -6,8 +6,8 @@
 //! workspace that started it, and a foreign id is answered exactly like an
 //! unknown one. A task may hold at most eight sessions; a finished session is
 //! swept before the next registration, and sessions older than the TTL are
-//! stopped. Windows Job Objects / POSIX process groups are not created in this
-//! port: stopping a session terminates the direct child (see ADR-235).
+//! stopped. Both transports share the same store: pipes keep a stdin pipe, and
+//! pseudo terminals carry their ConPTY/pty handle and pump output into the log.
 
 use std::collections::HashMap;
 use std::fs::OpenOptions;
@@ -19,18 +19,23 @@ use std::time::{Duration, Instant};
 
 use uuid::Uuid;
 
+use crate::tools::process_group::ProcessTree;
+use crate::tools::pty::{PtyError, PtyProcess, PtySink};
+
 /// 4 bytes -> 8 hex characters, short enough to read in a prompt.
 pub const SESSION_ID_BYTES: usize = 4;
 /// A task may hold at most this many live sessions at once.
 pub const MAX_LIVE_SESSIONS_PER_TASK: usize = 8;
 /// Sessions older than this are stopped and forgotten.
 pub const SESSION_TTL_SECONDS: u64 = 30 * 60;
+const STOP_GRACE: Duration = Duration::from_secs(3);
 
-/// Why a background start did not become a session: the task's limit, or the
-/// OS refusing to spawn the process.
+/// Why a background start did not become a session: the task's limit, the OS
+/// refusing to spawn a pipe process, or ConPTY/pty refusing a terminal.
 pub enum BackgroundStartError {
     Limit(usize),
     Io(std::io::Error),
+    Pty(PtyError),
 }
 
 impl From<std::io::Error> for BackgroundStartError {
@@ -47,6 +52,15 @@ pub struct SessionMeta {
     pub tty: bool,
 }
 
+enum SessionCommand {
+    Pipe {
+        child: Mutex<Child>,
+        stdin: Mutex<Option<ChildStdin>>,
+        tree: Mutex<ProcessTree>,
+    },
+    Pty(Arc<PtyProcess>),
+}
+
 /// One background command, still reachable by its id.
 pub struct BackgroundSession {
     pub process_id: String,
@@ -55,8 +69,7 @@ pub struct BackgroundSession {
     pub task_id: String,
     pub workspace: String,
     pub meta: SessionMeta,
-    child: Mutex<Child>,
-    stdin: Mutex<Option<ChildStdin>>,
+    command: SessionCommand,
     read_offset: Mutex<u64>,
     created_at: Instant,
 }
@@ -64,11 +77,16 @@ pub struct BackgroundSession {
 impl BackgroundSession {
     /// The exit code once the command is gone; `None` while it runs.
     pub fn poll(&self) -> Option<i32> {
-        let mut child = self.child.lock().unwrap_or_else(|error| error.into_inner());
-        match child.try_wait() {
-            Ok(Some(status)) => Some(status.code().unwrap_or(-1)),
-            Ok(None) => None,
-            Err(_) => Some(-1),
+        match &self.command {
+            SessionCommand::Pipe { child, .. } => {
+                let mut child = child.lock().unwrap_or_else(|error| error.into_inner());
+                match child.try_wait() {
+                    Ok(Some(status)) => Some(status.code().unwrap_or(-1)),
+                    Ok(None) => None,
+                    Err(_) => Some(-1),
+                }
+            }
+            SessionCommand::Pty(pty) => pty.poll(),
         }
     }
 
@@ -78,6 +96,30 @@ impl BackgroundSession {
 
     pub fn exit_code(&self) -> Option<i32> {
         self.poll()
+    }
+
+    pub fn is_tty(&self) -> bool {
+        matches!(self.command, SessionCommand::Pty(_))
+    }
+
+    pub fn kind_label(&self) -> &'static str {
+        match &self.command {
+            SessionCommand::Pipe { tree, .. } => tree
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .kind_label(),
+            SessionCommand::Pty(pty) => pty.kind_label(),
+        }
+    }
+
+    pub fn containment_report(&self, disabled_by_caller: bool) -> serde_json::Value {
+        match &self.command {
+            SessionCommand::Pipe { tree, .. } => tree
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .containment_report(disabled_by_caller),
+            SessionCommand::Pty(pty) => pty.containment_report(disabled_by_caller),
+        }
     }
 
     pub fn wait_timeout(&self, timeout: Duration) -> bool {
@@ -94,45 +136,105 @@ impl BackgroundSession {
     }
 
     pub fn has_stdin(&self) -> bool {
-        self.stdin
-            .lock()
-            .map(|stream| stream.is_some())
-            .unwrap_or(false)
-    }
-
-    /// Type into the command's stdin pipe; a missing pipe is `no_stdin`.
-    pub fn write_input(&self, bytes: &[u8]) -> std::io::Result<()> {
-        let mut guard = self.stdin.lock().unwrap_or_else(|error| error.into_inner());
-        let Some(stream) = guard.as_mut() else {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::Other,
-                "This session has no writable stdin.",
-            ));
-        };
-        stream.write_all(bytes)?;
-        stream.flush()
-    }
-
-    pub fn close_input(&self) {
-        let mut guard = self.stdin.lock().unwrap_or_else(|error| error.into_inner());
-        if let Some(mut stream) = guard.take() {
-            let _ = stream.flush();
+        match &self.command {
+            SessionCommand::Pipe { stdin, .. } => {
+                stdin.lock().map(|stream| stream.is_some()).unwrap_or(false)
+            }
+            SessionCommand::Pty(pty) => pty.has_stdin(),
         }
     }
 
-    /// Stop the command (there is no graceful equivalent on Windows; the direct
-    /// child is terminated, see the module note).
-    pub fn stop(&self) {
-        let mut child = self.child.lock().unwrap_or_else(|error| error.into_inner());
-        let _ = child.kill();
+    /// Type into the command's stdin pipe or terminal.
+    pub fn write_input(&self, bytes: &[u8]) -> std::io::Result<()> {
+        match &self.command {
+            SessionCommand::Pipe { stdin, .. } => {
+                let mut guard = stdin.lock().unwrap_or_else(|error| error.into_inner());
+                let Some(stream) = guard.as_mut() else {
+                    return Err(std::io::Error::other("This session has no writable stdin."));
+                };
+                stream.write_all(bytes)?;
+                stream.flush()
+            }
+            SessionCommand::Pty(pty) => pty.write_input(bytes),
+        }
     }
 
+    pub fn close_input(&self) {
+        match &self.command {
+            SessionCommand::Pipe { stdin, .. } => {
+                let mut guard = stdin.lock().unwrap_or_else(|error| error.into_inner());
+                if let Some(mut stream) = guard.take() {
+                    let _ = stream.flush();
+                }
+            }
+            SessionCommand::Pty(pty) => pty.close_input(),
+        }
+    }
+
+    /// Stop the process tree (or the direct child when no job/group exists).
+    pub fn stop(&self) {
+        match &self.command {
+            SessionCommand::Pipe { child, tree, .. } => {
+                if !tree
+                    .lock()
+                    .unwrap_or_else(|error| error.into_inner())
+                    .stop()
+                {
+                    let mut child = child.lock().unwrap_or_else(|error| error.into_inner());
+                    let _ = child.kill();
+                }
+            }
+            SessionCommand::Pty(pty) => pty.stop(),
+        }
+    }
+
+    /// Ctrl-C style interrupt, escalating to a hard kill after the grace period.
     pub fn interrupt(&self) {
-        self.stop();
+        match &self.command {
+            SessionCommand::Pipe { child, tree, .. } => {
+                if !tree
+                    .lock()
+                    .unwrap_or_else(|error| error.into_inner())
+                    .interrupt()
+                {
+                    let mut child = child.lock().unwrap_or_else(|error| error.into_inner());
+                    let _ = child.kill();
+                }
+            }
+            SessionCommand::Pty(pty) => pty.interrupt(),
+        }
+        if !self.wait_timeout(STOP_GRACE) {
+            self.kill();
+        }
     }
 
     pub fn kill(&self) {
-        self.stop();
+        match &self.command {
+            SessionCommand::Pipe { child, tree, .. } => {
+                if !tree
+                    .lock()
+                    .unwrap_or_else(|error| error.into_inner())
+                    .kill()
+                {
+                    let mut child = child.lock().unwrap_or_else(|error| error.into_inner());
+                    let _ = child.kill();
+                }
+            }
+            SessionCommand::Pty(pty) => pty.kill(),
+        }
+    }
+
+    /// Release handles without stopping anything: close stdin, drain/close a
+    /// terminal, and drop the Job Object / process group.
+    pub fn release(&self) {
+        self.close_input();
+        match &self.command {
+            SessionCommand::Pipe { tree, .. } => tree
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .release(),
+            SessionCommand::Pty(pty) => pty.release(),
+        }
     }
 
     /// Bytes appended to the log since the last read, advancing the cursor.
@@ -165,61 +267,117 @@ pub fn new_process_id() -> String {
     Uuid::new_v4().simple().to_string()[..SESSION_ID_BYTES * 2].to_string()
 }
 
-/// Start one background command: its output goes straight to `log_path`, its
-/// stdin is a pipe for `write_stdin`, and the child is registered as a session.
+/// Start one background command. Pipes append stdout/stderr straight to the log
+/// and keep stdin open; terminals pump the ConPTY/pty stream into the same log
+/// and accept input through the terminal handle.
 pub fn spawn_background(
     argv: &[String],
-    program: &str,
     cwd: &Path,
+    env: &HashMap<String, String>,
     log_path: &Path,
     task_id: &str,
     workspace: &str,
     meta: SessionMeta,
+    tty: bool,
 ) -> Result<Arc<BackgroundSession>, BackgroundStartError> {
-    let stdout = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(log_path)?;
-    let stderr = stdout.try_clone()?;
-    let mut command = Command::new(program);
-    command
-        .args(argv)
-        .current_dir(cwd)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::from(stdout))
-        .stderr(Stdio::from(stderr));
-    let mut child = command.spawn()?;
-    let stdin = child.stdin.take();
-    let pid = child.id();
-    match register(child, stdin, log_path, task_id, workspace, meta) {
+    if argv.is_empty() {
+        return Err(BackgroundStartError::Io(std::io::Error::other(
+            "empty argv",
+        )));
+    }
+    let (command_session, pid) = if tty {
+        let log_file = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(log_path)?;
+        let pty = PtyProcess::spawn(argv, cwd, env, PtySink::file(log_file))
+            .map_err(BackgroundStartError::Pty)?;
+        let pid = pty.pid();
+        (SessionCommand::Pty(Arc::new(pty)), pid)
+    } else {
+        let stdout = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(log_path)?;
+        let stderr = stdout.try_clone()?;
+        let mut command = Command::new(&argv[0]);
+        command
+            .args(&argv[1..])
+            .current_dir(cwd)
+            .env_clear()
+            .envs(env)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::from(stdout))
+            .stderr(Stdio::from(stderr));
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0800_0000);
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            command.process_group(0);
+        }
+        let mut child = command.spawn()?;
+        let stdin = child.stdin.take();
+        let pid = child.id();
+        (
+            SessionCommand::Pipe {
+                child: Mutex::new(child),
+                stdin: Mutex::new(stdin),
+                tree: Mutex::new(ProcessTree::attach(pid)),
+            },
+            pid,
+        )
+    };
+    match register(command_session, pid, log_path, task_id, workspace, meta) {
         Ok(session) => Ok(session),
-        Err((_, mut child)) => {
-            let _ = child.kill();
-            let _ = pid;
-            Err(BackgroundStartError::Limit(MAX_LIVE_SESSIONS_PER_TASK))
+        Err((limit, refused)) => {
+            stop_and_release(&refused);
+            Err(BackgroundStartError::Limit(limit))
         }
     }
 }
 
-/// Remember a started command; `Err` gives the child back so the caller can
-/// terminate a refused start (the task already holds the maximum sessions).
-pub fn register(
-    child: Child,
-    stdin: Option<ChildStdin>,
+fn stop_and_release(command: &SessionCommand) {
+    match command {
+        SessionCommand::Pipe { child, tree, .. } => {
+            if !tree
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .kill()
+            {
+                let mut child = child.lock().unwrap_or_else(|error| error.into_inner());
+                let _ = child.kill();
+            }
+            tree.lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .release();
+        }
+        SessionCommand::Pty(pty) => {
+            pty.kill();
+            pty.release();
+        }
+    }
+}
+
+fn register(
+    command: SessionCommand,
+    pid: u32,
     log_path: &Path,
     task_id: &str,
     workspace: &str,
     meta: SessionMeta,
-) -> Result<Arc<BackgroundSession>, (usize, Child)> {
+) -> Result<Arc<BackgroundSession>, (usize, SessionCommand)> {
     sweep();
-    let pid = child.id();
     let mut sessions = sessions().lock().unwrap_or_else(|error| error.into_inner());
     let owned = sessions
         .values()
         .filter(|session| session.task_id == task_id)
         .count();
     if owned >= MAX_LIVE_SESSIONS_PER_TASK {
-        return Err((MAX_LIVE_SESSIONS_PER_TASK, child));
+        return Err((MAX_LIVE_SESSIONS_PER_TASK, command));
     }
     let mut process_id = new_process_id();
     while sessions.contains_key(&process_id) {
@@ -232,8 +390,7 @@ pub fn register(
         task_id: task_id.to_string(),
         workspace: workspace.to_string(),
         meta,
-        child: Mutex::new(child),
-        stdin: Mutex::new(stdin),
+        command,
         read_offset: Mutex::new(0),
         created_at: Instant::now(),
     });
@@ -289,7 +446,7 @@ pub fn for_task(task_id: &str) -> Vec<Arc<BackgroundSession>> {
 /// Forget a finished session and release its handles.
 pub fn retire(session: &Arc<BackgroundSession>) {
     forget(&session.process_id);
-    session.close_input();
+    session.release();
 }
 
 pub fn forget(process_id: &str) -> Option<Arc<BackgroundSession>> {
@@ -302,7 +459,7 @@ pub fn forget(process_id: &str) -> Option<Arc<BackgroundSession>> {
 fn stop_session(session: &Arc<BackgroundSession>) {
     forget(&session.process_id);
     session.interrupt();
-    session.close_input();
+    session.release();
 }
 
 /// Stop and forget every session a task still owns; returns how many.
@@ -351,7 +508,7 @@ pub fn sweep() -> usize {
         if session.running() {
             session.interrupt();
         }
-        session.close_input();
+        session.release();
     }
     stale.len()
 }
