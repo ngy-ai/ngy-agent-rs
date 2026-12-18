@@ -47,6 +47,9 @@ media-rs = { path = "crates/media-rs" }
 image = { version = "0.25.10", default-features = false }
 terminal-rs = { path = "crates/terminal-rs" }
 chrono = "0.4"
+# 任务 diff 页签把检查点的完整前后文本合成为全文件统一 diff（ADR-226）。
+# gpui-component 已经依赖同版本，不会多编译一次。
+similar = "2.7"
 # 窗口自己的偏好写一行 JSON（ADR-054）。它已经在依赖树里（dao-rs 用它读写 settings
 # 表的 JSON 列），同版本不会多编译一次。
 serde_json = "1"

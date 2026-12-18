@@ -1,12 +1,16 @@
-//! 编辑区的页签条：gpui-kit `TabBar`、保存按钮、页签溢出菜单与右键菜单接线。
+//! 编辑区的页签条：gpui-kit `TabBar`、保存按钮、页签溢出菜单与右键菜单接线，
+//! 以及差异页签的「并排 / 单栏」切换（ADR-226）。
 //!
 //! 从 `editor.rs` 拆出（守住单文件行数）：文件打开 / 关闭 / 保存状态仍住在
 //! `editor.rs`，这里只负责把页签画出来并把点击送回 `Shell`（ADR-222）。
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::Selectable as _;
 use gpui_kit::component::Sizable as _;
+use gpui_kit::component::diff::DiffMode;
 use gpui_kit::component::tab::{Tab as StyledTab, TabBar};
 
+use super::task_diff::task_diff_has_text_changes;
 use crate::*;
 
 impl Shell {
@@ -95,6 +99,46 @@ impl Shell {
                         let target = save_target.clone();
                         let _ = target.update(cx, |this, cx| {
                             this.save_active_code_tab(cx);
+                        });
+                    }),
+            );
+        }
+        if let Some((state, split)) = self.active_tab_ref().and_then(|tab| match &tab.content {
+            CodeTabContent::Diff { state, .. } if task_diff_has_text_changes(state.read(cx)) => {
+                Some((state.clone(), state.read(cx).mode() == DiffMode::Split))
+            }
+            _ => None,
+        }) {
+            let toggle_target = cx.weak_entity();
+            let tooltip = if split {
+                tr(lang, "codeDiffSwitchUnified")
+            } else {
+                tr(lang, "codeDiffSwitchSplit")
+            };
+            bar = bar.child(
+                Button::new("code-editor-diff-layout")
+                    .ghost()
+                    .small()
+                    .icon(if split {
+                        IconName::Columns2
+                    } else {
+                        IconName::Rows2
+                    })
+                    .tooltip(tooltip)
+                    .accessibility_label(tr(lang, "codeDiffSideBySide"))
+                    .toggled(split)
+                    .selected(split)
+                    .on_click(move |_, _, cx| {
+                        let target = toggle_target.clone();
+                        let state = state.clone();
+                        let mode = if split {
+                            DiffMode::Unified
+                        } else {
+                            DiffMode::Split
+                        };
+                        let _ = target.update(cx, |_, cx| {
+                            state.update(cx, |state, cx| state.set_mode(mode, cx));
+                            cx.notify();
                         });
                     }),
             );

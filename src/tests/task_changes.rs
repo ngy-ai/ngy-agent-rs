@@ -1,11 +1,14 @@
 //! 任务检查点列表的纯规则与接线：可撤销集合、编辑冲突提示句、按钮计数、
-//! 编辑区里的 diff / 快照页签键。
+//! 编辑区里的 diff / 快照页签键、全文件并排 diff 的补丁与默认视图。
 
-use crate::pages::code::task_diff::{task_diff_tab_key, task_snapshot_tab_key};
+use crate::pages::code::task_diff::{
+    full_file_task_diff, task_diff_tab_key, task_snapshot_tab_key,
+};
 use crate::pages::tasks::changes::{
     revert_blocked_message, task_changes_button_label, undoable_paths,
 };
 use crate::*;
+use gpui_kit::component::diff::{DiffFileStatus, DiffSide};
 
 fn change(path: &str, conflict: bool) -> checkpoint_rs::Change {
     checkpoint_rs::Change {
@@ -95,6 +98,70 @@ index 1111111..2222222 100644
 }
 
 #[test]
+fn full_file_diff_keeps_whole_original_and_modified_text() {
+    let before = "one\ntwo\nthree\nfour\nfive\n";
+    let after = "one\ntwo\nthree\nFOUR\nfive\n";
+    let (patch, first) =
+        full_file_task_diff("src/main.rs", Some(before), Some(after)).expect("text diff");
+    assert!(patch.contains("@@ -1,5 +1,5 @@"));
+    assert!(patch.contains(" three\n"));
+    assert!(patch.contains("-four\n"));
+    assert!(patch.contains("+FOUR\n"));
+    let files = gpui_kit::component::diff::DiffFile::parse(&patch).expect("full patch parses");
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].path().as_str(), "src/main.rs");
+    assert_eq!((files[0].additions(), files[0].deletions()), (1, 1));
+    let first = first.expect("first change");
+    assert_eq!(first.side(), DiffSide::Original);
+    assert_eq!(first.line(), 4);
+}
+
+#[test]
+fn full_file_diff_handles_added_deleted_crlf_and_missing_newline() {
+    let (added, first) =
+        full_file_task_diff("new.txt", Some(""), Some("a\nb\n")).expect("added file diff");
+    let files = gpui_kit::component::diff::DiffFile::parse(&added).expect("added patch parses");
+    assert_eq!(files[0].status(), DiffFileStatus::Added);
+    assert_eq!((files[0].additions(), files[0].deletions()), (2, 0));
+    assert_eq!(first.expect("insertion").side(), DiffSide::Modified);
+
+    let (deleted, _) =
+        full_file_task_diff("old.txt", Some("a\n"), Some("")).expect("deleted file diff");
+    let files = gpui_kit::component::diff::DiffFile::parse(&deleted).expect("deleted patch parses");
+    assert_eq!(files[0].status(), DiffFileStatus::Deleted);
+    assert_eq!((files[0].additions(), files[0].deletions()), (0, 1));
+
+    for (before, after) in [("a\r\nb\r\n", "a\r\nc\r\n"), ("a", "b")] {
+        let (patch, _) = full_file_task_diff("x.txt", Some(before), Some(after)).expect("diff");
+        let files = gpui_kit::component::diff::DiffFile::parse(&patch).expect("edge patch parses");
+        assert_eq!((files[0].additions(), files[0].deletions()), (1, 1));
+    }
+
+    assert!(full_file_task_diff("same.txt", Some("a\n"), Some("a\n")).is_none());
+    assert!(full_file_task_diff("big.bin", None, None).is_none());
+}
+
+#[test]
+fn diff_tabs_default_to_split_with_a_tab_bar_toggle_to_unified() {
+    let task_diff = include_str!("../pages/code/task_diff.rs");
+    assert!(task_diff.contains("with_mode(DiffMode::Split)"));
+    assert!(task_diff.contains("with_context_lines(None)"));
+    assert!(task_diff.contains("full_file_task_diff"));
+    assert!(task_diff.contains("scroll_to_line(target.clone(), cx)"));
+    assert!(task_diff.contains("horizontal_scrollbar_mode(ScrollbarMode::Always)"));
+
+    let tabs = include_str!("../pages/code/editor_tabs.rs");
+    assert!(tabs.contains("Button::new(\"code-editor-diff-layout\")"));
+    assert!(tabs.contains("IconName::Columns2"));
+    assert!(tabs.contains("IconName::Rows2"));
+    assert!(tabs.contains(".toggled(split)"));
+    assert!(tabs.contains("DiffMode::Unified"));
+    assert!(tabs.contains("state.set_mode(mode, cx)"));
+    assert!(tabs.contains("codeDiffSwitchUnified"));
+    assert!(tabs.contains("codeDiffSwitchSplit"));
+}
+
+#[test]
 fn changed_file_list_wires_count_actions_and_diff_icon() {
     let result = include_str!("../pages/tasks/result.rs");
     assert!(result.contains("task_changes_button_label(lang, self.task_pane.changes_count)"));
@@ -130,7 +197,13 @@ fn changed_file_list_wires_count_actions_and_diff_icon() {
 #[test]
 fn every_locale_has_the_diff_action_and_failure_copy() {
     for lang in i18n::LOCALES {
-        for key in ["taskChangesDiff", "taskChangesDiffFailed"] {
+        for key in [
+            "taskChangesDiff",
+            "taskChangesDiffFailed",
+            "codeDiffSideBySide",
+            "codeDiffSwitchUnified",
+            "codeDiffSwitchSplit",
+        ] {
             assert!(i18n::has_key(lang, key), "{lang:?} 缺键 {key}");
         }
     }

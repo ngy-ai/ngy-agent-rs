@@ -8186,3 +8186,31 @@ Consequences:
 - 新任务在后台获得短名，会话首轮获得标题；成功任务会把值得长期保留的事实写入记忆库并发 `Memories updated`；旧任务按数据库中的保留天数在启动时与每小时清理。
 - 长对话在 `TRANSCRIPT_MAX_MESSAGES`、`CONTEXT_CHAR_LIMIT` / 模型输入窗口阈值内自动裁剪、落盘与摘要；模型可通过 `read_file` 回读归档和预览，todo 列表超过 3 轮未更新会收到提醒。
 - 验证：`cargo test -p agent-rs --offline` 107 项全部通过（新增 `recovery_test` 5、`naming_memory_test` 4、`compaction_test` 5、`loop_context_test` 3、`background_services_test` 1）；`cargo test -p dao-rs --offline task_maintenance` 3 项通过；全量 `dao-rs` 95 通过 / 6 失败均为既有 `overview_fixture` 对真实库的漂移（`memories` / `every_task` / `models` / `providers` / `sessions` / `workspaces`），与本轮无关；根包 `cargo test --bin ngy-rust-agent --offline` 268 项全部通过；`cargo check --workspace --all-targets --offline`、独立 target `cargo build --offline` 均通过。临时副本库 + 本地模拟 OpenAI 服务启动窗口实拍：预置 `running` 任务被恢复为 `success`、结果 `UI resume answer`、事件含 `Task resumed after restart` / `Resume task execution` / `Task finished` / `Memories updated`，记忆库出现 `ui-verified`；任务台显示「成功」。变红验证：把 `INTERRUPTED_TOOL_NOTE` 的 `Do not` 改为 `Never` 后 `recovery_test` 失败；把 `HEAD_MESSAGES` 从 3 改为 2 后 `compaction_test` 失败，均恢复后通过。
+
+## ADR-226 — 任务 diff 页签默认并排双栏与首处变更定位
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- ADR-222 的 diff 页签把 `checkpoint_rs::diff` 的 git 补丁交给 gpui-kit `Diff`，但没设 `DiffMode`，组件默认 `Unified`（单栏）；ADR-222 把「未做双栏并排」记为偏离。源 `TaskChangesDialog.jsx` 的 Monaco `DiffEditor` 是 `renderSideBySide: true`、传入完整 `before` / `after`，并用 `revealFirstChange` 打开即滚到第一处变更。
+- 用户要求：diff 编辑器按 VS Code 截图分左右两列（左列原始文本、右列改后文本），默认滚动；编辑器标签栏默认使用并排方式，可改成之前的单栏格式。
+- gpui-kit `Diff` 0.13 已提供 `DiffMode::Split` / `Unified`、`DiffState::set_mode`、单虚拟列表共享的纵向/横向滚动、`with_context_lines` 与 `scroll_to_line`，无需自己重写分栏或滚动。
+
+Decision:
+
+1. **完整前后文本 → 全文件 diff**（`pages/code/task_diff.rs`）：检查点的 `TaskChangeDiff.before` / `after` 都为字符串时，用 `similar::TextDiff::from_slices` 从完整前后文本写一条覆盖全文件的统一 hunk（手工写文件头与 hunk，保留 CRLF 和缺失尾换行，新增/删除侧用 `/dev/null`），再交给 `DiffFile::parse`；二进制、超过 512 KiB 或 `before`/`after` 不可得时退回 `payload.diff` 的 git 补丁。新增 `full_file_task_diff` 返回补丁与第一处变更的 `DiffLinePosition`（优先修改侧）。
+2. **默认并排与首处定位**：`DiffState::new(files, cx).with_mode(DiffMode::Split).with_context_lines(None)`，`Diff::new(state)` 设 `hunk_separator(DiffHunkSeparator::LineInfo)` 与 `horizontal_scrollbar_mode(ScrollbarMode::Always)`；两列共用同一个虚拟列表，纵向和横向滚动天然联动。打开页签后 `cx.on_next_frame` 调用 `state.scroll_to_line`，目标是第一处变更的上一行（与源 `revealFirstChange` 一致），等首帧量完粘性文件头后再滚，变更落在文件头下方。`task_diff_has_text_changes` 让纯二进制 / 元数据变更不显示无意义的布局切换。
+3. **编辑器标签栏切换**（`pages/code/editor_tabs.rs`）：活动页签是有文本行的 diff 时，在保存按钮之后、溢出菜单之前显示 `Button` toggle（`code-editor-diff-layout`）：并排时 `IconName::Columns2`、`toggled(true)`、`selected(true)`，单栏时 `IconName::Rows2` 未选；tooltip 按动作显示 `codeDiffSwitchUnified` / `codeDiffSwitchSplit`，可访问名用 `codeDiffSideBySide`；点击调用 `DiffState::set_mode(DiffMode::Unified / Split, cx)`，单栏模式即 ADR-222 的旧格式，切换时组件保留源行锚点。
+4. **图标、文案与测试**：`assets.rs` 的 `ExtraIcons` 补 `Columns2` / `Rows2`；六份语言包补 `codeDiffSideBySide` / `codeDiffSwitchUnified` / `codeDiffSwitchSplit`。`tests/task_changes.rs` 新增全文件 diff 解析（整文件上下文、新增/删除、CRLF、无尾换行、相同文本/二进制回退）与默认并排 + 标签栏 toggle 接线测试，语言键测试覆盖三个新键。
+
+Deviations（有意，写清楚而不默默改）:
+
+- 二进制、超过 512 KiB 或无法取得 `before`/`after` 的文件仍显示 git 补丁（可切并排/单栏），不像源 Monaco 那样把原始 patch 作为 `<pre>` 文本块显示。
+- 并排视图是 gpui-kit `Diff` 的单文件头（路径 + 增删统计）跨两列，而不是 Monaco 左右两套独立标题栏；两列滚动由组件的一个共享滚动状态驱动（联动滚动）。
+- 完整 diff 由 `similar` 从前后文本重算，而不是给 `checkpoint_rs::diff` 加超长上下文（后者会改变源 `TaskChangeDiff.diff` 的字段形状）。`similar` 2.7 已在 gpui-component 的依赖树里，根 package 只加一行直接依赖，不新增编译单元。
+
+Consequences:
+
+- 打开任务 diff 页签默认看到左右并排的完整原文与改后文，打开后定位在第一处变更附近；两列同步滚动，长行可横向滚动；点编辑器标签栏按钮可切回单栏统一 diff 格式。切换保留当前页签的滚动锚点，新建 diff 页签仍默认并排。
+- 验证：`cargo test --bin ngy-rust-agent --offline` 268 项全部通过（新增 `task_changes` 3 项）；`cargo check --workspace --all-targets --offline` 通过。独立 target 构建 + 临时副本库与真实检查点实拍（一次性 `NGY_DIFF` 启动钩子，未提交）：`.ngy-agent/audit/codex-evidence-scan.md` 的 diff 页签默认左右两列、首屏定位在第 13 行首个变更（顶部保留第 12 行上下文），标签栏 `Columns2` 按钮选中；点击后切为单栏统一 diff（`−` / `+` 行相邻、`Rows2` 未选中），再点切回并排并向下滚动到第 30–62 行，两列同步；临时钩子、副本库与截图已清理，真实库未写。
