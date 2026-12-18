@@ -7,8 +7,10 @@
 
 use super::runtime::task_running_status;
 use super::{TASK_PAGE_SIZE, apply_task_page};
-use gpui_kit::component::Sizable as _;
 use crate::*;
+use gpui_kit::StyleRefinement;
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::accordion::Accordion;
 
 /// Statuses whose turn is still being written: the source disables edit, rerun,
 /// fork and revert for them (copy and delete stay available).
@@ -78,11 +80,12 @@ impl Shell {
             );
         }
 
+        let page_ids: Vec<String> = visible.iter().map(|task| task.task_id.clone()).collect();
         if visible.is_empty() {
             column = column.child(empty_note(theme, tr(self.lang, "taskNoTasks")));
-        }
-        for task in visible {
-            column = column.child(self.task_row(theme, weak.clone(), task, layout));
+        } else {
+            column =
+                column.child(self.task_accordion(theme, weak.clone(), visible, &page_ids, layout));
         }
         if total_pages > 1 {
             column = column.child(pager(
@@ -96,23 +99,68 @@ impl Shell {
             ));
         }
         if !visible.is_empty() {
-            let page_ids: Vec<String> = visible
-                .iter()
-                .map(|task| task.task_id.clone())
-                .collect();
             column = column.child(self.task_selection_footer(theme, weak, &page_ids));
         }
         column
     }
 
-    /// 任务列表标题栏：标题 + 数量在左，刷新与批量删除两枚图标在右
-    /// （源 `TaskToolbarActions.jsx`；没勾选时删除按钮禁用）。
-    fn task_list_title(
+    /// 任务列表用 gpui-kit 的 Accordion：整页一个组件、单开（`multiple(false)`），
+    /// 打开项即当前选中并展开的任务，详情 / 日志挂在对应项的折叠面板里。
+    fn task_accordion(
         &self,
         theme: &Theme,
         weak: WeakEntity<Self>,
-        total: usize,
-    ) -> AnyElement {
+        visible: &[&Task],
+        page_ids: &[String],
+        layout: TaskRowLayout,
+    ) -> Accordion {
+        let toggle_target = weak.clone();
+        let toggle_ids = page_ids.to_vec();
+        let mut accordion = Accordion::new("console-task-list")
+            .multiple(false)
+            .small()
+            .h_auto()
+            .w_full()
+            .on_toggle_click(move |open, window, cx| {
+                let target = toggle_target.clone();
+                let task_id = accordion_open_task_id(open, &toggle_ids);
+                let _ = target.update(cx, |this, cx| {
+                    match task_id {
+                        // 点击面板内的正文 / 页签也会冒泡到 Accordion 根节点，此时
+                        // open_indices 没变；只有打开下标真的换到另一项时才选中并展开。
+                        Some(task_id) if !this.task_pane.is_task_expanded(&task_id) => {
+                            this.toggle_task_expanded(task_id, window, cx);
+                        }
+                        Some(_) => {}
+                        None => this.collapse_all_task_details(),
+                    }
+                    cx.notify();
+                });
+            });
+        for task in visible.iter().copied() {
+            let expanded = self.task_pane.is_task_expanded(&task.task_id);
+            let selected = self.selected_task.as_deref() == Some(task.task_id.as_str());
+            let title = self.task_row_title(theme, weak.clone(), task, layout, expanded);
+            let detail = expanded.then(|| self.task_detail_panel(theme, weak.clone(), task));
+            let title_style = task_row_title_style(theme, selected);
+            accordion = accordion.item(move |item| {
+                let item = item
+                    .title(title)
+                    .open(expanded)
+                    .title_style(title_style)
+                    .hover(move |style| style.bg(theme.accent));
+                match detail {
+                    Some(detail) => item.child(detail),
+                    None => item,
+                }
+            });
+        }
+        accordion
+    }
+
+    /// 任务列表标题栏：标题 + 数量在左，刷新与批量删除两枚图标在右
+    /// （源 `TaskToolbarActions.jsx`；没勾选时删除按钮禁用）。
+    fn task_list_title(&self, theme: &Theme, weak: WeakEntity<Self>, total: usize) -> AnyElement {
         let lang = self.lang;
         let collapse_target = weak.clone();
         let refresh_target = weak.clone();
@@ -246,19 +294,19 @@ impl Shell {
             .into_any_element()
     }
 
-    /// One turn. 宽任务台单行（ADR-122）；窄任务台把元信息组收起，点开行首的
-    /// 展开箭头后在标题下一行显示（ADR-151）；编程模式智能体列固定两行排布
-    /// （ADR-149）。
-    pub(crate) fn task_row(
+    /// One turn's Accordion title: checkbox, title, meta and menu without the
+    /// disclosure arrow — Accordion owns the trigger and its chevron. 宽任务台
+    /// 单行（ADR-122）；窄任务台把元信息组收起，展开后在标题下一行显示
+    /// （ADR-151）；编程模式智能体列固定两行排布（ADR-149）。
+    fn task_row_title(
         &self,
         theme: &Theme,
         weak: WeakEntity<Self>,
         task: &Task,
         layout: TaskRowLayout,
+        expanded: bool,
     ) -> AnyElement {
         let id = task.task_id.clone();
-        let selected = self.selected_task.as_deref() == Some(id.as_str());
-        let expanded = self.task_pane.is_task_expanded(&id);
         let checked = self.selected_task_ids.contains(&id);
         let model = match task.model_name.as_deref() {
             Some(name) if !name.is_empty() => name.to_string(),
@@ -270,38 +318,9 @@ impl Shell {
             task.name.as_str()
         };
         let agent_label = task_agent_label(self, task);
-        let select_target = weak.clone();
         let toggle_target = weak.clone();
         let toggle_id = id.clone();
-        let expand_target = weak.clone();
-        let expand_id = id.clone();
-        let menu = self.task_row_menu(weak.clone(), task);
-        let expand = Button::new(SharedString::from(format!("task-expand-{id}")))
-            .ghost()
-            .small()
-            .compact()
-            .icon(if expanded {
-                gpui_kit::assets::IconName::ChevronDown
-            } else {
-                gpui_kit::assets::IconName::ChevronRight
-            })
-            .tooltip(tr(
-                self.lang,
-                if expanded {
-                    "detailSectionCollapse"
-                } else {
-                    "detailSectionExpand"
-                },
-            ))
-            .on_click(move |_, window, cx| {
-                cx.stop_propagation();
-                let target = expand_target.clone();
-                let task_id = expand_id.clone();
-                let _ = target.update(cx, |this, cx| {
-                    this.toggle_task_expanded(task_id, window, cx);
-                    cx.notify();
-                });
-            });
+        let menu = self.task_row_menu(weak, task);
         let check = div()
             .id(SharedString::from(format!("task-select-{id}")))
             .flex_shrink_0()
@@ -334,7 +353,6 @@ impl Shell {
                         .gap_1p5()
                         .w_full()
                         .min_w(px(0.))
-                        .child(expand)
                         .child(check)
                         .child(title_el),
                 )
@@ -345,21 +363,16 @@ impl Shell {
                         .min_w(px(0.)),
                 ),
             TaskRowLayout::Narrow => {
-                let mut row = v_flex()
-                    .w_full()
-                    .min_w(px(0.))
-                    .gap_1()
-                    .child(
-                        h_flex()
-                            .items_center()
-                            .gap_1p5()
-                            .w_full()
-                            .min_w(px(0.))
-                            .child(expand)
-                            .child(check)
-                            .child(title_el)
-                            .child(h_flex().flex_shrink_0().child(menu)),
-                    );
+                let mut row = v_flex().w_full().min_w(px(0.)).gap_1().child(
+                    h_flex()
+                        .items_center()
+                        .gap_1p5()
+                        .w_full()
+                        .min_w(px(0.))
+                        .child(check)
+                        .child(title_el)
+                        .child(h_flex().flex_shrink_0().child(menu)),
+                );
                 if expanded {
                     row = row.child(
                         task_row_meta_fields(theme, self.lang, task, &model, &agent_label)
@@ -374,7 +387,6 @@ impl Shell {
                 .gap_1p5()
                 .w_full()
                 .min_w(px(0.))
-                .child(expand)
                 .child(check)
                 .child(title_el)
                 .child(
@@ -383,26 +395,7 @@ impl Shell {
                         .flex_shrink_0(),
                 ),
         };
-
-        let card = row(theme, selected)
-            .w_full()
-            .min_w(px(0.))
-            .id(SharedString::from(format!("task-{id}")))
-            .child(body)
-            .click(theme, move |_, window, app| {
-                let id = id.clone();
-                let _ = select_target.update(app, |this, cx| {
-                    this.select_task(id);
-                    this.watch_selected_task(window, cx);
-                    cx.notify();
-                });
-            });
-
-        let mut wrapper = v_flex().w_full().min_w(px(0.)).gap_1().child(card);
-        if expanded {
-            wrapper = wrapper.child(self.task_detail_panel(theme, weak, task));
-        }
-        wrapper.into_any_element()
+        body.into_any_element()
     }
 
     /// The row's 「⋯」 menu, six entries in the source's order. Like the source
@@ -572,6 +565,23 @@ fn task_row_meta_fields(
         )
 }
 
+/// 当前选中项原先用主色边框标出；改由 Accordion 统一外框后换成整行底色，
+/// 指针保持手型（ADR-050）。悬停底色由 AccordionItem 的 hover 钩子使用 `theme.accent`。
+fn task_row_title_style(theme: &Theme, selected: bool) -> StyleRefinement {
+    let style = StyleRefinement::default().cursor_pointer();
+    if selected {
+        style.bg(theme.sidebar_accent)
+    } else {
+        style
+    }
+}
+
+/// Accordion 是单开组（`multiple(false)`），打开下标最多一个；映射回本页任务
+/// id。空数组（收起当前项）或越界下标返回 `None`，由调用方折叠详情。
+fn accordion_open_task_id(open: &[usize], task_ids: &[String]) -> Option<String> {
+    open.first().and_then(|index| task_ids.get(*index)).cloned()
+}
+
 /// 任务行的复选框外观：勾上时蓝底白勾，未勾是一圈边。
 fn checkbox_box(theme: &Theme, checked: bool) -> Div {
     let base = div()
@@ -621,5 +631,21 @@ fn task_agent_label(shell: &Shell, task: &Task) -> String {
         "ask" => tr(shell.lang, "modeAsk").to_string(),
         "plan" => tr(shell.lang, "modePlan").to_string(),
         other => other.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Accordion 是单开组，回报的打开下标映射回本页任务 id；空数组（收起当前项）
+    /// 或越界下标返回 None，由调用方折叠详情。
+    #[test]
+    fn accordion_open_indices_map_to_visible_task_ids() {
+        let ids = vec!["a".to_string(), "b".to_string(), "c".to_string()];
+        assert_eq!(accordion_open_task_id(&[1], &ids).as_deref(), Some("b"));
+        assert_eq!(accordion_open_task_id(&[], &ids), None);
+        assert_eq!(accordion_open_task_id(&[3], &ids), None);
+        assert_eq!(accordion_open_task_id(&[2, 0], &ids).as_deref(), Some("c"));
     }
 }

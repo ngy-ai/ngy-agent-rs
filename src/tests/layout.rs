@@ -401,16 +401,33 @@ mod click_affordance {
         }
     }
 
-    /// 悬停样式只有一个来源。多写一处就多一个和主题脱节的灰，而且下一次走查要先
-    /// 找出它。
+    /// 悬停样式的颜色来源只有一个：普通可点元素走 `ClickTo::click`（ADR-050）；
+    /// gpui-kit 的 `AccordionItem` 默认不画悬停，它的标题行 `.hover(...)` 钩子也必须
+    /// 用同一个 `theme.accent`。除此之外不再允许出现悬停样式。
     #[test]
     fn hover_style_has_one_source() {
         let needle = format!(".{}(", "hover");
-        let total: usize = source::FILES
-            .iter()
-            .map(|(_, text)| text.matches(&needle).count())
-            .sum();
-        assert_eq!(total, 1, "悬停样式只该在 ClickTo::click 里出现一次");
+        let mut counts = Vec::new();
+        for (file, text) in source::FILES {
+            let hits = text.matches(&needle).count();
+            if hits == 0 {
+                continue;
+            }
+            counts.push((file, hits));
+            if file == "pages/tasks/task_list.rs" {
+                assert_eq!(hits, 1, "Accordion 任务组只该有一个 hover 钩子");
+                assert!(
+                    text.contains(".hover(move |style| style.bg(theme.accent))"),
+                    "AccordionItem 的悬停必须使用 theme.accent"
+                );
+            }
+        }
+        counts.sort();
+        assert_eq!(
+            counts,
+            vec![("pages/tasks/task_list.rs", 1), ("ui/mod.rs", 1)],
+            "悬停样式只该来自 ClickTo::click 与 AccordionItem 的 hover 钩子"
+        );
     }
 }
 

@@ -168,6 +168,40 @@ fn task_panel_header_uses_the_gpui_kit_tabs() {
     assert!(!source.contains("fn console_tab("), "页签不能退回手写 div");
 }
 
+/// 任务列表 Accordion：红框里的任务项交给 gpui-kit 的 Accordion，单开；
+/// 展开 / 折叠由组件 trigger 负责，详情 / 日志放进对应项的面板。
+#[test]
+fn task_list_uses_the_gpui_kit_accordion_for_turns() {
+    let source = include_str!("../pages/tasks/task_list.rs");
+    assert!(source.contains("use gpui_kit::component::accordion::Accordion;"));
+    assert!(source.contains("Accordion::new(\"console-task-list\")"));
+    assert!(source.contains(".multiple(false)"));
+    assert!(source.contains(".small()"));
+    assert!(source.contains(".h_auto()"));
+    assert!(source.contains(".on_toggle_click(move |open, window, cx| {"));
+    assert!(source.contains("Some(task_id) if !this.task_pane.is_task_expanded(&task_id) => {"));
+    assert!(source.contains("this.toggle_task_expanded(task_id, window, cx);"));
+    assert!(
+        source.contains("Some(_) => {}"),
+        "点击展开面板内正文冒泡到 Accordion 根节点时不能折叠当前项"
+    );
+    assert!(source.contains("None => this.collapse_all_task_details(),"));
+    assert!(source.contains("accordion = accordion.item(move |item| {"));
+    assert!(source.contains(".title(title)"));
+    assert!(source.contains(".open(expanded)"));
+    assert!(source.contains("Some(detail) => item.child(detail),"));
+    assert!(source.contains(".hover(move |style| style.bg(theme.accent))"));
+    assert!(source.contains("style.bg(theme.sidebar_accent)"));
+    assert!(
+        !source.contains("task-expand-"),
+        "任务项展开不能退回手写的展开按钮"
+    );
+    assert!(
+        !source.contains("pub(crate) fn task_row("),
+        "任务行应由 Accordion item 组装，而不是继续使用手写卡片"
+    );
+}
+
 /// 事件明细页签（ADR-246）：深度思考只在事件带推理时出现，选中索引按过滤后的
 /// 页签列表计算，避免 `TabBar` 指向不存在的页签。
 #[test]

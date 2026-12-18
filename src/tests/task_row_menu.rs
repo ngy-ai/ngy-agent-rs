@@ -4,7 +4,12 @@
 #[test]
 fn in_flight_turns_disable_edit_rerun_fork_and_revert_in_the_row_menu() {
     let source = include_str!("../pages/tasks/task_list.rs");
-    let items: Vec<&str> = source.split(".item(").skip(1).collect();
+    let menu = source
+        .split("pub(crate) fn task_row_menu(")
+        .nth(1)
+        .and_then(|tail| tail.split("/// 任务行的元信息组").next())
+        .expect("task_row_menu source");
+    let items: Vec<&str> = menu.split(".item(").skip(1).collect();
     assert_eq!(
         items.len(),
         6,
@@ -32,7 +37,7 @@ fn in_flight_turns_disable_edit_rerun_fork_and_revert_in_the_row_menu() {
     }
 
     assert!(
-        source.contains("let frozen = in_flight(&task.status);"),
+        menu.contains("let frozen = in_flight(&task.status);"),
         "菜单应在打开时按任务当前状态计算冻结态"
     );
 }

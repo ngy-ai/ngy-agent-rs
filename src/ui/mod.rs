@@ -123,29 +123,10 @@ pub(crate) fn session_title(session: &Session, lang: Lang) -> String {
     }
 }
 
-/// One clickable list row; `selected` is where the eye should land.
-///
-/// 高度按单行内容收紧（`px_2().py_1()`，ADR-122）：任务台的每个任务项都是这一行，
-/// 上下各 4 的留白已经能让相邻卡片分开，再厚就只是占地方。
-pub(crate) fn row(theme: &Theme, selected: bool) -> Div {
-    v_flex()
-        .gap_1()
-        .px_2()
-        .py_1()
-        .rounded_md()
-        .border_1()
-        .border_color(if selected {
-            theme.primary
-        } else {
-            theme.border
-        })
-        .cursor_pointer()
-}
-
 /// One clickable list row with no frame at all (ADR-089/090): a border on every
 /// row turns a dense list into a grid of empty cells, and a border on the
 /// selected one only is just as loud. Rows that need to mark the current item
-/// change the text instead (weight), which is what `row()`'s frame would say.
+/// change the text instead (weight).
 ///
 /// 高度也压到 `py_1`：一行会话在 240 px 的窄栏里是等高的一列文字，不需要
 /// `p_2` 那种表格式留白；`rounded_md` 留给悬停 / 按下时那层底色。
