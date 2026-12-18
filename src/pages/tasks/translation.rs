@@ -11,6 +11,8 @@ use std::time::Duration;
 use agent_rs::reasoning_translate::{TranslationErrorKind, translation_status};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Disableable as _;
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::alert::Alert;
 
 use super::runtime::task_running_status;
 use crate::*;
@@ -39,6 +41,23 @@ pub(crate) fn translation_finish_notice_key(translated: usize, deferred: usize) 
         "eventsTranslateDone"
     } else {
         "eventsTranslateEmpty"
+    }
+}
+
+/// 翻译提示在内容顶部用哪种 Alert 语气：完成成功、RPM 延后警告，
+/// 其余进度与无内容用信息。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TranslationNoticeLevel {
+    Info,
+    Success,
+    Warning,
+}
+
+pub(crate) fn translation_notice_level(notice: &str) -> TranslationNoticeLevel {
+    match notice {
+        "eventsTranslateDone" => TranslationNoticeLevel::Success,
+        "eventsTranslateDeferred" => TranslationNoticeLevel::Warning,
+        _ => TranslationNoticeLevel::Info,
     }
 }
 
@@ -360,21 +379,17 @@ impl Shell {
     }
 
     /// 点击翻译后的状态提示（已开始 / 正在翻译 / 完成 / 无内容 / 部分延后），
-    /// 放在标题栏按钮左侧的弹性槽里：无提示时只当占位，窄窗时先截断文字。
-    pub(crate) fn reasoning_translation_notice(&self, theme: &Theme) -> AnyElement {
-        let mut slot = h_flex().flex_1().min_w(px(0.)).justify_end();
-        if let Some(notice) = self.reasoning_translation.notice {
-            slot = slot.child(
-                div()
-                    .min_w(px(0.))
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .whitespace_nowrap()
-                    .text_ellipsis()
-                    .child(tr(self.lang, notice)),
-            );
-        }
-        slot.into_any_element()
+    /// 用 gpui-kit Alert 放在内容区顶部（ADR-253）；无提示时不渲染、不占位。
+    pub(crate) fn reasoning_translation_alert(&self, scope: &'static str) -> Option<AnyElement> {
+        let notice = self.reasoning_translation.notice?;
+        let id = SharedString::from(format!("{scope}-task-translate-reasoning-alert"));
+        let message = tr(self.lang, notice);
+        let alert = match translation_notice_level(notice) {
+            TranslationNoticeLevel::Success => Alert::success(id, message),
+            TranslationNoticeLevel::Warning => Alert::warning(id, message),
+            TranslationNoticeLevel::Info => Alert::info(id, message),
+        };
+        Some(alert.small().into_any_element())
     }
 
     /// 「尚未指定翻译模型」引导层：去配置或取消（`TranslationModelDialog.jsx`）。

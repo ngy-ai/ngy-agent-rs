@@ -8893,6 +8893,35 @@ Consequences:
 - 展开的任务详情 / 任务日志不再在任务项里套第二层边框；内容高度超过任务台可视区时任务列表出现滚动条并可滚到底，分页与选择行位于展开内容之后。
 - 验证：`cargo test --bin ngy-rust-agent --offline` 312 项全部通过；`cargo build --bin ngy-rust-agent --offline` 编译与链接生成 `target/debug/build/ngy-rust-agent/c59ac8c9af6d56ad/out/ngy_rust_agent.exe`，仅最后替换被运行中的用户窗口占用的 `target/debug/ngy-rust-agent.exe` 拒绝，实拍用的就是这份新链接产物。变红验证：临时去掉 `.flex_none()` 并给 `task_detail_panel` 加回 `.border_1().border_color(theme.border)`，`task_list_uses_the_gpui_kit_accordion_for_turns` 与 `task_detail_panel_has_no_inner_border` 两项失败，复原后通过。临时副本库 + 隔离 `NGY_UI`、125% DPI 实拍：浅色 1280×800 与深色 1280×800 展开长任务后详情无内层边框、右侧滚动条可见，滚轮可滚到底看到后续任务行、分页与选择行；任务日志页签同一面板无边框、事件卡片可滚动；深色 1009×600 窄窗展开后滚动条仍可见。真实库未写，临时库、临时 UI、截图、脚本与进程已清理。
 
+## ADR-253 — 深度思考翻译提示改用内容区顶部 Alert
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- 用户截图指出：点击任务面板标题栏的「将深度思考翻译成当前语言」图标按钮后，状态提示（已开始 / 正在翻译 / 完成 / 无内容 / 部分延后）挤在标题栏按钮左侧；要求移到下方红框位置，即内容区顶部（任务详情「基础信息」/ 任务日志事件列表上方），并改用 gpui-kit 的 `Alert` 组件。
+- ADR-250 把提示做成标题栏里的弹性槽文本（`text_xs` + `text_ellipsis`），窄窗时截断长文案；ADR-252 已去掉任务面板内层边框，提示将直接落在浅底色内容区顶部。
+- gpui-kit 0.13 的 `Alert` 提供 `info` / `success` / `warning` / `error` 构造与 `small()` 尺寸；组件自带图标、语义色边框 / 背景与可换行正文，根节点有 ElementId，内联与全屏层同时挂载时需按 scope 区分。
+
+Decision:
+
+1. `pages/tasks/translation.rs` 删除标题栏提示槽 `reasoning_translation_notice`，新增 `Shell::reasoning_translation_alert(scope)`：仅当 `reasoning_translation.notice` 有值时返回 `Some(AnyElement)`，用 `gpui_kit::component::alert::Alert` 的 `.small()` 渲染，ElementId 为 `{scope}-task-translate-reasoning-alert`（内联 / 全屏各一），保留原 8 秒自动消失与「已开始 / 正在翻译」不自动消失的行为。
+2. 新增纯函数 `translation_notice_level(notice) -> TranslationNoticeLevel` 与枚举 `Info / Success / Warning`：`eventsTranslateDone` → Success，`eventsTranslateDeferred` → Warning，其余 `Started / Working / Empty` → Info；分别调用 `Alert::success` / `Alert::warning` / `Alert::info`，使用组件自带图标与语义色。
+3. `pages/tasks/events.rs`：`task_detail_panel` 在标题栏之下、待办 / 任务板与页签正文之上渲染内联 Alert（`pt_2().pb_2()`）；`task_panel_fullscreen_modal` 在标题栏之下、可滚动正文之外渲染全屏 Alert（`px_4().pt_3()`），滚动日志时仍可见；无提示时不渲染、不占位。
+4. 标题栏去掉提示槽后补 `div().flex_1().min_w(px(0.))` 弹性占位，保证「文A / 全屏 / 新窗口」按钮组仍贴行尾；`task_panel_header` 不再需要 `theme` 参数。
+5. 测试：`src/tests/reasoning_translation.rs` 更新标题栏测试（断言标题栏无提示、保留弹性占位）；新增 `translation_notice_alert_uses_variant_for_state` 覆盖五条提示的级别映射；新增 `translation_notice_alert_sits_at_the_top_of_the_panel_content` 锁定内联 Alert 位于标题栏之后、待办之前，全屏 Alert 位于标题栏之后、可滚动正文之前，并锁定 `Alert` 导入、`small()`、三种构造与 scope id。
+
+Deviations:
+
+- 标题栏不再显示翻译提示，改为内容区顶部 Alert；内联面板运行时提示出现在待办 / 任务板与页签正文之前（内容区最顶部），切换「任务详情 / 任务日志」两页签仍可看到同一提示。
+- 提示不再单行省略；长文案（如 RPM 延后说明）在 Alert 内自动换行。
+- 使用 gpui-kit Alert 替换手写 `text_xs` 文本；完成类提示仍 8 秒自动消失，不新增手动关闭按钮（保留源行为）。
+
+Consequences:
+
+- 点击翻译按钮后的反馈不再挤占标题栏，采用标准 Alert 的图标、语义色（信息蓝 / 成功绿 / 警告琥珀）与边框；内联和全屏都能在内容区顶部看到反馈，全屏滚动到底部也不会把反馈滚走。
+- 验证：`cargo test --bin ngy-rust-agent --offline` 312 项全部通过（含新增 2 项）；`cargo build --offline` 通过；`rustfmt --edition 2024 --check` 对改动文件通过。变红验证：临时把内联 Alert 移回标题栏并删去弹性占位，`translation_button_sits_in_the_task_panel_header_before_fullscreen` 与 `translation_notice_alert_sits_at_the_top_of_the_panel_content` 失败；复原后通过。临时副本库 + 隔离 `NGY_UI`、本地 mock 翻译服务、125% DPI 实拍：1280×800 内联任务详情 / 任务日志的内容区顶部出现 Alert（蓝信息 / 琥珀警告），任务清单与事件卡排在 Alert 下方；全屏层 Alert 固定在标题栏下方、滚动事件列表时保持可见；1009×600 窄窗内联与全屏均正常；流程结束 8 秒后提示自动消失。真实库未写，临时库、mock 与进程已清理。
+
 ## ADR-254 — 任务分组新增独立关键词搜索，与工作空间分区各自筛选
 
 Status: Accepted (2026-12-18)

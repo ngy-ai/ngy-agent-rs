@@ -32,7 +32,10 @@ impl Shell {
             .p_3()
             .rounded_md()
             .bg(theme.muted.opacity(0.15))
-            .child(self.task_panel_header(theme, weak.clone(), "inline"));
+            .child(self.task_panel_header(weak.clone(), "inline"));
+        if let Some(alert) = self.reasoning_translation_alert("inline") {
+            panel = panel.child(div().w_full().min_w(px(0.)).pt_2().pb_2().child(alert));
+        }
         if !self.task_pane.todos.is_empty() {
             panel = panel.child(self.todo_panel(theme, weak.clone()));
         }
@@ -45,14 +48,9 @@ impl Shell {
     }
 
     /// 面板标题栏：页签在左，右侧是深度思考翻译、全屏与「在新窗口中打开」；
-    /// 全屏层自己的标题栏把全屏按钮换成关闭按钮（ADR-121）。
-    /// 翻译按钮移到页签行后，点击后的状态提示放在它左侧的弹性槽里（ADR-250）。
-    fn task_panel_header(
-        &self,
-        theme: &Theme,
-        weak: WeakEntity<Self>,
-        scope: &'static str,
-    ) -> AnyElement {
+    /// 全屏层自己的标题栏把全屏按钮换成关闭按钮（ADR-121）。翻译按钮
+    /// 放在页签行（ADR-250），点击后的状态提示改为内容区顶部 Alert（ADR-253）。
+    fn task_panel_header(&self, weak: WeakEntity<Self>, scope: &'static str) -> AnyElement {
         let lang = self.lang;
         let mut right = h_flex().items_center().gap_1().flex_shrink_0();
         if !self.events.is_empty() {
@@ -117,7 +115,8 @@ impl Shell {
             .min_w(px(0.))
             .flex_wrap()
             .child(self.task_console_tabs(weak, scope))
-            .child(self.reasoning_translation_notice(theme))
+            // 提示信息移到内容区后，这里仍需弹性占位把右侧按钮组推到行尾。
+            .child(div().flex_1().min_w(px(0.)))
             .child(right)
             .into_any_element()
     }
@@ -192,61 +191,61 @@ impl Shell {
         else {
             return div().into_any_element();
         };
+        let mut overlay = v_flex().size_full().min_w(px(0.)).min_h(px(0.)).child(
+            div()
+                .w_full()
+                .min_w(px(0.))
+                .px_4()
+                .py_2()
+                .border_b_1()
+                .border_color(theme.border)
+                .child(self.task_panel_header(weak.clone(), "fullscreen")),
+        );
+        if let Some(alert) = self.reasoning_translation_alert("fullscreen") {
+            overlay = overlay.child(div().w_full().min_w(px(0.)).px_4().pt_3().child(alert));
+        }
+        overlay = overlay.child(
+            // 外面必须是 flex 盒：`div()` 是 block，`flex_1` 在 block 里不
+            // 生效，内容会按高度撑开、`overflow_y_scroll` 永不触发。
+            v_flex()
+                .relative()
+                .flex_1()
+                .min_h(px(0.))
+                .child(
+                    div()
+                        .id("task-panel-fullscreen-body")
+                        .flex_1()
+                        .min_h(px(0.))
+                        .min_w(px(0.))
+                        .w_full()
+                        .overflow_y_scroll()
+                        .track_scroll(&self.task_panel_scroll)
+                        .p_4()
+                        .child(self.task_console_body(theme, weak, task)),
+                )
+                // `overflow_y_scroll` 只裁不画，常显的滚动条作为兄弟节点
+                // 叠在这个视口右沿，位置由 handle 的 bounds 决定。
+                .child(Scrollbar::vertical(&self.task_panel_scroll).mode(ScrollbarMode::Always)),
+        );
         div()
             .id("task-panel-fullscreen")
             .absolute()
             .inset_0()
             .occlude()
             .bg(theme.background)
-            .child(
-                v_flex()
-                    .size_full()
-                    .min_w(px(0.))
-                    .min_h(px(0.))
-                    .child(
-                        div()
-                            .w_full()
-                            .min_w(px(0.))
-                            .px_4()
-                            .py_2()
-                            .border_b_1()
-                            .border_color(theme.border)
-                            .child(self.task_panel_header(theme, weak.clone(), "fullscreen")),
-                    )
-                    .child(
-                        // 外面必须是 flex 盒：`div()` 是 block，`flex_1` 在 block 里不
-                        // 生效，内容会按高度撑开、`overflow_y_scroll` 永不触发。
-                        v_flex()
-                            .relative()
-                            .flex_1()
-                            .min_h(px(0.))
-                            .child(
-                                div()
-                                    .id("task-panel-fullscreen-body")
-                                    .flex_1()
-                                    .min_h(px(0.))
-                                    .min_w(px(0.))
-                                    .w_full()
-                                    .overflow_y_scroll()
-                                    .track_scroll(&self.task_panel_scroll)
-                                    .p_4()
-                                    .child(self.task_console_body(theme, weak, task)),
-                            )
-                            // `overflow_y_scroll` 只裁不画，常显的滚动条作为兄弟节点
-                            // 叠在这个视口右沿，位置由 handle 的 bounds 决定。
-                            .child(
-                                Scrollbar::vertical(&self.task_panel_scroll)
-                                    .mode(ScrollbarMode::Always),
-                            ),
-                    ),
-            )
+            .child(overlay)
             .into_any_element()
     }
 
     /// One log line, expandable. The header is the timeline row and the only
     /// hit area that toggles the card; the detail below it is ordinary reading
     /// surface, so selecting text or changing tabs there never collapses it.
-    pub(crate) fn event_card(&self, theme: &Theme, weak: WeakEntity<Self>, event: &EventMeta) -> Stateful<Div> {
+    pub(crate) fn event_card(
+        &self,
+        theme: &Theme,
+        weak: WeakEntity<Self>,
+        event: &EventMeta,
+    ) -> Stateful<Div> {
         let open = self.open_event.as_deref() == Some(event.event_id.as_str());
         let event_id = event.event_id.clone();
         let target = weak.clone();

@@ -1,7 +1,10 @@
 //! 任务深度思考翻译的窗口侧纯规则（ADR-234）：界面六档语言都是可翻译
 //! locale、译文作用域跟着任务与语言走、点击结束后的提示句按延后 / 成功 / 无内容优先。
 
-use crate::pages::tasks::translation::{translation_finish_notice_key, translation_scope_matches};
+use crate::pages::tasks::translation::{
+    TranslationNoticeLevel, translation_finish_notice_key, translation_notice_level,
+    translation_scope_matches,
+};
 use crate::*;
 
 #[test]
@@ -83,11 +86,16 @@ fn translation_button_sits_in_the_task_panel_header_before_fullscreen() {
         .expect("非全屏标题栏保留全屏按钮");
     assert!(translate_at < fullscreen_at, "翻译按钮要排在全屏按钮左侧");
     assert!(
-        header.contains("self.reasoning_translation_notice(theme)"),
-        "翻译状态提示与按钮一起留在标题栏"
+        header.contains(".child(div().flex_1().min_w(px(0.)))"),
+        "去掉标题栏提示槽后仍要用弹性占位把按钮组推到行尾"
     );
-    assert!(events.contains("self.task_panel_header(theme, weak.clone(), \"inline\")"));
-    assert!(events.contains("self.task_panel_header(theme, weak.clone(), \"fullscreen\")"));
+    assert!(
+        !header.contains("reasoning_translation_alert")
+            && !header.contains("reasoning_translation_notice"),
+        "翻译状态提示不再留在标题栏"
+    );
+    assert!(events.contains("self.task_panel_header(weak.clone(), \"inline\")"));
+    assert!(events.contains("self.task_panel_header(weak.clone(), \"fullscreen\")"));
 
     let body = events
         .split("fn task_console_body(")
@@ -104,5 +112,77 @@ fn translation_button_sits_in_the_task_panel_header_before_fullscreen() {
     assert!(translation.contains(".disabled(translating)"));
     assert!(translation.contains("IconName::Languages"));
     assert!(translation.contains("this.translate_selected_reasoning(cx);"));
-    assert!(translation.contains(".flex_1().min_w(px(0.)).justify_end()"));
+}
+
+#[test]
+fn translation_notice_alert_uses_variant_for_state() {
+    assert_eq!(
+        translation_notice_level("eventsTranslateStarted"),
+        TranslationNoticeLevel::Info
+    );
+    assert_eq!(
+        translation_notice_level("eventsTranslateWorking"),
+        TranslationNoticeLevel::Info
+    );
+    assert_eq!(
+        translation_notice_level("eventsTranslateDone"),
+        TranslationNoticeLevel::Success
+    );
+    assert_eq!(
+        translation_notice_level("eventsTranslateEmpty"),
+        TranslationNoticeLevel::Info
+    );
+    assert_eq!(
+        translation_notice_level("eventsTranslateDeferred"),
+        TranslationNoticeLevel::Warning
+    );
+}
+
+/// 点击翻译后的提示信息用 gpui-kit Alert 放在内容区顶部（ADR-253）：
+/// 内联面板在标题栏之下、待办 / 任务详情之上；全屏层在标题栏之下、
+/// 可滚动正文之外，滚到日志末尾时仍能看到；两层用各自 scope 防 ElementId 串扰。
+#[test]
+fn translation_notice_alert_sits_at_the_top_of_the_panel_content() {
+    let events = include_str!("../pages/tasks/events.rs");
+    let panel = events
+        .split("pub(crate) fn task_detail_panel(")
+        .nth(1)
+        .and_then(|tail| tail.split("/// 面板标题栏").next())
+        .expect("task_detail_panel source");
+    let header_at = panel
+        .find("self.task_panel_header(weak.clone(), \"inline\")")
+        .expect("内联标题栏");
+    let alert_at = panel
+        .find("self.reasoning_translation_alert(\"inline\")")
+        .expect("内联内容顶部必须渲染翻译 Alert");
+    let todo_at = panel.find("self.todo_panel(").expect("待办面板");
+    assert!(
+        header_at < alert_at && alert_at < todo_at,
+        "翻译提示要位于标题栏之下、内容顶部"
+    );
+
+    let fullscreen = events
+        .split("pub(crate) fn task_panel_fullscreen_modal(")
+        .nth(1)
+        .and_then(|tail| tail.split("pub(crate) fn event_card(").next())
+        .expect("fullscreen source");
+    let alert_at = fullscreen
+        .find("self.reasoning_translation_alert(\"fullscreen\")")
+        .expect("全屏内容顶部必须渲染翻译 Alert");
+    let body_at = fullscreen
+        .find("\"task-panel-fullscreen-body\"")
+        .expect("全屏滚动正文");
+    assert!(
+        alert_at < body_at,
+        "全屏翻译提示放在可滚动正文之外、标题栏之下"
+    );
+
+    let translation = include_str!("../pages/tasks/translation.rs");
+    assert!(translation.contains("use gpui_kit::component::alert::Alert;"));
+    assert!(translation.contains("Alert::info(id, message)"));
+    assert!(translation.contains("Alert::success(id, message)"));
+    assert!(translation.contains("Alert::warning(id, message)"));
+    assert!(translation.contains("alert.small().into_any_element()"));
+    assert!(translation.contains("\"{scope}-task-translate-reasoning-alert\""));
+    assert!(!translation.contains("fn reasoning_translation_notice"));
 }
