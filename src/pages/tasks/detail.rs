@@ -10,6 +10,7 @@
 
 use crate::pages::tasks::runtime::task_running_status;
 use crate::*;
+use gpui_kit::component::collapsible::Collapsible;
 
 impl Shell {
     /// `GET /api/tasks/{id}`'s derived halves, re-read at every point the turn
@@ -36,9 +37,7 @@ impl Shell {
                 .task_result(&task_id)
                 .map_err(|error| error.to_string())?;
             let todos = match session_id.as_deref() {
-                Some(id) => store
-                    .session_todos(id)
-                    .map_err(|error| error.to_string())?,
+                Some(id) => store.session_todos(id).map_err(|error| error.to_string())?,
                 None => Vec::new(),
             };
             let board = store
@@ -118,7 +117,12 @@ impl Shell {
     }
 
     /// The basic + runtime fact grid and the two collapsible sections.
-    pub(crate) fn task_detail_body(&self, theme: &Theme, weak: WeakEntity<Self>, task: &Task) -> AnyElement {
+    pub(crate) fn task_detail_body(
+        &self,
+        theme: &Theme,
+        weak: WeakEntity<Self>,
+        task: &Task,
+    ) -> AnyElement {
         let lang = self.lang;
         let agent_name = self.task_agent_name(&task.agent_id);
         let model = task
@@ -147,7 +151,10 @@ impl Shell {
             .child(detail_row(
                 theme,
                 tr(lang, "detailProvider"),
-                div().font_weight(FontWeight::SEMIBOLD).child(task.provider.clone()).into_any_element(),
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(task.provider.clone())
+                    .into_any_element(),
             ))
             .child(detail_row(
                 theme,
@@ -161,7 +168,11 @@ impl Shell {
             .child(detail_row(
                 theme,
                 tr(lang, "detailModel"),
-                div().font_weight(FontWeight::SEMIBOLD).whitespace_normal().child(model).into_any_element(),
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .whitespace_normal()
+                    .child(model)
+                    .into_any_element(),
             ))
             .child(detail_row(
                 theme,
@@ -190,12 +201,18 @@ impl Shell {
             .child(detail_row(
                 theme,
                 tr(lang, "detailCreated"),
-                div().font_weight(FontWeight::SEMIBOLD).child(stamp_of(&task.created_at)).into_any_element(),
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(stamp_of(&task.created_at))
+                    .into_any_element(),
             ))
             .child(detail_row(
                 theme,
                 tr(lang, "detailUpdated"),
-                div().font_weight(FontWeight::SEMIBOLD).child(stamp_of(&task.updated_at)).into_any_element(),
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(stamp_of(&task.updated_at))
+                    .into_any_element(),
             ))
             .child(detail_row(
                 theme,
@@ -232,7 +249,8 @@ impl Shell {
     fn task_prompt_panel(&self, theme: &Theme, weak: WeakEntity<Self>, task: &Task) -> AnyElement {
         let lang = self.lang;
         let open = self.task_pane.prompt_open;
-        let mut panel = v_flex()
+        let mut panel = Collapsible::new()
+            .open(open)
             .w_full()
             .min_w(px(0.))
             .gap_2()
@@ -255,8 +273,10 @@ impl Shell {
                         |shell| shell.toggle_task_prompt(),
                     )),
             );
+        // 折叠时不构造正文，避免每帧重新按行拆提示词；展开后由 Collapsible 的
+        // content 槽承载，标题始终是可见的触发行。
         if open {
-            panel = panel.child(code_block(theme, &task.query, false));
+            panel = panel.content(code_block(theme, &task.query, false));
         }
         panel.into_any_element()
     }
@@ -281,7 +301,6 @@ impl Shell {
         };
         tr(self.lang, key).to_string()
     }
-
 }
 
 fn agent_display_name(agent: &Agent, lang: Lang) -> String {
@@ -299,18 +318,14 @@ fn agent_display_name(agent: &Agent, lang: Lang) -> String {
 /// 任务详情里「基础信息 / 运行信息」两格共用的分组壳；独立任务窗口也复用这层。
 /// 边框 / 底色交给外层那一个面板，这里只留标题与行距，避免卡片套卡片（ADR-165）。
 pub(crate) fn detail_section(theme: &Theme, title: &'static str) -> Div {
-    v_flex()
-        .flex_1()
-        .min_w(px(230.))
-        .gap_2()
-        .child(
-            div()
-                .text_xs()
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(theme.muted_foreground)
-                .pb_1()
-                .child(title),
-        )
+    v_flex().flex_1().min_w(px(230.)).gap_2().child(
+        div()
+            .text_xs()
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(theme.muted_foreground)
+            .pb_1()
+            .child(title),
+    )
 }
 
 /// 标签 + 值的一行（标签固定 86 px）；详情页签与独立任务窗口共用。
@@ -374,7 +389,6 @@ pub(super) fn collapsible_title(
             });
         })
 }
-
 
 /// `formatTokenTotal` from `utils/contextUsage.js`: 1 049 576 is "1.0M",
 /// 1 536 is "1.5K", below a thousand it is the raw count.

@@ -8950,3 +8950,29 @@ Consequences:
 
 - 「任务」分组现在有自己的关键词搜索入口，覆盖该组会话名、任务字段与事件日志；顶部搜索框只筛「工作空间」分组，两者可同时输入、互不覆盖，清空其中一处不影响另一处。
 - 验证：`cargo test --bin ngy-rust-agent --offline` 312 项全部通过（含 `session_search` 新增 2 项，测试文件共 8 项）；`rustfmt --edition 2024 --check` 对改动文件通过；变红验证：临时把 `SessionSearchScope::TaskGroup` 的判定改成 `workspace_id.is_some()`，`each_section_searches_only_its_own_sessions` 与 `task_group_search_covers_session_name_tasks_and_event_logs` 两项失败，复原后通过。临时副本库 + 隔离 `NGY_UI`、125% DPI 实拍：浅色中文 1280×800 下「任务」组头下方出现独立搜索框，输入 `Cross-Entropy` 得 `匹配 1/9`，`softmax` 行下显示「任务：啥是 Cross-Entropy ？」；顶部同步输入 `README` 得 `匹配 12/24` 且只筛工作空间分组，清空任务搜索后任务组恢复 9 行、顶部筛选保持不变；输入无命中词得 `匹配 0/9` 与「没有匹配的会话」。深色英文 1009×600 窄窗下两个搜索框占位符完整显示，任务组输入 `a-fast-loop` 得 `Matches 1/9`，`安装rust-anything` 行下显示 `From event logs`。真实库未写，临时库、临时 UI、截图与进程已清理。
+
+## ADR-255 — 任务详情「提示词 / 结果」改用 gpui-kit Collapsible
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- 用户截图红框圈出任务详情里的「提示词」与「结果」两个折叠标题，要求改用 gpui-kit 的 `Collapsible` 组件折叠 / 展开内容。
+- `pages/tasks/detail.rs::task_prompt_panel` 与 `pages/tasks/result.rs::task_result_panel` 之前各自手写 `v_flex` 外壳，并在 `if open` 分支里把正文 `child` 到外层；gpui-kit 0.13 的 `component::collapsible::Collapsible` 提供受控 `.open(bool)`、常显的 `.child(...)` 槽与只有展开时才渲染的 `.content(...)` 槽（不设置 `motion_id` 时是立即挂载 / 卸载）。
+
+Decision:
+
+1. `pages/tasks/detail.rs::task_prompt_panel` 改用 `Collapsible::new().open(open)` 作为分区壳：`w_full` / `min_w` / `gap_2` / `pt_3` / `border_t_1` 仍在外壳上，带 chevron 与 tooltip 的 `collapsible_title` 标题行留在 `.child(...)`；提示词代码块走 `.content(code_block(theme, &task.query, false))`。`TaskPaneState.prompt_open` 仍是唯一状态源，`toggle_task_prompt` 仍由标题按钮触发。
+2. `pages/tasks/result.rs::task_result_panel` 同样改用 `Collapsible::new().open(open)`：标题行（「结果」折叠按钮、渲染 / 源码分段、复制 / 全屏 / 新窗口）与常显的用量 / 耗时 / 「查看变更」元信息行留在 `.child(...)`，`task_changes_panel` 继续独立挂在元信息行之后；结果正文框（Markdown / 源码 / `detailNoResult`）走 `.content(...)`。
+3. 两个面板都只在 `open` 时构造正文再交给 `.content(...)`，避免折叠状态下每帧重新拆提示词行或解析 Markdown（与 Accordion 展开时才构造任务详情的做法一致）；不启用 `motion_id`，保持原有立即展开 / 收起的交互与布局高度。
+4. 测试：`src/tests/task_detail.rs` 新增 `task_prompt_and_result_panels_use_the_gpui_kit_collapsible`，锁定两处导入、`Collapsible::new()`、`.open(open)`、`.content(...)` 与「标题 / 元信息在 content 之外」的顺序，防止退回手写条件 `child`。
+
+Deviations:
+
+- 无行为或视觉变更；折叠 / 展开仍由原按钮和 `TaskPaneState` 控制，不引入 Collapsible 的动画揭示。
+- 结果面板折叠时仍保留用量 / 耗时 / 「查看变更」元信息行；提示词与结果正文与原来一样不在折叠态挂载。
+
+Consequences:
+
+- 两个分区改由标准 `Collapsible` 承载受控内容槽，标题与正文职责更清楚，同时保留既有按钮语义、提示气泡与窄窗布局。
+- 验证：`cargo test --bin ngy-rust-agent --offline` 313 项全部通过（含新增 1 项）；`cargo build --offline` 通过；`rustfmt --edition 2024 --check` 对改动文件通过。变红验证：临时把提示词正文从 `.content(...)` 改回 `.child(...)`，`task_prompt_and_result_panels_use_the_gpui_kit_collapsible` 失败，复原后通过。临时副本库 + 隔离 `NGY_UI`、125% DPI 实拍：浅色中文 1280×800 下提示词与结果展开、点击标题各自收起且「查看变更」仍可见；深色中文 1280×800 与 1009×600 窄窗下展开 / 收起提示词正常、结果标题操作行与元信息行不折叠。真实库未写，临时库、临时 UI、截图与进程已清理。

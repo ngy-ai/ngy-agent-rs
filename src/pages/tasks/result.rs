@@ -6,14 +6,15 @@
 //!
 //! 面板按「标题行 / 元信息行 / 阅读面」三段排，渲染 / 源码由 `ButtonGroup` 分段控件承担（ADR-165）。
 
+use super::changes::task_changes_button_label;
 use super::detail::{
     collapsible_title, detail_duration_ms, format_duration_ms, format_token_total,
 };
-use super::changes::task_changes_button_label;
 use crate::*;
-use gpui_kit::component::button::ButtonGroup;
-use gpui_kit::component::popover::Popover;
 use gpui_kit::component::Selectable as _;
+use gpui_kit::component::button::ButtonGroup;
+use gpui_kit::component::collapsible::Collapsible;
+use gpui_kit::component::popover::Popover;
 
 impl Shell {
     pub(crate) fn task_result_panel(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
@@ -137,7 +138,12 @@ impl Shell {
             .items_center()
             .gap_2()
             .child(self.result_usage_chip(theme, usage_target, total, input, output))
-            .child(div().text_xs().text_color(theme.muted_foreground).child("·"))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child("·"),
+            )
             .child(
                 div()
                     .text_xs()
@@ -171,7 +177,8 @@ impl Shell {
                     }),
             );
 
-        let mut panel = v_flex()
+        let mut panel = Collapsible::new()
+            .open(open)
             .w_full()
             .min_w(px(0.))
             .gap_2()
@@ -183,6 +190,8 @@ impl Shell {
         if changes_open {
             panel = panel.child(self.task_changes_panel(theme, weak));
         }
+        // 折叠时不构造正文，避免每帧重新解析 Markdown；标题操作行与用量 /
+        // 耗时 / 查看变更元信息行始终留在 Collapsible 的可见子节点里。
         if open {
             let body = if let Some(text) = result {
                 task_result_body(theme, &text, self.task_pane.result_view, false)
@@ -193,7 +202,7 @@ impl Shell {
                     .child(tr(lang, "detailNoResult"))
                     .into_any_element()
             };
-            panel = panel.child(
+            panel = panel.content(
                 div()
                     .w_full()
                     .min_w(px(0.))

@@ -168,6 +168,59 @@ fn task_panel_header_uses_the_gpui_kit_tabs() {
     assert!(!source.contains("fn console_tab("), "页签不能退回手写 div");
 }
 
+/// 任务详情的「提示词 / 结果」面板（ADR-255）：折叠容器交给 gpui-kit 的
+/// Collapsible，标题与结果元信息行保持常显，正文走 `content` 槽并在展开时构造。
+#[test]
+fn task_prompt_and_result_panels_use_the_gpui_kit_collapsible() {
+    let detail = include_str!("../pages/tasks/detail.rs");
+    assert!(detail.contains("use gpui_kit::component::collapsible::Collapsible;"));
+    let prompt = detail
+        .split("fn task_prompt_panel(")
+        .nth(1)
+        .and_then(|tail| tail.split("pub(crate) fn task_agent_name(").next())
+        .expect("task_prompt_panel source");
+    assert!(prompt.contains("Collapsible::new()"));
+    assert!(prompt.contains(".open(open)"));
+    assert!(prompt.contains("collapsible_title("));
+    assert!(
+        prompt.contains("panel = panel.content(code_block(theme, &task.query, false));"),
+        "提示词正文必须放进 Collapsible 的 content 槽"
+    );
+    let prompt_header = prompt.find("collapsible_title(").unwrap();
+    let prompt_content = prompt.find("panel.content(").unwrap();
+    assert!(
+        prompt_header < prompt_content,
+        "提示词标题是触发行，必须留在 content 之外"
+    );
+
+    let result = include_str!("../pages/tasks/result.rs");
+    assert!(result.contains("use gpui_kit::component::collapsible::Collapsible;"));
+    let panel = result
+        .split("pub(crate) fn task_result_panel(")
+        .nth(1)
+        .and_then(|tail| tail.split("fn result_usage_chip(").next())
+        .expect("task_result_panel source");
+    assert!(panel.contains("Collapsible::new()"));
+    assert!(panel.contains(".open(open)"));
+    assert!(panel.contains(".child(header)"));
+    assert!(panel.contains(".child(meta)"));
+    assert!(
+        panel.contains("panel = panel.content("),
+        "结果正文必须放进 Collapsible 的 content 槽"
+    );
+    let header = panel.find(".child(header)").unwrap();
+    let meta = panel.find(".child(meta)").unwrap();
+    let content = panel.find("panel = panel.content(").unwrap();
+    assert!(
+        header < meta && meta < content,
+        "标题行与用量 / 耗时元信息必须常显，结果正文才折叠"
+    );
+    assert!(
+        panel.contains(".child(self.task_changes_panel(theme, weak))"),
+        "查看变更列表仍独立于结果正文折叠"
+    );
+}
+
 /// 任务列表 Accordion：红框里的任务项交给 gpui-kit 的 Accordion，单开；
 /// 展开 / 折叠由组件 trigger 负责，详情 / 日志放进对应项的面板。
 #[test]
