@@ -35,6 +35,7 @@ pub mod token_budget;
 pub mod tool_test;
 pub mod tools;
 pub mod transcript;
+pub mod vault_store;
 pub mod vision;
 pub mod web_config;
 pub mod web_encoding;

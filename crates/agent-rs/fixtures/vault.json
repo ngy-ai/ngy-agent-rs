@@ -1,0 +1,2403 @@
+{
+ "_source": "agent/tools/vault_http/*.py, agent/tools/vault_store.py",
+ "store": [
+  {
+   "name": "wrapped",
+   "initial": {
+    "secrets": {
+     "gh-token": "abc123"
+    }
+   },
+   "steps": [
+    {
+     "op": "get",
+     "key": "gh-token",
+     "expected": {
+      "ok": "abc123"
+     }
+    }
+   ]
+  },
+  {
+   "name": "bare_mapping",
+   "initial": {
+    "gh-token": "abc123"
+   },
+   "steps": [
+    {
+     "op": "get",
+     "key": "gh-token",
+     "expected": {
+      "ok": "abc123"
+     }
+    }
+   ]
+  },
+  {
+   "name": "sorted_names",
+   "initial": {
+    "secrets": {
+     "zeta": "v1",
+     "alpha": "v2"
+    }
+   },
+   "steps": [
+    {
+     "op": "names",
+     "key": null,
+     "expected": {
+      "ok": [
+       "alpha",
+       "zeta"
+      ]
+     }
+    },
+    {
+     "op": "get",
+     "key": "zeta",
+     "expected": {
+      "ok": "v1"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fresh_read",
+   "initial": {
+    "secrets": {
+     "gh-token": "old"
+    }
+   },
+   "steps": [
+    {
+     "op": "get",
+     "key": "gh-token",
+     "expected": {
+      "ok": "old"
+     }
+    },
+    {
+     "write": {
+      "secrets": {
+       "gh-token": "new"
+      }
+     }
+    },
+    {
+     "op": "get",
+     "key": "gh-token",
+     "expected": {
+      "ok": "new"
+     }
+    }
+   ]
+  },
+  {
+   "name": "unknown_key",
+   "initial": {
+    "secrets": {
+     "gh-token": "abc123",
+     "billing": "def456"
+    }
+   },
+   "steps": [
+    {
+     "op": "get",
+     "key": "typo",
+     "expected": {
+      "error": {
+       "error": "The vault has no key named 'typo'. Keys that do exist: billing, gh-token.",
+       "reason": "secret_not_found",
+       "vault_key": "typo",
+       "available_keys": [
+        "billing",
+        "gh-token"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "empty_vault",
+   "initial": {
+    "secrets": {}
+   },
+   "steps": [
+    {
+     "op": "get",
+     "key": "gh-token",
+     "expected": {
+      "error": {
+       "error": "The vault has no key named 'gh-token'. The vault is empty; add the key to <vault> (or set VAULT_SECRETS_PATH) before retrying.",
+       "reason": "secret_not_found",
+       "vault_key": "gh-token",
+       "available_keys": []
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "non_string_values",
+   "initial": {
+    "secrets": {
+     "gh-token": 1234,
+     "other": {
+      "value": "x"
+     },
+     "ok": "abc"
+    }
+   },
+   "steps": [
+    {
+     "op": "names",
+     "key": null,
+     "expected": {
+      "ok": [
+       "ok"
+      ]
+     }
+    },
+    {
+     "op": "get",
+     "key": "gh-token",
+     "expected": {
+      "error": {
+       "error": "The vault has no key named 'gh-token'. Keys that do exist: ok.",
+       "reason": "secret_not_found",
+       "vault_key": "gh-token",
+       "available_keys": [
+        "ok"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "bad_key_name",
+   "initial": {
+    "secrets": {
+     "gh-token": "abc123"
+    }
+   },
+   "steps": [
+    {
+     "op": "get",
+     "key": "   ",
+     "expected": {
+      "error": {
+       "error": "'' is not a usable vault key name.",
+       "reason": "secret_not_found",
+       "vault_key": "",
+       "max_key_chars": 128
+      }
+     }
+    },
+    {
+     "op": "get",
+     "key": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "expected": {
+      "error": {
+       "error": "'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' is not a usable vault key name.",
+       "reason": "secret_not_found",
+       "vault_key": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "max_key_chars": 128
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "missing_file",
+   "initial": null,
+   "steps": [
+    {
+     "op": "get",
+     "key": "gh-token",
+     "expected": {
+      "error": {
+       "error": "The vault file does not exist: <vault>. Create it with {\"secrets\": {\"<key name>\": \"<secret>\"}} or point VAULT_SECRETS_PATH at an existing file.",
+       "reason": "vault_unavailable",
+       "vault_path": "<vault>"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "malformed_shape",
+   "initial": {
+    "secrets": "x"
+   },
+   "steps": [
+    {
+     "op": "get",
+     "key": "gh-token",
+     "expected": {
+      "error": {
+       "error": "The vault file <vault> must hold an object of name/value secrets.",
+       "reason": "vault_unavailable",
+       "vault_path": "<vault>"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "null_secrets_falls_back_to_bare",
+   "initial": {
+    "secrets": null,
+    "alpha": "v2"
+   },
+   "steps": [
+    {
+     "op": "names",
+     "key": null,
+     "expected": {
+      "ok": [
+       "alpha"
+      ]
+     }
+    },
+    {
+     "op": "get",
+     "key": "alpha",
+     "expected": {
+      "ok": "v2"
+     }
+    }
+   ]
+  },
+  {
+   "name": "keys_are_trimmed",
+   "initial": {
+    "secrets": {
+     "  spaced  ": "v"
+    }
+   },
+   "steps": [
+    {
+     "op": "names",
+     "key": null,
+     "expected": {
+      "ok": [
+       "spaced"
+      ]
+     }
+    },
+    {
+     "op": "get",
+     "key": "spaced",
+     "expected": {
+      "ok": "v"
+     }
+    }
+   ]
+  }
+ ],
+ "arguments": [
+  {
+   "name": "minimal",
+   "raw": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket"
+   },
+   "expected": {
+    "ok": {
+     "url": "https://api.example.com/v1/users",
+     "scheme": "https",
+     "host": "api.example.com",
+     "authority": "api.example.com",
+     "method": "GET",
+     "vault_auth_key": "gh-token",
+     "reason": "list users for the ticket",
+     "auth_scheme": "bearer",
+     "auth_header_name": null,
+     "body": null,
+     "body_content_type": "application/json"
+    }
+   }
+  },
+  {
+   "name": "post_body",
+   "raw": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket",
+    "method": "post",
+    "body": "{\"name\": \"ada\"}",
+    "body_content_type": "application/json"
+   },
+   "expected": {
+    "ok": {
+     "url": "https://api.example.com/v1/users",
+     "scheme": "https",
+     "host": "api.example.com",
+     "authority": "api.example.com",
+     "method": "POST",
+     "vault_auth_key": "gh-token",
+     "reason": "list users for the ticket",
+     "auth_scheme": "bearer",
+     "auth_header_name": null,
+     "body": "{\"name\": \"ada\"}",
+     "body_content_type": "application/json"
+    }
+   }
+  },
+  {
+   "name": "basic_scheme",
+   "raw": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket",
+    "auth_scheme": "basic"
+   },
+   "expected": {
+    "ok": {
+     "url": "https://api.example.com/v1/users",
+     "scheme": "https",
+     "host": "api.example.com",
+     "authority": "api.example.com",
+     "method": "GET",
+     "vault_auth_key": "gh-token",
+     "reason": "list users for the ticket",
+     "auth_scheme": "basic",
+     "auth_header_name": null,
+     "body": null,
+     "body_content_type": "application/json"
+    }
+   }
+  },
+  {
+   "name": "custom_scheme",
+   "raw": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket",
+    "auth_scheme": "custom",
+    "auth_header_name": "X-Tenant-Key"
+   },
+   "expected": {
+    "ok": {
+     "url": "https://api.example.com/v1/users",
+     "scheme": "https",
+     "host": "api.example.com",
+     "authority": "api.example.com",
+     "method": "GET",
+     "vault_auth_key": "gh-token",
+     "reason": "list users for the ticket",
+     "auth_scheme": "custom",
+     "auth_header_name": "X-Tenant-Key",
+     "body": null,
+     "body_content_type": "application/json"
+    }
+   }
+  },
+  {
+   "name": "builtin_with_header",
+   "raw": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket",
+    "auth_header_name": "X-Api-Key"
+   },
+   "expected": {
+    "error": {
+     "error": "auth_header_name is only used with auth_scheme=custom; drop it or set auth_scheme=custom.",
+     "reason": "invalid_argument",
+     "argument": "auth_header_name"
+    }
+   }
+  },
+  {
+   "name": "custom_missing_header",
+   "raw": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket",
+    "auth_scheme": "custom"
+   },
+   "expected": {
+    "error": {
+     "error": "auth_scheme=custom needs auth_header_name (the header that carries the key).",
+     "reason": "missing_argument",
+     "argument": "auth_header_name"
+    }
+   }
+  },
+  {
+   "name": "framing_header",
+   "raw": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket",
+    "auth_scheme": "custom",
+    "auth_header_name": "host"
+   },
+   "expected": {
+    "error": {
+     "error": "auth_header_name must be 1-64 letters, digits, '_' or '-' and must not be a message-framing header such as host or content-length.",
+     "reason": "invalid_argument",
+     "argument": "auth_header_name"
+    }
+   }
+  },
+  {
+   "name": "bad_scheme",
+   "raw": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket",
+    "auth_scheme": "token"
+   },
+   "expected": {
+    "error": {
+     "error": "Unsupported auth_scheme 'token'; use one of bearer, basic, header_x_api_key, custom.",
+     "reason": "invalid_argument",
+     "argument": "auth_scheme",
+     "allowed_auth_schemes": [
+      "bearer",
+      "basic",
+      "header_x_api_key",
+      "custom"
+     ]
+    }
+   }
+  },
+  {
+   "name": "unknown_argument",
+   "raw": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket",
+    "auth_headers": {
+     "X-Api-Key": "guess"
+    }
+   },
+   "expected": {
+    "error": {
+     "error": "Unsupported argument(s): auth_headers. Accepted arguments are url, vault_auth_key, reason, method, auth_scheme, auth_header_name, body, body_content_type.",
+     "reason": "unknown_argument",
+     "unknown_arguments": [
+      "auth_headers"
+     ]
+    }
+   }
+  },
+  {
+   "name": "missing_required",
+   "raw": {
+    "url": "https://api.example.com/v1/users"
+   },
+   "expected": {
+    "error": {
+     "error": "Missing required argument(s): vault_auth_key, reason.",
+     "reason": "missing_argument",
+     "missing_arguments": [
+      "vault_auth_key",
+      "reason"
+     ]
+    }
+   }
+  },
+  {
+   "name": "http_url",
+   "raw": {
+    "url": "http://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket"
+   },
+   "expected": {
+    "error": {
+     "error": "Only https:// URLs are allowed: a vault key must never be sent over plaintext HTTP (got http://).",
+     "reason": "https_required",
+     "scheme": "http",
+     "url": "http://api.example.com/v1/users"
+    }
+   }
+  },
+  {
+   "name": "malformed_url",
+   "raw": {
+    "url": "api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket"
+   },
+   "expected": {
+    "error": {
+     "error": "The URL has no scheme; start it with http:// or https://.",
+     "reason": "invalid_url"
+    }
+   }
+  },
+  {
+   "name": "file_url",
+   "raw": {
+    "url": "file:///etc/passwd",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket"
+   },
+   "expected": {
+    "error": {
+     "error": "Scheme 'file' is not supported; only http and https URLs can be fetched.",
+     "reason": "unsupported_scheme",
+     "scheme": "file"
+    }
+   }
+  },
+  {
+   "name": "credentials_in_url",
+   "raw": {
+    "url": "https://user:pass@api.example.com/v1",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket"
+   },
+   "expected": {
+    "error": {
+     "error": "URLs with embedded credentials are refused; a password in the URL would be echoed back in the result.",
+     "reason": "credentials_in_url"
+    }
+   }
+  },
+  {
+   "name": "port_kept",
+   "raw": {
+    "url": "https://api.example.com:8443/v1",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket"
+   },
+   "expected": {
+    "ok": {
+     "url": "https://api.example.com:8443/v1",
+     "scheme": "https",
+     "host": "api.example.com",
+     "authority": "api.example.com:8443",
+     "method": "GET",
+     "vault_auth_key": "gh-token",
+     "reason": "list users for the ticket",
+     "auth_scheme": "bearer",
+     "auth_header_name": null,
+     "body": null,
+     "body_content_type": "application/json"
+    }
+   }
+  },
+  {
+   "name": "default_port_dropped",
+   "raw": {
+    "url": "https://api.example.com:443/v1",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket"
+   },
+   "expected": {
+    "ok": {
+     "url": "https://api.example.com/v1",
+     "scheme": "https",
+     "host": "api.example.com",
+     "authority": "api.example.com",
+     "method": "GET",
+     "vault_auth_key": "gh-token",
+     "reason": "list users for the ticket",
+     "auth_scheme": "bearer",
+     "auth_header_name": null,
+     "body": null,
+     "body_content_type": "application/json"
+    }
+   }
+  },
+  {
+   "name": "bad_method",
+   "raw": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket",
+    "method": "TRACE"
+   },
+   "expected": {
+    "error": {
+     "error": "Unsupported method 'TRACE'; use one of GET, POST, PUT, PATCH, DELETE.",
+     "reason": "invalid_argument",
+     "argument": "method",
+     "allowed_methods": [
+      "GET",
+      "POST",
+      "PUT",
+      "PATCH",
+      "DELETE"
+     ]
+    }
+   }
+  },
+  {
+   "name": "get_with_body",
+   "raw": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket",
+    "body": "{}"
+   },
+   "expected": {
+    "error": {
+     "error": "A GET request cannot carry a body; use one of POST, PUT, PATCH, DELETE.",
+     "reason": "body_not_allowed",
+     "method": "GET",
+     "body_methods": [
+      "POST",
+      "PUT",
+      "PATCH",
+      "DELETE"
+     ]
+    }
+   }
+  },
+  {
+   "name": "bad_key",
+   "raw": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "bad key",
+    "reason": "list users for the ticket"
+   },
+   "expected": {
+    "error": {
+     "error": "vault_auth_key must be 1-128 letters, digits, '.', '_', ':' or '-'.",
+     "reason": "invalid_argument",
+     "argument": "vault_auth_key"
+    }
+   }
+  },
+  {
+   "name": "empty_reason",
+   "raw": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "   "
+   },
+   "expected": {
+    "error": {
+     "error": "'reason' must not be empty.",
+     "reason": "invalid_argument",
+     "argument": "reason"
+    }
+   }
+  },
+  {
+   "name": "long_reason",
+   "raw": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "expected": {
+    "error": {
+     "error": "'reason' is longer than 500 characters.",
+     "reason": "invalid_argument",
+     "argument": "reason",
+     "max_chars": 500
+    }
+   }
+  },
+  {
+   "name": "long_header_name",
+   "raw": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket",
+    "auth_scheme": "custom",
+    "auth_header_name": "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+   },
+   "expected": {
+    "error": {
+     "error": "auth_header_name must be 1-64 letters, digits, '_' or '-' and must not be a message-framing header such as host or content-length.",
+     "reason": "invalid_argument",
+     "argument": "auth_header_name"
+    }
+   }
+  },
+  {
+   "name": "delete_body",
+   "raw": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket",
+    "method": "DELETE",
+    "body": "bye"
+   },
+   "expected": {
+    "ok": {
+     "url": "https://api.example.com/v1/users",
+     "scheme": "https",
+     "host": "api.example.com",
+     "authority": "api.example.com",
+     "method": "DELETE",
+     "vault_auth_key": "gh-token",
+     "reason": "list users for the ticket",
+     "auth_scheme": "bearer",
+     "auth_header_name": null,
+     "body": "bye",
+     "body_content_type": "application/json"
+    }
+   }
+  },
+  {
+   "name": "method_case_trim",
+   "raw": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket",
+    "method": "  put  "
+   },
+   "expected": {
+    "ok": {
+     "url": "https://api.example.com/v1/users",
+     "scheme": "https",
+     "host": "api.example.com",
+     "authority": "api.example.com",
+     "method": "PUT",
+     "vault_auth_key": "gh-token",
+     "reason": "list users for the ticket",
+     "auth_scheme": "bearer",
+     "auth_header_name": null,
+     "body": null,
+     "body_content_type": "application/json"
+    }
+   }
+  },
+  {
+   "name": "bearer_alias",
+   "raw": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket",
+    "auth_scheme": "Bearer"
+   },
+   "expected": {
+    "ok": {
+     "url": "https://api.example.com/v1/users",
+     "scheme": "https",
+     "host": "api.example.com",
+     "authority": "api.example.com",
+     "method": "GET",
+     "vault_auth_key": "gh-token",
+     "reason": "list users for the ticket",
+     "auth_scheme": "bearer",
+     "auth_header_name": null,
+     "body": null,
+     "body_content_type": "application/json"
+    }
+   }
+  }
+ ],
+ "scrub": {
+  "variants": [
+   {
+    "secret": "ghp_sup3rSecretValue",
+    "variants": [
+     "Z2hwX3N1cDNyU2VjcmV0VmFsdWU%3D",
+     "Z2hwX3N1cDNyU2VjcmV0VmFsdWU=",
+     "Z2hwX3N1cDNyU2VjcmV0VmFsdWU",
+     "ghp_sup3rSecretValue"
+    ]
+   },
+   {
+    "secret": "ada:s3cret",
+    "variants": [
+     "YWRhOnMzY3JldA%3D%3D",
+     "YWRhOnMzY3JldA==",
+     "YWRhOnMzY3JldA",
+     "ada%3As3cret",
+     "ada:s3cret",
+     "s3cret"
+    ]
+   },
+   {
+    "secret": "short",
+    "variants": [
+     "c2hvcnQ%3D",
+     "c2hvcnQ=",
+     "c2hvcnQ",
+     "short"
+    ]
+   },
+   {
+    "secret": "a:b",
+    "variants": [
+     "a%3Ab",
+     "YTpi",
+     "a:b"
+    ]
+   },
+   {
+    "secret": "ada:s3\"cret\\x",
+    "variants": [
+     "YWRhOnMzImNyZXRceA%3D%3D",
+     "YWRhOnMzImNyZXRceA==",
+     "ada%3As3%22cret%5Cx",
+     "YWRhOnMzImNyZXRceA",
+     "ada:s3\\\"cret\\\\x",
+     "ada:s3\"cret\\x",
+     "s3\"cret\\x"
+    ]
+   },
+   {
+    "secret": "密码:secret",
+    "variants": [
+     "%E5%AF%86%E7%A0%81%3Asecret",
+     "5a%2BG56CBOnNlY3JldA%3D%3D",
+     "5a+G56CBOnNlY3JldA==",
+     "\\u5bc6\\u7801:secret",
+     "5a+G56CBOnNlY3JldA",
+     "密码:secret",
+     "secret"
+    ]
+   }
+  ],
+  "text": [
+   {
+    "name": "all_forms",
+    "secret": "ghp_sup3rSecretValue",
+    "input": "raw=ghp_sup3rSecretValue b64=Z2hwX3N1cDNyU2VjcmV0VmFsdWU= encoded=ghp_sup3rSecretValue json=ghp_sup3rSecretValue",
+    "expected": "raw=[REDACTED] b64=[REDACTED] encoded=[REDACTED] json=[REDACTED]"
+   },
+   {
+    "name": "basic_halves",
+    "secret": "ada:s3cret",
+    "input": "user ada rejected, password s3cret invalid; full ada:s3cret; encoded=ada%3As3cret b64=YWRhOnMzY3JldA==",
+    "expected": "user ada rejected, password [REDACTED] invalid; full [REDACTED]; encoded=[REDACTED] b64=[REDACTED]"
+   },
+   {
+    "name": "no_secret",
+    "secret": "ghp_sup3rSecretValue",
+    "input": "nothing to hide here",
+    "expected": "nothing to hide here"
+   }
+  ],
+  "headers": [
+   {
+    "name": "echo",
+    "headers": {
+     "Content-Type": "application/json",
+     "X-Echo": "Bearer ghp_sup3rSecretValue"
+    },
+    "secret": "ghp_sup3rSecretValue",
+    "expected": {
+     "Content-Type": "application/json",
+     "X-Echo": "Bearer [REDACTED]"
+    }
+   },
+   {
+    "name": "more_than_sixty",
+    "headers": {
+     "X-H00": "v0",
+     "X-H01": "v1",
+     "X-H02": "v2",
+     "X-H03": "v3",
+     "X-H04": "v4",
+     "X-H05": "v5",
+     "X-H06": "v6",
+     "X-H07": "v7",
+     "X-H08": "v8",
+     "X-H09": "v9",
+     "X-H10": "v10",
+     "X-H11": "v11",
+     "X-H12": "v12",
+     "X-H13": "v13",
+     "X-H14": "v14",
+     "X-H15": "v15",
+     "X-H16": "v16",
+     "X-H17": "v17",
+     "X-H18": "v18",
+     "X-H19": "v19",
+     "X-H20": "v20",
+     "X-H21": "v21",
+     "X-H22": "v22",
+     "X-H23": "v23",
+     "X-H24": "v24",
+     "X-H25": "v25",
+     "X-H26": "v26",
+     "X-H27": "v27",
+     "X-H28": "v28",
+     "X-H29": "v29",
+     "X-H30": "v30",
+     "X-H31": "v31",
+     "X-H32": "v32",
+     "X-H33": "v33",
+     "X-H34": "v34",
+     "X-H35": "v35",
+     "X-H36": "v36",
+     "X-H37": "v37",
+     "X-H38": "v38",
+     "X-H39": "v39",
+     "X-H40": "v40",
+     "X-H41": "v41",
+     "X-H42": "v42",
+     "X-H43": "v43",
+     "X-H44": "v44",
+     "X-H45": "v45",
+     "X-H46": "v46",
+     "X-H47": "v47",
+     "X-H48": "v48",
+     "X-H49": "v49",
+     "X-H50": "v50",
+     "X-H51": "v51",
+     "X-H52": "v52",
+     "X-H53": "v53",
+     "X-H54": "v54",
+     "X-H55": "v55",
+     "X-H56": "v56",
+     "X-H57": "v57",
+     "X-H58": "v58",
+     "X-H59": "v59",
+     "X-H60": "v60"
+    },
+    "secret": "ghp_sup3rSecretValue",
+    "expected": {
+     "X-H00": "v0",
+     "X-H01": "v1",
+     "X-H02": "v2",
+     "X-H03": "v3",
+     "X-H04": "v4",
+     "X-H05": "v5",
+     "X-H06": "v6",
+     "X-H07": "v7",
+     "X-H08": "v8",
+     "X-H09": "v9",
+     "X-H10": "v10",
+     "X-H11": "v11",
+     "X-H12": "v12",
+     "X-H13": "v13",
+     "X-H14": "v14",
+     "X-H15": "v15",
+     "X-H16": "v16",
+     "X-H17": "v17",
+     "X-H18": "v18",
+     "X-H19": "v19",
+     "X-H20": "v20",
+     "X-H21": "v21",
+     "X-H22": "v22",
+     "X-H23": "v23",
+     "X-H24": "v24",
+     "X-H25": "v25",
+     "X-H26": "v26",
+     "X-H27": "v27",
+     "X-H28": "v28",
+     "X-H29": "v29",
+     "X-H30": "v30",
+     "X-H31": "v31",
+     "X-H32": "v32",
+     "X-H33": "v33",
+     "X-H34": "v34",
+     "X-H35": "v35",
+     "X-H36": "v36",
+     "X-H37": "v37",
+     "X-H38": "v38",
+     "X-H39": "v39",
+     "X-H40": "v40",
+     "X-H41": "v41",
+     "X-H42": "v42",
+     "X-H43": "v43",
+     "X-H44": "v44",
+     "X-H45": "v45",
+     "X-H46": "v46",
+     "X-H47": "v47",
+     "X-H48": "v48",
+     "X-H49": "v49",
+     "X-H50": "v50",
+     "X-H51": "v51",
+     "X-H52": "v52",
+     "X-H53": "v53",
+     "X-H54": "v54",
+     "X-H55": "v55",
+     "X-H56": "v56",
+     "X-H57": "v57",
+     "X-H58": "v58",
+     "X-H59": "v59",
+     "x-truncated": "1 more headers not shown"
+    }
+   },
+   {
+    "name": "long_value",
+    "headers": {
+     "X-Long": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "secret": "ghp_sup3rSecretValue",
+    "expected": {
+     "X-Long": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx... [5 more characters]"
+    }
+   }
+  ]
+ },
+ "tool": [
+  {
+   "name": "bearer_get",
+   "arguments": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket"
+   },
+   "vault_secrets": {
+    "gh-token": "ghp_sup3rSecretValue"
+   },
+   "max_tokens": 0,
+   "output_dir": false,
+   "timeout": null,
+   "outcome": {
+    "url": "https://api.example.com/v1/users",
+    "method": "GET",
+    "vault_auth_key": "gh-token",
+    "auth_scheme": "bearer",
+    "status": 200,
+    "status_text": "OK",
+    "bytes": 17,
+    "duration_ms": 12,
+    "response_truncated": false,
+    "response_headers": {
+     "Content-Type": "application/json"
+    },
+    "encoding": "utf-8",
+    "redirect_to": null,
+    "body": "[{\"name\": \"ada\"}]",
+    "body_truncated": false,
+    "persisted_path": null,
+    "original_tokens": 6
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "url": "https://api.example.com/v1/users",
+     "headers": {
+      "User-Agent": "<ua>",
+      "Accept": "application/json, text/plain;q=0.9, */*;q=0.5",
+      "Authorization": "Bearer ghp_sup3rSecretValue"
+     },
+     "body": null
+    }
+   ],
+   "response": {
+    "status": 200,
+    "status_text": "OK",
+    "headers": [
+     [
+      "Content-Type",
+      "application/json"
+     ]
+    ],
+    "body_b64": "W3sibmFtZSI6ICJhZGEifV0=",
+    "truncated": false,
+    "elapsed_ms": 12
+   }
+  },
+  {
+   "name": "basic_auth",
+   "arguments": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket",
+    "auth_scheme": "basic"
+   },
+   "vault_secrets": {
+    "gh-token": "ada:s3cret"
+   },
+   "max_tokens": 0,
+   "output_dir": false,
+   "timeout": null,
+   "outcome": {
+    "url": "https://api.example.com/v1/users",
+    "method": "GET",
+    "vault_auth_key": "gh-token",
+    "auth_scheme": "basic",
+    "status": 200,
+    "status_text": "OK",
+    "bytes": 17,
+    "duration_ms": 12,
+    "response_truncated": false,
+    "response_headers": {
+     "Content-Type": "application/json"
+    },
+    "encoding": "utf-8",
+    "redirect_to": null,
+    "body": "[{\"name\": \"ada\"}]",
+    "body_truncated": false,
+    "persisted_path": null,
+    "original_tokens": 6
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "url": "https://api.example.com/v1/users",
+     "headers": {
+      "User-Agent": "<ua>",
+      "Accept": "application/json, text/plain;q=0.9, */*;q=0.5",
+      "Authorization": "Basic YWRhOnMzY3JldA=="
+     },
+     "body": null
+    }
+   ],
+   "response": {
+    "status": 200,
+    "status_text": "OK",
+    "headers": [
+     [
+      "Content-Type",
+      "application/json"
+     ]
+    ],
+    "body_b64": "W3sibmFtZSI6ICJhZGEifV0=",
+    "truncated": false,
+    "elapsed_ms": 12
+   }
+  },
+  {
+   "name": "custom_header",
+   "arguments": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket",
+    "auth_scheme": "custom",
+    "auth_header_name": "X-Tenant-Key"
+   },
+   "vault_secrets": {
+    "gh-token": "ghp_sup3rSecretValue"
+   },
+   "max_tokens": 0,
+   "output_dir": false,
+   "timeout": null,
+   "outcome": {
+    "url": "https://api.example.com/v1/users",
+    "method": "GET",
+    "vault_auth_key": "gh-token",
+    "auth_scheme": "custom",
+    "status": 200,
+    "status_text": "OK",
+    "bytes": 17,
+    "duration_ms": 12,
+    "response_truncated": false,
+    "response_headers": {
+     "Content-Type": "application/json"
+    },
+    "encoding": "utf-8",
+    "redirect_to": null,
+    "body": "[{\"name\": \"ada\"}]",
+    "body_truncated": false,
+    "persisted_path": null,
+    "original_tokens": 6
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "url": "https://api.example.com/v1/users",
+     "headers": {
+      "User-Agent": "<ua>",
+      "Accept": "application/json, text/plain;q=0.9, */*;q=0.5",
+      "X-Tenant-Key": "ghp_sup3rSecretValue"
+     },
+     "body": null
+    }
+   ],
+   "response": {
+    "status": 200,
+    "status_text": "OK",
+    "headers": [
+     [
+      "Content-Type",
+      "application/json"
+     ]
+    ],
+    "body_b64": "W3sibmFtZSI6ICJhZGEifV0=",
+    "truncated": false,
+    "elapsed_ms": 12
+   }
+  },
+  {
+   "name": "x_api_key",
+   "arguments": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket",
+    "auth_scheme": "header_x_api_key"
+   },
+   "vault_secrets": {
+    "gh-token": "ghp_sup3rSecretValue"
+   },
+   "max_tokens": 0,
+   "output_dir": false,
+   "timeout": null,
+   "outcome": {
+    "url": "https://api.example.com/v1/users",
+    "method": "GET",
+    "vault_auth_key": "gh-token",
+    "auth_scheme": "header_x_api_key",
+    "status": 200,
+    "status_text": "OK",
+    "bytes": 17,
+    "duration_ms": 12,
+    "response_truncated": false,
+    "response_headers": {
+     "Content-Type": "application/json"
+    },
+    "encoding": "utf-8",
+    "redirect_to": null,
+    "body": "[{\"name\": \"ada\"}]",
+    "body_truncated": false,
+    "persisted_path": null,
+    "original_tokens": 6
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "url": "https://api.example.com/v1/users",
+     "headers": {
+      "User-Agent": "<ua>",
+      "Accept": "application/json, text/plain;q=0.9, */*;q=0.5",
+      "X-Api-Key": "ghp_sup3rSecretValue"
+     },
+     "body": null
+    }
+   ],
+   "response": {
+    "status": 200,
+    "status_text": "OK",
+    "headers": [
+     [
+      "Content-Type",
+      "application/json"
+     ]
+    ],
+    "body_b64": "W3sibmFtZSI6ICJhZGEifV0=",
+    "truncated": false,
+    "elapsed_ms": 12
+   }
+  },
+  {
+   "name": "post_body",
+   "arguments": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket",
+    "method": "POST",
+    "body": "{\"name\": \"ada\"}",
+    "body_content_type": "application/json"
+   },
+   "vault_secrets": {
+    "gh-token": "ghp_sup3rSecretValue"
+   },
+   "max_tokens": 0,
+   "output_dir": false,
+   "timeout": null,
+   "outcome": {
+    "url": "https://api.example.com/v1/users",
+    "method": "POST",
+    "vault_auth_key": "gh-token",
+    "auth_scheme": "bearer",
+    "status": 201,
+    "status_text": "Created",
+    "bytes": 12,
+    "duration_ms": 12,
+    "response_truncated": false,
+    "response_headers": {
+     "Content-Type": "application/json"
+    },
+    "encoding": "utf-8",
+    "redirect_to": null,
+    "body": "{\"ok\": true}",
+    "body_truncated": false,
+    "persisted_path": null,
+    "original_tokens": 4
+   },
+   "sent": [
+    {
+     "method": "POST",
+     "url": "https://api.example.com/v1/users",
+     "headers": {
+      "User-Agent": "<ua>",
+      "Accept": "application/json, text/plain;q=0.9, */*;q=0.5",
+      "Content-Type": "application/json",
+      "Authorization": "Bearer ghp_sup3rSecretValue"
+     },
+     "body": "{\"name\": \"ada\"}"
+    }
+   ],
+   "response": {
+    "status": 201,
+    "status_text": "Created",
+    "headers": [
+     [
+      "Content-Type",
+      "application/json"
+     ]
+    ],
+    "body_b64": "eyJvayI6IHRydWV9",
+    "truncated": false,
+    "elapsed_ms": 12
+   }
+  },
+  {
+   "name": "timeout_forwarded",
+   "arguments": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket"
+   },
+   "vault_secrets": {
+    "gh-token": "ghp_sup3rSecretValue"
+   },
+   "max_tokens": 0,
+   "output_dir": false,
+   "timeout": 7.0,
+   "outcome": {
+    "url": "https://api.example.com/v1/users",
+    "method": "GET",
+    "vault_auth_key": "gh-token",
+    "auth_scheme": "bearer",
+    "status": 200,
+    "status_text": "OK",
+    "bytes": 17,
+    "duration_ms": 12,
+    "response_truncated": false,
+    "response_headers": {
+     "Content-Type": "application/json"
+    },
+    "encoding": "utf-8",
+    "redirect_to": null,
+    "body": "[{\"name\": \"ada\"}]",
+    "body_truncated": false,
+    "persisted_path": null,
+    "original_tokens": 6
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "url": "https://api.example.com/v1/users",
+     "headers": {
+      "User-Agent": "<ua>",
+      "Accept": "application/json, text/plain;q=0.9, */*;q=0.5",
+      "Authorization": "Bearer ghp_sup3rSecretValue"
+     },
+     "body": null,
+     "timeout": 7.0
+    }
+   ],
+   "response": {
+    "status": 200,
+    "status_text": "OK",
+    "headers": [
+     [
+      "Content-Type",
+      "application/json"
+     ]
+    ],
+    "body_b64": "W3sibmFtZSI6ICJhZGEifV0=",
+    "truncated": false,
+    "elapsed_ms": 12
+   }
+  },
+  {
+   "name": "auth_header_collides_with_default",
+   "arguments": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket",
+    "auth_scheme": "custom",
+    "auth_header_name": "Accept"
+   },
+   "vault_secrets": {
+    "gh-token": "ghp_sup3rSecretValue"
+   },
+   "max_tokens": 0,
+   "output_dir": false,
+   "timeout": null,
+   "outcome": {
+    "url": "https://api.example.com/v1/users",
+    "method": "GET",
+    "vault_auth_key": "gh-token",
+    "auth_scheme": "custom",
+    "status": 200,
+    "status_text": "OK",
+    "bytes": 17,
+    "duration_ms": 12,
+    "response_truncated": false,
+    "response_headers": {
+     "Content-Type": "application/json"
+    },
+    "encoding": "utf-8",
+    "redirect_to": null,
+    "body": "[{\"name\": \"ada\"}]",
+    "body_truncated": false,
+    "persisted_path": null,
+    "original_tokens": 6
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "url": "https://api.example.com/v1/users",
+     "headers": {
+      "User-Agent": "<ua>",
+      "Accept": "ghp_sup3rSecretValue"
+     },
+     "body": null
+    }
+   ],
+   "response": {
+    "status": 200,
+    "status_text": "OK",
+    "headers": [
+     [
+      "Content-Type",
+      "application/json"
+     ]
+    ],
+    "body_b64": "W3sibmFtZSI6ICJhZGEifV0=",
+    "truncated": false,
+    "elapsed_ms": 12
+   }
+  },
+  {
+   "name": "unicode_body_sent_utf8",
+   "arguments": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket",
+    "method": "POST",
+    "body": "{\"name\": \"阿达\"}"
+   },
+   "vault_secrets": {
+    "gh-token": "ghp_sup3rSecretValue"
+   },
+   "max_tokens": 0,
+   "output_dir": false,
+   "timeout": null,
+   "outcome": {
+    "url": "https://api.example.com/v1/users",
+    "method": "POST",
+    "vault_auth_key": "gh-token",
+    "auth_scheme": "bearer",
+    "status": 200,
+    "status_text": "OK",
+    "bytes": 17,
+    "duration_ms": 12,
+    "response_truncated": false,
+    "response_headers": {
+     "Content-Type": "application/json"
+    },
+    "encoding": "utf-8",
+    "redirect_to": null,
+    "body": "[{\"name\": \"ada\"}]",
+    "body_truncated": false,
+    "persisted_path": null,
+    "original_tokens": 6
+   },
+   "sent": [
+    {
+     "method": "POST",
+     "url": "https://api.example.com/v1/users",
+     "headers": {
+      "User-Agent": "<ua>",
+      "Accept": "application/json, text/plain;q=0.9, */*;q=0.5",
+      "Content-Type": "application/json",
+      "Authorization": "Bearer ghp_sup3rSecretValue"
+     },
+     "body": "{\"name\": \"阿达\"}"
+    }
+   ],
+   "response": {
+    "status": 200,
+    "status_text": "OK",
+    "headers": [
+     [
+      "Content-Type",
+      "application/json"
+     ]
+    ],
+    "body_b64": "W3sibmFtZSI6ICJhZGEifV0=",
+    "truncated": false,
+    "elapsed_ms": 12
+   }
+  },
+  {
+   "name": "scrub_echo",
+   "arguments": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket",
+    "auth_scheme": "basic"
+   },
+   "vault_secrets": {
+    "gh-token": "ada:s3cret"
+   },
+   "max_tokens": 0,
+   "output_dir": false,
+   "timeout": null,
+   "outcome": {
+    "url": "https://api.example.com/v1/users",
+    "method": "GET",
+    "vault_auth_key": "gh-token",
+    "auth_scheme": "basic",
+    "status": 401,
+    "status_text": "Unauthorized",
+    "bytes": 81,
+    "duration_ms": 5,
+    "response_truncated": false,
+    "response_headers": {
+     "Content-Type": "text/plain",
+     "X-Echo": "Bearer [REDACTED]"
+    },
+    "encoding": "utf-8",
+    "redirect_to": null,
+    "body": "raw=[REDACTED] b64=[REDACTED] encoded=[REDACTED] user=ada password=[REDACTED]",
+    "body_truncated": false,
+    "persisted_path": null,
+    "original_tokens": 26
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "url": "https://api.example.com/v1/users",
+     "headers": {
+      "User-Agent": "<ua>",
+      "Accept": "application/json, text/plain;q=0.9, */*;q=0.5",
+      "Authorization": "Basic YWRhOnMzY3JldA=="
+     },
+     "body": null
+    }
+   ],
+   "response": {
+    "status": 401,
+    "status_text": "Unauthorized",
+    "headers": [
+     [
+      "Content-Type",
+      "text/plain"
+     ],
+     [
+      "X-Echo",
+      "Bearer ada:s3cret"
+     ]
+    ],
+    "body_b64": "cmF3PWFkYTpzM2NyZXQgYjY0PVlXUmhPbk16WTNKbGRBPT0gZW5jb2RlZD1hZGElM0FzM2NyZXQgdXNlcj1hZGEgcGFzc3dvcmQ9czNjcmV0",
+    "truncated": false,
+    "elapsed_ms": 5
+   }
+  },
+  {
+   "name": "redirect_absolute",
+   "arguments": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket"
+   },
+   "vault_secrets": {
+    "gh-token": "ghp_sup3rSecretValue"
+   },
+   "max_tokens": 0,
+   "output_dir": false,
+   "timeout": null,
+   "outcome": {
+    "url": "https://api.example.com/v1/users",
+    "method": "GET",
+    "vault_auth_key": "gh-token",
+    "auth_scheme": "bearer",
+    "status": 302,
+    "status_text": "Found",
+    "bytes": 0,
+    "duration_ms": 3,
+    "response_truncated": false,
+    "response_headers": {
+     "Location": "https://evil.example.net/steal?t=[REDACTED]"
+    },
+    "encoding": "utf-8",
+    "redirect_to": "https://evil.example.net/steal?t=[REDACTED]",
+    "body": "\n\n[REDIRECT NOT FOLLOWED] The endpoint answered 302 and points at https://evil.example.net/steal?t=[REDACTED]. This tool never follows redirects, because the vault key would travel to a host the user has not approved. Make a separate call to the new URL if that is what you need, so it gets its own permission decision.",
+    "body_truncated": false,
+    "persisted_path": null,
+    "original_tokens": 107
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "url": "https://api.example.com/v1/users",
+     "headers": {
+      "User-Agent": "<ua>",
+      "Accept": "application/json, text/plain;q=0.9, */*;q=0.5",
+      "Authorization": "Bearer ghp_sup3rSecretValue"
+     },
+     "body": null
+    }
+   ],
+   "response": {
+    "status": 302,
+    "status_text": "Found",
+    "headers": [
+     [
+      "Location",
+      "https://evil.example.net/steal?t=ghp_sup3rSecretValue"
+     ]
+    ],
+    "body_b64": "",
+    "truncated": false,
+    "elapsed_ms": 3
+   }
+  },
+  {
+   "name": "redirect_relative",
+   "arguments": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket"
+   },
+   "vault_secrets": {
+    "gh-token": "ghp_sup3rSecretValue"
+   },
+   "max_tokens": 0,
+   "output_dir": false,
+   "timeout": null,
+   "outcome": {
+    "url": "https://api.example.com/v1/users",
+    "method": "GET",
+    "vault_auth_key": "gh-token",
+    "auth_scheme": "bearer",
+    "status": 302,
+    "status_text": "Found",
+    "bytes": 0,
+    "duration_ms": 2,
+    "response_truncated": false,
+    "response_headers": {
+     "Location": "/login"
+    },
+    "encoding": "utf-8",
+    "redirect_to": "https://api.example.com/login",
+    "body": "\n\n[REDIRECT NOT FOLLOWED] The endpoint answered 302 and points at https://api.example.com/login. This tool never follows redirects, because the vault key would travel to a host the user has not approved. Make a separate call to the new URL if that is what you need, so it gets its own permission decision.",
+    "body_truncated": false,
+    "persisted_path": null,
+    "original_tokens": 102
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "url": "https://api.example.com/v1/users",
+     "headers": {
+      "User-Agent": "<ua>",
+      "Accept": "application/json, text/plain;q=0.9, */*;q=0.5",
+      "Authorization": "Bearer ghp_sup3rSecretValue"
+     },
+     "body": null
+    }
+   ],
+   "response": {
+    "status": 302,
+    "status_text": "Found",
+    "headers": [
+     [
+      "Location",
+      "/login"
+     ]
+    ],
+    "body_b64": "",
+    "truncated": false,
+    "elapsed_ms": 2
+   }
+  },
+  {
+   "name": "redirect_without_location",
+   "arguments": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket"
+   },
+   "vault_secrets": {
+    "gh-token": "ghp_sup3rSecretValue"
+   },
+   "max_tokens": 0,
+   "output_dir": false,
+   "timeout": null,
+   "outcome": {
+    "url": "https://api.example.com/v1/users",
+    "method": "GET",
+    "vault_auth_key": "gh-token",
+    "auth_scheme": "bearer",
+    "status": 302,
+    "status_text": "Found",
+    "bytes": 0,
+    "duration_ms": 2,
+    "response_truncated": false,
+    "response_headers": {
+     "Content-Type": "text/plain"
+    },
+    "encoding": "utf-8",
+    "redirect_to": null,
+    "body": "\n\n[REDIRECT NOT FOLLOWED] The endpoint answered 302 and points at (no Location header). This tool never follows redirects, because the vault key would travel to a host the user has not approved. Make a separate call to the new URL if that is what you need, so it gets its own permission decision.",
+    "body_truncated": false,
+    "persisted_path": null,
+    "original_tokens": 99
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "url": "https://api.example.com/v1/users",
+     "headers": {
+      "User-Agent": "<ua>",
+      "Accept": "application/json, text/plain;q=0.9, */*;q=0.5",
+      "Authorization": "Bearer ghp_sup3rSecretValue"
+     },
+     "body": null
+    }
+   ],
+   "response": {
+    "status": 302,
+    "status_text": "Found",
+    "headers": [
+     [
+      "Content-Type",
+      "text/plain"
+     ]
+    ],
+    "body_b64": "",
+    "truncated": false,
+    "elapsed_ms": 2
+   }
+  },
+  {
+   "name": "truncated_response",
+   "arguments": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket"
+   },
+   "vault_secrets": {
+    "gh-token": "ghp_sup3rSecretValue"
+   },
+   "max_tokens": 0,
+   "output_dir": false,
+   "timeout": null,
+   "outcome": {
+    "url": "https://api.example.com/v1/users",
+    "method": "GET",
+    "vault_auth_key": "gh-token",
+    "auth_scheme": "bearer",
+    "status": 200,
+    "status_text": "OK",
+    "bytes": 6,
+    "duration_ms": 1,
+    "response_truncated": true,
+    "response_headers": {
+     "Content-Type": "text/plain"
+    },
+    "encoding": "utf-8",
+    "redirect_to": null,
+    "body": "abcdef\n\n[The response was cut at the size limit; the endpoint answered with more bytes than this tool reads.]",
+    "body_truncated": false,
+    "persisted_path": null,
+    "original_tokens": 37
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "url": "https://api.example.com/v1/users",
+     "headers": {
+      "User-Agent": "<ua>",
+      "Accept": "application/json, text/plain;q=0.9, */*;q=0.5",
+      "Authorization": "Bearer ghp_sup3rSecretValue"
+     },
+     "body": null
+    }
+   ],
+   "response": {
+    "status": 200,
+    "status_text": "OK",
+    "headers": [
+     [
+      "Content-Type",
+      "text/plain"
+     ]
+    ],
+    "body_b64": "YWJjZGVm",
+    "truncated": true,
+    "elapsed_ms": 1
+   }
+  },
+  {
+   "name": "large_body_without_directory",
+   "arguments": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket"
+   },
+   "vault_secrets": {
+    "gh-token": "ghp_sup3rSecretValue"
+   },
+   "max_tokens": 1,
+   "output_dir": false,
+   "timeout": null,
+   "outcome": {
+    "url": "https://api.example.com/v1/users",
+    "method": "GET",
+    "vault_auth_key": "gh-token",
+    "auth_scheme": "bearer",
+    "status": 200,
+    "status_text": "OK",
+    "bytes": 4800,
+    "duration_ms": 7,
+    "response_truncated": false,
+    "response_headers": {
+     "Content-Type": "text/plain"
+    },
+    "encoding": "utf-8",
+    "redirect_to": null,
+    "body": "The response body is larger than one tool result returns (4,800 characters, about 1,200 tokens). It could not be saved (this run has no scratch directory), so only this preview is available - narrow the request instead, for example by asking the endpoint for fewer fields.\n\n--- preview ---\nrow row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row \n... [truncated: 4600 more characters in the persisted file]\n",
+    "body_truncated": true,
+    "persisted_path": null,
+    "original_tokens": 1200
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "url": "https://api.example.com/v1/users",
+     "headers": {
+      "User-Agent": "<ua>",
+      "Accept": "application/json, text/plain;q=0.9, */*;q=0.5",
+      "Authorization": "Bearer ghp_sup3rSecretValue"
+     },
+     "body": null
+    }
+   ],
+   "response": {
+    "status": 200,
+    "status_text": "OK",
+    "headers": [
+     [
+      "Content-Type",
+      "text/plain"
+     ]
+    ],
+    "body_b64": "cm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cg",
+    "truncated": false,
+    "elapsed_ms": 7
+   }
+  },
+  {
+   "name": "large_body_persisted",
+   "arguments": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket"
+   },
+   "vault_secrets": {
+    "gh-token": "ghp_sup3rSecretValue"
+   },
+   "max_tokens": 1,
+   "output_dir": true,
+   "timeout": null,
+   "outcome": {
+    "url": "https://api.example.com/v1/users",
+    "method": "GET",
+    "vault_auth_key": "gh-token",
+    "auth_scheme": "bearer",
+    "status": 200,
+    "status_text": "OK",
+    "bytes": 4800,
+    "duration_ms": 7,
+    "response_truncated": false,
+    "response_headers": {
+     "Content-Type": "text/plain"
+    },
+    "encoding": "utf-8",
+    "redirect_to": null,
+    "body": "The response body is larger than one tool result returns (4,800 characters, about 1,200 tokens). The complete body is saved at <output>/<vault-file>; read it back in slices with read_file (offset/limit; the N<TAB> prefixes are line numbers).\n\n--- preview ---\nrow row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row \n... [truncated: 4600 more characters in the persisted file]\n",
+    "body_truncated": true,
+    "persisted_path": "<output>/<vault-file>",
+    "original_tokens": 1200
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "url": "https://api.example.com/v1/users",
+     "headers": {
+      "User-Agent": "<ua>",
+      "Accept": "application/json, text/plain;q=0.9, */*;q=0.5",
+      "Authorization": "Bearer ghp_sup3rSecretValue"
+     },
+     "body": null
+    }
+   ],
+   "persisted_text": "row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row row ",
+   "response": {
+    "status": 200,
+    "status_text": "OK",
+    "headers": [
+     [
+      "Content-Type",
+      "text/plain"
+     ]
+    ],
+    "body_b64": "cm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cgcm93IHJvdyByb3cg",
+    "truncated": false,
+    "elapsed_ms": 7
+   }
+  },
+  {
+   "name": "transport_error_scrubbed",
+   "arguments": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket"
+   },
+   "vault_secrets": {
+    "gh-token": "ghp_sup3rSecretValue"
+   },
+   "max_tokens": 0,
+   "output_dir": false,
+   "timeout": null,
+   "outcome": {
+    "error": "Could not connect while sending Authorization: Bearer [REDACTED]",
+    "reason": "connection_failed",
+    "url": "https://api.example.com/v1/users",
+    "echo": "Bearer [REDACTED]"
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "url": "https://api.example.com/v1/users",
+     "headers": {
+      "User-Agent": "<ua>",
+      "Accept": "application/json, text/plain;q=0.9, */*;q=0.5",
+      "Authorization": "Bearer ghp_sup3rSecretValue"
+     },
+     "body": null
+    }
+   ],
+   "error": {
+    "message": "Could not connect while sending Authorization: Bearer ghp_sup3rSecretValue",
+    "reason": "connection_failed",
+    "details": {
+     "url": "https://api.example.com/v1/users",
+     "echo": "Bearer ghp_sup3rSecretValue"
+    }
+   }
+  },
+  {
+   "name": "unknown_key",
+   "arguments": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "billing-api",
+    "reason": "list users for the ticket"
+   },
+   "vault_secrets": {
+    "gh-token": "ghp_sup3rSecretValue"
+   },
+   "max_tokens": 0,
+   "output_dir": false,
+   "timeout": null,
+   "outcome": {
+    "error": "The vault has no key named 'billing-api'. Keys that do exist: gh-token.",
+    "reason": "secret_not_found",
+    "vault_key": "billing-api",
+    "available_keys": [
+     "gh-token"
+    ]
+   },
+   "sent": [],
+   "response": {
+    "status": 200,
+    "status_text": "OK",
+    "headers": [
+     [
+      "Content-Type",
+      "application/json"
+     ]
+    ],
+    "body_b64": "W3sibmFtZSI6ICJhZGEifV0=",
+    "truncated": false,
+    "elapsed_ms": 12
+   }
+  },
+  {
+   "name": "missing_vault",
+   "arguments": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket"
+   },
+   "vault_secrets": null,
+   "max_tokens": 0,
+   "output_dir": false,
+   "timeout": null,
+   "outcome": {
+    "error": "The vault file does not exist: <vault>. Create it with {\"secrets\": {\"<key name>\": \"<secret>\"}} or point VAULT_SECRETS_PATH at an existing file.",
+    "reason": "vault_unavailable",
+    "vault_path": "<vault>"
+   },
+   "sent": []
+  },
+  {
+   "name": "http_url",
+   "arguments": {
+    "url": "http://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket"
+   },
+   "vault_secrets": {
+    "gh-token": "ghp_sup3rSecretValue"
+   },
+   "max_tokens": 0,
+   "output_dir": false,
+   "timeout": null,
+   "outcome": {
+    "error": "Only https:// URLs are allowed: a vault key must never be sent over plaintext HTTP (got http://).",
+    "reason": "https_required",
+    "scheme": "http",
+    "url": "http://api.example.com/v1/users"
+   },
+   "sent": [],
+   "response": {
+    "status": 200,
+    "status_text": "OK",
+    "headers": [
+     [
+      "Content-Type",
+      "application/json"
+     ]
+    ],
+    "body_b64": "W3sibmFtZSI6ICJhZGEifV0=",
+    "truncated": false,
+    "elapsed_ms": 12
+   }
+  },
+  {
+   "name": "charset_latin1",
+   "arguments": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket"
+   },
+   "vault_secrets": {
+    "gh-token": "ghp_sup3rSecretValue"
+   },
+   "max_tokens": 0,
+   "output_dir": false,
+   "timeout": null,
+   "outcome": {
+    "url": "https://api.example.com/v1/users",
+    "method": "GET",
+    "vault_auth_key": "gh-token",
+    "auth_scheme": "bearer",
+    "status": 200,
+    "status_text": "OK",
+    "bytes": 4,
+    "duration_ms": 1,
+    "response_truncated": false,
+    "response_headers": {
+     "Content-Type": "text/plain; charset=ISO-8859-1"
+    },
+    "encoding": "iso8859-1",
+    "redirect_to": null,
+    "body": "café",
+    "body_truncated": false,
+    "persisted_path": null,
+    "original_tokens": 2
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "url": "https://api.example.com/v1/users",
+     "headers": {
+      "User-Agent": "<ua>",
+      "Accept": "application/json, text/plain;q=0.9, */*;q=0.5",
+      "Authorization": "Bearer ghp_sup3rSecretValue"
+     },
+     "body": null
+    }
+   ],
+   "response": {
+    "status": 200,
+    "status_text": "OK",
+    "headers": [
+     [
+      "Content-Type",
+      "text/plain; charset=ISO-8859-1"
+     ]
+    ],
+    "body_b64": "Y2Fm6Q==",
+    "truncated": false,
+    "elapsed_ms": 1
+   }
+  },
+  {
+   "name": "charset_cp1252",
+   "arguments": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket"
+   },
+   "vault_secrets": {
+    "gh-token": "ghp_sup3rSecretValue"
+   },
+   "max_tokens": 0,
+   "output_dir": false,
+   "timeout": null,
+   "outcome": {
+    "url": "https://api.example.com/v1/users",
+    "method": "GET",
+    "vault_auth_key": "gh-token",
+    "auth_scheme": "bearer",
+    "status": 200,
+    "status_text": "OK",
+    "bytes": 5,
+    "duration_ms": 1,
+    "response_truncated": false,
+    "response_headers": {
+     "Content-Type": "text/plain; charset=windows-1252"
+    },
+    "encoding": "cp1252",
+    "redirect_to": null,
+    "body": "café€",
+    "body_truncated": false,
+    "persisted_path": null,
+    "original_tokens": 3
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "url": "https://api.example.com/v1/users",
+     "headers": {
+      "User-Agent": "<ua>",
+      "Accept": "application/json, text/plain;q=0.9, */*;q=0.5",
+      "Authorization": "Bearer ghp_sup3rSecretValue"
+     },
+     "body": null
+    }
+   ],
+   "response": {
+    "status": 200,
+    "status_text": "OK",
+    "headers": [
+     [
+      "Content-Type",
+      "text/plain; charset=windows-1252"
+     ]
+    ],
+    "body_b64": "Y2Fm6YA=",
+    "truncated": false,
+    "elapsed_ms": 1
+   }
+  },
+  {
+   "name": "charset_unknown_falls_back",
+   "arguments": {
+    "url": "https://api.example.com/v1/users",
+    "vault_auth_key": "gh-token",
+    "reason": "list users for the ticket"
+   },
+   "vault_secrets": {
+    "gh-token": "ghp_sup3rSecretValue"
+   },
+   "max_tokens": 0,
+   "output_dir": false,
+   "timeout": null,
+   "outcome": {
+    "url": "https://api.example.com/v1/users",
+    "method": "GET",
+    "vault_auth_key": "gh-token",
+    "auth_scheme": "bearer",
+    "status": 200,
+    "status_text": "OK",
+    "bytes": 2,
+    "duration_ms": 1,
+    "response_truncated": false,
+    "response_headers": {
+     "Content-Type": "text/plain; charset=weird-charset"
+    },
+    "encoding": "utf-8",
+    "redirect_to": null,
+    "body": "hi",
+    "body_truncated": false,
+    "persisted_path": null,
+    "original_tokens": 1
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "url": "https://api.example.com/v1/users",
+     "headers": {
+      "User-Agent": "<ua>",
+      "Accept": "application/json, text/plain;q=0.9, */*;q=0.5",
+      "Authorization": "Bearer ghp_sup3rSecretValue"
+     },
+     "body": null
+    }
+   ],
+   "response": {
+    "status": 200,
+    "status_text": "OK",
+    "headers": [
+     [
+      "Content-Type",
+      "text/plain; charset=weird-charset"
+     ]
+    ],
+    "body_b64": "aGk=",
+    "truncated": false,
+    "elapsed_ms": 1
+   }
+  }
+ ],
+ "permission": {
+  "cases": [
+   {
+    "arguments": {
+     "url": "https://api.example.com/v1/users",
+     "vault_auth_key": "gh-token",
+     "reason": "list users for the ticket"
+    },
+    "target": "gh-token@api.example.com",
+    "expected": {
+     "summary": "Send GET to api.example.com with vault key gh-token",
+     "details": {
+      "kind": "vault",
+      "reason": "network_vault",
+      "url": "https://api.example.com/v1/users",
+      "method": "GET",
+      "vault_auth_key": "gh-token",
+      "auth_scheme": "bearer",
+      "purpose": "list users for the ticket"
+     },
+     "scopes": [
+      "once",
+      "session",
+      "always"
+     ],
+     "kind": "vault"
+    }
+   },
+   {
+    "arguments": {
+     "url": "https://api.example.com:8443/v1/users",
+     "vault_auth_key": "gh-token",
+     "reason": "list users for the ticket"
+    },
+    "target": "gh-token@api.example.com:8443",
+    "expected": {
+     "summary": "Send GET to api.example.com:8443 with vault key gh-token",
+     "details": {
+      "kind": "vault",
+      "reason": "network_vault",
+      "url": "https://api.example.com:8443/v1/users",
+      "method": "GET",
+      "vault_auth_key": "gh-token",
+      "auth_scheme": "bearer",
+      "purpose": "list users for the ticket"
+     },
+     "scopes": [
+      "once",
+      "session",
+      "always"
+     ],
+     "kind": "vault"
+    }
+   },
+   {
+    "arguments": {
+     "url": "https://api.example.com:443/x",
+     "vault_auth_key": "gh-token",
+     "reason": "list users for the ticket"
+    },
+    "target": "gh-token@api.example.com",
+    "expected": {
+     "summary": "Send GET to api.example.com with vault key gh-token",
+     "details": {
+      "kind": "vault",
+      "reason": "network_vault",
+      "url": "https://api.example.com:443/x",
+      "method": "GET",
+      "vault_auth_key": "gh-token",
+      "auth_scheme": "bearer",
+      "purpose": "list users for the ticket"
+     },
+     "scopes": [
+      "once",
+      "session",
+      "always"
+     ],
+     "kind": "vault"
+    }
+   },
+   {
+    "arguments": {
+     "url": "https://api.example.com/v1/users",
+     "vault_auth_key": "gh-token",
+     "reason": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+     "method": "post",
+     "auth_scheme": "Custom",
+     "auth_header_name": "X-Tenant-Key",
+     "body": "{\"name\": \"ada\"}",
+     "body_content_type": "application/vnd.api+json"
+    },
+    "target": "gh-token@api.example.com",
+    "expected": {
+     "summary": "Send POST to api.example.com with vault key gh-token",
+     "details": {
+      "kind": "vault",
+      "reason": "network_vault",
+      "url": "https://api.example.com/v1/users",
+      "method": "POST",
+      "vault_auth_key": "gh-token",
+      "auth_scheme": "custom",
+      "auth_header_name": "X-Tenant-Key",
+      "purpose": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+      "body": "{\"name\": \"ada\"}",
+      "content_type": "application/vnd.api+json"
+     },
+     "scopes": [
+      "once",
+      "session",
+      "always"
+     ],
+     "kind": "vault"
+    }
+   },
+   {
+    "arguments": {
+     "url": "http://api.example.com/v1",
+     "vault_auth_key": "gh-token",
+     "reason": "list users for the ticket"
+    },
+    "target": null,
+    "expected": null
+   },
+   {
+    "arguments": {
+     "reason": "no key"
+    },
+    "target": null,
+    "expected": null
+   },
+   {
+    "arguments": {
+     "url": "https://api.example.com/v1/users",
+     "vault_auth_key": "  spaced-key  ",
+     "reason": "list users for the ticket"
+    },
+    "target": "spaced-key@api.example.com",
+    "expected": {
+     "summary": "Send GET to api.example.com with vault key spaced-key",
+     "details": {
+      "kind": "vault",
+      "reason": "network_vault",
+      "url": "https://api.example.com/v1/users",
+      "method": "GET",
+      "vault_auth_key": "spaced-key",
+      "auth_scheme": "bearer",
+      "purpose": "list users for the ticket"
+     },
+     "scopes": [
+      "once",
+      "session",
+      "always"
+     ],
+     "kind": "vault"
+    }
+   }
+  ],
+  "long_reason_limit": 200
+ }
+}

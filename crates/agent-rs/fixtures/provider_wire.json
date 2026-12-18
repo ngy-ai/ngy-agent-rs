@@ -367,6 +367,65 @@
     }
    },
    {
+    "name": "vault_http",
+    "description": "Send one HTTPS request with a secret taken from the local vault. The secret is referenced by NAME ('vault_auth_key'), never passed in: the vault holds the value, the tool attaches it to the request and scrubs every form of it out of the result, so neither the model nor the transcript ever sees it. Use this for endpoints that need a token, an API key or basic auth; use web_fetch for public pages. Rules: only https:// URLs are accepted (plain http is refused); redirects are NOT followed - a 30x is returned with 'redirect_to' and must be requested as a separate call, so the new host gets its own approval; a body can be sent with POST, PUT, PATCH or DELETE but not with GET. auth_scheme decides where the secret goes: 'bearer' (default) sends 'Authorization: Bearer <secret>', 'basic' sends 'Authorization: Basic base64(<secret>)' where the stored secret is 'user:password', 'header_x_api_key' sends 'X-Api-Key: <secret>', and 'custom' sends the secret in the header named by 'auth_header_name'. Arguments are matched exactly: an unknown or misspelled argument is refused instead of ignored. The result reports 'status' and 'status_text' (the HTTP status), 'response_headers' (scrubbed), 'body' (scrubbed; JSON and text as sent), 'bytes', 'duration_ms', 'encoding' and 'redirect_to' when the server redirected. A body above the output token budget is written to a file and 'body' holds a preview plus 'persisted_path', which read_file reads back in slices. Every call asks the user for permission first, keyed on the key name plus the host; a standing approval covers that pair only and this question is asked even when confirmations are otherwise auto-approved. A failure is '{\"error\", \"reason\", ...}' with no status or body.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "url": {
+       "type": "string",
+       "description": "Absolute https:// URL of the endpoint. http:// and other schemes are refused, as are URLs with an embedded user name or password."
+      },
+      "vault_auth_key": {
+       "type": "string",
+       "description": "Name of the vault entry that holds the secret (1-128 letters, digits, '.', '_', ':' or '-'), for example 'gh-token'. The secret itself is never passed as an argument."
+      },
+      "reason": {
+       "type": "string",
+       "description": "Why this request is needed (1-500 characters). Shown in the permission dialog and in the audit log, so write it for the person approving it."
+      },
+      "method": {
+       "type": "string",
+       "enum": [
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE"
+       ],
+       "description": "HTTP method. Defaults to GET."
+      },
+      "auth_scheme": {
+       "type": "string",
+       "enum": [
+        "bearer",
+        "basic",
+        "header_x_api_key",
+        "custom"
+       ],
+       "description": "How the secret is attached. 'bearer' (default) -> 'Authorization: Bearer <secret>'; 'basic' -> 'Authorization: Basic base64(<secret>)' with the stored secret written as 'user:password'; 'header_x_api_key' -> 'X-Api-Key: <secret>'; 'custom' -> the header named by 'auth_header_name'."
+      },
+      "auth_header_name": {
+       "type": "string",
+       "description": "Header that carries the secret. Required when auth_scheme is 'custom' and refused otherwise. 1-64 letters, digits, '_' or '-'; framing headers such as host or content-length are not allowed."
+      },
+      "body": {
+       "type": "string",
+       "description": "Request body, sent as UTF-8. Allowed with POST, PUT, PATCH and DELETE; refused with GET."
+      },
+      "body_content_type": {
+       "type": "string",
+       "description": "Content-Type of 'body'. Defaults to 'application/json' (max 128 characters)."
+      }
+     },
+     "required": [
+      "url",
+      "vault_auth_key",
+      "reason"
+     ]
+    }
+   },
+   {
     "name": "read_file",
     "description": "Read a text file. Paths are resolved against the workspace root when the session has one and can never escape it; a global allow/deny policy always applies on top. Returns the requested line range, each line prefixed with its 1-based line number followed by a single tab. Omit 'limit' to read from 'offset' to the end of the file (rejected when the file is larger than 256KB). Provide 'limit' to read a specific number of lines; the returned text is rejected when it exceeds the output token budget, so prefer small ranges and continue with a new 'offset' when needed. Decoding uses 'encoding' (default UTF-8) or the file's byte order mark when it has one; when the bytes cannot be decoded you get an error listing candidate encodings, so retry with the right 'encoding'. The result reports the 'encoding' that worked - pass the same value to edit_file. Original line endings are preserved, so the text with the 'N<TAB>' prefixes stripped can be passed verbatim to edit_file as 'old_string'.",
     "input_schema": {
@@ -1007,6 +1066,65 @@
     }
    },
    {
+    "name": "vault_http",
+    "description": "Send one HTTPS request with a secret taken from the local vault. The secret is referenced by NAME ('vault_auth_key'), never passed in: the vault holds the value, the tool attaches it to the request and scrubs every form of it out of the result, so neither the model nor the transcript ever sees it. Use this for endpoints that need a token, an API key or basic auth; use web_fetch for public pages. Rules: only https:// URLs are accepted (plain http is refused); redirects are NOT followed - a 30x is returned with 'redirect_to' and must be requested as a separate call, so the new host gets its own approval; a body can be sent with POST, PUT, PATCH or DELETE but not with GET. auth_scheme decides where the secret goes: 'bearer' (default) sends 'Authorization: Bearer <secret>', 'basic' sends 'Authorization: Basic base64(<secret>)' where the stored secret is 'user:password', 'header_x_api_key' sends 'X-Api-Key: <secret>', and 'custom' sends the secret in the header named by 'auth_header_name'. Arguments are matched exactly: an unknown or misspelled argument is refused instead of ignored. The result reports 'status' and 'status_text' (the HTTP status), 'response_headers' (scrubbed), 'body' (scrubbed; JSON and text as sent), 'bytes', 'duration_ms', 'encoding' and 'redirect_to' when the server redirected. A body above the output token budget is written to a file and 'body' holds a preview plus 'persisted_path', which read_file reads back in slices. Every call asks the user for permission first, keyed on the key name plus the host; a standing approval covers that pair only and this question is asked even when confirmations are otherwise auto-approved. A failure is '{\"error\", \"reason\", ...}' with no status or body.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "url": {
+       "type": "string",
+       "description": "Absolute https:// URL of the endpoint. http:// and other schemes are refused, as are URLs with an embedded user name or password."
+      },
+      "vault_auth_key": {
+       "type": "string",
+       "description": "Name of the vault entry that holds the secret (1-128 letters, digits, '.', '_', ':' or '-'), for example 'gh-token'. The secret itself is never passed as an argument."
+      },
+      "reason": {
+       "type": "string",
+       "description": "Why this request is needed (1-500 characters). Shown in the permission dialog and in the audit log, so write it for the person approving it."
+      },
+      "method": {
+       "type": "string",
+       "enum": [
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE"
+       ],
+       "description": "HTTP method. Defaults to GET."
+      },
+      "auth_scheme": {
+       "type": "string",
+       "enum": [
+        "bearer",
+        "basic",
+        "header_x_api_key",
+        "custom"
+       ],
+       "description": "How the secret is attached. 'bearer' (default) -> 'Authorization: Bearer <secret>'; 'basic' -> 'Authorization: Basic base64(<secret>)' with the stored secret written as 'user:password'; 'header_x_api_key' -> 'X-Api-Key: <secret>'; 'custom' -> the header named by 'auth_header_name'."
+      },
+      "auth_header_name": {
+       "type": "string",
+       "description": "Header that carries the secret. Required when auth_scheme is 'custom' and refused otherwise. 1-64 letters, digits, '_' or '-'; framing headers such as host or content-length are not allowed."
+      },
+      "body": {
+       "type": "string",
+       "description": "Request body, sent as UTF-8. Allowed with POST, PUT, PATCH and DELETE; refused with GET."
+      },
+      "body_content_type": {
+       "type": "string",
+       "description": "Content-Type of 'body'. Defaults to 'application/json' (max 128 characters)."
+      }
+     },
+     "required": [
+      "url",
+      "vault_auth_key",
+      "reason"
+     ]
+    }
+   },
+   {
     "name": "read_file",
     "description": "Read a text file. Paths are resolved against the workspace root when the session has one and can never escape it; a global allow/deny policy always applies on top. Returns the requested line range, each line prefixed with its 1-based line number followed by a single tab. Omit 'limit' to read from 'offset' to the end of the file (rejected when the file is larger than 256KB). Provide 'limit' to read a specific number of lines; the returned text is rejected when it exceeds the output token budget, so prefer small ranges and continue with a new 'offset' when needed. Decoding uses 'encoding' (default UTF-8) or the file's byte order mark when it has one; when the bytes cannot be decoded you get an error listing candidate encodings, so retry with the right 'encoding'. The result reports the 'encoding' that worked - pass the same value to edit_file. Original line endings are preserved, so the text with the 'N<TAB>' prefixes stripped can be passed verbatim to edit_file as 'old_string'.",
     "input_schema": {
@@ -1643,6 +1761,65 @@
      },
      "required": [
       "url"
+     ]
+    }
+   },
+   {
+    "name": "vault_http",
+    "description": "Send one HTTPS request with a secret taken from the local vault. The secret is referenced by NAME ('vault_auth_key'), never passed in: the vault holds the value, the tool attaches it to the request and scrubs every form of it out of the result, so neither the model nor the transcript ever sees it. Use this for endpoints that need a token, an API key or basic auth; use web_fetch for public pages. Rules: only https:// URLs are accepted (plain http is refused); redirects are NOT followed - a 30x is returned with 'redirect_to' and must be requested as a separate call, so the new host gets its own approval; a body can be sent with POST, PUT, PATCH or DELETE but not with GET. auth_scheme decides where the secret goes: 'bearer' (default) sends 'Authorization: Bearer <secret>', 'basic' sends 'Authorization: Basic base64(<secret>)' where the stored secret is 'user:password', 'header_x_api_key' sends 'X-Api-Key: <secret>', and 'custom' sends the secret in the header named by 'auth_header_name'. Arguments are matched exactly: an unknown or misspelled argument is refused instead of ignored. The result reports 'status' and 'status_text' (the HTTP status), 'response_headers' (scrubbed), 'body' (scrubbed; JSON and text as sent), 'bytes', 'duration_ms', 'encoding' and 'redirect_to' when the server redirected. A body above the output token budget is written to a file and 'body' holds a preview plus 'persisted_path', which read_file reads back in slices. Every call asks the user for permission first, keyed on the key name plus the host; a standing approval covers that pair only and this question is asked even when confirmations are otherwise auto-approved. A failure is '{\"error\", \"reason\", ...}' with no status or body.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "url": {
+       "type": "string",
+       "description": "Absolute https:// URL of the endpoint. http:// and other schemes are refused, as are URLs with an embedded user name or password."
+      },
+      "vault_auth_key": {
+       "type": "string",
+       "description": "Name of the vault entry that holds the secret (1-128 letters, digits, '.', '_', ':' or '-'), for example 'gh-token'. The secret itself is never passed as an argument."
+      },
+      "reason": {
+       "type": "string",
+       "description": "Why this request is needed (1-500 characters). Shown in the permission dialog and in the audit log, so write it for the person approving it."
+      },
+      "method": {
+       "type": "string",
+       "enum": [
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE"
+       ],
+       "description": "HTTP method. Defaults to GET."
+      },
+      "auth_scheme": {
+       "type": "string",
+       "enum": [
+        "bearer",
+        "basic",
+        "header_x_api_key",
+        "custom"
+       ],
+       "description": "How the secret is attached. 'bearer' (default) -> 'Authorization: Bearer <secret>'; 'basic' -> 'Authorization: Basic base64(<secret>)' with the stored secret written as 'user:password'; 'header_x_api_key' -> 'X-Api-Key: <secret>'; 'custom' -> the header named by 'auth_header_name'."
+      },
+      "auth_header_name": {
+       "type": "string",
+       "description": "Header that carries the secret. Required when auth_scheme is 'custom' and refused otherwise. 1-64 letters, digits, '_' or '-'; framing headers such as host or content-length are not allowed."
+      },
+      "body": {
+       "type": "string",
+       "description": "Request body, sent as UTF-8. Allowed with POST, PUT, PATCH and DELETE; refused with GET."
+      },
+      "body_content_type": {
+       "type": "string",
+       "description": "Content-Type of 'body'. Defaults to 'application/json' (max 128 characters)."
+      }
+     },
+     "required": [
+      "url",
+      "vault_auth_key",
+      "reason"
      ]
     }
    },
@@ -2340,6 +2517,69 @@
    },
    {
     "toolSpec": {
+     "name": "vault_http",
+     "description": "Send one HTTPS request with a secret taken from the local vault. The secret is referenced by NAME ('vault_auth_key'), never passed in: the vault holds the value, the tool attaches it to the request and scrubs every form of it out of the result, so neither the model nor the transcript ever sees it. Use this for endpoints that need a token, an API key or basic auth; use web_fetch for public pages. Rules: only https:// URLs are accepted (plain http is refused); redirects are NOT followed - a 30x is returned with 'redirect_to' and must be requested as a separate call, so the new host gets its own approval; a body can be sent with POST, PUT, PATCH or DELETE but not with GET. auth_scheme decides where the secret goes: 'bearer' (default) sends 'Authorization: Bearer <secret>', 'basic' sends 'Authorization: Basic base64(<secret>)' where the stored secret is 'user:password', 'header_x_api_key' sends 'X-Api-Key: <secret>', and 'custom' sends the secret in the header named by 'auth_header_name'. Arguments are matched exactly: an unknown or misspelled argument is refused instead of ignored. The result reports 'status' and 'status_text' (the HTTP status), 'response_headers' (scrubbed), 'body' (scrubbed; JSON and text as sent), 'bytes', 'duration_ms', 'encoding' and 'redirect_to' when the server redirected. A body above the output token budget is written to a file and 'body' holds a preview plus 'persisted_path', which read_file reads back in slices. Every call asks the user for permission first, keyed on the key name plus the host; a standing approval covers that pair only and this question is asked even when confirmations are otherwise auto-approved. A failure is '{\"error\", \"reason\", ...}' with no status or body.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "url": {
+         "type": "string",
+         "description": "Absolute https:// URL of the endpoint. http:// and other schemes are refused, as are URLs with an embedded user name or password."
+        },
+        "vault_auth_key": {
+         "type": "string",
+         "description": "Name of the vault entry that holds the secret (1-128 letters, digits, '.', '_', ':' or '-'), for example 'gh-token'. The secret itself is never passed as an argument."
+        },
+        "reason": {
+         "type": "string",
+         "description": "Why this request is needed (1-500 characters). Shown in the permission dialog and in the audit log, so write it for the person approving it."
+        },
+        "method": {
+         "type": "string",
+         "enum": [
+          "GET",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
+         ],
+         "description": "HTTP method. Defaults to GET."
+        },
+        "auth_scheme": {
+         "type": "string",
+         "enum": [
+          "bearer",
+          "basic",
+          "header_x_api_key",
+          "custom"
+         ],
+         "description": "How the secret is attached. 'bearer' (default) -> 'Authorization: Bearer <secret>'; 'basic' -> 'Authorization: Basic base64(<secret>)' with the stored secret written as 'user:password'; 'header_x_api_key' -> 'X-Api-Key: <secret>'; 'custom' -> the header named by 'auth_header_name'."
+        },
+        "auth_header_name": {
+         "type": "string",
+         "description": "Header that carries the secret. Required when auth_scheme is 'custom' and refused otherwise. 1-64 letters, digits, '_' or '-'; framing headers such as host or content-length are not allowed."
+        },
+        "body": {
+         "type": "string",
+         "description": "Request body, sent as UTF-8. Allowed with POST, PUT, PATCH and DELETE; refused with GET."
+        },
+        "body_content_type": {
+         "type": "string",
+         "description": "Content-Type of 'body'. Defaults to 'application/json' (max 128 characters)."
+        }
+       },
+       "required": [
+        "url",
+        "vault_auth_key",
+        "reason"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
      "name": "read_file",
      "description": "Read a text file. Paths are resolved against the workspace root when the session has one and can never escape it; a global allow/deny policy always applies on top. Returns the requested line range, each line prefixed with its 1-based line number followed by a single tab. Omit 'limit' to read from 'offset' to the end of the file (rejected when the file is larger than 256KB). Provide 'limit' to read a specific number of lines; the returned text is rejected when it exceeds the output token budget, so prefer small ranges and continue with a new 'offset' when needed. Decoding uses 'encoding' (default UTF-8) or the file's byte order mark when it has one; when the bytes cannot be decoded you get an error listing candidate encodings, so retry with the right 'encoding'. The result reports the 'encoding' that worked - pass the same value to edit_file. Original line endings are preserved, so the text with the 'N<TAB>' prefixes stripped can be passed verbatim to edit_file as 'old_string'.",
      "inputSchema": {
@@ -2848,7 +3088,7 @@
       "content": [
        {
         "type": "tool_use",
-        "id": "cae7d43d-9756-4ace-9486-20110db85bdb",
+        "id": "6775c652-2235-4308-ad1b-a418873c5269",
         "name": "glob",
         "input": {}
        },
@@ -2960,7 +3200,7 @@
       "content": [
        {
         "type": "tool_use",
-        "id": "f26e2364-06ac-4624-8a35-d57347f4841a",
+        "id": "d8c38197-b0ab-4892-8ad6-ded210cbfad6",
         "name": "glob",
         "input": {}
        },

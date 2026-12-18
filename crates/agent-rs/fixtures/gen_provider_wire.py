@@ -53,6 +53,7 @@ IMPLEMENTED = [
     "grep",
     "web_search",
     "web_fetch",
+    "vault_http",
     "read_file",
     "edit_file",
     "write_file",

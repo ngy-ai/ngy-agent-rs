@@ -158,6 +158,79 @@ pub fn permission_request_details(
             "arguments".to_string(),
             json!(truncate_preview(&arguments_text)),
         );
+    } else if kind == "vault" {
+        // The details are built from the arguments only: the secret is not read
+        // until after the permission decision, so nothing here can contain it.
+        details.insert("reason".to_string(), json!("network_vault"));
+        if let Some(url) = arguments.get("url").and_then(Value::as_str)
+            && !url.is_empty()
+        {
+            details.insert("url".to_string(), json!(url));
+        }
+        let raw_method = py_text_or_empty(arguments.get("method"));
+        let method = if raw_method.is_empty() {
+            "GET".to_string()
+        } else {
+            raw_method.trim().to_uppercase()
+        };
+        details.insert("method".to_string(), json!(method));
+        if let Some(key) = arguments.get("vault_auth_key").and_then(Value::as_str) {
+            let key = key.trim();
+            if !key.is_empty() {
+                details.insert("vault_auth_key".to_string(), json!(key));
+            }
+        }
+        let raw_scheme = py_text_or_empty(arguments.get("auth_scheme"));
+        let scheme = if raw_scheme.is_empty() {
+            "bearer".to_string()
+        } else {
+            raw_scheme.trim().to_lowercase()
+        };
+        details.insert("auth_scheme".to_string(), json!(scheme));
+        if let Some(header) = arguments.get("auth_header_name").and_then(Value::as_str) {
+            let header = header.trim();
+            if !header.is_empty() {
+                details.insert("auth_header_name".to_string(), json!(header));
+            }
+        }
+        if let Some(purpose) = arguments.get("reason").and_then(Value::as_str) {
+            let purpose = purpose.trim();
+            if !purpose.is_empty() {
+                details.insert("purpose".to_string(), json!(truncate_preview(purpose)));
+            }
+        }
+        if let Some(body) = arguments.get("body").and_then(Value::as_str)
+            && !body.is_empty()
+        {
+            details.insert("body".to_string(), json!(truncate_preview(body)));
+            let content_type = py_text_or_empty(arguments.get("body_content_type"));
+            let content_type = if content_type.is_empty() {
+                "application/json".to_string()
+            } else {
+                content_type
+            };
+            details.insert("content_type".to_string(), json!(content_type));
+        }
+        let key = {
+            let text = py_text_or_empty(arguments.get("vault_auth_key"));
+            let trimmed = text.trim().to_string();
+            if trimmed.is_empty() {
+                "a vault key".to_string()
+            } else {
+                trimmed
+            }
+        };
+        let raw_method = py_text_or_empty(arguments.get("method"));
+        let method = if raw_method.is_empty() {
+            "GET".to_string()
+        } else {
+            raw_method.trim().to_uppercase()
+        };
+        let where_text = crate::web_urls::https_authority_of(
+            arguments.get("url").unwrap_or(&Value::Null),
+        )
+        .unwrap_or_else(|| "an unparsed URL".to_string());
+        summary = format!("Send {method} to {where_text} with vault key {key}");
     } else if kind == "write" && tool == "delete_file" {
         summary = format!("Delete {target}");
         details.insert("operation".to_string(), json!("delete"));

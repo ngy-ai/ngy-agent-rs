@@ -36,6 +36,7 @@ impl ToolRegistry {
             "glob" | "grep" | "read_file" | "web_fetch" | "web_search" => "read",
             "edit_file" | "write_file" | "delete_file" | "skill_create" => "write",
             "exec_command" | "write_stdin" => "exec",
+            "vault_http" => "vault",
             _ => "none",
         }
     }
@@ -87,6 +88,17 @@ impl ToolRegistry {
                 let session = arguments.get("session_id").and_then(Value::as_str)?;
                 let session = session.trim();
                 (!session.is_empty()).then(|| format!("session:{session}"))
+            }
+            "vault_http" => {
+                let key = arguments.get("vault_auth_key").and_then(Value::as_str)?;
+                let key = key.trim();
+                if key.is_empty() {
+                    return None;
+                }
+                let authority = crate::web_urls::https_authority_of(
+                    arguments.get("url").unwrap_or(&Value::Null),
+                )?;
+                Some(format!("{key}@{authority}"))
             }
             _ => None,
         }
@@ -199,7 +211,11 @@ impl ToolRegistry {
                     "Permissions are configured to refuse every confirmable tool call.",
                 ))
             }
-            PermissionMode::AutoApprove => {
+            // `vault_http` declares `always_confirm`: a standing "yes to
+            // everything" is not a decision about sending a credential to a
+            // host, so auto-approve falls through to the same rule checks and
+            // dialog as ask mode.
+            PermissionMode::AutoApprove if name != "vault_http" => {
                 emitter.publish(
                     "permission_decision",
                     &format!("Permission granted: {name}"),
@@ -214,7 +230,7 @@ impl ToolRegistry {
                 );
                 None
             }
-            PermissionMode::Ask => {
+            PermissionMode::Ask | PermissionMode::AutoApprove => {
                 if kind == "read"
                     && !NETWORK_READ_TOOLS.contains(&name)
                     && !is_sensitive_path(std::path::Path::new(&target))

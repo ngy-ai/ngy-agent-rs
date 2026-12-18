@@ -48,11 +48,12 @@ pub mod write_file;
 pub mod write_stdin;
 pub mod process_sessions;
 pub mod ask_user_question;
+pub mod vault_http;
 pub mod web_fetch;
 pub mod web_search;
 
 /// Tools this crate can execute, in the source registry's registration order.
-pub const IMPLEMENTED_TOOLS: [&str; 21] = [
+pub const IMPLEMENTED_TOOLS: [&str; 22] = [
     "todo_write",
     "memory_search",
     "memory_save",
@@ -66,6 +67,7 @@ pub const IMPLEMENTED_TOOLS: [&str; 21] = [
     "grep",
     "web_search",
     "web_fetch",
+    "vault_http",
     "read_file",
     "edit_file",
     "write_file",
@@ -515,6 +517,7 @@ pub fn run_implemented(
         "grep" => Some(Ok(grep::execute(env, &args))),
         "web_search" => Some(Ok(web_search::execute(env, arguments))),
         "web_fetch" => Some(Ok(web_fetch::execute(env, arguments))),
+        "vault_http" => Some(Ok(vault_http::execute(env, arguments))),
         "read_file" => Some(Ok(read_file::execute(env, &args))),
         "edit_file" => Some(Ok(edit_file::execute(env, &args))),
         "write_file" => Some(Ok(write_file::execute(env, &args))),
