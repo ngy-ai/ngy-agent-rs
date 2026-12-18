@@ -1277,6 +1277,7 @@
   "guiPrefsSourceWindow": "窗口偏好",
   "guiEventField": "字段",
   "guiEventValue": "值",
+  "guiEventNoResult": "无",
   "codeAudioInfoTitle": "音频信息",
   "codeMediaInfoDuration": "时长",
   "codeMediaInfoFormat": "格式",

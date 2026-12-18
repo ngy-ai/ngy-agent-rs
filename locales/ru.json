@@ -1277,6 +1277,7 @@
   "guiPrefsSourceWindow": "Настройка окна",
   "guiEventField": "Поле",
   "guiEventValue": "Значение",
+  "guiEventNoResult": "Нет",
   "codeAudioInfoTitle": "Сведения об аудио",
   "codeMediaInfoDuration": "Длительность",
   "codeMediaInfoFormat": "Формат",

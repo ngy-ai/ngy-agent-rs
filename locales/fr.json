@@ -1277,6 +1277,7 @@
   "guiPrefsSourceWindow": "Préférence de fenêtre",
   "guiEventField": "Champ",
   "guiEventValue": "Valeur",
+  "guiEventNoResult": "Aucun",
   "codeAudioInfoTitle": "Informations audio",
   "codeMediaInfoDuration": "Durée",
   "codeMediaInfoFormat": "Format",

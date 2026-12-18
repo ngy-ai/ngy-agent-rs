@@ -397,11 +397,38 @@ fn build_workflow(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
     view(tone, headline, fields, sections)
 }
 
-fn build_debug(ctx: &Ctx<'_>, event_title: &str, data: &Value) -> FriendlyEvent {
+fn build_debug(
+    ctx: &Ctx<'_>,
+    event_title: &str,
+    data: &Value,
+    lang: crate::i18n::Lang,
+) -> FriendlyEvent {
     if event_title.to_lowercase().contains("start task execution") {
         return build_start_task(ctx, data);
     }
+    if event_title.trim().eq_ignore_ascii_case("Task finished") {
+        return build_task_finished(ctx, data, lang);
+    }
     build_generic(ctx, data, Some(Tone::Info))
+}
+
+/// `Task finished` carries a single `result`: show it directly instead of
+/// laying out a key-value table. An empty result (missing, null or whitespace)
+/// reads as the localized "none" rather than falling back to the event title;
+/// any other fields, if they ever appear, still go through `describe`.
+fn build_task_finished(ctx: &Ctx<'_>, data: &Value, lang: crate::i18n::Lang) -> FriendlyEvent {
+    let (fields, sections) = ctx.describe(data, &["result"], &FIELD_ORDER);
+    let result = match get(data, "result") {
+        Some(Value::String(text)) => text.clone(),
+        Some(Value::Null) | None => String::new(),
+        Some(other) => text_of(other),
+    };
+    let headline = if result.trim().is_empty() {
+        crate::i18n::tr(lang, "guiEventNoResult").to_string()
+    } else {
+        result
+    };
+    view(Tone::Info, headline, fields, sections)
 }
 
 fn default_tone(data: &Value) -> Tone {
@@ -455,7 +482,7 @@ pub(crate) fn build_friendly_event(
         "permission_decision" => build_permission_decision(&ctx, data),
         "user_question" => build_user_question(&ctx, data),
         "user_answer" => build_user_answer(&ctx, data),
-        "debug" => build_debug(&ctx, title, data),
+        "debug" => build_debug(&ctx, title, data, lang),
         _ => build_generic(&ctx, data, Some(default_tone(data))),
     };
 
