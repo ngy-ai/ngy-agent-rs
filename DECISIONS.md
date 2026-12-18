@@ -8495,3 +8495,25 @@ Consequences:
 - 在 Markdown 预览 / MD 混合 / HTML 预览 / 实时预览里点击 `http(s)` 链接会在文件编辑区新开（或切回同地址的）网页页签；网页页签里的链接在同页导航，`target=_blank` 新开编辑区页签，网页标题与当前地址实时反映在标签、面包屑和状态栏。
 - 网页页签可与文本页签并存、固定、关闭、随工作区切换保留；隐藏文件编辑区或切到其它页签时 WebView2 不再浮在界面上，窄窗口下仍被文件列布局框裁剪。
 - 验证：`cargo test --bin ngy-rust-agent --offline` 290 项全部通过（新增 `tests::code_web` 6 项）；`cargo check --bin ngy-rust-agent --offline` 通过；隔离 target 的 `cargo build --offline --bin ngy-rust-agent` 通过。变红验证：`retarget_tab_paths` 的活动键保留判定漏掉 `code_tab_is_web` 时 `web_tabs_are_pathless_and_survive_workspace_retarget` 失败（活动键被改写为 `E:/.../web:1`），补上后通过。临时副本库 + 临时工作区 + 隔离 `NGY_UI`（`NGY_DB` / `NGY_LANG=zh-CN`、125% DPI）实拍：Markdown 预览点击示例链接打开 `web:1` 并渲染 GPUI Kit AlertDialog 文档，再点页面内的 Dialog 链接在同页导航到 docs.rs，切回 README 隐藏 WebView，再点链接新建 `web:2`；HTML 预览与实时预览点击同一链接均复用已有 `web:2`；收起源码 / 隐藏文件编辑区后 WebView 隐藏、再显示恢复；`1009×600` 窄窗布局正常。临时库、临时工作区、截图与隔离进程已清理，真实库未写。
+
+## ADR-239 — 运行中任务行菜单的编辑 / 重新执行 / 分支 / 撤销改为禁用置灰
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- 用户截图：任务「生成 README.md」处于「进行中」，点行尾「⋯」菜单里的「重新执行」，列表上方出现「任务仍在运行，等它结束后再执行这个操作。」（`guiTaskFrozen`）；菜单里这一项仍是黑字、可点击。
+- 源 `web-admin/src/components/TaskRowActions.jsx` 对 `running`（`isTaskRunningStatus`）的编辑 / 重新执行 / 分支 / 撤销四项设 `disabled: true`，由 `styles/sessions.css` 以 0.4 透明度与 `not-allowed` 光标置灰，点击直接返回；复制提示词与删除保持可用。
+- ADR-092 当时以「菜单项没有禁用态」为由，把这四项改成点击后回答 `guiTaskFrozen`。当前依赖的 `gpui-component` 0.13.0 已有 `PopupMenuItem::disabled(bool)`（无 hover / 点击，字色 `muted_foreground`），该偏离不再必要。
+- ADR-222 也要求编辑 / 重跑按源禁用于正在写的目标轮：源 `rerunTaskHandler` 会先撤销并删除目标轮，前台在运行时放行会与后台写线程竞争。
+
+Decision:
+
+1. `pages/tasks/task_list.rs::task_row_menu` 沿用 `frozen = in_flight(&task.status)`，给「编辑任务」「重新执行」「从此处创建新的分支会话」「撤销这个任务的改动」四个 `PopupMenuItem` 加 `.disabled(frozen)`；「复制提示词」「删除」保持可点。各点击闭包里的 `frozen_task_refused()` 留作 fail-closed 第二层。
+2. 新增 `src/tests/task_row_menu.rs::in_flight_turns_disable_edit_rerun_fork_and_revert_in_the_row_menu`，按源顺序检查六个 `.item(` 分块：仅中间四项带 `.disabled(frozen)`，首尾两项不带，并核对冻结态在每次打开菜单时由 `in_flight(&task.status)` 计算。
+3. 更新 `pages/tasks/actions.rs::frozen_task_refused` 注释：行菜单已按源置灰，这个函数保留为直接调用的 fail-closed 回答。
+
+Consequences:
+
+- 任务处于 `running` / `waiting` / `pending` / `in_progress` / `processing` / `started` 时，行菜单的编辑、重新执行、分支、撤销四项显示为灰色不可点，不再弹出 `guiTaskFrozen` 提示；复制提示词与删除保持可用；任务结束后重开菜单四项恢复可点。
+- 验证：`cargo test --bin ngy-rust-agent --offline` 291 项全部通过（新增 `tests::task_row_menu` 1 项）；`cargo build --offline` 通过。变红验证：临时去掉「重新执行」上的 `.disabled(frozen)`，新用例在 `taskRerun 的运行中禁用状态应与源一致` 失败，复原后转绿。临时副本库（`NGY_DB` 指向 `%TEMP%`，真实库未写）+ 独立进程 125% DPI 实拍：把目标任务状态改为 `running` 后刷新，菜单中「编辑任务 / 重新执行 / 从此处创建新的分支会话 / 撤销这个任务的改动」为灰字，「复制提示词 / 删除」为黑字；点灰字「重新执行」菜单保持打开且无提示；状态改回 `success` 刷新后六项全部恢复可点。临时库、截图与进程已清理。

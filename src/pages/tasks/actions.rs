@@ -420,9 +420,10 @@ impl Shell {
         self.task_notice = Some(tr(self.lang, "taskCopyPromptDone").to_string());
     }
 
-    /// The frozen turn's refusal: edit, rerun, fork and revert all answer the
-    /// same sentence instead of acting on a log that is still being written
-    /// (the source disables exactly these four entries).
+    /// The frozen turn's refusal: edit, rerun, fork and revert stay closed
+    /// while the log is still being written. The row menu now greys those four
+    /// entries out like the source; this remains the fail-closed answer for a
+    /// direct call.
     pub(crate) fn frozen_task_refused(&mut self) {
         self.task_notice = Some(tr(self.lang, "guiTaskFrozen").to_string());
     }

@@ -41,6 +41,7 @@ mod skills_add;
 mod task_changes;
 mod task_detail;
 mod task_prompt;
+mod task_row_menu;
 mod tasks_runtime;
 mod tool_test;
 mod tools;

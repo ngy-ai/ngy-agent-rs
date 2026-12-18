@@ -405,10 +405,10 @@ impl Shell {
         wrapper.into_any_element()
     }
 
-    /// The row's 「⋯」 menu, six entries in the source's order. Disabled in
-    /// spirit rather than greyed: an entry the window cannot carry answers with
-    /// the reason instead of silently doing nothing, because a greyed entry
-    /// never says *why* (`gpui-component` 的菜单项没有禁用态可用).
+    /// The row's 「⋯」 menu, six entries in the source's order. Like the source
+    /// (`TaskRowActions.jsx`), edit, rerun, fork and revert are disabled while
+    /// the turn is still writing; copy and delete stay available. The click
+    /// guards keep refusing a frozen action as a fail-closed second layer.
     pub(crate) fn task_row_menu(&self, weak: WeakEntity<Shell>, task: &Task) -> AnyElement {
         use std::rc::Rc;
 
@@ -454,6 +454,7 @@ impl Shell {
                     )
                     .item(
                         PopupMenuItem::new(tr(lang, "taskEdit").to_string())
+                            .disabled(frozen)
                             .on_click(move |_, window, cx| {
                                 let (target, task_id, frozen) = edit.as_ref().clone();
                                 let _ = target.update(cx, |this, cx| {
@@ -468,6 +469,7 @@ impl Shell {
                     )
                     .item(
                         PopupMenuItem::new(tr(lang, "taskRerun").to_string())
+                            .disabled(frozen)
                             .on_click(move |_, window, cx| {
                                 let (target, task_id, frozen) = rerun.as_ref().clone();
                                 let _ = target.update(cx, |this, cx| {
@@ -482,6 +484,7 @@ impl Shell {
                     )
                     .item(
                         PopupMenuItem::new(tr(lang, "taskFork").to_string())
+                            .disabled(frozen)
                             .on_click(move |_, _, cx| {
                                 let (target, task_id, frozen) = fork.as_ref().clone();
                                 let _ = target.update(cx, |this, cx| {
@@ -496,6 +499,7 @@ impl Shell {
                     )
                     .item(
                         PopupMenuItem::new(tr(lang, "taskRevert").to_string())
+                            .disabled(frozen)
                             .on_click(move |_, _, cx| {
                                 let (target, task_id, frozen) = revert.as_ref().clone();
                                 let _ = target.update(cx, |this, cx| {
