@@ -10,7 +10,15 @@ use std::path::{Path, PathBuf};
 
 use code_rs::{CodeEntry, CodeSearchMatch};
 
+use super::open_with::CodeOpenMode;
+
 pub(crate) use super::file_kind::{code_format_bytes, code_is_archive_path, code_mime_for_path};
+
+/// 当前打开方式下正文是不是可聚焦的文本编辑器（Markdown 混合左侧仍是编辑器；
+/// 预览 / 图片查看器聚焦文件编辑区容器）。
+pub(crate) fn code_open_mode_uses_text_editor(mode: CodeOpenMode) -> bool {
+    matches!(mode, CodeOpenMode::Text | CodeOpenMode::MarkdownSplit)
+}
 
 /// Monaco language ids from `web-admin/src/utils/language.js`, plus the file
 /// kinds the agent writes that the source map missed (ADR-134: jsonl, diff /

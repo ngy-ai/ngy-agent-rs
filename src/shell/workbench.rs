@@ -416,7 +416,8 @@ impl Shell {
 
     /// 停靠面板左侧的文件列（ADR-124）：宽度按当前窗口与停靠面板夹取，
     /// 内容复用 `code_editor_pane`（页签、文本编辑器、媒体预览与文件信息卡）；
-    /// Ctrl+S / Ctrl+W 在这一列里同样生效，不依赖整页编程模式的 root 监听。
+    /// Ctrl+S 在这一列里同样生效，不依赖整页编程模式的 root 监听；Ctrl+W 由
+    /// `code_editor_pane` 自己处理，只在焦点位于文件编辑区时关闭当前页签。
     pub(crate) fn workbench_file_column(
         &self,
         cx: &mut Context<Self>,
@@ -469,16 +470,9 @@ impl Shell {
                     return;
                 }
                 let key = event.keystroke.key.to_ascii_lowercase();
-                let target = key_target.clone();
-                match key.as_str() {
-                    "s" => {
-                        let _ = target
-                            .update(app, |this, cx| this.save_active_code_tab(window, cx));
-                    }
-                    "w" => {
-                        let _ = target.update(app, |this, cx| this.close_active_code_tab(cx));
-                    }
-                    _ => {}
+                if key == "s" {
+                    let target = key_target.clone();
+                    let _ = target.update(app, |this, cx| this.save_active_code_tab(window, cx));
                 }
             })
             .child(self.code_editor_pane(cx, &theme))

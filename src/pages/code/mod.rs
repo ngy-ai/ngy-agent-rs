@@ -319,6 +319,9 @@ pub(crate) struct CodeMode {
     pub(crate) terminal_error: Option<String>,
     pub(crate) terminal_generation: u64,
     pub(crate) terminal_focus: Option<FocusHandle>,
+    /// 文件编辑区容器的焦点句柄：点开预览 / 图片 / diff / 二进制信息卡等
+    /// 非文本正文时，焦点落在这里，Ctrl+W 等编辑器快捷键才会继续生效。
+    pub(crate) file_editor_focus: Option<FocusHandle>,
 }
 
 impl Shell {
@@ -408,6 +411,7 @@ impl Shell {
         code.search_input = Some(search_input);
         code.search_subscription = Some(search_subscription);
         code.terminal_focus = Some(cx.focus_handle());
+        code.file_editor_focus = Some(cx.focus_handle());
         let terminal_focus = code.terminal_focus.clone();
         self.code = code;
         if open
@@ -493,16 +497,9 @@ impl Shell {
                     return;
                 }
                 let key = event.keystroke.key.to_ascii_lowercase();
-                let target = key_target.clone();
-                match key.as_str() {
-                    "s" => {
-                        let _ = target
-                            .update(app, |this, cx| this.save_active_code_tab(window, cx));
-                    }
-                    "w" => {
-                        let _ = target.update(app, |this, cx| this.close_active_code_tab(cx));
-                    }
-                    _ => {}
+                if key == "s" {
+                    let target = key_target.clone();
+                    let _ = target.update(app, |this, cx| this.save_active_code_tab(window, cx));
                 }
             })
             .child(self.code_top_bar(cx, &theme))

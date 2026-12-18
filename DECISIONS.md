@@ -8416,3 +8416,30 @@ Consequences:
 - 「文件编辑器配置」标题栏右端出现「添加」；可为任意合法后缀选择文件类型与默认编辑器，例如 `*.tpl` → HTML 文件 → HTML 预览、`*.mdx` → Markdown 文件 → MD 混合；新增行可继续切换该类型内的默认编辑器或点「移除」撤销。
 - 设置立即写入 `ui.json` 的 `openWithSuffixes`，本次运行后续打开同后缀文件与下次启动都按该规则打开；已打开的页签保留当前读法（与 ADR-218 / 229 语义一致）。自定义后缀在面包屑「打开方式」里显示 `*.xxx` 范围，可临时切换该类型内读法；自定义 HTML 后缀也能用实时预览。
 - 验证：提交树 `f41c95c` 上根包 `cargo test --bin ngy-rust-agent --offline` 275 项全部通过（含 `tests::file_editors` 7 项：后缀归一化 / 校验、自定义规则本次与 `ui.json` 重启往返、坏条目丢弃、页面与壳层接线、六语键）；`cargo test -p code-rs --offline` 22 项通过（lib 15 + `live_preview_test` 7，新增 `custom_html_suffixes_are_served_as_html`）；`cargo check --bin ngy-rust-agent --offline` 通过；两个拆分提交 `7e99fd8` / `c3071b7` 分别单独 `cargo check` 通过。变红验证：在提交树临时把 `code_default_open_mode_for_path_with` 的自定义规则分支删掉，`custom_suffix_rules_drive_open_modes_and_survive_restart` 失败（`left: Text, right: HtmlPreview`），复原后通过。临时副本库 + 隔离 `NGY_UI`（`NGY_DB` / `NGY_LANG=zh-CN`、125% DPI）实拍：标题栏右端显示「添加」，模态层含后缀 / 类型 chips / 默认编辑器下拉 / 校验区；添加 `*.tpl`（HTML 文件 + HTML 预览）与 `*.mdx`（Markdown 文件 + MD 混合）后表格追加两行且 `ui.json` 写入 `openWithSuffixes`；打开 `demo.tpl` 直接进入 HTML 预览并显示正文，打开 `notes.mdx` 直接进入左编辑器右预览的 MD 混合，面包屑「打开方式」菜单出现 `为「*.tpl」设置默认编辑器`，临时切到实时预览也能渲染自定义 `.tpl`；关闭重启后配置页仍保留两行、重新打开 `demo.tpl` 仍为 HTML 预览；在配置页点 `*.mdx` 的「移除」后行和 `openWithSuffixes` 条目同步消失。临时库、`ui.json`、临时工作区、截图与隔离进程已清理，真实库未写。
+
+## ADR-236 — 文件编辑器获得焦点时 Ctrl+W 关闭当前页签
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- 用户要求：文件编辑器获取焦点时，`Ctrl+W` 快捷键用于关闭当前的文件编辑器（即当前文件页签）。
+- 此前 `Ctrl+W` 分别挂在整页编程模式根节点与停靠文件列上：整页模式里焦点在终端、搜索框或智能体输入框时也会被根节点抢走；停靠态文本页签能关，但图片、二进制信息卡、归档、diff、预览等非文本正文没有自己的焦点句柄，点进去后焦点仍留在外部，`Ctrl+W` 不生效；关闭当前文本页签又会销毁持有焦点的 `EditorState`，焦点丢失，第二次 `Ctrl+W` 无法继续关闭下一个页签。
+
+Decision:
+
+1. **文件编辑区容器持有焦点**：`CodeMode` 新增 `file_editor_focus: Option<FocusHandle>`，在 `prepare_code_context` 随代码上下文创建；`pages/code/editor.rs::code_editor_pane` 用 `.track_focus` 跟踪它。GPUI 的 `track_focus` 在鼠标按下时自动转移焦点，而正文 `Editor`、`Diff` 等可聚焦子元素会先接管焦点并 `prevent_default`：点文本正文、diff 正文仍聚焦各自控件，点图片 / 二进制 / 归档 / 预览 / diff 空白处或页签条则聚焦文件编辑区容器；点终端、搜索框、资源管理器、任务过滤框或智能体输入框时焦点在编辑区之外，`Ctrl+W` 不经过编辑区。
+2. **`Ctrl+W` 只挂在文件编辑区容器**：`code_editor_pane` 的 `on_key_down` 判断 `control || platform` 且 key 为 `w` 后调用 `close_active_code_tab(window, cx)`，只有确实关掉页签时才 `app.stop_propagation()`（无活动页签不消费按键）。删除 `shell/workbench.rs` 停靠文件列与 `pages/code/mod.rs` 整页根上的 `"w"` 分支：既避免一次按键连关两个页签，也把终端 / 搜索框 / 智能体输入框里的 `Ctrl+W` 留给它们自己；这是对源 `CodeModePage.jsx` 整页 `window` 监听的刻意收窄，符合用户「文件编辑器获取焦点时」的限定。工作台停靠文件列保留原有的 `Ctrl+S` 监听。
+3. **关闭后恢复焦点**：`close_active_code_tab` 改为接收 `window`，关闭当前页签后调用 `focus_active_code_editor`：新活动页签的打开方式为 `CodeOpenMode::Text` 或 `MarkdownSplit` 时聚焦它的 `EditorState`（由 `pages/code/model.rs::code_open_mode_uses_text_editor` 判定），其余打开方式聚焦 `file_editor_focus`；整页编程模式没有页签时也聚焦空编辑区容器，停靠态关掉最后一个页签后文件列会隐藏，不再把焦点交给已消失的容器。页签关闭按钮（`pages/code/editor_tabs.rs`）关掉当前页签时同样恢复焦点，避免焦点留在被移除的按钮上。
+4. **纯模型与测试**：`pages/code/model.rs` 新增 `code_open_mode_uses_text_editor`（`Text` / `MarkdownSplit` 为真，`HtmlPreview` / `LivePreview` / `MarkdownPreview` / `ImageViewer` 为假）；新增 `src/tests/code_shortcuts.rs` 2 项：作用域与焦点接线（文件编辑区处理 `Ctrl+W`、整页根与停靠文件列不再处理、`file_editor_focus` 创建、`track_focus`）和关闭后焦点落点（六种打开方式、`focus_active_code_editor` 与关闭按钮接线）。
+
+Deviations（有意，写清楚而不默默改）:
+
+- 源 `CodeModePage.jsx` 在 `window` 上监听 `Ctrl+W`，整页任何位置都会关闭当前页签；本端按用户要求收窄为只在文件编辑区获得焦点时生效，终端与输入框中的 `Ctrl+W` 不再关闭页签。
+- 内嵌的 HTML 预览 / 实时预览是 WebView2 子窗口，焦点在 WebView2 内部时 GPUI 收不到按键，本次不通过注入脚本转发；原生 GPUI 正文（文本、Markdown 混合、MD 预览、图片、二进制信息卡、归档、diff）均覆盖。
+
+Consequences:
+
+- 焦点在文件编辑器里（文本正文、Markdown 混合左侧编辑器、图片查看器、二进制信息卡、归档、diff 或原生预览）按 `Ctrl+W` 关闭当前页签并消费按键；连续按 `Ctrl+W` 可以逐个关闭后续页签，焦点跟随新的当前文本编辑器或编辑区容器。
+- 焦点在终端、搜索框、资源管理器、任务过滤框或智能体输入框时，`Ctrl+W` 不再误关文件页签；整页编程模式里终端的 `Ctrl+W` 恢复为发给 shell 的按键。
+- 验证：`cargo test --bin ngy-rust-agent --offline` 281 项全部通过（新增 `tests::code_shortcuts` 2 项）；`cargo build --offline --bin ngy-rust-agent` 通过。变红验证：临时把 `code_open_mode_uses_text_editor` 改成恒 `false`，`focus_returns_to_the_next_editor_or_the_editor_pane_after_ctrl_w` 失败；临时去掉 `app.stop_propagation()`，`ctrl_w_belongs_to_the_file_editor_pane_not_the_whole_page` 失败，均复原后转绿。临时副本库 + 隔离 `NGY_UI`（`NGY_DB` / `NGY_LANG=zh-CN`、125% DPI）实拍：打开 `package.json` / `tsconfig.json` 并在文本编辑器内连续按两次 `Ctrl+W`，日志依次 `close tab tsconfig.json`、`close tab package.json`，文件列随最后一个页签隐藏；打开 `src/img/big_num.png`，点击图片正文后按 `Ctrl+W` 关闭图片页签；重新打开图片页签、把焦点放到任务过滤框后按 `Ctrl+W`，图片页签保持打开。临时库、`ui.json`、截图与隔离进程已清理，真实库未写。

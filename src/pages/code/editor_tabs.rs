@@ -262,12 +262,17 @@ impl Shell {
                             .small()
                             .icon(IconName::X)
                             .tooltip(tr(lang, "codeTabClose"))
-                            .on_click(move |_, _, cx| {
+                            .on_click(move |_, window, cx| {
                                 cx.stop_propagation();
                                 let target = close_target.clone();
                                 let key = close_key.clone();
                                 let _ = target.update(cx, |this, cx| {
+                                    let was_active =
+                                        this.code.active_tab.as_deref() == Some(key.as_str());
                                     this.close_code_tab_path(&key, cx);
+                                    if was_active {
+                                        this.focus_active_code_editor(window, cx);
+                                    }
                                     cx.notify();
                                 });
                             }),

@@ -3,6 +3,7 @@
 
 use super::open_with::code_open_modes_for_path_with;
 use crate::*;
+use gpui_kit::Focusable as _;
 
 impl Shell {
     pub(crate) fn active_tab_ref(&self) -> Option<&CodeTab> {
@@ -271,12 +272,39 @@ impl Shell {
         eprintln!("[code] close tab {key}");
     }
 
-    pub(crate) fn close_active_code_tab(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn close_active_code_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(path) = self.code.active_tab.clone() else {
             return;
         };
         self.close_code_tab_path(&path, cx);
+        self.focus_active_code_editor(window, cx);
         cx.notify();
+    }
+
+    /// 关闭当前页签后把焦点交回文件编辑器：文本页签直接聚焦正文编辑器，
+    /// 其余打开方式（预览 / 图片 / 二进制 / 归档 / diff）聚焦编辑区容器，
+    /// 这样焦点仍留在文件编辑器里，连续按 Ctrl+W 仍能关闭下一个页签。
+    pub(crate) fn focus_active_code_editor(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(tab) = self.active_tab_ref() {
+            if super::model::code_open_mode_uses_text_editor(tab.open_mode)
+                && let CodeTabContent::Text { editor } = &tab.content
+            {
+                let focus = editor.focus_handle(cx);
+                window.focus(&focus, cx);
+                return;
+            }
+            if let Some(focus) = self.code.file_editor_focus.as_ref() {
+                window.focus(focus, cx);
+            }
+            return;
+        }
+        // 整页编程模式没有页签也保留空编辑区；停靠态关掉最后一个页签后文件列
+        // 会被隐藏，不能把焦点交给已经消失的容器。
+        if self.code.open
+            && let Some(focus) = self.code.file_editor_focus.as_ref()
+        {
+            window.focus(focus, cx);
+        }
     }
 
     /// 右键菜单的「固定 / 取消固定」（ADR-136）：翻转后按固定优先稳定重排，
@@ -439,6 +467,7 @@ impl Shell {
     pub(crate) fn code_editor_pane(&self, cx: &mut Context<Self>, theme: &Theme) -> AnyElement {
         let lang = self.lang;
         let drop_target = cx.weak_entity();
+        let shortcut_target = cx.weak_entity();
         let drop_highlight = theme.primary.opacity(0.08);
         let mut pane = v_flex()
             .id("code-editor-pane")
@@ -446,6 +475,30 @@ impl Shell {
             .min_h(px(0.))
             .min_w(px(0.))
             .w_full()
+            // Ctrl+W 只作用于文件编辑区：焦点在编辑器正文或预览 / 图片 / diff 上时
+            // 关闭当前页签；终端、搜索框和智能体输入框里的 Ctrl+W 不经过这里。
+            .on_key_down(move |event, window, app| {
+                let modifiers = event.keystroke.modifiers;
+                if !(modifiers.control || modifiers.platform) {
+                    return;
+                }
+                if !event.keystroke.key.eq_ignore_ascii_case("w") {
+                    return;
+                }
+                let target = shortcut_target.clone();
+                let closed = target
+                    .update(app, |this, cx| {
+                        if this.code.active_tab.is_none() {
+                            return false;
+                        }
+                        this.close_active_code_tab(window, cx);
+                        true
+                    })
+                    .unwrap_or(false);
+                if closed {
+                    app.stop_propagation();
+                }
+            })
             // ADR-180：系统文件拖进编辑区时打开文件；`.drag_over` 只在指针悬停
             // 编辑区且拖的是 `ExternalPaths` 时加一层淡底色作为落点提示。
             .on_drop::<ExternalPaths>(move |paths, window, cx| {
@@ -455,6 +508,12 @@ impl Shell {
                 });
             })
             .drag_over::<ExternalPaths>(move |style, _, _, _| style.bg(drop_highlight));
+        // 非文本正文（预览 / 图片 / 二进制信息卡 / diff）没有自己的焦点句柄：
+        // 点进这些区域时由 GPUI 的 `track_focus` 自动把焦点放到编辑区容器上，
+        // Ctrl+W 才会继续生效；正文编辑器等可聚焦子元素会自己接管焦点。
+        if let Some(focus) = self.code.file_editor_focus.as_ref() {
+            pane = pane.track_focus(focus);
+        }
         if !self.code.tabs.is_empty() {
             pane = pane.child(self.code_editor_tabs(cx, theme));
             if let Some(tab) = self.active_tab_ref() {
