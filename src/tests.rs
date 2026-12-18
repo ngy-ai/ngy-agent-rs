@@ -33,6 +33,7 @@ mod session_menu;
 mod shell;
 mod skills_add;
 mod task_detail;
+mod task_changes;
 mod task_prompt;
 mod tasks_runtime;
 mod tool_test;

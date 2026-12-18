@@ -17,6 +17,9 @@ use crate::*;
 /// 每次打开都要重新取一份。
 #[derive(Clone)]
 pub(crate) struct CodeTabMenuState {
+    /// 页签唯一键（关闭 / 固定 / 批量关闭都用它）。
+    pub(crate) key: String,
+    /// 真实文件路径（复制路径 / 在资源管理器中显示 / 重新打开用）。
     pub(crate) path: String,
     pub(crate) root_path: String,
     pub(crate) lang: Lang,
@@ -26,6 +29,8 @@ pub(crate) struct CodeTabMenuState {
     pub(crate) is_text: bool,
     pub(crate) dirty: bool,
     pub(crate) current: Option<CodeOpenWith>,
+    /// 来自任务检查点的只读页签（diff / 已删除文件快照）：不按磁盘文件重开。
+    pub(crate) checkpoint_view: bool,
 }
 
 impl CodeTabMenuState {
@@ -34,11 +39,11 @@ impl CodeTabMenuState {
             .code
             .tabs
             .iter()
-            .map(|tab| (tab.path.clone(), tab.pinned))
+            .map(|tab| (tab.key.clone(), tab.pinned))
             .collect();
         let index = tabs
             .iter()
-            .position(|(path, _)| path == &tab.path)
+            .position(|(key, _)| key == &tab.key)
             .unwrap_or(0);
         let dirty = match &tab.content {
             CodeTabContent::Text { editor } => {
@@ -51,9 +56,10 @@ impl CodeTabMenuState {
             CodeTabContent::Media(CodeMediaKind::Image) => Some(CodeOpenWith::Image),
             CodeTabContent::Media(_) => Some(CodeOpenWith::Media),
             CodeTabContent::Archive(_) => Some(CodeOpenWith::Archive),
-            CodeTabContent::Binary => None,
+            CodeTabContent::Binary | CodeTabContent::Diff { .. } => None,
         };
         Self {
+            key: tab.key.clone(),
             path: tab.path.clone(),
             root_path: shell.code.root_path.clone(),
             lang: shell.lang,
@@ -63,6 +69,7 @@ impl CodeTabMenuState {
             is_text: matches!(&tab.content, CodeTabContent::Text { .. }),
             dirty,
             current,
+            checkpoint_view: tab.checkpoint_view,
         }
     }
 }
@@ -79,24 +86,25 @@ pub(crate) fn fill_code_tab_menu(
 ) -> PopupMenu {
     let lang = state.lang;
     let path = state.path.clone();
+    let key = state.key.clone();
     let mut menu = menu.min_w(px(220.));
 
     // 关闭当前页签（显式操作；固定页签也允许一起关）与四个批量关闭范围。
     {
         let target = weak.clone();
-        let target_path = path.clone();
+        let target_key = key.clone();
         menu = menu.item(
             PopupMenuItem::new(tr(lang, "codeTabClose").to_string()).on_click(move |_, _, cx| {
                 let target = target.clone();
-                let target_path = target_path.clone();
+                let target_key = target_key.clone();
                 let _ = target.update(cx, |this, cx| {
-                    this.close_code_tab_path(&target_path, cx);
+                    this.close_code_tab_path(&target_key, cx);
                     cx.notify();
                 });
             }),
         );
     }
-    for (scope, key) in [
+    for (scope, key_id) in [
         (CodeTabCloseScope::Others, "codeTabCloseOthers"),
         (CodeTabCloseScope::Right, "codeTabCloseRight"),
         (CodeTabCloseScope::Left, "codeTabCloseLeft"),
@@ -104,15 +112,15 @@ pub(crate) fn fill_code_tab_menu(
     ] {
         let targets = code_tab_close_targets(&state.tabs, state.index, scope);
         let target = weak.clone();
-        let target_path = path.clone();
+        let target_key = key.clone();
         menu = menu.item(
-            PopupMenuItem::new(tr(lang, key).to_string())
+            PopupMenuItem::new(tr(lang, key_id).to_string())
                 .disabled(targets.is_empty())
                 .on_click(move |_, _, cx| {
                     let target = target.clone();
-                    let target_path = target_path.clone();
+                    let target_key = target_key.clone();
                     let _ = target.update(cx, |this, cx| {
-                        this.close_code_tabs_with(&target_path, scope, cx);
+                        this.close_code_tabs_with(&target_key, scope, cx);
                     });
                 }),
         );
@@ -145,10 +153,12 @@ pub(crate) fn fill_code_tab_menu(
     // 重新打开编辑器的方式：子菜单按文件真实可用的打开方式逐项置灰 / 勾选。
     let sub_weak = weak.clone();
     let sub_path = path.clone();
+    let sub_key = key.clone();
     let sub_lang = lang;
     let sub_is_text = state.is_text;
     let sub_dirty = state.dirty;
     let sub_current = state.current;
+    let sub_checkpoint = state.checkpoint_view;
     menu = menu.submenu(
         tr(lang, "codeTabReopenWith").to_string(),
         window,
@@ -157,19 +167,20 @@ pub(crate) fn fill_code_tab_menu(
             let mut submenu = submenu.min_w(px(200.));
             for mode in CodeOpenWith::ALL {
                 // 有未保存修改的文本页签不能重读，否则编辑会被磁盘内容盖掉。
-                let available = mode.available(&sub_path, sub_is_text)
+                let available = !sub_checkpoint
+                    && mode.available(&sub_path, sub_is_text)
                     && !(mode == CodeOpenWith::Text && sub_dirty);
                 let target = sub_weak.clone();
-                let item_path = sub_path.clone();
+                let item_key = sub_key.clone();
                 submenu = submenu.item(
                     PopupMenuItem::new(tr(sub_lang, mode.label_key()).to_string())
                         .checked(sub_current == Some(mode))
                         .disabled(!available)
                         .on_click(move |_, window, cx| {
                             let target = target.clone();
-                            let item_path = item_path.clone();
+                            let item_key = item_key.clone();
                             let _ = target.update(cx, |this, cx| {
-                                this.reopen_code_tab(&item_path, mode, window, cx);
+                                this.reopen_code_tab(&item_key, mode, window, cx);
                             });
                         }),
                 );
@@ -181,15 +192,15 @@ pub(crate) fn fill_code_tab_menu(
     // 将文件添加到聊天：只有文本页签有可引用的文本。
     {
         let target = weak.clone();
-        let target_path = path.clone();
+        let target_key = key.clone();
         menu = menu.item(
             PopupMenuItem::new(tr(lang, "codeAddToChat").to_string())
-                .disabled(!state.is_text)
+                .disabled(!state.is_text || state.checkpoint_view)
                 .on_click(move |_, window, cx| {
                     let target = target.clone();
-                    let target_path = target_path.clone();
+                    let target_key = target_key.clone();
                     let _ = target.update(cx, |this, cx| {
-                        this.add_code_tab_to_chat(&target_path, window, cx);
+                        this.add_code_tab_to_chat(&target_key, window, cx);
                     });
                 }),
         );
@@ -201,16 +212,16 @@ pub(crate) fn fill_code_tab_menu(
         let target = weak.clone();
         let target_path = path.clone();
         menu = menu.item(
-            PopupMenuItem::new(tr(lang, "codeMenuRevealSystem").to_string()).on_click(
-                move |_, _, cx| {
+            PopupMenuItem::new(tr(lang, "codeMenuRevealSystem").to_string())
+                .disabled(state.checkpoint_view)
+                .on_click(move |_, _, cx| {
                     let target = target.clone();
                     let target_path = target_path.clone();
                     let _ = target.update(cx, |this, cx| {
                         this.reveal_code_path(&target_path);
                         cx.notify();
                     });
-                },
-            ),
+                }),
         );
     }
     {
@@ -219,7 +230,7 @@ pub(crate) fn fill_code_tab_menu(
         menu = menu.item(
             PopupMenuItem::new(tr(lang, "codeMenuRevealExplorer").to_string())
                 // 工作区外的文件不在资源管理器那棵树里（ADR-181），没有可定位的项。
-                .disabled(outside)
+                .disabled(outside || state.checkpoint_view)
                 .on_click(move |_, _, cx| {
                     let target = target.clone();
                     let target_path = target_path.clone();
@@ -234,7 +245,7 @@ pub(crate) fn fill_code_tab_menu(
     // 固定 / 取消固定。
     {
         let target = weak;
-        let target_path = path;
+        let target_key = key;
         let label = tr(
             lang,
             if state.pinned {
@@ -246,9 +257,9 @@ pub(crate) fn fill_code_tab_menu(
         menu = menu.item(
             PopupMenuItem::new(label.to_string()).on_click(move |_, _, cx| {
                 let target = target.clone();
-                let target_path = target_path.clone();
+                let target_key = target_key.clone();
                 let _ = target.update(cx, |this, cx| {
-                    this.toggle_code_tab_pin(&target_path, cx);
+                    this.toggle_code_tab_pin(&target_key, cx);
                 });
             }),
         );
@@ -262,31 +273,33 @@ impl Shell {
     /// 示；工作台里展开任务面板并回到任务台，让输入框马上能看到。
     pub(crate) fn add_code_tab_to_chat(
         &mut self,
-        path: &str,
+        key: &str,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let value = self
+        let found = self
             .code
             .tabs
             .iter()
-            .find(|tab| tab.path == path)
+            .find(|tab| tab.key == key)
             .and_then(|tab| match &tab.content {
-                CodeTabContent::Text { editor } => Some(editor.read(cx).value().to_string()),
+                CodeTabContent::Text { editor } => {
+                    Some((editor.read(cx).value().to_string(), tab.path.clone()))
+                }
                 _ => None,
             });
-        let Some(value) = value else {
+        let Some((value, path)) = found else {
             return;
         };
         let current = self.composer_query.read(cx).value().to_string();
         let lines = value.split('\n').count().max(1).min(u32::MAX as usize) as u32;
-        let display = path.to_string();
+        let display = path.clone();
         let absolute = self
             .code
             .root
             .clone()
-            .map(|root| root.join(path))
-            .unwrap_or_else(|| PathBuf::from(path));
+            .map(|root| root.join(&path))
+            .unwrap_or_else(|| PathBuf::from(&path));
         let prefix = if current.is_empty() { "" } else { "\n\n" };
         self.append_composer_item(
             ComposerMentionItem::File {
@@ -314,18 +327,27 @@ impl Shell {
     /// 挡住），图片 / 媒体按类型重建媒体预览，系统默认应用交给系统关联程序。
     pub(crate) fn reopen_code_tab(
         &mut self,
-        path: &str,
+        key: &str,
         mode: CodeOpenWith,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let Some(path) = self
+            .code
+            .tabs
+            .iter()
+            .find(|tab| tab.key == key)
+            .map(|tab| tab.path.clone())
+        else {
+            return;
+        };
         match mode {
             CodeOpenWith::System => {
                 self.code.file_error = None;
                 let Some(root) = self.code.root.clone() else {
                     return;
                 };
-                if let Err(error) = code_open_default(&root, path) {
+                if let Err(error) = code_open_default(&root, &path) {
                     eprintln!(
                         "[code] reopen {path} with system app failed: {}",
                         error.detail
@@ -338,7 +360,7 @@ impl Shell {
                     .code
                     .tabs
                     .iter()
-                    .find(|tab| tab.path == path)
+                    .find(|tab| tab.key == key)
                     .is_some_and(|tab| match &tab.content {
                         CodeTabContent::Text { editor } => {
                             code_tab_dirty(editor.read(cx).value().as_ref(), &tab.saved)
@@ -348,27 +370,28 @@ impl Shell {
                 if dirty {
                     return;
                 }
-                self.load_code_tab_as_text(path, window, cx);
+                self.load_code_tab_as_text(key, window, cx);
             }
             CodeOpenWith::Image | CodeOpenWith::Media => {
-                self.load_code_tab_as_media(path, mode, cx);
+                self.load_code_tab_as_media(key, mode, cx);
             }
             CodeOpenWith::Archive => {
-                self.load_code_tab_as_archive(path, window, cx);
+                self.load_code_tab_as_archive(key, window, cx);
             }
         }
         self.stop_code_live_preview_if_unused();
         cx.notify();
     }
 
-    fn load_code_tab_as_text(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
+    fn load_code_tab_as_text(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(root) = self.code.root.clone() else {
             return;
         };
-        let Some(index) = self.code.tabs.iter().position(|tab| tab.path == path) else {
+        let Some(index) = self.code.tabs.iter().position(|tab| tab.key == key) else {
             return;
         };
-        match code_read(&root, path) {
+        let path = self.code.tabs[index].path.clone();
+        match code_read(&root, &path) {
             Ok(file) => {
                 let size = file.size;
                 if file.binary {
@@ -379,7 +402,7 @@ impl Shell {
                     self.code.tabs[index].editor_subscription = None;
                     eprintln!("[code] reopen {path} as binary card ({size} bytes)");
                 } else {
-                    let profile = code_editor_profile(path, size);
+                    let profile = code_editor_profile(&path, size);
                     let content = file.content.clone();
                     let editor = cx.new(|cx| {
                         let state = EditorState::new(window, cx)
@@ -408,7 +431,7 @@ impl Shell {
                         profile.language
                     );
                 }
-                self.code.active_tab = Some(path.to_string());
+                self.code.active_tab = Some(key.to_string());
                 self.code.file_error = None;
                 self.code.notice = None;
                 self.reveal_active_code_tab();
@@ -421,31 +444,32 @@ impl Shell {
         }
     }
 
-    fn load_code_tab_as_media(&mut self, path: &str, mode: CodeOpenWith, cx: &mut Context<Self>) {
+    fn load_code_tab_as_media(&mut self, key: &str, mode: CodeOpenWith, cx: &mut Context<Self>) {
+        let Some(index) = self.code.tabs.iter().position(|tab| tab.key == key) else {
+            return;
+        };
+        let path = self.code.tabs[index].path.clone();
         let kind = match mode {
             CodeOpenWith::Image => Some(CodeMediaKind::Image),
-            CodeOpenWith::Media => code_media_kind_for_path(path),
+            CodeOpenWith::Media => code_media_kind_for_path(&path),
             _ => None,
         };
         let Some(kind) = kind else {
             return;
         };
         let matches_file = match mode {
-            CodeOpenWith::Image => code_media_kind_for_path(path) == Some(CodeMediaKind::Image),
+            CodeOpenWith::Image => code_media_kind_for_path(&path) == Some(CodeMediaKind::Image),
             CodeOpenWith::Media => matches!(kind, CodeMediaKind::Audio | CodeMediaKind::Video),
             _ => false,
         };
         if !matches_file {
             return;
         }
-        let Some(index) = self.code.tabs.iter().position(|tab| tab.path == path) else {
-            return;
-        };
         let size = self
             .code
             .root
             .clone()
-            .and_then(|root| code_stat(&root, path).ok())
+            .and_then(|root| code_stat(&root, &path).ok())
             .map(|stat| stat.size)
             .unwrap_or(0);
         self.code.tabs[index].saved = String::new();
@@ -453,7 +477,7 @@ impl Shell {
         self.code.tabs[index].size = size;
         self.code.tabs[index].open_mode = CodeOpenMode::Text;
         self.code.tabs[index].editor_subscription = None;
-        self.code.active_tab = Some(path.to_string());
+        self.code.active_tab = Some(key.to_string());
         self.code.file_error = None;
         self.code.notice = None;
         self.reveal_active_code_tab();
@@ -466,24 +490,25 @@ impl Shell {
     /// 顶部说明原因（不把一份其实不是 pak/asar 的文件塞进归档视图）。
     fn load_code_tab_as_archive(
         &mut self,
-        path: &str,
+        key: &str,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !code_is_archive_path(path) {
-            return;
-        }
-        let Some(index) = self.code.tabs.iter().position(|tab| tab.path == path) else {
+        let Some(index) = self.code.tabs.iter().position(|tab| tab.key == key) else {
             return;
         };
-        let Some(absolute) = self.code_media_abs_path(path) else {
+        let path = self.code.tabs[index].path.clone();
+        if !code_is_archive_path(&path) {
+            return;
+        }
+        let Some(absolute) = self.code_media_abs_path(&path) else {
             return;
         };
         let size = self
             .code
             .root
             .clone()
-            .and_then(|root| code_stat(&root, path).ok())
+            .and_then(|root| code_stat(&root, &path).ok())
             .map(|stat| stat.size)
             .unwrap_or(0);
         match archive_rs::open(&absolute) {
@@ -494,7 +519,7 @@ impl Shell {
                 self.code.tabs[index].size = size;
                 self.code.tabs[index].open_mode = CodeOpenMode::Text;
                 self.code.tabs[index].editor_subscription = None;
-                self.code.active_tab = Some(path.to_string());
+                self.code.active_tab = Some(key.to_string());
                 self.code.file_error = None;
                 self.code.notice = None;
                 self.reveal_active_code_tab();

@@ -20,7 +20,7 @@ pub(crate) mod material_icons;
 
 gpui_kit::assets::icon_assets!(
     ExtraIcons,
-    [Sparkles, SendHorizontal, Copy, Check, GitBranch, X, Trash, Code, Save, House, ChevronsDownUp, Pin, MessageSquarePlus, Pencil, FolderSearch, Music, Film, Volume2, VolumeX, Paperclip, Image, FilePlus, FolderPlus]
+    [Sparkles, SendHorizontal, Copy, Check, GitBranch, X, Trash, Code, Save, House, ChevronsDownUp, Pin, MessageSquarePlus, Pencil, FolderSearch, Music, Film, Volume2, VolumeX, Paperclip, Image, FilePlus, FolderPlus, FileDiff]
 );
 
 /// GPUI Kit's defaults with the extra icons on top.

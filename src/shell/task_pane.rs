@@ -56,6 +56,11 @@ pub(crate) struct TaskPaneState {
     pub(crate) usage_open: bool,
     pub(crate) result_fullscreen: bool,
     pub(crate) result_copied: bool,
+    /// 当前选中任务的变更文件数；`None` 表示检查点不可用 / 尚未读到时不给按钮
+    /// 编造数字（ADR-222）。
+    pub(crate) changes_count: Option<usize>,
+    /// 是否已经为当前任务尝试读过变更数量，避免轮询每秒重跑两次 git。
+    pub(crate) changes_checked: bool,
     pub(crate) todo_panel_open: bool,
     /// 合并任务台里当前展开的任务项（任务详情 / 任务日志直接挂在它下边）。只有一个
     /// 槽位，所以展开一项天然会折叠其它所有项（用户要求 2026-12-16）。
@@ -78,6 +83,8 @@ impl Default for TaskPaneState {
             usage_open: false,
             result_fullscreen: false,
             result_copied: false,
+            changes_count: None,
+            changes_checked: false,
             todo_panel_open: true,
             expanded_task: None,
             panel_fullscreen: false,
@@ -100,6 +107,8 @@ impl TaskPaneState {
         self.usage_open = false;
         self.result_fullscreen = false;
         self.result_copied = false;
+        self.changes_count = None;
+        self.changes_checked = false;
         self.expanded_task = None;
         self.panel_fullscreen = false;
     }

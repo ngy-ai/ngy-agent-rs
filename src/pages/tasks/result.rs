@@ -9,6 +9,7 @@
 use super::detail::{
     collapsible_title, detail_duration_ms, format_duration_ms, format_token_total,
 };
+use super::changes::task_changes_button_label;
 use crate::*;
 use gpui_kit::component::button::ButtonGroup;
 use gpui_kit::component::popover::Popover;
@@ -121,9 +122,15 @@ impl Shell {
         }
 
         // 用量是元信息，不是徽章：token 数仍点得开明细，但读起来只是一行灰字。
-        // 「查看变更」是对这条结果的次级动作，落在元信息行右端，跟标题分开。
+        // 「查看变更」是对这条结果的次级动作，落在元信息行右端，跟标题分开；
+        // 按钮带文件数、点开 / 收起结果区下面的变更列表（ADR-222）。
+        let changes_open = self
+            .task_changes
+            .as_ref()
+            .is_some_and(|state| Some(state.task_id.as_str()) == self.selected_task.as_deref());
+        let changes_label = task_changes_button_label(lang, self.task_pane.changes_count);
         let changes_target = weak.clone();
-        let usage_target = weak;
+        let usage_target = weak.clone();
         let meta = h_flex()
             .w_full()
             .min_w(px(0.))
@@ -148,12 +155,17 @@ impl Shell {
                     .compact()
                     .text_xs()
                     .text_color(theme.muted_foreground)
-                    .label(tr(lang, "taskChangesView"))
+                    .icon(if changes_open {
+                        gpui_kit::assets::IconName::ChevronDown
+                    } else {
+                        gpui_kit::assets::IconName::ChevronRight
+                    })
+                    .label(changes_label)
                     .on_click(move |_, _, cx| {
                         cx.stop_propagation();
                         let target = changes_target.clone();
                         let _ = target.update(cx, |this, cx| {
-                            this.task_changes_unavailable();
+                            this.toggle_selected_task_changes();
                             cx.notify();
                         });
                     }),
@@ -168,6 +180,9 @@ impl Shell {
             .border_color(theme.border)
             .child(header)
             .child(meta);
+        if changes_open {
+            panel = panel.child(self.task_changes_panel(theme, weak));
+        }
         if open {
             let body = if let Some(text) = result {
                 task_result_body(theme, &text, self.task_pane.result_view, false)

@@ -397,6 +397,27 @@ impl ToolRegistry {
         if let Some(denied) = self.check_permission(name, arguments, emitter) {
             return Ok(denied);
         }
+        let recording = self
+            .env
+            .checkpoint
+            .clone()
+            .filter(|_| !self.env.task_id.trim().is_empty());
+        if let Some(store) = &recording {
+            store.begin(&self.env.task_id, name, arguments);
+        }
+        let result = self.dispatch_tool(name, arguments, emitter);
+        if let Some(store) = &recording {
+            store.end(&self.env.task_id, name, arguments);
+        }
+        result
+    }
+
+    fn dispatch_tool(
+        &self,
+        name: &str,
+        arguments: &Map<String, Value>,
+        emitter: &EventEmitter,
+    ) -> Result<ToolOutcome, ToolError> {
         if self.is_mcp_tool(name) {
             return self.execute_mcp(name, arguments);
         }

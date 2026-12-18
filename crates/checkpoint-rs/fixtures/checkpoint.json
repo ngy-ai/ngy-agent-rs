@@ -1,0 +1,593 @@
+{
+ "_source": "agent/checkpoints/*.py — real layout/records/snapshot/store calls",
+ "layout": {
+  "ref_components": [
+   {
+    "input": "task-one",
+    "expected": "task-one"
+   },
+   {
+    "input": "Task_01",
+    "expected": "Task_01"
+   },
+   {
+    "input": "abc 123",
+    "expected": "abc_123-e2d0a343"
+   },
+   {
+    "input": "a/b:c~d^e?f*g[h]i",
+    "expected": "a_b_c_d_e_f_g_h_i-189f822c"
+   },
+   {
+    "input": "slash/name",
+    "expected": "slash_name-3b69f959"
+   },
+   {
+    "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "expected": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   {
+    "input": "任务/一",
+    "expected": "任务_一-ec0b131b"
+   }
+  ],
+  "branches": [
+   {
+    "task_id": "task-one",
+    "branch": "cp/task-one",
+    "base_branch": "cp/task-one-base",
+    "branch_ref": "refs/heads/cp/task-one",
+    "base_branch_ref": "refs/heads/cp/task-one-base"
+   },
+   {
+    "task_id": "abc 123",
+    "branch": "cp/abc_123-e2d0a343",
+    "base_branch": "cp/abc_123-e2d0a343-base",
+    "branch_ref": "refs/heads/cp/abc_123-e2d0a343",
+    "base_branch_ref": "refs/heads/cp/abc_123-e2d0a343-base"
+   },
+   {
+    "task_id": "slash/name",
+    "branch": "cp/slash_name-3b69f959",
+    "base_branch": "cp/slash_name-3b69f959-base",
+    "branch_ref": "refs/heads/cp/slash_name-3b69f959",
+    "base_branch_ref": "refs/heads/cp/slash_name-3b69f959-base"
+   }
+  ],
+  "workspace_keys": [
+   {
+    "input": "E:\\work\\Project",
+    "windows": true,
+    "expected": "4e1c053e5ed97fd6"
+   },
+   {
+    "input": "e:\\work\\project",
+    "windows": true,
+    "expected": "4e1c053e5ed97fd6"
+   },
+   {
+    "input": "\\tmp\\Project",
+    "windows": true,
+    "expected": "d26877ca3d397c4b"
+   },
+   {
+    "input": ".",
+    "windows": true,
+    "expected": "3a52ce780950d4d9"
+   }
+  ],
+  "exclude_lines": [
+   "# ngy-py-agent: build products are not task changes",
+   "__pycache__/",
+   "*.pyc",
+   "*.pyo"
+  ]
+ },
+ "records": {
+  "name_status": [
+   {
+    "raw": "M\u0000app.py\u0000A\u0000new.txt\u0000D\u0000old name.txt\u0000",
+    "expected": [
+     [
+      "M",
+      "app.py"
+     ],
+     [
+      "A",
+      "new.txt"
+     ],
+     [
+      "D",
+      "old name.txt"
+     ]
+    ]
+   },
+   {
+    "raw": "M\u0000路径/文件.txt\u0000",
+    "expected": [
+     [
+      "M",
+      "路径/文件.txt"
+     ]
+    ]
+   },
+   {
+    "raw": "R100\u0000only-status\u0000",
+    "expected": [
+     [
+      "R",
+      "only-status"
+     ]
+    ]
+   }
+  ],
+  "numstat": [
+   {
+    "raw": "1\t1\tapp.py\u0000-\t-\tblob.bin\u0000",
+    "expected": {
+     "app.py": [
+      1,
+      1
+     ],
+     "blob.bin": [
+      0,
+      0
+     ]
+    }
+   },
+   {
+    "raw": "2\t0\ta\tb.txt\u0000bad\u0000",
+    "expected": {
+     "a\tb.txt": [
+      2,
+      0
+     ]
+    }
+   },
+   {
+    "raw": "10\t5\tdir/file.py\u0000",
+    "expected": {
+     "dir/file.py": [
+      10,
+      5
+     ]
+    }
+   }
+  ],
+  "status_codes": [
+   {
+    "input": "A",
+    "expected": "added"
+   },
+   {
+    "input": "D",
+    "expected": "deleted"
+   },
+   {
+    "input": "M",
+    "expected": "modified"
+   },
+   {
+    "input": "R",
+    "expected": "modified"
+   },
+   {
+    "input": "X",
+    "expected": "modified"
+   },
+   {
+    "input": "",
+    "expected": "modified"
+   }
+  ],
+  "changes": [
+   {
+    "path": "app.py",
+    "status": "modified",
+    "additions": 3,
+    "deletions": 2,
+    "conflict": false
+   },
+   {
+    "path": "new.txt",
+    "status": "added",
+    "additions": 1,
+    "deletions": 0,
+    "conflict": true
+   },
+   {
+    "path": "old.txt",
+    "status": "deleted",
+    "additions": 0,
+    "deletions": 4,
+    "conflict": false
+   }
+  ],
+  "reverts": [
+   {
+    "restored": [],
+    "conflicts": [],
+    "skipped": [],
+    "clean": true
+   },
+   {
+    "restored": [
+     "app.py"
+    ],
+    "conflicts": [],
+    "skipped": [],
+    "clean": true
+   },
+   {
+    "restored": [
+     "b.py"
+    ],
+    "conflicts": [
+     "app.py"
+    ],
+    "skipped": [
+     "c.py"
+    ],
+    "clean": false
+   }
+  ],
+  "excluded": [
+   {
+    "path": "app.py",
+    "expected": false
+   },
+   {
+    "path": "__pycache__/app.cpython-312.pyc",
+    "expected": true
+   },
+   {
+    "path": "pkg/__pycache__/x",
+    "expected": true
+   },
+   {
+    "path": "x/__pycache__/y/file.txt",
+    "expected": true
+   },
+   {
+    "path": "pkg/app.pyc",
+    "expected": true
+   },
+   {
+    "path": "pkg/app.pyo",
+    "expected": true
+   },
+   {
+    "path": "pkg/__pycache__",
+    "expected": false
+   },
+   {
+    "path": "notes.txt",
+    "expected": false
+   }
+  ]
+ },
+ "pathspec": [
+  {
+   "tool": "write_file",
+   "args": {
+    "file_path": "app.py"
+   },
+   "expected": {
+    "kind": "paths",
+    "paths": [
+     "app.py"
+    ]
+   }
+  },
+  {
+   "tool": "edit_file",
+   "args": {
+    "file_path": "app.py"
+   },
+   "expected": {
+    "kind": "paths",
+    "paths": [
+     "app.py"
+    ]
+   }
+  },
+  {
+   "tool": "delete_file",
+   "args": {
+    "file_path": "app.py"
+   },
+   "expected": {
+    "kind": "paths",
+    "paths": [
+     "app.py"
+    ]
+   }
+  },
+  {
+   "tool": "write_file",
+   "args": {
+    "file_path": "<workspace>/app.py"
+   },
+   "expected": {
+    "kind": "paths",
+    "paths": [
+     "app.py"
+    ]
+   }
+  },
+  {
+   "tool": "write_file",
+   "args": {
+    "file_path": "../outside.txt"
+   },
+   "expected": {
+    "kind": "nothing"
+   }
+  },
+  {
+   "tool": "write_file",
+   "args": {
+    "file_path": ""
+   },
+   "expected": {
+    "kind": "nothing"
+   }
+  },
+  {
+   "tool": "write_file",
+   "args": {
+    "file_path": "   "
+   },
+   "expected": {
+    "kind": "nothing"
+   }
+  },
+  {
+   "tool": "read_file",
+   "args": {
+    "file_path": "app.py"
+   },
+   "expected": {
+    "kind": "nothing"
+   }
+  },
+  {
+   "tool": "exec_command",
+   "args": {
+    "command": "echo hi"
+   },
+   "expected": {
+    "kind": "whole_tree"
+   }
+  },
+  {
+   "tool": "ask_user_question",
+   "args": {
+    "questions": []
+   },
+   "expected": {
+    "kind": "nothing"
+   }
+  }
+ ],
+ "scenarios": {
+  "modified": {
+   "changes": [
+    {
+     "path": "app.py",
+     "status": "modified",
+     "additions": 1,
+     "deletions": 1,
+     "conflict": false
+    }
+   ],
+   "diff": "diff --git a/app.py b/app.py\nindex 13ceda2..626799f 100644\n--- a/app.py\n+++ b/app.py\n@@ -1 +1 @@\n-v0\n+v1\n",
+   "sides": {
+    "before": "v0\n",
+    "after": "v1\n"
+   },
+   "revert": {
+    "restored": [
+     "app.py"
+    ],
+    "conflicts": [],
+    "skipped": [],
+    "clean": true
+   },
+   "after_files": {
+    "app.py": "v0\n"
+   },
+   "remaining": []
+  },
+  "added": {
+   "changes": [
+    {
+     "path": "new.txt",
+     "status": "added",
+     "additions": 1,
+     "deletions": 0,
+     "conflict": false
+    }
+   ],
+   "sides": {
+    "before": "",
+    "after": "hello\n"
+   },
+   "revert": {
+    "restored": [
+     "new.txt"
+    ],
+    "conflicts": [],
+    "skipped": [],
+    "clean": true
+   },
+   "after_files": {
+    "new.txt": null
+   },
+   "remaining": []
+  },
+  "deleted": {
+   "changes": [
+    {
+     "path": "app.py",
+     "status": "deleted",
+     "additions": 0,
+     "deletions": 1,
+     "conflict": false
+    }
+   ],
+   "revert": {
+    "restored": [
+     "app.py"
+    ],
+    "conflicts": [],
+    "skipped": [],
+    "clean": true
+   },
+   "after_files": {
+    "app.py": "v0\n"
+   },
+   "remaining": []
+  },
+  "shell_created": {
+   "changes": [
+    {
+     "path": "made-by-shell.txt",
+     "status": "added",
+     "additions": 1,
+     "deletions": 0,
+     "conflict": false
+    }
+   ],
+   "revert": {
+    "restored": [
+     "made-by-shell.txt"
+    ],
+    "conflicts": [],
+    "skipped": [],
+    "clean": true
+   },
+   "after_files": {
+    "made-by-shell.txt": null
+   },
+   "remaining": []
+  },
+  "excluded": {
+   "changes": [],
+   "diff": ""
+  },
+  "conflict": {
+   "changes": [
+    {
+     "path": "app.py",
+     "status": "modified",
+     "additions": 1,
+     "deletions": 1,
+     "conflict": true
+    }
+   ],
+   "revert": {
+    "restored": [],
+    "conflicts": [
+     "app.py"
+    ],
+    "skipped": [],
+    "clean": false
+   },
+   "after_files": {
+    "app.py": "user edit\n"
+   },
+   "remaining": [
+    {
+     "path": "app.py",
+     "status": "modified",
+     "additions": 1,
+     "deletions": 1,
+     "conflict": true
+    }
+   ]
+  },
+  "force": {
+   "revert": {
+    "restored": [
+     "app.py"
+    ],
+    "conflicts": [],
+    "skipped": [],
+    "clean": true
+   },
+   "after_files": {
+    "app.py": "v0\n"
+   },
+   "remaining": []
+  },
+  "sequential": {
+   "changes": [
+    {
+     "path": "app.py",
+     "status": "modified",
+     "additions": 1,
+     "deletions": 1,
+     "conflict": false
+    }
+   ],
+   "revert": {
+    "restored": [
+     "app.py"
+    ],
+    "conflicts": [],
+    "skipped": [],
+    "clean": true
+   },
+   "after_files": {
+    "app.py": "v0\n"
+   }
+  },
+  "baseline_user_file": {
+   "changes": [
+    {
+     "path": "app.py",
+     "status": "modified",
+     "additions": 1,
+     "deletions": 1,
+     "conflict": false
+    }
+   ],
+   "revert": {
+    "restored": [
+     "app.py"
+    ],
+    "conflicts": [],
+    "skipped": [],
+    "clean": true
+   },
+   "after_files": {
+    "app.py": "user\n",
+    "first.txt": "b\n"
+   }
+  },
+  "partial": {
+   "revert": {
+    "restored": [
+     "app.py"
+    ],
+    "conflicts": [],
+    "skipped": [],
+    "clean": true
+   },
+   "after_files": {
+    "app.py": "v0\n",
+    "second.py": "s1\n"
+   },
+   "remaining": [
+    {
+     "path": "second.py",
+     "status": "modified",
+     "additions": 1,
+     "deletions": 1,
+     "conflict": false
+    }
+   ]
+  }
+ }
+}

@@ -166,11 +166,19 @@ impl Shell {
         let lang = self.lang;
         let crumbs = code_breadcrumbs(&self.code.workspace_name, &tab.path);
         let mode = match &tab.content {
-            CodeTabContent::Text { .. } => code_language_display(code_language_for_path(&tab.path))
-                .map(str::to_string)
-                .unwrap_or_else(|| tr(lang, "codeEditorPlainText").to_string()),
+            CodeTabContent::Text { .. } => {
+                let language = code_language_display(code_language_for_path(&tab.path))
+                    .map(str::to_string)
+                    .unwrap_or_else(|| tr(lang, "codeEditorPlainText").to_string());
+                if tab.read_only {
+                    format!("{language} \u{00b7} {}", tr(lang, "codeFileReadOnly"))
+                } else {
+                    language
+                }
+            }
             CodeTabContent::Media(_) => tr(lang, "codeFileMedia").to_string(),
             CodeTabContent::Binary => tr(lang, "codeFileBinary").to_string(),
+            CodeTabContent::Diff { .. } => tr(lang, "revertPreview").to_string(),
             // 压缩包页签由 archive 分支提供；这里按后缀辨认，避免面包屑模块
             // 依赖那一支的枚举变体（那是另一个单元的改动）。
             _ if code_breadcrumb_archive_path(&tab.path) => tr(lang, "codeFileArchive").to_string(),

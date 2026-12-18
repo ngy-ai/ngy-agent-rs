@@ -114,7 +114,7 @@ impl Shell {
         // 本身就是一句短话，没有第二扇窗要展示的东西。
         if matches!(view.preview, Some(CodeArchivePreview::Editor { .. })) {
             let window_target = cx.weak_entity();
-            let window_path = tab.path.clone();
+            let window_path = tab.key.clone();
             header = header.child(
                 Button::new("code-archive-preview-window")
                     .ghost()
@@ -131,7 +131,7 @@ impl Shell {
             );
         }
         let close_target = cx.weak_entity();
-        let close_path = tab.path.clone();
+        let close_path = tab.key.clone();
         header = header.child(
             Button::new("code-archive-preview-close")
                 .ghost()

@@ -167,6 +167,8 @@
   "revertSending": "Отмена...",
   "revertCancel": "Закрыть",
   "taskChangesView": "Показать изменения",
+  "taskChangesDiff": "Показать различия",
+  "taskChangesDiffFailed": "Не удалось показать различия: {}",
   "taskChangesTitle": "Изменённые файлы",
   "taskChangesHint": "Файлы, изменённые этой задачей. Файл, изменённый после неё, нельзя отменить.",
   "taskChangesFiles": "файлов",

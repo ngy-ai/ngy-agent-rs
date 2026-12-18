@@ -99,6 +99,7 @@ pub(crate) fn table_frame(theme: &Theme) -> Div {
 /// under a different conversation reads as if it belonged to that one.
 pub(crate) fn clear_task_selection(shell: &mut Shell) {
     shell.selected_task = None;
+    shell.task_changes = None;
     shell.events.clear();
     shell.task_pane.clear();
     shell.events_scroll = ScrollHandle::default();

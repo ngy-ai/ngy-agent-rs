@@ -167,6 +167,8 @@
   "revertSending": "正在撤销...",
   "revertCancel": "关闭",
   "taskChangesView": "查看变更",
+  "taskChangesDiff": "查看差异",
+  "taskChangesDiffFailed": "无法显示差异：{}",
   "taskChangesTitle": "变更文件",
   "taskChangesHint": "这个任务改动过的文件。任务之后又被其他人或 Agent 改过的文件不能撤销。",
   "taskChangesFiles": "个文件",

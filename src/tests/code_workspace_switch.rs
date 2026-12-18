@@ -46,6 +46,7 @@ fn retargeting_keeps_tabs_active_path_and_open_mode() {
     let expected = code_rs::absolute_code_path(&root.join("assets/logo.png")).unwrap();
     let mut code = CodeMode::default();
     code.tabs.push(CodeTab {
+        key: "assets/logo.png".to_string(),
         path: "assets/logo.png".to_string(),
         saved: String::new(),
         content: CodeTabContent::Media(CodeMediaKind::Image),
@@ -53,6 +54,8 @@ fn retargeting_keeps_tabs_active_path_and_open_mode() {
         pinned: false,
         open_mode: CodeOpenMode::Text,
         editor_subscription: None,
+        read_only: false,
+        checkpoint_view: false,
     });
     code.active_tab = Some("assets/logo.png".to_string());
 
@@ -62,6 +65,38 @@ fn retargeting_keeps_tabs_active_path_and_open_mode() {
     assert_eq!(code.tabs[0].path, expected);
     assert_eq!(code.tabs[0].open_mode, CodeOpenMode::Text);
     assert_eq!(code.active_tab.as_deref(), Some(expected.as_str()));
+}
+
+#[test]
+fn retargeting_keeps_checkpoint_tab_keys_while_moving_the_real_path() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let expected = code_rs::absolute_code_path(&root.join("src/main.rs")).unwrap();
+    let mut code = CodeMode::default();
+    code.tabs.push(CodeTab {
+        key: "diff:task-1:src/main.rs".to_string(),
+        path: "src/main.rs".to_string(),
+        saved: String::new(),
+        content: CodeTabContent::Media(CodeMediaKind::Image),
+        size: 0,
+        pinned: false,
+        open_mode: CodeOpenMode::Text,
+        editor_subscription: None,
+        read_only: false,
+        checkpoint_view: true,
+    });
+    code.active_tab = Some("diff:task-1:src/main.rs".to_string());
+
+    code.retarget_tab_paths(root);
+
+    assert_eq!(code.tabs[0].path, expected, "真实路径跟着换根");
+    assert_eq!(
+        code.tabs[0].key, "diff:task-1:src/main.rs",
+        "检查点页签的内部键不能当成路径改掉"
+    );
+    assert_eq!(
+        code.active_tab.as_deref(),
+        Some("diff:task-1:src/main.rs")
+    );
 }
 
 #[test]

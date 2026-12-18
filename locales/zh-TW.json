@@ -167,6 +167,8 @@
   "revertSending": "正在復原...",
   "revertCancel": "關閉",
   "taskChangesView": "查看變更",
+  "taskChangesDiff": "查看差異",
+  "taskChangesDiffFailed": "無法顯示差異：{}",
   "taskChangesTitle": "變更檔案",
   "taskChangesHint": "這個任務改動過的檔案。任務之後又被其他人或 Agent 改過的檔案不能復原。",
   "taskChangesFiles": "個檔案",

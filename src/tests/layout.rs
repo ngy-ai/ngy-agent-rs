@@ -302,18 +302,30 @@ mod theme_tokens {
     fn tab_weight_never_sits_on_the_context_menu_trigger() {
         let (file, text) = source::FILES
             .iter()
-            .find(|(name, _)| *name == "pages/code/editor.rs")
-            .expect("pages/code/editor.rs 在扫的清单里");
-        let start = text
-            .find(".when(active, |el| {")
-            .expect("激活页签的强调线与底色块");
-        let end = text[start..]
-            .find(".click_with(theme, hover_bg")
-            .map(|offset| start + offset)
-            .expect("激活页签之后就是 click_with");
+            .find(|(name, _)| *name == "pages/code/editor_tabs.rs")
+            .expect("pages/code/editor_tabs.rs 在扫的清单里");
+        let function = text
+            .find("fn code_editor_tab")
+            .expect("页签绘制函数");
+        let styled = text[function..]
+            .find("StyledTab::new()")
+            .map(|offset| function + offset)
+            .expect("页签容器");
+        let title = text[styled..]
+            .find(".text_xs()")
+            .map(|offset| styled + offset)
+            .expect("页签标题");
+        let weight = text[title..]
+            .find("font_weight(FontWeight::SEMIBOLD)")
+            .map(|offset| title + offset)
+            .expect("激活页签字重");
         assert!(
-            !text[start..end].contains("font_weight"),
-            "{file}: 激活页签的字重挂在挂着 context_menu 的行上，会让整张右键菜单继承成加粗"
+            !text[styled..title].contains("font_weight"),
+            "{file}: 激活页签的字重不能挂在挂着 context_menu 的 StyledTab 上"
+        );
+        assert!(
+            weight > title,
+            "{file}: 激活页签的字重要挂在文件名标题本身"
         );
     }
 }

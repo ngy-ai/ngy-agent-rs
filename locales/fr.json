@@ -167,6 +167,8 @@
   "revertSending": "Annulation...",
   "revertCancel": "Fermer",
   "taskChangesView": "Voir les modifications",
+  "taskChangesDiff": "Voir le diff",
+  "taskChangesDiffFailed": "Impossible d'afficher le diff : {}",
   "taskChangesTitle": "Fichiers modifiés",
   "taskChangesHint": "Fichiers modifiés par cette tâche. Un fichier modifié après le passage de la tâche ne peut pas être annulé.",
   "taskChangesFiles": "fichiers",

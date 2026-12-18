@@ -27,6 +27,7 @@ junction，两边看到的是同一批文件（ADR-002）。
 | `crates/skill-rs/` | 技能目录——第一条**读文件系统而不是库**的数据线 |
 | `crates/policy-rs/` | 白名单 / 黑名单 / 全局文件访问策略的规则形状、解析校验与旧 JSON 读取（存储已迁到 `dao-rs` 的表与 `settings` 行，ADR-205/209） |
 | `crates/mcp-probe/` | MCP 客户端与运行期工具桥接：stdio / Streamable HTTP / 旧式 SSE、握手 / 工具 / 图片块、`McpBridge` 与测试用 stdio fixture server（ADR-221） |
+| `crates/checkpoint-rs/` | 任务检查点：工作区外私有 git 仓库、任务基线 / 分支 / 快照、变更 / 差异 / 冲突 / 撤销与清理（ADR-222） |
 | `usage-rs/` | 移植单元 3 的 pyo3 扩展，不参与 GUI 构建，只作等价性证据；**不在 workspace 里** |
 | `tools/shot.py` | Windows 截图 / 点击 / 取色，ctypes 手写，不依赖 Pillow 或 `Add-Type` |
 | `MAP.md` · `DECISIONS.md` · `GLOSSARY.md` | 单元进度 · ADR · 术语与命名硬约束 |

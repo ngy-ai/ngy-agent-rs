@@ -72,7 +72,7 @@ fn language_mode_labels_cover_the_editor_vocabulary() {
 fn the_breadcrumb_row_is_built_under_the_tab_strip() {
     let editor = include_str!("../pages/code/editor.rs");
     let tabs = editor
-        .find("pane = pane.child(bar);")
+        .find("self.code_editor_tabs(cx, theme)")
         .expect("页签条必须先挂到编辑区");
     let breadcrumbs = editor
         .find("self.code_breadcrumbs_bar(cx, theme, tab)")
@@ -80,6 +80,11 @@ fn the_breadcrumb_row_is_built_under_the_tab_strip() {
     assert!(
         breadcrumbs > tabs,
         "面包屑必须在页签条之后、编辑器正文之前挂上"
+    );
+    let tab_bar = include_str!("../pages/code/editor_tabs.rs");
+    assert!(
+        tab_bar.contains("TabBar::new(\"code-tabs-strip\")"),
+        "编辑区页签条由 editor_tabs 画出"
     );
     let source = include_str!("../pages/code/breadcrumbs.rs");
     assert!(

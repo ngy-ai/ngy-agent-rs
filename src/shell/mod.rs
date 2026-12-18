@@ -314,6 +314,9 @@ pub(crate) struct Shell {
     /// events go with it, so the second click is the confirmation — the same
     /// window-level modal every other page deletes through.
     pub(crate) task_delete_pending: Option<(String, String)>,
+    /// 任务检查点列表：展开时按任务读取变更文件，内容 / diff 在编辑区打开，
+    /// 撤销与结果回显留在结果区的内联面板里。
+    pub(crate) task_changes: Option<TaskChangesState>,
     /// The context reading the composer's meter shows, cached rather than
     /// queried per frame: the read walks five tasks' events, and render runs
     /// on every notify. `refresh_context_usage` re-reads it at the points

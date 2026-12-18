@@ -1,16 +1,12 @@
 //! 编辑区：页签条、当前文件的编辑器和空态。支持 Ctrl+S 保存、Ctrl+W 关页签，
 //! 未保存的页签在标题上带一个点、状态栏写「未保存」。
 
-use gpui_kit::assets::IconName;
-use gpui_kit::component::Sizable as _;
-use gpui_kit::component::tab::{Tab as StyledTab, TabBar};
-
 use crate::*;
 
 impl Shell {
     pub(crate) fn active_tab_ref(&self) -> Option<&CodeTab> {
         let active = self.code.active_tab.as_deref()?;
-        self.code.tabs.iter().find(|tab| tab.path == active)
+        self.code.tabs.iter().find(|tab| tab.key == active)
     }
 
     /// 把当前页签滚动到页签条的可见区域（VS Code 的 tab 条行为）：打开、
@@ -19,7 +15,7 @@ impl Shell {
         let Some(active) = self.code.active_tab.as_deref() else {
             return;
         };
-        let Some(index) = self.code.tabs.iter().position(|tab| tab.path == active) else {
+        let Some(index) = self.code.tabs.iter().position(|tab| tab.key == active) else {
             return;
         };
         self.code.tabs_scroll.scroll_to_item(index);
@@ -47,8 +43,8 @@ impl Shell {
             .code
             .tabs
             .iter()
-            .find(|tab| code_tab_matches_path(&root, &tab.path, path))
-            .map(|tab| tab.path.clone());
+            .find(|tab| !tab.checkpoint_view && code_tab_matches_path(&root, &tab.path, path))
+            .map(|tab| tab.key.clone());
         if let Some(existing) = existing {
             self.code.active_tab = Some(existing);
             self.code.file_error = None;
@@ -63,6 +59,7 @@ impl Shell {
         if let Some(media) = code_media_kind_for_path(path) {
             eprintln!("[code] open media {path} ({media:?}, {size} bytes)");
             self.code.tabs.push(CodeTab {
+                key: path.to_string(),
                 path: path.to_string(),
                 saved: String::new(),
                 content: CodeTabContent::Media(media),
@@ -70,6 +67,8 @@ impl Shell {
                 pinned: false,
                 open_mode: CodeOpenMode::Text,
                 editor_subscription: None,
+                read_only: false,
+                checkpoint_view: false,
             });
             self.code.active_tab = Some(path.to_string());
             self.code.file_error = None;
@@ -109,6 +108,7 @@ impl Shell {
                     // （ADR-201）。大小仍然不设门槛，打开失败只可能是物理限制。
                     eprintln!("[code] open binary file {path} ({} bytes)", file.size);
                     self.code.tabs.push(CodeTab {
+                        key: path.to_string(),
                         path: path.to_string(),
                         saved: String::new(),
                         content: CodeTabContent::Binary,
@@ -116,6 +116,8 @@ impl Shell {
                         pinned: false,
                         open_mode: CodeOpenMode::Text,
                         editor_subscription: None,
+                        read_only: false,
+                        checkpoint_view: false,
                     });
                 } else {
                     // 大小不设门槛（ADR-191）：能读进内存就交给编辑器；超大文本
@@ -156,6 +158,7 @@ impl Shell {
                         }
                     }
                     self.code.tabs.push(CodeTab {
+                        key: path.to_string(),
                         path: path.to_string(),
                         saved: file.content,
                         content: CodeTabContent::Text { editor },
@@ -163,6 +166,8 @@ impl Shell {
                         pinned: false,
                         open_mode,
                         editor_subscription: Some(editor_subscription),
+                        read_only: false,
+                        checkpoint_view: false,
                     });
                 }
                 self.code.active_tab = Some(path.to_string());
@@ -225,25 +230,25 @@ impl Shell {
         }
     }
 
-    pub(crate) fn close_code_tab_path(&mut self, path: &str, cx: &mut Context<Self>) {
-        let Some(index) = self.code.tabs.iter().position(|tab| tab.path == path) else {
+    pub(crate) fn close_code_tab_path(&mut self, key: &str, cx: &mut Context<Self>) {
+        let Some(index) = self.code.tabs.iter().position(|tab| tab.key == key) else {
             return;
         };
         self.code.tabs.remove(index);
-        if self.code.active_tab.as_deref() == Some(path) {
+        if self.code.active_tab.as_deref() == Some(key) {
             let next = self
                 .code
                 .tabs
                 .get(index.saturating_sub(1))
                 .or_else(|| self.code.tabs.first())
-                .map(|tab| tab.path.clone());
+                .map(|tab| tab.key.clone());
             self.code.active_tab = next;
         }
         self.code.file_error = None;
         self.reveal_active_code_tab();
         self.sync_code_media_for_active_tab(cx);
         self.stop_code_live_preview_if_unused();
-        eprintln!("[code] close tab {path}");
+        eprintln!("[code] close tab {key}");
     }
 
     pub(crate) fn close_active_code_tab(&mut self, cx: &mut Context<Self>) {
@@ -256,15 +261,15 @@ impl Shell {
 
     /// 右键菜单的「固定 / 取消固定」（ADR-136）：翻转后按固定优先稳定重排，
     /// 固定页签落在页签条左侧，原来的相对顺序不变。
-    pub(crate) fn toggle_code_tab_pin(&mut self, path: &str, cx: &mut Context<Self>) {
-        let Some(tab) = self.code.tabs.iter_mut().find(|tab| tab.path == path) else {
+    pub(crate) fn toggle_code_tab_pin(&mut self, key: &str, cx: &mut Context<Self>) {
+        let Some(tab) = self.code.tabs.iter_mut().find(|tab| tab.key == key) else {
             return;
         };
         tab.pinned = !tab.pinned;
         let pinned = tab.pinned;
         self.code.tabs.sort_by_key(|tab| !tab.pinned);
         self.reveal_active_code_tab();
-        eprintln!("[code] pin tab {path} -> {pinned}");
+        eprintln!("[code] pin tab {key} -> {pinned}");
         cx.notify();
     }
 
@@ -273,7 +278,7 @@ impl Shell {
     /// `useCodeFiles.js::closePaths` 的落点一致。
     pub(crate) fn close_code_tabs_with(
         &mut self,
-        path: &str,
+        key: &str,
         scope: CodeTabCloseScope,
         cx: &mut Context<Self>,
     ) {
@@ -281,9 +286,9 @@ impl Shell {
             .code
             .tabs
             .iter()
-            .map(|tab| (tab.path.clone(), tab.pinned))
+            .map(|tab| (tab.key.clone(), tab.pinned))
             .collect();
-        let Some(index) = tabs.iter().position(|(known, _)| known == path) else {
+        let Some(index) = tabs.iter().position(|(known, _)| known == key) else {
             return;
         };
         let targets = code_tab_close_targets(&tabs, index, scope);
@@ -297,16 +302,16 @@ impl Shell {
             .is_some_and(|active| targets.iter().any(|target| target.as_str() == active));
         self.code
             .tabs
-            .retain(|tab| !targets.iter().any(|target| target == &tab.path));
+            .retain(|tab| !targets.iter().any(|target| target == &tab.key));
         if active_closed {
-            self.code.active_tab = self.code.tabs.last().map(|tab| tab.path.clone());
+            self.code.active_tab = self.code.tabs.last().map(|tab| tab.key.clone());
             self.code.file_error = None;
         }
         self.reveal_active_code_tab();
         self.sync_code_media_for_active_tab(cx);
         self.stop_code_live_preview_if_unused();
         eprintln!(
-            "[code] close tabs scope={scope:?} by={path} remaining={}",
+            "[code] close tabs scope={scope:?} by={key} remaining={}",
             self.code.tabs.len()
         );
         cx.notify();
@@ -314,8 +319,14 @@ impl Shell {
 
     pub(crate) fn rename_code_tab(&mut self, old: &str, new: &str) {
         for tab in &mut self.code.tabs {
+            if tab.checkpoint_view {
+                continue;
+            }
             if tab.path == old {
                 tab.path = new.to_string();
+                if tab.key == old {
+                    tab.key = new.to_string();
+                }
                 if !code_open_mode_available(new, tab.open_mode) {
                     tab.open_mode = CodeOpenMode::Text;
                 }
@@ -341,10 +352,13 @@ impl Shell {
             .code
             .tabs
             .iter()
-            .position(|tab| Some(tab.path.as_str()) == self.code.active_tab.as_deref())
+            .position(|tab| Some(tab.key.as_str()) == self.code.active_tab.as_deref())
         else {
             return;
         };
+        if self.code.tabs[index].read_only {
+            return;
+        }
         let (path, value) = {
             let tab = &self.code.tabs[index];
             let CodeTabContent::Text { editor } = &tab.content else {
@@ -393,144 +407,7 @@ impl Shell {
             })
             .drag_over::<ExternalPaths>(move |style, _, _, _| style.bg(drop_highlight));
         if !self.code.tabs.is_empty() {
-            // 页签条用 gpui-kit 的 TabBar（TabVariant::Tab，ADR-141）：组件自带
-            // 单行横向滚动、当前页签聚焦与方向键切换、右键菜单按页签索引分发；
-            // 外层仍覆写细横向滚动条，与既有观感一致。
-            let active_index = self
-                .code
-                .active_tab
-                .as_deref()
-                .and_then(|active| self.code.tabs.iter().position(|tab| tab.path == active))
-                .unwrap_or(0);
-            let menu_states = std::rc::Rc::new(
-                self.code
-                    .tabs
-                    .iter()
-                    .map(|tab| {
-                        crate::pages::code::tab_menu::CodeTabMenuState::collect(self, cx, tab)
-                    })
-                    .collect::<Vec<_>>(),
-            );
-            let menu_weak = cx.weak_entity();
-            let mut tab_bar = TabBar::new("code-tabs-strip")
-                .flex_1()
-                .min_w(px(0.))
-                .selected_index(active_index)
-                .track_scroll(&self.code.tabs_scroll)
-                .context_menu(move |ix, menu, window, cx| {
-                    let Some(state) = menu_states.get(ix).cloned() else {
-                        return menu;
-                    };
-                    crate::pages::code::tab_menu::fill_code_tab_menu(
-                        menu,
-                        window,
-                        cx,
-                        menu_weak.clone(),
-                        state,
-                    )
-                });
-            for tab in &self.code.tabs {
-                tab_bar = tab_bar.child(self.code_editor_tab(cx, theme, tab));
-            }
-            let tabs = h_flex()
-                .relative()
-                .flex_1()
-                .min_w(px(0.))
-                .overflow_x_hidden()
-                .child(tab_bar)
-                .child(
-                    Scrollbar::horizontal(&self.code.tabs_scroll)
-                        .mode(ScrollbarMode::Always)
-                        .styles(|styles| {
-                            styles
-                                .thumb(|thumb| thumb.width(px(3.)).inset(px(1.)).radius(px(2.)))
-                                .thumb_hover(|thumb| {
-                                    thumb.width(px(4.)).inset(px(1.)).radius(px(2.))
-                                })
-                                .thumb_active(|thumb| {
-                                    thumb.width(px(4.)).inset(px(1.)).radius(px(2.))
-                                })
-                        }),
-                );
-            let mut bar = h_flex()
-                .items_center()
-                .gap_0()
-                .px_1()
-                .pt_1()
-                .w_full()
-                .flex_shrink_0()
-                .border_b_1()
-                .border_color(theme.border)
-                .bg(theme.tab_bar)
-                .child(tabs);
-            let save_target = cx.weak_entity();
-            let active_text = self.active_tab_ref().and_then(|tab| match &tab.content {
-                CodeTabContent::Text { editor } => {
-                    Some(code_tab_dirty(editor.read(cx).value().as_ref(), &tab.saved))
-                }
-                _ => None,
-            });
-            if let Some(dirty) = active_text {
-                bar = bar.child(
-                    Button::new("code-editor-save")
-                        .ghost()
-                        .small()
-                        .icon(IconName::Save)
-                        .tooltip(tr(lang, "codeSaveShortcut"))
-                        .when(dirty, |button| button.primary())
-                        .on_click(move |_, _, cx| {
-                            let target = save_target.clone();
-                            let _ = target.update(cx, |this, cx| {
-                                this.save_active_code_tab(cx);
-                            });
-                        }),
-                );
-            }
-            let others: Vec<(String, String)> = {
-                let active = self.code.active_tab.as_deref();
-                self.code
-                    .tabs
-                    .iter()
-                    .filter(|tab| Some(tab.path.as_str()) != active)
-                    .map(|tab| {
-                        let name = tab.path.rsplit('/').next().unwrap_or(&tab.path).to_string();
-                        (tab.path.clone(), name)
-                    })
-                    .collect()
-            };
-            if !others.is_empty() {
-                // 页签窄到省略后靠这枚菜单列出其它页签直接切换；只列出非当前页签。
-                let others = std::rc::Rc::new(others);
-                let menu_target = cx.weak_entity();
-                bar = bar.child(
-                    Button::new("code-editor-tabs-menu")
-                        .ghost()
-                        .small()
-                        .icon(IconName::Ellipsis)
-                        .tooltip(tr(lang, "codeEditorTabs"))
-                        .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
-                            let mut menu = menu.min_w(px(180.)).max_h(px(320.)).scrollable(true);
-                            for (path, name) in others.iter() {
-                                let target = menu_target.clone();
-                                let path = path.clone();
-                                menu = menu.item(PopupMenuItem::new(name.clone()).on_click(
-                                    move |_, _, cx| {
-                                        let target = target.clone();
-                                        let path = path.clone();
-                                        let _ = target.update(cx, |this, cx| {
-                                            this.code.active_tab = Some(path);
-                                            this.reveal_active_code_tab();
-                                            this.sync_code_media_for_active_tab(cx);
-                                            cx.notify();
-                                        });
-                                    },
-                                ));
-                            }
-                            menu
-                        }),
-                );
-            }
-            pane = pane.child(bar);
+            pane = pane.child(self.code_editor_tabs(cx, theme));
             if let Some(tab) = self.active_tab_ref() {
                 pane = pane.child(self.code_breadcrumbs_bar(cx, theme, tab));
             }
@@ -554,6 +431,9 @@ impl Shell {
                     self.code_archive_view(cx, theme, tab, view)
                 }
                 CodeTabContent::Binary => self.code_binary_view(cx, theme, tab),
+                CodeTabContent::Diff { state, notice } => {
+                    self.code_task_diff_view(cx, theme, state, notice.as_deref())
+                }
             },
             None => v_flex()
                 .flex_1()
@@ -579,89 +459,4 @@ impl Shell {
         pane.child(body).into_any_element()
     }
 
-    fn code_editor_tab(&self, cx: &mut Context<Self>, theme: &Theme, tab: &CodeTab) -> StyledTab {
-        let lang = self.lang;
-        let weak = cx.weak_entity();
-        let active = self.code.active_tab.as_deref() == Some(tab.path.as_str());
-        let dirty = match &tab.content {
-            CodeTabContent::Text { editor } => {
-                code_tab_dirty(editor.read(cx).value().as_ref(), &tab.saved)
-            }
-            _ => false,
-        };
-        let name = tab.path.rsplit('/').next().unwrap_or(&tab.path).to_string();
-        let select_target = weak.clone();
-        let select_path = tab.path.clone();
-        let close_target = weak;
-        let close_path = tab.path.clone();
-        StyledTab::new()
-            .flex_shrink_0()
-            .max_w(gpui_kit::relative(1.))
-            .when(active, |el| el.font_weight(FontWeight::SEMIBOLD))
-            .aria_label(name.clone())
-            .child(
-                h_flex()
-                    .items_center()
-                    .gap_1()
-                    .min_w(px(0.))
-                    .child(
-                        Icon::new(IconName::FileText)
-                            .size(px(12.))
-                            .text_color(if active {
-                                theme.tab_active_foreground
-                            } else {
-                                theme.muted_foreground
-                            }),
-                    )
-                    .child(
-                        div()
-                            .min_w(px(0.))
-                            .text_xs()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .child(name),
-                    )
-                    .when(tab.pinned, |el| {
-                        el.child(
-                            Icon::new(IconName::Pin)
-                                .size(px(11.))
-                                .text_color(theme.muted_foreground),
-                        )
-                    })
-                    .when(dirty, |el| {
-                        el.child(
-                            div()
-                                .text_xs()
-                                .text_color(theme.muted_foreground)
-                                .child("\u{25cf}"),
-                        )
-                    })
-                    .child(
-                        Button::new(SharedString::from(format!("code-tab-close-{}", tab.path)))
-                            .ghost()
-                            .small()
-                            .icon(IconName::X)
-                            .tooltip(tr(lang, "codeTabClose"))
-                            .on_click(move |_, _, cx| {
-                                cx.stop_propagation();
-                                let target = close_target.clone();
-                                let path = close_path.clone();
-                                let _ = target.update(cx, |this, cx| {
-                                    this.close_code_tab_path(&path, cx);
-                                    cx.notify();
-                                });
-                            }),
-                    ),
-            )
-            .on_click(move |_, _, app| {
-                let target = select_target.clone();
-                let path = select_path.clone();
-                let _ = target.update(app, |this, cx| {
-                    this.code.active_tab = Some(path);
-                    this.reveal_active_code_tab();
-                    this.sync_code_media_for_active_tab(cx);
-                    cx.notify();
-                });
-            })
-    }
 }

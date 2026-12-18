@@ -7,6 +7,7 @@
 //! for the scope of this slice and every deliberate difference.
 
 pub mod agents_md;
+pub mod checkpoints;
 pub mod events;
 pub mod file_access;
 pub mod history;

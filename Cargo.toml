@@ -7,7 +7,7 @@ edition = "2024"
 # an explicit workspace they still build, but `cargo test -p dao-rs` refuses to run a
 # package that has dev-dependencies and is "not a member" — so they are named here.
 [workspace]
-members = ["dao-rs", "crates/agent-rs", "crates/archive-rs", "crates/code-rs", "crates/cron-rs", "crates/skill-rs", "crates/mcp-probe", "crates/media-rs", "crates/policy-rs", "crates/terminal-rs"]
+members = ["dao-rs", "crates/agent-rs", "crates/archive-rs", "crates/checkpoint-rs", "crates/code-rs", "crates/cron-rs", "crates/skill-rs", "crates/mcp-probe", "crates/media-rs", "crates/policy-rs", "crates/terminal-rs"]
 resolver = "3"
 
 [dependencies]
@@ -28,6 +28,8 @@ policy-rs = { path = "crates/policy-rs" }
 # The MCP page's 测试连接: spawn / reach one server, handshake, list tools. No
 # gpui here — a probe runs on a background thread and answers with a struct.
 mcp-probe = { path = "crates/mcp-probe" }
+# Task checkpoints: a private git repository outside the workspace (ADR-222).
+checkpoint-rs = { path = "crates/checkpoint-rs" }
 # 任务台的发送按钮（ADR-100）：在后台线程跑一轮 ReAct 循环并把事件写回任务库。
 # 和上面几个 crate 一样不依赖 gpui，窗口只调 `prepare_launch` 与 `run_prepared_task`。
 agent-rs = { path = "crates/agent-rs" }

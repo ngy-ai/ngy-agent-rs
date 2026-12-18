@@ -17,9 +17,18 @@ impl CodeMode {
     pub(crate) fn retarget_tab_paths(&mut self, old_root: &Path) {
         for tab in &mut self.tabs {
             tab.path = code_tab_path_after_workspace_change(old_root, &tab.path);
+            if !tab.checkpoint_view {
+                tab.key = tab.path.clone();
+            }
         }
         if let Some(active) = self.active_tab.as_deref() {
-            self.active_tab = Some(code_tab_path_after_workspace_change(old_root, active));
+            let checkpoint_active = self
+                .tabs
+                .iter()
+                .any(|tab| tab.checkpoint_view && tab.key == active);
+            if !checkpoint_active {
+                self.active_tab = Some(code_tab_path_after_workspace_change(old_root, active));
+            }
         }
         if let Some(session) = self.media.as_mut() {
             session.path = code_tab_path_after_workspace_change(old_root, &session.path);

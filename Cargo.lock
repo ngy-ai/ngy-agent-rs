@@ -194,6 +194,7 @@ name = "agent-rs"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "checkpoint-rs",
  "chrono",
  "cron-rs",
  "dao-rs",
@@ -1044,6 +1045,17 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.3.2",
  "rand_core 0.10.1",
+]
+
+[[package]]
+name = "checkpoint-rs"
+version = "0.1.0"
+dependencies = [
+ "pycompat",
+ "serde",
+ "serde_json",
+ "sha1",
+ "tempfile",
 ]
 
 [[package]]
@@ -5216,6 +5228,7 @@ version = "0.1.0"
 dependencies = [
  "agent-rs",
  "archive-rs",
+ "checkpoint-rs",
  "chrono",
  "code-rs",
  "cron-rs",

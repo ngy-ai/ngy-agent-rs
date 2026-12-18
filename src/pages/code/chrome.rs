@@ -207,17 +207,27 @@ impl Shell {
         if let Some(tab) = self.active_tab_ref() {
             let detail = match &tab.content {
                 CodeTabContent::Text { editor } => {
-                    let dirty = code_tab_dirty(editor.read(cx).value().as_ref(), &tab.saved);
-                    let state = if dirty {
-                        tr(lang, "codeFileUnsaved")
+                    let language = code_language_for_path(&tab.path);
+                    if tab.read_only {
+                        format!("{language} \u{00b7} {}", tr(lang, "codeFileReadOnly"))
                     } else {
-                        tr(lang, "codeFileSaved")
-                    };
-                    format!("{} \u{00b7} {}", code_language_for_path(&tab.path), state)
+                        let dirty = code_tab_dirty(editor.read(cx).value().as_ref(), &tab.saved);
+                        let state = if dirty {
+                            tr(lang, "codeFileUnsaved")
+                        } else {
+                            tr(lang, "codeFileSaved")
+                        };
+                        format!("{language} \u{00b7} {state}")
+                    }
                 }
                 CodeTabContent::Media(_) => tr(lang, "codeFileMedia").to_string(),
                 CodeTabContent::Archive(_) => tr(lang, "codeFileArchive").to_string(),
                 CodeTabContent::Binary => tr(lang, "codeFileBinary").to_string(),
+                CodeTabContent::Diff { .. } => format!(
+                    "{} \u{00b7} {}",
+                    tr(lang, "revertPreview"),
+                    tr(lang, "codeFileReadOnly")
+                ),
             };
             bar = bar.child(
                 div()

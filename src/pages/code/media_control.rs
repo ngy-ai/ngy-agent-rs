@@ -28,7 +28,7 @@ impl Shell {
             self.code
                 .tabs
                 .iter()
-                .find(|tab| tab.path == active)
+                .find(|tab| tab.key == active)
                 .and_then(|tab| match &tab.content {
                     CodeTabContent::Media(kind @ (CodeMediaKind::Audio | CodeMediaKind::Video)) => {
                         Some((tab.path.clone(), *kind))

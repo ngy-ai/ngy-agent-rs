@@ -1,12 +1,6 @@
 //! The console's actions: folding, adding a session, copying a prompt, forking
-//! a turn, deleting one, and the reading the composer's meter shows.
-//!
-//! Three of the source menu's six entries answer with a notice here instead of
-//! doing what the web server did: editing or re-running a turn first truncates
-//! the session from that turn and undoes its file changes, and reverting changes
-//! reads the same checkpoint store — this window cannot read it (ADR-100 keeps
-//! ADR-041's rule for these entries; sending itself now runs through `agent-rs`).
-//! The notice is the menu entry saying so, in place of a silent click.
+//! or deleting a turn, and the reading the composer's meter shows. Editing /
+//! re-running and reverting live with the checkpoint dialog in `changes.rs`.
 
 use crate::*;
 
@@ -274,6 +268,14 @@ impl Shell {
             self.data.tasks.iter().map(|task| task.task_id.as_str()).collect();
         self.selected_task_ids
             .retain(|task_id| known.contains(task_id.as_str()));
+        let close_changes = self
+            .task_changes
+            .as_ref()
+            .is_some_and(|modal| !known.contains(modal.task_id.as_str()));
+        if close_changes {
+            self.task_changes = None;
+        }
+        drop(known);
         if let Some(task_id) = self.selected_task.clone()
             && !self
                 .data
@@ -366,7 +368,7 @@ impl Shell {
         };
         let mut failure: Option<String> = None;
         for task_id in &ids {
-            match store.delete_task(task_id) {
+            match agent_rs::checkpoints::delete_task_with_checkpoints(store, task_id) {
                 Ok(_) => {}
                 Err(error) => {
                     if failure.is_none() {
@@ -418,32 +420,11 @@ impl Shell {
         self.task_notice = Some(tr(self.lang, "taskCopyPromptDone").to_string());
     }
 
-    /// 重新执行: the web server truncated the session and re-created the turn
-    /// (`taskEditFlow.js`) after undoing its file changes; this window cannot
-    /// read the checkpoint store, so the composer is filled from the row's prompt
-    /// and the rule is stated.
-    pub(crate) fn rerun_task(
-        &mut self,
-        task_id: String,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.edit_composer_task(task_id, window, cx);
-        self.composer_error = Some(tr(self.lang, "guiComposerEditUnavailable").to_string());
-    }
-
     /// The frozen turn's refusal: edit, rerun, fork and revert all answer the
     /// same sentence instead of acting on a log that is still being written
     /// (the source disables exactly these four entries).
     pub(crate) fn frozen_task_refused(&mut self) {
         self.task_notice = Some(tr(self.lang, "guiTaskFrozen").to_string());
-    }
-
-    /// 撤销这个任务的改动: needs the checkpoint store the Python service owns
-    /// (`checkpoint_store_for_task`); the window says what is missing instead
-    /// of pretending.
-    pub(crate) fn revert_task_changes(&mut self) {
-        self.task_notice = Some(tr(self.lang, "guiTaskRevertUnavailable").to_string());
     }
 
     /// 从此处创建新的分支会话: the pure-database copy (`dao/forks.py`), the one
@@ -489,7 +470,7 @@ impl Shell {
         let Some(store) = &self.store else {
             return;
         };
-        match store.delete_task(&task_id) {
+        match agent_rs::checkpoints::delete_task_with_checkpoints(store, &task_id) {
             Ok(true) => {
                 let _ = self.reload_console();
             }

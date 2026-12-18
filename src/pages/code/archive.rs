@@ -107,6 +107,7 @@ impl Shell {
     ) {
         let view = self.new_code_archive_tab(listing, window, cx);
         self.code.tabs.push(CodeTab {
+            key: path.to_string(),
             path: path.to_string(),
             saved: String::new(),
             content: CodeTabContent::Archive(Box::new(view)),
@@ -114,6 +115,8 @@ impl Shell {
             pinned: false,
             open_mode: CodeOpenMode::Text,
             editor_subscription: None,
+            read_only: false,
+            checkpoint_view: false,
         });
         self.code.active_tab = Some(path.to_string());
         self.code.file_error = None;
@@ -150,23 +153,23 @@ impl Shell {
     /// 留在预览区里显示，不把整个页签变成错误页。
     pub(crate) fn select_code_archive_entry(
         &mut self,
-        path: &str,
+        key: &str,
         index: usize,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some((listing, entry)) = self
+        let Some((path, listing, entry)) = self
             .code
             .tabs
             .iter()
-            .find(|tab| tab.path == path)
+            .find(|tab| tab.key == key)
             .and_then(|tab| match &tab.content {
                 CodeTabContent::Archive(view) => view
                     .listing
                     .entries
                     .get(index)
                     .cloned()
-                    .map(|entry| (view.listing.clone(), entry)),
+                    .map(|entry| (tab.path.clone(), view.listing.clone(), entry)),
                 _ => None,
             })
         else {
@@ -183,7 +186,7 @@ impl Shell {
                 entry.link.clone().unwrap_or_default()
             )),
             archive_rs::ArchiveEntryKind::File => {
-                let Some(absolute) = self.code_media_abs_path(path) else {
+                let Some(absolute) = self.code_media_abs_path(&path) else {
                     return;
                 };
                 match archive_rs::read_entry(&absolute, &listing, index, ARCHIVE_PREVIEW_BYTES) {
@@ -225,7 +228,7 @@ impl Shell {
             }
         };
         for tab in &mut self.code.tabs {
-            if tab.path != path {
+            if tab.key != key {
                 continue;
             }
             if let CodeTabContent::Archive(view) = &mut tab.content {
@@ -239,11 +242,11 @@ impl Shell {
 
     pub(crate) fn clear_code_archive_preview(
         &mut self,
-        path: &str,
+        key: &str,
         cx: &mut Context<Self>,
     ) {
         for tab in &mut self.code.tabs {
-            if tab.path != path {
+            if tab.key != key {
                 continue;
             }
             if let CodeTabContent::Archive(view) = &mut tab.content {
@@ -373,7 +376,7 @@ impl Shell {
             let listing = listing.clone();
             let selected = view.selected;
             let weak = cx.weak_entity();
-            let row_path = tab.path.clone();
+            let row_path = tab.key.clone();
             let row_theme = (*theme).clone();
             let row_lang = lang;
             let row_prefix = tab.path.clone();
@@ -433,7 +436,7 @@ impl Shell {
             split = split.child(self.code_archive_preview_pane(cx, theme, tab, view));
         }
         let drag_target = cx.weak_entity();
-        let drag_path = tab.path.clone();
+        let drag_path = tab.key.clone();
         split = split.on_drag_move::<CodeArchiveDrag>(move |event, window, cx| {
             let height = clamp_code_archive_preview_height(
                 (event.bounds.bottom() - event.event.position.y).as_f32(),
@@ -442,7 +445,7 @@ impl Shell {
             let target = drag_target.clone();
             let path = drag_path.clone();
             let _ = target.update(cx, |this, cx| {
-                let Some(tab) = this.code.tabs.iter_mut().find(|tab| tab.path == path) else {
+                let Some(tab) = this.code.tabs.iter_mut().find(|tab| tab.key == path) else {
                     return;
                 };
                 let CodeTabContent::Archive(view) = &mut tab.content else {

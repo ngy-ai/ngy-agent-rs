@@ -43,7 +43,7 @@ pub(crate) use code::{
     CodeMediaInfoTab, CodeMediaPhase, CodeMediaSession, CodeMode, CodePrompt, CodeTab,
     CodeTabContent, CodeTerminalSession, CodeView,
 };
-pub(crate) use tasks::TaskRowLayout;
+pub(crate) use tasks::{TaskChangesState, TaskRowLayout};
 pub(crate) use tasks::workspace_menu::{fill_group_menu, workspace_delete_question};
 pub(crate) use overview::*;
 pub(crate) use skills::*;

@@ -18,6 +18,7 @@
 //! poll that keeps a running turn fresh.
 
 mod actions;
+pub(crate) mod changes;
 pub(crate) mod composer;
 pub(crate) mod composer_rich;
 pub(crate) mod composer_rich_ui;
@@ -38,6 +39,7 @@ pub(crate) use actions::workspace_header_child_index;
 pub(crate) use actions::{
     folded_workspaces_for, kept_workspace_for_restore, newest_workspace_session,
 };
+pub(crate) use changes::TaskChangesState;
 pub(crate) use task_list::TaskRowLayout;
 pub(crate) mod workspace_menu;
 

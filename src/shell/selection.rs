@@ -19,6 +19,7 @@ impl Shell {
     /// an empty transcript and a broken one look the same otherwise.
     pub(crate) fn select_task(&mut self, task_id: String) {
         self.task_pane.reset_for_task();
+        self.task_changes = None;
         self.events = match &self.store {
             Some(store) => match store.list_events(&task_id) {
                 Ok(events) => events,

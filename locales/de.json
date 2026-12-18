@@ -167,6 +167,8 @@
   "revertSending": "Wird rückgängig gemacht...",
   "revertCancel": "Schließen",
   "taskChangesView": "Änderungen anzeigen",
+  "taskChangesDiff": "Diff anzeigen",
+  "taskChangesDiffFailed": "Diff konnte nicht angezeigt werden: {}",
   "taskChangesTitle": "Geänderte Dateien",
   "taskChangesHint": "Von dieser Aufgabe geänderte Dateien. Eine danach bearbeitete Datei kann nicht rückgängig gemacht werden.",
   "taskChangesFiles": "Dateien",

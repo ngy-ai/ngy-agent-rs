@@ -324,6 +324,7 @@ impl Shell {
             collapsed_orphans: false,
             task_notice: None,
             task_delete_pending: None,
+            task_changes: None,
             context_usage: None,
             composer_query,
             composer_model: None,

@@ -176,6 +176,7 @@ fn tool_scenarios_match_the_source() {
             session_rules: std::sync::Mutex::new(Vec::new()),
             session_id: String::new(),
             task_id: String::new(),
+            checkpoint: None,
             should_stop: None,
             permission_mode: PermissionMode::AutoApprove,
         };

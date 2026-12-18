@@ -1,11 +1,9 @@
 //! The turn list: search box, twelve turns per page, and each turn's
 //! 「更多操作」 menu at the right end of the row (`TaskRowActions.jsx`).
 //!
-//! The source's menu has six entries. Copying the prompt and deleting work
-//! here; editing fills the composer as before; re-running and reverting need the
-//! checkpoint store the window cannot read and explain instead (ADR-100);
-//! forking — a pure database copy — is ported through
-//! `dao_rs::Store::fork_session_through_task`.
+//! The source's menu has six entries: copying the prompt, editing, re-running,
+//! forking, reverting and deleting. Editing / re-running truncate from the turn
+//! first; reverting opens the checkpoint-changes dialog (ADR-222).
 
 use super::runtime::task_running_status;
 use super::{TASK_PAGE_SIZE, apply_task_page};
@@ -426,7 +424,7 @@ impl Shell {
         let edit = Rc::new((weak.clone(), task_id.clone(), frozen));
         let rerun = Rc::new((weak.clone(), task_id.clone(), frozen));
         let fork = Rc::new((weak.clone(), task_id.clone(), frozen));
-        let revert = Rc::new((weak.clone(), frozen));
+        let revert = Rc::new((weak.clone(), task_id.clone(), frozen));
         let delete = Rc::new((weak, task_id.clone(), shorten(&task.query, 40)));
 
         Button::new(SharedString::from(format!("task-menu-{task_id}")))
@@ -499,12 +497,12 @@ impl Shell {
                     .item(
                         PopupMenuItem::new(tr(lang, "taskRevert").to_string())
                             .on_click(move |_, _, cx| {
-                                let (target, frozen) = revert.as_ref().clone();
+                                let (target, task_id, frozen) = revert.as_ref().clone();
                                 let _ = target.update(cx, |this, cx| {
                                     if frozen {
                                         this.frozen_task_refused();
                                     } else {
-                                        this.revert_task_changes();
+                                        this.open_task_changes(task_id);
                                     }
                                     cx.notify();
                                 });

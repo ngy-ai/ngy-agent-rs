@@ -53,14 +53,9 @@ pub(crate) fn live_task_work(own_active: bool, selected_status: Option<&str>) ->
 impl Shell {
     /// 发送按钮：校验、用 `agent-rs` 落任务行、把循环交给后台执行器，然后让任务台跟着
     /// 这一轮走。空提示词按源的前端规则直接不发（不算错误）；超长先拦下来给本地化
-    /// 提示，不惊动后台；编辑模式需要先截断会话（还要撤销原任务的文件改动），本窗口
-    /// 读不到检查点记录，所以在这里说清楚，不悄悄把编辑当成新任务追加。
+    /// 提示；编辑模式先撤销原任务并截断它之后的轮次，冲突时保留原任务与编辑态。
     pub(crate) fn send_composer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.task_runtime.active.is_some() {
-            return;
-        }
-        if self.composer_editing.is_some() {
-            self.composer_error = Some(tr(self.lang, "guiComposerEditUnavailable").to_string());
             return;
         }
         let (query, images) = self.composer_prompt(cx);
@@ -70,6 +65,24 @@ impl Shell {
         if query.chars().count() > agent_rs::history::MAX_MESSAGE_CHARS {
             self.composer_error = Some(tr(self.lang, "taskFormQueryTooLong").to_string());
             return;
+        }
+        if let Some(edit_task_id) = self.composer_editing.clone() {
+            let session_id = self.selected_session.clone();
+            let outcome =
+                match self.truncate_for_replacement(&edit_task_id, session_id.as_deref()) {
+                    Ok(outcome) => outcome,
+                    Err(error) => {
+                        self.composer_error = Some(error);
+                        return;
+                    }
+                };
+            if !outcome.deleted {
+                self.composer_error = Some(
+                    super::changes::revert_blocked_message(self.lang, &outcome.blocked),
+                );
+                return;
+            }
+            self.composer_editing = None;
         }
         let request = agent_rs::launch::LaunchRequest {
             query,
@@ -85,24 +98,37 @@ impl Shell {
                 .or_else(|| self.data.agents.first().map(|agent| agent.agent_id.clone())),
             permission_mode: self.composer_permission.clone(),
         };
+        if let Err(error) = self.launch_task_request(request, window, cx, true) {
+            self.composer_error = Some(error);
+        }
+    }
+
+    /// 落一轮新任务并交给后台执行器。`clear_composer` 只在输入框提交时为真；
+    /// 从行菜单重新执行沿用当前输入框里尚未发送的草稿。
+    pub(crate) fn launch_task_request(
+        &mut self,
+        request: agent_rs::launch::LaunchRequest,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        clear_composer: bool,
+    ) -> Result<(), String> {
         let prepared = match self
             .store
             .as_ref()
             .map(|store| agent_rs::launch::prepare_launch(store, &request))
         {
             Some(Ok(prepared)) => prepared,
-            Some(Err(error)) => {
-                self.composer_error = Some(error.detail);
-                return;
-            }
-            None => return,
+            Some(Err(error)) => return Err(error.detail),
+            None => return Err("Storage unavailable.".to_string()),
         };
         let task_id = prepared.task_id.clone();
+        if clear_composer {
+            self.composer_query
+                .update(cx, |state, cx| state.set_value("", window, cx));
+            self.composer_refs.clear();
+            self.composer_mention = None;
+        }
         self.composer_error = None;
-        self.composer_query
-            .update(cx, |state, cx| state.set_value("", window, cx));
-        self.composer_refs.clear();
-        self.composer_mention = None;
         let prompts = std::sync::Arc::new(agent_rs::prompts::PromptBroker::new());
         self.task_runtime.active = Some(ActiveTaskRun {
             task_id: task_id.clone(),
@@ -110,7 +136,11 @@ impl Shell {
             prompts: prompts.clone(),
         });
         if let Err(error) = self.reload_console() {
-            self.composer_error = Some(error);
+            if clear_composer {
+                self.composer_error = Some(error);
+            } else {
+                self.task_notice = Some(error);
+            }
         }
         // 新任务排在这一会话的末尾：选中它，把分页落在最后一页，日志区空着等第一
         // 批事件到达。
@@ -125,6 +155,7 @@ impl Shell {
         self.ensure_task_poll(cx);
         self.ensure_prompt_poll(window, cx);
         self.spawn_task_run(prepared, prompts, cx);
+        Ok(())
     }
 
     /// 把一轮已落行的任务交给 GPUI 后台执行器；跑完后回到界面收尾并按需报告失败。
@@ -350,7 +381,7 @@ impl Shell {
         self.clear_task_prompt()
     }
 
-    fn clear_task_prompt(&mut self) -> bool {
+    pub(crate) fn clear_task_prompt(&mut self) -> bool {
         if self.task_runtime.prompt.permission.is_none()
             && self.task_runtime.prompt.question.is_none()
         {

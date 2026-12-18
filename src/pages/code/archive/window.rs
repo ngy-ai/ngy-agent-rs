@@ -92,8 +92,8 @@ impl CodeArchiveWindow {
 impl Shell {
     /// 把选中的归档条目预览开进独立窗口：只带一份快照，不复制条目列表；
     /// 目录 / 链接说明与读取错误没有可读内容，不在这里开窗。
-    pub(super) fn open_code_archive_window(&mut self, path: &str, cx: &mut Context<Self>) {
-        let Some(tab) = self.code.tabs.iter().find(|tab| tab.path == path) else {
+    pub(super) fn open_code_archive_window(&mut self, key: &str, cx: &mut Context<Self>) {
+        let Some(tab) = self.code.tabs.iter().find(|tab| tab.key == key) else {
             return;
         };
         let CodeTabContent::Archive(view) = &tab.content else {
@@ -116,7 +116,7 @@ impl Shell {
         };
         let payload = CodeArchiveWindowPayload::new(
             self.lang,
-            path,
+            &tab.path,
             entry,
             editor.read(cx).value().to_string(),
             *binary,

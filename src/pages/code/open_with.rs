@@ -329,7 +329,7 @@ impl Shell {
         if !code_open_mode_available(path, mode) {
             return;
         }
-        let Some(tab) = self.code.tabs.iter().find(|tab| tab.path == path) else {
+        let Some(tab) = self.code.tabs.iter().find(|tab| tab.key == path) else {
             return;
         };
         if !matches!(tab.content, CodeTabContent::Text { .. }) {
@@ -352,7 +352,7 @@ impl Shell {
                 return;
             }
         }
-        let Some(tab) = self.code.tabs.iter_mut().find(|tab| tab.path == path) else {
+        let Some(tab) = self.code.tabs.iter_mut().find(|tab| tab.key == path) else {
             return;
         };
         tab.open_mode = mode;
@@ -395,13 +395,15 @@ impl Shell {
         editor: &Entity<EditorState>,
     ) -> AnyElement {
         match tab.open_mode {
-            CodeOpenMode::Text => code_editor_widget(editor),
+            CodeOpenMode::Text => code_editor_widget(editor, tab.read_only),
             CodeOpenMode::HtmlPreview
             | CodeOpenMode::LivePreview
             | CodeOpenMode::MarkdownPreview => self
                 .code_doc_preview_body(cx, theme, tab)
-                .unwrap_or_else(|| code_editor_widget(editor)),
-            CodeOpenMode::MarkdownSplit => self.code_markdown_split_body(cx, theme, editor),
+                .unwrap_or_else(|| code_editor_widget(editor, tab.read_only)),
+            CodeOpenMode::MarkdownSplit => {
+                self.code_markdown_split_body(cx, theme, editor, tab.read_only)
+            }
             CodeOpenMode::ImageViewer => self.code_svg_image_view(cx, theme, tab, editor),
         }
     }
@@ -413,6 +415,7 @@ impl Shell {
         cx: &mut Context<Self>,
         theme: &Theme,
         editor: &Entity<EditorState>,
+        read_only: bool,
     ) -> AnyElement {
         let text = editor.read(cx).value().to_string();
         h_flex()
@@ -422,7 +425,7 @@ impl Shell {
             .min_w(px(0.))
             .w_full()
             .items_stretch()
-            .child(code_editor_widget(editor))
+            .child(code_editor_widget(editor, read_only))
             .child(div().w(px(1.)).h_full().flex_shrink_0().bg(theme.border))
             .child(
                 v_flex()
@@ -439,13 +442,13 @@ impl Shell {
     }
 }
 
-fn code_editor_widget(editor: &Entity<EditorState>) -> AnyElement {
+fn code_editor_widget(editor: &Entity<EditorState>, read_only: bool) -> AnyElement {
     div()
         .flex_1()
         .min_h(px(0.))
         .min_w(px(0.))
         .w_full()
         .h_full()
-        .child(Editor::new(editor).w_full().h_full())
+        .child(Editor::new(editor).readonly(read_only).w_full().h_full())
         .into_any_element()
 }

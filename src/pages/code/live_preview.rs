@@ -69,7 +69,7 @@ impl Shell {
         let Some(active) = self.code.active_tab.clone() else {
             return;
         };
-        let Some(tab) = self.code.tabs.iter_mut().find(|tab| tab.path == active) else {
+        let Some(tab) = self.code.tabs.iter_mut().find(|tab| tab.key == active) else {
             return;
         };
         if !code_tab_matches_path(&root, &tab.path, &entry) {

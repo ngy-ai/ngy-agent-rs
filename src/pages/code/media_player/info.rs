@@ -160,7 +160,7 @@ impl Shell {
         let Some(focus_handle) = session.info_focus.clone() else {
             return div().into_any_element();
         };
-        let Some(tab) = self.code.tabs.iter().find(|tab| tab.path == session.path) else {
+        let Some(tab) = self.code.tabs.iter().find(|tab| tab.key == session.path) else {
             return div().into_any_element();
         };
         let tabs = code_media_info_tabs(session.metadata.as_ref());

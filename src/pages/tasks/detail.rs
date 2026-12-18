@@ -57,6 +57,24 @@ impl Shell {
                 self.error = Some(trf(self.lang, "guiLoadTasksFailed", &[&error]));
             }
         }
+        // 结果区「查看变更」要在点开前就显示文件数（ADR-222）。运行中的任务
+        // 还在写检查点，等这一轮停下再读一次；读到后打上 checked，轮询不会
+        // 每秒再跑两次 git。
+        let running = self
+            .data
+            .tasks
+            .iter()
+            .find(|task| task.task_id == task_id)
+            .is_some_and(|task| task_running_status(&task.status));
+        if !running && !self.task_pane.changes_checked {
+            self.task_pane.changes_checked = true;
+            self.task_pane.changes_count = self.store.as_ref().and_then(|store| {
+                agent_rs::checkpoints::task_changes(store, &task_id)
+                    .ok()
+                    .filter(|payload| payload.available)
+                    .map(|payload| payload.files.len())
+            });
+        }
     }
 
     /// 清空待办: the session's plan is deleted and the panel disappears with
@@ -97,12 +115,6 @@ impl Shell {
 
     pub(crate) fn close_task_result_fullscreen(&mut self) {
         self.task_pane.result_fullscreen = false;
-    }
-
-    /// 查看变更: reads the same checkpoint store the undo entry needs, so it
-    /// answers with the same explanation instead of a silent click (ADR-100).
-    pub(crate) fn task_changes_unavailable(&mut self) {
-        self.revert_task_changes();
     }
 
     /// The basic + runtime fact grid and the two collapsible sections.

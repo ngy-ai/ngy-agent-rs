@@ -189,6 +189,8 @@ pub struct ToolEnv {
     pub session_rules: Mutex<Vec<(String, String)>>,
     pub session_id: String,
     pub task_id: String,
+    /// The private git history this run's mutating tool calls are recorded in.
+    pub checkpoint: Option<Arc<checkpoint_rs::CheckpointStore>>,
     pub should_stop: Option<Arc<AtomicBool>>,
     pub permission_mode: PermissionMode,
 }
@@ -208,6 +210,7 @@ impl ToolEnv {
             session_rules: Mutex::new(Vec::new()),
             session_id: String::new(),
             task_id: String::new(),
+            checkpoint: None,
             should_stop: None,
             permission_mode,
         }

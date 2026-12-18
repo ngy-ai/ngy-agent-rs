@@ -178,6 +178,9 @@ pub fn run_prepared_task_with_broker(
     env.prompts = prompts;
     env.session_id = prepared.task.session_id.clone();
     env.task_id = task_id.clone();
+    env.checkpoint =
+        checkpoint_rs::CheckpointStore::for_run(prepared.base_dir.as_deref(), &task_id)
+            .map(Arc::new);
     env.should_stop = Some(cancel.clone());
     let mut registry =
         ToolRegistry::with_schema_protocol(Arc::new(env), tool_names, &schema_protocol);

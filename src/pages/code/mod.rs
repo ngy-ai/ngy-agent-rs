@@ -21,6 +21,7 @@ pub(crate) mod archive_rows;
 pub(crate) mod breadcrumbs;
 pub(crate) mod chrome;
 pub(crate) mod editor;
+pub(crate) mod editor_tabs;
 pub(crate) mod doc_preview;
 pub(crate) mod explorer;
 pub(crate) mod file_kind;
@@ -37,6 +38,7 @@ pub(crate) mod retarget;
 pub(crate) mod search;
 pub(crate) mod source;
 pub(crate) mod tab_menu;
+pub(crate) mod task_diff;
 pub(crate) mod terminal;
 
 use agent_pane::{CodeAiDrag, clamp_code_ai_width};
@@ -192,10 +194,20 @@ pub(crate) enum CodeTabContent {
     Media(CodeMediaKind),
     Archive(Box<archive::CodeArchiveTab>),
     Binary,
+    /// 任务检查点里单个文件的只读 diff（ADR-222）：数据来自 checkpoint 仓库，
+    /// 不回写磁盘，也不参与普通文件页签的按路径判重。
+    Diff {
+        state: Entity<gpui_kit::component::diff::DiffState>,
+        notice: Option<String>,
+    },
 }
 
 /// 编辑器里的一个文件页签。
 pub(crate) struct CodeTab {
+    /// 页签在本窗口里的唯一键：普通文件页签就是 `path`；检查点的 diff / 已删除
+    /// 文件快照页签用带任务前缀的键，这样同一文件可以同时开内容页签与 diff 页签
+    /// （ADR-222）。
+    pub(crate) key: String,
     pub(crate) path: String,
     /// 最近一次从磁盘读到 / 写回磁盘的内容，用来判断「未保存」；媒体与
     /// 压缩包页签没有文本，记空串。
@@ -212,6 +224,11 @@ pub(crate) struct CodeTab {
     /// 文本编辑器的 `InputEvent::Change` 订阅：MD 混合靠它让右侧预览随输入
     /// 重画，页签关闭时随 `CodeTab` 一起释放。
     pub(crate) editor_subscription: Option<Subscription>,
+    /// 只读文本快照（任务删掉的文件）：编辑器可以选中复制，但不能写回磁盘。
+    pub(crate) read_only: bool,
+    /// 从任务检查点打开的内容 / diff：右键菜单不再把它当作磁盘文件重开或加入
+    /// 聊天（ADR-222）。
+    pub(crate) checkpoint_view: bool,
 }
 
 /// 终端面板的会话：子进程、VT 屏幕、解码器与自动滚动句柄。

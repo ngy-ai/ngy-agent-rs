@@ -167,6 +167,8 @@
   "revertSending": "Undoing...",
   "revertCancel": "Close",
   "taskChangesView": "View changes",
+  "taskChangesDiff": "View diff",
+  "taskChangesDiffFailed": "Could not display diff: {}",
   "taskChangesTitle": "Changed files",
   "taskChangesHint": "Files this task changed. A file edited after the task wrote it cannot be undone.",
   "taskChangesFiles": "files",

@@ -352,7 +352,7 @@ impl Shell {
             .code
             .tabs
             .iter()
-            .find(|tab| tab.path == path)
+            .find(|tab| tab.key == path)
             .and_then(|tab| match &tab.content {
                 CodeTabContent::Text { editor } => Some(editor.read(cx).value().to_string()),
                 _ => None,
@@ -505,7 +505,7 @@ impl Shell {
             .code
             .tabs
             .iter()
-            .find(|tab| tab.path == path)
+            .find(|tab| tab.key == path)
             .and_then(|tab| match &tab.content {
                 CodeTabContent::Text { editor } => Some(editor.read(cx).value().to_string()),
                 _ => None,
