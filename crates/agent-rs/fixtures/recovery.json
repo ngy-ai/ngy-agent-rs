@@ -1,0 +1,1668 @@
+{
+ "_source": "task_recovery/transcript.py, agent/runtime/naming.py, agent/runtime/memory_extract.py",
+ "recovery": [
+  {
+   "name": "no_request_restarts",
+   "events": [
+    {
+     "event_id": "debug-Starting ReAct loop-0",
+     "task_id": "task-1",
+     "category": "debug",
+     "title": "Starting ReAct loop",
+     "source": "agent",
+     "data": {
+      "max_steps": 8,
+      "query": "rename the file"
+     },
+     "collapsed": true
+    }
+   ],
+   "default_max_steps": 8,
+   "provider": null,
+   "expected": {
+    "mode": "restart",
+    "next_step": 1,
+    "max_steps": 8,
+    "reused_tool_results": 0,
+    "unresolved_tool_calls": 0,
+    "reason": "no model request was recorded",
+    "status": null,
+    "result": "",
+    "messages": []
+   }
+  },
+  {
+   "name": "request_without_response",
+   "events": [
+    {
+     "event_id": "debug-Starting ReAct loop-0",
+     "task_id": "task-1",
+     "category": "debug",
+     "title": "Starting ReAct loop",
+     "source": "agent",
+     "data": {
+      "max_steps": 8,
+      "query": "rename the file",
+      "initial_messages": [
+       {
+        "role": "system",
+        "content": "you are an agent"
+       },
+       {
+        "role": "user",
+        "content": "rename the file"
+       }
+      ]
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "llm_request-LLM request Step 1-1",
+     "task_id": "task-1",
+     "category": "llm_request",
+     "title": "LLM request Step 1",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "provider": "openai-compatible",
+      "raw_request": {
+       "model": "m",
+       "messages": [
+        {
+         "role": "system",
+         "content": "you are an agent"
+        },
+        {
+         "role": "user",
+         "content": "rename the file"
+        }
+       ]
+      }
+     },
+     "collapsed": true
+    }
+   ],
+   "default_max_steps": 8,
+   "provider": null,
+   "expected": {
+    "mode": "continue",
+    "next_step": 1,
+    "max_steps": 8,
+    "reused_tool_results": 0,
+    "unresolved_tool_calls": 0,
+    "reason": "continue from the request of step 1",
+    "status": null,
+    "result": "",
+    "messages": [
+     {
+      "role": "system",
+      "content": "you are an agent"
+     },
+     {
+      "role": "user",
+      "content": "rename the file"
+     }
+    ]
+   }
+  },
+  {
+   "name": "recorded_result_reused",
+   "events": [
+    {
+     "event_id": "debug-Starting ReAct loop-0",
+     "task_id": "task-1",
+     "category": "debug",
+     "title": "Starting ReAct loop",
+     "source": "agent",
+     "data": {
+      "max_steps": 8,
+      "query": "rename the file",
+      "initial_messages": [
+       {
+        "role": "system",
+        "content": "you are an agent"
+       },
+       {
+        "role": "user",
+        "content": "rename the file"
+       }
+      ]
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "llm_request-LLM request Step 1-1",
+     "task_id": "task-1",
+     "category": "llm_request",
+     "title": "LLM request Step 1",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "provider": "openai-compatible",
+      "raw_request": {
+       "model": "m",
+       "messages": [
+        {
+         "role": "system",
+         "content": "you are an agent"
+        },
+        {
+         "role": "user",
+         "content": "rename the file"
+        }
+       ]
+      }
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "llm_response-LLM response Step 1-1",
+     "task_id": "task-1",
+     "category": "llm_response",
+     "title": "LLM response Step 1",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "content": "",
+      "raw_response": {
+       "object": "chat.completion",
+       "choices": [
+        {
+         "index": 0,
+         "message": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+           {
+            "id": "call-1",
+            "type": "function",
+            "function": {
+             "name": "edit_file",
+             "arguments": "{}"
+            }
+           }
+          ]
+         },
+         "finish_reason": "stop"
+        }
+       ]
+      }
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "tool_result-Tool result: edit_file-1",
+     "task_id": "task-1",
+     "category": "tool_result",
+     "title": "Tool result: edit_file",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "name": "edit_file",
+      "tool_call_id": "call-1",
+      "result": "file renamed"
+     },
+     "collapsed": true
+    }
+   ],
+   "default_max_steps": 8,
+   "provider": null,
+   "expected": {
+    "mode": "continue",
+    "next_step": 2,
+    "max_steps": 8,
+    "reused_tool_results": 1,
+    "unresolved_tool_calls": 0,
+    "reason": "continue from the request of step 1",
+    "status": null,
+    "result": "",
+    "messages": [
+     {
+      "role": "system",
+      "content": "you are an agent"
+     },
+     {
+      "role": "user",
+      "content": "rename the file"
+     },
+     {
+      "role": "assistant",
+      "content": "",
+      "tool_calls": [
+       {
+        "id": "call-1",
+        "type": "function",
+        "function": {
+         "name": "edit_file",
+         "arguments": "{}"
+        }
+       }
+      ]
+     },
+     {
+      "role": "tool",
+      "tool_call_id": "call-1",
+      "name": "edit_file",
+      "content": "file renamed"
+     }
+    ]
+   }
+  },
+  {
+   "name": "unresolved_call_not_replayed",
+   "events": [
+    {
+     "event_id": "debug-Starting ReAct loop-0",
+     "task_id": "task-1",
+     "category": "debug",
+     "title": "Starting ReAct loop",
+     "source": "agent",
+     "data": {
+      "max_steps": 8,
+      "query": "rename the file",
+      "initial_messages": [
+       {
+        "role": "system",
+        "content": "you are an agent"
+       },
+       {
+        "role": "user",
+        "content": "rename the file"
+       }
+      ]
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "llm_request-LLM request Step 1-1",
+     "task_id": "task-1",
+     "category": "llm_request",
+     "title": "LLM request Step 1",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "provider": "openai-compatible",
+      "raw_request": {
+       "model": "m",
+       "messages": [
+        {
+         "role": "system",
+         "content": "you are an agent"
+        },
+        {
+         "role": "user",
+         "content": "rename the file"
+        }
+       ]
+      }
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "llm_response-LLM response Step 1-1",
+     "task_id": "task-1",
+     "category": "llm_response",
+     "title": "LLM response Step 1",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "content": "",
+      "raw_response": {
+       "object": "chat.completion",
+       "choices": [
+        {
+         "index": 0,
+         "message": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+           {
+            "id": "call-1",
+            "type": "function",
+            "function": {
+             "name": "exec_command",
+             "arguments": "{}"
+            }
+           }
+          ]
+         },
+         "finish_reason": "stop"
+        }
+       ]
+      }
+     },
+     "collapsed": true
+    }
+   ],
+   "default_max_steps": 8,
+   "provider": null,
+   "expected": {
+    "mode": "continue",
+    "next_step": 2,
+    "max_steps": 8,
+    "reused_tool_results": 0,
+    "unresolved_tool_calls": 1,
+    "reason": "continue from the request of step 1",
+    "status": null,
+    "result": "",
+    "messages": [
+     {
+      "role": "system",
+      "content": "you are an agent"
+     },
+     {
+      "role": "user",
+      "content": "rename the file"
+     },
+     {
+      "role": "assistant",
+      "content": "",
+      "tool_calls": [
+       {
+        "id": "call-1",
+        "type": "function",
+        "function": {
+         "name": "exec_command",
+         "arguments": "{}"
+        }
+       }
+      ]
+     },
+     {
+      "role": "tool",
+      "tool_call_id": "call-1",
+      "name": "exec_command",
+      "content": "[recovery] The process restarted before this tool call recorded a result, so whether it took effect is unknown. Do not repeat it blindly: inspect the current state first, and run it again only if the inspection shows it did not happen."
+     }
+    ]
+   }
+  },
+  {
+   "name": "final_answer_settles",
+   "events": [
+    {
+     "event_id": "debug-Starting ReAct loop-0",
+     "task_id": "task-1",
+     "category": "debug",
+     "title": "Starting ReAct loop",
+     "source": "agent",
+     "data": {
+      "max_steps": 8,
+      "query": "rename the file",
+      "initial_messages": [
+       {
+        "role": "system",
+        "content": "you are an agent"
+       },
+       {
+        "role": "user",
+        "content": "rename the file"
+       }
+      ]
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "llm_request-LLM request Step 1-1",
+     "task_id": "task-1",
+     "category": "llm_request",
+     "title": "LLM request Step 1",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "provider": "openai-compatible",
+      "raw_request": {
+       "model": "m",
+       "messages": [
+        {
+         "role": "system",
+         "content": "you are an agent"
+        },
+        {
+         "role": "user",
+         "content": "rename the file"
+        }
+       ]
+      }
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "llm_response-LLM response Step 1-1",
+     "task_id": "task-1",
+     "category": "llm_response",
+     "title": "LLM response Step 1",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "content": "done, file renamed",
+      "raw_response": {
+       "object": "chat.completion",
+       "choices": [
+        {
+         "index": 0,
+         "message": {
+          "role": "assistant",
+          "content": "done, file renamed"
+         },
+         "finish_reason": "stop"
+        }
+       ]
+      }
+     },
+     "collapsed": true
+    }
+   ],
+   "default_max_steps": 8,
+   "provider": null,
+   "expected": {
+    "mode": "settle",
+    "next_step": 1,
+    "max_steps": 9,
+    "reused_tool_results": 0,
+    "unresolved_tool_calls": 0,
+    "reason": "the model answered before the restart",
+    "status": "success",
+    "result": "done, file renamed",
+    "messages": []
+   }
+  },
+  {
+   "name": "terminal_success",
+   "events": [
+    {
+     "event_id": "debug-Starting ReAct loop-0",
+     "task_id": "task-1",
+     "category": "debug",
+     "title": "Starting ReAct loop",
+     "source": "agent",
+     "data": {
+      "max_steps": 8,
+      "query": "rename the file",
+      "initial_messages": [
+       {
+        "role": "system",
+        "content": "you are an agent"
+       },
+       {
+        "role": "user",
+        "content": "rename the file"
+       }
+      ]
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "llm_request-LLM request Step 1-1",
+     "task_id": "task-1",
+     "category": "llm_request",
+     "title": "LLM request Step 1",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "provider": "openai-compatible",
+      "raw_request": {
+       "model": "m",
+       "messages": [
+        {
+         "role": "system",
+         "content": "you are an agent"
+        },
+        {
+         "role": "user",
+         "content": "rename the file"
+        }
+       ]
+      }
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "llm_response-LLM response Step 1-1",
+     "task_id": "task-1",
+     "category": "llm_response",
+     "title": "LLM response Step 1",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "content": "all done",
+      "raw_response": {
+       "object": "chat.completion",
+       "choices": [
+        {
+         "index": 0,
+         "message": {
+          "role": "assistant",
+          "content": "all done"
+         },
+         "finish_reason": "stop"
+        }
+       ]
+      }
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "debug-Task finished-0",
+     "task_id": "task-1",
+     "category": "debug",
+     "title": "Task finished",
+     "source": "agent",
+     "data": {
+      "result": "all done"
+     },
+     "collapsed": true
+    }
+   ],
+   "default_max_steps": 8,
+   "provider": null,
+   "expected": {
+    "mode": "settle",
+    "next_step": 1,
+    "max_steps": 9,
+    "reused_tool_results": 0,
+    "unresolved_tool_calls": 0,
+    "reason": "already concluded by 'Task finished'",
+    "status": "success",
+    "result": "all done",
+    "messages": []
+   }
+  },
+  {
+   "name": "terminal_failed",
+   "events": [
+    {
+     "event_id": "debug-Starting ReAct loop-0",
+     "task_id": "task-1",
+     "category": "debug",
+     "title": "Starting ReAct loop",
+     "source": "agent",
+     "data": {
+      "max_steps": 8,
+      "query": "rename the file",
+      "initial_messages": [
+       {
+        "role": "system",
+        "content": "you are an agent"
+       },
+       {
+        "role": "user",
+        "content": "rename the file"
+       }
+      ]
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "debug-Task failed-0",
+     "task_id": "task-1",
+     "category": "debug",
+     "title": "Task failed",
+     "source": "agent",
+     "data": {
+      "error": "provider exploded"
+     },
+     "collapsed": true
+    }
+   ],
+   "default_max_steps": 8,
+   "provider": null,
+   "expected": {
+    "mode": "settle",
+    "next_step": 1,
+    "max_steps": 9,
+    "reused_tool_results": 0,
+    "unresolved_tool_calls": 0,
+    "reason": "already concluded by 'Task failed'",
+    "status": "failed",
+    "result": "",
+    "messages": []
+   }
+  },
+  {
+   "name": "terminal_stopped",
+   "events": [
+    {
+     "event_id": "debug-Starting ReAct loop-0",
+     "task_id": "task-1",
+     "category": "debug",
+     "title": "Starting ReAct loop",
+     "source": "agent",
+     "data": {
+      "max_steps": 8,
+      "query": "rename the file",
+      "initial_messages": [
+       {
+        "role": "system",
+        "content": "you are an agent"
+       },
+       {
+        "role": "user",
+        "content": "rename the file"
+       }
+      ]
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "debug-Task stopped-0",
+     "task_id": "task-1",
+     "category": "debug",
+     "title": "Task stopped",
+     "source": "agent",
+     "data": {
+      "result": "Task stopped by user."
+     },
+     "collapsed": true
+    }
+   ],
+   "default_max_steps": 8,
+   "provider": null,
+   "expected": {
+    "mode": "settle",
+    "next_step": 1,
+    "max_steps": 9,
+    "reused_tool_results": 0,
+    "unresolved_tool_calls": 0,
+    "reason": "already concluded by 'Task stopped'",
+    "status": "stopped",
+    "result": "Task stopped by user.",
+    "messages": []
+   }
+  },
+  {
+   "name": "terminal_limit",
+   "events": [
+    {
+     "event_id": "debug-Starting ReAct loop-0",
+     "task_id": "task-1",
+     "category": "debug",
+     "title": "Starting ReAct loop",
+     "source": "agent",
+     "data": {
+      "max_steps": 8,
+      "query": "rename the file",
+      "initial_messages": [
+       {
+        "role": "system",
+        "content": "you are an agent"
+       },
+       {
+        "role": "user",
+        "content": "rename the file"
+       }
+      ]
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "error-Reached maximum step limit-0",
+     "task_id": "task-1",
+     "category": "error",
+     "title": "Reached maximum step limit",
+     "source": "agent",
+     "data": {
+      "reason": "x"
+     },
+     "collapsed": true
+    }
+   ],
+   "default_max_steps": 8,
+   "provider": null,
+   "expected": {
+    "mode": "settle",
+    "next_step": 1,
+    "max_steps": 9,
+    "reused_tool_results": 0,
+    "unresolved_tool_calls": 0,
+    "reason": "the task had already spent its step budget",
+    "status": "success",
+    "result": "Reached maximum reasoning steps without a final answer.",
+    "messages": []
+   }
+  },
+  {
+   "name": "recovery_gave_up",
+   "events": [
+    {
+     "event_id": "debug-Starting ReAct loop-0",
+     "task_id": "task-1",
+     "category": "debug",
+     "title": "Starting ReAct loop",
+     "source": "agent",
+     "data": {
+      "max_steps": 8,
+      "query": "rename the file",
+      "initial_messages": [
+       {
+        "role": "system",
+        "content": "you are an agent"
+       },
+       {
+        "role": "user",
+        "content": "rename the file"
+       }
+      ]
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "error-Task recovery gave up-0",
+     "task_id": "task-1",
+     "category": "error",
+     "title": "Task recovery gave up",
+     "source": "agent",
+     "data": {
+      "status": "failed",
+      "reason": "x"
+     },
+     "collapsed": true
+    }
+   ],
+   "default_max_steps": 8,
+   "provider": null,
+   "expected": {
+    "mode": "settle",
+    "next_step": 1,
+    "max_steps": 9,
+    "reused_tool_results": 0,
+    "unresolved_tool_calls": 0,
+    "reason": "recovery was already abandoned",
+    "status": "failed",
+    "result": "",
+    "messages": []
+   }
+  },
+  {
+   "name": "last_request_baseline",
+   "events": [
+    {
+     "event_id": "debug-Starting ReAct loop-0",
+     "task_id": "task-1",
+     "category": "debug",
+     "title": "Starting ReAct loop",
+     "source": "agent",
+     "data": {
+      "max_steps": 8,
+      "query": "rename the file",
+      "initial_messages": [
+       {
+        "role": "system",
+        "content": "you are an agent"
+       },
+       {
+        "role": "user",
+        "content": "rename the file"
+       }
+      ]
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "llm_request-LLM request Step 1-1",
+     "task_id": "task-1",
+     "category": "llm_request",
+     "title": "LLM request Step 1",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "provider": "openai-compatible",
+      "raw_request": {
+       "model": "m",
+       "messages": [
+        {
+         "role": "system",
+         "content": "you are an agent"
+        },
+        {
+         "role": "user",
+         "content": "rename the file"
+        }
+       ]
+      }
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "llm_response-LLM response Step 1-1",
+     "task_id": "task-1",
+     "category": "llm_response",
+     "title": "LLM response Step 1",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "content": "",
+      "raw_response": {
+       "object": "chat.completion",
+       "choices": [
+        {
+         "index": 0,
+         "message": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+           {
+            "id": "call-1",
+            "type": "function",
+            "function": {
+             "name": "read_file",
+             "arguments": "{}"
+            }
+           }
+          ]
+         },
+         "finish_reason": "stop"
+        }
+       ]
+      }
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "tool_result-Tool result: read_file-1",
+     "task_id": "task-1",
+     "category": "tool_result",
+     "title": "Tool result: read_file",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "name": "read_file",
+      "tool_call_id": "call-1",
+      "result": "v1"
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "llm_request-LLM request Step 2-2",
+     "task_id": "task-1",
+     "category": "llm_request",
+     "title": "LLM request Step 2",
+     "source": "agent",
+     "data": {
+      "step": 2,
+      "provider": "openai-compatible",
+      "raw_request": {
+       "model": "m",
+       "messages": [
+        {
+         "role": "system",
+         "content": "you are an agent"
+        },
+        {
+         "role": "user",
+         "content": "rename the file"
+        },
+        {
+         "role": "assistant",
+         "content": "",
+         "tool_calls": [
+          {
+           "id": "call-1",
+           "type": "function",
+           "function": {
+            "name": "read_file",
+            "arguments": "{}"
+           }
+          }
+         ]
+        },
+        {
+         "role": "tool",
+         "tool_call_id": "call-1",
+         "name": "read_file",
+         "content": "v1"
+        }
+       ]
+      }
+     },
+     "collapsed": true
+    }
+   ],
+   "default_max_steps": 8,
+   "provider": null,
+   "expected": {
+    "mode": "continue",
+    "next_step": 2,
+    "max_steps": 8,
+    "reused_tool_results": 0,
+    "unresolved_tool_calls": 0,
+    "reason": "continue from the request of step 2",
+    "status": null,
+    "result": "",
+    "messages": [
+     {
+      "role": "system",
+      "content": "you are an agent"
+     },
+     {
+      "role": "user",
+      "content": "rename the file"
+     },
+     {
+      "role": "assistant",
+      "content": "",
+      "tool_calls": [
+       {
+        "id": "call-1",
+        "type": "function",
+        "function": {
+         "name": "read_file",
+         "arguments": "{}"
+        }
+       }
+      ]
+     },
+     {
+      "role": "tool",
+      "tool_call_id": "call-1",
+      "name": "read_file",
+      "content": "v1"
+     }
+    ]
+   }
+  },
+  {
+   "name": "rewriting_adapter_fallback",
+   "events": [
+    {
+     "event_id": "debug-Starting ReAct loop-0",
+     "task_id": "task-1",
+     "category": "debug",
+     "title": "Starting ReAct loop",
+     "source": "agent",
+     "data": {
+      "max_steps": 8,
+      "query": "rename the file",
+      "initial_messages": [
+       {
+        "role": "system",
+        "content": "you are an agent"
+       },
+       {
+        "role": "user",
+        "content": "rename the file"
+       }
+      ]
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "llm_request-LLM request Step 1-1",
+     "task_id": "task-1",
+     "category": "llm_request",
+     "title": "LLM request Step 1",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "provider": "anthropic",
+      "raw_request": {
+       "model": "m",
+       "messages": [
+        {
+         "role": "system",
+         "content": "you are an agent"
+        },
+        {
+         "role": "user",
+         "content": "rename the file"
+        }
+       ]
+      }
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "llm_response-LLM response Step 1-1",
+     "task_id": "task-1",
+     "category": "llm_response",
+     "title": "LLM response Step 1",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "content": "",
+      "raw_response": {
+       "object": "chat.completion",
+       "choices": [
+        {
+         "index": 0,
+         "message": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+           {
+            "id": "call-1",
+            "type": "function",
+            "function": {
+             "name": "read_file",
+             "arguments": "{}"
+            }
+           }
+          ]
+         },
+         "finish_reason": "stop"
+        }
+       ]
+      }
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "tool_result-Tool result: read_file-1",
+     "task_id": "task-1",
+     "category": "tool_result",
+     "title": "Tool result: read_file",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "name": "read_file",
+      "tool_call_id": "call-1",
+      "result": "v1"
+     },
+     "collapsed": true
+    }
+   ],
+   "default_max_steps": 8,
+   "provider": null,
+   "expected": {
+    "mode": "continue",
+    "next_step": 2,
+    "max_steps": 8,
+    "reused_tool_results": 1,
+    "unresolved_tool_calls": 0,
+    "reason": "continue from the request of step 1",
+    "status": null,
+    "result": "",
+    "messages": [
+     {
+      "role": "system",
+      "content": "you are an agent"
+     },
+     {
+      "role": "user",
+      "content": "rename the file"
+     },
+     {
+      "role": "assistant",
+      "content": "",
+      "tool_calls": [
+       {
+        "id": "call-1",
+        "type": "function",
+        "function": {
+         "name": "read_file",
+         "arguments": "{}"
+        }
+       }
+      ]
+     },
+     {
+      "role": "tool",
+      "tool_call_id": "call-1",
+      "name": "read_file",
+      "content": "v1"
+     }
+    ]
+   }
+  },
+  {
+   "name": "legacy_without_starting_point",
+   "events": [
+    {
+     "event_id": "llm_request-LLM request Step 1-1",
+     "task_id": "task-1",
+     "category": "llm_request",
+     "title": "LLM request Step 1",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "provider": "anthropic",
+      "raw_request": {
+       "model": "m",
+       "messages": [
+        {
+         "role": "user",
+         "content": "rename the file"
+        }
+       ]
+      }
+     },
+     "collapsed": true
+    }
+   ],
+   "default_max_steps": 8,
+   "provider": null,
+   "expected": null
+  },
+  {
+   "name": "unknown_call_id_recovered",
+   "events": [
+    {
+     "event_id": "debug-Starting ReAct loop-0",
+     "task_id": "task-1",
+     "category": "debug",
+     "title": "Starting ReAct loop",
+     "source": "agent",
+     "data": {
+      "max_steps": 8,
+      "query": "rename the file",
+      "initial_messages": [
+       {
+        "role": "system",
+        "content": "you are an agent"
+       },
+       {
+        "role": "user",
+        "content": "rename the file"
+       }
+      ]
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "llm_request-LLM request Step 1-1",
+     "task_id": "task-1",
+     "category": "llm_request",
+     "title": "LLM request Step 1",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "provider": "openai-compatible",
+      "raw_request": {
+       "model": "m",
+       "messages": [
+        {
+         "role": "system",
+         "content": "you are an agent"
+        },
+        {
+         "role": "user",
+         "content": "rename the file"
+        }
+       ]
+      }
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "llm_response-LLM response Step 1-1",
+     "task_id": "task-1",
+     "category": "llm_response",
+     "title": "LLM response Step 1",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "content": "",
+      "raw_response": {
+       "object": "chat.completion",
+       "choices": [
+        {
+         "index": 0,
+         "message": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+           {
+            "function": {
+             "name": "read_file",
+             "arguments": "{}"
+            },
+            "id": "recovered-1-0",
+            "type": "function"
+           }
+          ]
+         },
+         "finish_reason": "stop"
+        }
+       ]
+      }
+     },
+     "collapsed": true
+    }
+   ],
+   "default_max_steps": 8,
+   "provider": null,
+   "expected": {
+    "mode": "continue",
+    "next_step": 2,
+    "max_steps": 8,
+    "reused_tool_results": 0,
+    "unresolved_tool_calls": 1,
+    "reason": "continue from the request of step 1",
+    "status": null,
+    "result": "",
+    "messages": [
+     {
+      "role": "system",
+      "content": "you are an agent"
+     },
+     {
+      "role": "user",
+      "content": "rename the file"
+     },
+     {
+      "role": "assistant",
+      "content": "",
+      "tool_calls": [
+       {
+        "function": {
+         "name": "read_file",
+         "arguments": "{}"
+        },
+        "id": "recovered-1-0",
+        "type": "function"
+       }
+      ]
+     },
+     {
+      "role": "tool",
+      "tool_call_id": "recovered-1-0",
+      "name": "read_file",
+      "content": "[recovery] The process restarted before this tool call recorded a result, so whether it took effect is unknown. Do not repeat it blindly: inspect the current state first, and run it again only if the inspection shows it did not happen."
+     }
+    ]
+   }
+  },
+  {
+   "name": "exhausted_step_budget",
+   "events": [
+    {
+     "event_id": "debug-Starting ReAct loop-0",
+     "task_id": "task-1",
+     "category": "debug",
+     "title": "Starting ReAct loop",
+     "source": "agent",
+     "data": {
+      "max_steps": 2,
+      "query": "rename the file",
+      "initial_messages": [
+       {
+        "role": "system",
+        "content": "you are an agent"
+       },
+       {
+        "role": "user",
+        "content": "rename the file"
+       }
+      ]
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "llm_request-LLM request Step 1-1",
+     "task_id": "task-1",
+     "category": "llm_request",
+     "title": "LLM request Step 1",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "provider": "openai-compatible",
+      "raw_request": {
+       "model": "m",
+       "messages": [
+        {
+         "role": "system",
+         "content": "you are an agent"
+        },
+        {
+         "role": "user",
+         "content": "rename the file"
+        }
+       ]
+      }
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "llm_response-LLM response Step 1-1",
+     "task_id": "task-1",
+     "category": "llm_response",
+     "title": "LLM response Step 1",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "content": "",
+      "raw_response": {
+       "object": "chat.completion",
+       "choices": [
+        {
+         "index": 0,
+         "message": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+           {
+            "id": "call-1",
+            "type": "function",
+            "function": {
+             "name": "read_file",
+             "arguments": "{}"
+            }
+           }
+          ]
+         },
+         "finish_reason": "stop"
+        }
+       ]
+      }
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "tool_result-Tool result: read_file-1",
+     "task_id": "task-1",
+     "category": "tool_result",
+     "title": "Tool result: read_file",
+     "source": "agent",
+     "data": {
+      "step": 1,
+      "name": "read_file",
+      "tool_call_id": "call-1",
+      "result": "contents"
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "llm_request-LLM request Step 2-2",
+     "task_id": "task-1",
+     "category": "llm_request",
+     "title": "LLM request Step 2",
+     "source": "agent",
+     "data": {
+      "step": 2,
+      "provider": "openai-compatible",
+      "raw_request": {
+       "model": "m",
+       "messages": [
+        {
+         "role": "system",
+         "content": "you are an agent"
+        },
+        {
+         "role": "user",
+         "content": "rename the file"
+        }
+       ]
+      }
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "llm_response-LLM response Step 2-2",
+     "task_id": "task-1",
+     "category": "llm_response",
+     "title": "LLM response Step 2",
+     "source": "agent",
+     "data": {
+      "step": 2,
+      "content": "",
+      "raw_response": {
+       "object": "chat.completion",
+       "choices": [
+        {
+         "index": 0,
+         "message": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+           {
+            "id": "call-2",
+            "type": "function",
+            "function": {
+             "name": "read_file",
+             "arguments": "{}"
+            }
+           }
+          ]
+         },
+         "finish_reason": "stop"
+        }
+       ]
+      }
+     },
+     "collapsed": true
+    },
+    {
+     "event_id": "tool_result-Tool result: read_file-2",
+     "task_id": "task-1",
+     "category": "tool_result",
+     "title": "Tool result: read_file",
+     "source": "agent",
+     "data": {
+      "step": 2,
+      "name": "read_file",
+      "tool_call_id": "call-2",
+      "result": "contents"
+     },
+     "collapsed": true
+    }
+   ],
+   "default_max_steps": 8,
+   "provider": null,
+   "expected": {
+    "mode": "settle",
+    "next_step": 1,
+    "max_steps": 9,
+    "reused_tool_results": 1,
+    "unresolved_tool_calls": 0,
+    "reason": "the task had already spent its step budget",
+    "status": "success",
+    "result": "Reached maximum reasoning steps without a final answer.",
+    "messages": []
+   }
+  }
+ ],
+ "naming": {
+  "fallbacks": [
+   {
+    "query": "  fix   the   parser  ",
+    "collapsed": "fix the parser",
+    "task_name": "fix the parser",
+    "session_title": "fix the parser"
+   },
+   {
+    "query": "长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长",
+    "collapsed": "长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长",
+    "task_name": "长长长长长长长长长长长长长长长长长长长长",
+    "session_title": "长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长"
+   }
+  ],
+  "summarize": [
+   {
+    "name": "quotes_stripped",
+    "content": "  \"Short name\"  ",
+    "query": "rename the file",
+    "error": false,
+    "expected": "Short name",
+    "messages": [
+     {
+      "role": "system",
+      "content": "You name tasks for a task list. Summarize the user's task as a very short name in the same language as the request. Reply with the name only, without quotes, and keep it within 20 characters."
+     },
+     {
+      "role": "user",
+      "content": "rename the file"
+     }
+    ]
+   },
+   {
+    "name": "truncated",
+    "content": "abcdefghijklmnopqrstuvwxyz",
+    "query": "rename the file",
+    "error": false,
+    "expected": "abcdefghijklmnopqrst",
+    "messages": [
+     {
+      "role": "system",
+      "content": "You name tasks for a task list. Summarize the user's task as a very short name in the same language as the request. Reply with the name only, without quotes, and keep it within 20 characters."
+     },
+     {
+      "role": "user",
+      "content": "rename the file"
+     }
+    ]
+   },
+   {
+    "name": "provider_failure",
+    "content": null,
+    "query": "rename the file",
+    "error": true,
+    "expected": "rename the file",
+    "messages": [
+     {
+      "role": "system",
+      "content": "You name tasks for a task list. Summarize the user's task as a very short name in the same language as the request. Reply with the name only, without quotes, and keep it within 20 characters."
+     },
+     {
+      "role": "user",
+      "content": "rename the file"
+     }
+    ]
+   },
+   {
+    "name": "blank_reply",
+    "content": "   ",
+    "query": "rename the file",
+    "error": false,
+    "expected": "rename the file",
+    "messages": [
+     {
+      "role": "system",
+      "content": "You name tasks for a task list. Summarize the user's task as a very short name in the same language as the request. Reply with the name only, without quotes, and keep it within 20 characters."
+     },
+     {
+      "role": "user",
+      "content": "rename the file"
+     }
+    ]
+   }
+  ]
+ },
+ "memory": {
+  "parse": [
+   {
+    "input": "Here is the array:\\n```json\\n[{\"name\":\"tab-policy\",\"type\":\"user\",\"description\":\"Use tabs\",\"body\":\"Indent with tabs.\",\"scope\":\"persistent\"}]\\n```",
+    "expected": [
+     {
+      "name": "tab-policy",
+      "type": "user",
+      "description": "Use tabs",
+      "body": "Indent with tabs."
+     }
+    ]
+   },
+   {
+    "input": "[{\"name\":\"temp\",\"type\":\"project\",\"description\":\"x\",\"body\":\"y\",\"scope\":\"current_task\"},{\"name\":\"real\",\"type\":\"reference\",\"description\":\"Ticket\",\"body\":\"PROJ-1\",\"scope\":\"persistent\"},{\"bad\":1}]",
+    "expected": [
+     {
+      "name": "real",
+      "type": "reference",
+      "description": "Ticket",
+      "body": "PROJ-1"
+     }
+    ]
+   },
+   {
+    "input": "[{\"name\":\"a\",\"type\":\"user\",\"description\":\"A\",\"body\":\"B\",\"scope\":\"persistent\"},{\"name\":\"b\",\"type\":\"user\",\"description\":\"B\",\"body\":\"C\",\"scope\":\"persistent\"},{\"name\":\"c\",\"type\":\"user\",\"description\":\"C\",\"body\":\"D\",\"scope\":\"persistent\"},{\"name\":\"d\",\"type\":\"user\",\"description\":\"D\",\"body\":\"E\",\"scope\":\"persistent\"}]",
+    "expected": [
+     {
+      "name": "a",
+      "type": "user",
+      "description": "A",
+      "body": "B"
+     },
+     {
+      "name": "b",
+      "type": "user",
+      "description": "B",
+      "body": "C"
+     },
+     {
+      "name": "c",
+      "type": "user",
+      "description": "C",
+      "body": "D"
+     }
+    ]
+   },
+   {
+    "input": "not json at all",
+    "expected": []
+   }
+  ],
+  "save": {
+   "initial": [
+    {
+     "name": "existing-note",
+     "type": "project",
+     "description": "Existing fact",
+     "body": "existing body"
+    }
+   ],
+   "candidates": [
+    {
+     "name": "existing-note",
+     "type": "project",
+     "description": "Duplicate body",
+     "body": "existing body"
+    },
+    {
+     "name": "new-note",
+     "type": "user",
+     "description": "Use tabs",
+     "body": "Indent with tabs."
+    }
+   ],
+   "expected": {
+    "saved": [
+     {
+      "name": "new-note",
+      "type": "user",
+      "description": "Use tabs",
+      "body": "Indent with tabs.",
+      "source_task_id": "task-memory"
+     }
+    ],
+    "snapshot": [
+     {
+      "name": "existing-note",
+      "type": "project",
+      "description": "Existing fact",
+      "body": "existing body"
+     },
+     {
+      "name": "new-note",
+      "type": "user",
+      "description": "Use tabs",
+      "body": "Indent with tabs."
+     }
+    ]
+   }
+  },
+  "extract": {
+   "reply": "[{\"name\": \"extracted\", \"type\": \"feedback\", \"description\": \"Prefer small commits\", \"body\": \"Keep commits reviewable.\", \"scope\": \"persistent\"}]",
+   "expected": {
+    "candidates": [
+     {
+      "name": "extracted",
+      "type": "feedback",
+      "description": "Prefer small commits",
+      "body": "Keep commits reviewable."
+     }
+    ],
+    "call": {
+     "messages": [
+      {
+       "role": "system",
+       "content": "You read one finished task (the user's request and the agent's final answer) and keep what a later session would still need. Return only a JSON array, at most 3 items, each shaped like {\"name\": \"short-slug\", \"type\": \"user|feedback|project|reference\", \"description\": \"one line\", \"body\": \"a few sentences\", \"scope\": \"persistent|current_task\"}.\nTypes: user = a lasting preference of the user (tooling, style, language); feedback = working feedback that still applies next time (how to do the work); project = a stable fact about the project (decisions, constraints, layout); reference = where something lives outside the repo (a page, a ticket, a system).\nReturn [] when nothing durable is in it: no lasting preference, no standing rule about how work should be done, no stable project fact, no reference to where something lives. Commands, temporary paths, intermediate findings, and anything that only constrained this task are scope 'current_task' and are not worth returning at all. Write the body in the language the user used. Never invent a fact: only keep what the exchange actually says."
+      },
+      {
+       "role": "user",
+       "content": "Existing memories (do not repeat them; use the same name only to correct one):\n- [project] existing-note: Existing fact\n\nUser request:\nplease use tabs\n\nFinal answer:\ndone"
+      }
+     ],
+     "kwargs": {}
+    }
+   }
+  }
+ }
+}

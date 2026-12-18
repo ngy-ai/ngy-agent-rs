@@ -8151,3 +8151,38 @@ Consequences:
 - 右键 HTML 文件（含 `.htm`）在「打开」下方出现「实时预览」，点击直接以实时预览打开该文件，沿用 `ngylive` 协议与自动重载；非 HTML 文件与目录不出现该项。
 - 复用已打开页签时只切换 `open_mode`，编辑器与撤销栈保留；监视器仍在关闭最后一个实时预览页签、切换工作区或切回其它读法时按 ADR-219 自动停止。
 - 验证：`cargo test --bin ngy-rust-agent --offline code_live_preview` 7 项通过、`explorer_menu` 相关 6 项通过、`cargo test --bin ngy-rust-agent --offline` 根包 263 项全部通过；变红验证：临时删掉 `if is_html { entries.push(CodeExplorerMenuEntry::LivePreview) }` 后 `file_and_folder_menus_keep_order_and_every_entry_has_an_icon` 与 `html_files_get_live_preview_in_their_context_menu` 失败，恢复后通过。临时副本库 + 临时工作区（`NGY_DB` / `NGY_UI` / `NGY_LANG=zh-CN`，125% DPI）实拍：右键 `index.html` 菜单显示「实时预览」并位于「打开」下方，点击后打开该页签、面包屑下拉显示「实时预览」并渲染页面；右键 `main.rs` 无此项；展开 `docs` 后右键 `sub.html` 点实时预览直接渲染 `docs/sub.html`（不是根 `index.html`）。临时库、工作区、截图与隔离实例已清理，真实库未写。
+
+## ADR-225 — 任务恢复、后台命名 / 记忆提取、保留期清理与上下文压缩
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- ADR-100 把 ReAct 执行链路搬进 `agent-rs` 后，启动恢复、`task_retention_days` 定时清理、任务短名 / 会话标题、结束后自动记忆提取以及上下文压缩、todo 提醒都留在「未移植」清单里；`loop_run.rs` 与 `runner.rs` 的注释明确把 `compaction` / `micro_compact` / `snip_compact` / `result_budget` / `todo_reminder` 和后台命名、记忆提取排除在本切片之外。
+- 源实现的执行顺序是：进程启动先 `task_recovery.resume_interrupted_tasks`，再起调度时钟与每小时保留期清理；每个新任务在后台线程命名（首轮任务同时命名会话），任务成功结束后在后台线程调用 `memory_extract.extract_after_task`；ReAct 循环在每轮请求前跑 `snip_compact → micro_compact → compact_history`，工具批次后跑 `result_budget` 与 todo 提醒。
+- 如果不补齐这些运行期消费者，Rust 端只能在界面里改保留期 / 翻译配置、任务列表里永远没有短名、崩溃后的 `running` 行永远不落状态，长对话也会无限增长。
+
+Decision:
+
+1. **`dao-rs` 维护原语**：`tasks.rs` 新增 `list_unfinished_tasks`（按 `created_at ASC, task_id ASC` 扫描 `running` / `waiting`，带事件数与 `resume_count`）、`increase_resume_count` / `reset_resume_count`、`update_task_name`、`purge_expired_tasks`（`<=0` 不清，事务内先删事件再删任务，cutoff 用 UTC RFC3339 微秒）；`console.rs` 新增 `update_session_name`。所有写路径同步推进 `updated_at`。
+2. **任务恢复 `agent_rs::recovery`**：`transcript.rs` 从事件日志重建 `ResumePlan`（`restart` / `continue` / `settle`）：不重放已记录结果、未记录结果的调用写入 `INTERRUPTED_TOOL_NOTE` 而不执行、优先用最后一次 `llm_request.raw_request.messages` 作基线（Anthropic / Gemini 等重写型适配器回退到 `Starting ReAct loop.initial_messages`）、支持终态事件结算、步骤预算耗尽结算与恢复放弃标记。`launch.rs` 在启动时扫描未完成任务：可达的继续执行、终态的直接结算、无法重建日志的标 `failed` 并写 `Task recovery failed`；同一进程内已认领任务不重复启动；重试上限 `TASK_RESUME_MAX_ATTEMPTS`（默认 3），上次恢复后出现 `llm_response` / `tool_result` 视作有进展并重置计数。`PreparedTask.resume` 携带 `ResumeStart{messages,next_step}`，runner 以重建对话原样继续（`initial_messages`、不追加问题、从 `next_step` 起），启动事件改为 `Resume task execution`。
+3. **后台命名与记忆提取**：`naming.rs` 移植 `collapsed` / 长度回退 / 引号清理 / 截断 / 首轮会话才改名规则，用存储的模型配置在独立线程里先命名任务、必要时再命名会话；失败或模型不可建时退回查询截断。`memory_extract.rs` 移植候选解析（从模型回复中找 JSON 数组、`parse_record(require_scope=True)`、最多 3 条）、已有索引摘要（最多 2000 字）、持久化去重与 200 条上限；任务成功结束后由 runner 在后台线程调用，保存后在任务事件流发 `Memories updated`。`runner.rs` 仅在未注入测试 `ChatProvider` 的真实运行中启动这两类后台线程；命名跳过恢复继续的任务，记忆提取跳过失败 / 停止任务。
+4. **保留期清理**：`agent_rs::purge` 读取 `retention_config()` 的 `retention_days` 并调用 `Store::purge_expired_tasks`，带源日志格式 `[Task cleanup] ... retention_days=..., removed=... expired tasks.`；窗口启动服务在启动时先扫一次，之后由 `src/scheduler.rs` 的同一后台执行器每小时扫一次（`PURGE_INTERVAL_SECONDS = 3600`），有删除时重读任务台。
+5. **上下文压缩与 todo 提醒**：`agent_rs::context` 拆为 `snip_compact.rs`（约 50 条消息窗口，保留系统 / 首问 / 首答，工具调用与结果不拆散；先写 `.ngy-agent/.transcripts/*.jsonl` 再裁剪，失败不丢消息）、`result_budget.rs`（每批工具结果超过 20 万字符时按 3 万字符单条阈值两趟落盘，`<persisted-output>` 预览 + 路径）、`micro_compact.rs`（估算字符含 1600 的图片固定成本；只缩短已读过且不在最近 3 条中的结果，未读结果按 1000 字预览 fit；写 `.ngy-agent/.task_outputs/tool-results/<call_id>.txt`）、`compact_history.rs`（归档整段对话、按 5 条尾部 / 系统头切分、2000 字摘要上限、`LLMRequestData` / `LLMResponseData` 带 `purpose=compaction_summary` 事件、失败保留完整历史）与 `todo_reminder.rs`（连续 3 轮未调 `todo_write` 时把 `<reminder>Update your todos.</reminder>` 附在最后一个 tool 结果末尾）。`loop_run.rs` 在每轮请求前 `snip → micro/fit → compact` 并 `mark_seen`，工具批次后 `after_tool_batch` 与 todo 提醒，再附截图；`RunSpec.todo_reminder` 由 runner 根据 `todo_write` 是否在允许工具表中开启。runner 把结果 / transcript 目录加入 `FileAccess.extra_read_roots`，既让 `read_file` 能回读，也让写工具对它们保持只读。
+6. **窗口启动接线**：`Shell::new` 在调度器启动前调用 `start_runtime_services`（恢复扫描 + 启动清理 + 每小时清理循环），并在 `NGY_TASK` 选中处理之后调用 `watch_selected_task`，让恢复中的选中任务也启用日志刷新与确认 / 提问弹窗轮询。
+7. **真源夹具**：新增 `crates/agent-rs/fixtures/gen_recovery.py`（`recovery.json`：15 个恢复计划、命名回退 / 摘要、记忆候选解析 / 保存 / 提取）与 `gen_compaction.py`（`compaction.json`：估算与限制、7 个 snip 场景、7 个 result budget 场景、14 个 micro/fit/prepare 场景、split / summary input / compact / token cap / 开关）；生成器直接调用源 Python 模块并用临时工作区记录消息、摘要、事件与文件，路径归一为 `<WS>` / `<STAMP>`。
+
+Deliberate differences:
+
+- `dao-rs` 的查询面向桌面窗口的同一个 SQLite 文件，不引入 Python 的 HTTP / WebSocket 状态推送；恢复 / 保留期在窗口重读任务表即可看到变化，窗口关闭即进程退出，小时清理线程随窗口结束。
+- `runner` 的 `provider_override` 仅用于测试脚本 provider；注入时跳过后台命名与记忆提取，避免测试向真实端点发额外请求；生产路径（窗口、调度器、启动恢复）均传 `None`，按存储配置构造临时 provider。
+- 源 `resume_interrupted_tasks` 通过 `state.is_task_active` 与模块级 `_claimed` 防重；Rust 用进程级 `claimed()` 集合加 `task_prompts(task_id).is_some()` 判断活动任务。没有 `model_id` 的历史任务用协议占位模型继续，`model_id` 指向已删除模型时与源一样失败并给出 `model ... no longer exists`。
+- Rust `transcript` / `persist_text` 的失败文案是操作系统错误文本，保留 `transcript write failed:` / `summary failed:` 前缀与错误事件动作；压缩摘要的 `after_chars` 取决于临时工作区绝对路径长度（源同样如此），夹具与测试比较所有与路径无关字段，并按实际消息重新核对字符数。
+- 本轮不包含 `reasoning_translate` 消费者、后台 `exec_command` 会话 / `background_context`、team / workflow 运行期；`ResultBudget` / `micro_compact` 的文件路径与 `.gitignore` 规则沿用源布局。
+
+Consequences:
+
+- 窗口重启后，崩溃遗留的 `running` / `waiting` 任务会被继续、结算或标记失败；成功恢复不会重放已记录工具结果。没有可用模型或事件日志损坏的任务会明确落成 `failed`，不再永远停在运行中。
+- 新任务在后台获得短名，会话首轮获得标题；成功任务会把值得长期保留的事实写入记忆库并发 `Memories updated`；旧任务按数据库中的保留天数在启动时与每小时清理。
+- 长对话在 `TRANSCRIPT_MAX_MESSAGES`、`CONTEXT_CHAR_LIMIT` / 模型输入窗口阈值内自动裁剪、落盘与摘要；模型可通过 `read_file` 回读归档和预览，todo 列表超过 3 轮未更新会收到提醒。
+- 验证：`cargo test -p agent-rs --offline` 107 项全部通过（新增 `recovery_test` 5、`naming_memory_test` 4、`compaction_test` 5、`loop_context_test` 3、`background_services_test` 1）；`cargo test -p dao-rs --offline task_maintenance` 3 项通过；全量 `dao-rs` 95 通过 / 6 失败均为既有 `overview_fixture` 对真实库的漂移（`memories` / `every_task` / `models` / `providers` / `sessions` / `workspaces`），与本轮无关；根包 `cargo test --bin ngy-rust-agent --offline` 268 项全部通过；`cargo check --workspace --all-targets --offline`、独立 target `cargo build --offline` 均通过。临时副本库 + 本地模拟 OpenAI 服务启动窗口实拍：预置 `running` 任务被恢复为 `success`、结果 `UI resume answer`、事件含 `Task resumed after restart` / `Resume task execution` / `Task finished` / `Memories updated`，记忆库出现 `ui-verified`；任务台显示「成功」。变红验证：把 `INTERRUPTED_TOOL_NOTE` 的 `Do not` 改为 `Never` 后 `recovery_test` 失败；把 `HEAD_MESSAGES` 从 3 改为 2 后 `compaction_test` 失败，均恢复后通过。

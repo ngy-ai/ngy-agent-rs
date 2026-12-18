@@ -37,7 +37,7 @@ mod tasks;
 mod todos;
 mod workspaces;
 
-pub use tasks::{NewEvent, StoredEvent, TaskCreate, TaskFinish};
+pub use tasks::{NewEvent, StoredEvent, TaskCreate, TaskFinish, UnfinishedTask};
 
 pub use policies::DenyMatch;
 pub use policy_rs::file_access::FileAccessConfig;
@@ -225,7 +225,7 @@ fn session_from_row(row: &Row<'_>) -> rusqlite::Result<Session> {
     })
 }
 
-fn task_from_row(row: &Row<'_>) -> rusqlite::Result<Task> {
+pub(crate) fn task_from_row(row: &Row<'_>) -> rusqlite::Result<Task> {
     Ok(Task {
         task_id: row.get(0)?,
         query: row.get(1)?,

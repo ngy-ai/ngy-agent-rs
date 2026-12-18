@@ -425,6 +425,7 @@ impl Shell {
         shell.restore_open_session(prefs.open_session.as_deref(), prefs.open_task.as_deref());
         shell.refresh_context_usage();
         Self::start_clock(cx);
+        shell.start_runtime_services(cx);
         shell.start_scheduler(cx);
         if let Ok(task_id) = std::env::var("NGY_TASK") {
             if let Some(task) = shell
@@ -440,6 +441,9 @@ impl Shell {
                 }
             }
         }
+        // After the optional `NGY_TASK` selection so a restored/forced selection of
+        // a running (or recovered) task also starts the log and confirmation polls.
+        shell.watch_selected_task(window, cx);
         if !shell.workbench.management_view && shell.workbench.right_panel.is_some() {
             shell.open_default_workbench_dock(window, cx);
         }

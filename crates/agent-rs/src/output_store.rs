@@ -22,6 +22,12 @@ pub const UNBOUND_WORKSPACE: &str = "unbound";
 pub const DEFAULT_SCOPE: &str = "default";
 pub const PREVIEW_CHARS: usize = 2000;
 pub const MIN_PREVIEW_CHARS: usize = 200;
+pub const WORKSPACE_DATA_DIRNAME: &str = ".ngy-agent";
+pub const RESULT_DIR_NAME: &str = ".task_outputs";
+pub const RESULT_SUBDIR_NAME: &str = "tool-results";
+pub const TRANSCRIPT_DIR_NAME: &str = ".transcripts";
+pub const RESULT_GITIGNORE: &str = "*\n";
+pub const MAX_FULL_READ_BYTES: usize = 256 * 1024;
 
 pub fn output_base_dir() -> PathBuf {
     if let Ok(raw) = env::var(OUTPUT_DIR_ENV) {
@@ -47,6 +53,106 @@ pub fn output_root_path(base_dir: Option<&str>, scope: &str) -> PathBuf {
         scope
     };
     output_base_dir().join(slug(workspace)).join(slug(scope))
+}
+
+fn workspace_data_dir(base_dir: Option<&str>, parts: &[&str]) -> PathBuf {
+    let root = match base_dir.map(str::trim).filter(|text| !text.is_empty()) {
+        Some(text) => crate::file_access::expand_user(text),
+        None => crate::file_access::default_workspace_root(false),
+    };
+    let mut path = crate::file_access::normalize(&root);
+    path.push(WORKSPACE_DATA_DIRNAME);
+    for part in parts {
+        path.push(part);
+    }
+    path
+}
+
+/// Where persisted tool results live: inside the workspace so a later turn can
+/// still read them by absolute path (`agent.tools.output_store`).
+pub fn workspace_result_directory(base_dir: Option<&str>) -> PathBuf {
+    workspace_data_dir(base_dir, &[RESULT_DIR_NAME, RESULT_SUBDIR_NAME])
+}
+
+/// Where archived conversations live, next to the persisted results.
+pub fn workspace_transcript_directory(base_dir: Option<&str>) -> PathBuf {
+    workspace_data_dir(base_dir, &[TRANSCRIPT_DIR_NAME])
+}
+
+/// `<tool_call_id>.txt`, reduced to characters every filesystem accepts.
+pub fn result_file_name(tool_call_id: &str) -> String {
+    let mut cleaned = String::new();
+    for character in tool_call_id.trim().chars() {
+        if character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-') {
+            cleaned.push(character);
+        } else if !cleaned.ends_with('-') {
+            cleaned.push('-');
+        }
+    }
+    let trimmed = cleaned.trim_matches(|c| c == '-' || c == '.');
+    let stem: String = if trimmed.is_empty() {
+        "tool-result".to_string()
+    } else {
+        trimmed.chars().take(80).collect()
+    };
+    format!("{stem}.txt")
+}
+
+/// Create a persisted-output directory and drop a nested `.gitignore` holding
+/// `*`, so the app's scratch files stay out of the user's `git status`.
+pub fn ensure_result_directory(directory: &Path) -> std::io::Result<PathBuf> {
+    let directory = ensure_dir(directory)?;
+    let ignore = directory.join(".gitignore");
+    if !ignore.exists() {
+        let _ = fs::write(ignore, RESULT_GITIGNORE);
+    }
+    Ok(directory)
+}
+
+fn char_count(text: &str) -> usize {
+    text.chars().count()
+}
+
+/// Count lines with Python's `splitlines` semantics for `\r\n` / `\n` / `\r`.
+fn line_count(text: &str) -> usize {
+    if text.is_empty() {
+        return 0;
+    }
+    let mut count = 0_usize;
+    let mut chars = text.chars().peekable();
+    while let Some(character) = chars.next() {
+        if character == '\r' {
+            if chars.peek() == Some(&'\n') {
+                chars.next();
+            }
+            count += 1;
+        } else if character == '\n' {
+            count += 1;
+        }
+    }
+    if !text.ends_with('\n') && !text.ends_with('\r') {
+        count += 1;
+    }
+    count
+}
+
+/// What the model sees instead of an oversized result: where it went, a preview
+/// and how to read it back (`output_store.persisted_note`).
+pub fn persisted_note(path: &Path, content: &str, preview_chars: usize) -> String {
+    let preview: String = content.chars().take(preview_chars).collect();
+    format!(
+        "<persisted-output>\nFull output: {} ({} chars, {} lines)\n\
+         Preview (first {} chars):\n{}\n\
+         Read it back with read_file (offset/limit): one call is capped by the output\n\
+         token budget, a file above {} KB cannot be read whole, and the `N<TAB>` prefixes \
+         are line numbers, not file content.\n</persisted-output>",
+        path_text(path),
+        format_count(char_count(content)),
+        format_count(line_count(content)),
+        format_count(preview_chars),
+        preview,
+        MAX_FULL_READ_BYTES / 1024,
+    )
 }
 
 pub fn ensure_dir(directory: &Path) -> std::io::Result<PathBuf> {

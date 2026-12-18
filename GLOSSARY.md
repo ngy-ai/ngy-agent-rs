@@ -137,6 +137,11 @@
 | task checkpoint changes | 任务变更门面与内联列表：`task_changes` / `task_change_diff` / `revert_task`，完整干净撤销才写 `reverted` 并追加 `Task reverted` debug 事件；结果区「查看变更 (N)」展开文件行（状态 / 增删数 / 冲突 / diff / 撤销），点文件在编辑区打开内容或只读快照，点 diff 图标打开只读 diff 页签 | `agent_rs::checkpoints` + `pages/tasks/changes.rs` + `pages/code/task_diff.rs`（ADR-222） |
 | checkpoint editor view | 任务检查点在停靠编辑区里的只读视图：文件页签用稳定 key，diff / 快照页签带 `read_only` 与 `checkpoint_view`（不可保存或改名），删除文件用检查点文本快照，diff 用 `gpui-kit` `Diff` 渲染 git 补丁 | `CodeTab::{key, read_only, checkpoint_view}` + `pages/code/editor_tabs.rs` + `pages/code/task_diff.rs`（ADR-222） |
 | edit / rerun truncation | 编辑发送与重新执行前的会话截断：先按文件撤销并删除目标轮（冲突则保留任务与编辑态），再把同会话后续轮次落成 `stopped` 并删除，之后用编辑后的或原提示词发起新任务 | `agent_rs::checkpoints::truncate_session_from_task` + `Shell::{send_composer, rerun_task}`（ADR-222） |
+| task recovery | 启动时对 `running` / `waiting` 任务的恢复扫描：从事件日志重建 `ResumePlan`（`restart` / `continue` / `settle`），已记录工具结果复用、未记录结果的调用写入中断提示不重放，终态直接结算，无可用日志或已删模型标 `failed`；重试上限默认 3，有进展重置计数 | `agent_rs::recovery::{build_resume_plan, resume_interrupted_tasks}` + `PreparedTask.resume`（ADR-225） |
+| background task services | 任务运行期的后台命名与记忆提取：新任务独立线程按查询生成短名，首轮任务同时命名会话；成功后另一线程从模型回复解析最多 3 条候选，经 `parse_record` / 去重 / 200 条上限保存并发布 `Memories updated` | `agent_rs::{naming, memory_extract}` + `runner.rs`（ADR-225） |
+| retention sweep | 按数据库 `task_retention_days` 清理过期任务及其事件：`<=0` 不清理，启动时与之后每小时各扫一次，删除行时重读任务台 | `dao_rs::Store::purge_expired_tasks` + `agent_rs::purge` + `src/scheduler.rs`（ADR-225） |
+| context compaction | ReAct 循环的四步压缩：`snip_compact` 保留有界消息窗口并归档 transcript，`result_budget` 落盘单批超大工具结果，`micro_compact` / `fit_tool_results` 在有字符上限压力时缩短已读或预览未读结果，`compact_history` 最后调用模型摘要旧历史；归档与结果都在 `.ngy-agent` 下可回读且写工具只读 | `agent_rs::context::{snip_compact, result_budget, micro_compact, compact_history}` + `loop_run.rs`（ADR-225） |
+| todo reminder | 当允许工具表包含 `todo_write` 时，连续 3 轮未更新计划就把 `<reminder>Update your todos.</reminder>` 附在本轮最后一个 tool 结果末尾 | `agent_rs::context::todo_reminder` + `RunSpec.todo_reminder`（ADR-225） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

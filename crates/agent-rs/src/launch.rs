@@ -82,9 +82,19 @@ pub struct PreparedTask {
     pub agents_md_settings: AgentsMdSettings,
     pub session_todos: Vec<Value>,
     pub cancel: Arc<AtomicBool>,
+    /// Set only by crash recovery: continue from `messages` at `next_step`
+    /// instead of composing a fresh prompt and history.
+    pub resume: Option<ResumeStart>,
 }
 
-fn resolve_session_base_dir(store: &Store, session_id: &str) -> Option<String> {
+/// The rebuilt conversation a restarted process continues from.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResumeStart {
+    pub messages: Vec<Value>,
+    pub next_step: usize,
+}
+
+pub(crate) fn resolve_session_base_dir(store: &Store, session_id: &str) -> Option<String> {
     let session = store.get_session(session_id).ok().flatten()?;
     let workspace_id = session.workspace_id?;
     let workspace = store.get_workspace(&workspace_id).ok().flatten()?;
@@ -231,6 +241,7 @@ pub fn prepare_launch(
         agents_md_settings,
         session_todos,
         cancel: Arc::new(AtomicBool::new(false)),
+        resume: None,
     })
 }
 

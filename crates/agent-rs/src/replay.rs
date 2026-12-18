@@ -15,8 +15,18 @@ pub const CATEGORY_TOOL_RESULT: &str = "tool_result";
 pub const CATEGORY_DEBUG: &str = "debug";
 pub const CATEGORY_ERROR: &str = "error";
 
-fn category(event: &StoredEvent) -> String {
+pub fn category(event: &StoredEvent) -> String {
     event.category.trim().to_lowercase()
+}
+
+/// The text a `llm_response` event recorded as its answer.
+pub fn content_of(event: &StoredEvent) -> String {
+    let data = event_data(event);
+    match data.get("content") {
+        Some(Value::String(text)) => text.clone(),
+        Some(other) if crate::jsonutil::truthy(other) => pycompat::str_of(other),
+        _ => String::new(),
+    }
 }
 
 /// The event's parsed `data` object; non-object or unreadable payloads are `{}`.

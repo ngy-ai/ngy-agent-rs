@@ -141,6 +141,16 @@ impl Store {
             .optional()
     }
 
+    /// `update_session(name=...)`: rename one conversation and bump `updated_at`;
+    /// `false` when the session does not exist.
+    pub fn update_session_name(&self, session_id: &str, name: &str) -> rusqlite::Result<bool> {
+        let changed = self.conn.execute(
+            "UPDATE sessions SET name = ?1, updated_at = ?2 WHERE session_id = ?3",
+            rusqlite::params![name, crate::stamp_now(), session_id],
+        )?;
+        Ok(changed > 0)
+    }
+
     /// Delete a turn and its events; `false` when the turn does not exist.
     ///
     /// The events go explicitly, like the source: a database created before

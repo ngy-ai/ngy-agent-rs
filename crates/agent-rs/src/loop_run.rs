@@ -7,16 +7,20 @@
 //! pairs plus the tool's rich event) and continues until the model answers, the user
 //! stops the task, or the step budget runs out.
 //!
-//! Not ported in this slice: context compaction (`compaction.py` / `micro_compact.py`)
-//! and the todo reminder nudge. Tool screenshots are attached as a follow-up user
-//! message when the model and wire format accept images (ADR-221).
+//! Context compaction (`snip_compact`, `result_budget`, `micro_compact`,
+//! `compact_history`) and the todo reminder run at the same seams as the source.
+//! Tool screenshots are attached as a follow-up user message when the model and
+//! wire format accept images (ADR-221).
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use dao_rs::{Agent, Memory};
 use serde_json::{Map, Value, json};
 
 use crate::agents_md::AgentsMdSettings;
+use crate::context::micro_compact::mark_seen;
+use crate::context::{ContextCompactor, TodoReminder, append_to_last_tool_message};
 use crate::events::EventEmitter;
 use crate::jsonutil::content_text;
 use crate::messages::{
@@ -73,6 +77,9 @@ pub struct RunSpec {
     pub recalled_memories: Vec<Memory>,
     pub memory_max_chars: usize,
     pub mcp_status: Vec<Value>,
+    /// Whether this run's registry carries `todo_write`; only then may the model
+    /// be nudged to update its plan.
+    pub todo_reminder: bool,
     pub should_stop: Option<StopCheck>,
     pub provider: Arc<dyn ChatProvider>,
     pub tools: Arc<dyn ToolExecutor>,
@@ -130,6 +137,14 @@ pub fn run_react_loop(spec: RunSpec) -> Result<String, LoopError> {
         None
     };
     let mut messages = composed.messages;
+    let compactor = ContextCompactor::new(
+        spec.base_dir.clone(),
+        emitter.clone(),
+        spec.user_query.clone(),
+        spec.provider.clone(),
+    );
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut todo_reminder = spec.todo_reminder.then(TodoReminder::default);
     emitter.publish(
         "debug",
         "Starting ReAct loop",
@@ -170,6 +185,9 @@ pub fn run_react_loop(spec: RunSpec) -> Result<String, LoopError> {
             tools_for_request.as_deref(),
             &tool_schemas.len(),
             &mut messages,
+            &compactor,
+            &mut seen,
+            &mut todo_reminder,
             step,
         )? {
             Some(result) => {
@@ -203,9 +221,14 @@ fn advance(
     tools_for_request: Option<&[Value]>,
     tool_count: &usize,
     messages: &mut Vec<Value>,
+    compactor: &ContextCompactor,
+    seen: &mut HashSet<String>,
+    todo_reminder: &mut Option<TodoReminder>,
     step: usize,
 ) -> Result<Option<LoopResult>, LoopError> {
     let emitter = &spec.emitter;
+    compactor.before_request(messages, seen, step);
+    mark_seen(seen, messages);
     let options = request_options(spec);
     let raw_request_payload =
         spec.provider
@@ -302,6 +325,7 @@ fn advance(
 
     let mut stopped = false;
     let mut images: Vec<(String, crate::vision::ToolImage)> = Vec::new();
+    let batch_start = messages.len();
     for call in &tool_calls {
         if stop_requested(&spec.should_stop) {
             stopped = true;
@@ -314,6 +338,18 @@ fn advance(
             outcome: RunOutcome::Stopped,
             text: STOPPED_MESSAGE.to_string(),
         }));
+    }
+    compactor.after_tool_batch(messages, batch_start, step);
+    if let Some(reminder) = todo_reminder.as_mut() {
+        let names = tool_calls.iter().map(|call| call.name.as_str());
+        if let Some(notice) = reminder.record(names)
+            && append_to_last_tool_message(messages, batch_start, &notice)
+        {
+            emitter.debug(
+                "Todo reminder sent",
+                json!({"step": step, "rounds_without_todo": reminder.every}),
+            );
+        }
     }
     if !images.is_empty() {
         let supports = spec.provider.config().supports_image_input

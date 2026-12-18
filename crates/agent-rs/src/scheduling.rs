@@ -209,21 +209,5 @@ pub fn spawn_scheduled_run(
     prepared: PreparedTask,
     provider_override: Option<Arc<dyn crate::provider::ChatProvider>>,
 ) -> std::thread::JoinHandle<()> {
-    std::thread::spawn(move || {
-        let store = match Store::open(&database) {
-            Ok(store) => store,
-            Err(error) => {
-                eprintln!("[scheduler] could not open the database: {error}");
-                return;
-            }
-        };
-        let store = Arc::new(Mutex::new(store));
-        let broker = Arc::new(crate::prompts::PromptBroker::new());
-        let _ = crate::runner::run_prepared_task_with_broker(
-            store,
-            prepared,
-            provider_override,
-            Some(broker),
-        );
-    })
+    crate::runner::spawn_prepared_task(database, prepared, provider_override)
 }

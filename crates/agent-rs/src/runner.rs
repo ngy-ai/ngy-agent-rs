@@ -3,9 +3,11 @@
 //! The runner reports the start event, builds the provider and tool registry, runs
 //! the ReAct loop and settles the task row (`success` / `failed` / user `stopped`)
 //! with the closing debug event. MCP servers selected by the agent are opened for
-//! the run and closed before settling; background task naming, memory extraction
-//! and the team/workflow runtimes remain outside this slice.
+//! the run and closed before settling; task naming and memory extraction run on
+//! their own threads after the answer is recorded (when no test provider is
+//! injected). The team/workflow runtimes remain outside this slice.
 
+use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -48,6 +50,7 @@ pub fn run_prepared_task_with_broker(
 ) -> RunReport {
     let task_id = prepared.task_id.clone();
     let cancel = prepared.cancel.clone();
+    let has_provider_override = provider_override.is_some();
     // Publish the run's channels under its task id for the duration of the run;
     // the guard removes them on every return path.
     struct PromptRegistration {
@@ -69,6 +72,16 @@ pub fn run_prepared_task_with_broker(
     });
     let emitter = EventEmitter::new(Some(task_id.clone()), Some(sink));
     report_start(&emitter, &prepared);
+    if !has_provider_override && prepared.resume.is_none() {
+        crate::naming::spawn_task_naming(
+            store.clone(),
+            task_id.clone(),
+            Some(prepared.task.session_id.clone()),
+            prepared.provider_protocol.clone(),
+            prepared.provider_config.clone(),
+            prepared.task.query.clone(),
+        );
+    }
 
     // The source repoints the process-wide limiter on every provider write; the
     // desktop window has no such hook for a task started elsewhere, so the task
@@ -114,6 +127,7 @@ pub fn run_prepared_task_with_broker(
         prepared.task.agent_id.clone()
     };
     let tool_names = allowed_tool_names(Some(&prepared.agent), &agent_id, enable_tools);
+    let has_todo_write = tool_names.iter().any(|name| name == "todo_write");
     let mut mcp_bridge: Option<Arc<mcp_probe::McpBridge>> = None;
     let mut mcp_status: Vec<Value> = Vec::new();
     if enable_tools {
@@ -166,6 +180,16 @@ pub fn run_prepared_task_with_broker(
     };
     let mut env = ToolEnv::new(prepared.base_dir.as_deref(), prepared.permission_mode);
     env.access.set_policy(access_policy);
+    env.access
+        .extra_read_roots
+        .push(crate::output_store::workspace_result_directory(
+            prepared.base_dir.as_deref(),
+        ));
+    env.access
+        .extra_read_roots
+        .push(crate::output_store::workspace_transcript_directory(
+            prepared.base_dir.as_deref(),
+        ));
     let scratch_dir = crate::output_store::output_root_path(
         prepared.base_dir.as_deref(),
         &prepared.task.session_id,
@@ -198,13 +222,18 @@ pub fn run_prepared_task_with_broker(
         let cancel = cancel.clone();
         Arc::new(move || cancel.load(Ordering::SeqCst))
     };
+    let resume = prepared.resume.as_ref();
     let spec = RunSpec {
         user_query: prepared.task.query.clone(),
         user_images: prepared.images.clone(),
-        history_messages: Some(prepared.history_messages.clone()),
-        initial_messages: None,
-        append_user_query: true,
-        first_step: 1,
+        history_messages: if resume.is_some() {
+            None
+        } else {
+            Some(prepared.history_messages.clone())
+        },
+        initial_messages: resume.map(|start| start.messages.clone()),
+        append_user_query: resume.is_none(),
+        first_step: resume.map(|start| start.next_step).unwrap_or(1),
         max_steps: prepared.task.max_steps,
         stream: true,
         enable_tools,
@@ -218,6 +247,7 @@ pub fn run_prepared_task_with_broker(
         recalled_memories,
         memory_max_chars,
         mcp_status,
+        todo_reminder: enable_tools && has_todo_write,
         should_stop: Some(stop_check),
         provider,
         tools,
@@ -234,7 +264,19 @@ pub fn run_prepared_task_with_broker(
             if cancel.load(Ordering::SeqCst) {
                 finish_stopped(&store, &emitter, &task_id, text)
             } else {
-                finish_succeeded(&store, &emitter, &task_id, text)
+                let report = finish_succeeded(&store, &emitter, &task_id, text.clone());
+                if !has_provider_override {
+                    crate::memory_extract::spawn_after_task(
+                        store.clone(),
+                        emitter.clone(),
+                        task_id.clone(),
+                        prepared.task.query.clone(),
+                        text,
+                        prepared.provider_protocol.clone(),
+                        prepared.provider_config.clone(),
+                    );
+                }
+                report
             }
         }
         Err(error) => finish_failed(
@@ -249,8 +291,14 @@ pub fn run_prepared_task_with_broker(
 }
 
 fn report_start(emitter: &EventEmitter, prepared: &PreparedTask) {
+    let resume = prepared.resume.as_ref();
+    let title = if resume.is_some() {
+        "Resume task execution"
+    } else {
+        "Start task execution"
+    };
     emitter.debug(
-        "Start task execution",
+        title,
         json!({
             "provider": prepared.provider_protocol,
             "provider_id": prepared.provider.provider_id,
@@ -265,10 +313,10 @@ fn report_start(emitter: &EventEmitter, prepared: &PreparedTask) {
             "supports_tool_calls": prepared.model.supports_tool_calls,
             "thinking_mode": prepared.model.thinking_mode,
             "max_output_tokens": prepared.model.max_output_tokens,
-            "history_messages": prepared.history_messages.len(),
-            "resumed": false,
-            "first_step": 1,
-            "resume_messages": 0,
+            "history_messages": if resume.is_some() { 0 } else { prepared.history_messages.len() },
+            "resumed": resume.is_some(),
+            "first_step": resume.map(|start| start.next_step).unwrap_or(1),
+            "resume_messages": resume.map(|start| start.messages.len()).unwrap_or(0),
         }),
     );
 }
@@ -373,4 +421,26 @@ pub fn latest_result(events: &[Value]) -> Option<String> {
         }
     }
     None
+}
+
+/// Run one prepared task on its own thread and database connection. Used by
+/// scheduled fires and startup recovery; the fresh prompt broker lets a window
+/// that selects the task answer its confirmations.
+pub fn spawn_prepared_task(
+    database: PathBuf,
+    prepared: PreparedTask,
+    provider_override: Option<Arc<dyn ChatProvider>>,
+) -> std::thread::JoinHandle<()> {
+    std::thread::spawn(move || {
+        let store = match Store::open(&database) {
+            Ok(store) => store,
+            Err(error) => {
+                eprintln!("[runner] could not open the database: {error}");
+                return;
+            }
+        };
+        let store = Arc::new(Mutex::new(store));
+        let broker = Arc::new(PromptBroker::new());
+        let _ = run_prepared_task_with_broker(store, prepared, provider_override, Some(broker));
+    })
 }

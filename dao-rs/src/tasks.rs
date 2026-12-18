@@ -80,6 +80,14 @@ pub struct TaskFinish {
     pub status: Option<String>,
 }
 
+/// One row the startup recovery sweep has to look at: the stored task plus its
+/// retry counter (`dao/tasks.py::list_unfinished_tasks`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnfinishedTask {
+    pub task: Task,
+    pub resume_count: i64,
+}
+
 impl Store {
     /// The source's `ensure_default_session`: the oldest session, created on demand.
     pub fn ensure_default_session(&self) -> rusqlite::Result<String> {
@@ -289,5 +297,84 @@ impl Store {
             ],
         )?;
         Ok(())
+    }
+
+    /// `update_task(name=...)`: rename one task and bump its clock; `false` when
+    /// the row is gone.
+    pub fn update_task_name(&self, task_id: &str, name: &str) -> rusqlite::Result<bool> {
+        let changed = self.conn.execute(
+            "UPDATE tasks SET name = ?1, updated_at = ?2 WHERE task_id = ?3",
+            params![name, stamp_now(), task_id],
+        )?;
+        Ok(changed > 0)
+    }
+
+    /// `list_unfinished_tasks`: rows still marked in flight by a process that may
+    /// no longer exist. Both `running` and `waiting` count as unfinished.
+    pub fn list_unfinished_tasks(&self) -> rusqlite::Result<Vec<UnfinishedTask>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT t.task_id, t.query, t.name, t.status, t.provider, t.created_at,
+                    t.updated_at, t.session_id, t.model_id, t.agent_id, m.name AS model_name,
+                    t.result, (SELECT COUNT(*) FROM events e WHERE e.task_id = t.task_id),
+                    COALESCE(t.resume_count, 0)
+             FROM tasks t
+             LEFT JOIN models m ON m.model_id = t.model_id
+             WHERE t.status IN ('running', 'waiting')
+             ORDER BY t.created_at ASC, t.task_id ASC",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            let task = crate::task_from_row(row)?;
+            let resume_count = row.get(13)?;
+            Ok(UnfinishedTask { task, resume_count })
+        })?;
+        rows.collect()
+    }
+
+    /// `increase_resume_count`: count one recovery attempt and return the total.
+    pub fn increase_resume_count(&self, task_id: &str) -> rusqlite::Result<i64> {
+        self.conn.execute(
+            "UPDATE tasks
+             SET resume_count = COALESCE(resume_count, 0) + 1, updated_at = ?1
+             WHERE task_id = ?2",
+            params![stamp_now(), task_id],
+        )?;
+        let count: Option<i64> = self
+            .conn
+            .query_row(
+                "SELECT resume_count FROM tasks WHERE task_id = ?1",
+                [task_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(count.unwrap_or(0))
+    }
+
+    /// `reset_resume_count`: a resume that made progress does not spend the retry
+    /// budget of a task that is stuck.
+    pub fn reset_resume_count(&self, task_id: &str) -> rusqlite::Result<()> {
+        self.conn.execute(
+            "UPDATE tasks SET resume_count = 0 WHERE task_id = ?1",
+            [task_id],
+        )?;
+        Ok(())
+    }
+
+    /// `purge_expired_tasks`: drop tasks whose `created_at` is older than the
+    /// retention window, together with their events. `<= 0` keeps everything.
+    pub fn purge_expired_tasks(&self, retention_days: i64) -> rusqlite::Result<usize> {
+        if retention_days <= 0 {
+            return Ok(0);
+        }
+        let cutoff = (chrono::Utc::now() - chrono::Duration::days(retention_days))
+            .to_rfc3339_opts(chrono::SecondsFormat::Micros, false);
+        let tx = self.conn.unchecked_transaction()?;
+        tx.execute(
+            "DELETE FROM events
+             WHERE task_id IN (SELECT task_id FROM tasks WHERE created_at < ?1)",
+            [&cutoff],
+        )?;
+        let removed = tx.execute("DELETE FROM tasks WHERE created_at < ?1", [&cutoff])?;
+        tx.commit()?;
+        Ok(removed)
     }
 }
