@@ -28,8 +28,10 @@ sys.path.insert(0, str(PYROOT))
 os.chdir(PYROOT)
 
 from agent.tools.file_access import FileAccessConfig  # noqa: E402
+from agent.tools.computer_control import build_preview as computer_preview  # noqa: E402
 from agent.tools.permission_rules import PermissionRuleStore  # noqa: E402
 from agent.tools.permissions import (  # noqa: E402
+    PERMISSION_COMPUTER,
     PERMISSION_EXEC,
     PERMISSION_READ,
     PERMISSION_WRITE,
@@ -113,6 +115,7 @@ def run_single(
     wait_seconds=0.5,
     mode=PermissionMode.ASK,
     scopes=None,
+    preview=None,
 ):
     tmp = Path(tempfile.mkdtemp())
     root = tmp / "ws"
@@ -134,10 +137,14 @@ def run_single(
     box = {}
 
     if action in ("auto", "deny_all"):
-        box["result"] = broker.check(tool, kind, arguments, scopes=scopes)
+        box["result"] = broker.check(
+            tool, kind, arguments, preview=preview, scopes=scopes
+        )
     else:
         def worker():
-            box["result"] = broker.check(tool, kind, arguments, scopes=scopes)
+            box["result"] = broker.check(
+                tool, kind, arguments, preview=preview, scopes=scopes
+            )
 
         thread = threading.Thread(target=worker)
         thread.start()
@@ -328,6 +335,71 @@ def main() -> None:
             kind=PERMISSION_WRITE,
             arguments={"file_path": "a.txt", "content": "x"},
             first_scope=SCOPE_ALWAYS,
+        ),
+        run_single(
+            "computer_click_denied",
+            tool="computer_control",
+            kind=PERMISSION_COMPUTER,
+            arguments={
+                "action": "click",
+                "pid": 10,
+                "window_id": "0x2",
+                "element_token": "e1",
+            },
+            action="deny",
+            scopes=(SCOPE_ONCE, SCOPE_SESSION),
+            preview=computer_preview,
+        ),
+        run_single(
+            "computer_type_text_preview_denied",
+            tool="computer_control",
+            kind=PERMISSION_COMPUTER,
+            arguments={
+                "action": "type_text",
+                "pid": 7,
+                "window_id": "0x2",
+                "text": "x" * 500,
+                "params": {"button": "left", "long": "y" * 400},
+            },
+            action="deny",
+            scopes=(SCOPE_ONCE, SCOPE_SESSION),
+            preview=computer_preview,
+        ),
+        run_single(
+            "computer_launch_app_denied",
+            tool="computer_control",
+            kind=PERMISSION_COMPUTER,
+            arguments={
+                "action": "launch_app",
+                "aumid": "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App",
+            },
+            action="deny",
+            scopes=(SCOPE_ONCE, SCOPE_SESSION),
+            preview=computer_preview,
+        ),
+        run_single(
+            "computer_malformed_action_not_asked",
+            tool="computer_control",
+            kind=PERMISSION_COMPUTER,
+            arguments={"pid": 1},
+            action="auto",
+            scopes=(SCOPE_ONCE, SCOPE_SESSION),
+            preview=computer_preview,
+        ),
+        run_single(
+            "computer_deny_all",
+            tool="computer_control",
+            kind=PERMISSION_COMPUTER,
+            arguments={
+                "action": "click",
+                "pid": 10,
+                "window_id": "0x2",
+                "element_token": "e1",
+            },
+            action="deny_all",
+            mode=PermissionMode.DENY_ALL,
+            scopes=(SCOPE_ONCE, SCOPE_SESSION),
+            preview=computer_preview,
         ),
     ]
     text = json.dumps({"cases": cases}, ensure_ascii=False, indent=1, default=str)

@@ -21,6 +21,7 @@ use pycompat::str_of;
 
 mod question;
 pub use question::*;
+pub mod computer;
 
 pub const SCOPE_ONCE: &str = "once";
 pub const SCOPE_SESSION: &str = "session";
@@ -61,7 +62,7 @@ pub(crate) fn py_text_or_empty(value: Option<&Value>) -> String {
     }
 }
 
-fn truncate_preview(text: &str) -> String {
+pub(super) fn truncate_preview(text: &str) -> String {
     let len = text.chars().count();
     if len <= MAX_PREVIEW_CHARS {
         return text.to_string();
@@ -231,6 +232,21 @@ pub fn permission_request_details(
         )
         .unwrap_or_else(|| "an unparsed URL".to_string());
         summary = format!("Send {method} to {where_text} with vault key {key}");
+    } else if kind == "computer" {
+        let raw_action = py_text_or_empty(arguments.get("action"));
+        let action = raw_action.trim().to_lowercase();
+        let summary_action = if action.is_empty() {
+            "computer action".to_string()
+        } else {
+            action
+        };
+        summary = computer::computer_summary(&summary_action, arguments);
+        for (key, value) in computer::computer_details(arguments) {
+            details.insert(key, value);
+        }
+        for (key, value) in crate::tools::computer_control::build_preview(arguments) {
+            details.insert(key, value);
+        }
     } else if kind == "write" && tool == "delete_file" {
         summary = format!("Delete {target}");
         details.insert("operation".to_string(), json!("delete"));

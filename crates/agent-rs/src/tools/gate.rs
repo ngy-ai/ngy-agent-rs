@@ -16,8 +16,8 @@ use crate::web_urls::host_of;
 const NETWORK_READ_TOOLS: [&str; 3] = ["web_fetch", "web_browser", "web_search"];
 
 impl ToolRegistry {
-    /// `_tool_permission`: `none`, `read`, `write`, `exec` or the dynamic `mcp`
-    /// kind a connected server's tool carries.
+    /// `_tool_permission`: `none`, `read`, `write`, `exec`, `computer`, `vault`
+    /// or the dynamic `mcp` kind a connected server's tool carries.
     fn permission_kind(&self, name: &str) -> &'static str {
         if self.is_mcp_tool(name) {
             return "mcp";
@@ -42,6 +42,7 @@ impl ToolRegistry {
             "glob" | "grep" | "read_file" | "web_fetch" | "web_browser" | "web_search" => "read",
             "edit_file" | "write_file" | "delete_file" | "skill_create" => "write",
             "exec_command" | "write_stdin" | "code_interpreter" => "exec",
+            "computer_control" => "computer",
             "vault_http" => "vault",
             _ => "none",
         }
@@ -112,6 +113,7 @@ impl ToolRegistry {
                 )?;
                 Some(format!("{key}@{authority}"))
             }
+            "computer_control" => crate::prompts::computer::computer_target(arguments),
             _ => None,
         }
     }
@@ -120,7 +122,7 @@ impl ToolRegistry {
         let scopes: &[&str] = match name {
             // A standing rule for a single delete is meaningless: the target is
             // one file, and the source offers only "this task" (ADR 0008).
-            "delete_file" | "write_stdin" => &[SCOPE_ONCE, SCOPE_SESSION],
+            "delete_file" | "write_stdin" | "computer_control" => &[SCOPE_ONCE, SCOPE_SESSION],
             _ => &SCOPES,
         };
         scopes.iter().map(|scope| scope.to_string()).collect()

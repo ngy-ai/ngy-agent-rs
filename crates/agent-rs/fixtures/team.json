@@ -1780,6 +1780,8 @@
    "delete_file",
    "exec_command",
    "write_stdin",
+   "computer_observe",
+   "computer_control",
    "ask_user_question",
    "skill_create"
   ],
@@ -1804,10 +1806,14 @@
    "delete_file",
    "exec_command",
    "write_stdin",
+   "computer_observe",
+   "computer_control",
    "skill_create"
   ],
   "sorted_child_tools": [
    "code_interpreter",
+   "computer_control",
+   "computer_observe",
    "delete_file",
    "edit_file",
    "exec_command",
@@ -1926,6 +1932,8 @@
       "delete_file",
       "exec_command",
       "write_stdin",
+      "computer_observe",
+      "computer_control",
       "skill_create"
      ],
      "kwargs": {
@@ -1985,6 +1993,8 @@
       "delete_file",
       "exec_command",
       "write_stdin",
+      "computer_observe",
+      "computer_control",
       "skill_create"
      ],
      "kwargs": {
@@ -2177,6 +2187,8 @@
       "delete_file",
       "exec_command",
       "write_stdin",
+      "computer_observe",
+      "computer_control",
       "skill_create"
      ],
      "kwargs": {
@@ -2368,6 +2380,8 @@
       "delete_file",
       "exec_command",
       "write_stdin",
+      "computer_observe",
+      "computer_control",
       "skill_create"
      ],
      "kwargs": {
@@ -2415,6 +2429,8 @@
       "delete_file",
       "exec_command",
       "write_stdin",
+      "computer_observe",
+      "computer_control",
       "skill_create"
      ],
      "kwargs": {
@@ -2945,6 +2961,8 @@
       "delete_file",
       "exec_command",
       "write_stdin",
+      "computer_observe",
+      "computer_control",
       "skill_create"
      ],
      "kwargs": {
@@ -2992,6 +3010,8 @@
       "delete_file",
       "exec_command",
       "write_stdin",
+      "computer_observe",
+      "computer_control",
       "skill_create"
      ],
      "kwargs": {

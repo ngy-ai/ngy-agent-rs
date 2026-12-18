@@ -33,11 +33,13 @@ fn implemented_tools_are_dispatched_and_unported_tools_are_rejected() {
     assert!(agent_rs::tools::is_implemented("web_search"));
     assert!(agent_rs::tools::is_implemented("web_fetch"));
     assert!(agent_rs::tools::is_implemented("web_browser"));
-    assert!(!agent_rs::tools::is_implemented("computer_observe"));
+    assert!(agent_rs::tools::is_implemented("computer_observe"));
+    assert!(agent_rs::tools::is_implemented("computer_control"));
+    assert!(!agent_rs::tools::is_implemented("not_a_real_tool"));
 
-    let unknown = run_tool_test_with_env(&env, "computer_observe", &Map::new());
+    let unknown = run_tool_test_with_env(&env, "not_a_real_tool", &Map::new());
     assert!(unknown.is_err());
-    let unknown = run_tool_test("computer_observe", &Map::new());
+    let unknown = run_tool_test("not_a_real_tool", &Map::new());
     assert!(unknown.is_err());
 
     let _ = fs::remove_dir_all(&root);

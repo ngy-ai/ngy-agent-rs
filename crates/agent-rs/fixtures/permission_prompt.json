@@ -984,6 +984,337 @@
      "created_at": "<now>"
     }
    ]
+  },
+  {
+   "label": "computer_click_denied",
+   "tool": "computer_control",
+   "kind": "computer",
+   "arguments": {
+    "action": "click",
+    "pid": 10,
+    "window_id": "0x2",
+    "element_token": "e1"
+   },
+   "mode": "ask",
+   "action": "deny",
+   "scope": "once",
+   "wait_seconds": 0.5,
+   "scopes": [
+    "once",
+    "session"
+   ],
+   "request": {
+    "request_id": "<id>",
+    "task_id": "task-1",
+    "tool": "computer_control",
+    "kind": "computer",
+    "summary": "click on pid 10 window 0x2",
+    "target": "click:pid=10:window=0x2",
+    "details": {
+     "kind": "computer",
+     "action": "click",
+     "pid": 10,
+     "window_id": "0x2",
+     "element_token": "e1"
+    },
+    "scopes": [
+     "once",
+     "session"
+    ],
+    "created_at": "<now>",
+    "timeout_seconds": 0.5
+   },
+   "events": [
+    {
+     "category": "permission_request",
+     "title": "Permission required: computer_control",
+     "data": {
+      "request_id": "<id>",
+      "task_id": "task-1",
+      "tool": "computer_control",
+      "kind": "computer",
+      "summary": "click on pid 10 window 0x2",
+      "target": "click:pid=10:window=0x2",
+      "details": {
+       "kind": "computer",
+       "action": "click",
+       "pid": 10,
+       "window_id": "0x2",
+       "element_token": "e1"
+      },
+      "scopes": [
+       "once",
+       "session"
+      ],
+      "created_at": "<now>",
+      "timeout_seconds": 0.5
+     }
+    },
+    {
+     "category": "permission_decision",
+     "title": "Permission denied: computer_control",
+     "data": {
+      "tool": "computer_control",
+      "target": "click:pid=10:window=0x2",
+      "allowed": false,
+      "reason": "user_denied",
+      "scope": "once"
+     }
+    }
+   ],
+   "result": {
+    "model_text": "Permission denied for computer_control ('click:pid=10:window=0x2').\nreason: user_denied\nThe user refused this call. Do not retry the same call; ask the user what to do instead, or continue with what you can do without it.",
+    "details": {
+     "reason": "user_denied",
+     "tool": "computer_control",
+     "kind": "computer",
+     "target": "click:pid=10:window=0x2",
+     "allowed": false
+    }
+   },
+   "rules": []
+  },
+  {
+   "label": "computer_type_text_preview_denied",
+   "tool": "computer_control",
+   "kind": "computer",
+   "arguments": {
+    "action": "type_text",
+    "pid": 7,
+    "window_id": "0x2",
+    "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "params": {
+     "button": "left",
+     "long": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+    }
+   },
+   "mode": "ask",
+   "action": "deny",
+   "scope": "once",
+   "wait_seconds": 0.5,
+   "scopes": [
+    "once",
+    "session"
+   ],
+   "request": {
+    "request_id": "<id>",
+    "task_id": "task-1",
+    "tool": "computer_control",
+    "kind": "computer",
+    "summary": "type_text on pid 7 window 0x2",
+    "target": "type_text:pid=7:window=0x2",
+    "details": {
+     "kind": "computer",
+     "action": "type_text",
+     "pid": 7,
+     "window_id": "0x2",
+     "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n... [truncated, 500 characters total]",
+     "params": "{\"button\": \"left\", \"long\": \"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\n... [truncated, 430 characters total]"
+    },
+    "scopes": [
+     "once",
+     "session"
+    ],
+    "created_at": "<now>",
+    "timeout_seconds": 0.5
+   },
+   "events": [
+    {
+     "category": "permission_request",
+     "title": "Permission required: computer_control",
+     "data": {
+      "request_id": "<id>",
+      "task_id": "task-1",
+      "tool": "computer_control",
+      "kind": "computer",
+      "summary": "type_text on pid 7 window 0x2",
+      "target": "type_text:pid=7:window=0x2",
+      "details": {
+       "kind": "computer",
+       "action": "type_text",
+       "pid": 7,
+       "window_id": "0x2",
+       "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n... [truncated, 500 characters total]",
+       "params": "{\"button\": \"left\", \"long\": \"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\n... [truncated, 430 characters total]"
+      },
+      "scopes": [
+       "once",
+       "session"
+      ],
+      "created_at": "<now>",
+      "timeout_seconds": 0.5
+     }
+    },
+    {
+     "category": "permission_decision",
+     "title": "Permission denied: computer_control",
+     "data": {
+      "tool": "computer_control",
+      "target": "type_text:pid=7:window=0x2",
+      "allowed": false,
+      "reason": "user_denied",
+      "scope": "once"
+     }
+    }
+   ],
+   "result": {
+    "model_text": "Permission denied for computer_control ('type_text:pid=7:window=0x2').\nreason: user_denied\nThe user refused this call. Do not retry the same call; ask the user what to do instead, or continue with what you can do without it.",
+    "details": {
+     "reason": "user_denied",
+     "tool": "computer_control",
+     "kind": "computer",
+     "target": "type_text:pid=7:window=0x2",
+     "allowed": false
+    }
+   },
+   "rules": []
+  },
+  {
+   "label": "computer_launch_app_denied",
+   "tool": "computer_control",
+   "kind": "computer",
+   "arguments": {
+    "action": "launch_app",
+    "aumid": "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"
+   },
+   "mode": "ask",
+   "action": "deny",
+   "scope": "once",
+   "wait_seconds": 0.5,
+   "scopes": [
+    "once",
+    "session"
+   ],
+   "request": {
+    "request_id": "<id>",
+    "task_id": "task-1",
+    "tool": "computer_control",
+    "kind": "computer",
+    "summary": "Launch Microsoft.WindowsCalculator_8wekyb3d8bbwe!App",
+    "target": "launch_app:Microsoft.WindowsCalculator_8wekyb3d8bbwe!App",
+    "details": {
+     "kind": "computer",
+     "action": "launch_app",
+     "aumid": "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"
+    },
+    "scopes": [
+     "once",
+     "session"
+    ],
+    "created_at": "<now>",
+    "timeout_seconds": 0.5
+   },
+   "events": [
+    {
+     "category": "permission_request",
+     "title": "Permission required: computer_control",
+     "data": {
+      "request_id": "<id>",
+      "task_id": "task-1",
+      "tool": "computer_control",
+      "kind": "computer",
+      "summary": "Launch Microsoft.WindowsCalculator_8wekyb3d8bbwe!App",
+      "target": "launch_app:Microsoft.WindowsCalculator_8wekyb3d8bbwe!App",
+      "details": {
+       "kind": "computer",
+       "action": "launch_app",
+       "aumid": "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"
+      },
+      "scopes": [
+       "once",
+       "session"
+      ],
+      "created_at": "<now>",
+      "timeout_seconds": 0.5
+     }
+    },
+    {
+     "category": "permission_decision",
+     "title": "Permission denied: computer_control",
+     "data": {
+      "tool": "computer_control",
+      "target": "launch_app:Microsoft.WindowsCalculator_8wekyb3d8bbwe!App",
+      "allowed": false,
+      "reason": "user_denied",
+      "scope": "once"
+     }
+    }
+   ],
+   "result": {
+    "model_text": "Permission denied for computer_control ('launch_app:Microsoft.WindowsCalculator_8wekyb3d8bbwe!App').\nreason: user_denied\nThe user refused this call. Do not retry the same call; ask the user what to do instead, or continue with what you can do without it.",
+    "details": {
+     "reason": "user_denied",
+     "tool": "computer_control",
+     "kind": "computer",
+     "target": "launch_app:Microsoft.WindowsCalculator_8wekyb3d8bbwe!App",
+     "allowed": false
+    }
+   },
+   "rules": []
+  },
+  {
+   "label": "computer_malformed_action_not_asked",
+   "tool": "computer_control",
+   "kind": "computer",
+   "arguments": {
+    "pid": 1
+   },
+   "mode": "ask",
+   "action": "auto",
+   "scope": null,
+   "wait_seconds": 0.5,
+   "scopes": [
+    "once",
+    "session"
+   ],
+   "request": null,
+   "events": [],
+   "result": null,
+   "rules": []
+  },
+  {
+   "label": "computer_deny_all",
+   "tool": "computer_control",
+   "kind": "computer",
+   "arguments": {
+    "action": "click",
+    "pid": 10,
+    "window_id": "0x2",
+    "element_token": "e1"
+   },
+   "mode": "deny_all",
+   "action": "deny_all",
+   "scope": null,
+   "wait_seconds": 0.5,
+   "scopes": [
+    "once",
+    "session"
+   ],
+   "request": null,
+   "events": [
+    {
+     "category": "permission_decision",
+     "title": "Permission denied: computer_control",
+     "data": {
+      "tool": "computer_control",
+      "target": "click:pid=10:window=0x2",
+      "allowed": false,
+      "reason": "deny_all",
+      "scope": "once"
+     }
+    }
+   ],
+   "result": {
+    "model_text": "Permission denied for computer_control ('click:pid=10:window=0x2').\nreason: deny_all\nPermissions are configured to refuse every confirmable tool call.",
+    "details": {
+     "reason": "deny_all",
+     "tool": "computer_control",
+     "kind": "computer",
+     "target": "click:pid=10:window=0x2",
+     "allowed": false
+    }
+   },
+   "rules": []
   }
  ]
 }

@@ -876,6 +876,187 @@
    "strict": false
   }
  },
+ "computer_observe": {
+  "type": "function",
+  "function": {
+   "name": "computer_observe",
+   "description": "Inspect the host desktop through the local cua-driver. This reads the real machine the agent runs on, not a sandbox. Actions: 'list_apps' (running apps with pids), 'list_windows' (windows of one pid; requires pid), 'get_window_state' (accessibility tree and a screenshot of one window; requires pid and window_id), 'get_desktop_state' (whole desktop), 'get_browser_state' (page-level state of a browser window). Call 'get_window_state' before and after every computer_control action: element tokens are only valid for the snapshot that produced them, and an action can report success without the UI having changed. Address a window by pid + window_id, never by title. The text result is the accessibility tree rendered one control per line; the screenshot is written to a PNG file whose path is reported in the result, and is also attached to your next turn when the configured model accepts image input.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "list_apps",
+       "list_windows",
+       "get_window_state",
+       "get_desktop_state",
+       "get_browser_state"
+      ],
+      "description": "Which observation to perform."
+     },
+     "pid": {
+      "type": "integer",
+      "description": "Process id of the target app (from list_apps or launch_app)."
+     },
+     "window_id": {
+      "type": "integer",
+      "description": "Window handle from list_windows, not the window title. Decimal or 0x-prefixed hex are both accepted."
+     },
+     "screenshot": {
+      "type": "boolean",
+      "default": true,
+      "description": "Write a PNG screenshot next to the run's scratch output and report its path. Defaults to true; the accessibility tree is returned either way."
+     }
+    },
+    "required": [
+     "action"
+    ]
+   },
+   "strict": false
+  }
+ },
+ "computer_control": {
+  "type": "function",
+  "function": {
+   "name": "computer_control",
+   "description": "Operate the host desktop through the local cua-driver. This acts on the real machine the agent runs on, not a sandbox. Actions: 'launch_app' (start a Win32 app by path/name, a packaged app by aumid, or URLs with urls), 'click'/'double_click'/'right_click' (pid, window_id, plus either element_token or x/y), 'drag', 'scroll', 'press_key', 'hotkey', 'type_text', 'set_window_frame', 'invoke_menu', 'bring_to_front'. Rules: (1) call computer_observe get_window_state before acting and again after it; element tokens are only valid for the snapshot that produced them. (2) Prefer element_token over x/y: it uses the accessibility invoke path, which does not move the cursor or change focus. (3) delivery_mode defaults to 'background', which never steals the foreground window; if a call returns background_unavailable, retry only that single action with delivery_mode='foreground'. (4) An action may report success without the UI having changed (UWP apps silently ignore synthetic events, effect='unverifiable'): take a new snapshot before retrying, or you may type or click twice. (5) If a call returns stale_element_token, take a new snapshot. Some actions accept driver-native fields not listed here through 'params'. Do NOT launch or drive GUI apps with exec_command (Start-Process, cmd /c start, explorer.exe shell:...) - those paths steal focus and bypass the driver's background-input handling; use this tool instead.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "launch_app",
+       "click",
+       "double_click",
+       "right_click",
+       "drag",
+       "scroll",
+       "press_key",
+       "hotkey",
+       "type_text",
+       "set_window_frame",
+       "invoke_menu",
+       "bring_to_front"
+      ],
+      "description": "Which desktop action to perform."
+     },
+     "pid": {
+      "type": "integer",
+      "description": "Target process id (from list_apps or launch_app)."
+     },
+     "window_id": {
+      "type": "integer",
+      "description": "Target window handle from list_windows (decimal or 0x-prefixed hex)."
+     },
+     "element_token": {
+      "type": "string",
+      "description": "Token for a control in the last get_window_state snapshot. Preferred over coordinates; it becomes stale after any new snapshot or UI change."
+     },
+     "x": {
+      "type": "number",
+      "description": "Client-area x coordinate (pixel path)."
+     },
+     "y": {
+      "type": "number",
+      "description": "Client-area y coordinate (pixel path)."
+     },
+     "from_x": {
+      "type": "number",
+      "description": "Drag start x."
+     },
+     "from_y": {
+      "type": "number",
+      "description": "Drag start y."
+     },
+     "to_x": {
+      "type": "number",
+      "description": "Drag end x."
+     },
+     "to_y": {
+      "type": "number",
+      "description": "Drag end y."
+     },
+     "delta_x": {
+      "type": "number",
+      "description": "Horizontal scroll delta."
+     },
+     "delta_y": {
+      "type": "number",
+      "description": "Vertical scroll delta."
+     },
+     "direction": {
+      "type": "string",
+      "description": "Scroll direction when the driver expects a direction rather than a delta."
+     },
+     "amount": {
+      "type": "number",
+      "description": "Scroll amount."
+     },
+     "text": {
+      "type": "string",
+      "description": "Text to type (type_text)."
+     },
+     "key": {
+      "type": "string",
+      "description": "Single key to press (press_key)."
+     },
+     "keys": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Key combination for hotkey, e.g. ['alt', 'f4']."
+     },
+     "path": {
+      "type": "string",
+      "description": "Executable path (launch_app)."
+     },
+     "name": {
+      "type": "string",
+      "description": "App name (launch_app)."
+     },
+     "aumid": {
+      "type": "string",
+      "description": "Application user model id for packaged Windows apps (launch_app)."
+     },
+     "urls": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "URLs to open, one window each (launch_app)."
+     },
+     "width": {
+      "type": "number",
+      "description": "Window width (set_window_frame)."
+     },
+     "height": {
+      "type": "number",
+      "description": "Window height (set_window_frame)."
+     },
+     "delivery_mode": {
+      "type": "string",
+      "enum": [
+       "background",
+       "foreground"
+      ],
+      "default": "background",
+      "description": "Input delivery. Keep 'background' (never steals focus); use 'foreground' only for a single action that returned background_unavailable."
+     },
+     "params": {
+      "type": "object",
+      "description": "Driver-native fields for an action not covered by the named parameters."
+     }
+    },
+    "required": [
+     "action"
+    ]
+   },
+   "strict": false
+  }
+ },
  "ask_user_question": {
   "type": "function",
   "function": {

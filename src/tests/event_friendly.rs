@@ -175,3 +175,24 @@ fn team_messages_show_typed_headlines_and_error_tone() {
         section.title == "Team message" && section.text == "LLMCallError: down"
     }));
 }
+
+#[test]
+fn computer_events_use_the_desktop_headline_and_failure_tone() {
+    let ok = build_friendly_event(
+        "computer",
+        "Computer: list_apps",
+        &json!({"success": true, "action": "list_apps", "listing_items": 2}),
+        Lang::ZhCn,
+    );
+    assert_eq!(ok.tone, Tone::Success);
+    assert_eq!(ok.headline, "在电脑上执行了操作");
+
+    let failed = build_friendly_event(
+        "computer",
+        "Computer action failed: click",
+        &json!({"success": false, "action": "click", "code": "background_unavailable"}),
+        Lang::En,
+    );
+    assert_eq!(failed.tone, Tone::Danger);
+    assert_eq!(failed.headline, "The desktop action failed");
+}

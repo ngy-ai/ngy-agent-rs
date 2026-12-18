@@ -174,6 +174,22 @@ fn build_file_event(ctx: &Ctx<'_>, data: &Value, kind: &str) -> FriendlyEvent {
     )
 }
 
+fn build_computer(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
+    let (fields, sections) = ctx.describe(data, &[], &FIELD_ORDER);
+    let failed = get(data, "success").and_then(Value::as_bool) == Some(false);
+    let headline = if failed {
+        ctx.text("computerFailed")
+    } else {
+        ctx.text("computer")
+    };
+    view(
+        if failed { Tone::Danger } else { Tone::Success },
+        headline,
+        fields,
+        sections,
+    )
+}
+
 fn build_error(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
     let (fields, sections) = ctx.describe(data, &[], &["step", "name", "type", "endpoint", "error"]);
     let error_label = ctx.label("error");
@@ -580,6 +596,7 @@ pub(crate) fn build_friendly_event(
         "file_edit" => build_file_event(&ctx, data, "edit"),
         "file_delete" => build_file_event(&ctx, data, "delete"),
         "exec" => build_exec(&ctx, data),
+        "computer" => build_computer(&ctx, data),
         "permission_request" => build_permission_request(&ctx, data),
         "permission_decision" => build_permission_decision(&ctx, data),
         "user_question" => build_user_question(&ctx, data),

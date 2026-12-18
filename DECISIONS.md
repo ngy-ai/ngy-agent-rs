@@ -9104,3 +9104,35 @@ Consequences:
 
 - 任务台发送按钮左侧的上下文占用改用 gpui-kit 标准 `ProgressCircle`，浅 / 深色主题与 1009×600 窄窗下均随主题着色，值变化带组件过渡动画；百分比与悬停 Token 明细保持原行为。
 - 验证：`cargo test --bin ngy-rust-agent --offline` 321 项全部通过（含新增 1 项）；`rustfmt --edition 2024 --check src/pages/tasks/composer.rs src/tests/composer_context.rs` 通过；`cargo build --bin ngy-rust-agent --offline` 编译并生成 `target/debug/build/ngy-rust-agent/2cd7e57cef20598f/out/ngy_rust_agent.exe`，仅替换被运行中窗口占用的 `target/debug/ngy-rust-agent.exe` 被拒绝。变红验证：临时把 `.value(fill as f32)` 改成 `.value(0.0)`，`context_meter_uses_the_gpui_kit_progress_circle` 失败，复原后通过。临时副本库 + 隔离 `NGY_UI`、125% DPI 实拍：浅色 1280×800 与深色 1280×800 圆环按 `ProgressCircle` 绘制（5% 细弧 + 浅轨道）且悬停弹出 Token 明细；浅色 1009×600 窄窗下圆环、`5%` 与发送按钮完整显示。真实库未写，临时库、临时 UI、截图与测试进程已清理。
+
+## ADR-260 — `computer_observe` / `computer_control` 与 cua-driver 桌面控制
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- 上一轮清单只剩 `computer_observe` / `computer_control` 两个未移植工具；真源 `agent/tools/computer_driver.py`、`computer_state.py`、两个工具包与 `agent/tools/permissions.py` 的 `computer` 权限类别构成完整闭环：工具把动作交给本机 `cua-driver` 进程，观察结果按 400 节点上限渲染并经 token 预算落盘，控制动作每次确认。
+- 本机已安装 `cua-driver`（PATH 可见），其输出为 JSON（`list_apps` 返回 `apps` 列表），支持 `session` 标签保持元素 token 有效。
+
+Decision:
+
+1. 新增 `crates/agent-rs/src/tools/computer_driver.rs`：解析 `CUA_DRIVER_BIN`（必须是文件）、PATH / PATHEXT 与 Windows `%LOCALAPPDATA%\Programs\trycua\cua-driver-rs\bin\cua-driver.exe` 兜底；以 `cua-driver <tool>` 启动（Windows `CREATE_NO_WINDOW`），stdin 发送 `{"session": ..., ...payload}`（跳过 `session` 与 `null`），并发读取 stdout/stderr，超时 kill，解析 stdout（容忍 JSON 前的日志行，纯文本包成 `{"output": ...}`），把 `ok:false` / 非零退出 / 超时 / 启动失败映射为 `ComputerDriverError`（`code` / `message` / `hint` / `details`），并复刻 `background_unavailable`、`stale_element_token`、`window_not_found`、`not_interactive`、`session0` 的提示与 `describe_error` 的 `Error:` / `Hint:` / `Driver stderr:` 文案。
+2. 新增 `crates/agent-rs/src/tools/computer_state.rs`：`compact_window_state` 按 400 节点 / 深度 12 / 名称 80 / 值 120 / 条目 120 字符渲染无障碍树，兼容 role/control_type、name/title/label、element_token/elementToken、bounds/frame/rect 等键拼写与 `:g` 坐标格式；`render_listing` 渲染 `apps` / `windows` 等列表（200 条上限、布尔真值只写键名）；`render_state` 在超预算或节点截断时把完整快照写入 `<scratch>/computer/computer-state-*.json`，超预算再写 `.txt`；`screenshot_path` 生成 `computer-shot-*.png` / `computer-desktop-*.png`。
+3. 新增 `crates/agent-rs/src/tools/computer_observe.rs`：五个动作（`list_apps` / `list_windows` / `get_window_state` / `get_desktop_state` / `get_browser_state`）；复刻 `screenshot` 布尔转换、`pid` / `window_id` 的 `int(text, 0)` 解析与非数字窗口句柄原样透传、`list_windows` 必填 pid、`get_window_state` 必填 pid + window_id；请求头（`Window state (pid=..., window_id=...).` 等）、失败标题 `Computer observe failed: ...`、成功标题 `Computer: <action>`、`computer` 事件类别；截图文件存在时附 `ToolImage`（`image/png`）。
+4. 新增 `crates/agent-rs/src/tools/computer_control.rs`：十二个动作（`launch_app` / `click` / `double_click` / `right_click` / `drag` / `scroll` / `press_key` / `hotkey` / `type_text` / `set_window_frame` / `invoke_menu` / `bring_to_front`）；参数归一化（`window_id` base-0 整数、`delivery_mode` 仅 background/foreground、`keys` 去空格按 `+` 拆分、`urls` 字符串转数组），命名参数优先于 `params`，空值 / `session` 字段丢弃；校验必填项（click 的 token 或坐标、drag 四点、scroll 的 delta/direction、hotkey、窗口尺寸、bring_to_front 的 window_id 等）；`launch_app` 超时 60 秒，其余 45 秒；结果预览 1500 字符并附加 `unverifiable` / `synthetic_events` / `changed=false` 提示与「take a new computer_observe snapshot」；`build_preview` 复刻确认弹窗的 text 200 字 / params 300 字截断。
+5. 权限与确认：`gate.rs` 把 `computer_control` 归 `computer`，目标为 `action[:pid=..][:window=..]`（`launch_app` 为 `launch_app:<aumid|path|name|urls[0]>`），scopes 仅 `once` / `session`；`auto_approve` 直接放行、`deny_all` 拒绝、动作缺失时 target 为 `None` 不询问；`prompts/computer.rs` 复刻 `_computer_summary` / `_computer_details` 并把 `build_preview` 合并进 details；`computer_observe` 为 `none`。现有确认弹窗直接显示 `computer` 类别与详情，无需 UI 改动。
+6. 事件与接线：`src/events/builders/mod.rs` 新增 `build_computer`（成功 `computer` / 失败 `computerFailed`，失败 tone danger）；`IMPLEMENTED_TOOLS` 扩至 32（源顺序 `write_stdin` 之后、`ask_user_question` 之前），`run_implemented` 分发；`gen_tool_schemas.py` / `gen_provider_wire.py` 加入两个工具并重生成 32 工具夹具；`team_scenarios.py` 的 `TOOLS` 同步为 32 并重生成 `team.json`。
+7. 夹具与测试：`gen_computer.py` 从真实 Python 模块生成 `computer.json`（18 个 observe、23 个 control、6 个 preview、7 compact / 4 listing / 4 render、6 parse / 8 payload error / 3 describe）；`gen_permission_prompt.py` 增加 `preview` 参数与 5 个 `computer_control` 场景（拒绝、文本预览、launch_app、无动作不询问、deny_all）；新增 `tests/computer_tools_test.rs` 6 项、`tests/computer_driver_test.rs` 1 项（以 `src/bin/cua_driver_fixture.rs` 为驱动替身，覆盖 stdin 请求、日志行容忍、结构化错误、崩溃 stderr、超时与二进制解析）、`tests/computer_live_test.rs` 1 项（真实驱动只读 `list_apps`，缺失或非交互环境跳过）；`src/tests/event_friendly.rs` 新增 1 项。
+
+Deviations:
+
+- `ToolEnv::output_directory()` 在 Rust 总是给出 scratch 目录（与 web_search / web_fetch 一致），因此截图与状态文件总会落盘；Python 库调用方传 `output_directory=None` 时不截图 / 不落盘的分支在此不可达。
+- `computer_driver::call_tool` 显式接收超时参数（Python 用默认参数），观察工具传 45 秒、`launch_app` 传 60 秒、其余控制动作 45 秒，行为一致。
+- 状态 / 列表 token 预算在中间区间沿用 Rust 的字节估算（ADR-100 / ADR-215 既有差异）；夹具用例刻意落在上下界区间（默认 25000 或 50 / 10 / 5 等）以保持真源可比。
+- `parse_int_base0` 覆盖 Python `int(text, 0)` 的十进制 / 0x / 0o / 0b / 单下划线写法，不覆盖 Unicode 数字；进程边界用 Rust 线程并发读 stdout / stderr 与 10ms 轮询超时，超时后 kill。
+- 未安装驱动时返回 `not_installed` 与源相同的安装提示；真实驱动测试在非交互会话（`not_interactive` / `session0`）跳过。
+
+Consequences:
+
+- 全部 32 个源工具均已接入 Rust 运行期；`computer_observe` 提供无障碍树渲染、截图路径与（文件存在时的）`ToolImage` 附件，`computer_control` 每次动作经 `computer` 权限确认并带预览。
+- 验证：`cargo test -p agent-rs --offline` 211 项全部通过（新增 8 项）；`cargo test --bin ngy-rust-agent --offline` 322 项通过；`cargo check --workspace --all-targets --offline` 通过（仅既有 `code_ai_column.rs` unused import 警告）；`cargo build --offline` 通过。变红验证：临时把 `Desktop state.` 改为 `Desktop state!`，`observe_cases_match_the_source` 失败；临时把 `launch_app` 超时 60 改为 45，`control_cases_match_the_source` 失败；均复原后通过。夹具连续两次生成 sha256 一致。

@@ -52,6 +52,8 @@ IMPLEMENTED = [
     "delete_file",
     "exec_command",
     "write_stdin",
+    "computer_observe",
+    "computer_control",
     "ask_user_question",
     "skill_create",
 ]

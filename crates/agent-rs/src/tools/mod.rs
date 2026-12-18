@@ -29,6 +29,10 @@ use crate::jsonutil::dumps_ascii;
 mod gate;
 pub mod background;
 pub mod code_interpreter;
+pub mod computer_control;
+pub mod computer_driver;
+pub mod computer_observe;
+pub mod computer_state;
 pub mod mcp;
 pub mod process_group;
 pub mod pty;
@@ -63,7 +67,7 @@ pub mod web_search;
 pub mod workflow;
 
 /// Tools this crate can execute, in the source registry's registration order.
-pub const IMPLEMENTED_TOOLS: [&str; 30] = [
+pub const IMPLEMENTED_TOOLS: [&str; 32] = [
     "todo_write",
     "memory_search",
     "memory_save",
@@ -92,6 +96,8 @@ pub const IMPLEMENTED_TOOLS: [&str; 30] = [
     "delete_file",
     "exec_command",
     "write_stdin",
+    "computer_observe",
+    "computer_control",
     "ask_user_question",
     "skill_create",
 ];
@@ -836,6 +842,8 @@ pub fn run_implemented(
         "delete_file" => Some(Ok(delete_file::execute(env, &args))),
         "exec_command" => Some(Ok(exec_command::execute(env, &args))),
         "write_stdin" => Some(Ok(write_stdin::execute(env, &args))),
+        "computer_observe" => Some(Ok(computer_observe::execute(env, arguments))),
+        "computer_control" => Some(Ok(computer_control::execute(env, arguments))),
         "ask_user_question" => Some(Ok(ask_user_question::execute(
             env,
             arguments,
