@@ -272,9 +272,13 @@ impl Shell {
         if self.code.open {
             return true;
         }
-        !self.workbench.management_view
-            && self.workbench.right_panel.is_some()
-            && self.workbench.dock_note.is_none()
+        workbench_file_column_visible(
+            self.workbench.management_view,
+            self.workbench.right_panel,
+            self.workbench.dock_note.as_deref(),
+            true,
+            self.workbench.file_pane_visible,
+        )
     }
 
     /// 是否有窗口根上的模态层 / 全屏覆盖层正开着。HTML 预览是压在 GPUI 画布

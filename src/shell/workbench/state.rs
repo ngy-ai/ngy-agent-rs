@@ -14,6 +14,9 @@ pub(crate) struct WorkbenchState {
     /// 工作台里任务台的任务面板（任务列表 + 任务窗口，合并面板）是否显示；状态栏
     /// 左侧智能体按钮切换。默认显示，打开任务台页面时保留状态。
     pub(crate) console_pane_visible: bool,
+    /// 工作台里停靠态的文件编辑区（文件列）是否显示；状态栏左侧文件编辑区按钮
+    /// 切换。默认显示；隐藏时保留页签与未保存内容，打开文件时自动展开。
+    pub(crate) file_pane_visible: bool,
     /// 右侧挂载的面板；启动默认展开最右侧的资源管理面板，`None` 即收起。
     pub(crate) right_panel: Option<WorkbenchPanel>,
     /// 左侧会话列的宽度（ADR-136）：拖动它右侧的分隔线改写，夹取见
@@ -35,6 +38,7 @@ impl Default for WorkbenchState {
             management_view: false,
             session_pane_visible: true,
             console_pane_visible: true,
+            file_pane_visible: true,
             right_panel: Some(WorkbenchPanel::Explorer),
             session_pane_width: SESSION_PANE_WIDTH,
             dock_width: WORKBENCH_DOCK_WIDTH,
@@ -59,6 +63,17 @@ impl WorkbenchState {
     /// 会话行 / 菜单等入口选中会话时确保任务面板展开（ADR-162）：已经展开则不动。
     pub(crate) fn show_console_pane(&mut self) {
         self.console_pane_visible = true;
+    }
+
+    /// 打开或切到文件页签时确保文件编辑区展开：已经展开则不动。
+    pub(crate) fn show_file_pane(&mut self) {
+        self.file_pane_visible = true;
+    }
+
+    /// 点「显示文件编辑区」时是否需要顺带展开资源管理面板：文件列住在停靠行里
+    /// （ADR-124），右侧面板全收起时没有位置挂文件列，得先把它重新打开。
+    pub(crate) fn needs_dock_for_file_pane(&self, active_tab: bool) -> bool {
+        self.file_pane_visible && self.right_panel.is_none() && active_tab
     }
 
     /// 任务台（主页）按钮落点：回到无侧栏的工作台视图，工作台区域的显隐
@@ -144,6 +159,37 @@ impl Shell {
             self.workbench.toggle_console_pane();
         }
         cx.notify();
+    }
+
+    /// 状态栏左侧文件编辑区按钮：显示或隐藏工作台的文件列。管理页里点击先回任务台
+    /// 工作台，保留文件编辑区当前显隐状态（与工作台 / 智能体按钮同形）。文件列住在
+    /// 停靠行里（ADR-124），右侧面板全收起时点显示，先展开默认的资源管理面板。
+    pub(crate) fn toggle_workbench_file_pane(&mut self, cx: &mut Context<Self>) {
+        if self.workbench.management_view {
+            self.enter_task_workbench();
+        } else {
+            let active_tab = self.active_tab_ref().is_some();
+            let visible = next_file_pane_visible(
+                false,
+                self.workbench.right_panel,
+                self.workbench.dock_note.as_deref(),
+                active_tab,
+                self.workbench.file_pane_visible,
+            );
+            self.workbench.file_pane_visible = visible;
+            if visible && self.workbench.needs_dock_for_file_pane(active_tab) {
+                self.workbench.right_panel = Some(WorkbenchPanel::Explorer);
+                self.workbench.dock_note = None;
+            }
+        }
+        cx.notify();
+    }
+
+    /// 打开或切到文件页签时自动展开停靠态文件编辑区；整页编程模式不改工作台状态。
+    pub(crate) fn show_workbench_file_pane(&mut self) {
+        if !self.code.open {
+            self.workbench.show_file_pane();
+        }
     }
 
     /// 当前工作台面板应绑定的工作区：scope → 选中的分组 → 选中的会话 / 任务 → 第一个工作区。

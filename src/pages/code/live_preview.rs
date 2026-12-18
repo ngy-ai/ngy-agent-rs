@@ -202,7 +202,7 @@ impl Shell {
                     let active_live = this.active_tab_ref().is_some_and(|tab| {
                         tab.open_mode == CodeOpenMode::LivePreview
                             && !code_path_is_outside(&tab.path)
-                    });
+                    }) && this.code_html_preview_shown();
                     let current = state.revision();
                     if active_live && current != seen {
                         seen = current;

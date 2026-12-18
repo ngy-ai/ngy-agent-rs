@@ -119,6 +119,7 @@ impl Shell {
             checkpoint_view: false,
         });
         self.code.active_tab = Some(path.to_string());
+        self.show_workbench_file_pane();
         self.code.file_error = None;
         self.code.notice = None;
         self.reveal_active_code_tab();

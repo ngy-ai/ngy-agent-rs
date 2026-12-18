@@ -1370,5 +1370,6 @@
   "codeFileBinary": "Binär",
   "codeBinaryUnsupported": "Die Datei wird nicht im Texteditor angezeigt, weil sie binär ist oder eine nicht unterstützte Textkodierung verwendet.",
   "codeBinaryInfoTitle": "Dateiinformationen",
-  "codeBinaryOpenSystem": "Mit Standard-App öffnen"
+  "codeBinaryOpenSystem": "Mit Standard-App öffnen",
+  "guiFileEditorPane": "Dateieditor"
 }

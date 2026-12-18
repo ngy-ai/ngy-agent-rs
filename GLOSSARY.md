@@ -144,6 +144,7 @@
 | retention sweep | 按数据库 `task_retention_days` 清理过期任务及其事件：`<=0` 不清理，启动时与之后每小时各扫一次，删除行时重读任务台 | `dao_rs::Store::purge_expired_tasks` + `agent_rs::purge` + `src/scheduler.rs`（ADR-225） |
 | context compaction | ReAct 循环的四步压缩：`snip_compact` 保留有界消息窗口并归档 transcript，`result_budget` 落盘单批超大工具结果，`micro_compact` / `fit_tool_results` 在有字符上限压力时缩短已读或预览未读结果，`compact_history` 最后调用模型摘要旧历史；归档与结果都在 `.ngy-agent` 下可回读且写工具只读 | `agent_rs::context::{snip_compact, result_budget, micro_compact, compact_history}` + `loop_run.rs`（ADR-225） |
 | todo reminder | 当允许工具表包含 `todo_write` 时，连续 3 轮未更新计划就把 `<reminder>Update your todos.</reminder>` 附在本轮最后一个 tool 结果末尾 | `agent_rs::context::todo_reminder` + `RunSpec.todo_reminder`（ADR-225） |
+| workbench file pane toggle | 状态栏左侧「文件编辑区」开关：显示或隐藏停靠态文件列（`WorkbenchState.file_pane_visible`），按实际可见性切换；收起时释放列宽、保留页签与未保存内容并藏起 HTML 预览 WebView2，重新打开文件自动展开，右侧停靠面板全收起时点击会先重开资源管理面板 | `shell/workbench/{geometry,state}.rs` + `Shell::{toggle_workbench_file_pane, show_workbench_file_pane}` + `status-file-pane` + `workbench_file_column_visible`（ADR-230） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

@@ -2,9 +2,9 @@
 //!
 //! 默认进入任务台且不显示左侧导航，最右侧默认展开资源管理面板；状态栏左侧的
 //! 工作台按钮显示或隐藏任务台的左侧会话列（会话列表），智能体按钮显隐任务面板
-//! （任务列表与任务窗口）；状态栏左侧、智能体按钮后面的配置按钮切到管理页
-//! （左侧导航 + 概览），再次点击回到任务台工作台；工具按钮在窗口最右侧挂起
-//! 对应面板，再次点击隐藏。
+//! （任务列表与任务窗口），文件编辑区按钮显隐停靠态的文件列；智能体按钮后面的
+//! 配置按钮切到管理页（左侧导航 + 概览），再次点击回到任务台工作台；工具按钮在
+//! 窗口最右侧挂起对应面板，再次点击隐藏。
 
 use gpui_kit::Hsla;
 use gpui_kit::assets::IconName;
@@ -184,13 +184,20 @@ impl Shell {
         cx.notify();
     }
 
-    /// 窗口底部状态栏：左侧工作台开关、智能体与配置入口，右侧工具面板按钮。
+    /// 窗口底部状态栏：左侧工作台开关、智能体、文件编辑区与配置入口，右侧工具面板按钮。
     pub(crate) fn workbench_status_bar(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
         let weak: WeakEntity<Self> = cx.weak_entity();
         let lang = self.lang;
         let management = self.workbench.management_view;
         let session_pane_active = !management && self.workbench.session_pane_visible;
+        let file_pane_active = workbench_file_column_visible(
+            management,
+            self.workbench.right_panel,
+            self.workbench.dock_note.as_deref(),
+            self.active_tab_ref().is_some(),
+            self.workbench.file_pane_visible,
+        );
 
         let home_target = weak.clone();
         let home_active = !management && self.page == Page::Tasks;
@@ -234,6 +241,21 @@ impl Shell {
                 let target = agents_target.clone();
                 let _ = target.update(cx, |this, cx| {
                     this.toggle_workbench_console_pane(cx);
+                });
+            },
+        );
+
+        let file_target = weak.clone();
+        let file_button = status_bar_button(
+            "status-file-pane",
+            IconName::FileText,
+            tr(lang, "guiFileEditorPane"),
+            file_pane_active,
+            theme.primary,
+            move |_, _, cx| {
+                let target = file_target.clone();
+                let _ = target.update(cx, |this, cx| {
+                    this.toggle_workbench_file_pane(cx);
                 });
             },
         );
@@ -297,6 +319,7 @@ impl Shell {
                     .child(home_button)
                     .child(workbench_button)
                     .child(agents_button)
+                    .child(file_button)
                     .child(config_button),
             )
             .child(right)
@@ -347,6 +370,7 @@ impl Shell {
                 self.workbench.right_panel,
                 self.workbench.dock_note.as_deref(),
                 self.active_tab_ref().is_some(),
+                self.workbench.file_pane_visible,
             );
         if file_visible {
             dock_width
@@ -376,6 +400,7 @@ impl Shell {
             self.workbench.right_panel,
             self.workbench.dock_note.as_deref(),
             self.active_tab_ref().is_some(),
+            self.workbench.file_pane_visible,
         ) {
             clamp_file_column_width(
                 self.workbench.file_column_width,

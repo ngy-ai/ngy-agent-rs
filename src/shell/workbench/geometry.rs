@@ -120,15 +120,38 @@ pub(crate) fn workbench_task_heading_visible(
     !(page == Page::Tasks && !management_view && !console_pane_visible)
 }
 
-/// 停靠面板左侧的文件列是否出现：只在工作台（非管理页）里、停靠面板
-/// 实际渲染了内容且当前有选中的文件页签时。
+/// 停靠面板左侧的文件列是否出现：只在工作台（非管理页）里、停靠面板实际渲染了
+/// 内容、当前有选中的文件页签，且状态栏的文件编辑区按钮没有把它收起时。
 pub(crate) fn workbench_file_column_visible(
     management_view: bool,
     right_panel: Option<WorkbenchPanel>,
     dock_note: Option<&str>,
     active_tab: bool,
+    file_pane_visible: bool,
 ) -> bool {
-    !management_view && right_panel.is_some() && dock_note.is_none() && active_tab
+    !management_view
+        && right_panel.is_some()
+        && dock_note.is_none()
+        && active_tab
+        && file_pane_visible
+}
+
+/// 状态栏左侧文件编辑区按钮的下一次显隐：按实际可见性反相，而不是盲目翻转偏好。
+/// 右侧面板全收起时文件列本就不可见，点一次应当是重新展开，不是把偏好改成隐藏。
+pub(crate) fn next_file_pane_visible(
+    management_view: bool,
+    right_panel: Option<WorkbenchPanel>,
+    dock_note: Option<&str>,
+    active_tab: bool,
+    file_pane_visible: bool,
+) -> bool {
+    !workbench_file_column_visible(
+        management_view,
+        right_panel,
+        dock_note,
+        active_tab,
+        file_pane_visible,
+    )
 }
 
 /// 拖动停靠分隔线时的拖拽载荷（`ResizeHandle::on_drag` 要一个 `T: Clone`），

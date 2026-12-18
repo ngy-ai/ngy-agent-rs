@@ -96,6 +96,7 @@ impl Render for Shell {
                 self.workbench.right_panel,
                 self.workbench.dock_note.as_deref(),
                 self.active_tab_ref().is_some(),
+                self.workbench.file_pane_visible,
             );
             let file_width = if file_visible {
                 clamp_file_column_width(

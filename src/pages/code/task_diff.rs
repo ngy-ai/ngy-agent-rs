@@ -165,6 +165,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
         self.ensure_task_change_editor(task_id, window, cx)?;
+        self.show_workbench_file_pane();
         let exists = self
             .code_media_abs_path(path)
             .is_some_and(|absolute| absolute.is_file());
@@ -258,6 +259,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
         self.ensure_task_change_editor(task_id, window, cx)?;
+        self.show_workbench_file_pane();
         let key = task_diff_tab_key(task_id, path);
         if let Some(existing) = self
             .code
