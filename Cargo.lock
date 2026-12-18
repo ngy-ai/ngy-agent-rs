@@ -5246,6 +5246,7 @@ dependencies = [
  "similar",
  "skill-rs",
  "terminal-rs",
+ "url",
  "windows 0.62.2",
 ]
 

@@ -16,7 +16,7 @@ impl CodeMode {
     /// 工作区外页签与没有旧根的上下文保持原样。
     pub(crate) fn retarget_tab_paths(&mut self, old_root: &Path) {
         for tab in &mut self.tabs {
-            if code_tab_is_untitled(tab) {
+            if code_tab_is_untitled(tab) || code_tab_is_web(tab) {
                 continue;
             }
             tab.path = code_tab_path_after_workspace_change(old_root, &tab.path);
@@ -25,10 +25,10 @@ impl CodeMode {
             }
         }
         if let Some(active) = self.active_tab.as_deref() {
-            let preserved_key = self
-                .tabs
-                .iter()
-                .any(|tab| (tab.checkpoint_view || code_tab_is_untitled(tab)) && tab.key == active);
+            let preserved_key = self.tabs.iter().any(|tab| {
+                (tab.checkpoint_view || code_tab_is_untitled(tab) || code_tab_is_web(tab))
+                    && tab.key == active
+            });
             if !preserved_key {
                 self.active_tab = Some(code_tab_path_after_workspace_change(old_root, active));
             }

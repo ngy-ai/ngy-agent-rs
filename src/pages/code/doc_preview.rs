@@ -108,6 +108,7 @@ impl Shell {
         if let Some(preview) = &self.code.html_preview {
             preview.hide();
         }
+        self.hide_inactive_code_web_views();
     }
 
     /// 按当前编辑器缓冲区里的 HTML 建 WebView2（异步，免得同步创建里套的
@@ -270,8 +271,9 @@ impl Shell {
         .detach();
     }
 
-    /// 解析预览里点到的链接：外链交给系统默认程序；相对链接按被预览文件
-    /// 所在目录解析成工作区路径；指到工作区外的先过确认层。
+    /// 解析预览里点到的链接：网页地址在文件编辑区开网页页签；其余外链
+    /// （如 `mailto:`）交给系统默认程序；相对链接按被预览文件所在目录解析
+    /// 成工作区路径；指到工作区外的先过确认层。
     pub(crate) fn code_preview_link_target(
         &mut self,
         href: &str,
@@ -279,6 +281,10 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Option<String> {
         let from = self.active_tab_ref()?.path.clone();
+        if let Some(url) = code_web_url_from_href(href) {
+            self.open_code_web_tab(&url, window, cx);
+            return None;
+        }
         if is_external_code_href(href) {
             if let Err(error) = code_rs::open_url_in_default_app(href) {
                 eprintln!("[code] preview link {href} refused: {}", error.detail);
@@ -372,7 +378,7 @@ impl Shell {
                 .w_full()
                 .overflow_y_scroll()
                 .p_3()
-                .child(markdown_view(theme, &text, false))
+                .child(code_markdown_preview(cx.weak_entity(), &text))
                 .into_any_element(),
             CodePreviewKind::Html => {
                 if tab.open_mode == CodeOpenMode::LivePreview {

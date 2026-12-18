@@ -15,6 +15,7 @@ use crate::*;
 pub(crate) enum CodeBreadcrumbKind {
     Folder,
     File,
+    Web,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -170,6 +171,12 @@ impl Shell {
                 target: None,
                 kind: CodeBreadcrumbKind::File,
             }]
+        } else if let CodeTabContent::Web(web) = &tab.content {
+            vec![CodeBreadcrumb {
+                label: web.url.clone(),
+                target: None,
+                kind: CodeBreadcrumbKind::Web,
+            }]
         } else {
             code_breadcrumbs(&self.code.workspace_name, &tab.path)
         };
@@ -187,6 +194,7 @@ impl Shell {
             CodeTabContent::Media(_) => tr(lang, "codeFileMedia").to_string(),
             CodeTabContent::Binary => tr(lang, "codeFileBinary").to_string(),
             CodeTabContent::Diff { .. } => tr(lang, "revertPreview").to_string(),
+            CodeTabContent::Web(_) => tr(lang, "guiWebPage").to_string(),
             // 压缩包页签由 archive 分支提供；这里按后缀辨认，避免面包屑模块
             // 依赖那一支的枚举变体（那是另一个单元的改动）。
             _ if code_breadcrumb_archive_path(&tab.path) => tr(lang, "codeFileArchive").to_string(),
@@ -221,8 +229,11 @@ impl Shell {
             let icon = match crumb.kind {
                 CodeBreadcrumbKind::Folder => IconName::Folder,
                 CodeBreadcrumbKind::File => IconName::FileText,
+                CodeBreadcrumbKind::Web => IconName::Globe,
             };
             let label = crumb.label;
+            let is_web = crumb.kind == CodeBreadcrumbKind::Web;
+            let max_w = if is_web { px(520.) } else { px(220.) };
             match crumb.target {
                 Some(target) => {
                     let weak = cx.weak_entity();
@@ -245,7 +256,7 @@ impl Shell {
                             .child(
                                 div()
                                     .min_w(px(0.))
-                                    .max_w(px(220.))
+                                    .max_w(max_w)
                                     .whitespace_nowrap()
                                     .text_ellipsis()
                                     .child(label),
@@ -276,7 +287,7 @@ impl Shell {
                             .child(
                                 div()
                                     .min_w(px(0.))
-                                    .max_w(px(220.))
+                                    .max_w(max_w)
                                     .whitespace_nowrap()
                                     .text_ellipsis()
                                     .child(label),

@@ -12,7 +12,7 @@
 //! assertions, and scanning them would find the needle in the haystack that looks
 //! for it.
 
-pub(crate) const FILES: [(&str, &str); 79] = [
+pub(crate) const FILES: [(&str, &str); 80] = [
     ("main.rs", include_str!("../main.rs")),
     ("assets.rs", include_str!("../assets.rs")),
     ("dialogs.rs", include_str!("../dialogs.rs")),
@@ -42,7 +42,10 @@ pub(crate) const FILES: [(&str, &str); 79] = [
     ),
     ("forms/mod.rs", include_str!("../forms/mod.rs")),
     ("forms/deny.rs", include_str!("../forms/deny.rs")),
-    ("forms/permission.rs", include_str!("../forms/permission.rs")),
+    (
+        "forms/permission.rs",
+        include_str!("../forms/permission.rs"),
+    ),
     ("forms/memory.rs", include_str!("../forms/memory.rs")),
     ("forms/schedule.rs", include_str!("../forms/schedule.rs")),
     ("forms/agent.rs", include_str!("../forms/agent.rs")),
@@ -93,14 +96,12 @@ pub(crate) const FILES: [(&str, &str); 79] = [
         "pages/code/untitled.rs",
         include_str!("../pages/code/untitled.rs"),
     ),
+    ("pages/code/web.rs", include_str!("../pages/code/web.rs")),
     (
         "pages/code/terminal.rs",
         include_str!("../pages/code/terminal.rs"),
     ),
-    (
-        "pages/tasks/mod.rs",
-        include_str!("../pages/tasks/mod.rs"),
-    ),
+    ("pages/tasks/mod.rs", include_str!("../pages/tasks/mod.rs")),
     (
         "pages/tasks/changes.rs",
         include_str!("../pages/tasks/changes.rs"),
@@ -164,7 +165,10 @@ pub(crate) const FILES: [(&str, &str); 79] = [
         include_str!("../pages/tool_detail_modal.rs"),
     ),
     ("pages/skills.rs", include_str!("../pages/skills.rs")),
-    ("pages/skills_add.rs", include_str!("../pages/skills_add.rs")),
+    (
+        "pages/skills_add.rs",
+        include_str!("../pages/skills_add.rs"),
+    ),
     ("pages/policies.rs", include_str!("../pages/policies.rs")),
     ("pages/config.rs", include_str!("../pages/config.rs")),
     (
@@ -181,8 +185,5 @@ pub(crate) const FILES: [(&str, &str); 79] = [
     ("shell/construct.rs", include_str!("../shell/construct.rs")),
     ("shell/render.rs", include_str!("../shell/render.rs")),
     ("shell/chrome.rs", include_str!("../shell/chrome.rs")),
-    (
-        "shell/workbench.rs",
-        include_str!("../shell/workbench.rs"),
-    ),
+    ("shell/workbench.rs", include_str!("../shell/workbench.rs")),
 ];

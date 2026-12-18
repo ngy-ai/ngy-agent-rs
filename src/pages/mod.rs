@@ -30,8 +30,8 @@ pub(crate) mod workspaces;
 
 pub(crate) use code::model::{
     CodeMediaKind, CodeOpenWith, CodePreviewKind, CodeTabCloseScope, GitChangeTone, GitTreeRow,
-    absolute_code_path, code_ancestor_folders, code_drop_plan, code_format_bytes,
-    code_editor_profile, code_git_branch_label, code_git_tree_rows, code_grammar_for_path,
+    absolute_code_path, code_ancestor_folders, code_drop_plan, code_editor_profile,
+    code_format_bytes, code_git_branch_label, code_git_tree_rows, code_grammar_for_path,
     code_is_archive_path, code_media_kind_for_path, code_mime_for_path, code_preview_kind_for_path,
     code_search_groups, code_tab_close_targets, code_tab_dirty, code_tree_rows, git_change_tone,
     is_external_code_href, resolve_code_preview_path,
@@ -42,12 +42,15 @@ pub(crate) use code::open_with::{
 };
 pub(crate) use code::outside::*;
 pub(crate) use code::untitled::*;
+pub(crate) use code::web::{
+    code_markdown_preview, code_tab_is_web, code_web_tab_title, code_web_url_from_href,
+};
 pub(crate) use code::{
     CodeMediaInfoTab, CodeMediaPhase, CodeMediaSession, CodeMode, CodePrompt, CodeTab,
     CodeTabContent, CodeTerminalSession, CodeView,
 };
-pub(crate) use tasks::{TaskChangesState, TaskRowLayout};
-pub(crate) use tasks::workspace_menu::{fill_group_menu, workspace_delete_question};
-pub(crate) use overview::*;
 pub(crate) use file_editors::FileEditorForm;
+pub(crate) use overview::*;
 pub(crate) use skills::*;
+pub(crate) use tasks::workspace_menu::{fill_group_menu, workspace_delete_question};
+pub(crate) use tasks::{TaskChangesState, TaskRowLayout};

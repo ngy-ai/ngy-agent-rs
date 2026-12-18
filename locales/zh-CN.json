@@ -1381,5 +1381,6 @@
   "codeBinaryInfoTitle": "文件信息",
   "codeBinaryOpenSystem": "用系统默认应用打开",
   "guiFileEditorPane": "文件编辑区",
-  "guiUntitledFile": "未命名-{}"
+  "guiUntitledFile": "未命名-{}",
+  "guiWebPage": "网页"
 }

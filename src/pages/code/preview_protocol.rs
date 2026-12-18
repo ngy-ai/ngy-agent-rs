@@ -15,9 +15,9 @@ use crate::*;
 
 /// 预览里的链接桥：源 `CodeHtmlPreview.jsx` 的 `BRIDGE_SCRIPT` 改走 wry 的
 /// `window.ipc.postMessage`。桌面端没有控制台的 URL 可做基址，点到的链接先
-/// 拦下来交给窗口，由窗口按被预览文件所在目录解析成工作区路径。受限 HTML
-/// 预览和实时预览共用同一段脚本，用消息类型区分：实时预览里的相对链接交给
-/// 编辑器继续以实时预览打开目标文件。
+/// 拦下来交给窗口：网页地址在文件编辑区开网页页签，相对路径按被预览文件所在
+/// 目录解析成工作区路径。受限 HTML 预览和实时预览共用同一段脚本，用消息类型
+/// 区分：实时预览里的相对链接继续以实时预览打开目标文件。
 pub(crate) const PREVIEW_NAVIGATE_TYPE: &str = "code-preview-navigate";
 pub(crate) const LIVE_PREVIEW_NAVIGATE_TYPE: &str = "code-live-preview-navigate";
 
@@ -39,7 +39,6 @@ document.addEventListener("click", function (event) {
   if (!href || href.charAt(0) === "#") return;
   if (origin === "http://ngylive.localhost") {
     if (href.charAt(0) === "?") return;
-    if (href.slice(0, 2) === "//" || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(href)) return;
     event.preventDefault();
     window.ipc.postMessage(JSON.stringify({ type: "code-live-preview-navigate", href: href }));
     return;

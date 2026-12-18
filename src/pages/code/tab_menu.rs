@@ -33,6 +33,8 @@ pub(crate) struct CodeTabMenuState {
     pub(crate) checkpoint_view: bool,
     /// 未命名空白页签（ADR-232）：没有磁盘路径，复制路径 / 重开 / 显示等文件操作置灰。
     pub(crate) untitled: bool,
+    /// 网页页签（ADR-238）：同样没有磁盘路径，文件操作置灰。
+    pub(crate) web: bool,
 }
 
 impl CodeTabMenuState {
@@ -58,7 +60,7 @@ impl CodeTabMenuState {
             CodeTabContent::Media(CodeMediaKind::Image) => Some(CodeOpenWith::Image),
             CodeTabContent::Media(_) => Some(CodeOpenWith::Media),
             CodeTabContent::Archive(_) => Some(CodeOpenWith::Archive),
-            CodeTabContent::Binary | CodeTabContent::Diff { .. } => None,
+            CodeTabContent::Binary | CodeTabContent::Web(_) | CodeTabContent::Diff { .. } => None,
         };
         Self {
             key: tab.key.clone(),
@@ -73,6 +75,7 @@ impl CodeTabMenuState {
             current,
             checkpoint_view: tab.checkpoint_view,
             untitled: code_tab_is_untitled(tab),
+            web: code_tab_is_web(tab),
         }
     }
 }
@@ -132,7 +135,7 @@ pub(crate) fn fill_code_tab_menu(
 
     // 复制路径（绝对路径）与复制相对路径。工作区外页签的路径本身就是绝对路径
     // （ADR-181）：复制路径就是它；它没有工作区相对写法，那一项置灰。
-    let untitled = state.untitled;
+    let untitled = state.untitled || state.web;
     let outside = !untitled && code_path_is_outside(&path);
     let absolute = if outside {
         path.clone()
@@ -165,7 +168,7 @@ pub(crate) fn fill_code_tab_menu(
     let sub_dirty = state.dirty;
     let sub_current = state.current;
     let sub_checkpoint = state.checkpoint_view;
-    let sub_untitled = state.untitled;
+    let sub_untitled = state.untitled || state.web;
     menu = menu.submenu(
         tr(lang, "codeTabReopenWith").to_string(),
         window,
@@ -203,7 +206,7 @@ pub(crate) fn fill_code_tab_menu(
         let target_key = key.clone();
         menu = menu.item(
             PopupMenuItem::new(tr(lang, "codeAddToChat").to_string())
-                .disabled(!state.is_text || state.checkpoint_view || state.untitled)
+                .disabled(!state.is_text || state.checkpoint_view || state.untitled || state.web)
                 .on_click(move |_, window, cx| {
                     let target = target.clone();
                     let target_key = target_key.clone();
@@ -221,7 +224,7 @@ pub(crate) fn fill_code_tab_menu(
         let target_path = path.clone();
         menu = menu.item(
             PopupMenuItem::new(tr(lang, "codeMenuRevealSystem").to_string())
-                .disabled(state.checkpoint_view || state.untitled)
+                .disabled(state.checkpoint_view || state.untitled || state.web)
                 .on_click(move |_, _, cx| {
                     let target = target.clone();
                     let target_path = target_path.clone();
@@ -238,7 +241,7 @@ pub(crate) fn fill_code_tab_menu(
         menu = menu.item(
             PopupMenuItem::new(tr(lang, "codeMenuRevealExplorer").to_string())
                 // 工作区外的文件不在资源管理器那棵树里（ADR-181），没有可定位的项。
-                .disabled(outside || state.checkpoint_view || state.untitled)
+                .disabled(outside || state.checkpoint_view || state.untitled || state.web)
                 .on_click(move |_, _, cx| {
                     let target = target.clone();
                     let target_path = target_path.clone();
@@ -289,7 +292,7 @@ impl Shell {
             .code
             .tabs
             .iter()
-            .find(|tab| tab.key == key && !code_tab_is_untitled(tab))
+            .find(|tab| tab.key == key && !code_tab_is_untitled(tab) && !code_tab_is_web(tab))
             .and_then(|tab| match &tab.content {
                 CodeTabContent::Text { editor } => {
                     Some((editor.read(cx).value().to_string(), tab.path.clone()))
@@ -344,7 +347,7 @@ impl Shell {
             .code
             .tabs
             .iter()
-            .find(|tab| tab.key == key && !code_tab_is_untitled(tab))
+            .find(|tab| tab.key == key && !code_tab_is_untitled(tab) && !code_tab_is_web(tab))
             .map(|tab| tab.path.clone())
         else {
             return;
@@ -505,12 +508,7 @@ impl Shell {
 
     /// 「归档查看器」：重新读头部并确认字节，确认不了就保留原页签、在编辑区
     /// 顶部说明原因（不把一份其实不是 pak/asar 的文件塞进归档视图）。
-    fn load_code_tab_as_archive(
-        &mut self,
-        key: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    fn load_code_tab_as_archive(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(index) = self.code.tabs.iter().position(|tab| tab.key == key) else {
             return;
         };

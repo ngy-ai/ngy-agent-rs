@@ -1381,5 +1381,6 @@
   "codeBinaryInfoTitle": "Dateiinformationen",
   "codeBinaryOpenSystem": "Mit Standard-App öffnen",
   "guiFileEditorPane": "Dateieditor",
-  "guiUntitledFile": "Unbenannt-{}"
+  "guiUntitledFile": "Unbenannt-{}",
+  "guiWebPage": "Webseite"
 }

@@ -114,7 +114,7 @@ impl Shell {
                                     let _ = target.update(cx, |this, cx| {
                                         this.open_code_html_preview_tab(&item_path, cx);
                                     });
-                            }),
+                                }),
                         );
                     }
                     let submenu_target = set_default_target.clone();
@@ -189,8 +189,7 @@ impl Shell {
                 return;
             };
             if let Err(error) = self.ensure_code_live_preview_watch(&root, cx) {
-                self.code.file_error =
-                    Some(trf(self.lang, "codeLivePreviewFailed", &[&error]));
+                self.code.file_error = Some(trf(self.lang, "codeLivePreviewFailed", &[&error]));
                 cx.notify();
                 return;
             }
@@ -363,7 +362,7 @@ impl Shell {
                     .h_full()
                     .overflow_y_scroll()
                     .p_3()
-                    .child(markdown_view(theme, &text, false)),
+                    .child(code_markdown_preview(cx.weak_entity(), &text)),
             )
             .into_any_element()
     }

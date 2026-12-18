@@ -76,6 +76,16 @@ impl CodeHtmlPreview {
         })
     }
 
+    /// 普通网页页签的 WebView2：初始导航就是目标网址，没有缓冲区文档。
+    pub(crate) fn new_web(webview: wry::WebView, url: &str) -> Rc<Self> {
+        Self::new(
+            webview,
+            Arc::new(Mutex::new(String::new())),
+            Some(url.to_string()),
+            0,
+        )
+    }
+
     /// 装进编辑器缓冲区的当前文字；内容没变就不重新导航（源 `srcDoc={html}`）。
     pub(crate) fn load(&self, html: &str) {
         let mut document = self

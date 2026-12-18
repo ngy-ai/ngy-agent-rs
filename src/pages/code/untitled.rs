@@ -34,6 +34,9 @@ pub(crate) fn code_tab_file_name(tab: &CodeTab, lang: Lang) -> String {
     if code_tab_is_untitled(tab) {
         return trf(lang, "guiUntitledFile", &[code_untitled_serial(tab)]);
     }
+    if let CodeTabContent::Web(web) = &tab.content {
+        return code_web_tab_title(web, lang);
+    }
     tab.path.rsplit('/').next().unwrap_or(&tab.path).to_string()
 }
 
@@ -96,11 +99,7 @@ impl Shell {
 
     /// 文件编辑区一定要有内容可画：没有当前页签时，有页签就激活最后一个，
     /// 一个页签都没有就开一个未命名空白编辑器。
-    pub(crate) fn ensure_file_editor_tab(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn ensure_file_editor_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.active_tab_ref().is_some() {
             return;
         }
@@ -146,8 +145,7 @@ impl Shell {
         let value = value.to_string();
         self.code.untitled_save_pending = true;
         cx.spawn(async move |_, cx| {
-            let picked =
-                crate::dialogs::save_file(owner, &default_name, default_dir.as_deref());
+            let picked = crate::dialogs::save_file(owner, &default_name, default_dir.as_deref());
             let _ = window_handle.update(cx, |_, _, app| {
                 let _ = target.update(app, |this, cx| {
                     this.finish_save_untitled_code_tab(&key, &value, picked.as_deref(), cx);
@@ -179,8 +177,7 @@ impl Shell {
             Ok(written) => {
                 let new_path = written.path;
                 self.code.tabs.retain(|tab| {
-                    tab.key == key
-                        || !code_tab_conflicts_with_path(tab, &new_path, root.as_deref())
+                    tab.key == key || !code_tab_conflicts_with_path(tab, &new_path, root.as_deref())
                 });
                 let Some(tab) = self.code.tabs.iter_mut().find(|tab| tab.key == key) else {
                     cx.notify();

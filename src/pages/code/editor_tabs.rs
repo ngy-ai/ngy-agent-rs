@@ -199,6 +199,7 @@ impl Shell {
         };
         let name = code_tab_file_name(tab, lang);
         let is_diff = matches!(tab.content, CodeTabContent::Diff { .. });
+        let is_web = code_tab_is_web(tab);
         let label = if is_diff {
             format!("{name} \u{00b7} {}", tr(lang, "revertPreview"))
         } else if tab.read_only {
@@ -222,6 +223,8 @@ impl Shell {
                     .child(
                         Icon::new(if is_diff {
                             IconName::FileDiff
+                        } else if is_web {
+                            IconName::Globe
                         } else {
                             IconName::FileText
                         })

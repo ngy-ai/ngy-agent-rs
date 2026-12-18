@@ -1381,5 +1381,6 @@
   "codeBinaryInfoTitle": "Сведения о файле",
   "codeBinaryOpenSystem": "Открыть в приложении по умолчанию",
   "guiFileEditorPane": "Редактор файлов",
-  "guiUntitledFile": "Без имени-{}"
+  "guiUntitledFile": "Без имени-{}",
+  "guiWebPage": "Веб-страница"
 }

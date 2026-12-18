@@ -1381,5 +1381,6 @@
   "codeBinaryInfoTitle": "檔案資訊",
   "codeBinaryOpenSystem": "以系統預設應用程式開啟",
   "guiFileEditorPane": "檔案編輯區",
-  "guiUntitledFile": "未命名-{}"
+  "guiUntitledFile": "未命名-{}",
+  "guiWebPage": "網頁"
 }

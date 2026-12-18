@@ -8466,3 +8466,32 @@ Consequences:
 - 最大化实测（125% DPI，客户区 2048 逻辑宽）：默认两栏各 744，工作台与资源管理保持 240 / 320；先拖宽文件列到 1000 再最大化，文件列保持 1000、智能体拿剩余 488；先拖窄文件列到最窄 240 再最大化，智能体保持 1100、文件列拿剩余 388。
 - 手动拖动文件列仍可自由调宽；隐藏 / 显示文件列保留 `Some` 宽度，窗口变窄仍按 300 物理像素下限夹取。
 - 验证：`cargo test --bin ngy-rust-agent tests::workbench --offline` 24 项通过，全量根包 289 项通过（并入并行未提交改动），`cargo build --offline` 通过；变红验证：临时去掉 `rebalance_center_panes` 的超半判断，`center_panes_default_to_one_to_one_and_rebalance_on_window_grow` 失败（`(420.0, 420.0)` ≠ `(360.0, 480.0)`），恢复后转绿；临时副本库 + 隔离 `NGY_UI`、125% DPI 实拍完成上述四组宽度核对。
+
+## ADR-238 — 文件编辑区新增网页页签，内容里的链接在编辑区内打开
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- 用户要求：文件编辑区要支持打开 Web 地址（例如 `https://gpui-kit.com/zh-CN/component/alert-dialog/`）；文件编辑器内容区里的链接要能直接在文件编辑区打开，而不是跳到系统浏览器。
+- 现状：`CodeTabContent` 只有文本 / 媒体 / 归档 / 二进制 / diff，编辑区没有网页内容类型；HTML 预览、实时预览和 Markdown 预览里的外链都走系统默认程序，Markdown 预览的自定义渲染器还只把链接染成主色、没有可点击目标。
+- 仓库规范要求单个源码文件不超过约 700 行；`doc_preview.rs` 在做本功能前已到 689 行，因此先把 WebView2 子窗口基础设施拆到 `doc_preview/webview.rs`（提交 `29b1a4f`），再实现网页页签。
+
+Decision:
+
+1. **网页页签模型**：`CodeTabContent` 新增 `Web(CodeWebTab)`；`CodeWebTab` 保存当前 `url`、页面标题 `title`、独立的 WebView2 子窗口 `Option<Rc<CodeHtmlPreview>>`、创建中 / 失败状态；`CodeMode` 新增 `web_serial`，页签键为 `web:<序号>`，`path` 为空。`normalize_code_web_url` 只接受 `http://` / `https://`，协议相对地址 `//host/...` 补 `https:`，拒绝空白、引号及其它 scheme。同一地址已打开时切换并复用现有页签，不重复建页签。页签标题按「页面标题 → 主机名 → 本地化 `guiWebPage`」回退。
+2. **每页签独立的 WebView2**：复用拆分后的 `doc_preview/webview.rs` 子窗口底座（`CodeHtmlPreview::new_web` + `CodeHtmlPreviewElement`）；网页页签打开时异步创建独立 WebView2 子窗口，切走或打开模态层时由 `code_web_tab_shown` / `hide_inactive_code_web_views` 隐藏、不卸载，切回时保留各自的页面状态。导航处理器只放行 `http(s)`、`about:`、`data:`、`blob:`，`mailto:` 交系统默认程序；`with_document_title_changed_handler` 与 `with_on_page_load_handler` 更新页签标题和当前地址；`window.open` / `_blank` 经 `with_new_window_req_handler` 新建编辑区网页页签而不是弹系统窗口。隐藏文件编辑区、切走页签、打开窗口级模态层或释放代码上下文时都隐藏或释放子窗口，避免盖住 GPUI 内容。
+3. **预览链接统一路由**：`pages/code/web.rs::code_web_url_from_href` 识别网页地址；`code_preview_link_target` 在原有「外链交系统默认程序」之前先尝试打开网页页签，并返回 `None` 阻止后续相对路径解析。HTML 预览的 `code-preview-navigate` 与实时预览的 `code-live-preview-navigate` 共用这条路径；`PREVIEW_BRIDGE_SCRIPT` 的 `ngylive` 分支不再跳过带 scheme / `//` 的外链，而是统一交给编辑器，只有 `#` 与 `?` 留给页面自身。文件编辑区的 Markdown 预览与 MD 混合右侧改用 gpui-kit `TextView::markdown(...).on_link_click(...)`，把链接点击交给 `navigate_code_preview`；任务结果页的 Markdown 渲染保持原自定义渲染器不变。
+4. **编辑区界面与无路径约定**：标签栏网页页签使用 `IconName::Globe`；面包屑显示当前完整 URL（`CodeBreadcrumbKind::Web`）与「网页」模式文字；状态栏显示页面标题 · 当前 URL；右键菜单把网页页签与未命名页签一样视为无磁盘路径，复制路径 / 重新打开方式 / 添加到聊天 / 在系统或资源管理器中显示全部置灰，仅保留关闭 / 批量关闭 / 固定。切换工作区时 `retarget_tab_paths` 跳过网页页签并不重写活动键。六份语言包末尾补 `guiWebPage`。
+5. **测试与验证**：新增 `src/tests/code_web.rs` 6 项（URL 规范化、标题回退、无路径页签换工作区、导航协议白名单、链接与 WebView 接线、标签 / 面包屑 / 状态栏 / 菜单接线），并更新 `tests/code_open_with.rs` 对 MD 混合预览的断言。`Cargo.toml` 直接依赖已在依赖树里的 `url = "2"`。
+
+Deviations（有意，写清楚而不默默改）:
+
+- 源 Web 控制台在 HTML 预览里点外链会由浏览器新标签页打开；桌面端按用户要求在文件编辑区开网页页签，不离开窗口，也不把 `file:` / `javascript:` 等地址交给 WebView。
+- 文件编辑器的 Markdown 预览从自研 `markdown_view` 改为 gpui-kit `TextView::markdown`，只为拿到真实链接命中与选区；任务结果页、任务窗口仍用原渲染器，避免风格与行为扩散到非文件编辑器场景。
+
+Consequences:
+
+- 在 Markdown 预览 / MD 混合 / HTML 预览 / 实时预览里点击 `http(s)` 链接会在文件编辑区新开（或切回同地址的）网页页签；网页页签里的链接在同页导航，`target=_blank` 新开编辑区页签，网页标题与当前地址实时反映在标签、面包屑和状态栏。
+- 网页页签可与文本页签并存、固定、关闭、随工作区切换保留；隐藏文件编辑区或切到其它页签时 WebView2 不再浮在界面上，窄窗口下仍被文件列布局框裁剪。
+- 验证：`cargo test --bin ngy-rust-agent --offline` 290 项全部通过（新增 `tests::code_web` 6 项）；`cargo check --bin ngy-rust-agent --offline` 通过；隔离 target 的 `cargo build --offline --bin ngy-rust-agent` 通过。变红验证：`retarget_tab_paths` 的活动键保留判定漏掉 `code_tab_is_web` 时 `web_tabs_are_pathless_and_survive_workspace_retarget` 失败（活动键被改写为 `E:/.../web:1`），补上后通过。临时副本库 + 临时工作区 + 隔离 `NGY_UI`（`NGY_DB` / `NGY_LANG=zh-CN`、125% DPI）实拍：Markdown 预览点击示例链接打开 `web:1` 并渲染 GPUI Kit AlertDialog 文档，再点页面内的 Dialog 链接在同页导航到 docs.rs，切回 README 隐藏 WebView，再点链接新建 `web:2`；HTML 预览与实时预览点击同一链接均复用已有 `web:2`；收起源码 / 隐藏文件编辑区后 WebView 隐藏、再显示恢复；`1009×600` 窄窗布局正常。临时库、临时工作区、截图与隔离进程已清理，真实库未写。

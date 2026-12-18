@@ -231,6 +231,7 @@ impl Shell {
                 CodeTabContent::Media(_) => tr(lang, "codeFileMedia").to_string(),
                 CodeTabContent::Archive(_) => tr(lang, "codeFileArchive").to_string(),
                 CodeTabContent::Binary => tr(lang, "codeFileBinary").to_string(),
+                CodeTabContent::Web(web) => web.url.clone(),
                 CodeTabContent::Diff { .. } => format!(
                     "{} \u{00b7} {}",
                     tr(lang, "revertPreview"),

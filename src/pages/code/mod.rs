@@ -20,9 +20,9 @@ pub(crate) mod archive;
 pub(crate) mod archive_rows;
 pub(crate) mod breadcrumbs;
 pub(crate) mod chrome;
+pub(crate) mod doc_preview;
 pub(crate) mod editor;
 pub(crate) mod editor_tabs;
-pub(crate) mod doc_preview;
 pub(crate) mod explorer;
 pub(crate) mod file_kind;
 pub(crate) mod live_preview;
@@ -41,11 +41,13 @@ pub(crate) mod tab_menu;
 pub(crate) mod task_diff;
 pub(crate) mod terminal;
 pub(crate) mod untitled;
+pub(crate) mod web;
 
 use agent_pane::{CodeAiDrag, clamp_code_ai_width};
 
 pub(crate) use model::*;
 pub(crate) use outside::*;
+pub(crate) use web::*;
 
 pub(crate) const CODE_SIDE_WIDTH: f32 = 280.;
 /// 编程模式活动栏宽度（源 `CodeModePage.jsx` 的 `RAIL_WIDTH` 42，桌面沿用 44）。
@@ -185,16 +187,19 @@ impl CodeMediaSession {
             .as_ref()
             .is_some_and(|metadata| metadata.has_audio())
     }
-
 }
 
 /// 一个页签的内容：文本可编辑，图片/音视频是媒体预览，压缩包是条目列表，
 /// 二进制 / 非 UTF-8 文本是文件信息卡（ADR-201）。
 pub(crate) enum CodeTabContent {
-    Text { editor: Entity<EditorState> },
+    Text {
+        editor: Entity<EditorState>,
+    },
     Media(CodeMediaKind),
     Archive(Box<archive::CodeArchiveTab>),
     Binary,
+    /// 文件编辑区里的网页地址（ADR-238）：没有磁盘路径，由独立 WebView2 子窗口显示。
+    Web(CodeWebTab),
     /// 任务检查点里单个文件的只读 diff（ADR-222）：数据来自 checkpoint 仓库，
     /// 不回写磁盘，也不参与普通文件页签的按路径判重。
     Diff {
@@ -277,6 +282,8 @@ pub(crate) struct CodeMode {
     pub(crate) tabs: Vec<CodeTab>,
     /// 下一个未命名页签的序号（`untitled:1`、`untitled:2`…），关闭后不回收。
     pub(crate) untitled_serial: u64,
+    /// 下一个网页页签的序号（`web:1`、`web:2`…），关闭后不回收。
+    pub(crate) web_serial: u64,
     /// 未命名页签的原生另存为对话框是否已经弹出（防止连按 Ctrl+S 开多个模态）。
     pub(crate) untitled_save_pending: bool,
     /// HTML 预览的 WebView2 子窗口：第一次把 HTML 页签切到预览时异步创建，
@@ -369,7 +376,8 @@ impl Shell {
         };
         let lang = self.lang;
         let base = std::env::current_dir().unwrap_or_else(|_| self.policy_root.clone());
-        let root = code_rs::workspace_root(&workspace.root_path, &base).map_err(|error| error.detail)?;
+        let root =
+            code_rs::workspace_root(&workspace.root_path, &base).map_err(|error| error.detail)?;
         eprintln!(
             "[code] open workspace={} name={} root={}",
             workspace.workspace_id,
@@ -395,13 +403,14 @@ impl Shell {
         };
         match code_rs::read_tree(&root, "") {
             Ok(listing) => {
-                code.explorer.children.insert(String::new(), listing.entries);
+                code.explorer
+                    .children
+                    .insert(String::new(), listing.entries);
             }
             Err(error) => code.explorer.error = Some(error.detail),
         }
-        let search_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(lang, "codeSearchPlaceholder"))
-        });
+        let search_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "codeSearchPlaceholder")));
         let search_subscription = cx.subscribe(&search_input, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::PressEnter { .. }) {
                 this.run_code_search(cx);
@@ -414,9 +423,7 @@ impl Shell {
         code.file_editor_focus = Some(cx.focus_handle());
         let terminal_focus = code.terminal_focus.clone();
         self.code = code;
-        if open
-            && let Some(focus) = terminal_focus
-        {
+        if open && let Some(focus) = terminal_focus {
             window.focus(&focus, cx);
         }
         if with_terminal {
@@ -439,6 +446,7 @@ impl Shell {
         if let Some(preview) = &self.code.html_preview {
             preview.hide();
         }
+        self.hide_all_code_web_views();
         self.code = CodeMode::default();
     }
 

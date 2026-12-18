@@ -173,8 +173,16 @@ fn default_open_with_preferences_survive_ui_json_and_drop_bad_entries() {
         BTreeMap::from([(CodeOpenFamily::Svg, CodeOpenMode::ImageViewer)]),
         "不认识或对该类别不可用的值必须丢弃"
     );
-    assert!(ui_prefs_from_state(r#"{"theme":"dark"}"#).open_with.is_empty());
-    assert!(ui_prefs_from_state(r#"{"openWith":[]}"#).open_with.is_empty());
+    assert!(
+        ui_prefs_from_state(r#"{"theme":"dark"}"#)
+            .open_with
+            .is_empty()
+    );
+    assert!(
+        ui_prefs_from_state(r#"{"openWith":[]}"#)
+            .open_with
+            .is_empty()
+    );
 }
 
 #[test]
@@ -228,8 +236,8 @@ fn open_with_menu_lives_in_the_breadcrumb_row_and_old_top_toggle_is_gone() {
     );
     assert!(
         open_with.contains("code-markdown-split")
-            && open_with.contains("markdown_view(theme, &text, false)"),
-        "MD 混合要画出分栏与实时 Markdown 预览"
+            && open_with.contains("code_markdown_preview(cx.weak_entity(), &text)"),
+        "MD 混合要画出分栏与可点链接的实时 Markdown 预览"
     );
     assert!(
         open_with.contains("code_svg_image_view(cx, theme, tab, editor)"),

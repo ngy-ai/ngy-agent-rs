@@ -48,6 +48,7 @@ impl Shell {
             .find(|tab| {
                 !tab.checkpoint_view
                     && !code_tab_is_untitled(tab)
+                    && !code_tab_is_web(tab)
                     && code_tab_matches_path(&root, &tab.path, path)
             })
             .map(|tab| tab.key.clone());
@@ -251,10 +252,14 @@ impl Shell {
             return;
         };
         let removed = self.code.tabs.remove(index);
-        if matches!(removed.content, CodeTabContent::Text { .. })
-            && !code_tab_is_untitled(&removed)
+        if matches!(removed.content, CodeTabContent::Text { .. }) && !code_tab_is_untitled(&removed)
         {
             self.code.live_preview_shared.remove_buffer(&removed.path);
+        }
+        if let CodeTabContent::Web(web) = &removed.content
+            && let Some(view) = &web.view
+        {
+            view.hide();
         }
         if self.code.active_tab.as_deref() == Some(key) {
             let next = self
@@ -411,11 +416,7 @@ impl Shell {
         }
     }
 
-    pub(crate) fn save_active_code_tab(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn save_active_code_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(index) = self
             .code
             .tabs
@@ -466,6 +467,7 @@ impl Shell {
 
     pub(crate) fn code_editor_pane(&self, cx: &mut Context<Self>, theme: &Theme) -> AnyElement {
         let lang = self.lang;
+        self.hide_inactive_code_web_views();
         let drop_target = cx.weak_entity();
         let shortcut_target = cx.weak_entity();
         let drop_highlight = theme.primary.opacity(0.08);
@@ -535,10 +537,9 @@ impl Shell {
             Some(tab) => match &tab.content {
                 CodeTabContent::Text { editor } => self.code_text_body(cx, theme, tab, editor),
                 CodeTabContent::Media(kind) => self.code_media_view(cx, theme, tab, *kind),
-                CodeTabContent::Archive(view) => {
-                    self.code_archive_view(cx, theme, tab, view)
-                }
+                CodeTabContent::Archive(view) => self.code_archive_view(cx, theme, tab, view),
                 CodeTabContent::Binary => self.code_binary_view(cx, theme, tab),
+                CodeTabContent::Web(web) => self.code_web_tab_body(theme, tab, web),
                 CodeTabContent::Diff { state, notice } => {
                     self.code_task_diff_view(cx, theme, state, notice.as_deref())
                 }
@@ -566,5 +567,4 @@ impl Shell {
         };
         pane.child(body).into_any_element()
     }
-
 }
