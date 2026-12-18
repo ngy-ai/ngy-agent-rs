@@ -7,7 +7,8 @@
 //!
 //! 菜单沿用 gpui-kit 的 `PopupMenu`，当前方式带勾选；HTML 另有一条分隔后的
 //! 「在新标签页中打开预览」，把原来页签条右端的浏览器预览入口也收进这里。
-//! 菜单底部还能按文件类别设置默认编辑器（ADR-218），偏好写进 `ui.json`。
+//! 菜单底部还能按文件类别设置默认编辑器（ADR-218 / 229），偏好写进 `ui.json`；
+//! 侧栏「文件编辑器配置」页读写的是同一份偏好。
 //! 打开方式保存在 `CodeTab` 上，切到别的页签再回来不会丢，也不会把同一份
 //! 文件重新读一遍、冲掉编辑器撤销栈。
 
@@ -85,6 +86,9 @@ pub(crate) enum CodeOpenFamily {
 }
 
 impl CodeOpenFamily {
+    /// 配置页按这一顺序列出所有可设置默认编辑器的文件类别。
+    pub(crate) const ALL: [Self; 3] = [Self::Html, Self::Markdown, Self::Svg];
+
     pub(crate) fn for_path(path: &str) -> Option<Self> {
         match code_preview_kind_for_path(path) {
             Some(CodePreviewKind::Html) => Some(Self::Html),
@@ -108,6 +112,15 @@ impl CodeOpenFamily {
             Self::Html => "*.{html,htm}",
             Self::Markdown => "*.{md,markdown}",
             Self::Svg => "*.svg",
+        }
+    }
+
+    /// 配置页「文件类型」一列的文字。
+    pub(crate) fn label_key(self) -> &'static str {
+        match self {
+            Self::Html => "guiFileEditorKindHtml",
+            Self::Markdown => "guiFileEditorKindMarkdown",
+            Self::Svg => "guiFileEditorKindSvg",
         }
     }
 
@@ -155,18 +168,38 @@ pub(crate) fn code_open_mode_available(path: &str, mode: CodeOpenMode) -> bool {
 
 /// 这个文件按当前偏好应该用哪种方式打开：没有设置、或者保存的方式对这个
 /// 类别不可用（手改 / 过期的 `ui.json`）都回退到文本编辑器。
-pub(crate) fn code_default_open_mode_for(
-    path: &str,
+pub(crate) fn code_default_open_mode_for_family(
+    family: CodeOpenFamily,
     defaults: &BTreeMap<CodeOpenFamily, CodeOpenMode>,
 ) -> CodeOpenMode {
-    let Some(family) = CodeOpenFamily::for_path(path) else {
-        return CodeOpenMode::Text;
-    };
     defaults
         .get(&family)
         .copied()
         .filter(|mode| family.modes().contains(mode))
         .unwrap_or(CodeOpenMode::Text)
+}
+
+pub(crate) fn code_default_open_mode_for(
+    path: &str,
+    defaults: &BTreeMap<CodeOpenFamily, CodeOpenMode>,
+) -> CodeOpenMode {
+    CodeOpenFamily::for_path(path)
+        .map(|family| code_default_open_mode_for_family(family, defaults))
+        .unwrap_or(CodeOpenMode::Text)
+}
+
+/// 写入一个类别的默认编辑器；方式对该类别不可用时拒绝。配置页直接用它，
+/// 打开方式子菜单经 `code_set_default_open_mode` 复用同一校验。
+pub(crate) fn code_set_default_open_mode_for_family(
+    defaults: &mut BTreeMap<CodeOpenFamily, CodeOpenMode>,
+    family: CodeOpenFamily,
+    mode: CodeOpenMode,
+) -> bool {
+    if !family.modes().contains(&mode) {
+        return false;
+    }
+    defaults.insert(family, mode);
+    true
 }
 
 /// 写入一个类别的默认编辑器；文件没有可选类别、或方式对该类别不可用时拒绝。
@@ -178,11 +211,7 @@ pub(crate) fn code_set_default_open_mode(
     let Some(family) = CodeOpenFamily::for_path(path) else {
         return false;
     };
-    if !family.modes().contains(&mode) {
-        return false;
-    }
-    defaults.insert(family, mode);
-    true
+    code_set_default_open_mode_for_family(defaults, family, mode)
 }
 
 /// 从预览里点相对链接跳到另一份文档时，沿用源 `navigatePreview`：目标能预览
@@ -382,8 +411,29 @@ impl Shell {
         if !code_set_default_open_mode(&mut self.open_with_defaults, path, mode) {
             return;
         }
-        save_ui_prefs(&self.ui_prefs());
+        self.persist_code_default_open_mode(cx);
         self.set_code_open_mode(path, mode, window, cx);
+    }
+
+    /// 记住一类文件的默认编辑器并立刻写盘（ADR-218 / 229）：本次运行后续
+    /// 打开同类文件直接读 `open_with_defaults`，下次启动从 `ui.json` 读回。
+    /// 只改默认值，不触碰已打开页签的当前读法。
+    pub(crate) fn remember_code_default_open_mode(
+        &mut self,
+        family: CodeOpenFamily,
+        mode: CodeOpenMode,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !code_set_default_open_mode_for_family(&mut self.open_with_defaults, family, mode) {
+            return false;
+        }
+        self.persist_code_default_open_mode(cx);
+        true
+    }
+
+    fn persist_code_default_open_mode(&mut self, cx: &mut Context<Self>) {
+        save_ui_prefs(&self.ui_prefs());
+        cx.notify();
     }
 
     /// 文本页签的正文：按当前打开方式选编辑器、文档预览、MD 分栏或 SVG 图片。

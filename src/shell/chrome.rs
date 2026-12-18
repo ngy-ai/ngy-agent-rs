@@ -446,6 +446,7 @@ impl Shell {
             Page::Mcp => self.mcp_page(cx),
             Page::Workspaces => self.workspaces_page(cx),
             Page::Appearance => self.appearance_page(cx),
+            Page::FileEditors => self.file_editors_page(cx),
         };
         // 横向滚动在这里没有可见的滚动条：gpui 只为它预留布局宽度，不画它；会画的是
         // gpui-component 的 `overflow_x_scrollbar`，但它把内容改成 `w_auto`，1280 下

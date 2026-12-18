@@ -10,6 +10,7 @@ pub(crate) mod agents;
 pub(crate) mod appearance;
 pub(crate) mod code;
 pub(crate) mod config;
+pub(crate) mod file_editors;
 pub(crate) mod mcp;
 pub(crate) mod mcp_modal;
 pub(crate) mod memories;
@@ -36,7 +37,8 @@ pub(crate) use code::model::{
     is_external_code_href, resolve_code_preview_path,
 };
 pub(crate) use code::open_with::{
-    CodeOpenFamily, CodeOpenMode, code_default_preview_mode, code_open_mode_available,
+    CodeOpenFamily, CodeOpenMode, code_default_open_mode_for_family, code_default_preview_mode,
+    code_open_mode_available,
 };
 pub(crate) use code::outside::*;
 pub(crate) use code::{

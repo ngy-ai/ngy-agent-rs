@@ -52,10 +52,11 @@ fn fill_menu(menu: PopupMenu, options: &Rc<Vec<SelectOption>>) -> PopupMenu {
     // 工具名下二十多项，不设上限就一路铺到窗口外把弹窗遮住（2026-12-15）。
     // `PopupMenu` 的 `max_h` 只在 `scrollable` 为真时才生效（渲染处被
     // `when(self.scrollable, ..)` 包着，滚动条也一并由它挂），两个要一起给；
-    // 320px 与 `composer` 技能下拉、`mcp_modal` 的滚动块同一个高度。
+    // 320px 与 `composer` 技能下拉、`mcp_modal` 的滚动块同一个高度。宽度
+    // 也封在 320：俄语长编辑方式在 240 下会被截成省略号（ADR-229）。
     let menu = menu
         .min_w(px(176.))
-        .max_w(px(240.))
+        .max_w(px(320.))
         .max_h(px(320.))
         .scrollable(true);
     let mut menu = menu;

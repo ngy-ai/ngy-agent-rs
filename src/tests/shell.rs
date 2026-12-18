@@ -302,14 +302,14 @@ mod ui_state {
 mod localized_shell {
     use super::*;
 
-    /// 十五页的标题与副标题，在六种语言里都得有、都得不一样。
+    /// 十六页的标题与副标题，在六种语言里都得有、都得不一样。
     ///
     /// 这条钉的是「加了新页面、只写了一处中文」那种半成品：`label`/`summary` 拿的是
     /// 语言包的键，键缺席时 `tr` 会把键名原样画到标题上——编译过、测试过、屏幕上却是
     /// `guiSummaryFoo`。
     #[test]
     fn every_page_speaks_every_language() {
-        const PAGES: [Page; 15] = [
+        const PAGES: [Page; 16] = [
             Page::Overview,
             Page::Tasks,
             Page::Schedules,
@@ -325,6 +325,7 @@ mod localized_shell {
             Page::Permissions,
             Page::Denylist,
             Page::Appearance,
+            Page::FileEditors,
         ];
         for page in PAGES {
             for key in [page.label_key(), page.summary_key()] {

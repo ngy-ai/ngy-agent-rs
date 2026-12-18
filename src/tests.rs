@@ -20,6 +20,7 @@ mod composer_context;
 mod deny_and_paging;
 mod event_window;
 mod explorer_menu;
+mod file_editors;
 mod icons;
 mod layout;
 mod markdown;

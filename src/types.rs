@@ -41,6 +41,7 @@ pub(crate) const NAV_GROUPS: [(&str, &[Page]); 4] = [
             Page::Permissions,
             Page::Denylist,
             Page::Appearance,
+            Page::FileEditors,
         ],
     ),
 ];
@@ -62,6 +63,7 @@ pub(crate) enum Page {
     Permissions,
     Denylist,
     Appearance,
+    FileEditors,
 }
 
 impl Page {
@@ -90,6 +92,7 @@ impl Page {
             Page::Permissions => "menuPermissionRules",
             Page::Denylist => "menuDenyList",
             Page::Appearance => "guiAppearanceAndLanguage",
+            Page::FileEditors => "guiFileEditorConfig",
         }
     }
 
@@ -110,6 +113,7 @@ impl Page {
             Page::Permissions => "page-permissions",
             Page::Denylist => "page-denylist",
             Page::Appearance => "page-appearance",
+            Page::FileEditors => "page-file-editors",
         }
     }
 
@@ -137,6 +141,7 @@ impl Page {
             Page::Permissions => "guiSummaryPermissions",
             Page::Denylist => "guiSummaryDenylist",
             Page::Appearance => "guiSummaryAppearance",
+            Page::FileEditors => "guiSummaryFileEditors",
         }
     }
 }
