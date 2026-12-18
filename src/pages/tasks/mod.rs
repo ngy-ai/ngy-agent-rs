@@ -7,8 +7,9 @@
 //! when its row is expanded, for the same reason — the `data` column is a whole
 //! tool result or model response and adds up to megabytes per task. The composer
 //! sends through `agent-rs`: a turn is launched here and run on the background
-//! executor, and while it is in flight a timer re-reads its row and log once a
-//! second (ADR-100, superseding ADR-041 for sending).
+//! executor; while it is in flight its events and status arrive on the in-process
+//! live bus (ADR-261), with a one-second status-only tick as the safety net
+//! (ADR-100, superseding ADR-041 for sending).
 //!
 //! Split by concern, mirroring the screen: `mod.rs` is the layout and the session
 //! column, `task_list.rs` the turn list and its row menu, `composer.rs` the task
@@ -26,6 +27,7 @@ pub(crate) mod detail;
 pub(crate) mod event_detail;
 mod events;
 pub(crate) mod file_index;
+pub(crate) mod live;
 mod panels;
 pub(crate) mod prompt;
 pub(crate) mod prompt_parts;

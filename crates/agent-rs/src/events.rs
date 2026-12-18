@@ -24,8 +24,32 @@ pub struct StoreSink {
 
 impl EventSink for StoreSink {
     fn emit(&self, event: NewEvent) {
-        if let Ok(store) = self.store.lock() {
-            let _ = store.append_event(&event);
+        let status_after = {
+            let Ok(store) = self.store.lock() else {
+                return;
+            };
+            if store.append_event(&event).is_err() {
+                return;
+            }
+            // `record_task_event`: an event that parks the run on the user flips
+            // an in-flight task to waiting, and the answer flips it back.
+            let mut status_after = None;
+            if let Some(target) = crate::live::status_for_event(&event.category)
+                && matches!(
+                    store.task_status(&event.task_id),
+                    Ok(Some(current)) if crate::live::is_in_flight(&current)
+                )
+                && store.update_task_status(&event.task_id, target).is_ok()
+            {
+                status_after = store.task_status(&event.task_id).ok().flatten();
+            }
+            status_after
+        };
+        // The source publishes the event frame even when the task row was gone
+        // (`append_event` silently dropped it); only a store error skips it.
+        crate::live::publish_task_event(&event.task_id, &event.event_id);
+        if let Some(status) = status_after {
+            crate::live::publish_task_status(&event.task_id, &status);
         }
     }
 }

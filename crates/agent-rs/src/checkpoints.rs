@@ -188,7 +188,9 @@ pub fn revert_task_in(
     let result = checkpoint.revert(task_id, paths, force);
     let event_data = revert_event_value(task_id, &result);
     let event = NewEvent::new(task_id, "debug", "Task reverted", dumps(&event_data), true);
-    let _ = store.append_event(&event);
+    if store.append_event(&event).is_ok() {
+        crate::live::publish_task_event(task_id, &event.event_id);
+    }
     let completed =
         !result.restored.is_empty() && result.clean() && checkpoint.changes(task_id).is_empty();
     if completed {
@@ -204,6 +206,9 @@ pub fn revert_task_in(
             .map_err(|error| error.to_string())?
             .unwrap_or_default()
     };
+    if !status.is_empty() {
+        crate::live::publish_task_status(task_id, &status);
+    }
     Ok(RevertTaskResult {
         task_id: task_id.to_string(),
         result,

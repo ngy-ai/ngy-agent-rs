@@ -354,8 +354,15 @@ fn report_start(emitter: &EventEmitter, prepared: &PreparedTask) {
 }
 
 fn finish_with(store: &Arc<Mutex<Store>>, task_id: &str, finish: TaskFinish) {
-    if let Ok(store) = store.lock() {
+    let status = {
+        let Ok(store) = store.lock() else {
+            return;
+        };
         let _ = store.finish_task(task_id, &finish);
+        store.task_status(task_id).ok().flatten()
+    };
+    if let Some(status) = status {
+        crate::live::publish_task_status(task_id, &status);
     }
 }
 

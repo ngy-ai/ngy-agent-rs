@@ -25,6 +25,7 @@ html5ever = "0.27"
 encoding_rs = "0.8"
 mime_guess = "2"
 terminal-rs = { path = "../terminal-rs" }
+flume = "0.12"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [

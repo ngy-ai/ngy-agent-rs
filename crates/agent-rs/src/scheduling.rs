@@ -65,7 +65,17 @@ pub fn fire_schedule(
     let _guard = FIRE_LOCK
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    fire_locked(store, schedule, trigger)
+    let result = fire_locked(store, schedule, trigger);
+    if result.is_ok() {
+        // `agent/runtime/scheduling/runner.py`: every attempt — started, skipped
+        // or failed — adds a run row, and no console watches those tables.
+        crate::live::publish_topics(&[
+            crate::live::TOPIC_SCHEDULES,
+            crate::live::TOPIC_TASKS,
+            crate::live::TOPIC_SESSIONS,
+        ]);
+    }
+    result
 }
 
 fn fire_locked(store: &Store, schedule: &Schedule, trigger: &str) -> Result<FiredSchedule, String> {

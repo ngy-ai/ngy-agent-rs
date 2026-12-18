@@ -14,6 +14,7 @@ pub mod file_access;
 pub mod history;
 pub mod jsonutil;
 pub mod launch;
+pub mod live;
 pub mod loop_run;
 pub mod memory_extract;
 pub mod messages;

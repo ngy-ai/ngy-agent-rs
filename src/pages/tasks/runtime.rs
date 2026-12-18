@@ -1,11 +1,12 @@
-//! 任务台的后台执行与运行中定时刷新（ADR-100）。
+//! 任务台的后台执行与运行中安全节拍（ADR-100 / ADR-261）。
 //!
 //! 源把 ReAct 循环跑在 HTTP 服务里，经 WebSocket 把事件帧推给页面（`taskStream.js`）。
 //! 桌面窗口没有那条连接：发送按钮在窗口里调 `agent_rs::launch::prepare_launch` 落任务
 //! 行，再把 `agent_rs::runner::run_prepared_task` 放到 GPUI 后台执行器上跑（后台线程
-//! 自己开一个 `Store` 连接写事件，和窗口共用同一个 SQLite 文件）。任务没跑完的时候，
-//! 一条 `background_executor().timer` 循环每秒重读任务行与当前日志——正是源在改用
-//! WebSocket 之前的一秒轮询；界面静止时循环自己退出，不空转。
+//! 自己开一个 `Store` 连接写事件，和窗口共用同一个 SQLite 文件）。事件与状态变化
+//! 经 `agent_rs::live` 的进程内总线即时推来（`pages/tasks/live.rs`，对应源 ADR 0036
+//! 的实时流）；这里只留源 `_live_task_updates` 同款的一秒状态节拍，读一列状态用来
+//! 发现没有推帧的收尾。界面静止时循环自己退出，不空转。
 //!
 //! 停止按钮沿用源 `POST /api/tasks/{id}/stop` 的做法：先置协作式取消标志，再把任务行
 //! 立即落成 `stopped`（已经收尾的行不动）；后台线程稍后看到标志返回，`finish_task`
@@ -16,7 +17,7 @@ use std::time::Duration;
 use super::TASK_PAGE_SIZE;
 use crate::*;
 
-/// 运行中刷新的一秒节拍：源前端在 WebSocket 之前就是每秒 `GET /api/tasks/{id}`。
+/// 运行中安全节拍：源 `_live_task_updates` 的 `TICK_SECONDS`，每秒只读一次状态列。
 pub(crate) const TASK_POLL_INTERVAL: Duration = Duration::from_millis(1000);
 /// 确认 / 提问的刷新节拍：任务线程停在 `PromptBroker` 上等界面回答，100ms
 /// 足够让弹窗及时出现，又不会让界面每秒重读数据库。
@@ -48,6 +49,15 @@ fn settled_status(status: &str) -> bool {
 /// 定时刷新循环该不该继续：自己的后台任务还在跑，或者选中的任务还在跑。
 pub(crate) fn live_task_work(own_active: bool, selected_status: Option<&str>) -> bool {
     own_active || selected_status.is_some_and(task_running_status)
+}
+
+/// 库里读到的状态是否已经与界面上的行不同（源每秒 `get_task_status` 的判定）：
+/// 行没了也算不同，界面要据此把选中的任务清掉。
+pub(crate) fn status_row_differs(shown: Option<&str>, stored: Option<&str>) -> bool {
+    match stored {
+        Some(status) => shown != Some(status),
+        None => shown.is_some(),
+    }
 }
 
 impl Shell {
@@ -264,7 +274,7 @@ impl Shell {
     }
 
     /// 有活着的工作（本窗口的后台任务，或选中的任务还在跑）才开着刷新循环。
-    fn has_live_task_work(&self) -> bool {
+    pub(super) fn has_live_task_work(&self) -> bool {
         live_task_work(
             self.task_runtime.active.is_some(),
             self.selected_task_status(),
@@ -422,8 +432,9 @@ impl Shell {
         self.selected_task_status().is_some_and(task_running_status)
     }
 
-    /// 确保只有一条运行中刷新循环在跑。循环每秒醒一次，重读任务行与选中日志并通知
-    /// 重绘；工作结束（或代号变了）就退出，把 `polling` 清掉。
+    /// 确保只有一条运行中安全节拍在跑。事件与状态由 live 总线即时推来；循环每秒
+    /// 醒一次，只读选中任务的状态列，发现库里已经与界面上的行不同才重读任务台与
+    /// 日志（另一个进程写的任务、被删的行）。工作结束（或代号变了）就退出。
     pub(crate) fn ensure_task_poll(&mut self, cx: &mut Context<Self>) {
         if self.task_runtime.polling {
             return;
@@ -443,10 +454,12 @@ impl Shell {
                     {
                         return false;
                     }
-                    let _ = this.reload_console();
-                    this.refresh_selected_events();
-                    this.maybe_auto_translate_reasoning(cx);
-                    cx.notify();
+                    if this.selected_task_status_changed() {
+                        let _ = this.reload_console();
+                        this.refresh_selected_events();
+                        this.maybe_auto_translate_reasoning(cx);
+                        cx.notify();
+                    }
                     let live = this.has_live_task_work();
                     if !live {
                         this.task_runtime.polling = false;
@@ -459,6 +472,21 @@ impl Shell {
             }
         })
         .detach();
+    }
+
+    /// 选中的任务在库里的状态是否已经与界面上的行不同（源每秒的 `get_task_status`）。
+    fn selected_task_status_changed(&self) -> bool {
+        let Some(task_id) = self.selected_task.as_deref() else {
+            return false;
+        };
+        let Some(store) = &self.store else {
+            return false;
+        };
+        match store.task_status(task_id) {
+            Ok(Some(status)) => status_row_differs(self.selected_task_status(), Some(&status)),
+            Ok(None) => status_row_differs(self.selected_task_status(), None),
+            Err(_) => false,
+        }
     }
 
     /// 运行中刷新只换数据，不重置滚动位置，也不收起已经展开的事件明细：展开的那条

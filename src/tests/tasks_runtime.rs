@@ -1,8 +1,11 @@
-//! The task window's background run and running poll (ADR-100): the two pure
-//! decisions the timer loop rests on — which statuses count as still running, and
-//! when the loop has to keep going.
+//! The task window's background run, live subscription and safety tick
+//! (ADR-100 / ADR-261): the pure decisions the loops rest on and the wiring that
+//! replaced the one-second full re-read with the in-process live bus.
 
-use crate::pages::tasks::runtime::{live_task_work, task_running_status};
+use agent_rs::live::{LiveMessage, TaskUpdate};
+
+use crate::pages::tasks::live::{LiveRefresh, plan_live_refresh};
+use crate::pages::tasks::runtime::{live_task_work, status_row_differs, task_running_status};
 
 #[test]
 fn running_statuses_follow_the_source_set() {
@@ -34,4 +37,106 @@ fn the_poll_lives_while_own_run_or_selected_turn_is_in_flight() {
     assert!(!live_task_work(false, None));
     assert!(!live_task_work(false, Some("success")));
     assert!(!live_task_work(false, Some("stopped")));
+}
+
+#[test]
+fn the_safety_tick_only_refreshes_when_the_stored_status_moved() {
+    assert!(!status_row_differs(Some("running"), Some("running")));
+    assert!(status_row_differs(Some("running"), Some("success")));
+    assert!(status_row_differs(Some("running"), None));
+    assert!(!status_row_differs(None, None));
+    assert!(status_row_differs(None, Some("running")));
+}
+
+fn topics(list: &[&str]) -> LiveMessage {
+    LiveMessage::Topics(list.iter().map(|topic| topic.to_string()).collect())
+}
+
+fn task_event(task_id: &str) -> LiveMessage {
+    LiveMessage::Task {
+        task_id: task_id.to_string(),
+        update: TaskUpdate::Event {
+            event_id: "event-1".to_string(),
+        },
+    }
+}
+
+fn task_status(task_id: &str) -> LiveMessage {
+    LiveMessage::Task {
+        task_id: task_id.to_string(),
+        update: TaskUpdate::Status {
+            status: "success".to_string(),
+        },
+    }
+}
+
+#[test]
+fn live_messages_plan_the_refresh_they_invalidate() {
+    // An event for the selected task refreshes the log only: no task-list read.
+    assert_eq!(
+        plan_live_refresh(Some("t-1"), &[task_event("t-1")]),
+        LiveRefresh {
+            events: true,
+            ..LiveRefresh::default()
+        }
+    );
+    // A status frame reloads the console and the log; an event for another task
+    // does not refresh the selected log.
+    assert_eq!(
+        plan_live_refresh(Some("t-1"), &[task_event("t-2")]),
+        LiveRefresh::default()
+    );
+    assert_eq!(
+        plan_live_refresh(Some("t-1"), &[task_status("t-1")]),
+        LiveRefresh {
+            tasks: true,
+            events: true,
+            ..LiveRefresh::default()
+        }
+    );
+    // App topics fan out per group; "sessions" is part of the console read.
+    assert_eq!(
+        plan_live_refresh(
+            None,
+            &[topics(&["sessions", "context", "schedules", "memories"])]
+        ),
+        LiveRefresh {
+            tasks: true,
+            events: true,
+            context: true,
+            schedules: true,
+            memories: true,
+        }
+    );
+    assert_eq!(
+        plan_live_refresh(None, &[topics(&["unknown"])]),
+        LiveRefresh::default()
+    );
+}
+
+#[test]
+fn the_window_subscribes_to_the_live_bus_instead_of_repolling_every_second() {
+    let construct = include_str!("../shell/construct.rs");
+    assert!(construct.contains("shell.start_live_updates(cx);"));
+
+    let live = include_str!("../pages/tasks/live.rs");
+    assert!(live.contains("agent_rs::live::subscribe_all()"));
+    assert!(live.contains("apply_live_updates"));
+
+    let runtime = include_str!("../pages/tasks/runtime.rs");
+    let poll = runtime
+        .find("pub(crate) fn ensure_task_poll")
+        .expect("ensure_task_poll");
+    let tick = &runtime[poll..];
+    let end = tick
+        .find("/// 选中的任务在库里的状态")
+        .expect("helper after the tick");
+    let tick = &tick[..end];
+    assert!(tick.contains("if this.selected_task_status_changed() {"));
+    assert_eq!(
+        tick.matches("reload_console()").count(),
+        1,
+        "the one-second tick must not reload the console unconditionally"
+    );
+    assert_eq!(tick.matches("refresh_selected_events()").count(), 1);
 }

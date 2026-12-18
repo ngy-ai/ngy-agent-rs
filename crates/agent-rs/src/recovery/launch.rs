@@ -70,7 +70,9 @@ fn global_max_steps(store: &Store) -> usize {
 
 fn record(store: &Store, task_id: &str, category: &str, title: &str, data: Value) {
     let event = NewEvent::new(task_id, category, title, dumps(&data), true);
-    let _ = store.append_event(&event);
+    if store.append_event(&event).is_ok() {
+        crate::live::publish_task_event(task_id, &event.event_id);
+    }
 }
 
 fn settle(
@@ -101,6 +103,9 @@ fn settle(
         },
     };
     let _ = store.finish_task(task_id, &finish);
+    if let Ok(Some(status)) = store.task_status(task_id) {
+        crate::live::publish_task_status(task_id, &status);
+    }
 }
 
 fn synthetic_model(protocol: &str) -> Model {

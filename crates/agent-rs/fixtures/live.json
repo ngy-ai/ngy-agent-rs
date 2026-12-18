@@ -1,0 +1,558 @@
+{
+ "_source": "commons/state.py::status_for_event/record_task_event/publish_task_status, commons/live_updates.py::UpdateHub, commons/app_events.py",
+ "status_for_event": [
+  {
+   "category": "llm_request",
+   "status": null
+  },
+  {
+   "category": "llm_response",
+   "status": null
+  },
+  {
+   "category": "tool_call",
+   "status": null
+  },
+  {
+   "category": "tool_result",
+   "status": null
+  },
+  {
+   "category": "subagent",
+   "status": null
+  },
+  {
+   "category": "team",
+   "status": null
+  },
+  {
+   "category": "workflow",
+   "status": null
+  },
+  {
+   "category": "file_edit",
+   "status": null
+  },
+  {
+   "category": "file_write",
+   "status": null
+  },
+  {
+   "category": "file_delete",
+   "status": null
+  },
+  {
+   "category": "exec",
+   "status": null
+  },
+  {
+   "category": "computer",
+   "status": null
+  },
+  {
+   "category": "permission_request",
+   "status": "waiting"
+  },
+  {
+   "category": "permission_decision",
+   "status": "running"
+  },
+  {
+   "category": "user_question",
+   "status": "waiting"
+  },
+  {
+   "category": "user_answer",
+   "status": "running"
+  },
+  {
+   "category": "debug",
+   "status": null
+  },
+  {
+   "category": "error",
+   "status": null
+  }
+ ],
+ "in_flight_statuses": [
+  "running",
+  "waiting"
+ ],
+ "publish_task_status": [
+  {
+   "status": "running",
+   "task_frames": [
+    {
+     "type": "status",
+     "status": "running"
+    }
+   ],
+   "app_frames": [
+    {
+     "type": "changed",
+     "topics": [
+      "tasks"
+     ]
+    }
+   ]
+  },
+  {
+   "status": "waiting",
+   "task_frames": [
+    {
+     "type": "status",
+     "status": "waiting"
+    }
+   ],
+   "app_frames": [
+    {
+     "type": "changed",
+     "topics": [
+      "tasks"
+     ]
+    }
+   ]
+  },
+  {
+   "status": "success",
+   "task_frames": [
+    {
+     "type": "status",
+     "status": "success"
+    }
+   ],
+   "app_frames": [
+    {
+     "type": "changed",
+     "topics": [
+      "tasks"
+     ]
+    },
+    {
+     "type": "changed",
+     "topics": [
+      "context"
+     ]
+    }
+   ]
+  },
+  {
+   "status": "failed",
+   "task_frames": [
+    {
+     "type": "status",
+     "status": "failed"
+    }
+   ],
+   "app_frames": [
+    {
+     "type": "changed",
+     "topics": [
+      "tasks"
+     ]
+    },
+    {
+     "type": "changed",
+     "topics": [
+      "context"
+     ]
+    }
+   ]
+  },
+  {
+   "status": "stopped",
+   "task_frames": [
+    {
+     "type": "status",
+     "status": "stopped"
+    }
+   ],
+   "app_frames": [
+    {
+     "type": "changed",
+     "topics": [
+      "tasks"
+     ]
+    },
+    {
+     "type": "changed",
+     "topics": [
+      "context"
+     ]
+    }
+   ]
+  },
+  {
+   "status": "reverted",
+   "task_frames": [
+    {
+     "type": "status",
+     "status": "reverted"
+    }
+   ],
+   "app_frames": [
+    {
+     "type": "changed",
+     "topics": [
+      "tasks"
+     ]
+    },
+    {
+     "type": "changed",
+     "topics": [
+      "context"
+     ]
+    }
+   ]
+  },
+  {
+   "status": null,
+   "task_frames": [],
+   "app_frames": []
+  }
+ ],
+ "record_task_event": [
+  {
+   "name": "permission_request_running_to_waiting",
+   "initial_status": "running",
+   "category": "permission_request",
+   "after_status": "waiting",
+   "stored": true,
+   "task_frames": [
+    {
+     "type": "event",
+     "event": {
+      "event_id": "<id>",
+      "task_id": "<task>",
+      "timestamp": "<ts>",
+      "category": "permission_request",
+      "title": "Sample event",
+      "source": "agent",
+      "data": {
+       "ok": true
+      },
+      "collapsed": true
+     }
+    },
+    {
+     "type": "status",
+     "status": "waiting"
+    }
+   ],
+   "app_frames": [
+    {
+     "type": "changed",
+     "topics": [
+      "tasks"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "permission_request_already_waiting",
+   "initial_status": "waiting",
+   "category": "permission_request",
+   "after_status": "waiting",
+   "stored": true,
+   "task_frames": [
+    {
+     "type": "event",
+     "event": {
+      "event_id": "<id>",
+      "task_id": "<task>",
+      "timestamp": "<ts>",
+      "category": "permission_request",
+      "title": "Sample event",
+      "source": "agent",
+      "data": {
+       "ok": true
+      },
+      "collapsed": true
+     }
+    },
+    {
+     "type": "status",
+     "status": "waiting"
+    }
+   ],
+   "app_frames": [
+    {
+     "type": "changed",
+     "topics": [
+      "tasks"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "permission_decision_waiting_to_running",
+   "initial_status": "waiting",
+   "category": "permission_decision",
+   "after_status": "running",
+   "stored": true,
+   "task_frames": [
+    {
+     "type": "event",
+     "event": {
+      "event_id": "<id>",
+      "task_id": "<task>",
+      "timestamp": "<ts>",
+      "category": "permission_decision",
+      "title": "Sample event",
+      "source": "agent",
+      "data": {
+       "ok": true
+      },
+      "collapsed": true
+     }
+    },
+    {
+     "type": "status",
+     "status": "running"
+    }
+   ],
+   "app_frames": [
+    {
+     "type": "changed",
+     "topics": [
+      "tasks"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "permission_decision_running",
+   "initial_status": "running",
+   "category": "permission_decision",
+   "after_status": "running",
+   "stored": true,
+   "task_frames": [
+    {
+     "type": "event",
+     "event": {
+      "event_id": "<id>",
+      "task_id": "<task>",
+      "timestamp": "<ts>",
+      "category": "permission_decision",
+      "title": "Sample event",
+      "source": "agent",
+      "data": {
+       "ok": true
+      },
+      "collapsed": true
+     }
+    },
+    {
+     "type": "status",
+     "status": "running"
+    }
+   ],
+   "app_frames": [
+    {
+     "type": "changed",
+     "topics": [
+      "tasks"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "user_question_running_to_waiting",
+   "initial_status": "running",
+   "category": "user_question",
+   "after_status": "waiting",
+   "stored": true,
+   "task_frames": [
+    {
+     "type": "event",
+     "event": {
+      "event_id": "<id>",
+      "task_id": "<task>",
+      "timestamp": "<ts>",
+      "category": "user_question",
+      "title": "Sample event",
+      "source": "agent",
+      "data": {
+       "ok": true
+      },
+      "collapsed": true
+     }
+    },
+    {
+     "type": "status",
+     "status": "waiting"
+    }
+   ],
+   "app_frames": [
+    {
+     "type": "changed",
+     "topics": [
+      "tasks"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "user_answer_waiting_to_running",
+   "initial_status": "waiting",
+   "category": "user_answer",
+   "after_status": "running",
+   "stored": true,
+   "task_frames": [
+    {
+     "type": "event",
+     "event": {
+      "event_id": "<id>",
+      "task_id": "<task>",
+      "timestamp": "<ts>",
+      "category": "user_answer",
+      "title": "Sample event",
+      "source": "agent",
+      "data": {
+       "ok": true
+      },
+      "collapsed": true
+     }
+    },
+    {
+     "type": "status",
+     "status": "running"
+    }
+   ],
+   "app_frames": [
+    {
+     "type": "changed",
+     "topics": [
+      "tasks"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "settled_task_keeps_status",
+   "initial_status": "success",
+   "category": "permission_request",
+   "after_status": "success",
+   "stored": true,
+   "task_frames": [
+    {
+     "type": "event",
+     "event": {
+      "event_id": "<id>",
+      "task_id": "<task>",
+      "timestamp": "<ts>",
+      "category": "permission_request",
+      "title": "Sample event",
+      "source": "agent",
+      "data": {
+       "ok": true
+      },
+      "collapsed": true
+     }
+    }
+   ],
+   "app_frames": []
+  },
+  {
+   "name": "stopped_task_keeps_status",
+   "initial_status": "stopped",
+   "category": "permission_request",
+   "after_status": "stopped",
+   "stored": true,
+   "task_frames": [
+    {
+     "type": "event",
+     "event": {
+      "event_id": "<id>",
+      "task_id": "<task>",
+      "timestamp": "<ts>",
+      "category": "permission_request",
+      "title": "Sample event",
+      "source": "agent",
+      "data": {
+       "ok": true
+      },
+      "collapsed": true
+     }
+    }
+   ],
+   "app_frames": []
+  },
+  {
+   "name": "debug_event_leaves_status",
+   "initial_status": "running",
+   "category": "debug",
+   "after_status": "running",
+   "stored": true,
+   "task_frames": [
+    {
+     "type": "event",
+     "event": {
+      "event_id": "<id>",
+      "task_id": "<task>",
+      "timestamp": "<ts>",
+      "category": "debug",
+      "title": "Sample event",
+      "source": "agent",
+      "data": {
+       "ok": true
+      },
+      "collapsed": true
+     }
+    }
+   ],
+   "app_frames": []
+  },
+  {
+   "name": "missing_task_drops_event",
+   "initial_status": null,
+   "category": "permission_request",
+   "after_status": null,
+   "stored": false,
+   "task_frames": [
+    {
+     "type": "event",
+     "event": {
+      "event_id": "<id>",
+      "task_id": "<task>",
+      "timestamp": "<ts>",
+      "category": "permission_request",
+      "title": "Sample event",
+      "source": "agent",
+      "data": {
+       "ok": true
+      },
+      "collapsed": true
+     }
+    }
+   ],
+   "app_frames": []
+  }
+ ],
+ "hub": {
+  "before": 0,
+  "during": 2,
+  "after": 0,
+  "first": [
+   {
+    "type": "event",
+    "n": 1
+   },
+   null
+  ],
+  "second": [
+   {
+    "type": "event",
+    "n": 1
+   },
+   null
+  ],
+  "other": [
+   {
+    "type": "event",
+    "n": 2
+   },
+   null
+  ]
+ }
+}

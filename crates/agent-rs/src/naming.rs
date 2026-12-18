@@ -118,7 +118,9 @@ pub fn update_task_name(
         return;
     }
     if text.chars().count() <= TASK_NAME_MAX_LENGTH {
-        let _ = store.update_task_name(task_id, &text);
+        if matches!(store.update_task_name(task_id, &text), Ok(true)) {
+            crate::live::publish_topics(&[crate::live::TOPIC_TASKS]);
+        }
         return;
     }
     let name = summarize(
@@ -128,7 +130,9 @@ pub fn update_task_name(
         query,
         fallback_task_name,
     );
-    let _ = store.update_task_name(task_id, &name);
+    if matches!(store.update_task_name(task_id, &name), Ok(true)) {
+        crate::live::publish_topics(&[crate::live::TOPIC_TASKS]);
+    }
 }
 
 pub fn update_session_title(
@@ -148,7 +152,9 @@ pub fn update_session_title(
         fallback_session_title,
     );
     if !title.is_empty() {
-        let _ = store.update_session_name(session_id, &title);
+        if matches!(store.update_session_name(session_id, &title), Ok(true)) {
+            crate::live::publish_topics(&[crate::live::TOPIC_SESSIONS]);
+        }
     }
 }
 

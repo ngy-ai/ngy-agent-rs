@@ -182,6 +182,9 @@ fn emit_updated(emitter: &EventEmitter, task_id: &str, saved: usize, names: Vec<
             "names": names,
         }),
     );
+    // The memory library changed off the window's thread; the page re-reads on
+    // this invalidation instead of waiting for a manual refresh.
+    crate::live::publish_topics(&[crate::live::TOPIC_MEMORIES]);
 }
 
 /// Runnable convenience with the emitter called after the store read/write.
