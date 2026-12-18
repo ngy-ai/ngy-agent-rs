@@ -420,6 +420,7 @@ fn loop_cases_match_the_source() {
             memory_max_chars: 4000,
             mcp_status: Vec::new(),
             background: None,
+            team: None,
             todo_reminder: false,
             should_stop: stop_check,
             provider: provider.clone(),

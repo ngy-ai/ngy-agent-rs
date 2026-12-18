@@ -132,6 +132,7 @@ fn finished_background_command_reaches_the_next_request() {
         memory_max_chars: 4000,
         mcp_status: Vec::new(),
         background: Some(background.clone()),
+        team: None,
         todo_reminder: false,
         should_stop: None,
         provider: provider.clone(),

@@ -293,6 +293,103 @@
    "strict": false
   }
  },
+ "team_spawn": {
+  "type": "function",
+  "function": {
+   "name": "team_spawn",
+   "description": "Start one persistent teammate: an agent with its own conversation and its own tools that keeps working in parallel with this one. A teammate is not a 'subagent' call - that one runs one brief and returns within your step. A teammate keeps its context across several assignments, can message you and other teammates, and reports back through the team inbox, which is delivered to you between steps and by 'team_status'. Use it when independent parts of the work would otherwise queue up: separate files, separate modules, or a long verification run that nobody needs to watch. Do not use it for work that touches the same files as you or as another teammate - teammates cannot see each other's edits while they work, only what gets written to disk. Parallel work costs more and changes which agents may write to the workspace, so propose the split first: if the user has not already asked for a team, confirm the plan with 'ask_user_question' before the first spawn. Give each teammate a clear role and a self-contained brief: what it owns, what 'done' means, what it must not touch, and how to verify. When one board task is that teammate's whole job, pass its 'task_id': the task is claimed in the teammate's name before it starts, and a teammate must complete its task before claiming another. After spawning, keep coordinating: 'team_status' with 'wait_seconds' is how you collect results, and 'team_shutdown' ends a teammate when its work is done.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "Short handle other agents address it by: letters, digits, underscores or dashes (for example 'tests' or 'auth-refactor')."
+     },
+     "role": {
+      "type": "string",
+      "description": "One short line: what this teammate is responsible for."
+     },
+     "prompt": {
+      "type": "string",
+      "description": "The brief that starts it: scope, files it owns, what done means, what to avoid, how to verify. It does not see this conversation."
+     },
+     "task_id": {
+      "type": "string",
+      "description": "Optional board task id to claim for it before it starts. The task must be pending, unowned and unblocked."
+     }
+    },
+    "required": [
+     "name",
+     "role",
+     "prompt"
+    ]
+   },
+   "strict": false
+  }
+ },
+ "team_send": {
+  "type": "function",
+  "function": {
+   "name": "team_send",
+   "description": "Send one message to a teammate, or to the coordinator ('lead') when a teammate is the sender. This is for coordination the other agent needs before it finishes: a changed constraint, a file it must not touch, the answer to a question it asked. It is not how results travel - a teammate's final text is reported automatically as a 'result' event, and an idle teammate wakes up when a message arrives. A message reaches the recipient at its next step, not inside the step it is running, so do not send a correction to work that has already been handed in.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "to": {
+      "type": "string",
+      "description": "Teammate name, or 'lead' to message the coordinator."
+     },
+     "content": {
+      "type": "string",
+      "description": "The message itself: one concrete instruction or finding, not a status report (those arrive by themselves)."
+     }
+    },
+    "required": [
+     "to",
+     "content"
+    ]
+   },
+   "strict": false
+  }
+ },
+ "team_status": {
+  "type": "function",
+  "function": {
+   "name": "team_status",
+   "description": "Report the team and deliver what its members have sent since the last call: results, idle notifications, errors and protocol replies, each typed. This is the one way to collect a teammate's work - the events also reach you between steps, but a run that has nothing else to do should call this instead of ending. Pass 'wait_seconds' to block until something happens: that is how you wait for three teammates to finish without polling in a loop. The call returns as soon as at least one event arrives, or when the wait runs out, so call it again to keep waiting. The roster says who is working, who is idle and which task each one holds.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "wait_seconds": {
+      "type": "number",
+      "description": "How long to wait for the next team event before answering (0 returns immediately, at most 300)."
+     }
+    },
+    "required": []
+   },
+   "strict": false
+  }
+ },
+ "team_shutdown": {
+  "type": "function",
+  "function": {
+   "name": "team_shutdown",
+   "description": "Ask one teammate to finish the step it is on and stop. The request is a typed protocol message with an id, and the acknowledgement comes back as a 'shutdown_response' event, so a teammate that is mid-task stops at a step boundary instead of losing what it is doing. Call it for every teammate once the work is decided, and then call 'team_status' with a short 'wait_seconds' to hear the acknowledgements: a run that ends with teammates still working leaves their reports undelivered.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The teammate to shut down."
+     }
+    },
+    "required": [
+     "name"
+    ]
+   },
+   "strict": false
+  }
+ },
  "code_interpreter": {
   "type": "function",
   "function": {

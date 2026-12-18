@@ -34,6 +34,10 @@ impl ToolRegistry {
             | "task_complete"
             | "subagent"
             | "workflow"
+            | "team_spawn"
+            | "team_send"
+            | "team_status"
+            | "team_shutdown"
             | "ask_user_question" => "none",
             "glob" | "grep" | "read_file" | "web_fetch" | "web_browser" | "web_search" => "read",
             "edit_file" | "write_file" | "delete_file" | "skill_create" => "write",
@@ -460,6 +464,22 @@ impl ToolRegistry {
         }
         if name == "workflow" {
             return super::workflow::execute(arguments, self.workflow.as_deref());
+        }
+        if name == "team_spawn" {
+            return super::team_spawn::execute(arguments, self.team.as_deref());
+        }
+        if name == "team_send" {
+            return super::team_send::execute(
+                arguments,
+                self.team.as_deref(),
+                &self.team_sender,
+            );
+        }
+        if name == "team_status" {
+            return super::team_status::execute(arguments, self.team.as_deref());
+        }
+        if name == "team_shutdown" {
+            return super::team_shutdown::execute(arguments, self.team.as_deref());
         }
         if let Some(executed) = super::run_implemented(&self.env, name, arguments) {
             return executed;

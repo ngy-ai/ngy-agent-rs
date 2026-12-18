@@ -10,6 +10,7 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use agent_rs::file_access::FileAccess;
@@ -167,16 +168,18 @@ fn tool_scenarios_match_the_source() {
             access: FileAccess::new(Some(&root.to_string_lossy())),
             ledger: std::sync::Mutex::new(HashMap::new()),
             store: None,
-            memories: std::sync::Mutex::new(Vec::new()),
-            board_tasks: std::sync::Mutex::new(Vec::new()),
+            memories: Arc::new(std::sync::Mutex::new(Vec::new())),
+            board_tasks: Arc::new(std::sync::Mutex::new(Vec::new())),
             memory_enabled: true,
             max_tokens: 0,
             scratch_dir: None,
             skills_root: None,
             prompts: None,
-            session_rules: std::sync::Mutex::new(Vec::new()),
+            session_rules: Arc::new(std::sync::Mutex::new(Vec::new())),
             session_id: String::new(),
             task_id: String::new(),
+            board_owner: None,
+            todo_private: false,
             checkpoint: None,
             background: None,
             should_stop: None,

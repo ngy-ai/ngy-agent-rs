@@ -80,6 +80,9 @@ pub struct RunSpec {
     /// The run's background-command ledger; finished commands reach the next
     /// request as a user notification (ADR-235).
     pub background: Option<Arc<crate::tools::background::BackgroundTasks>>,
+    /// The run's team hub; team events reach the next request as a user message
+    /// and every teammate is closed when the loop returns (ADR-258).
+    pub team: Option<crate::team::TeamHub>,
     /// Whether this run's registry carries `todo_write`; only then may the model
     /// be nudged to update its plan.
     pub todo_reminder: bool,
@@ -146,7 +149,9 @@ pub fn run_react_loop(spec: RunSpec) -> Result<String, LoopError> {
         spec.user_query.clone(),
         spec.provider.clone(),
         spec.background.clone(),
+        spec.team.clone(),
     );
+    let _team_guard = TeamCloseGuard(spec.team.clone());
     let mut seen: HashSet<String> = HashSet::new();
     let mut todo_reminder = spec.todo_reminder.then(TodoReminder::default);
     emitter.publish(
@@ -206,6 +211,16 @@ pub fn run_react_loop(spec: RunSpec) -> Result<String, LoopError> {
         text: MAX_STEPS_MESSAGE.to_string(),
     });
     Ok(conclude(&spec, result))
+}
+
+struct TeamCloseGuard(Option<crate::team::TeamHub>);
+
+impl Drop for TeamCloseGuard {
+    fn drop(&mut self) {
+        if let Some(team) = &self.0 {
+            team.close(crate::team::DEFAULT_CLOSE_SECONDS);
+        }
+    }
 }
 
 fn agent_mode(spec: &RunSpec) -> String {

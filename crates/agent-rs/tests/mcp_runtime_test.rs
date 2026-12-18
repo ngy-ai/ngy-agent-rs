@@ -424,6 +424,7 @@ fn screenshots_from_tool_outcomes_are_attached_to_the_next_request() {
         memory_max_chars: 4000,
         mcp_status: Vec::new(),
         background: None,
+        team: None,
         todo_reminder: false,
         should_stop: None,
         provider: Arc::new(provider),

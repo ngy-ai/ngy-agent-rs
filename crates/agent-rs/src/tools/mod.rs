@@ -45,6 +45,12 @@ pub mod skill_create;
 pub mod subagent;
 pub mod task_board;
 pub mod task_tools;
+pub mod team_port;
+pub mod team_protocol;
+pub mod team_send;
+pub mod team_shutdown;
+pub mod team_spawn;
+pub mod team_status;
 pub mod todo_write;
 pub mod write_file;
 pub mod write_stdin;
@@ -57,7 +63,7 @@ pub mod web_search;
 pub mod workflow;
 
 /// Tools this crate can execute, in the source registry's registration order.
-pub const IMPLEMENTED_TOOLS: [&str; 26] = [
+pub const IMPLEMENTED_TOOLS: [&str; 30] = [
     "todo_write",
     "memory_search",
     "memory_save",
@@ -69,6 +75,10 @@ pub const IMPLEMENTED_TOOLS: [&str; 26] = [
     "task_complete",
     "subagent",
     "workflow",
+    "team_spawn",
+    "team_send",
+    "team_status",
+    "team_shutdown",
     "code_interpreter",
     "glob",
     "grep",
@@ -190,9 +200,9 @@ pub struct ToolEnv {
     pub store: Option<Arc<Mutex<Store>>>,
     /// In-memory memory library when no `Store` is bound (the tool tester and
     /// library callers); the source's `InMemoryMemoryStore`.
-    pub memories: Mutex<Vec<dao_rs::Memory>>,
+    pub memories: Arc<Mutex<Vec<dao_rs::Memory>>>,
     /// In-memory task board when no `Store` is bound.
-    pub board_tasks: Mutex<Vec<dao_rs::BoardTask>>,
+    pub board_tasks: Arc<Mutex<Vec<dao_rs::BoardTask>>>,
     /// The deployment's memory switch at run start (`MemoryBook.enabled`).
     pub memory_enabled: bool,
     /// Output token budget for one tool result; 0 resolves to the default.
@@ -207,9 +217,14 @@ pub struct ToolEnv {
     /// `no_client` (the source's library-caller shape).
     pub prompts: Option<Arc<crate::prompts::PromptBroker>>,
     /// "Allow for this task" approvals, keyed on `(tool, target)`.
-    pub session_rules: Mutex<Vec<(String, String)>>,
+    pub session_rules: Arc<Mutex<Vec<(String, String)>>>,
     pub session_id: String,
     pub task_id: String,
+    /// The task-board claimant; `None` keeps the conversation's session id.
+    /// A teammate uses the parent's board with its own name.
+    pub board_owner: Option<String>,
+    /// A teammate's checklist is its own; it never overwrites the lead's row.
+    pub todo_private: bool,
     /// The private git history this run's mutating tool calls are recorded in.
     pub checkpoint: Option<Arc<checkpoint_rs::CheckpointStore>>,
     /// The run's background-command ledger (ADR-235).
@@ -224,20 +239,49 @@ impl ToolEnv {
             access: FileAccess::new(base_dir),
             ledger: Mutex::new(HashMap::new()),
             store: None,
-            memories: Mutex::new(Vec::new()),
-            board_tasks: Mutex::new(Vec::new()),
+            memories: Arc::new(Mutex::new(Vec::new())),
+            board_tasks: Arc::new(Mutex::new(Vec::new())),
             memory_enabled: true,
             max_tokens: 0,
             scratch_dir: None,
             skills_root: None,
             prompts: None,
-            session_rules: Mutex::new(Vec::new()),
+            session_rules: Arc::new(Mutex::new(Vec::new())),
             session_id: String::new(),
             task_id: String::new(),
+            board_owner: None,
+            todo_private: false,
             checkpoint: None,
             background: None,
             should_stop: None,
             permission_mode,
+        }
+    }
+
+    /// The environment a teammate sees: same workspace, policy, store, memory
+    /// library, board, checkpoint and background ledger; its own read ledger,
+    /// task-board claimant and private checklist.
+    pub fn for_teammate(&self, name: &str) -> Self {
+        Self {
+            access: self.access.clone(),
+            ledger: Mutex::new(HashMap::new()),
+            store: self.store.clone(),
+            memories: self.memories.clone(),
+            board_tasks: self.board_tasks.clone(),
+            memory_enabled: self.memory_enabled,
+            max_tokens: self.max_tokens,
+            scratch_dir: self.scratch_dir.clone(),
+            skills_root: self.skills_root.clone(),
+            prompts: self.prompts.clone(),
+            session_rules: self.session_rules.clone(),
+            session_id: self.session_id.clone(),
+            task_id: self.task_id.clone(),
+            board_owner: Some(name.to_string()),
+            todo_private: true,
+            checkpoint: self.checkpoint.clone(),
+            background: self.background.clone(),
+            should_stop: self.should_stop.clone(),
+            permission_mode: self.permission_mode,
         }
     }
 
@@ -337,6 +381,55 @@ impl ToolExecutor for ToolRegistry {
     }
 }
 
+/// The parent-tool snapshot the team hub builds each teammate registry from.
+pub(crate) struct TeamBlueprint {
+    pub(crate) env: Arc<ToolEnv>,
+    pub(crate) enabled: Vec<String>,
+    pub(crate) schemas: HashMap<String, Value>,
+    pub(crate) schema_key: &'static str,
+    pub(crate) mcp: Option<Arc<mcp_probe::McpBridge>>,
+    pub(crate) mcp_tools: Vec<String>,
+}
+
+impl TeamBlueprint {
+    pub(crate) fn teammate_env(&self, name: &str) -> Arc<ToolEnv> {
+        Arc::new(self.env.for_teammate(name))
+    }
+
+    pub(crate) fn teammate_registry(
+        &self,
+        hub: crate::team::TeamHub,
+        name: &str,
+        env: Arc<ToolEnv>,
+    ) -> ToolRegistry {
+        let enabled: Vec<String> = self
+            .enabled
+            .iter()
+            .filter(|tool| !crate::team::is_excluded_from_teammate(tool))
+            .cloned()
+            .collect();
+        let mut schemas = HashMap::new();
+        for tool in enabled.iter().chain(self.mcp_tools.iter()) {
+            if let Some(schema) = self.schemas.get(tool) {
+                schemas.insert(tool.clone(), schema.clone());
+            }
+        }
+        ToolRegistry {
+            env,
+            enabled,
+            schemas,
+            schema_key: self.schema_key,
+            mcp: self.mcp.clone(),
+            mcp_tools: self.mcp_tools.clone(),
+            subagent: None,
+            workflow: None,
+            team: Some(Arc::new(hub)),
+            team_hub: None,
+            team_sender: name.to_string(),
+        }
+    }
+}
+
 /// The registry one run carries: enabled tool names, shared env and cached schemas.
 pub struct ToolRegistry {
     pub env: Arc<ToolEnv>,
@@ -347,6 +440,9 @@ pub struct ToolRegistry {
     mcp_tools: Vec<String>,
     subagent: Option<Arc<dyn crate::subagent::SubagentRunner>>,
     workflow: Option<Arc<dyn crate::tools::workflow::WorkflowToolRunner>>,
+    team: Option<Arc<dyn team_port::TeamPort>>,
+    team_hub: Option<crate::team::TeamHub>,
+    team_sender: String,
 }
 
 /// The schema shape a configured provider protocol asks for
@@ -431,6 +527,9 @@ impl ToolRegistry {
             mcp_tools: Vec::new(),
             subagent: None,
             workflow: None,
+            team: None,
+            team_hub: None,
+            team_sender: crate::tools::team_protocol::LEAD.to_string(),
         }
     }
 
@@ -522,6 +621,77 @@ impl ToolRegistry {
         self.workflow.is_some()
     }
 
+    /// Give the `team_*` tools the hub that owns teammates and mailboxes. A
+    /// mode without those tools (`ask`, `plan`) pays for no hub.
+    pub fn attach_team(
+        &mut self,
+        provider: Arc<dyn crate::provider::ChatProvider>,
+        emitter: EventEmitter,
+        should_stop: Option<crate::loop_run::StopCheck>,
+        stream: bool,
+    ) {
+        self.attach_team_with_limits(
+            provider,
+            emitter,
+            should_stop,
+            stream,
+            crate::team::DEFAULT_TEAMMATE_MAX_STEPS,
+            crate::team::IDLE_POLL_SECONDS,
+        );
+    }
+
+    /// [`Self::attach_team`] with explicit teammate turn cap and idle poll.
+    #[allow(clippy::too_many_arguments)]
+    pub fn attach_team_with_limits(
+        &mut self,
+        provider: Arc<dyn crate::provider::ChatProvider>,
+        emitter: EventEmitter,
+        should_stop: Option<crate::loop_run::StopCheck>,
+        stream: bool,
+        max_steps: usize,
+        idle_poll: f64,
+    ) {
+        let has_team = team_protocol::TEAM_TOOL_NAMES
+            .iter()
+            .any(|name| self.has_tool(name));
+        if !has_team {
+            return;
+        }
+        let blueprint = TeamBlueprint {
+            env: self.env.clone(),
+            enabled: self.enabled.clone(),
+            schemas: self.schemas.clone(),
+            schema_key: self.schema_key,
+            mcp: self.mcp.clone(),
+            mcp_tools: self.mcp_tools.clone(),
+        };
+        let hub = crate::team::TeamHub::new(
+            blueprint,
+            provider,
+            emitter,
+            should_stop,
+            stream,
+            max_steps,
+            idle_poll,
+        );
+        self.team = Some(Arc::new(hub.clone()));
+        self.team_hub = Some(hub);
+    }
+
+    /// Bind an arbitrary port (tests); production uses [`Self::attach_team`].
+    pub fn set_team_port(&mut self, port: Arc<dyn team_port::TeamPort>, sender: &str) {
+        self.team = Some(port);
+        self.team_sender = team_port::sender_of(sender);
+    }
+
+    pub fn team_hub(&self) -> Option<crate::team::TeamHub> {
+        self.team_hub.clone()
+    }
+
+    pub fn team_sender(&self) -> &str {
+        &self.team_sender
+    }
+
     /// `_build_child_registry`: the parent's tools minus `CHILD_EXCLUDED_TOOLS`,
     /// with the parent's MCP tools copied under their registered names.
     fn child_registry(&self) -> Self {
@@ -546,6 +716,9 @@ impl ToolRegistry {
             mcp_tools: self.mcp_tools.clone(),
             subagent: None,
             workflow: None,
+            team: None,
+            team_hub: None,
+            team_sender: crate::tools::team_protocol::LEAD.to_string(),
         }
     }
 
@@ -642,6 +815,14 @@ pub fn run_implemented(
         "task_complete" => Some(Ok(task_tools::complete(env, arguments))),
         "subagent" => Some(subagent::execute(arguments, None)),
         "workflow" => Some(workflow::execute(arguments, None)),
+        "team_spawn" => Some(team_spawn::execute(arguments, None)),
+        "team_send" => Some(team_send::execute(
+            arguments,
+            None,
+            crate::tools::team_protocol::LEAD,
+        )),
+        "team_status" => Some(team_status::execute(arguments, None)),
+        "team_shutdown" => Some(team_shutdown::execute(arguments, None)),
         "code_interpreter" => Some(code_interpreter::execute(arguments)),
         "glob" => Some(Ok(glob::execute(env, &args))),
         "grep" => Some(Ok(grep::execute(env, &args))),

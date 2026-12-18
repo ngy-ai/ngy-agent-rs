@@ -80,3 +80,98 @@ fn other_debug_events_keep_the_generic_table() {
     assert_eq!(view.fields[0].label, "Result");
     assert_eq!(view.fields[0].value, "done");
 }
+
+#[test]
+fn team_events_use_team_headlines_and_report_sections() {
+    let view = build_friendly_event(
+        "team",
+        "Teammate tool: bob",
+        &json!({
+            "teammate": "bob",
+            "phase": "tool",
+            "step": 1,
+            "name": "read_file",
+            "arguments": {"file_path": "notes.txt"},
+            "result": "ok",
+            "is_error": false,
+        }),
+        Lang::En,
+    );
+    assert_eq!(view.tone, Tone::Success);
+    assert_eq!(view.headline, "Teammate used read_file");
+    assert!(
+        view.fields
+            .iter()
+            .any(|field| field.label == "Step" && field.value == "1")
+    );
+    assert!(
+        view.fields
+            .iter()
+            .any(|field| field.label == "File" && field.value == "notes.txt")
+    );
+    assert!(
+        view.sections
+            .iter()
+            .any(|section| { section.title == "Teammate report" && section.text == "ok" })
+    );
+    assert!(!view.fields.iter().any(|field| field.label == "Phase"));
+
+    let spawn = build_friendly_event(
+        "team",
+        "Teammate started: bob",
+        &json!({"teammate": "bob", "phase": "spawned", "role": "reader", "brief": "Read it."}),
+        Lang::ZhCn,
+    );
+    assert_eq!(spawn.headline, "队友已启动：bob");
+    assert!(
+        spawn.sections.iter().any(|section| {
+            section.title == "交给队友的简报" && section.text == "Read it."
+        })
+    );
+
+    let stopped = build_friendly_event(
+        "team",
+        "Team closed",
+        &json!({"phase": "closed", "teammates": ["bob"], "still_running": []}),
+        Lang::En,
+    );
+    assert_eq!(stopped.headline, "Team closed");
+    assert_eq!(stopped.tone, Tone::Info);
+}
+
+#[test]
+fn team_messages_show_typed_headlines_and_error_tone() {
+    let result = build_friendly_event(
+        "team",
+        "Team message: bob -> lead",
+        &json!({
+            "from": "bob",
+            "to": "lead",
+            "type": "result",
+            "content": "Auth is refactored.",
+        }),
+        Lang::En,
+    );
+    assert_eq!(result.tone, Tone::Success);
+    assert_eq!(result.headline, "Report: bob → lead");
+    assert!(result.sections.iter().any(|section| {
+        section.title == "Teammate report" && section.text == "Auth is refactored."
+    }));
+
+    let error = build_friendly_event(
+        "team",
+        "Team message: bob -> lead",
+        &json!({
+            "from": "bob",
+            "to": "lead",
+            "type": "error",
+            "content": "LLMCallError: down",
+        }),
+        Lang::En,
+    );
+    assert_eq!(error.tone, Tone::Danger);
+    assert_eq!(error.headline, "Error: bob → lead");
+    assert!(error.sections.iter().any(|section| {
+        section.title == "Team message" && section.text == "LLMCallError: down"
+    }));
+}

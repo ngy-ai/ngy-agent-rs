@@ -15,7 +15,7 @@ use crate::tools::task_board::{
 };
 use crate::tools::{ToolEnv, ToolOutcome};
 
-enum Failure {
+pub(crate) enum Failure {
     Board(TaskBoardError),
     Store(String),
 }
@@ -67,6 +67,14 @@ fn board_id(env: &ToolEnv) -> Result<String, Failure> {
 }
 
 fn claimant(env: &ToolEnv) -> String {
+    if let Some(owner) = env
+        .board_owner
+        .as_deref()
+        .map(str::trim)
+        .filter(|owner| !owner.is_empty())
+    {
+        return owner.to_string();
+    }
     if env.session_id.is_empty() {
         DEFAULT_OWNER.to_string()
     } else {
@@ -253,6 +261,30 @@ fn claim_task(
     Ok(Some(task.clone()))
 }
 
+/// The board rows this environment sees, for the team runtime's idle scan.
+pub(crate) fn list_board(env: &ToolEnv) -> Result<Vec<BoardTask>, Failure> {
+    list_tasks(env)
+}
+
+/// `TaskBoard.claim`: validate against the current board, then take the row
+/// atomically as `owner`.
+pub(crate) fn claim_owned(
+    env: &ToolEnv,
+    task_id: &str,
+    owner: &str,
+) -> Result<BoardTask, Failure> {
+    let wanted = task_id.trim();
+    let tasks = list_tasks(env)?;
+    plan_claim(&tasks, wanted, owner)?;
+    match claim_task(env, wanted, owner)? {
+        Some(task) => Ok(task),
+        None => Err(Failure::Board(TaskBoardError::with_reason(
+            format!("{wanted} was claimed by another agent first"),
+            "conflict",
+        ))),
+    }
+}
+
 pub fn create(env: &ToolEnv, arguments: &Map<String, Value>) -> ToolOutcome {
     run_action(|| {
         let subject = validate_subject(arguments.get("subject"))?;
@@ -309,7 +341,7 @@ pub fn update(env: &ToolEnv, arguments: &Map<String, Value>) -> ToolOutcome {
 pub fn list(env: &ToolEnv) -> ToolOutcome {
     run_action(|| {
         let tasks = list_tasks(env)?;
-        let text = render_list(&tasks, &env.session_id);
+        let text = render_list(&tasks, &claimant(env));
         let state = board_state(&tasks);
         let summary = counts(&tasks);
         Ok(outcome(
@@ -331,7 +363,7 @@ pub fn get(env: &ToolEnv, arguments: &Map<String, Value>) -> ToolOutcome {
             .into());
         };
         Ok(outcome(
-            render_task(&task, &env.session_id),
+            render_task(&task, &claimant(env)),
             json!({"success": true, "task": task_value(&task)}),
         ))
     })

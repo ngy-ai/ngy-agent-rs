@@ -120,7 +120,7 @@ impl Ctx<'_> {
         self.dict.text.get(key).cloned().unwrap_or_default()
     }
 
-    fn value_label(&self, key: &str, value: &str) -> Option<String> {
+    pub(super) fn value_label(&self, key: &str, value: &str) -> Option<String> {
         self.dict
             .values
             .get(key)

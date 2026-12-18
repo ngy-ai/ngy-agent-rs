@@ -235,6 +235,13 @@ pub fn run_prepared_task_with_broker(
         Some(stop_check.clone()),
         prepared.base_dir.as_deref(),
     );
+    registry.attach_team(
+        provider.clone(),
+        emitter.clone(),
+        Some(stop_check.clone()),
+        true,
+    );
+    let team = registry.team_hub();
     let tools: Arc<dyn crate::tools::ToolExecutor> = Arc::new(registry);
 
     let max_output_tokens = if prepared.model.max_output_tokens > 0 {
@@ -268,6 +275,7 @@ pub fn run_prepared_task_with_broker(
         memory_max_chars,
         mcp_status,
         background: Some(background),
+        team,
         todo_reminder: enable_tools && has_todo_write,
         should_stop: Some(stop_check),
         provider,

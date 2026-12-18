@@ -169,6 +169,7 @@ fn parent_loop_gets_workflow_events_not_sub_agent_llm_calls() {
         memory_max_chars: 4000,
         mcp_status: Vec::new(),
         background: None,
+        team: None,
         todo_reminder: false,
         should_stop: None,
         provider: dynamic,

@@ -9043,6 +9043,42 @@ Consequences:
 - `Task finished` 的友好展示（任务台内联、全屏层与独立事件窗口共用 `render_friendly`）在空结果时显示「无」，有结果时直接显示结果文本，不再出现「字段 / 值」表格或重复的 `Task finished` 正文。
 - 验证：`cargo test --bin ngy-rust-agent --offline` 318 项全部通过（含新增 5 项与 i18n 六语键集 / 翻译测试）；`cargo test --bin ngy-rust-agent --offline event_friendly` 5 项通过；变红验证临时把空结果分支改为直接返回空串，`task_finished_empty_result_shows_none_and_no_table` 与 `task_finished_title_match_is_case_insensitive` 失败，复原后通过；`cargo build --bin ngy-rust-agent --offline` 通过。临时副本库（`NGY_DB` / `NGY_UI` 隔离、`NGY_LANG=zh-CN`、125% DPI）实拍：选中含 `Task finished` 空 result 的真实任务日志，展开事件后「友好展示」显示「无」、无表格；把副本中该事件 result 改成非空文本后重启，友好展示直接显示「任务已完成：全部检查通过」、无表格。真实库未写（mtime 18:27 未变），临时库、临时 UI、截图与进程已清理。
 
+## ADR-258 — `team_*` 工具与常驻队友运行期
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- 上一轮清单只剩 `team_spawn` / `team_send` / `team_status` / `team_shutdown` 与两个计算机控制工具；`dao-rs/src/catalog/task.rs` 和 `modes.rs` 的 build 工具表早已包含四个团队工具，但运行期没有 `team` 运行时，`IMPLEMENTED_TOOLS` 停在 26 个，模型在 build 模式看不到它们。
+- 源实现 `agent/tools/team_{spawn,send,status,shutdown}/` 只是薄契约，规则在 `team_protocol.py`，运行期在 `agent/agent_loop/team/{hub,mailbox,teammate}.py`，lead 步间投递在 `team_context.py`：每个队友是真实线程，拥有自己的消息与工具；与 lead 通过破坏性读取的 mailbox 通信；报告 / 错误 / 空闲通知以 `team` 类别事件进入任务日志；关闭是带 `request_id` 的 `shutdown_request` / `shutdown_response` 类型化握手。
+
+Decision:
+
+1. 新增 `crates/agent-rs/src/team/`：`mailbox.rs`（`Mutex + Condvar` 的每 agent 收件箱，读取即清空）、`teammate.rs`（每个队友一个线程，WORK/IDLE 循环、最多 20 轮工作回合、空闲扫描自动认领或恢复任务、每任务最多恢复 3 次）、`hub.rs` + `hub_state.rs`（名册、角色/状态/任务、请求 id、共享任务板、类型化关闭握手、事件发布与 `close(timeout)` 有界等待）、`context.rs`（lead 步间 `inject_team_events`）。`run_react_loop` 的 `TeamCloseGuard` 在任何返回路径上 `close(5s)`，把 `Team closed` 放在 `ReAct run completed` 之后；`ContextCompactor.before_request` 在后台命令通知之后、压缩之前把团队事件作为一条 `user` 消息注入，并发布 `Team events delivered` 调试事件。
+2. 新增 `tools/team_protocol.rs`、`team_port.rs` 与四个工具模块：复刻名字 / 角色 / 简报 / 消息 / `wait_seconds` 校验、`make_message` 4000 字截断、`format_events` 与 `render_roster` 格式、`TeamError` reason（`invalid_argument` / `conflict` / `not_found` / `offline`）、未绑定 team 时的离线响应，以及 CPython 闭包 `TypeError`（`make_team_<tool>.<locals>.team_<tool>()`，未知关键字优先于缺参）。四个工具 `permission = none`；`gate.rs` 归 none 并分发，`run_implemented` 返回离线团队；`IMPLEMENTED_TOOLS` 按源顺序扩至 30（`workflow` 与 `code_interpreter` 之间）。
+3. 队友环境由 `ToolEnv::for_teammate` 构造：共享 workspace / 文件策略、SQLite store、内存记忆库、任务板、checkpoint、后台会话账本、permission prompt 通道与会话规则；独立读账本；`board_owner = name` 让 `task_claim` / `task_complete` / 列表渲染以队友名义操作同一块任务板；`todo_private = true` 让 `todo_write` 不覆盖 lead 的待办行。子注册表按 `TEAMMATE_EXCLUDED_TOOLS`（9 个）排除协调者工具，保留 `team_send`、`task_list/get/claim/complete` 等，并复制父级 MCP 动态工具。`ToolRegistry.attach_team` 仅在启用任一团队工具时创建 hub，`runner.rs` 在 workflow 之后接线。
+4. 事件友好展示：`src/events/builders/mod.rs::build_team` 移植源 `friendlyEvent.js::buildTeam`（`spawned` / `tool` / `stopped` / `closed` / 消息标题，简报、参数、工具结果与消息正文分区，`error` / `result` 色调）；复用字典里已有的六语 `team*` 文案，`describe.rs::value_label` 放开到 `pub(super)` 供消息类型本地化。
+
+Deviations:
+
+- `TeamHub` 的 `deliver` 先发布 `Team message` 事件再入队唤醒收件人；源 `_deliver` 先入队再发布。Python 的 GIL 通常让事件仍按“请求 → 响应”落盘，但 Rust 线程并行时会让响应事件抢在请求之前；先发布把日志顺序固定下来，mailbox 投递语义不变。
+- 队友结束一个工作回合时走 `report_result_and_idle`：先更新状态并发布 `result` / `idle_notification` 两条事件，再把两条消息作为一批入队并只唤醒一次。源是两次独立 `send`；Rust 批量化避免 `team_status` 只看到 `result`、漏掉 `idle_notification`，或父循环在两次发送之间收尾。fixture 的事件与消息形态仍与源一致。
+- 队友模型失败时只上报 `team` 错误消息，文案保持 `LLMCallError: ...`。`req_%06d` 由 UUID 取模生成并做 100 次唯一性重试（源用 `random.randint`），格式与占用检查一致。
+- 队友的 `todo_write` 不写数据库（`todo_private`）：源队友有独立的内存 `TodoBoard`；Rust 侧队友没有 todo 提示词注入，跳过持久化即可保证不覆盖 lead 的会话待办。共享任务板、记忆与 checkpoint 的行为与源一致。
+- 源队友是 Python daemon 线程；Rust 使用普通 `std::thread`，`close(timeout)` 在超时后仍报告 `still_running` 并保留未结束线程的句柄（不阻塞运行结果）。正常回合、Rust 化关闭与 `should_stop` 轮询语义相同。
+- `runner` 与 `test` 传入 `stream` 标志，但队友请求仍按源固定 `tool_choice = "auto"`、不带 `max_tokens` / `thinking_mode`，且不向父时间线发送子循环的 `llm_request` / `llm_response` 事件。
+
+Consequences:
+
+- `team_spawn` 可创建常驻队友，按任务板任务认领并运行；`team_send` 写入 mailbox，空闲队友收到消息即唤醒；`team_status` 返回名册与自上次调用以来的事件并按 `wait_seconds`（上限 300）阻塞；`team_shutdown` 走带 id 的握手，伪造或重复回复被忽略；运行停止时 `team_status` 最多等待 `DRAIN_POLL_SECONDS`，不会卡住 30 秒。
+- 源 `test/agent_team_test.py` 与 `test/tools/team_tools_test.py` 的关键行为均已覆盖：工具契约、排除表、默认/任务认领、空闲自动认领、重名/抢占冲突、消息唤醒、模型错误离开名册、关闭与伪造关闭、lead 步间事件投递、父 ReAct 循环集成（脚本化队友报告经 `team_status` 收集后关闭团队）。
+- 夹具：`gen_team.py` + `team_scenarios.py` 生成 `fixtures/team.json`（协议 20/6/5/5/15 组校验、消息/格式/名册、36 个工具契约、注册表排除、13 个真实运行期场景，含父循环集成）；`gen_tool_schemas.py` / `gen_provider_wire.py` 重生成 30 工具夹具。
+- 验证：`cargo test -p agent-rs --offline` 203 项全部通过（新增 15 项：`team_tools_test` 4、`team_runtime_test` 9、`team_loop_test` 2）；`cargo test --bin ngy-rust-agent --offline` 321 项通过（含 `event_friendly` 新增 2 项）；`cargo check --workspace --all-targets --offline` 通过（仅既有 `src/tests/code_ai_column.rs` unused import 警告）；因运行中的 `ngy agent` 窗口占用默认 exe，使用隔离 `CARGO_TARGET_DIR` 的 `cargo build --offline -j 4` 在 C 盘临时目录验证通过（临时目录与日志已清理）。变红验证：把 `report_result_and_idle` 的 `Waiting for more work.` 改成 `Waiting for work.`，`one_work_turn_matches_the_source` 失败；把 `TEAMMATE_EXCLUDED_TOOLS` 的 `team_spawn` 临时换成不存在名字，`teammate_exclusions_and_child_tool_order_match_the_source` 失败；均复原后通过。
+
+Remaining:
+
+- 工具清单还剩 `computer_observe` / `computer_control`（依赖桌面驱动），按前几轮推荐放在最后；其余清单项与 UI 页面均已闭环。
+
 ## ADR-259 — 任务台上下文占用圆环改用 gpui-kit ProgressCircle
 
 Status: Accepted (2026-12-18)

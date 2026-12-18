@@ -13,6 +13,7 @@ use serde_json::Value;
 
 use crate::events::EventEmitter;
 use crate::provider::ChatProvider;
+use crate::team::{TeamHub, inject_team_events};
 use crate::tools::background::{BackgroundTasks, inject_background_results};
 
 pub mod compact_history;
@@ -34,6 +35,7 @@ pub struct ContextCompactor {
     user_query: String,
     provider: Arc<dyn ChatProvider>,
     background: Option<Arc<BackgroundTasks>>,
+    team: Option<TeamHub>,
 }
 
 impl ContextCompactor {
@@ -43,6 +45,7 @@ impl ContextCompactor {
         user_query: String,
         provider: Arc<dyn ChatProvider>,
         background: Option<Arc<BackgroundTasks>>,
+        team: Option<TeamHub>,
     ) -> Self {
         Self {
             base_dir,
@@ -50,6 +53,7 @@ impl ContextCompactor {
             user_query,
             provider,
             background,
+            team,
         }
     }
 
@@ -74,6 +78,7 @@ impl ContextCompactor {
             &self.emitter,
             step,
         );
+        inject_team_events(messages, self.team.as_ref(), &self.emitter, step);
         let max_input_tokens = self.provider.config().max_input_tokens.max(0);
         let context = prepare_context(
             messages,

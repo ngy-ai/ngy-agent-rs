@@ -611,6 +611,7 @@ fn attach_subagent_requires_the_tool_and_runs_in_the_parent_loop() {
         memory_max_chars: 4000,
         mcp_status: Vec::new(),
         background: None,
+        team: None,
         todo_reminder: false,
         should_stop: None,
         provider: dynamic,

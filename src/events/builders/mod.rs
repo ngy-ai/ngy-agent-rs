@@ -397,6 +397,107 @@ fn build_workflow(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
     view(tone, headline, fields, sections)
 }
 
+fn build_team(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
+    let phase = get(data, "phase").map(text_of).unwrap_or_default();
+    let teammate = get(data, "teammate")
+        .or_else(|| get(data, "from"))
+        .filter(|value| !text_of(value).is_empty())
+        .map(text_of)
+        .unwrap_or_else(|| ctx.text("empty"));
+    let kind = get(data, "type").map(text_of).unwrap_or_default();
+    let failed =
+        get(data, "is_error").and_then(Value::as_bool) == Some(true) || kind == "error";
+    let (mut fields, mut sections) = ctx.describe(
+        data,
+        &[
+            "phase", "teammate", "from", "to", "type", "brief", "content", "result",
+            "arguments", "is_error",
+        ],
+        &["role", "task_id", "step", "name", "request_id"],
+    );
+    if let Some(brief) = get(data, "brief").filter(|value| !text_of(value).is_empty()) {
+        sections.push(section_text(ctx.text("sectionTeamBrief"), text_of(brief)));
+    }
+    if let Some(args) = get(data, "arguments").filter(|value| {
+        is_object(value)
+            && as_object(Some(*value))
+                .map(|map| !map.is_empty())
+                .unwrap_or(false)
+    }) {
+        let (more_fields, more_sections) = ctx.describe(args, &[], &FIELD_ORDER);
+        fields.extend(more_fields);
+        sections.extend(more_sections);
+    }
+    if let Some(result) =
+        get(data, "result").filter(|value| !value.is_null() && !text_of(value).is_empty())
+    {
+        sections.push(section_text(ctx.text("sectionTeamReport"), text_of(result)));
+    }
+    if let Some(content) = get(data, "content").filter(|value| !text_of(value).is_empty()) {
+        let title = if kind == "result" {
+            ctx.text("sectionTeamReport")
+        } else {
+            ctx.text("sectionTeamMessage")
+        };
+        sections.push(section_text(title, text_of(content)));
+    }
+    let (headline, tone) = match phase.as_str() {
+        "spawned" => (
+            fill(&ctx.text("teamSpawned"), &[("name", teammate)]),
+            Tone::Info,
+        ),
+        "tool" => {
+            let tool = get(data, "name")
+                .map(text_of)
+                .filter(|text| !text.is_empty())
+                .unwrap_or_else(|| ctx.text("empty"));
+            let template = if failed {
+                ctx.text("teamToolFailed")
+            } else {
+                ctx.text("teamTool")
+            };
+            (
+                fill(&template, &[("tool", tool)]),
+                if failed { Tone::Danger } else { Tone::Success },
+            )
+        }
+        "stopped" => (
+            fill(&ctx.text("teamStopped"), &[("name", teammate)]),
+            Tone::Info,
+        ),
+        "closed" => (ctx.text("teamClosed"), Tone::Info),
+        _ => {
+            let kind_label = ctx
+                .value_label("type", &kind)
+                .filter(|label| !label.is_empty())
+                .unwrap_or_else(|| ctx.text("sectionTeamMessage"));
+            let from = get(data, "from")
+                .filter(|value| !text_of(value).is_empty())
+                .map(text_of)
+                .unwrap_or_else(|| ctx.text("empty"));
+            let to = get(data, "to")
+                .filter(|value| !text_of(value).is_empty())
+                .map(text_of)
+                .unwrap_or_else(|| ctx.text("empty"));
+            let tone = if failed {
+                Tone::Danger
+            } else if kind == "result" {
+                Tone::Success
+            } else {
+                Tone::Info
+            };
+            (
+                fill(
+                    &ctx.text("teamMessage"),
+                    &[("kind", kind_label), ("from", from), ("to", to)],
+                ),
+                tone,
+            )
+        }
+    };
+    view(tone, headline, fields, sections)
+}
+
 fn build_debug(
     ctx: &Ctx<'_>,
     event_title: &str,
@@ -473,6 +574,7 @@ pub(crate) fn build_friendly_event(
         "tool_result" => build_tool_result(&ctx, data),
         "workflow" => build_workflow(&ctx, data),
         "subagent" => build_subagent(&ctx, data),
+        "team" => build_team(&ctx, data),
         "error" => build_error(&ctx, data),
         "file_write" => build_file_event(&ctx, data, "write"),
         "file_edit" => build_file_event(&ctx, data, "edit"),

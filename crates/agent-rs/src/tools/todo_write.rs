@@ -144,7 +144,9 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> Result<ToolOutcome, crate::t
         Ok(items) => items,
         Err(message) => return Ok(error(&message, "invalid_argument")),
     };
-    if let Some(store) = &env.store {
+    if let Some(store) = &env.store
+        && !env.todo_private
+    {
         let stored = Value::Array(items.clone());
         let saved = store
             .lock()
