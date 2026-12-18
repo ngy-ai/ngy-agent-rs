@@ -31,6 +31,7 @@ pub mod replay;
 pub mod runner;
 pub mod scheduling;
 pub mod streaming;
+pub mod subagent;
 pub mod token_budget;
 pub mod tool_test;
 pub mod tools;

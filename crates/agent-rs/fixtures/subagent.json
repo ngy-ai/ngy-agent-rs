@@ -1,0 +1,1572 @@
+{
+ "_source": "agent/tools/subagent/*.py + agent/agent_loop/subagent.py",
+ "no_runner_text": "The subagent tool is not available in this run (no subagent runner is bound). Continue the task yourself without delegating.",
+ "system_prompt": "You are a subagent. You were delegated one self-contained task and you start with a fresh conversation: the brief from the delegating agent is everything you know about the work. You have the same tools, workspace and permission checks as that agent. Work until the task is done, then answer with a short report: the delegating agent sees only that report, never your tool calls or intermediate notes. You cannot delegate further (the subagent tool is not available to you). If the brief is ambiguous, state the assumption you made and proceed instead of asking the user.\n\n## Working directory\nAll project tasks run inside the workspace root folder: <root>\nTreat this folder as the base for every relative file path and keep all reads and writes inside it.",
+ "tool_cases": [
+  {
+   "name": "case_0",
+   "arguments": {
+    "prompt": "check a.txt"
+   },
+   "with_runner": {
+    "value": "report: check a.txt",
+    "received": [
+     "check a.txt"
+    ]
+   },
+   "without_runner": {
+    "value": "The subagent tool is not available in this run (no subagent runner is bound). Continue the task yourself without delegating."
+   }
+  },
+  {
+   "name": "case_1",
+   "arguments": {
+    "prompt": "  padded brief  "
+   },
+   "with_runner": {
+    "value": "report: padded brief",
+    "received": [
+     "padded brief"
+    ]
+   },
+   "without_runner": {
+    "value": "The subagent tool is not available in this run (no subagent runner is bound). Continue the task yourself without delegating."
+   }
+  },
+  {
+   "name": "case_2",
+   "arguments": {
+    "prompt": ""
+   },
+   "with_runner": {
+    "error": "The 'prompt' argument is required and cannot be blank.",
+    "type": "SubagentError",
+    "reason": "invalid_argument",
+    "received": []
+   },
+   "without_runner": {
+    "error": "The 'prompt' argument is required and cannot be blank.",
+    "type": "SubagentError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "name": "case_3",
+   "arguments": {
+    "prompt": "   "
+   },
+   "with_runner": {
+    "error": "The 'prompt' argument is required and cannot be blank.",
+    "type": "SubagentError",
+    "reason": "invalid_argument",
+    "received": []
+   },
+   "without_runner": {
+    "error": "The 'prompt' argument is required and cannot be blank.",
+    "type": "SubagentError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "name": "case_4",
+   "arguments": {
+    "prompt": null
+   },
+   "with_runner": {
+    "error": "The 'prompt' argument is required and cannot be blank.",
+    "type": "SubagentError",
+    "reason": "invalid_argument",
+    "received": []
+   },
+   "without_runner": {
+    "error": "The 'prompt' argument is required and cannot be blank.",
+    "type": "SubagentError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "name": "case_5",
+   "arguments": {
+    "prompt": false
+   },
+   "with_runner": {
+    "error": "The 'prompt' argument is required and cannot be blank.",
+    "type": "SubagentError",
+    "reason": "invalid_argument",
+    "received": []
+   },
+   "without_runner": {
+    "error": "The 'prompt' argument is required and cannot be blank.",
+    "type": "SubagentError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "name": "case_6",
+   "arguments": {
+    "prompt": 0
+   },
+   "with_runner": {
+    "error": "The 'prompt' argument is required and cannot be blank.",
+    "type": "SubagentError",
+    "reason": "invalid_argument",
+    "received": []
+   },
+   "without_runner": {
+    "error": "The 'prompt' argument is required and cannot be blank.",
+    "type": "SubagentError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "name": "case_7",
+   "arguments": {
+    "prompt": []
+   },
+   "with_runner": {
+    "error": "The 'prompt' argument is required and cannot be blank.",
+    "type": "SubagentError",
+    "reason": "invalid_argument",
+    "received": []
+   },
+   "without_runner": {
+    "error": "The 'prompt' argument is required and cannot be blank.",
+    "type": "SubagentError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "name": "case_8",
+   "arguments": {
+    "prompt": {}
+   },
+   "with_runner": {
+    "error": "The 'prompt' argument is required and cannot be blank.",
+    "type": "SubagentError",
+    "reason": "invalid_argument",
+    "received": []
+   },
+   "without_runner": {
+    "error": "The 'prompt' argument is required and cannot be blank.",
+    "type": "SubagentError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "name": "case_9",
+   "arguments": {
+    "prompt": 123
+   },
+   "with_runner": {
+    "value": "report: 123",
+    "received": [
+     "123"
+    ]
+   },
+   "without_runner": {
+    "value": "The subagent tool is not available in this run (no subagent runner is bound). Continue the task yourself without delegating."
+   }
+  },
+  {
+   "name": "case_10",
+   "arguments": {
+    "prompt": true
+   },
+   "with_runner": {
+    "value": "report: True",
+    "received": [
+     "True"
+    ]
+   },
+   "without_runner": {
+    "value": "The subagent tool is not available in this run (no subagent runner is bound). Continue the task yourself without delegating."
+   }
+  },
+  {
+   "name": "case_11",
+   "arguments": {
+    "prompt": [
+     "a",
+     1
+    ]
+   },
+   "with_runner": {
+    "value": "report: ['a', 1]",
+    "received": [
+     "['a', 1]"
+    ]
+   },
+   "without_runner": {
+    "value": "The subagent tool is not available in this run (no subagent runner is bound). Continue the task yourself without delegating."
+   }
+  },
+  {
+   "name": "case_12",
+   "arguments": {
+    "prompt": {
+     "a": 1
+    }
+   },
+   "with_runner": {
+    "value": "report: {'a': 1}",
+    "received": [
+     "{'a': 1}"
+    ]
+   },
+   "without_runner": {
+    "value": "The subagent tool is not available in this run (no subagent runner is bound). Continue the task yourself without delegating."
+   }
+  },
+  {
+   "name": "case_13",
+   "arguments": {},
+   "with_runner": {
+    "error": "The 'prompt' argument is required and cannot be blank.",
+    "type": "SubagentError",
+    "reason": "invalid_argument",
+    "received": []
+   },
+   "without_runner": {
+    "error": "The 'prompt' argument is required and cannot be blank.",
+    "type": "SubagentError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "name": "case_14",
+   "arguments": {
+    "prompt": "check a.txt",
+    "extra": 1
+   },
+   "with_runner": {
+    "error": "make_subagent_tool.<locals>.subagent() got an unexpected keyword argument 'extra'",
+    "type": "TypeError",
+    "reason": null,
+    "received": []
+   },
+   "without_runner": {
+    "error": "make_subagent_tool.<locals>.subagent() got an unexpected keyword argument 'extra'",
+    "type": "TypeError",
+    "reason": null
+   }
+  },
+  {
+   "name": "case_15",
+   "arguments": {
+    "extra": 1
+   },
+   "with_runner": {
+    "error": "make_subagent_tool.<locals>.subagent() got an unexpected keyword argument 'extra'",
+    "type": "TypeError",
+    "reason": null,
+    "received": []
+   },
+   "without_runner": {
+    "error": "make_subagent_tool.<locals>.subagent() got an unexpected keyword argument 'extra'",
+    "type": "TypeError",
+    "reason": null
+   }
+  }
+ ],
+ "registry_cases": [
+  {
+   "name": "no_runner",
+   "arguments": {
+    "prompt": "check a.txt"
+   },
+   "outcome": {
+    "value": "The subagent tool is not available in this run (no subagent runner is bound). Continue the task yourself without delegating."
+   },
+   "seen": []
+  },
+  {
+   "name": "blank_prompt",
+   "arguments": {
+    "prompt": "   "
+   },
+   "outcome": {
+    "error": "The 'prompt' argument is required and cannot be blank.",
+    "type": "SubagentError",
+    "reason": "invalid_argument"
+   },
+   "seen": []
+  },
+  {
+   "name": "missing_prompt",
+   "arguments": {},
+   "outcome": {
+    "error": "The 'prompt' argument is required and cannot be blank.",
+    "type": "SubagentError",
+    "reason": "invalid_argument"
+   },
+   "seen": []
+  },
+  {
+   "name": "unexpected_keyword",
+   "arguments": {
+    "prompt": "hi",
+    "extra": 1
+   },
+   "outcome": {
+    "error": "make_subagent_tool.<locals>.subagent() got an unexpected keyword argument 'extra'",
+    "type": "TypeError",
+    "reason": null
+   },
+   "seen": []
+  },
+  {
+   "name": "unexpected_only",
+   "arguments": {
+    "extra": 1
+   },
+   "outcome": {
+    "error": "make_subagent_tool.<locals>.subagent() got an unexpected keyword argument 'extra'",
+    "type": "TypeError",
+    "reason": null
+   },
+   "seen": []
+  },
+  {
+   "name": "with_runner",
+   "arguments": {
+    "prompt": "check a.txt"
+   },
+   "outcome": {
+    "value": "final: check a.txt"
+   },
+   "seen": [
+    "check a.txt"
+   ]
+  }
+ ],
+ "text_helpers": {
+  "limits": {
+   "event_text_limit": 4000,
+   "title_limit": 60,
+   "default_max_steps": 12
+  },
+  "clip_text": [
+   {
+    "value": null,
+    "result": ""
+   },
+   {
+    "value": "",
+    "result": ""
+   },
+   {
+    "value": "short",
+    "result": "short"
+   },
+   {
+    "value": 42,
+    "result": "42"
+   },
+   {
+    "value": true,
+    "result": "True"
+   },
+   {
+    "value": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+    "result": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+   },
+   {
+    "value": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+    "result": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé… [truncated]"
+   },
+   {
+    "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "result": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… [truncated]"
+   }
+  ],
+  "clip": [
+   {
+    "value": "short",
+    "result": "short"
+   },
+   {
+    "value": "a longer string",
+    "result": "a lon… [truncated]"
+   },
+   {
+    "value": {
+     "key": "a longer string",
+     "n": 7
+    },
+    "result": {
+     "key": "a lon… [truncated]",
+     "n": 7
+    }
+   },
+   {
+    "value": [
+     "short",
+     "a longer string",
+     null,
+     {
+      "inner": "abcdef"
+     }
+    ],
+    "result": [
+     "short",
+     "a lon… [truncated]",
+     null,
+     {
+      "inner": "abcde… [truncated]"
+     }
+    ]
+   },
+   {
+    "value": 3,
+    "result": 3
+   },
+   {
+    "value": null,
+    "result": null
+   }
+  ],
+  "first_line": [
+   {
+    "value": "",
+    "result": "(empty brief)"
+   },
+   {
+    "value": "   ",
+    "result": "(empty brief)"
+   },
+   {
+    "value": "\n\n   Hello world   \nsecond",
+    "result": "Hello world"
+   },
+   {
+    "value": "single line",
+    "result": "single line"
+   },
+   {
+    "value": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+    "result": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+   },
+   {
+    "value": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+    "result": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz…"
+   },
+   {
+    "value": "line one\r\nline two",
+    "result": "line one"
+   },
+   {
+    "value": null,
+    "result": "(empty brief)"
+   }
+  ]
+ },
+ "child_registry": {
+  "excluded_tools": [
+   "memory_save",
+   "subagent",
+   "task_claim",
+   "task_complete",
+   "task_create",
+   "task_get",
+   "task_list",
+   "task_update",
+   "team_send",
+   "team_shutdown",
+   "team_spawn",
+   "team_status",
+   "workflow"
+  ],
+  "child_tools": [
+   "ask_user_question",
+   "code_interpreter",
+   "computer_control",
+   "computer_observe",
+   "delete_file",
+   "edit_file",
+   "exec_command",
+   "glob",
+   "grep",
+   "memory_search",
+   "read_file",
+   "skill_create",
+   "todo_write",
+   "vault_http",
+   "web_browser",
+   "web_fetch",
+   "web_search",
+   "write_file",
+   "write_stdin"
+  ]
+ },
+ "scenarios": [
+  {
+   "name": "direct_answer",
+   "prompt": "Do the thing",
+   "max_steps": 12,
+   "stop_threshold": null,
+   "turns": [
+    {
+     "content": "All done."
+    }
+   ],
+   "report": "All done.",
+   "events": [
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent started: Do the thing",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "started",
+      "prompt": "Do the thing",
+      "max_steps": 12
+     }
+    },
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent finished",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "done",
+      "steps_used": 1,
+      "tool_calls": 0,
+      "duration_ms": "<ms>",
+      "result": "All done."
+     }
+    }
+   ],
+   "requests": [
+    {
+     "step": 1,
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a subagent. You were delegated one self-contained task and you start with a fresh conversation: the brief from the delegating agent is everything you know about the work. You have the same tools, workspace and permission checks as that agent. Work until the task is done, then answer with a short report: the delegating agent sees only that report, never your tool calls or intermediate notes. You cannot delegate further (the subagent tool is not available to you). If the brief is ambiguous, state the assumption you made and proceed instead of asking the user.\n\n## Working directory\nAll project tasks run inside the workspace root folder: <root>\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+      },
+      {
+       "role": "user",
+       "content": "Do the thing"
+      }
+     ],
+     "tool_names": [
+      "todo_write",
+      "memory_search",
+      "code_interpreter",
+      "glob",
+      "grep",
+      "web_search",
+      "web_fetch",
+      "web_browser",
+      "vault_http",
+      "read_file",
+      "edit_file",
+      "write_file",
+      "delete_file",
+      "exec_command",
+      "write_stdin",
+      "computer_observe",
+      "computer_control",
+      "ask_user_question",
+      "skill_create"
+     ],
+     "kwargs": {
+      "tool_choice": "auto"
+     }
+    }
+   ],
+   "stop_calls": 1
+  },
+  {
+   "name": "tool_then_answer",
+   "prompt": "Read notes.txt and report",
+   "max_steps": 12,
+   "stop_threshold": null,
+   "turns": [
+    {
+     "calls": [
+      [
+       "read_file",
+       {
+        "file_path": "notes.txt",
+        "encoding": "utf-8"
+       },
+       "call-1"
+      ]
+     ]
+    },
+    {
+     "content": "The file says hello."
+    }
+   ],
+   "report": "The file says hello.",
+   "events": [
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent started: Read notes.txt and report",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "started",
+      "prompt": "Read notes.txt and report",
+      "max_steps": 12
+     }
+    },
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent tool: read_file",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "tool",
+      "step": 1,
+      "name": "read_file",
+      "arguments": {
+       "file_path": "notes.txt",
+       "encoding": "utf-8"
+      },
+      "result": "{\"path\": \"notes.txt\", \"encoding\": \"utf-8\", \"bom\": false, \"start_line\": 1, \"end_line\": 1, \"returned_lines\": 1, \"total_lines\": 1, \"truncated\": false, \"file_bytes_read\": 15, \"token_budget\": {\"ok\": true, \"tokens\": 6, \"max_tokens\": 25000, \"exact\": false, \"backend\": \"byte-bound\", \"reason\": \"within_byte_bound\"}, \"content\": \"1\\thello subagent\\n\"}",
+      "is_error": false,
+      "tool_calls": 1
+     }
+    },
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent finished",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "done",
+      "steps_used": 2,
+      "tool_calls": 1,
+      "duration_ms": "<ms>",
+      "result": "The file says hello."
+     }
+    }
+   ],
+   "requests": [
+    {
+     "step": 1,
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a subagent. You were delegated one self-contained task and you start with a fresh conversation: the brief from the delegating agent is everything you know about the work. You have the same tools, workspace and permission checks as that agent. Work until the task is done, then answer with a short report: the delegating agent sees only that report, never your tool calls or intermediate notes. You cannot delegate further (the subagent tool is not available to you). If the brief is ambiguous, state the assumption you made and proceed instead of asking the user.\n\n## Working directory\nAll project tasks run inside the workspace root folder: <root>\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+      },
+      {
+       "role": "user",
+       "content": "Read notes.txt and report"
+      }
+     ],
+     "tool_names": [
+      "todo_write",
+      "memory_search",
+      "code_interpreter",
+      "glob",
+      "grep",
+      "web_search",
+      "web_fetch",
+      "web_browser",
+      "vault_http",
+      "read_file",
+      "edit_file",
+      "write_file",
+      "delete_file",
+      "exec_command",
+      "write_stdin",
+      "computer_observe",
+      "computer_control",
+      "ask_user_question",
+      "skill_create"
+     ],
+     "kwargs": {
+      "tool_choice": "auto"
+     }
+    },
+    {
+     "step": 2,
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a subagent. You were delegated one self-contained task and you start with a fresh conversation: the brief from the delegating agent is everything you know about the work. You have the same tools, workspace and permission checks as that agent. Work until the task is done, then answer with a short report: the delegating agent sees only that report, never your tool calls or intermediate notes. You cannot delegate further (the subagent tool is not available to you). If the brief is ambiguous, state the assumption you made and proceed instead of asking the user.\n\n## Working directory\nAll project tasks run inside the workspace root folder: <root>\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+      },
+      {
+       "role": "user",
+       "content": "Read notes.txt and report"
+      },
+      {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call-1",
+         "type": "function",
+         "function": {
+          "name": "read_file",
+          "arguments": "{\"file_path\": \"notes.txt\", \"encoding\": \"utf-8\"}"
+         }
+        }
+       ]
+      },
+      {
+       "role": "tool",
+       "tool_call_id": "call-1",
+       "name": "read_file",
+       "content": "{\"path\": \"notes.txt\", \"encoding\": \"utf-8\", \"bom\": false, \"start_line\": 1, \"end_line\": 1, \"returned_lines\": 1, \"total_lines\": 1, \"truncated\": false, \"file_bytes_read\": 15, \"token_budget\": {\"ok\": true, \"tokens\": 6, \"max_tokens\": 25000, \"exact\": false, \"backend\": \"byte-bound\", \"reason\": \"within_byte_bound\"}, \"content\": \"1\\thello subagent\\n\"}"
+      }
+     ],
+     "tool_names": [
+      "todo_write",
+      "memory_search",
+      "code_interpreter",
+      "glob",
+      "grep",
+      "web_search",
+      "web_fetch",
+      "web_browser",
+      "vault_http",
+      "read_file",
+      "edit_file",
+      "write_file",
+      "delete_file",
+      "exec_command",
+      "write_stdin",
+      "computer_observe",
+      "computer_control",
+      "ask_user_question",
+      "skill_create"
+     ],
+     "kwargs": {
+      "tool_choice": "auto"
+     }
+    }
+   ],
+   "stop_calls": 3
+  },
+  {
+   "name": "child_cannot_delegate",
+   "prompt": "Try to delegate",
+   "max_steps": 12,
+   "stop_threshold": null,
+   "turns": [
+    {
+     "calls": [
+      [
+       "subagent",
+       {
+        "prompt": "nested"
+       },
+       "call-shadow"
+      ]
+     ]
+    },
+    {
+     "content": "stopped"
+    }
+   ],
+   "report": "stopped",
+   "events": [
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent started: Try to delegate",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "started",
+      "prompt": "Try to delegate",
+      "max_steps": 12
+     }
+    },
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent tool: subagent",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "tool",
+      "step": 1,
+      "name": "subagent",
+      "arguments": {
+       "prompt": "nested"
+      },
+      "result": "{\"error\": \"Tool 'subagent' not found\"}",
+      "is_error": false,
+      "tool_calls": 1
+     }
+    },
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent finished",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "done",
+      "steps_used": 2,
+      "tool_calls": 1,
+      "duration_ms": "<ms>",
+      "result": "stopped"
+     }
+    }
+   ],
+   "requests": [
+    {
+     "step": 1,
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a subagent. You were delegated one self-contained task and you start with a fresh conversation: the brief from the delegating agent is everything you know about the work. You have the same tools, workspace and permission checks as that agent. Work until the task is done, then answer with a short report: the delegating agent sees only that report, never your tool calls or intermediate notes. You cannot delegate further (the subagent tool is not available to you). If the brief is ambiguous, state the assumption you made and proceed instead of asking the user.\n\n## Working directory\nAll project tasks run inside the workspace root folder: <root>\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+      },
+      {
+       "role": "user",
+       "content": "Try to delegate"
+      }
+     ],
+     "tool_names": [
+      "todo_write",
+      "memory_search",
+      "code_interpreter",
+      "glob",
+      "grep",
+      "web_search",
+      "web_fetch",
+      "web_browser",
+      "vault_http",
+      "read_file",
+      "edit_file",
+      "write_file",
+      "delete_file",
+      "exec_command",
+      "write_stdin",
+      "computer_observe",
+      "computer_control",
+      "ask_user_question",
+      "skill_create"
+     ],
+     "kwargs": {
+      "tool_choice": "auto"
+     }
+    },
+    {
+     "step": 2,
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a subagent. You were delegated one self-contained task and you start with a fresh conversation: the brief from the delegating agent is everything you know about the work. You have the same tools, workspace and permission checks as that agent. Work until the task is done, then answer with a short report: the delegating agent sees only that report, never your tool calls or intermediate notes. You cannot delegate further (the subagent tool is not available to you). If the brief is ambiguous, state the assumption you made and proceed instead of asking the user.\n\n## Working directory\nAll project tasks run inside the workspace root folder: <root>\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+      },
+      {
+       "role": "user",
+       "content": "Try to delegate"
+      },
+      {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call-shadow",
+         "type": "function",
+         "function": {
+          "name": "subagent",
+          "arguments": "{\"prompt\": \"nested\"}"
+         }
+        }
+       ]
+      },
+      {
+       "role": "tool",
+       "tool_call_id": "call-shadow",
+       "name": "subagent",
+       "content": "{\"error\": \"Tool 'subagent' not found\"}"
+      }
+     ],
+     "tool_names": [
+      "todo_write",
+      "memory_search",
+      "code_interpreter",
+      "glob",
+      "grep",
+      "web_search",
+      "web_fetch",
+      "web_browser",
+      "vault_http",
+      "read_file",
+      "edit_file",
+      "write_file",
+      "delete_file",
+      "exec_command",
+      "write_stdin",
+      "computer_observe",
+      "computer_control",
+      "ask_user_question",
+      "skill_create"
+     ],
+     "kwargs": {
+      "tool_choice": "auto"
+     }
+    }
+   ],
+   "stop_calls": 3
+  },
+  {
+   "name": "step_limit",
+   "prompt": "Keep reading",
+   "max_steps": 2,
+   "stop_threshold": null,
+   "turns": [
+    {
+     "calls": [
+      [
+       "read_file",
+       {
+        "file_path": "notes.txt",
+        "encoding": "utf-8"
+       },
+       "c1"
+      ]
+     ]
+    },
+    {
+     "calls": [
+      [
+       "read_file",
+       {
+        "file_path": "notes.txt",
+        "encoding": "utf-8"
+       },
+       "c2"
+      ]
+     ]
+    }
+   ],
+   "report": "Subagent stopped after 2 turns without a final answer.",
+   "events": [
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent started: Keep reading",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "started",
+      "prompt": "Keep reading",
+      "max_steps": 2
+     }
+    },
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent tool: read_file",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "tool",
+      "step": 1,
+      "name": "read_file",
+      "arguments": {
+       "file_path": "notes.txt",
+       "encoding": "utf-8"
+      },
+      "result": "{\"path\": \"notes.txt\", \"encoding\": \"utf-8\", \"bom\": false, \"start_line\": 1, \"end_line\": 1, \"returned_lines\": 1, \"total_lines\": 1, \"truncated\": false, \"file_bytes_read\": 15, \"token_budget\": {\"ok\": true, \"tokens\": 6, \"max_tokens\": 25000, \"exact\": false, \"backend\": \"byte-bound\", \"reason\": \"within_byte_bound\"}, \"content\": \"1\\thello subagent\\n\"}",
+      "is_error": false,
+      "tool_calls": 1
+     }
+    },
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent tool: read_file",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "tool",
+      "step": 2,
+      "name": "read_file",
+      "arguments": {
+       "file_path": "notes.txt",
+       "encoding": "utf-8"
+      },
+      "result": "{\"path\": \"notes.txt\", \"encoding\": \"utf-8\", \"bom\": false, \"start_line\": 1, \"end_line\": 1, \"returned_lines\": 1, \"total_lines\": 1, \"truncated\": false, \"file_bytes_read\": 15, \"token_budget\": {\"ok\": true, \"tokens\": 6, \"max_tokens\": 25000, \"exact\": false, \"backend\": \"byte-bound\", \"reason\": \"within_byte_bound\"}, \"content\": \"1\\thello subagent\\n\"}",
+      "is_error": false,
+      "tool_calls": 2
+     }
+    },
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent failed",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "failed",
+      "steps_used": 2,
+      "tool_calls": 2,
+      "duration_ms": "<ms>",
+      "result": "Subagent stopped after 2 turns without a final answer.",
+      "reason": "step_limit"
+     }
+    }
+   ],
+   "requests": [
+    {
+     "step": 1,
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a subagent. You were delegated one self-contained task and you start with a fresh conversation: the brief from the delegating agent is everything you know about the work. You have the same tools, workspace and permission checks as that agent. Work until the task is done, then answer with a short report: the delegating agent sees only that report, never your tool calls or intermediate notes. You cannot delegate further (the subagent tool is not available to you). If the brief is ambiguous, state the assumption you made and proceed instead of asking the user.\n\n## Working directory\nAll project tasks run inside the workspace root folder: <root>\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+      },
+      {
+       "role": "user",
+       "content": "Keep reading"
+      }
+     ],
+     "tool_names": [
+      "todo_write",
+      "memory_search",
+      "code_interpreter",
+      "glob",
+      "grep",
+      "web_search",
+      "web_fetch",
+      "web_browser",
+      "vault_http",
+      "read_file",
+      "edit_file",
+      "write_file",
+      "delete_file",
+      "exec_command",
+      "write_stdin",
+      "computer_observe",
+      "computer_control",
+      "ask_user_question",
+      "skill_create"
+     ],
+     "kwargs": {
+      "tool_choice": "auto"
+     }
+    },
+    {
+     "step": 2,
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a subagent. You were delegated one self-contained task and you start with a fresh conversation: the brief from the delegating agent is everything you know about the work. You have the same tools, workspace and permission checks as that agent. Work until the task is done, then answer with a short report: the delegating agent sees only that report, never your tool calls or intermediate notes. You cannot delegate further (the subagent tool is not available to you). If the brief is ambiguous, state the assumption you made and proceed instead of asking the user.\n\n## Working directory\nAll project tasks run inside the workspace root folder: <root>\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+      },
+      {
+       "role": "user",
+       "content": "Keep reading"
+      },
+      {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "c1",
+         "type": "function",
+         "function": {
+          "name": "read_file",
+          "arguments": "{\"file_path\": \"notes.txt\", \"encoding\": \"utf-8\"}"
+         }
+        }
+       ]
+      },
+      {
+       "role": "tool",
+       "tool_call_id": "c1",
+       "name": "read_file",
+       "content": "{\"path\": \"notes.txt\", \"encoding\": \"utf-8\", \"bom\": false, \"start_line\": 1, \"end_line\": 1, \"returned_lines\": 1, \"total_lines\": 1, \"truncated\": false, \"file_bytes_read\": 15, \"token_budget\": {\"ok\": true, \"tokens\": 6, \"max_tokens\": 25000, \"exact\": false, \"backend\": \"byte-bound\", \"reason\": \"within_byte_bound\"}, \"content\": \"1\\thello subagent\\n\"}"
+      }
+     ],
+     "tool_names": [
+      "todo_write",
+      "memory_search",
+      "code_interpreter",
+      "glob",
+      "grep",
+      "web_search",
+      "web_fetch",
+      "web_browser",
+      "vault_http",
+      "read_file",
+      "edit_file",
+      "write_file",
+      "delete_file",
+      "exec_command",
+      "write_stdin",
+      "computer_observe",
+      "computer_control",
+      "ask_user_question",
+      "skill_create"
+     ],
+     "kwargs": {
+      "tool_choice": "auto"
+     }
+    }
+   ],
+   "stop_calls": 4
+  },
+  {
+   "name": "stop_before_first_step",
+   "prompt": "Never starts",
+   "max_steps": 12,
+   "stop_threshold": 1,
+   "turns": [],
+   "report": "Subagent stopped by user.",
+   "events": [
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent started: Never starts",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "started",
+      "prompt": "Never starts",
+      "max_steps": 12
+     }
+    },
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent failed",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "failed",
+      "steps_used": 0,
+      "tool_calls": 0,
+      "duration_ms": "<ms>",
+      "result": "Subagent stopped by user.",
+      "reason": "stopped"
+     }
+    }
+   ],
+   "requests": [],
+   "stop_calls": 1
+  },
+  {
+   "name": "stop_before_second_tool_call",
+   "prompt": "Two calls",
+   "max_steps": 12,
+   "stop_threshold": 3,
+   "turns": [
+    {
+     "calls": [
+      [
+       "read_file",
+       {
+        "file_path": "notes.txt",
+        "encoding": "utf-8"
+       },
+       "c1"
+      ],
+      [
+       "read_file",
+       {
+        "file_path": "notes.txt",
+        "encoding": "utf-8"
+       },
+       "c2"
+      ]
+     ]
+    },
+    {
+     "content": "never reached"
+    }
+   ],
+   "report": "Subagent stopped by user.",
+   "events": [
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent started: Two calls",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "started",
+      "prompt": "Two calls",
+      "max_steps": 12
+     }
+    },
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent tool: read_file",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "tool",
+      "step": 1,
+      "name": "read_file",
+      "arguments": {
+       "file_path": "notes.txt",
+       "encoding": "utf-8"
+      },
+      "result": "{\"path\": \"notes.txt\", \"encoding\": \"utf-8\", \"bom\": false, \"start_line\": 1, \"end_line\": 1, \"returned_lines\": 1, \"total_lines\": 1, \"truncated\": false, \"file_bytes_read\": 15, \"token_budget\": {\"ok\": true, \"tokens\": 6, \"max_tokens\": 25000, \"exact\": false, \"backend\": \"byte-bound\", \"reason\": \"within_byte_bound\"}, \"content\": \"1\\thello subagent\\n\"}",
+      "is_error": false,
+      "tool_calls": 1
+     }
+    },
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent failed",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "failed",
+      "steps_used": 1,
+      "tool_calls": 1,
+      "duration_ms": "<ms>",
+      "result": "Subagent stopped by user.",
+      "reason": "stopped"
+     }
+    }
+   ],
+   "requests": [
+    {
+     "step": 1,
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a subagent. You were delegated one self-contained task and you start with a fresh conversation: the brief from the delegating agent is everything you know about the work. You have the same tools, workspace and permission checks as that agent. Work until the task is done, then answer with a short report: the delegating agent sees only that report, never your tool calls or intermediate notes. You cannot delegate further (the subagent tool is not available to you). If the brief is ambiguous, state the assumption you made and proceed instead of asking the user.\n\n## Working directory\nAll project tasks run inside the workspace root folder: <root>\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+      },
+      {
+       "role": "user",
+       "content": "Two calls"
+      }
+     ],
+     "tool_names": [
+      "todo_write",
+      "memory_search",
+      "code_interpreter",
+      "glob",
+      "grep",
+      "web_search",
+      "web_fetch",
+      "web_browser",
+      "vault_http",
+      "read_file",
+      "edit_file",
+      "write_file",
+      "delete_file",
+      "exec_command",
+      "write_stdin",
+      "computer_observe",
+      "computer_control",
+      "ask_user_question",
+      "skill_create"
+     ],
+     "kwargs": {
+      "tool_choice": "auto"
+     }
+    }
+   ],
+   "stop_calls": 3
+  },
+  {
+   "name": "model_error",
+   "prompt": "Failure case",
+   "max_steps": 12,
+   "stop_threshold": null,
+   "turns": [
+    {
+     "raise": "boom"
+    }
+   ],
+   "report": "Error: Model request failed for (provider=openai, model=fake-model): boom",
+   "events": [
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent started: Failure case",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "started",
+      "prompt": "Failure case",
+      "max_steps": 12
+     }
+    },
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent failed",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "failed",
+      "steps_used": 1,
+      "tool_calls": 0,
+      "duration_ms": "<ms>",
+      "result": "Error: Model request failed for (provider=openai, model=fake-model): boom",
+      "reason": "model_error"
+     }
+    }
+   ],
+   "requests": [
+    {
+     "step": 1,
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a subagent. You were delegated one self-contained task and you start with a fresh conversation: the brief from the delegating agent is everything you know about the work. You have the same tools, workspace and permission checks as that agent. Work until the task is done, then answer with a short report: the delegating agent sees only that report, never your tool calls or intermediate notes. You cannot delegate further (the subagent tool is not available to you). If the brief is ambiguous, state the assumption you made and proceed instead of asking the user.\n\n## Working directory\nAll project tasks run inside the workspace root folder: <root>\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+      },
+      {
+       "role": "user",
+       "content": "Failure case"
+      }
+     ],
+     "tool_names": [
+      "todo_write",
+      "memory_search",
+      "code_interpreter",
+      "glob",
+      "grep",
+      "web_search",
+      "web_fetch",
+      "web_browser",
+      "vault_http",
+      "read_file",
+      "edit_file",
+      "write_file",
+      "delete_file",
+      "exec_command",
+      "write_stdin",
+      "computer_observe",
+      "computer_control",
+      "ask_user_question",
+      "skill_create"
+     ],
+     "kwargs": {
+      "tool_choice": "auto"
+     }
+    }
+   ],
+   "stop_calls": 1
+  },
+  {
+   "name": "failing_child_tool",
+   "prompt": "Compute without code",
+   "max_steps": 12,
+   "stop_threshold": null,
+   "turns": [
+    {
+     "calls": [
+      [
+       "code_interpreter",
+       {},
+       "call-bad"
+      ]
+     ]
+    },
+    {
+     "content": "code_interpreter needs code."
+    }
+   ],
+   "report": "code_interpreter needs code.",
+   "events": [
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent started: Compute without code",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "started",
+      "prompt": "Compute without code",
+      "max_steps": 12
+     }
+    },
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent tool: code_interpreter",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "tool",
+      "step": 1,
+      "name": "code_interpreter",
+      "arguments": {},
+      "result": "Error: code_interpreter() missing 1 required positional argument: 'code'",
+      "is_error": true,
+      "tool_calls": 1
+     }
+    },
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent finished",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "done",
+      "steps_used": 2,
+      "tool_calls": 1,
+      "duration_ms": "<ms>",
+      "result": "code_interpreter needs code."
+     }
+    }
+   ],
+   "requests": [
+    {
+     "step": 1,
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a subagent. You were delegated one self-contained task and you start with a fresh conversation: the brief from the delegating agent is everything you know about the work. You have the same tools, workspace and permission checks as that agent. Work until the task is done, then answer with a short report: the delegating agent sees only that report, never your tool calls or intermediate notes. You cannot delegate further (the subagent tool is not available to you). If the brief is ambiguous, state the assumption you made and proceed instead of asking the user.\n\n## Working directory\nAll project tasks run inside the workspace root folder: <root>\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+      },
+      {
+       "role": "user",
+       "content": "Compute without code"
+      }
+     ],
+     "tool_names": [
+      "todo_write",
+      "memory_search",
+      "code_interpreter",
+      "glob",
+      "grep",
+      "web_search",
+      "web_fetch",
+      "web_browser",
+      "vault_http",
+      "read_file",
+      "edit_file",
+      "write_file",
+      "delete_file",
+      "exec_command",
+      "write_stdin",
+      "computer_observe",
+      "computer_control",
+      "ask_user_question",
+      "skill_create"
+     ],
+     "kwargs": {
+      "tool_choice": "auto"
+     }
+    },
+    {
+     "step": 2,
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a subagent. You were delegated one self-contained task and you start with a fresh conversation: the brief from the delegating agent is everything you know about the work. You have the same tools, workspace and permission checks as that agent. Work until the task is done, then answer with a short report: the delegating agent sees only that report, never your tool calls or intermediate notes. You cannot delegate further (the subagent tool is not available to you). If the brief is ambiguous, state the assumption you made and proceed instead of asking the user.\n\n## Working directory\nAll project tasks run inside the workspace root folder: <root>\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+      },
+      {
+       "role": "user",
+       "content": "Compute without code"
+      },
+      {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call-bad",
+         "type": "function",
+         "function": {
+          "name": "code_interpreter",
+          "arguments": "{}"
+         }
+        }
+       ]
+      },
+      {
+       "role": "tool",
+       "tool_call_id": "call-bad",
+       "name": "code_interpreter",
+       "content": "Error: code_interpreter() missing 1 required positional argument: 'code'"
+      }
+     ],
+     "tool_names": [
+      "todo_write",
+      "memory_search",
+      "code_interpreter",
+      "glob",
+      "grep",
+      "web_search",
+      "web_fetch",
+      "web_browser",
+      "vault_http",
+      "read_file",
+      "edit_file",
+      "write_file",
+      "delete_file",
+      "exec_command",
+      "write_stdin",
+      "computer_observe",
+      "computer_control",
+      "ask_user_question",
+      "skill_create"
+     ],
+     "kwargs": {
+      "tool_choice": "auto"
+     }
+    }
+   ],
+   "stop_calls": 3
+  },
+  {
+   "name": "long_first_line",
+   "prompt": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nsecond line",
+   "max_steps": 12,
+   "stop_threshold": null,
+   "turns": [
+    {
+     "content": "short"
+    }
+   ],
+   "report": "short",
+   "events": [
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent started: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "started",
+      "prompt": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nsecond line",
+      "max_steps": 12
+     }
+    },
+    {
+     "task_id": "task-subagent",
+     "category": "subagent",
+     "title": "Subagent finished",
+     "data": {
+      "subagent_id": "<sa>",
+      "phase": "done",
+      "steps_used": 1,
+      "tool_calls": 0,
+      "duration_ms": "<ms>",
+      "result": "short"
+     }
+    }
+   ],
+   "requests": [
+    {
+     "step": 1,
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a subagent. You were delegated one self-contained task and you start with a fresh conversation: the brief from the delegating agent is everything you know about the work. You have the same tools, workspace and permission checks as that agent. Work until the task is done, then answer with a short report: the delegating agent sees only that report, never your tool calls or intermediate notes. You cannot delegate further (the subagent tool is not available to you). If the brief is ambiguous, state the assumption you made and proceed instead of asking the user.\n\n## Working directory\nAll project tasks run inside the workspace root folder: <root>\nTreat this folder as the base for every relative file path and keep all reads and writes inside it."
+      },
+      {
+       "role": "user",
+       "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nsecond line"
+      }
+     ],
+     "tool_names": [
+      "todo_write",
+      "memory_search",
+      "code_interpreter",
+      "glob",
+      "grep",
+      "web_search",
+      "web_fetch",
+      "web_browser",
+      "vault_http",
+      "read_file",
+      "edit_file",
+      "write_file",
+      "delete_file",
+      "exec_command",
+      "write_stdin",
+      "computer_observe",
+      "computer_control",
+      "ask_user_question",
+      "skill_create"
+     ],
+     "kwargs": {
+      "tool_choice": "auto"
+     }
+    }
+   ],
+   "stop_calls": 1
+  }
+ ]
+}

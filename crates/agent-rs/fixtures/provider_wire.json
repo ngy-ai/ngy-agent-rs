@@ -210,6 +210,22 @@
     }
    },
    {
+    "name": "subagent",
+    "description": "Delegate one self-contained sub-task to a subagent that starts from a fresh conversation: it sees only the 'prompt' you give it, never this conversation. Use it when the work would otherwise flood this context with intermediate detail - tracing a call chain across many files, surveying a directory, or building and verifying one small piece in isolation. The subagent has the same tools (except this one), the same workspace and the same permission checks, but its tool calls and results never enter this conversation: you receive only its final report. Write 'prompt' as a complete brief - the goal, the paths or facts it needs, what to report back, and any constraints - and ask it to end with a short report. The subagent cannot delegate further, so do not ask it to spawn another agent. If the report shows the task was not done, correct the brief and delegate again instead of redoing every step here.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "prompt": {
+       "type": "string",
+       "description": "Complete instructions for the subagent. It knows nothing about this conversation, so include the goal, the context it needs, and the exact result to report back."
+      }
+     },
+     "required": [
+      "prompt"
+     ]
+    }
+   },
+   {
     "name": "code_interpreter",
     "description": "Execute Python code for calculations and data processing. You MUST use this tool to perform any complex calculations or data processing.",
     "input_schema": {
@@ -950,6 +966,22 @@
     }
    },
    {
+    "name": "subagent",
+    "description": "Delegate one self-contained sub-task to a subagent that starts from a fresh conversation: it sees only the 'prompt' you give it, never this conversation. Use it when the work would otherwise flood this context with intermediate detail - tracing a call chain across many files, surveying a directory, or building and verifying one small piece in isolation. The subagent has the same tools (except this one), the same workspace and the same permission checks, but its tool calls and results never enter this conversation: you receive only its final report. Write 'prompt' as a complete brief - the goal, the paths or facts it needs, what to report back, and any constraints - and ask it to end with a short report. The subagent cannot delegate further, so do not ask it to spawn another agent. If the report shows the task was not done, correct the brief and delegate again instead of redoing every step here.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "prompt": {
+       "type": "string",
+       "description": "Complete instructions for the subagent. It knows nothing about this conversation, so include the goal, the context it needs, and the exact result to report back."
+      }
+     },
+     "required": [
+      "prompt"
+     ]
+    }
+   },
+   {
     "name": "code_interpreter",
     "description": "Execute Python code for calculations and data processing. You MUST use this tool to perform any complex calculations or data processing.",
     "input_schema": {
@@ -1686,6 +1718,22 @@
      },
      "required": [
       "task_id"
+     ]
+    }
+   },
+   {
+    "name": "subagent",
+    "description": "Delegate one self-contained sub-task to a subagent that starts from a fresh conversation: it sees only the 'prompt' you give it, never this conversation. Use it when the work would otherwise flood this context with intermediate detail - tracing a call chain across many files, surveying a directory, or building and verifying one small piece in isolation. The subagent has the same tools (except this one), the same workspace and the same permission checks, but its tool calls and results never enter this conversation: you receive only its final report. Write 'prompt' as a complete brief - the goal, the paths or facts it needs, what to report back, and any constraints - and ask it to end with a short report. The subagent cannot delegate further, so do not ask it to spawn another agent. If the report shows the task was not done, correct the brief and delegate again instead of redoing every step here.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "prompt": {
+       "type": "string",
+       "description": "Complete instructions for the subagent. It knows nothing about this conversation, so include the goal, the context it needs, and the exact result to report back."
+      }
+     },
+     "required": [
+      "prompt"
      ]
     }
    },
@@ -2460,6 +2508,26 @@
        },
        "required": [
         "task_id"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
+     "name": "subagent",
+     "description": "Delegate one self-contained sub-task to a subagent that starts from a fresh conversation: it sees only the 'prompt' you give it, never this conversation. Use it when the work would otherwise flood this context with intermediate detail - tracing a call chain across many files, surveying a directory, or building and verifying one small piece in isolation. The subagent has the same tools (except this one), the same workspace and the same permission checks, but its tool calls and results never enter this conversation: you receive only its final report. Write 'prompt' as a complete brief - the goal, the paths or facts it needs, what to report back, and any constraints - and ask it to end with a short report. The subagent cannot delegate further, so do not ask it to spawn another agent. If the report shows the task was not done, correct the brief and delegate again instead of redoing every step here.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "prompt": {
+         "type": "string",
+         "description": "Complete instructions for the subagent. It knows nothing about this conversation, so include the goal, the context it needs, and the exact result to report back."
+        }
+       },
+       "required": [
+        "prompt"
        ]
       }
      }
@@ -3260,7 +3328,7 @@
       "content": [
        {
         "type": "tool_use",
-        "id": "f4b4fd01-ccb7-4ef4-933a-84c83efbb428",
+        "id": "c2bbd103-5a48-4798-aa97-cb0e967beb33",
         "name": "glob",
         "input": {}
        },
@@ -3372,7 +3440,7 @@
       "content": [
        {
         "type": "tool_use",
-        "id": "ffc9e837-7c09-4d82-8a25-6374690a7346",
+        "id": "2a34390c-702f-4e98-a3f8-5d14f00794a9",
         "name": "glob",
         "input": {}
        },

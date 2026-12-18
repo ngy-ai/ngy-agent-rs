@@ -32,6 +32,7 @@ impl ToolRegistry {
             | "task_get"
             | "task_claim"
             | "task_complete"
+            | "subagent"
             | "ask_user_question" => "none",
             "glob" | "grep" | "read_file" | "web_fetch" | "web_browser" | "web_search" => "read",
             "edit_file" | "write_file" | "delete_file" | "skill_create" => "write",
@@ -452,6 +453,9 @@ impl ToolRegistry {
             return Ok(super::ask_user_question::execute(
                 &self.env, arguments, emitter,
             ));
+        }
+        if name == "subagent" {
+            return super::subagent::execute(arguments, self.subagent.as_deref());
         }
         if let Some(executed) = super::run_implemented(&self.env, name, arguments) {
             return executed;

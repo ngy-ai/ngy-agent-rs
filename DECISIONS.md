@@ -8838,3 +8838,32 @@ Consequences:
 
 - 事件日志顶部不再为翻译按钮额外占一行，按钮固定在「任务详情 / 任务日志」页签右侧、全屏按钮左侧；全屏层出现在新窗口与关闭按钮之前；内联与全屏层可同时各自点击而不会串状态。
 - 验证：`cargo test --bin ngy-rust-agent --offline` 307 项全部通过（含新增 1 项）；`cargo build --offline` 通过；`rustfmt --edition 2024 --check` 对三个改动文件通过；变红验证：临时把翻译按钮调用移到全屏按钮之后，`translation_button_sits_in_the_task_panel_header_before_fullscreen` 在「翻译按钮要排在全屏按钮左侧」处失败，复原后通过。临时副本库 + 隔离 `NGY_UI`、125% DPI 实拍：浅色中文 1280×800 任务「生成 README.md」的任务日志页签标题栏从左到右为页签、`文A`、全屏、新窗口，点击后「没有需要翻译的内容」提示出现在按钮左侧；全屏层标题栏为 `文A`、新窗口、关闭；1009×600 窄窗标题栏仍在一行内且长提示自动省略；未配置翻译模型时点击仍弹出「尚未指定翻译模型」引导层；临时库、临时 UI、截图与进程已清理，真实库未写。
+
+## ADR-251 — `subagent` 工具与嵌套 ReAct 循环
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- 上一轮清单里 `subagent` 尚未移植：`dao-rs/src/catalog/other.rs` 与 `modes.rs` 的 build 工具表都按源顺序预留了它的位置（紧随 `task_complete`），`src/events/mod.rs::build_subagent` 也已按源准备好 `subagent` 事件的友好文案（`started` / `tool` / `done` / `failed`），但运行期没有执行器，`IMPLEMENTED_TOOLS` 停在 24 个。
+- 源实现把 `subagent` 拆成两半：`agent/tools/subagent/` 只负责工具契约（校验 `prompt`、无 runner 时返回说明、把简报交给可调用 runner）；`agent/agent_loop/subagent.py` 负责真正的嵌套循环——新建 `messages`、使用父注册表的工具（减去 `CHILD_EXCLUDED_TOOLS`）、共享权限门 / 黑名单 / 检查点 / 后台账本、以 `subagent` 事件类别上报 `started` / `tool` / `done|failed`，不把子循环的 `llm_request` / `llm_response` 写入父时间线，且每次最多 `DEFAULT_SUBAGENT_MAX_STEPS = 12` 轮。
+- Rust 侧 `loop_run.rs` 是面向任务的单循环（带压缩、todo 提醒、截图附件）；`ToolRegistry` 持有共享 `ToolEnv`，可以在构造后挂上子代理 runner，嵌套循环只走最小模型回合。
+
+Decision:
+
+1. 新增 `crates/agent-rs/src/tools/subagent.rs`（工具契约）：`SUBAGENT_TOOL_NAME`、`NO_RUNNER_TEXT`、CPython 闭包 `make_subagent_tool.<locals>.subagent()` 的关键字错误（未知关键字优先于缺参）与 `str(prompt or "").strip()` 的假值转换（`None` / `false` / `0` / `""` / `[]` / `{}` → 空；`123` → `"123"`；`["a", 1]` → `"['a', 1]"`）；空白或缺失 `prompt` 以 `ToolError`（reason `invalid_argument`）报 `"The 'prompt' argument is required and cannot be blank."`；无 runner 返回 `NO_RUNNER_TEXT`。
+2. 新增 `crates/agent-rs/src/subagent.rs`：`SubagentRunner` 通道 trait 与 `SubagentLoop` 实现（`DEFAULT_SUBAGENT_MAX_STEPS = 12`、`EVENT_TEXT_LIMIT = 4000`、`TITLE_LIMIT = 60`、`SUBAGENT_SYSTEM_PROMPT`、13 个 `CHILD_EXCLUDED_TOOLS`）。`run` 构造 `[system(with_base_dir 后的子代理系统提示), user(prompt)]`，每步以 `RequestOptions::default()`（只带 `tool_choice = auto`，不带 `max_tokens` / `thinking_mode`）调用 `build_request_payload(messages, Some(&child.schemas()), …)`，按 `stream && supports_streaming` 走流式或一次性 `chat_completion`；成功回合沿用 `loop_run` 的解析（`strip_reasoning`、`content_text`、`parse_tool_calls` + `tool_fallback_parse`）；工具调用经子 `ToolRegistry::execute_tool` 执行（共享 `ToolEnv`，异常变成 `Error: …` 且 `is_error = true`），写回 `role=tool` 消息；时间线只发 `subagent` 类别事件（`started`：`subagent_id` / `phase` / clip 后的 `prompt` / `max_steps`；`tool`：`step` / `name` / 递归 clip 的 `arguments` / clip 后的 `result` / `is_error` / `tool_calls`；`done|failed`：`steps_used` / `tool_calls` / `duration_ms` / `result` / 可选 `reason`），`subagent_id` 为 `sa-<8 位小写十六进制>`，事件 `collapsed = true`。
+3. 注册与接线：`IMPLEMENTED_TOOLS` 扩至 25 个，`subagent` 位于 `task_complete` 与 `code_interpreter` 之间（源注册顺序）；`tools/mod.rs` 的 `ToolRegistry` 增加 `subagent: Option<Arc<dyn SubagentRunner>>`、`attach_subagent` / `attach_subagent_with_steps` / `set_subagent_runner` 与 `child_registry()`（过滤 `CHILD_EXCLUDED_TOOLS`、按原注册名复制父级 MCP 动态工具与 schema）；`gate.rs` 把 `subagent` 列为 `permission = none`（子工具每次调用仍走自己的权限门），`dispatch_tool` 把 `subagent` 交给工具契约；`runner.rs` 在注册 MCP 之后调用 `registry.attach_subagent(provider, emitter, stop_check, true)`；`run_implemented` 无 runner 时返回 `NO_RUNNER_TEXT`（工具试调页可用）。
+4. 夹具与测试：新增 `fixtures/gen_subagent.py` → `subagent.json`（16 个工具契约用例、6 个注册表绑定用例、3 组裁剪 / 首行辅助函数、`CHILD_EXCLUDED_TOOLS` 与子工具表，以及 9 个由真 `SubagentRunner` + 脚本化 provider + 真实 `ToolRegistry` 跑出的嵌套循环场景：直接回答、工具后回答、子代理禁止再委派、步数上限、在第二个工具调用前停止、首步前停止、模型错误、子工具报错、长首行）；新增 `subagent_test` 6 项（含父级 `run_react_loop` 端到端：时间线只出现父级 `subagent` 工具对与 `subagent` 事件，子工具调用不进父对话）；`tool_schemas.json`（25 工具）与 `provider_wire.json` 重新生成。
+
+Deviations:
+
+- 子注册表在 Rust 复用父级 `Arc<ToolEnv>`：源 `_build_child_registry` 新建独立 `ReadLedger` / `todo_board` 且不传 `memory_book`（子代理看到独立读取账本、独立内存待办板与空的记忆库），Rust 子代理因此与父共享读取账本、`memory_search` 能读到已配置的真实记忆库、`todo_write` 会写同一会话待办；权限门、黑名单、检查点、后台账本、技能根与 `should_stop` 的共享与源一致。
+- 源 `run_subagent` 可返回 `None` 表示不可用；Rust `SubagentRunner::run` 返回 `String`，不存在 `None` 分支（工具层仍有 `Option` runner 的 `NO_RUNNER_TEXT` 路径）。
+- 子循环不发送 `llm_request` / `llm_response` 事件，与源一致；Rust 未移植 OTel，事件 data 不含 `trace_id` / `span_id`（与其它事件一致）。
+- 子工具报错文本 `Error: {message}` 依赖 Rust 工具自身的 CPython 参数错误模拟：`code_interpreter` 缺 `code` 与源一致；`read_file` 缺 `file_path` 在 Rust 是 `invalid_argument` 结果而非异常，这一既有差异不变。
+
+Consequences:
+
+- `subagent` 由运行期真实执行：模型可把独立子任务委派给嵌套 ReAct 循环；子代理拥有同工作空间、同权限门与同工具（减去 `CHILD_EXCLUDED_TOOLS`），不能继续委派，子工具调用不进入父对话与父 `tool_call` / `tool_result` 事件，只以 `subagent` 事件和最终报告返回。
+- 验证：`cargo test -p agent-rs --offline` 176 项全部通过（含新增 6 项）；`cargo test --bin ngy-rust-agent --offline` 308 项通过；`cargo check --workspace --all-targets --offline` 通过（仅既有 `src/tests/code_ai_column.rs` unused import 警告）；`cargo build --offline` 因运行中的 `ngy agent` 窗口（PID 68400，17:01 启动）占用 `target\debug\ngy-rust-agent.exe` 报拒绝访问，未关闭该窗口。变红验证：临时把结束标题 `Subagent finished` 改为 `Subagent completed`，`nested_loop_scenarios_match_the_source` 失败；临时把 `CHILD_EXCLUDED_TOOLS` 的 `memory_save` 换成 `memory_search`，`child_tool_list_matches_the_source` 失败；均复原后通过。

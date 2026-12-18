@@ -214,21 +214,27 @@ pub fn run_prepared_task_with_broker(
     ));
     env.background = Some(background.clone());
     env.should_stop = Some(cancel.clone());
+    let stop_check: StopCheck = {
+        let cancel = cancel.clone();
+        Arc::new(move || cancel.load(Ordering::SeqCst))
+    };
     let mut registry =
         ToolRegistry::with_schema_protocol(Arc::new(env), tool_names, &schema_protocol);
     if let Some(bridge) = &mcp_bridge {
         registry.register_mcp(bridge.clone());
     }
+    registry.attach_subagent(
+        provider.clone(),
+        emitter.clone(),
+        Some(stop_check.clone()),
+        true,
+    );
     let tools: Arc<dyn crate::tools::ToolExecutor> = Arc::new(registry);
 
     let max_output_tokens = if prepared.model.max_output_tokens > 0 {
         Some(prepared.model.max_output_tokens)
     } else {
         None
-    };
-    let stop_check: StopCheck = {
-        let cancel = cancel.clone();
-        Arc::new(move || cancel.load(Ordering::SeqCst))
     };
     let resume = prepared.resume.as_ref();
     let spec = RunSpec {

@@ -33,6 +33,7 @@ IMPLEMENTED = [
     "task_get",
     "task_claim",
     "task_complete",
+    "subagent",
     "code_interpreter",
     "glob",
     "grep",

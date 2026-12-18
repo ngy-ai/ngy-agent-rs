@@ -42,6 +42,7 @@ pub mod memory_notes;
 pub mod memory_tools;
 pub mod read_file;
 pub mod skill_create;
+pub mod subagent;
 pub mod task_board;
 pub mod task_tools;
 pub mod todo_write;
@@ -55,7 +56,7 @@ pub mod web_fetch;
 pub mod web_search;
 
 /// Tools this crate can execute, in the source registry's registration order.
-pub const IMPLEMENTED_TOOLS: [&str; 24] = [
+pub const IMPLEMENTED_TOOLS: [&str; 25] = [
     "todo_write",
     "memory_search",
     "memory_save",
@@ -65,6 +66,7 @@ pub const IMPLEMENTED_TOOLS: [&str; 24] = [
     "task_get",
     "task_claim",
     "task_complete",
+    "subagent",
     "code_interpreter",
     "glob",
     "grep",
@@ -341,6 +343,7 @@ pub struct ToolRegistry {
     schema_key: &'static str,
     mcp: Option<Arc<mcp_probe::McpBridge>>,
     mcp_tools: Vec<String>,
+    subagent: Option<Arc<dyn crate::subagent::SubagentRunner>>,
 }
 
 /// The schema shape a configured provider protocol asks for
@@ -423,6 +426,86 @@ impl ToolRegistry {
             schema_key,
             mcp: None,
             mcp_tools: Vec::new(),
+            subagent: None,
+        }
+    }
+
+    /// Give the `subagent` tool its nested-loop runner. The child registry is
+    /// built here as a template carrying the parent's tools minus the source's
+    /// exclusions, the same environment (workspace, gate, checkpoint, background)
+    /// and the parent's dynamically registered MCP tools.
+    pub fn attach_subagent(
+        &mut self,
+        provider: Arc<dyn crate::provider::ChatProvider>,
+        emitter: EventEmitter,
+        should_stop: Option<crate::loop_run::StopCheck>,
+        stream: bool,
+    ) {
+        self.attach_subagent_with_steps(
+            provider,
+            emitter,
+            should_stop,
+            stream,
+            crate::subagent::DEFAULT_SUBAGENT_MAX_STEPS,
+        );
+    }
+
+    /// [`Self::attach_subagent`] with an explicit turn cap (the source's
+    /// `make_subagent_runner(max_steps=...)`).
+    pub fn attach_subagent_with_steps(
+        &mut self,
+        provider: Arc<dyn crate::provider::ChatProvider>,
+        emitter: EventEmitter,
+        should_stop: Option<crate::loop_run::StopCheck>,
+        stream: bool,
+        max_steps: usize,
+    ) {
+        if !self.has_tool(crate::subagent::SUBAGENT_TOOL_NAME) {
+            return;
+        }
+        let child = self.child_registry();
+        self.subagent = Some(Arc::new(crate::subagent::SubagentLoop::new(
+            child,
+            provider,
+            emitter,
+            should_stop,
+            max_steps,
+            stream,
+        )));
+    }
+
+    /// Bind an arbitrary runner (tests); production uses [`Self::attach_subagent`].
+    pub fn set_subagent_runner(&mut self, runner: Arc<dyn crate::subagent::SubagentRunner>) {
+        self.subagent = Some(runner);
+    }
+
+    pub fn has_subagent_runner(&self) -> bool {
+        self.subagent.is_some()
+    }
+
+    /// `_build_child_registry`: the parent's tools minus `CHILD_EXCLUDED_TOOLS`,
+    /// with the parent's MCP tools copied under their registered names.
+    fn child_registry(&self) -> Self {
+        let enabled: Vec<String> = self
+            .enabled
+            .iter()
+            .filter(|name| !crate::subagent::is_excluded_from_child(name))
+            .cloned()
+            .collect();
+        let mut schemas = HashMap::new();
+        for name in enabled.iter().chain(self.mcp_tools.iter()) {
+            if let Some(schema) = self.schemas.get(name) {
+                schemas.insert(name.clone(), schema.clone());
+            }
+        }
+        Self {
+            env: self.env.clone(),
+            enabled,
+            schemas,
+            schema_key: self.schema_key,
+            mcp: self.mcp.clone(),
+            mcp_tools: self.mcp_tools.clone(),
+            subagent: None,
         }
     }
 
@@ -517,6 +600,7 @@ pub fn run_implemented(
         "task_get" => Some(Ok(task_tools::get(env, arguments))),
         "task_claim" => Some(Ok(task_tools::claim(env, arguments))),
         "task_complete" => Some(Ok(task_tools::complete(env, arguments))),
+        "subagent" => Some(subagent::execute(arguments, None)),
         "code_interpreter" => Some(code_interpreter::execute(arguments)),
         "glob" => Some(Ok(glob::execute(env, &args))),
         "grep" => Some(Ok(grep::execute(env, &args))),
