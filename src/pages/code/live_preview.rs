@@ -1,4 +1,5 @@
-//! 资源管理器「⋯」菜单与打开方式里的 Live Preview（ADR-219）。
+//! 资源管理器「⋯」菜单、HTML 文件右键菜单与打开方式里的 Live Preview
+//! （ADR-219 / ADR-224）。
 //!
 //! 预览走 WebView2 的 `ngylive` 自定义协议（`http://ngylive.localhost/...`），
 //! 不监听端口（ADR-001）：`code-rs` 把工作区文件按请求路径返回，本模块持有
@@ -65,22 +66,69 @@ impl Shell {
             cx.notify();
             return;
         }
-        self.open_code_file(&entry, window, cx);
-        let Some(active) = self.code.active_tab.clone() else {
+        self.enter_code_live_preview(&entry, &root, window, cx);
+    }
+
+    /// 资源管理器 HTML 文件右键菜单的「实时预览」（ADR-224）：直接预览被点的
+    /// 那个文件，不套用「⋯」菜单的入口挑选顺序。
+    pub(crate) fn start_code_live_preview_file(
+        &mut self,
+        path: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let lang = self.lang;
+        let Some(root) = self.code.root.clone() else {
             return;
         };
-        let Some(tab) = self.code.tabs.iter_mut().find(|tab| tab.key == active) else {
-            return;
-        };
-        if !code_tab_matches_path(&root, &tab.path, &entry) {
+        if code_path_is_outside(path) {
+            self.code.explorer.error = Some(tr(lang, "codeLivePreviewWorkspaceOnly").to_string());
+            cx.notify();
             return;
         }
-        if !matches!(tab.content, CodeTabContent::Text { .. }) {
+        if code_preview_kind_for_path(path) != Some(CodePreviewKind::Html) {
             self.code.explorer.error = Some(tr(lang, "codeLivePreviewNoHtml").to_string());
             cx.notify();
             return;
         }
-        tab.open_mode = CodeOpenMode::LivePreview;
+        if let Err(error) = self.ensure_code_live_preview_watch(&root, cx) {
+            self.code.explorer.error = Some(trf(lang, "codeLivePreviewFailed", &[&error]));
+            cx.notify();
+            return;
+        }
+        self.enter_code_live_preview(path, &root, window, cx);
+    }
+
+    /// 打开目标 HTML 并把活动页签切到实时预览：已经打开的页签沿用编辑器和
+    /// 撤销栈，只换读法；新页签走 `open_code_file` 的正常读取与默认方式。
+    fn enter_code_live_preview(
+        &mut self,
+        path: &str,
+        root: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let lang = self.lang;
+        self.open_code_file(path, window, cx);
+        let Some(active) = self.code.active_tab.clone() else {
+            self.stop_code_live_preview_if_unused();
+            return;
+        };
+        let Some(tab_index) = self.code.tabs.iter().position(|tab| tab.key == active) else {
+            self.stop_code_live_preview_if_unused();
+            return;
+        };
+        if !code_tab_matches_path(root, &self.code.tabs[tab_index].path, path) {
+            self.stop_code_live_preview_if_unused();
+            return;
+        }
+        if !matches!(self.code.tabs[tab_index].content, CodeTabContent::Text { .. }) {
+            self.code.explorer.error = Some(tr(lang, "codeLivePreviewNoHtml").to_string());
+            self.stop_code_live_preview_if_unused();
+            cx.notify();
+            return;
+        }
+        self.code.tabs[tab_index].open_mode = CodeOpenMode::LivePreview;
         self.code.explorer.error = None;
         self.code.file_error = None;
         self.reveal_active_code_tab();

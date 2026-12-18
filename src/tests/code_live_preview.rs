@@ -126,6 +126,13 @@ fn live_preview_wires_watcher_reload_and_preview_body() {
         "实时预览要启动文件监视器、定时重载并在不用时停掉"
     );
     assert!(
+        live.contains("pub(crate) fn start_code_live_preview_file(")
+            && live.contains("self.enter_code_live_preview(&entry, &root, window, cx)")
+            && live.contains("self.enter_code_live_preview(path, &root, window, cx)")
+            && live.contains("code_preview_kind_for_path(path) != Some(CodePreviewKind::Html)"),
+        "HTML 右键菜单直接预览被点的文件，并与「⋯」菜单共用打开 / 切模式过程"
+    );
+    assert!(
         open_with.contains("CodeOpenMode::LivePreview")
             && open_with.contains("ensure_code_live_preview_watch"),
         "打开方式切到实时预览也要启动监视器"

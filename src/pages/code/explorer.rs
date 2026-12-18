@@ -1,5 +1,6 @@
 //! 资源管理面板：懒加载文件树、刷新、条目右键菜单（新建文件 / 文件夹、
-//! 重命名、删除、复制路径、在系统文件管理器中打开）。
+//! 重命名、删除、复制路径、在系统文件管理器中打开；HTML 文件另有实时预览，
+//! ADR-224）。
 
 use gpui_kit::assets::IconName;
 
@@ -458,6 +459,7 @@ pub(crate) enum CodeExplorerMenuEntry {
     NewFile,
     NewFolder,
     Open,
+    LivePreview,
     AddToComposer,
     RevealSystem,
     CopyPath,
@@ -472,6 +474,7 @@ impl CodeExplorerMenuEntry {
             Self::NewFile => "codeMenuNewFile",
             Self::NewFolder => "codeMenuNewFolder",
             Self::Open => "codeMenuOpen",
+            Self::LivePreview => "codeLivePreview",
             Self::AddToComposer => "codeMenuAddToComposer",
             Self::RevealSystem => "codeMenuRevealSystem",
             Self::CopyPath => "codeMenuCopyPath",
@@ -486,6 +489,7 @@ impl CodeExplorerMenuEntry {
             Self::NewFile => IconName::FilePlus,
             Self::NewFolder => IconName::FolderPlus,
             Self::Open => IconName::FileText,
+            Self::LivePreview => IconName::Globe,
             Self::AddToComposer => IconName::Sparkles,
             Self::RevealSystem => IconName::FolderOpen,
             Self::CopyPath | Self::CopyFullPath => IconName::Copy,
@@ -499,8 +503,12 @@ impl CodeExplorerMenuEntry {
     }
 }
 
-/// 条目右键菜单的项：目录给新建与共用项，文件给打开 / 添加到对话与共用项。
-pub(crate) fn code_explorer_menu_entries(is_dir: bool) -> Vec<CodeExplorerMenuEntry> {
+/// 条目右键菜单的项：目录给新建与共用项；文件给打开 / 添加到对话与共用项，
+/// HTML 文件在「打开」之后多一项「实时预览」（ADR-224）。
+pub(crate) fn code_explorer_menu_entries(
+    is_dir: bool,
+    is_html: bool,
+) -> Vec<CodeExplorerMenuEntry> {
     if is_dir {
         vec![
             CodeExplorerMenuEntry::NewFile,
@@ -511,15 +519,19 @@ pub(crate) fn code_explorer_menu_entries(is_dir: bool) -> Vec<CodeExplorerMenuEn
             CodeExplorerMenuEntry::Rename,
         ]
     } else {
-        vec![
-            CodeExplorerMenuEntry::Open,
+        let mut entries = vec![CodeExplorerMenuEntry::Open];
+        if is_html {
+            entries.push(CodeExplorerMenuEntry::LivePreview);
+        }
+        entries.extend([
             CodeExplorerMenuEntry::AddToComposer,
             CodeExplorerMenuEntry::RevealSystem,
             CodeExplorerMenuEntry::CopyPath,
             CodeExplorerMenuEntry::CopyFullPath,
             CodeExplorerMenuEntry::Rename,
             CodeExplorerMenuEntry::Delete,
-        ]
+        ]);
+        entries
     }
 }
 
@@ -533,7 +545,8 @@ fn fill_code_explorer_menu(
     root_text: &str,
 ) -> PopupMenu {
     let mut menu = menu.min_w(px(180.));
-    for entry in code_explorer_menu_entries(is_dir) {
+    let is_html = !is_dir && code_preview_kind_for_path(path) == Some(CodePreviewKind::Html);
+    for entry in code_explorer_menu_entries(is_dir, is_html) {
         let target = weak.clone();
         let target_path = path.to_string();
         let target_root = root_text.to_string();
@@ -568,6 +581,9 @@ fn fill_code_explorer_menu(
                     }
                     CodeExplorerMenuEntry::Open => {
                         this.open_code_file(&target_path, window, cx);
+                    }
+                    CodeExplorerMenuEntry::LivePreview => {
+                        this.start_code_live_preview_file(&target_path, window, cx);
                     }
                     // 与 `@` 选中整文件同一枚 chip，只是入口不同（ADR-196）。
                     CodeExplorerMenuEntry::AddToComposer => {
