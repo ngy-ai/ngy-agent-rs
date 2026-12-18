@@ -50,6 +50,7 @@ IMPLEMENTED = [
     "task_claim",
     "task_complete",
     "subagent",
+    "workflow",
     "code_interpreter",
     "glob",
     "grep",

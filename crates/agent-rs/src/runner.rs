@@ -229,6 +229,12 @@ pub fn run_prepared_task_with_broker(
         Some(stop_check.clone()),
         true,
     );
+    registry.attach_workflow(
+        provider.clone(),
+        emitter.clone(),
+        Some(stop_check.clone()),
+        prepared.base_dir.as_deref(),
+    );
     let tools: Arc<dyn crate::tools::ToolExecutor> = Arc::new(registry);
 
     let max_output_tokens = if prepared.model.max_output_tokens > 0 {

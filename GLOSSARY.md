@@ -168,6 +168,7 @@
 | task detail borderless | 任务项展开后的任务详情 / 任务日志共用 `task_detail_panel`，不再画内层边框（只保留浅底色），展开高度交给外层任务列表滚动；`Accordion` 在滚动列里用 `flex_none()` 保持内容高度，避免被压扁后裁掉内容并让 `tasks_scroll` 滚动条消失 | `pages/tasks/events.rs::task_detail_panel` + `pages/tasks/task_list.rs::task_accordion`（ADR-252） |
 | reasoning translate alert | 点击翻译按钮后的状态提示（开始 / 翻译中 / 完成 / 无内容 / RPM 延后）改用 gpui-kit `Alert` 放在内容区顶部：内联面板在标题栏之下、待办 / 页签正文之上，全屏层在标题栏之下、可滚动正文之外；`Done` 用 success、`Deferred` 用 warning、其余用 info，长文案自动换行；ElementId 按 `inline` / `fullscreen` 分 scope，8 秒自动消失行为不变 | `pages/tasks/translation.rs::{reasoning_translation_alert, translation_notice_level, TranslationNoticeLevel}` + `pages/tasks/events.rs::{task_detail_panel, task_panel_fullscreen_modal}`（ADR-253） |
 | task detail collapsible | 任务详情「提示词 / 结果」两个折叠分区：用 gpui-kit `Collapsible::new().open(open)` 承载，标题行与结果用量 / 耗时 / 「查看变更」元信息行留在常显 `.child` 槽，正文经 `.content` 槽并在展开时构造；折叠状态仍由 `TaskPaneState.{prompt_open, result_open}` 控制 | `pages/tasks/detail.rs::task_prompt_panel` + `pages/tasks/result.rs::task_result_panel`（ADR-255） |
+| workflow | 宿主机注册的保存工作流：模型只传名字与 args；脚本以 `agent()`（无工具单次模型调用，带 JSON schema 校验与一次重试）、`parallel`（屏障）、`pipeline`（逐项分阶段）、`phase`、`log`、`workflow`（仅一层）编排；`call_key` 语义键落在 `<workspace>/.ngy-agent/.workflows/<runId>.journal.jsonl` 供 `resume_from_run_id` 回放；运行快照 / 输出 / 锁同目录，进度以 `workflow` 类别事件发布；内置 `review-changes` | `agent_rs::workflow` + `tools::workflow`（ADR-256） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

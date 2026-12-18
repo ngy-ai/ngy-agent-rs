@@ -26,6 +26,7 @@ pub const WORKSPACE_DATA_DIRNAME: &str = ".ngy-agent";
 pub const RESULT_DIR_NAME: &str = ".task_outputs";
 pub const RESULT_SUBDIR_NAME: &str = "tool-results";
 pub const TRANSCRIPT_DIR_NAME: &str = ".transcripts";
+pub const WORKFLOW_DIR_NAME: &str = ".workflows";
 pub const RESULT_GITIGNORE: &str = "*\n";
 pub const MAX_FULL_READ_BYTES: usize = 256 * 1024;
 
@@ -77,6 +78,12 @@ pub fn workspace_result_directory(base_dir: Option<&str>) -> PathBuf {
 /// Where archived conversations live, next to the persisted results.
 pub fn workspace_transcript_directory(base_dir: Option<&str>) -> PathBuf {
     workspace_data_dir(base_dir, &[TRANSCRIPT_DIR_NAME])
+}
+
+/// Where workflow runs live: `<workspace>/.ngy-agent/.workflows`, beside the
+/// persisted results and transcript archive (`agent.tools.output_store`).
+pub fn workspace_workflow_directory(base_dir: Option<&str>) -> PathBuf {
+    workspace_data_dir(base_dir, &[WORKFLOW_DIR_NAME])
 }
 
 /// `<tool_call_id>.txt`, reduced to characters every filesystem accepts.

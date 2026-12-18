@@ -262,6 +262,37 @@
    "strict": false
   }
  },
+ "workflow": {
+  "type": "function",
+  "function": {
+   "name": "workflow",
+   "description": "Run a saved workflow: host-written orchestration that coordinates several focused model calls and returns one structured result. Use it when the task is a fixed process that repeats - for example reviewing a change across several dimensions and verifying every finding - because the script decides the steps, the parallelism and the checkpoints, while this conversation only pays for the final result.\n\nThe workflow's sub-agents run without tools: they cannot read files, run commands or see this conversation. Everything they may use must be in 'args' (for review-changes, put the diff or the file text in args.changes), so gather the material with your own tools first.\n\nThe call blocks until the workflow finishes. It returns a JSON object with run_id, status, result, the agent and token counts, and the output file. If a run failed or was stopped, call again with resume_from_run_id: steps whose inputs did not change are replayed from the journal instead of calling the model again.\n\nAvailable workflows:\n- review-changes: Review supplied change context across correctness, security, performance and style, verify every finding adversarially, and return only the confirmed ones ordered by severity. Pass the diff or file text in args.changes.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "enum": [
+       "review-changes"
+      ],
+      "description": "Which saved workflow to run."
+     },
+     "args": {
+      "type": "object",
+      "description": "Input for the workflow. The sub-agents cannot read anything on their own, so the text they need belongs here (review-changes reads args.changes)."
+     },
+     "resume_from_run_id": {
+      "type": "string",
+      "description": "Run id from an earlier call. The script re-runs, but every agent() whose inputs are unchanged returns its journaled result instead of calling the model again. Omit 'args' to reuse the original ones."
+     }
+    },
+    "required": [
+     "name"
+    ]
+   },
+   "strict": false
+  }
+ },
  "code_interpreter": {
   "type": "function",
   "function": {

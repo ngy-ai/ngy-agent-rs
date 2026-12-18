@@ -33,6 +33,7 @@ impl ToolRegistry {
             | "task_claim"
             | "task_complete"
             | "subagent"
+            | "workflow"
             | "ask_user_question" => "none",
             "glob" | "grep" | "read_file" | "web_fetch" | "web_browser" | "web_search" => "read",
             "edit_file" | "write_file" | "delete_file" | "skill_create" => "write",
@@ -456,6 +457,9 @@ impl ToolRegistry {
         }
         if name == "subagent" {
             return super::subagent::execute(arguments, self.subagent.as_deref());
+        }
+        if name == "workflow" {
+            return super::workflow::execute(arguments, self.workflow.as_deref());
         }
         if let Some(executed) = super::run_implemented(&self.env, name, arguments) {
             return executed;

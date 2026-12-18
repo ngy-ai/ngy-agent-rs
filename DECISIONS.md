@@ -8976,3 +8976,42 @@ Consequences:
 
 - 两个分区改由标准 `Collapsible` 承载受控内容槽，标题与正文职责更清楚，同时保留既有按钮语义、提示气泡与窄窗布局。
 - 验证：`cargo test --bin ngy-rust-agent --offline` 313 项全部通过（含新增 1 项）；`cargo build --offline` 通过；`rustfmt --edition 2024 --check` 对改动文件通过。变红验证：临时把提示词正文从 `.content(...)` 改回 `.child(...)`，`task_prompt_and_result_panels_use_the_gpui_kit_collapsible` 失败，复原后通过。临时副本库 + 隔离 `NGY_UI`、125% DPI 实拍：浅色中文 1280×800 下提示词与结果展开、点击标题各自收起且「查看变更」仍可见；深色中文 1280×800 与 1009×600 窄窗下展开 / 收起提示词正常、结果标题操作行与元信息行不折叠。真实库未写，临时库、临时 UI、截图与进程已清理。
+
+## ADR-256 — `workflow` 工具与保存工作流运行期
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- 上一轮清单里 `workflow` 尚未移植：`dao-rs/src/catalog/task.rs` 与 `modes.rs` 的 build 工具表早已包含它，权限门也归 `none`，但 `IMPLEMENTED_TOOLS` 停在 25 个，模型调用只会得到 “not found”；`subagent` 的 `CHILD_EXCLUDED_TOOLS` 也早已预留 `workflow`。
+- 源实现分三块：`agent/workflows/`（meta/registry/schema/journal/store/task/primitives/runtime/builtin，1566 行，纯 Python，靠 asyncio 编排）、`agent/agent_loop/workflow.py`（`ProviderAgentRunner`，一次 `agent()` = 一次无工具模型调用）、`agent/tools/workflow/`（名称选择 + 参数校验 + 序列化）。模型只能选宿主机已注册的工作流名并传 `args`，不能提交代码。
+
+Decision:
+
+1. 新增 `crates/agent-rs/src/workflow/` 十二个模块，逐一对齐源文件：
+   - `meta.rs`：`WorkflowMeta` 与 `parse_meta`（名称 slug `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`、描述去空白、phases ≤ 32）。
+   - `schema.rs`：`SimpleJsonSchema` 的最小校验（object/array/string/boolean/integer/number/enum/required，错误文案按源拼接）与 `parse_json_document`（先剥 ``` 围栏，再 `json.loads`，最后逐字符尝试 `raw_decode`，错误为 `ValueError` 文案）。
+   - `registry.rs`：`SavedWorkflow`（`Arc<dyn Fn(&ExecutionState, &Map) -> Result<Value, WorkflowError>>`）与 `WorkflowRegistry`（注册时校验、按名字取、按注册顺序给 catalog）。
+   - `journal.rs`：`call_key(kind,label,prompt,schema)` = `sha256("kind|label|prompt|json.dumps(schema,sort_keys=True)")` 取 16 进制整数模 10^10 后 `:010d`；`WorkflowJournal` 追加 `<runId>.journal.jsonl`（`json.dumps(..., ensure_ascii=False)` 行）并在 resume 时回放。
+   - `store.rs`：`<workspace>/.ngy-agent/.workflows` 下的 `<runId>.json` 快照、`.journal.jsonl`、`.output.json`、`.lock`；运行 ID `wf_<name>_<16hex>` 以独占创建快照文件预约；`write_json` 用 `.tmp` 原子替换并复刻 `json.dumps(indent=2, ensure_ascii=False)`；`run_lock` 为进程内 runId 集合 + OS 文件锁（Windows `LockFileEx`、POSIX `flock`），双重非阻塞，drop 释放。
+   - `task.rs`：`WorkflowTask`（`task_id = workflow_<runId>`，progress 上限 200）与 `WorkflowReporter`，按源发布 `workflow` 类别事件（started / phase / agent / log / finished，标题逐字对齐，cached 用 `Workflow agent (cached): ...`）。
+   - `primitives.rs`：`Budget`（非负整数校验、超限文案、无限剩余）、`ExecutionLimits`（`AGENT_CAP=1000` 可配置给测试 + 8 并发信号量）、`ExecutionState` 的 `phase`（去重播报）/`log`/`agent`（语义键缓存、schema 单次重试、token 记账）/`parallel`（线程范围并发，全部等完再按输入顺序抛首个错误）/`pipeline`（每项按阶段串联、各项并发）/`workflow`（仅一层嵌套，共享 journal/budget/limits/task）。
+   - `runtime.rs`：`WorkflowRuntime::run(name,args,resume_from_run_id)`：先校验 registry、args 为对象、非 resume 时预算，再创建目录并预约/校验 runId，持锁执行；`_open` 校验快照 workflow 与 args 一致；输出成功 result 或 `{"error": ...}`，返回 payload（run_id / resume_from_run_id / workflow / status / agents / tokens / output_file / result / error）。
+   - `builtin.rs`：`review-changes`（4 个维度 pipeline：audit → verify，每个 finding 并行 adversarially 验证，按 high/medium/low 稳定排序合并，日志 `confirmed N finding(s)`）与 `default_registry()`。
+   - `runner.rs`：`ProviderAgentRunner`（`Host OS: ...` 前缀的 `WORKFLOW_AGENT_SYSTEM_PROMPT`、schema 追加 `json.dumps(schema, ensure_ascii=True, sort_keys=True)`、`tools=[]` 且不带 `tool_choice` 的一次调用、非 JSON 结果原样留给 schema 重试、token 数按 usage 的 prompt/input + completion/output 求和且忽略 bool）。
+2. 工具契约 `crates/agent-rs/src/tools/workflow.rs`：`workflow_impl` 校验 `name`（str 去空白非空）、`args`（None 或对象）、`resume_from_run_id`（None 或字符串，去空白后空串视为 None），无 runner 返回 `NO_RUNNER_TEXT`，有 runner 时返回 `json.dumps(payload, ensure_ascii=False)` 文本；`execute` 先做 `make_workflow_tool.<locals>.workflow()` 的未知关键字 TypeError 检查。`ToolRegistry.attach_workflow` 只在启用 `workflow` 时绑定 runtime（非流式），`runner.rs` 在挂完 subagent/MCP 后调用；`permission_kind` 归 `none`，权限门直接分发到工具层；`IMPLEMENTED_TOOLS` 扩至 26 个（`subagent` 与 `code_interpreter` 之间，源注册顺序）。
+3. 复用与共享：`jsonutil` 增加 `dumps_sorted_ascii` / `dumps_sorted_unicode` / `dumps_pretty`；`output_store` 增加 `workspace_workflow_directory`；`agent-rs` 增加 `sha2 = "0.10"`，Windows 依赖补 `Win32_Storage_FileSystem` + `Win32_System_IO`（文件锁）。`tool_schemas.json`（26 工具）与 `provider_wire.json` 重新生成，`gen_workflow.py` + `workflow_scenarios.py` 生成 `workflow.json`（21 个 meta 用例、注册表、23 个 schema、11 个解析、6 个 journal key、预算构造/操作、13 个工具契约、7 个 provider 用例、运行锁与 19 个运行期场景）。
+
+Deviations:
+
+- 源脚本是 `async def` + `asyncio.gather`/semaphore；Rust 无 async，脚本改为同步闭包（`WorkflowScript`），`parallel`/`pipeline` 用 `std::thread::scope` 起分支线程，`ExecutionLimits` 的信号量改为 `Mutex+Condvar`，并发上限 8 不变，语义（全等后按输入顺序抛首个错误、每项独立串联）不变；嵌套 `parallel` 同样可用。
+- `RunnerOutput`/`AgentRunner` 为强类型：`agent()` 只接受 `RunnerOutput`（不再兼容裸值）；`Journal::record` 在 Rust 永远可序列化，源“agent 返回不可 JSON 值导致 failed”的分支不可达。
+- `WorkflowError` 以 `name` 字段保留源异常类名（`WorkflowInputError` / `WorkflowStopped` / `LLMCallError` / `ValueError` / `KeyError`），`describe_failure` 对输入错误仅给消息、其余加 `类名: ` 前缀；provider 失败映射为 `LLMCallError` + `LlmFailure.message`。
+- 快照 / 输出 / journal 由 Rust 直接写 LF；Python 的 `Path.write_text` / `open(..., "a")` 在 Windows 文本模式会写 CRLF，内容 JSON 等价、resume 读取不受影响。
+- `run` 的脚本失败（schema 重试耗尽、预算超限、cap、嵌套、`args.changes` 非字符串等）与源一致地返回 `status="failed"` 的 payload；输入类错误（未知工作流、args 不匹配、预算为负、非法 run id、锁冲突）抛 `WorkflowError`，工具层转为 `Error: ...` 文本。
+- 源 `run_coroutine` 在已有事件循环时另起线程的兜底不需要（Rust 无事件循环）；JSON 文件写入的时间戳 / 浮点格式与 `json.dumps` 对齐，未支持 `default=str`（Value 必为 JSON）。
+
+Consequences:
+
+- 模型可以按名字运行宿主机注册的工作流：子代理无工具、只读 prompt；`parallel`/`pipeline` 真并发、journal 语义键保证并发 / 恢复不串结果；`resume_from_run_id` 只重跑输入变化的 `agent()`；每一步进度以 `workflow` 事件进入任务时间线（折叠），子步的 LLM 请求不污染父对话；快照 / 输出落在工作区 `.ngy-agent/.workflows` 以便跨任务恢复。
+- 验证：`cargo test -p agent-rs --offline` 188 项全部通过（新增 12 项：engine 9、runtime 1、loop 2）；`cargo test --bin ngy-rust-agent --offline` 313 项通过；`cargo check --workspace --all-targets --offline` 通过（仅既有 `src/tests/code_ai_column.rs` unused import 警告）；默认 `cargo build --offline` 因运行中的 `ngy agent` 窗口（PID 18988，17:47 启动）占用 `target\debug\ngy-rust-agent.exe` 报拒绝访问，改用隔离 `CARGO_TARGET_DIR`（C 盘临时目录）完整 `cargo build --offline --bin ngy-rust-agent` 通过（6m11s），临时目录已清理。期间 E 盘 `target` 写满，清理 `target/debug/build/{agent-rs,ngy-rust-agent,dao-rs}` 与 `incremental` 中 127 个超过 24 小时的旧目录（约 4.2 GB）。变红验证：临时把预算超限文案改成 `workflow budget exceeded`，`budget_cases_match_the_source` 失败；临时去掉 `workflow_impl` 的 `name.trim()`，`tool_contract_matches_the_source` 在 `valid_stripped` 失败；均复原后通过。夹具重生成 sha256 稳定（`3c5ca3c3…`）。

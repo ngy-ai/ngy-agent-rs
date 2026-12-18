@@ -226,6 +226,33 @@
     }
    },
    {
+    "name": "workflow",
+    "description": "Run a saved workflow: host-written orchestration that coordinates several focused model calls and returns one structured result. Use it when the task is a fixed process that repeats - for example reviewing a change across several dimensions and verifying every finding - because the script decides the steps, the parallelism and the checkpoints, while this conversation only pays for the final result.\n\nThe workflow's sub-agents run without tools: they cannot read files, run commands or see this conversation. Everything they may use must be in 'args' (for review-changes, put the diff or the file text in args.changes), so gather the material with your own tools first.\n\nThe call blocks until the workflow finishes. It returns a JSON object with run_id, status, result, the agent and token counts, and the output file. If a run failed or was stopped, call again with resume_from_run_id: steps whose inputs did not change are replayed from the journal instead of calling the model again.\n\nAvailable workflows:\n- review-changes: Review supplied change context across correctness, security, performance and style, verify every finding adversarially, and return only the confirmed ones ordered by severity. Pass the diff or file text in args.changes.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string",
+       "enum": [
+        "review-changes"
+       ],
+       "description": "Which saved workflow to run."
+      },
+      "args": {
+       "type": "object",
+       "description": "Input for the workflow. The sub-agents cannot read anything on their own, so the text they need belongs here (review-changes reads args.changes)."
+      },
+      "resume_from_run_id": {
+       "type": "string",
+       "description": "Run id from an earlier call. The script re-runs, but every agent() whose inputs are unchanged returns its journaled result instead of calling the model again. Omit 'args' to reuse the original ones."
+      }
+     },
+     "required": [
+      "name"
+     ]
+    }
+   },
+   {
     "name": "code_interpreter",
     "description": "Execute Python code for calculations and data processing. You MUST use this tool to perform any complex calculations or data processing.",
     "input_schema": {
@@ -982,6 +1009,33 @@
     }
    },
    {
+    "name": "workflow",
+    "description": "Run a saved workflow: host-written orchestration that coordinates several focused model calls and returns one structured result. Use it when the task is a fixed process that repeats - for example reviewing a change across several dimensions and verifying every finding - because the script decides the steps, the parallelism and the checkpoints, while this conversation only pays for the final result.\n\nThe workflow's sub-agents run without tools: they cannot read files, run commands or see this conversation. Everything they may use must be in 'args' (for review-changes, put the diff or the file text in args.changes), so gather the material with your own tools first.\n\nThe call blocks until the workflow finishes. It returns a JSON object with run_id, status, result, the agent and token counts, and the output file. If a run failed or was stopped, call again with resume_from_run_id: steps whose inputs did not change are replayed from the journal instead of calling the model again.\n\nAvailable workflows:\n- review-changes: Review supplied change context across correctness, security, performance and style, verify every finding adversarially, and return only the confirmed ones ordered by severity. Pass the diff or file text in args.changes.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string",
+       "enum": [
+        "review-changes"
+       ],
+       "description": "Which saved workflow to run."
+      },
+      "args": {
+       "type": "object",
+       "description": "Input for the workflow. The sub-agents cannot read anything on their own, so the text they need belongs here (review-changes reads args.changes)."
+      },
+      "resume_from_run_id": {
+       "type": "string",
+       "description": "Run id from an earlier call. The script re-runs, but every agent() whose inputs are unchanged returns its journaled result instead of calling the model again. Omit 'args' to reuse the original ones."
+      }
+     },
+     "required": [
+      "name"
+     ]
+    }
+   },
+   {
     "name": "code_interpreter",
     "description": "Execute Python code for calculations and data processing. You MUST use this tool to perform any complex calculations or data processing.",
     "input_schema": {
@@ -1734,6 +1788,33 @@
      },
      "required": [
       "prompt"
+     ]
+    }
+   },
+   {
+    "name": "workflow",
+    "description": "Run a saved workflow: host-written orchestration that coordinates several focused model calls and returns one structured result. Use it when the task is a fixed process that repeats - for example reviewing a change across several dimensions and verifying every finding - because the script decides the steps, the parallelism and the checkpoints, while this conversation only pays for the final result.\n\nThe workflow's sub-agents run without tools: they cannot read files, run commands or see this conversation. Everything they may use must be in 'args' (for review-changes, put the diff or the file text in args.changes), so gather the material with your own tools first.\n\nThe call blocks until the workflow finishes. It returns a JSON object with run_id, status, result, the agent and token counts, and the output file. If a run failed or was stopped, call again with resume_from_run_id: steps whose inputs did not change are replayed from the journal instead of calling the model again.\n\nAvailable workflows:\n- review-changes: Review supplied change context across correctness, security, performance and style, verify every finding adversarially, and return only the confirmed ones ordered by severity. Pass the diff or file text in args.changes.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string",
+       "enum": [
+        "review-changes"
+       ],
+       "description": "Which saved workflow to run."
+      },
+      "args": {
+       "type": "object",
+       "description": "Input for the workflow. The sub-agents cannot read anything on their own, so the text they need belongs here (review-changes reads args.changes)."
+      },
+      "resume_from_run_id": {
+       "type": "string",
+       "description": "Run id from an earlier call. The script re-runs, but every agent() whose inputs are unchanged returns its journaled result instead of calling the model again. Omit 'args' to reuse the original ones."
+      }
+     },
+     "required": [
+      "name"
      ]
     }
    },
@@ -2535,6 +2616,37 @@
    },
    {
     "toolSpec": {
+     "name": "workflow",
+     "description": "Run a saved workflow: host-written orchestration that coordinates several focused model calls and returns one structured result. Use it when the task is a fixed process that repeats - for example reviewing a change across several dimensions and verifying every finding - because the script decides the steps, the parallelism and the checkpoints, while this conversation only pays for the final result.\n\nThe workflow's sub-agents run without tools: they cannot read files, run commands or see this conversation. Everything they may use must be in 'args' (for review-changes, put the diff or the file text in args.changes), so gather the material with your own tools first.\n\nThe call blocks until the workflow finishes. It returns a JSON object with run_id, status, result, the agent and token counts, and the output file. If a run failed or was stopped, call again with resume_from_run_id: steps whose inputs did not change are replayed from the journal instead of calling the model again.\n\nAvailable workflows:\n- review-changes: Review supplied change context across correctness, security, performance and style, verify every finding adversarially, and return only the confirmed ones ordered by severity. Pass the diff or file text in args.changes.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "enum": [
+          "review-changes"
+         ],
+         "description": "Which saved workflow to run."
+        },
+        "args": {
+         "type": "object",
+         "description": "Input for the workflow. The sub-agents cannot read anything on their own, so the text they need belongs here (review-changes reads args.changes)."
+        },
+        "resume_from_run_id": {
+         "type": "string",
+         "description": "Run id from an earlier call. The script re-runs, but every agent() whose inputs are unchanged returns its journaled result instead of calling the model again. Omit 'args' to reuse the original ones."
+        }
+       },
+       "required": [
+        "name"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
      "name": "code_interpreter",
      "description": "Execute Python code for calculations and data processing. You MUST use this tool to perform any complex calculations or data processing.",
      "inputSchema": {
@@ -3328,7 +3440,7 @@
       "content": [
        {
         "type": "tool_use",
-        "id": "c2bbd103-5a48-4798-aa97-cb0e967beb33",
+        "id": "79d1b1aa-f56a-4a3d-8171-7ce4051c2802",
         "name": "glob",
         "input": {}
        },
@@ -3440,7 +3552,7 @@
       "content": [
        {
         "type": "tool_use",
-        "id": "2a34390c-702f-4e98-a3f8-5d14f00794a9",
+        "id": "6f5f37d9-8bb4-46dc-8579-3aa2ba1495fb",
         "name": "glob",
         "input": {}
        },

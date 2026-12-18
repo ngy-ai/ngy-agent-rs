@@ -80,6 +80,105 @@ pub fn dumps_ascii(value: &Value) -> String {
     out
 }
 
+fn write_value_sorted(out: &mut String, value: &Value, ascii: bool) {
+    match value {
+        Value::Object(map) => {
+            let mut keys: Vec<&String> = map.keys().collect();
+            keys.sort();
+            out.push('{');
+            for (index, key) in keys.iter().enumerate() {
+                if index > 0 {
+                    out.push_str(", ");
+                }
+                write_string(out, key, ascii);
+                out.push_str(": ");
+                write_value_sorted(out, &map[*key], ascii);
+            }
+            out.push('}');
+        }
+        Value::Array(items) => {
+            out.push('[');
+            for (index, item) in items.iter().enumerate() {
+                if index > 0 {
+                    out.push_str(", ");
+                }
+                write_value_sorted(out, item, ascii);
+            }
+            out.push(']');
+        }
+        other => write_value(out, other, ascii),
+    }
+}
+
+/// `json.dumps(value, sort_keys=True)` (Python's default `ensure_ascii=True` and
+/// its default separators). The workflow journal keys its records on this text.
+pub fn dumps_sorted_ascii(value: &Value) -> String {
+    dumps_sorted_with(value, true)
+}
+
+/// `json.dumps(value, sort_keys=True, ensure_ascii=False)`.
+pub fn dumps_sorted_unicode(value: &Value) -> String {
+    dumps_sorted_with(value, false)
+}
+
+fn dumps_sorted_with(value: &Value, ascii: bool) -> String {
+    let mut out = String::new();
+    write_value_sorted(&mut out, value, ascii);
+    out
+}
+
+fn write_value_pretty(out: &mut String, value: &Value, ascii: bool, level: usize) {
+    match value {
+        Value::Object(map) => {
+            if map.is_empty() {
+                out.push_str("{}");
+                return;
+            }
+            out.push_str("{\n");
+            let pad = "  ".repeat(level + 1);
+            for (index, (key, item)) in map.iter().enumerate() {
+                if index > 0 {
+                    out.push_str(",\n");
+                }
+                out.push_str(&pad);
+                write_string(out, key, ascii);
+                out.push_str(": ");
+                write_value_pretty(out, item, ascii, level + 1);
+            }
+            out.push('\n');
+            out.push_str(&"  ".repeat(level));
+            out.push('}');
+        }
+        Value::Array(items) => {
+            if items.is_empty() {
+                out.push_str("[]");
+                return;
+            }
+            out.push_str("[\n");
+            let pad = "  ".repeat(level + 1);
+            for (index, item) in items.iter().enumerate() {
+                if index > 0 {
+                    out.push_str(",\n");
+                }
+                out.push_str(&pad);
+                write_value_pretty(out, item, ascii, level + 1);
+            }
+            out.push('\n');
+            out.push_str(&"  ".repeat(level));
+            out.push(']');
+        }
+        other => write_value(out, other, ascii),
+    }
+}
+
+/// `json.dumps(value, indent=2, ensure_ascii=False)`: the run snapshots and
+/// output files are written in this shape.
+pub fn dumps_pretty(value: &Value) -> String {
+    let mut out = String::new();
+    write_value_pretty(&mut out, value, false, 0);
+    out
+}
+
 /// `agent.provider.wire.to_content_text`.
 pub fn content_text(value: &Value) -> String {
     match value {

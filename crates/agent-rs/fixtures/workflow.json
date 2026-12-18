@@ -1,0 +1,5112 @@
+{
+ "_source": "agent/workflows/*.py + agent/agent_loop/workflow.py + agent/tools/workflow/*.py",
+ "system_prompt": "You are a focused workflow agent. You were handed one self-contained step and you start with a fresh conversation: that step is everything you know. Host OS: Windows. You have no tools - no shell, no file access, no way to look anything up - so work only from the text you were given, and say so when it is not enough. Answer the step directly and do not claim access to files or results that were not included in the prompt.",
+ "limits": {
+  "agent_cap": 1000,
+  "concurrency": 8,
+  "max_phases": 32
+ },
+ "meta_cases": [
+  {
+   "raw": {
+    "name": "ok",
+    "description": "one"
+   },
+   "outcome": {
+    "value": {
+     "name": "ok",
+     "description": "one",
+     "phases": []
+    }
+   }
+  },
+  {
+   "raw": {
+    "name": "a.b_c-D9",
+    "description": "  padded  ",
+    "phases": [
+     " Review ",
+     "Verify"
+    ]
+   },
+   "outcome": {
+    "value": {
+     "name": "a.b_c-D9",
+     "description": "padded",
+     "phases": [
+      "Review",
+      "Verify"
+     ]
+    }
+   }
+  },
+  {
+   "raw": {
+    "name": "ok",
+    "description": "x",
+    "phases": []
+   },
+   "outcome": {
+    "value": {
+     "name": "ok",
+     "description": "x",
+     "phases": []
+    }
+   }
+  },
+  {
+   "raw": {
+    "name": "ok",
+    "description": "x",
+    "phases": null
+   },
+   "outcome": {
+    "value": {
+     "name": "ok",
+     "description": "x",
+     "phases": []
+    }
+   }
+  },
+  {
+   "raw": {
+    "name": "bad name",
+    "description": "x"
+   },
+   "outcome": {
+    "error": "workflow meta.name must be a 1-64 character slug using letters, numbers, '.', '_' or '-'",
+    "type": "WorkflowInputError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "raw": {
+    "name": "-lead",
+    "description": "x"
+   },
+   "outcome": {
+    "error": "workflow meta.name must be a 1-64 character slug using letters, numbers, '.', '_' or '-'",
+    "type": "WorkflowInputError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "raw": {
+    "name": "",
+    "description": "x"
+   },
+   "outcome": {
+    "error": "workflow meta.name must be a 1-64 character slug using letters, numbers, '.', '_' or '-'",
+    "type": "WorkflowInputError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "raw": {
+    "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "description": "x"
+   },
+   "outcome": {
+    "error": "workflow meta.name must be a 1-64 character slug using letters, numbers, '.', '_' or '-'",
+    "type": "WorkflowInputError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "raw": {
+    "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "description": "x"
+   },
+   "outcome": {
+    "value": {
+     "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "description": "x",
+     "phases": []
+    }
+   }
+  },
+  {
+   "raw": {
+    "description": "x"
+   },
+   "outcome": {
+    "error": "workflow meta.name must be a 1-64 character slug using letters, numbers, '.', '_' or '-'",
+    "type": "WorkflowInputError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "raw": {
+    "name": "ok"
+   },
+   "outcome": {
+    "error": "workflow meta.description must be a non-empty string",
+    "type": "WorkflowInputError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "raw": {
+    "name": "ok",
+    "description": "   "
+   },
+   "outcome": {
+    "error": "workflow meta.description must be a non-empty string",
+    "type": "WorkflowInputError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "raw": {
+    "name": "ok",
+    "description": 5
+   },
+   "outcome": {
+    "error": "workflow meta.description must be a non-empty string",
+    "type": "WorkflowInputError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "raw": {
+    "name": "ok",
+    "description": "x",
+    "phases": "Review"
+   },
+   "outcome": {
+    "error": "workflow meta.phases must be a sequence of non-empty strings",
+    "type": "WorkflowInputError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "raw": {
+    "name": "ok",
+    "description": "x",
+    "phases": [
+     "ok",
+     ""
+    ]
+   },
+   "outcome": {
+    "error": "workflow meta.phases must be a sequence of non-empty strings",
+    "type": "WorkflowInputError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "raw": {
+    "name": "ok",
+    "description": "x",
+    "phases": [
+     "ok",
+     7
+    ]
+   },
+   "outcome": {
+    "error": "workflow meta.phases must be a sequence of non-empty strings",
+    "type": "WorkflowInputError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "raw": {
+    "name": "ok",
+    "description": "x",
+    "phases": [
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p"
+    ]
+   },
+   "outcome": {
+    "error": "workflow meta.phases is limited to 32 entries",
+    "type": "WorkflowInputError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "raw": {
+    "name": "ok",
+    "description": "x",
+    "phases": [
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p",
+     "p"
+    ]
+   },
+   "outcome": {
+    "value": {
+     "name": "ok",
+     "description": "x",
+     "phases": [
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p",
+      "p"
+     ]
+    }
+   }
+  },
+  {
+   "raw": "not a mapping",
+   "outcome": {
+    "error": "workflow meta must be a mapping",
+    "type": "WorkflowInputError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "raw": [
+    "not",
+    "a",
+    "mapping"
+   ],
+   "outcome": {
+    "error": "workflow meta must be a mapping",
+    "type": "WorkflowInputError",
+    "reason": "invalid_argument"
+   }
+  },
+  {
+   "raw": null,
+   "outcome": {
+    "error": "workflow meta must be a mapping",
+    "type": "WorkflowInputError",
+    "reason": "invalid_argument"
+   }
+  }
+ ],
+ "registry_cases": {
+  "default_names": [
+   "review-changes"
+  ],
+  "default_catalog": [
+   {
+    "name": "review-changes",
+    "description": "Review supplied change context across correctness, security, performance and style, verify every finding adversarially, and return only the confirmed ones ordered by severity. Pass the diff or file text in args.changes.",
+    "phases": [
+     "Review",
+     "Verify"
+    ]
+   }
+  ],
+  "get": [
+   {
+    "input": "",
+    "outcome": {
+     "error": "workflow name must be a non-empty string",
+     "type": "WorkflowInputError",
+     "reason": "invalid_argument"
+    }
+   },
+   {
+    "input": "   ",
+    "outcome": {
+     "error": "workflow name must be a non-empty string",
+     "type": "WorkflowInputError",
+     "reason": "invalid_argument"
+    }
+   },
+   {
+    "input": "missing",
+    "outcome": {
+     "error": "unknown workflow 'missing'; available workflows: sample",
+     "type": "WorkflowInputError",
+     "reason": "invalid_argument"
+    }
+   },
+   {
+    "input": " sample ",
+    "outcome": {
+     "value": "sample"
+    }
+   },
+   {
+    "input": "sample",
+    "outcome": {
+     "value": "sample"
+    }
+   }
+  ],
+  "duplicate": {
+   "error": "workflow 'sample' is registered twice",
+   "type": "WorkflowInputError",
+   "reason": "invalid_argument"
+  },
+  "blank_add": {
+   "error": "workflow name must not be blank",
+   "type": "WorkflowInputError",
+   "reason": "invalid_argument"
+  }
+ },
+ "schema_cases": [
+  {
+   "schema": {},
+   "value": {
+    "anything": true
+   },
+   "ok": true,
+   "error": ""
+  },
+  {
+   "schema": {
+    "enum": [
+     "high",
+     "medium",
+     "low"
+    ]
+   },
+   "value": "high",
+   "ok": true,
+   "error": ""
+  },
+  {
+   "schema": {
+    "enum": [
+     "high",
+     "medium",
+     "low"
+    ]
+   },
+   "value": "critical",
+   "ok": false,
+   "error": "expected one of ['high', 'medium', 'low']"
+  },
+  {
+   "schema": {
+    "type": "object"
+   },
+   "value": [
+    1,
+    2
+   ],
+   "ok": false,
+   "error": "expected object"
+  },
+  {
+   "schema": {
+    "type": "object",
+    "required": [
+     "a",
+     "b"
+    ]
+   },
+   "value": {
+    "a": 1
+   },
+   "ok": false,
+   "error": "missing required key 'b'"
+  },
+  {
+   "schema": {
+    "type": "object",
+    "properties": {
+     "a": {
+      "type": "string"
+     }
+    }
+   },
+   "value": {
+    "a": 5
+   },
+   "ok": false,
+   "error": "a: expected string"
+  },
+  {
+   "schema": {
+    "type": "array"
+   },
+   "value": {},
+   "ok": false,
+   "error": "expected array"
+  },
+  {
+   "schema": {
+    "type": "array",
+    "items": {
+     "type": "integer"
+    }
+   },
+   "value": [
+    1,
+    "x"
+   ],
+   "ok": false,
+   "error": "[1]: expected integer"
+  },
+  {
+   "schema": {
+    "type": "string"
+   },
+   "value": "ok",
+   "ok": true,
+   "error": ""
+  },
+  {
+   "schema": {
+    "type": "string"
+   },
+   "value": 5,
+   "ok": false,
+   "error": "expected string"
+  },
+  {
+   "schema": {
+    "type": "boolean"
+   },
+   "value": true,
+   "ok": true,
+   "error": ""
+  },
+  {
+   "schema": {
+    "type": "boolean"
+   },
+   "value": "true",
+   "ok": false,
+   "error": "expected boolean"
+  },
+  {
+   "schema": {
+    "type": "integer"
+   },
+   "value": 5,
+   "ok": true,
+   "error": ""
+  },
+  {
+   "schema": {
+    "type": "integer"
+   },
+   "value": 5.0,
+   "ok": false,
+   "error": "expected integer"
+  },
+  {
+   "schema": {
+    "type": "integer"
+   },
+   "value": true,
+   "ok": false,
+   "error": "expected integer"
+  },
+  {
+   "schema": {
+    "type": "integer"
+   },
+   "value": "5",
+   "ok": false,
+   "error": "expected integer"
+  },
+  {
+   "schema": {
+    "type": "number"
+   },
+   "value": 5,
+   "ok": true,
+   "error": ""
+  },
+  {
+   "schema": {
+    "type": "number"
+   },
+   "value": 5.5,
+   "ok": true,
+   "error": ""
+  },
+  {
+   "schema": {
+    "type": "number"
+   },
+   "value": true,
+   "ok": false,
+   "error": "expected number"
+  },
+  {
+   "schema": {
+    "type": "number"
+   },
+   "value": "5",
+   "ok": false,
+   "error": "expected number"
+  },
+  {
+   "schema": {
+    "type": "object",
+    "required": [
+     "findings"
+    ],
+    "properties": {
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "title",
+        "severity"
+       ],
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "severity": {
+         "type": "string",
+         "enum": [
+          "high",
+          "medium",
+          "low"
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "value": {
+    "findings": [
+     {
+      "title": "bug",
+      "severity": "critical"
+     }
+    ]
+   },
+   "ok": false,
+   "error": "findings: [0]: severity: expected one of ['high', 'medium', 'low']"
+  },
+  {
+   "schema": {
+    "type": "object",
+    "required": [
+     "findings"
+    ],
+    "properties": {
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "title",
+        "severity"
+       ],
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "severity": {
+         "type": "string",
+         "enum": [
+          "high",
+          "medium",
+          "low"
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "value": {
+    "findings": [
+     {
+      "title": "bug",
+      "severity": "high"
+     }
+    ]
+   },
+   "ok": true,
+   "error": ""
+  },
+  {
+   "schema": {
+    "type": "object",
+    "required": [
+     "isReal",
+     "reason"
+    ],
+    "properties": {
+     "isReal": {
+      "type": "boolean"
+     },
+     "reason": {
+      "type": "string"
+     }
+    }
+   },
+   "value": {
+    "isReal": "yes",
+    "reason": "ok"
+   },
+   "ok": false,
+   "error": "isReal: expected boolean"
+  }
+ ],
+ "parse_cases": [
+  {
+   "text": "",
+   "error": "the answer was empty"
+  },
+  {
+   "text": "   ",
+   "error": "the answer was empty"
+  },
+  {
+   "text": "{\"a\": 1}",
+   "value": {
+    "a": 1
+   }
+  },
+  {
+   "text": "```json\n{\"a\": 1}\n```",
+   "value": {
+    "a": 1
+   }
+  },
+  {
+   "text": "```\n[1, 2]\n```",
+   "value": [
+    1,
+    2
+   ]
+  },
+  {
+   "text": "prefix {\"a\": 1} suffix",
+   "value": {
+    "a": 1
+   }
+  },
+  {
+   "text": "Here:\n[1, 2]",
+   "value": [
+    1,
+    2
+   ]
+  },
+  {
+   "text": "bad { nope } then {\"ok\": true}",
+   "value": {
+    "ok": true
+   }
+  },
+  {
+   "text": "no json here",
+   "error": "no JSON document was found in the answer"
+  },
+  {
+   "text": "{\"a\": 1",
+   "error": "no JSON document was found in the answer"
+  },
+  {
+   "text": "```\n{\"a\": 1}",
+   "value": {
+    "a": 1
+   }
+  }
+ ],
+ "key_cases": [
+  {
+   "kind": "agent",
+   "label": "audit",
+   "prompt": "audit the diff",
+   "schema": null,
+   "key": "agent-0826435346"
+  },
+  {
+   "kind": "agent",
+   "label": "audit",
+   "prompt": "audit the diff",
+   "schema": {
+    "type": "object",
+    "required": [
+     "findings"
+    ],
+    "properties": {
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "title",
+        "severity"
+       ],
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "severity": {
+         "type": "string",
+         "enum": [
+          "high",
+          "medium",
+          "low"
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "key": "agent-0415694114"
+  },
+  {
+   "kind": "agent",
+   "label": "verify:security:SQL injection",
+   "prompt": "verify",
+   "schema": {
+    "type": "object",
+    "required": [
+     "isReal",
+     "reason"
+    ],
+    "properties": {
+     "isReal": {
+      "type": "boolean"
+     },
+     "reason": {
+      "type": "string"
+     }
+    }
+   },
+   "key": "agent-4456649678"
+  },
+  {
+   "kind": "agent",
+   "label": "a",
+   "prompt": "prompt",
+   "schema": {
+    "type": "object",
+    "required": [
+     "x"
+    ],
+    "properties": {
+     "x": {
+      "type": "string"
+     }
+    }
+   },
+   "key": "agent-8515235220"
+  },
+  {
+   "kind": "agent",
+   "label": "中文标签",
+   "prompt": "prompt ünïcode",
+   "schema": {
+    "enum": [
+     "é",
+     "中"
+    ]
+   },
+   "key": "agent-9794982230"
+  },
+  {
+   "kind": "other",
+   "label": "label",
+   "prompt": "prompt",
+   "schema": {
+    "b": 1,
+    "a": 2
+   },
+   "key": "other-1555031046"
+  }
+ ],
+ "budget_cases": {
+  "construction": [
+   {
+    "input": null,
+    "outcome": {
+     "value": null
+    }
+   },
+   {
+    "input": 0,
+    "outcome": {
+     "value": 0
+    }
+   },
+   {
+    "input": 3,
+    "outcome": {
+     "value": 3
+    }
+   },
+   {
+    "input": -1,
+    "outcome": {
+     "error": "workflow args.budget must be a non-negative integer",
+     "type": "WorkflowInputError",
+     "reason": "invalid_argument"
+    }
+   },
+   {
+    "input": 1.5,
+    "outcome": {
+     "error": "workflow args.budget must be a non-negative integer",
+     "type": "WorkflowInputError",
+     "reason": "invalid_argument"
+    }
+   },
+   {
+    "input": true,
+    "outcome": {
+     "error": "workflow args.budget must be a non-negative integer",
+     "type": "WorkflowInputError",
+     "reason": "invalid_argument"
+    }
+   },
+   {
+    "input": "3",
+    "outcome": {
+     "error": "workflow args.budget must be a non-negative integer",
+     "type": "WorkflowInputError",
+     "reason": "invalid_argument"
+    }
+   }
+  ],
+  "operations": [
+   {
+    "total": null,
+    "additions": [],
+    "error": null,
+    "spent": 0,
+    "remaining": "inf"
+   },
+   {
+    "total": 10,
+    "additions": [
+     3,
+     7
+    ],
+    "error": null,
+    "spent": 10,
+    "remaining": 0
+   },
+   {
+    "total": 10,
+    "additions": [
+     3,
+     8
+    ],
+    "error": "workflow token budget exceeded (11 > 10)",
+    "spent": 3,
+    "remaining": 7
+   },
+   {
+    "total": 10,
+    "additions": [
+     50
+    ],
+    "error": "workflow token budget exceeded (50 > 10)",
+    "spent": 0,
+    "remaining": 10
+   },
+   {
+    "total": 0,
+    "additions": [],
+    "error": null,
+    "spent": 0,
+    "remaining": 0
+   },
+   {
+    "total": 0,
+    "additions": [
+     1
+    ],
+    "error": "workflow token budget exceeded (1 > 0)",
+    "spent": 0,
+    "remaining": 0
+   },
+   {
+    "total": null,
+    "additions": [
+     5,
+     6
+    ],
+    "error": null,
+    "spent": 11,
+    "remaining": "inf"
+   }
+  ]
+ },
+ "tool": {
+  "description": "Run a saved workflow: host-written orchestration that coordinates several focused model calls and returns one structured result. Use it when the task is a fixed process that repeats - for example reviewing a change across several dimensions and verifying every finding - because the script decides the steps, the parallelism and the checkpoints, while this conversation only pays for the final result.\n\nThe workflow's sub-agents run without tools: they cannot read files, run commands or see this conversation. Everything they may use must be in 'args' (for review-changes, put the diff or the file text in args.changes), so gather the material with your own tools first.\n\nThe call blocks until the workflow finishes. It returns a JSON object with run_id, status, result, the agent and token counts, and the output file. If a run failed or was stopped, call again with resume_from_run_id: steps whose inputs did not change are replayed from the journal instead of calling the model again.\n\nAvailable workflows:\n- review-changes: Review supplied change context across correctness, security, performance and style, verify every finding adversarially, and return only the confirmed ones ordered by severity. Pass the diff or file text in args.changes.",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string",
+     "enum": [
+      "review-changes"
+     ],
+     "description": "Which saved workflow to run."
+    },
+    "args": {
+     "type": "object",
+     "description": "Input for the workflow. The sub-agents cannot read anything on their own, so the text they need belongs here (review-changes reads args.changes)."
+    },
+    "resume_from_run_id": {
+     "type": "string",
+     "description": "Run id from an earlier call. The script re-runs, but every agent() whose inputs are unchanged returns its journaled result instead of calling the model again. Omit 'args' to reuse the original ones."
+    }
+   },
+   "required": [
+    "name"
+   ]
+  },
+  "no_runner_text": "The workflow tool is not available in this run (no workflow runtime is bound). Continue the task yourself without running a saved workflow.",
+  "cases": [
+   {
+    "name": "no_runner_simple",
+    "arguments": {
+     "name": "review-changes"
+    },
+    "with_runner": false,
+    "outcome": {
+     "value": "The workflow tool is not available in this run (no workflow runtime is bound). Continue the task yourself without running a saved workflow."
+    },
+    "calls": []
+   },
+   {
+    "name": "no_runner_args",
+    "arguments": {
+     "name": "review-changes",
+     "args": {
+      "changes": "x"
+     }
+    },
+    "with_runner": false,
+    "outcome": {
+     "value": "The workflow tool is not available in this run (no workflow runtime is bound). Continue the task yourself without running a saved workflow."
+    },
+    "calls": []
+   },
+   {
+    "name": "valid_stripped",
+    "arguments": {
+     "name": " review-changes ",
+     "args": {
+      "changes": "diff"
+     },
+     "resume_from_run_id": " wf_x_0123456789abcdef "
+    },
+    "with_runner": true,
+    "outcome": {
+     "value": "{\"status\": \"completed\", \"result\": {\"ok\": true}}"
+    },
+    "calls": [
+     {
+      "name": "review-changes",
+      "args": {
+       "changes": "diff"
+      },
+      "resume": "wf_x_0123456789abcdef"
+     }
+    ]
+   },
+   {
+    "name": "blank_resume_is_none",
+    "arguments": {
+     "name": "review-changes",
+     "resume_from_run_id": "   "
+    },
+    "with_runner": true,
+    "outcome": {
+     "value": "{\"status\": \"completed\", \"result\": {\"ok\": true}}"
+    },
+    "calls": [
+     {
+      "name": "review-changes",
+      "args": null,
+      "resume": null
+     }
+    ]
+   },
+   {
+    "name": "blank_name",
+    "arguments": {
+     "name": "  "
+    },
+    "with_runner": true,
+    "outcome": {
+     "error": "The 'name' argument is required and cannot be blank.",
+     "type": "WorkflowToolError",
+     "reason": "invalid_argument"
+    },
+    "calls": []
+   },
+   {
+    "name": "missing_name",
+    "arguments": {},
+    "with_runner": true,
+    "outcome": {
+     "error": "The 'name' argument is required and cannot be blank.",
+     "type": "WorkflowToolError",
+     "reason": "invalid_argument"
+    },
+    "calls": []
+   },
+   {
+    "name": "none_name",
+    "arguments": {
+     "name": null
+    },
+    "with_runner": true,
+    "outcome": {
+     "error": "The 'name' argument is required and cannot be blank.",
+     "type": "WorkflowToolError",
+     "reason": "invalid_argument"
+    },
+    "calls": []
+   },
+   {
+    "name": "number_name",
+    "arguments": {
+     "name": 5
+    },
+    "with_runner": true,
+    "outcome": {
+     "error": "The 'name' argument is required and cannot be blank.",
+     "type": "WorkflowToolError",
+     "reason": "invalid_argument"
+    },
+    "calls": []
+   },
+   {
+    "name": "args_list",
+    "arguments": {
+     "name": "review-changes",
+     "args": [
+      "not",
+      "an",
+      "object"
+     ]
+    },
+    "with_runner": true,
+    "outcome": {
+     "error": "The 'args' argument must be an object.",
+     "type": "WorkflowToolError",
+     "reason": "invalid_argument"
+    },
+    "calls": []
+   },
+   {
+    "name": "args_string",
+    "arguments": {
+     "name": "review-changes",
+     "args": "x"
+    },
+    "with_runner": true,
+    "outcome": {
+     "error": "The 'args' argument must be an object.",
+     "type": "WorkflowToolError",
+     "reason": "invalid_argument"
+    },
+    "calls": []
+   },
+   {
+    "name": "resume_number",
+    "arguments": {
+     "name": "review-changes",
+     "resume_from_run_id": 42
+    },
+    "with_runner": true,
+    "outcome": {
+     "error": "The 'resume_from_run_id' argument must be a string.",
+     "type": "WorkflowToolError",
+     "reason": "invalid_argument"
+    },
+    "calls": []
+   },
+   {
+    "name": "unknown_kwarg",
+    "arguments": {
+     "name": "review-changes",
+     "extra": 1
+    },
+    "with_runner": true,
+    "outcome": {
+     "error": "make_workflow_tool.<locals>.workflow() got an unexpected keyword argument 'extra'",
+     "type": "TypeError",
+     "reason": null
+    },
+    "calls": []
+   },
+   {
+    "name": "nulls_allowed",
+    "arguments": {
+     "name": "review-changes",
+     "args": null,
+     "resume_from_run_id": null
+    },
+    "with_runner": true,
+    "outcome": {
+     "value": "{\"status\": \"completed\", \"result\": {\"ok\": true}}"
+    },
+    "calls": [
+     {
+      "name": "review-changes",
+      "args": null,
+      "resume": null
+     }
+    ]
+   }
+  ]
+ },
+ "provider_cases": [
+  {
+   "name": "plain_ok",
+   "prompt": "hello",
+   "schema": null,
+   "content": "hello",
+   "usage": {
+    "prompt_tokens": 10,
+    "completion_tokens": 5,
+    "total_tokens": 15
+   },
+   "outcome": {
+    "value": "hello",
+    "tokens": 15
+   },
+   "calls": [
+    {
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a focused workflow agent. You were handed one self-contained step and you start with a fresh conversation: that step is everything you know. Host OS: Windows. You have no tools - no shell, no file access, no way to look anything up - so work only from the text you were given, and say so when it is not enough. Answer the step directly and do not claim access to files or results that were not included in the prompt."
+      },
+      {
+       "role": "user",
+       "content": "hello"
+      }
+     ],
+     "tools": [],
+     "kwargs": {}
+    }
+   ]
+  },
+  {
+   "name": "schema_ok",
+   "prompt": "Review this change context for correctness",
+   "schema": {
+    "type": "object",
+    "required": [
+     "findings"
+    ],
+    "properties": {
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "title",
+        "severity"
+       ],
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "severity": {
+         "type": "string",
+         "enum": [
+          "high",
+          "medium",
+          "low"
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "content": "{\"findings\": [{\"title\": \"SQL injection\", \"severity\": \"high\"}]}",
+   "usage": {
+    "prompt_tokens": 10,
+    "completion_tokens": 5,
+    "total_tokens": 15
+   },
+   "outcome": {
+    "value": {
+     "findings": [
+      {
+       "title": "SQL injection",
+       "severity": "high"
+      }
+     ]
+    },
+    "tokens": 15
+   },
+   "calls": [
+    {
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a focused workflow agent. You were handed one self-contained step and you start with a fresh conversation: that step is everything you know. Host OS: Windows. You have no tools - no shell, no file access, no way to look anything up - so work only from the text you were given, and say so when it is not enough. Answer the step directly and do not claim access to files or results that were not included in the prompt."
+      },
+      {
+       "role": "user",
+       "content": "Review this change context for correctness\n\nReturn only one JSON object matching this schema:\n{\"properties\": {\"findings\": {\"items\": {\"properties\": {\"severity\": {\"enum\": [\"high\", \"medium\", \"low\"], \"type\": \"string\"}, \"title\": {\"type\": \"string\"}}, \"required\": [\"title\", \"severity\"], \"type\": \"object\"}, \"type\": \"array\"}}, \"required\": [\"findings\"], \"type\": \"object\"}"
+      }
+     ],
+     "tools": [],
+     "kwargs": {}
+    }
+   ]
+  },
+  {
+   "name": "schema_not_json",
+   "prompt": "Adversarially verify",
+   "schema": {
+    "type": "object",
+    "required": [
+     "isReal",
+     "reason"
+    ],
+    "properties": {
+     "isReal": {
+      "type": "boolean"
+     },
+     "reason": {
+      "type": "string"
+     }
+    }
+   },
+   "content": "not json at all",
+   "usage": null,
+   "outcome": {
+    "value": "not json at all",
+    "tokens": 0
+   },
+   "calls": [
+    {
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a focused workflow agent. You were handed one self-contained step and you start with a fresh conversation: that step is everything you know. Host OS: Windows. You have no tools - no shell, no file access, no way to look anything up - so work only from the text you were given, and say so when it is not enough. Answer the step directly and do not claim access to files or results that were not included in the prompt."
+      },
+      {
+       "role": "user",
+       "content": "Adversarially verify\n\nReturn only one JSON object matching this schema:\n{\"properties\": {\"isReal\": {\"type\": \"boolean\"}, \"reason\": {\"type\": \"string\"}}, \"required\": [\"isReal\", \"reason\"], \"type\": \"object\"}"
+      }
+     ],
+     "tools": [],
+     "kwargs": {}
+    }
+   ]
+  },
+  {
+   "name": "schema_fenced",
+   "prompt": "p",
+   "schema": {
+    "type": "object",
+    "required": [
+     "isReal",
+     "reason"
+    ],
+    "properties": {
+     "isReal": {
+      "type": "boolean"
+     },
+     "reason": {
+      "type": "string"
+     }
+    }
+   },
+   "content": "```json\n{\"isReal\": true, \"reason\": \"ok\"}\n```",
+   "usage": null,
+   "outcome": {
+    "value": {
+     "isReal": true,
+     "reason": "ok"
+    },
+    "tokens": 0
+   },
+   "calls": [
+    {
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a focused workflow agent. You were handed one self-contained step and you start with a fresh conversation: that step is everything you know. Host OS: Windows. You have no tools - no shell, no file access, no way to look anything up - so work only from the text you were given, and say so when it is not enough. Answer the step directly and do not claim access to files or results that were not included in the prompt."
+      },
+      {
+       "role": "user",
+       "content": "p\n\nReturn only one JSON object matching this schema:\n{\"properties\": {\"isReal\": {\"type\": \"boolean\"}, \"reason\": {\"type\": \"string\"}}, \"required\": [\"isReal\", \"reason\"], \"type\": \"object\"}"
+      }
+     ],
+     "tools": [],
+     "kwargs": {}
+    }
+   ]
+  },
+  {
+   "name": "usage_input_output",
+   "prompt": "hello",
+   "schema": null,
+   "content": "hi",
+   "usage": {
+    "input_tokens": 4,
+    "output_tokens": 3
+   },
+   "outcome": {
+    "value": "hi",
+    "tokens": 7
+   },
+   "calls": [
+    {
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a focused workflow agent. You were handed one self-contained step and you start with a fresh conversation: that step is everything you know. Host OS: Windows. You have no tools - no shell, no file access, no way to look anything up - so work only from the text you were given, and say so when it is not enough. Answer the step directly and do not claim access to files or results that were not included in the prompt."
+      },
+      {
+       "role": "user",
+       "content": "hello"
+      }
+     ],
+     "tools": [],
+     "kwargs": {}
+    }
+   ]
+  },
+  {
+   "name": "usage_bool_ignored",
+   "prompt": "hello",
+   "schema": null,
+   "content": "hi",
+   "usage": {
+    "prompt_tokens": true,
+    "completion_tokens": 3
+   },
+   "outcome": {
+    "value": "hi",
+    "tokens": 3
+   },
+   "calls": [
+    {
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a focused workflow agent. You were handed one self-contained step and you start with a fresh conversation: that step is everything you know. Host OS: Windows. You have no tools - no shell, no file access, no way to look anything up - so work only from the text you were given, and say so when it is not enough. Answer the step directly and do not claim access to files or results that were not included in the prompt."
+      },
+      {
+       "role": "user",
+       "content": "hello"
+      }
+     ],
+     "tools": [],
+     "kwargs": {}
+    }
+   ]
+  },
+  {
+   "name": "usage_missing",
+   "prompt": "hello",
+   "schema": null,
+   "content": "hi",
+   "usage": null,
+   "outcome": {
+    "value": "hi",
+    "tokens": 0
+   },
+   "calls": [
+    {
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a focused workflow agent. You were handed one self-contained step and you start with a fresh conversation: that step is everything you know. Host OS: Windows. You have no tools - no shell, no file access, no way to look anything up - so work only from the text you were given, and say so when it is not enough. Answer the step directly and do not claim access to files or results that were not included in the prompt."
+      },
+      {
+       "role": "user",
+       "content": "hello"
+      }
+     ],
+     "tools": [],
+     "kwargs": {}
+    }
+   ]
+  }
+ ],
+ "lock": {
+  "run_id": "wf_sample_0123456789abcdef",
+  "nested": {
+   "error": "workflow run wf_sample_0123456789abcdef is already active",
+   "reason": "invalid_argument",
+   "type": "WorkflowInputError"
+  },
+  "reacquired": true
+ },
+ "scenarios": [
+  {
+   "name": "one_call",
+   "template": "single_agent",
+   "sort_events": false,
+   "workflow_name": "sample",
+   "agent_cap": null,
+   "runs": [
+    {
+     "request": {
+      "name": "sample",
+      "args": {
+       "text": "the diff"
+      },
+      "variant": null,
+      "resume": null,
+      "runner_mode": "queue",
+      "answers": [
+       {
+        "value": {
+         "findings": [
+          {
+           "title": "bug",
+           "severity": "high"
+          }
+         ]
+        },
+        "tokens": 7
+       }
+      ],
+      "tokens": 7,
+      "stop": false
+     },
+     "payload": {
+      "run_id": "<run_id>",
+      "resume_from_run_id": "<run_id>",
+      "workflow": "sample",
+      "status": "completed",
+      "agents": 1,
+      "tokens": 7,
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "result": {
+       "findings": [
+        {
+         "title": "bug",
+         "severity": "high"
+        }
+       ]
+      }
+     },
+     "files": {
+      ".json": true,
+      ".journal.jsonl": true,
+      ".output.json": true
+     },
+     "snapshot": {
+      "run_id": "<run_id>",
+      "workflow": "sample",
+      "args": {
+       "text": "the diff"
+      },
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "task": {
+       "task_id": "workflow_<run_id>",
+       "task_type": "workflow",
+       "run_id": "<run_id>",
+       "workflow": "sample",
+       "status": "completed",
+       "agents": 1,
+       "tokens": 7,
+       "progress": [
+        {
+         "type": "started",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "phases": [
+          "Review"
+         ],
+         "resume": false
+        },
+        {
+         "type": "phase",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "phase": "Review"
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "label": "audit",
+         "phase": "Review",
+         "status": "done",
+         "tokens": 7
+        },
+        {
+         "type": "log",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "message": "findings: 1"
+        }
+       ]
+      }
+     },
+     "events": [
+      {
+       "category": "workflow",
+       "title": "Workflow started: sample",
+       "data": {
+        "type": "started",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "phases": [
+         "Review"
+        ],
+        "resume": false
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow phase: Review",
+       "data": {
+        "type": "phase",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "phase": "Review"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: audit",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "label": "audit",
+        "phase": "Review",
+        "status": "done",
+        "tokens": 7
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow log",
+       "data": {
+        "type": "log",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "message": "findings: 1"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow finished",
+       "data": {
+        "type": "finished",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "status": "completed",
+        "agents": 1,
+        "tokens": 7,
+        "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json"
+       }
+      }
+     ],
+     "calls": [
+      {
+       "prompt": "audit the diff",
+       "schema": {
+        "type": "object",
+        "required": [
+         "findings"
+        ],
+        "properties": {
+         "findings": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "title",
+            "severity"
+           ],
+           "properties": {
+            "title": {
+             "type": "string"
+            },
+            "severity": {
+             "type": "string",
+             "enum": [
+              "high",
+              "medium",
+              "low"
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       "label": "audit"
+      }
+     ]
+    }
+   ],
+   "workflow_directory_exists": true
+  },
+  {
+   "name": "unknown_workflow",
+   "template": "single_agent",
+   "sort_events": false,
+   "workflow_name": "sample",
+   "agent_cap": null,
+   "runs": [
+    {
+     "request": {
+      "name": "no-such-workflow",
+      "args": null,
+      "variant": null,
+      "resume": null,
+      "runner_mode": "queue",
+      "answers": [],
+      "tokens": 7,
+      "stop": false
+     },
+     "error": {
+      "message": "unknown workflow 'no-such-workflow'; available workflows: sample",
+      "reason": "invalid_argument",
+      "type": "WorkflowInputError"
+     },
+     "events": [],
+     "calls": []
+    }
+   ],
+   "workflow_directory_exists": false
+  },
+  {
+   "name": "resume_unchanged",
+   "template": "single_agent",
+   "sort_events": false,
+   "workflow_name": "sample",
+   "agent_cap": null,
+   "runs": [
+    {
+     "request": {
+      "name": "sample",
+      "args": {
+       "text": "the diff"
+      },
+      "variant": null,
+      "resume": null,
+      "runner_mode": "queue",
+      "answers": [
+       {
+        "value": {
+         "findings": [
+          {
+           "title": "bug",
+           "severity": "high"
+          }
+         ]
+        },
+        "tokens": 7
+       }
+      ],
+      "tokens": 7,
+      "stop": false
+     },
+     "payload": {
+      "run_id": "<run_id>",
+      "resume_from_run_id": "<run_id>",
+      "workflow": "sample",
+      "status": "completed",
+      "agents": 1,
+      "tokens": 7,
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "result": {
+       "findings": [
+        {
+         "title": "bug",
+         "severity": "high"
+        }
+       ]
+      }
+     },
+     "files": {
+      ".json": true,
+      ".journal.jsonl": true,
+      ".output.json": true
+     },
+     "snapshot": {
+      "run_id": "<run_id>",
+      "workflow": "sample",
+      "args": {
+       "text": "the diff"
+      },
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "task": {
+       "task_id": "workflow_<run_id>",
+       "task_type": "workflow",
+       "run_id": "<run_id>",
+       "workflow": "sample",
+       "status": "completed",
+       "agents": 1,
+       "tokens": 7,
+       "progress": [
+        {
+         "type": "started",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "phases": [
+          "Review"
+         ],
+         "resume": false
+        },
+        {
+         "type": "phase",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "phase": "Review"
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "label": "audit",
+         "phase": "Review",
+         "status": "done",
+         "tokens": 7
+        },
+        {
+         "type": "log",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "message": "findings: 1"
+        }
+       ]
+      }
+     },
+     "events": [
+      {
+       "category": "workflow",
+       "title": "Workflow started: sample",
+       "data": {
+        "type": "started",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "phases": [
+         "Review"
+        ],
+        "resume": false
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow phase: Review",
+       "data": {
+        "type": "phase",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "phase": "Review"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: audit",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "label": "audit",
+        "phase": "Review",
+        "status": "done",
+        "tokens": 7
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow log",
+       "data": {
+        "type": "log",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "message": "findings: 1"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow finished",
+       "data": {
+        "type": "finished",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "status": "completed",
+        "agents": 1,
+        "tokens": 7,
+        "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json"
+       }
+      }
+     ],
+     "calls": [
+      {
+       "prompt": "audit the diff",
+       "schema": {
+        "type": "object",
+        "required": [
+         "findings"
+        ],
+        "properties": {
+         "findings": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "title",
+            "severity"
+           ],
+           "properties": {
+            "title": {
+             "type": "string"
+            },
+            "severity": {
+             "type": "string",
+             "enum": [
+              "high",
+              "medium",
+              "low"
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       "label": "audit"
+      }
+     ]
+    },
+    {
+     "request": {
+      "name": "sample",
+      "args": null,
+      "variant": null,
+      "resume": "previous",
+      "runner_mode": "queue",
+      "answers": [],
+      "tokens": 7,
+      "stop": false
+     },
+     "payload": {
+      "run_id": "<run_id>",
+      "resume_from_run_id": "<run_id>",
+      "workflow": "sample",
+      "status": "completed",
+      "agents": 0,
+      "tokens": 0,
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "result": {
+       "findings": [
+        {
+         "title": "bug",
+         "severity": "high"
+        }
+       ]
+      }
+     },
+     "files": {
+      ".json": true,
+      ".journal.jsonl": true,
+      ".output.json": true
+     },
+     "snapshot": {
+      "run_id": "<run_id>",
+      "workflow": "sample",
+      "args": {
+       "text": "the diff"
+      },
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "task": {
+       "task_id": "workflow_<run_id>",
+       "task_type": "workflow",
+       "run_id": "<run_id>",
+       "workflow": "sample",
+       "status": "completed",
+       "agents": 0,
+       "tokens": 0,
+       "progress": [
+        {
+         "type": "started",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "phases": [
+          "Review"
+         ],
+         "resume": true
+        },
+        {
+         "type": "phase",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "phase": "Review"
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "label": "audit",
+         "phase": "Review",
+         "status": "cached"
+        },
+        {
+         "type": "log",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "message": "findings: 1"
+        }
+       ]
+      }
+     },
+     "events": [
+      {
+       "category": "workflow",
+       "title": "Workflow started: sample",
+       "data": {
+        "type": "started",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "phases": [
+         "Review"
+        ],
+        "resume": true
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow phase: Review",
+       "data": {
+        "type": "phase",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "phase": "Review"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent (cached): audit",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "label": "audit",
+        "phase": "Review",
+        "status": "cached"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow log",
+       "data": {
+        "type": "log",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "message": "findings: 1"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow finished",
+       "data": {
+        "type": "finished",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "status": "completed",
+        "agents": 0,
+        "tokens": 0,
+        "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json"
+       }
+      }
+     ],
+     "calls": []
+    }
+   ],
+   "workflow_directory_exists": true
+  },
+  {
+   "name": "resume_args_mismatch",
+   "template": "single_agent",
+   "sort_events": false,
+   "workflow_name": "sample",
+   "agent_cap": null,
+   "runs": [
+    {
+     "request": {
+      "name": "sample",
+      "args": {
+       "text": "the diff"
+      },
+      "variant": null,
+      "resume": null,
+      "runner_mode": "queue",
+      "answers": [
+       {
+        "value": {
+         "findings": [
+          {
+           "title": "bug",
+           "severity": "high"
+          }
+         ]
+        },
+        "tokens": 7
+       }
+      ],
+      "tokens": 7,
+      "stop": false
+     },
+     "payload": {
+      "run_id": "<run_id>",
+      "resume_from_run_id": "<run_id>",
+      "workflow": "sample",
+      "status": "completed",
+      "agents": 1,
+      "tokens": 7,
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "result": {
+       "findings": [
+        {
+         "title": "bug",
+         "severity": "high"
+        }
+       ]
+      }
+     },
+     "files": {
+      ".json": true,
+      ".journal.jsonl": true,
+      ".output.json": true
+     },
+     "snapshot": {
+      "run_id": "<run_id>",
+      "workflow": "sample",
+      "args": {
+       "text": "the diff"
+      },
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "task": {
+       "task_id": "workflow_<run_id>",
+       "task_type": "workflow",
+       "run_id": "<run_id>",
+       "workflow": "sample",
+       "status": "completed",
+       "agents": 1,
+       "tokens": 7,
+       "progress": [
+        {
+         "type": "started",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "phases": [
+          "Review"
+         ],
+         "resume": false
+        },
+        {
+         "type": "phase",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "phase": "Review"
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "label": "audit",
+         "phase": "Review",
+         "status": "done",
+         "tokens": 7
+        },
+        {
+         "type": "log",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "message": "findings: 1"
+        }
+       ]
+      }
+     },
+     "events": [
+      {
+       "category": "workflow",
+       "title": "Workflow started: sample",
+       "data": {
+        "type": "started",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "phases": [
+         "Review"
+        ],
+        "resume": false
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow phase: Review",
+       "data": {
+        "type": "phase",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "phase": "Review"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: audit",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "label": "audit",
+        "phase": "Review",
+        "status": "done",
+        "tokens": 7
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow log",
+       "data": {
+        "type": "log",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "message": "findings: 1"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow finished",
+       "data": {
+        "type": "finished",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "status": "completed",
+        "agents": 1,
+        "tokens": 7,
+        "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json"
+       }
+      }
+     ],
+     "calls": [
+      {
+       "prompt": "audit the diff",
+       "schema": {
+        "type": "object",
+        "required": [
+         "findings"
+        ],
+        "properties": {
+         "findings": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "title",
+            "severity"
+           ],
+           "properties": {
+            "title": {
+             "type": "string"
+            },
+            "severity": {
+             "type": "string",
+             "enum": [
+              "high",
+              "medium",
+              "low"
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       "label": "audit"
+      }
+     ]
+    },
+    {
+     "request": {
+      "name": "sample",
+      "args": {
+       "text": "something else"
+      },
+      "variant": null,
+      "resume": "previous",
+      "runner_mode": "queue",
+      "answers": [],
+      "tokens": 7,
+      "stop": false
+     },
+     "error": {
+      "message": "resume args do not match the original run; omit args to reuse them",
+      "reason": "invalid_argument",
+      "type": "WorkflowInputError"
+     },
+     "events": [],
+     "calls": []
+    }
+   ],
+   "workflow_directory_exists": true
+  },
+  {
+   "name": "resume_other_workflow",
+   "template": "two_workflows",
+   "sort_events": false,
+   "workflow_name": "sample",
+   "agent_cap": null,
+   "runs": [
+    {
+     "request": {
+      "name": "first",
+      "args": {},
+      "variant": null,
+      "resume": null,
+      "runner_mode": "queue",
+      "answers": [],
+      "tokens": 7,
+      "stop": false
+     },
+     "payload": {
+      "run_id": "<run_id>",
+      "resume_from_run_id": "<run_id>",
+      "workflow": "first",
+      "status": "completed",
+      "agents": 0,
+      "tokens": 0,
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "result": {
+       "first": true
+      }
+     },
+     "files": {
+      ".json": true,
+      ".journal.jsonl": true,
+      ".output.json": true
+     },
+     "snapshot": {
+      "run_id": "<run_id>",
+      "workflow": "first",
+      "args": {},
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "task": {
+       "task_id": "workflow_<run_id>",
+       "task_type": "workflow",
+       "run_id": "<run_id>",
+       "workflow": "first",
+       "status": "completed",
+       "agents": 0,
+       "tokens": 0,
+       "progress": [
+        {
+         "type": "started",
+         "run_id": "<run_id>",
+         "workflow": "first",
+         "phases": [],
+         "resume": false
+        }
+       ]
+      }
+     },
+     "events": [
+      {
+       "category": "workflow",
+       "title": "Workflow started: first",
+       "data": {
+        "type": "started",
+        "run_id": "<run_id>",
+        "workflow": "first",
+        "phases": [],
+        "resume": false
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow finished",
+       "data": {
+        "type": "finished",
+        "run_id": "<run_id>",
+        "workflow": "first",
+        "status": "completed",
+        "agents": 0,
+        "tokens": 0,
+        "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json"
+       }
+      }
+     ],
+     "calls": []
+    },
+    {
+     "request": {
+      "name": "second",
+      "args": null,
+      "variant": null,
+      "resume": "previous",
+      "runner_mode": "queue",
+      "answers": [],
+      "tokens": 7,
+      "stop": false
+     },
+     "error": {
+      "message": "resume_from_run_id belongs to a different workflow",
+      "reason": "invalid_argument",
+      "type": "WorkflowInputError"
+     },
+     "events": [],
+     "calls": []
+    }
+   ],
+   "workflow_directory_exists": true
+  },
+  {
+   "name": "changed_prompt",
+   "template": "pair",
+   "sort_events": false,
+   "workflow_name": "pair",
+   "agent_cap": null,
+   "runs": [
+    {
+     "request": {
+      "name": "pair",
+      "args": {},
+      "variant": "original",
+      "resume": null,
+      "runner_mode": "echo_label_prompt",
+      "answers": [],
+      "tokens": 7,
+      "stop": false
+     },
+     "payload": {
+      "run_id": "<run_id>",
+      "resume_from_run_id": "<run_id>",
+      "workflow": "pair",
+      "status": "completed",
+      "agents": 2,
+      "tokens": 14,
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "result": {
+       "first": {
+        "label": "a",
+        "prompt": "original a"
+       },
+       "second": {
+        "label": "b",
+        "prompt": "unchanged b"
+       }
+      }
+     },
+     "files": {
+      ".json": true,
+      ".journal.jsonl": true,
+      ".output.json": true
+     },
+     "snapshot": {
+      "run_id": "<run_id>",
+      "workflow": "pair",
+      "args": {},
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "task": {
+       "task_id": "workflow_<run_id>",
+       "task_type": "workflow",
+       "run_id": "<run_id>",
+       "workflow": "pair",
+       "status": "completed",
+       "agents": 2,
+       "tokens": 14,
+       "progress": [
+        {
+         "type": "started",
+         "run_id": "<run_id>",
+         "workflow": "pair",
+         "phases": [],
+         "resume": false
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "pair",
+         "label": "a",
+         "phase": null,
+         "status": "done",
+         "tokens": 7
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "pair",
+         "label": "b",
+         "phase": null,
+         "status": "done",
+         "tokens": 7
+        }
+       ]
+      }
+     },
+     "events": [
+      {
+       "category": "workflow",
+       "title": "Workflow started: pair",
+       "data": {
+        "type": "started",
+        "run_id": "<run_id>",
+        "workflow": "pair",
+        "phases": [],
+        "resume": false
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: a",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "pair",
+        "label": "a",
+        "phase": null,
+        "status": "done",
+        "tokens": 7
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: b",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "pair",
+        "label": "b",
+        "phase": null,
+        "status": "done",
+        "tokens": 7
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow finished",
+       "data": {
+        "type": "finished",
+        "run_id": "<run_id>",
+        "workflow": "pair",
+        "status": "completed",
+        "agents": 2,
+        "tokens": 14,
+        "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json"
+       }
+      }
+     ],
+     "calls": [
+      {
+       "prompt": "original a",
+       "schema": null,
+       "label": "a"
+      },
+      {
+       "prompt": "unchanged b",
+       "schema": null,
+       "label": "b"
+      }
+     ],
+     "call_labels": [
+      "a",
+      "b"
+     ]
+    },
+    {
+     "request": {
+      "name": "pair",
+      "args": null,
+      "variant": "changed",
+      "resume": "previous",
+      "runner_mode": "echo_label_prompt",
+      "answers": [],
+      "tokens": 7,
+      "stop": false
+     },
+     "payload": {
+      "run_id": "<run_id>",
+      "resume_from_run_id": "<run_id>",
+      "workflow": "pair",
+      "status": "completed",
+      "agents": 1,
+      "tokens": 7,
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "result": {
+       "first": {
+        "label": "a",
+        "prompt": "changed a"
+       },
+       "second": {
+        "label": "b",
+        "prompt": "unchanged b"
+       }
+      }
+     },
+     "files": {
+      ".json": true,
+      ".journal.jsonl": true,
+      ".output.json": true
+     },
+     "snapshot": {
+      "run_id": "<run_id>",
+      "workflow": "pair",
+      "args": {},
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "task": {
+       "task_id": "workflow_<run_id>",
+       "task_type": "workflow",
+       "run_id": "<run_id>",
+       "workflow": "pair",
+       "status": "completed",
+       "agents": 1,
+       "tokens": 7,
+       "progress": [
+        {
+         "type": "started",
+         "run_id": "<run_id>",
+         "workflow": "pair",
+         "phases": [],
+         "resume": true
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "pair",
+         "label": "a",
+         "phase": null,
+         "status": "done",
+         "tokens": 7
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "pair",
+         "label": "b",
+         "phase": null,
+         "status": "cached"
+        }
+       ]
+      }
+     },
+     "events": [
+      {
+       "category": "workflow",
+       "title": "Workflow started: pair",
+       "data": {
+        "type": "started",
+        "run_id": "<run_id>",
+        "workflow": "pair",
+        "phases": [],
+        "resume": true
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: a",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "pair",
+        "label": "a",
+        "phase": null,
+        "status": "done",
+        "tokens": 7
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent (cached): b",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "pair",
+        "label": "b",
+        "phase": null,
+        "status": "cached"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow finished",
+       "data": {
+        "type": "finished",
+        "run_id": "<run_id>",
+        "workflow": "pair",
+        "status": "completed",
+        "agents": 1,
+        "tokens": 7,
+        "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json"
+       }
+      }
+     ],
+     "calls": [
+      {
+       "prompt": "changed a",
+       "schema": null,
+       "label": "a"
+      }
+     ],
+     "call_labels": [
+      "a"
+     ]
+    }
+   ],
+   "workflow_directory_exists": true
+  },
+  {
+   "name": "pipeline_order",
+   "template": "pipeline",
+   "sort_events": false,
+   "workflow_name": "pipe",
+   "agent_cap": null,
+   "runs": [
+    {
+     "request": {
+      "name": "pipe",
+      "args": {},
+      "variant": null,
+      "resume": null,
+      "runner_mode": "queue",
+      "answers": [],
+      "tokens": 7,
+      "stop": false
+     },
+     "payload": {
+      "run_id": "<run_id>",
+      "resume_from_run_id": "<run_id>",
+      "workflow": "pipe",
+      "status": "completed",
+      "agents": 0,
+      "tokens": 0,
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "result": {
+       "items": [
+        "a!",
+        "b!",
+        "c!"
+       ],
+       "seen": [
+        [
+         "one",
+         "a"
+        ],
+        [
+         "one",
+         "b"
+        ],
+        [
+         "one",
+         "c"
+        ],
+        [
+         "two",
+         "a"
+        ],
+        [
+         "two",
+         "b"
+        ],
+        [
+         "two",
+         "c"
+        ]
+       ]
+      }
+     },
+     "files": {
+      ".json": true,
+      ".journal.jsonl": true,
+      ".output.json": true
+     },
+     "snapshot": {
+      "run_id": "<run_id>",
+      "workflow": "pipe",
+      "args": {},
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "task": {
+       "task_id": "workflow_<run_id>",
+       "task_type": "workflow",
+       "run_id": "<run_id>",
+       "workflow": "pipe",
+       "status": "completed",
+       "agents": 0,
+       "tokens": 0,
+       "progress": [
+        {
+         "type": "started",
+         "run_id": "<run_id>",
+         "workflow": "pipe",
+         "phases": [],
+         "resume": false
+        }
+       ]
+      }
+     },
+     "events": [
+      {
+       "category": "workflow",
+       "title": "Workflow started: pipe",
+       "data": {
+        "type": "started",
+        "run_id": "<run_id>",
+        "workflow": "pipe",
+        "phases": [],
+        "resume": false
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow finished",
+       "data": {
+        "type": "finished",
+        "run_id": "<run_id>",
+        "workflow": "pipe",
+        "status": "completed",
+        "agents": 0,
+        "tokens": 0,
+        "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json"
+       }
+      }
+     ],
+     "calls": []
+    }
+   ],
+   "workflow_directory_exists": true
+  },
+  {
+   "name": "parallel_barrier",
+   "template": "parallel",
+   "sort_events": false,
+   "workflow_name": "fan",
+   "agent_cap": null,
+   "runs": [
+    {
+     "request": {
+      "name": "fan",
+      "args": {},
+      "variant": null,
+      "resume": null,
+      "runner_mode": "queue",
+      "answers": [],
+      "tokens": 7,
+      "stop": false
+     },
+     "payload": {
+      "run_id": "<run_id>",
+      "resume_from_run_id": "<run_id>",
+      "workflow": "fan",
+      "status": "completed",
+      "agents": 0,
+      "tokens": 0,
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "result": {
+       "results": [
+        "slow",
+        "fast"
+       ]
+      }
+     },
+     "files": {
+      ".json": true,
+      ".journal.jsonl": true,
+      ".output.json": true
+     },
+     "snapshot": {
+      "run_id": "<run_id>",
+      "workflow": "fan",
+      "args": {},
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "task": {
+       "task_id": "workflow_<run_id>",
+       "task_type": "workflow",
+       "run_id": "<run_id>",
+       "workflow": "fan",
+       "status": "completed",
+       "agents": 0,
+       "tokens": 0,
+       "progress": [
+        {
+         "type": "started",
+         "run_id": "<run_id>",
+         "workflow": "fan",
+         "phases": [],
+         "resume": false
+        }
+       ]
+      }
+     },
+     "events": [
+      {
+       "category": "workflow",
+       "title": "Workflow started: fan",
+       "data": {
+        "type": "started",
+        "run_id": "<run_id>",
+        "workflow": "fan",
+        "phases": [],
+        "resume": false
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow finished",
+       "data": {
+        "type": "finished",
+        "run_id": "<run_id>",
+        "workflow": "fan",
+        "status": "completed",
+        "agents": 0,
+        "tokens": 0,
+        "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json"
+       }
+      }
+     ],
+     "calls": []
+    }
+   ],
+   "workflow_directory_exists": true
+  },
+  {
+   "name": "schema_retry_then_ok",
+   "template": "single_agent",
+   "sort_events": false,
+   "workflow_name": "sample",
+   "agent_cap": null,
+   "runs": [
+    {
+     "request": {
+      "name": "sample",
+      "args": {
+       "text": "x"
+      },
+      "variant": null,
+      "resume": null,
+      "runner_mode": "queue",
+      "answers": [
+       {
+        "value": "not json at all",
+        "tokens": 7
+       },
+       {
+        "value": {
+         "findings": [
+          {
+           "title": "real",
+           "severity": "high"
+          }
+         ]
+        },
+        "tokens": 7
+       }
+      ],
+      "tokens": 7,
+      "stop": false
+     },
+     "payload": {
+      "run_id": "<run_id>",
+      "resume_from_run_id": "<run_id>",
+      "workflow": "sample",
+      "status": "completed",
+      "agents": 1,
+      "tokens": 14,
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "result": {
+       "findings": [
+        {
+         "title": "real",
+         "severity": "high"
+        }
+       ]
+      }
+     },
+     "files": {
+      ".json": true,
+      ".journal.jsonl": true,
+      ".output.json": true
+     },
+     "snapshot": {
+      "run_id": "<run_id>",
+      "workflow": "sample",
+      "args": {
+       "text": "x"
+      },
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "task": {
+       "task_id": "workflow_<run_id>",
+       "task_type": "workflow",
+       "run_id": "<run_id>",
+       "workflow": "sample",
+       "status": "completed",
+       "agents": 1,
+       "tokens": 14,
+       "progress": [
+        {
+         "type": "started",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "phases": [
+          "Review"
+         ],
+         "resume": false
+        },
+        {
+         "type": "phase",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "phase": "Review"
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "label": "audit",
+         "phase": "Review",
+         "status": "done",
+         "tokens": 14
+        },
+        {
+         "type": "log",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "message": "findings: 1"
+        }
+       ]
+      }
+     },
+     "events": [
+      {
+       "category": "workflow",
+       "title": "Workflow started: sample",
+       "data": {
+        "type": "started",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "phases": [
+         "Review"
+        ],
+        "resume": false
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow phase: Review",
+       "data": {
+        "type": "phase",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "phase": "Review"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: audit",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "label": "audit",
+        "phase": "Review",
+        "status": "done",
+        "tokens": 14
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow log",
+       "data": {
+        "type": "log",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "message": "findings: 1"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow finished",
+       "data": {
+        "type": "finished",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "status": "completed",
+        "agents": 1,
+        "tokens": 14,
+        "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json"
+       }
+      }
+     ],
+     "calls": [
+      {
+       "prompt": "audit x",
+       "schema": {
+        "type": "object",
+        "required": [
+         "findings"
+        ],
+        "properties": {
+         "findings": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "title",
+            "severity"
+           ],
+           "properties": {
+            "title": {
+             "type": "string"
+            },
+            "severity": {
+             "type": "string",
+             "enum": [
+              "high",
+              "medium",
+              "low"
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       "label": "audit"
+      },
+      {
+       "prompt": "audit x\n\nReturn valid JSON that matches the requested schema.",
+       "schema": {
+        "type": "object",
+        "required": [
+         "findings"
+        ],
+        "properties": {
+         "findings": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "title",
+            "severity"
+           ],
+           "properties": {
+            "title": {
+             "type": "string"
+            },
+            "severity": {
+             "type": "string",
+             "enum": [
+              "high",
+              "medium",
+              "low"
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       "label": "audit"
+      }
+     ]
+    }
+   ],
+   "workflow_directory_exists": true
+  },
+  {
+   "name": "schema_retry_fails",
+   "template": "single_agent",
+   "sort_events": false,
+   "workflow_name": "sample",
+   "agent_cap": null,
+   "runs": [
+    {
+     "request": {
+      "name": "sample",
+      "args": {
+       "text": "x"
+      },
+      "variant": null,
+      "resume": null,
+      "runner_mode": "queue",
+      "answers": [
+       {
+        "value": "still not json",
+        "tokens": 7
+       },
+       {
+        "value": "still not json",
+        "tokens": 7
+       }
+      ],
+      "tokens": 7,
+      "stop": false
+     },
+     "payload": {
+      "run_id": "<run_id>",
+      "resume_from_run_id": "<run_id>",
+      "workflow": "sample",
+      "status": "failed",
+      "agents": 0,
+      "tokens": 0,
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "result": {
+       "error": "agent('audit') returned output that does not match its schema: expected object"
+      },
+      "error": "agent('audit') returned output that does not match its schema: expected object"
+     },
+     "files": {
+      ".json": true,
+      ".journal.jsonl": true,
+      ".output.json": true
+     },
+     "snapshot": {
+      "run_id": "<run_id>",
+      "workflow": "sample",
+      "args": {
+       "text": "x"
+      },
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "task": {
+       "task_id": "workflow_<run_id>",
+       "task_type": "workflow",
+       "run_id": "<run_id>",
+       "workflow": "sample",
+       "status": "failed",
+       "agents": 0,
+       "tokens": 0,
+       "progress": [
+        {
+         "type": "started",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "phases": [
+          "Review"
+         ],
+         "resume": false
+        },
+        {
+         "type": "phase",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "phase": "Review"
+        }
+       ]
+      }
+     },
+     "events": [
+      {
+       "category": "workflow",
+       "title": "Workflow started: sample",
+       "data": {
+        "type": "started",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "phases": [
+         "Review"
+        ],
+        "resume": false
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow phase: Review",
+       "data": {
+        "type": "phase",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "phase": "Review"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow failed",
+       "data": {
+        "type": "finished",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "status": "failed",
+        "agents": 0,
+        "tokens": 0,
+        "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+        "error": "agent('audit') returned output that does not match its schema: expected object"
+       }
+      }
+     ],
+     "calls": [
+      {
+       "prompt": "audit x",
+       "schema": {
+        "type": "object",
+        "required": [
+         "findings"
+        ],
+        "properties": {
+         "findings": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "title",
+            "severity"
+           ],
+           "properties": {
+            "title": {
+             "type": "string"
+            },
+            "severity": {
+             "type": "string",
+             "enum": [
+              "high",
+              "medium",
+              "low"
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       "label": "audit"
+      },
+      {
+       "prompt": "audit x\n\nReturn valid JSON that matches the requested schema.",
+       "schema": {
+        "type": "object",
+        "required": [
+         "findings"
+        ],
+        "properties": {
+         "findings": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "title",
+            "severity"
+           ],
+           "properties": {
+            "title": {
+             "type": "string"
+            },
+            "severity": {
+             "type": "string",
+             "enum": [
+              "high",
+              "medium",
+              "low"
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       "label": "audit"
+      }
+     ]
+    }
+   ],
+   "workflow_directory_exists": true
+  },
+  {
+   "name": "stop_requested",
+   "template": "single_agent",
+   "sort_events": false,
+   "workflow_name": "sample",
+   "agent_cap": null,
+   "runs": [
+    {
+     "request": {
+      "name": "sample",
+      "args": {
+       "text": "x"
+      },
+      "variant": null,
+      "resume": null,
+      "runner_mode": "queue",
+      "answers": [],
+      "tokens": 7,
+      "stop": true
+     },
+     "payload": {
+      "run_id": "<run_id>",
+      "resume_from_run_id": "<run_id>",
+      "workflow": "sample",
+      "status": "stopped",
+      "agents": 0,
+      "tokens": 0,
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "result": {
+       "error": "Workflow stopped by user."
+      },
+      "error": "Workflow stopped by user."
+     },
+     "files": {
+      ".json": true,
+      ".journal.jsonl": true,
+      ".output.json": true
+     },
+     "snapshot": {
+      "run_id": "<run_id>",
+      "workflow": "sample",
+      "args": {
+       "text": "x"
+      },
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "task": {
+       "task_id": "workflow_<run_id>",
+       "task_type": "workflow",
+       "run_id": "<run_id>",
+       "workflow": "sample",
+       "status": "stopped",
+       "agents": 0,
+       "tokens": 0,
+       "progress": [
+        {
+         "type": "started",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "phases": [
+          "Review"
+         ],
+         "resume": false
+        },
+        {
+         "type": "phase",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "phase": "Review"
+        }
+       ]
+      }
+     },
+     "events": [
+      {
+       "category": "workflow",
+       "title": "Workflow started: sample",
+       "data": {
+        "type": "started",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "phases": [
+         "Review"
+        ],
+        "resume": false
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow phase: Review",
+       "data": {
+        "type": "phase",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "phase": "Review"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow stopped",
+       "data": {
+        "type": "finished",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "status": "stopped",
+        "agents": 0,
+        "tokens": 0,
+        "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+        "error": "Workflow stopped by user."
+       }
+      }
+     ],
+     "calls": []
+    }
+   ],
+   "workflow_directory_exists": true
+  },
+  {
+   "name": "budget_exceeded",
+   "template": "single_agent",
+   "sort_events": false,
+   "workflow_name": "sample",
+   "agent_cap": null,
+   "runs": [
+    {
+     "request": {
+      "name": "sample",
+      "args": {
+       "text": "x",
+       "budget": 10
+      },
+      "variant": null,
+      "resume": null,
+      "runner_mode": "queue",
+      "answers": [
+       {
+        "value": {
+         "findings": []
+        },
+        "tokens": 50
+       }
+      ],
+      "tokens": 7,
+      "stop": false
+     },
+     "payload": {
+      "run_id": "<run_id>",
+      "resume_from_run_id": "<run_id>",
+      "workflow": "sample",
+      "status": "failed",
+      "agents": 0,
+      "tokens": 0,
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "result": {
+       "error": "workflow token budget exceeded (50 > 10)"
+      },
+      "error": "workflow token budget exceeded (50 > 10)"
+     },
+     "files": {
+      ".json": true,
+      ".journal.jsonl": true,
+      ".output.json": true
+     },
+     "snapshot": {
+      "run_id": "<run_id>",
+      "workflow": "sample",
+      "args": {
+       "text": "x",
+       "budget": 10
+      },
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "task": {
+       "task_id": "workflow_<run_id>",
+       "task_type": "workflow",
+       "run_id": "<run_id>",
+       "workflow": "sample",
+       "status": "failed",
+       "agents": 0,
+       "tokens": 0,
+       "progress": [
+        {
+         "type": "started",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "phases": [
+          "Review"
+         ],
+         "resume": false
+        },
+        {
+         "type": "phase",
+         "run_id": "<run_id>",
+         "workflow": "sample",
+         "phase": "Review"
+        }
+       ]
+      }
+     },
+     "events": [
+      {
+       "category": "workflow",
+       "title": "Workflow started: sample",
+       "data": {
+        "type": "started",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "phases": [
+         "Review"
+        ],
+        "resume": false
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow phase: Review",
+       "data": {
+        "type": "phase",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "phase": "Review"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow failed",
+       "data": {
+        "type": "finished",
+        "run_id": "<run_id>",
+        "workflow": "sample",
+        "status": "failed",
+        "agents": 0,
+        "tokens": 0,
+        "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+        "error": "workflow token budget exceeded (50 > 10)"
+       }
+      }
+     ],
+     "calls": [
+      {
+       "prompt": "audit x",
+       "schema": {
+        "type": "object",
+        "required": [
+         "findings"
+        ],
+        "properties": {
+         "findings": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "title",
+            "severity"
+           ],
+           "properties": {
+            "title": {
+             "type": "string"
+            },
+            "severity": {
+             "type": "string",
+             "enum": [
+              "high",
+              "medium",
+              "low"
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       "label": "audit"
+      }
+     ]
+    }
+   ],
+   "workflow_directory_exists": true
+  },
+  {
+   "name": "agent_cap",
+   "template": "many",
+   "sort_events": false,
+   "workflow_name": "many",
+   "agent_cap": 2,
+   "runs": [
+    {
+     "request": {
+      "name": "many",
+      "args": {},
+      "variant": null,
+      "resume": null,
+      "runner_mode": "echo_ok_label",
+      "answers": [],
+      "tokens": 7,
+      "stop": false
+     },
+     "payload": {
+      "run_id": "<run_id>",
+      "resume_from_run_id": "<run_id>",
+      "workflow": "many",
+      "status": "failed",
+      "agents": 2,
+      "tokens": 14,
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "result": {
+       "error": "agent() cap reached (2)"
+      },
+      "error": "agent() cap reached (2)"
+     },
+     "files": {
+      ".json": true,
+      ".journal.jsonl": true,
+      ".output.json": true
+     },
+     "snapshot": {
+      "run_id": "<run_id>",
+      "workflow": "many",
+      "args": {},
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "task": {
+       "task_id": "workflow_<run_id>",
+       "task_type": "workflow",
+       "run_id": "<run_id>",
+       "workflow": "many",
+       "status": "failed",
+       "agents": 2,
+       "tokens": 14,
+       "progress": [
+        {
+         "type": "started",
+         "run_id": "<run_id>",
+         "workflow": "many",
+         "phases": [],
+         "resume": false
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "many",
+         "label": "step-0",
+         "phase": null,
+         "status": "done",
+         "tokens": 7
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "many",
+         "label": "step-1",
+         "phase": null,
+         "status": "done",
+         "tokens": 7
+        }
+       ]
+      }
+     },
+     "events": [
+      {
+       "category": "workflow",
+       "title": "Workflow started: many",
+       "data": {
+        "type": "started",
+        "run_id": "<run_id>",
+        "workflow": "many",
+        "phases": [],
+        "resume": false
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: step-0",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "many",
+        "label": "step-0",
+        "phase": null,
+        "status": "done",
+        "tokens": 7
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: step-1",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "many",
+        "label": "step-1",
+        "phase": null,
+        "status": "done",
+        "tokens": 7
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow failed",
+       "data": {
+        "type": "finished",
+        "run_id": "<run_id>",
+        "workflow": "many",
+        "status": "failed",
+        "agents": 2,
+        "tokens": 14,
+        "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+        "error": "agent() cap reached (2)"
+       }
+      }
+     ],
+     "calls": [
+      {
+       "prompt": "step 0",
+       "schema": null,
+       "label": "step-0"
+      },
+      {
+       "prompt": "step 1",
+       "schema": null,
+       "label": "step-1"
+      }
+     ]
+    }
+   ],
+   "workflow_directory_exists": true
+  },
+  {
+   "name": "nesting",
+   "template": "nesting",
+   "sort_events": false,
+   "workflow_name": "outer",
+   "agent_cap": null,
+   "runs": [
+    {
+     "request": {
+      "name": "outer",
+      "args": {},
+      "variant": null,
+      "resume": null,
+      "runner_mode": "queue",
+      "answers": [],
+      "tokens": 7,
+      "stop": false
+     },
+     "payload": {
+      "run_id": "<run_id>",
+      "resume_from_run_id": "<run_id>",
+      "workflow": "outer",
+      "status": "failed",
+      "agents": 0,
+      "tokens": 0,
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "result": {
+       "error": "workflow() nesting is one level only"
+      },
+      "error": "workflow() nesting is one level only"
+     },
+     "files": {
+      ".json": true,
+      ".journal.jsonl": true,
+      ".output.json": true
+     },
+     "snapshot": {
+      "run_id": "<run_id>",
+      "workflow": "outer",
+      "args": {},
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "task": {
+       "task_id": "workflow_<run_id>",
+       "task_type": "workflow",
+       "run_id": "<run_id>",
+       "workflow": "outer",
+       "status": "failed",
+       "agents": 0,
+       "tokens": 0,
+       "progress": [
+        {
+         "type": "started",
+         "run_id": "<run_id>",
+         "workflow": "outer",
+         "phases": [],
+         "resume": false
+        }
+       ]
+      }
+     },
+     "events": [
+      {
+       "category": "workflow",
+       "title": "Workflow started: outer",
+       "data": {
+        "type": "started",
+        "run_id": "<run_id>",
+        "workflow": "outer",
+        "phases": [],
+        "resume": false
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow failed",
+       "data": {
+        "type": "finished",
+        "run_id": "<run_id>",
+        "workflow": "outer",
+        "status": "failed",
+        "agents": 0,
+        "tokens": 0,
+        "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+        "error": "workflow() nesting is one level only"
+       }
+      }
+     ],
+     "calls": []
+    }
+   ],
+   "workflow_directory_exists": true
+  },
+  {
+   "name": "negative_budget_unstarted",
+   "template": "single_agent",
+   "sort_events": false,
+   "workflow_name": "sample",
+   "agent_cap": null,
+   "runs": [
+    {
+     "request": {
+      "name": "sample",
+      "args": {
+       "text": "x",
+       "budget": -1
+      },
+      "variant": null,
+      "resume": null,
+      "runner_mode": "queue",
+      "answers": [],
+      "tokens": 7,
+      "stop": false
+     },
+     "error": {
+      "message": "workflow args.budget must be a non-negative integer",
+      "reason": "invalid_argument",
+      "type": "WorkflowInputError"
+     },
+     "events": [],
+     "calls": []
+    }
+   ],
+   "workflow_directory_exists": false
+  },
+  {
+   "name": "free_form",
+   "template": "free",
+   "sort_events": false,
+   "workflow_name": "free",
+   "agent_cap": null,
+   "runs": [
+    {
+     "request": {
+      "name": "free",
+      "args": {},
+      "variant": null,
+      "resume": null,
+      "runner_mode": "queue",
+      "answers": [
+       {
+        "value": {
+         "a": 1
+        },
+        "tokens": 3
+       }
+      ],
+      "tokens": 7,
+      "stop": false
+     },
+     "payload": {
+      "run_id": "<run_id>",
+      "resume_from_run_id": "<run_id>",
+      "workflow": "free",
+      "status": "completed",
+      "agents": 1,
+      "tokens": 3,
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "result": {
+       "value": {
+        "a": 1
+       }
+      }
+     },
+     "files": {
+      ".json": true,
+      ".journal.jsonl": true,
+      ".output.json": true
+     },
+     "snapshot": {
+      "run_id": "<run_id>",
+      "workflow": "free",
+      "args": {},
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "task": {
+       "task_id": "workflow_<run_id>",
+       "task_type": "workflow",
+       "run_id": "<run_id>",
+       "workflow": "free",
+       "status": "completed",
+       "agents": 1,
+       "tokens": 3,
+       "progress": [
+        {
+         "type": "started",
+         "run_id": "<run_id>",
+         "workflow": "free",
+         "phases": [],
+         "resume": false
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "free",
+         "label": "anything",
+         "phase": null,
+         "status": "done",
+         "tokens": 3
+        }
+       ]
+      }
+     },
+     "events": [
+      {
+       "category": "workflow",
+       "title": "Workflow started: free",
+       "data": {
+        "type": "started",
+        "run_id": "<run_id>",
+        "workflow": "free",
+        "phases": [],
+        "resume": false
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: anything",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "free",
+        "label": "anything",
+        "phase": null,
+        "status": "done",
+        "tokens": 3
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow finished",
+       "data": {
+        "type": "finished",
+        "run_id": "<run_id>",
+        "workflow": "free",
+        "status": "completed",
+        "agents": 1,
+        "tokens": 3,
+        "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json"
+       }
+      }
+     ],
+     "calls": [
+      {
+       "prompt": "anything",
+       "schema": null,
+       "label": "anything"
+      }
+     ]
+    }
+   ],
+   "workflow_directory_exists": true
+  },
+  {
+   "name": "review_changes",
+   "template": "review_changes",
+   "sort_events": true,
+   "workflow_name": "review-changes",
+   "agent_cap": null,
+   "runs": [
+    {
+     "request": {
+      "name": "review-changes",
+      "args": {
+       "changes": "query = f'SELECT ...'"
+      },
+      "variant": null,
+      "resume": null,
+      "runner_mode": "review",
+      "answers": [],
+      "tokens": 7,
+      "stop": false
+     },
+     "payload": {
+      "run_id": "<run_id>",
+      "resume_from_run_id": "<run_id>",
+      "workflow": "review-changes",
+      "status": "completed",
+      "agents": 8,
+      "tokens": 56,
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "result": {
+       "confirmed": [
+        {
+         "dimension": "security",
+         "title": "SQL injection",
+         "severity": "high"
+        },
+        {
+         "dimension": "correctness",
+         "title": "Off by one",
+         "severity": "medium"
+        },
+        {
+         "dimension": "style",
+         "title": "Long function",
+         "severity": "low"
+        }
+       ]
+      }
+     },
+     "files": {
+      ".json": true,
+      ".journal.jsonl": true,
+      ".output.json": true
+     },
+     "snapshot": {
+      "run_id": "<run_id>",
+      "workflow": "review-changes",
+      "args": {
+       "changes": "query = f'SELECT ...'"
+      },
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "task": {
+       "task_id": "workflow_<run_id>",
+       "task_type": "workflow",
+       "run_id": "<run_id>",
+       "workflow": "review-changes",
+       "status": "completed",
+       "agents": 8,
+       "tokens": 56,
+       "progress": [
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "label": "audit:correctness",
+         "phase": "Review",
+         "status": "done",
+         "tokens": 7
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "label": "audit:performance",
+         "phase": "Review",
+         "status": "done",
+         "tokens": 7
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "label": "audit:security",
+         "phase": "Review",
+         "status": "done",
+         "tokens": 7
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "label": "audit:style",
+         "phase": "Review",
+         "status": "done",
+         "tokens": 7
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "label": "verify:correctness:Off by one",
+         "phase": "Verify",
+         "status": "done",
+         "tokens": 7
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "label": "verify:security:SQL injection",
+         "phase": "Verify",
+         "status": "done",
+         "tokens": 7
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "label": "verify:security:Weak hash",
+         "phase": "Verify",
+         "status": "done",
+         "tokens": 7
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "label": "verify:style:Long function",
+         "phase": "Verify",
+         "status": "done",
+         "tokens": 7
+        },
+        {
+         "type": "log",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "message": "confirmed 3 finding(s)"
+        },
+        {
+         "type": "phase",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "phase": "Review"
+        },
+        {
+         "type": "phase",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "phase": "Verify"
+        },
+        {
+         "type": "started",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "phases": [
+          "Review",
+          "Verify"
+         ],
+         "resume": false
+        }
+       ]
+      }
+     },
+     "events": [
+      {
+       "category": "workflow",
+       "title": "Workflow finished",
+       "data": {
+        "type": "finished",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "status": "completed",
+        "agents": 8,
+        "tokens": 56,
+        "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: audit:correctness",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "label": "audit:correctness",
+        "phase": "Review",
+        "status": "done",
+        "tokens": 7
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: audit:performance",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "label": "audit:performance",
+        "phase": "Review",
+        "status": "done",
+        "tokens": 7
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: audit:security",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "label": "audit:security",
+        "phase": "Review",
+        "status": "done",
+        "tokens": 7
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: audit:style",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "label": "audit:style",
+        "phase": "Review",
+        "status": "done",
+        "tokens": 7
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: verify:correctness:Off by one",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "label": "verify:correctness:Off by one",
+        "phase": "Verify",
+        "status": "done",
+        "tokens": 7
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: verify:security:SQL injection",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "label": "verify:security:SQL injection",
+        "phase": "Verify",
+        "status": "done",
+        "tokens": 7
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: verify:security:Weak hash",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "label": "verify:security:Weak hash",
+        "phase": "Verify",
+        "status": "done",
+        "tokens": 7
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: verify:style:Long function",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "label": "verify:style:Long function",
+        "phase": "Verify",
+        "status": "done",
+        "tokens": 7
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow log",
+       "data": {
+        "type": "log",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "message": "confirmed 3 finding(s)"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow phase: Review",
+       "data": {
+        "type": "phase",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "phase": "Review"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow phase: Verify",
+       "data": {
+        "type": "phase",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "phase": "Verify"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow started: review-changes",
+       "data": {
+        "type": "started",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "phases": [
+         "Review",
+         "Verify"
+        ],
+        "resume": false
+       }
+      }
+     ],
+     "calls": [
+      {
+       "prompt": "Review this change context for correctness issues. Report only issues supported by the supplied text; return an empty list when you find none.\n\nquery = f'SELECT ...'",
+       "schema": {
+        "type": "object",
+        "required": [
+         "findings"
+        ],
+        "properties": {
+         "findings": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "title",
+            "severity"
+           ],
+           "properties": {
+            "title": {
+             "type": "string"
+            },
+            "severity": {
+             "type": "string",
+             "enum": [
+              "high",
+              "medium",
+              "low"
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       "label": "audit:correctness"
+      },
+      {
+       "prompt": "Review this change context for performance issues. Report only issues supported by the supplied text; return an empty list when you find none.\n\nquery = f'SELECT ...'",
+       "schema": {
+        "type": "object",
+        "required": [
+         "findings"
+        ],
+        "properties": {
+         "findings": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "title",
+            "severity"
+           ],
+           "properties": {
+            "title": {
+             "type": "string"
+            },
+            "severity": {
+             "type": "string",
+             "enum": [
+              "high",
+              "medium",
+              "low"
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       "label": "audit:performance"
+      },
+      {
+       "prompt": "Review this change context for security issues. Report only issues supported by the supplied text; return an empty list when you find none.\n\nquery = f'SELECT ...'",
+       "schema": {
+        "type": "object",
+        "required": [
+         "findings"
+        ],
+        "properties": {
+         "findings": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "title",
+            "severity"
+           ],
+           "properties": {
+            "title": {
+             "type": "string"
+            },
+            "severity": {
+             "type": "string",
+             "enum": [
+              "high",
+              "medium",
+              "low"
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       "label": "audit:security"
+      },
+      {
+       "prompt": "Review this change context for style issues. Report only issues supported by the supplied text; return an empty list when you find none.\n\nquery = f'SELECT ...'",
+       "schema": {
+        "type": "object",
+        "required": [
+         "findings"
+        ],
+        "properties": {
+         "findings": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "title",
+            "severity"
+           ],
+           "properties": {
+            "title": {
+             "type": "string"
+            },
+            "severity": {
+             "type": "string",
+             "enum": [
+              "high",
+              "medium",
+              "low"
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       "label": "audit:style"
+      },
+      {
+       "prompt": "Adversarially verify this correctness finding against the supplied change context.\n\nChange context:\nquery = f'SELECT ...'\n\nFinding:\nOff by one (severity medium)",
+       "schema": {
+        "type": "object",
+        "required": [
+         "isReal",
+         "reason"
+        ],
+        "properties": {
+         "isReal": {
+          "type": "boolean"
+         },
+         "reason": {
+          "type": "string"
+         }
+        }
+       },
+       "label": "verify:correctness:Off by one"
+      },
+      {
+       "prompt": "Adversarially verify this security finding against the supplied change context.\n\nChange context:\nquery = f'SELECT ...'\n\nFinding:\nSQL injection (severity high)",
+       "schema": {
+        "type": "object",
+        "required": [
+         "isReal",
+         "reason"
+        ],
+        "properties": {
+         "isReal": {
+          "type": "boolean"
+         },
+         "reason": {
+          "type": "string"
+         }
+        }
+       },
+       "label": "verify:security:SQL injection"
+      },
+      {
+       "prompt": "Adversarially verify this security finding against the supplied change context.\n\nChange context:\nquery = f'SELECT ...'\n\nFinding:\nWeak hash (severity low)",
+       "schema": {
+        "type": "object",
+        "required": [
+         "isReal",
+         "reason"
+        ],
+        "properties": {
+         "isReal": {
+          "type": "boolean"
+         },
+         "reason": {
+          "type": "string"
+         }
+        }
+       },
+       "label": "verify:security:Weak hash"
+      },
+      {
+       "prompt": "Adversarially verify this style finding against the supplied change context.\n\nChange context:\nquery = f'SELECT ...'\n\nFinding:\nLong function (severity low)",
+       "schema": {
+        "type": "object",
+        "required": [
+         "isReal",
+         "reason"
+        ],
+        "properties": {
+         "isReal": {
+          "type": "boolean"
+         },
+         "reason": {
+          "type": "string"
+         }
+        }
+       },
+       "label": "verify:style:Long function"
+      }
+     ]
+    }
+   ],
+   "workflow_directory_exists": true
+  },
+  {
+   "name": "review_changes_no_context",
+   "template": "review_changes",
+   "sort_events": true,
+   "workflow_name": "review-changes",
+   "agent_cap": null,
+   "runs": [
+    {
+     "request": {
+      "name": "review-changes",
+      "args": {},
+      "variant": null,
+      "resume": null,
+      "runner_mode": "review_empty",
+      "answers": [],
+      "tokens": 7,
+      "stop": false
+     },
+     "payload": {
+      "run_id": "<run_id>",
+      "resume_from_run_id": "<run_id>",
+      "workflow": "review-changes",
+      "status": "completed",
+      "agents": 4,
+      "tokens": 28,
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "result": {
+       "confirmed": []
+      }
+     },
+     "files": {
+      ".json": true,
+      ".journal.jsonl": true,
+      ".output.json": true
+     },
+     "snapshot": {
+      "run_id": "<run_id>",
+      "workflow": "review-changes",
+      "args": {},
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "task": {
+       "task_id": "workflow_<run_id>",
+       "task_type": "workflow",
+       "run_id": "<run_id>",
+       "workflow": "review-changes",
+       "status": "completed",
+       "agents": 4,
+       "tokens": 28,
+       "progress": [
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "label": "audit:correctness",
+         "phase": "Review",
+         "status": "done",
+         "tokens": 7
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "label": "audit:performance",
+         "phase": "Review",
+         "status": "done",
+         "tokens": 7
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "label": "audit:security",
+         "phase": "Review",
+         "status": "done",
+         "tokens": 7
+        },
+        {
+         "type": "agent",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "label": "audit:style",
+         "phase": "Review",
+         "status": "done",
+         "tokens": 7
+        },
+        {
+         "type": "log",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "message": "confirmed 0 finding(s)"
+        },
+        {
+         "type": "phase",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "phase": "Review"
+        },
+        {
+         "type": "phase",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "phase": "Verify"
+        },
+        {
+         "type": "started",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "phases": [
+          "Review",
+          "Verify"
+         ],
+         "resume": false
+        }
+       ]
+      }
+     },
+     "events": [
+      {
+       "category": "workflow",
+       "title": "Workflow finished",
+       "data": {
+        "type": "finished",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "status": "completed",
+        "agents": 4,
+        "tokens": 28,
+        "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: audit:correctness",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "label": "audit:correctness",
+        "phase": "Review",
+        "status": "done",
+        "tokens": 7
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: audit:performance",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "label": "audit:performance",
+        "phase": "Review",
+        "status": "done",
+        "tokens": 7
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: audit:security",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "label": "audit:security",
+        "phase": "Review",
+        "status": "done",
+        "tokens": 7
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow agent: audit:style",
+       "data": {
+        "type": "agent",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "label": "audit:style",
+        "phase": "Review",
+        "status": "done",
+        "tokens": 7
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow log",
+       "data": {
+        "type": "log",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "message": "confirmed 0 finding(s)"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow phase: Review",
+       "data": {
+        "type": "phase",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "phase": "Review"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow phase: Verify",
+       "data": {
+        "type": "phase",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "phase": "Verify"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow started: review-changes",
+       "data": {
+        "type": "started",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "phases": [
+         "Review",
+         "Verify"
+        ],
+        "resume": false
+       }
+      }
+     ],
+     "calls": [
+      {
+       "prompt": "Review this change context for correctness issues. Report only issues supported by the supplied text; return an empty list when you find none.\n\nNo change context was supplied.",
+       "schema": {
+        "type": "object",
+        "required": [
+         "findings"
+        ],
+        "properties": {
+         "findings": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "title",
+            "severity"
+           ],
+           "properties": {
+            "title": {
+             "type": "string"
+            },
+            "severity": {
+             "type": "string",
+             "enum": [
+              "high",
+              "medium",
+              "low"
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       "label": "audit:correctness"
+      },
+      {
+       "prompt": "Review this change context for performance issues. Report only issues supported by the supplied text; return an empty list when you find none.\n\nNo change context was supplied.",
+       "schema": {
+        "type": "object",
+        "required": [
+         "findings"
+        ],
+        "properties": {
+         "findings": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "title",
+            "severity"
+           ],
+           "properties": {
+            "title": {
+             "type": "string"
+            },
+            "severity": {
+             "type": "string",
+             "enum": [
+              "high",
+              "medium",
+              "low"
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       "label": "audit:performance"
+      },
+      {
+       "prompt": "Review this change context for security issues. Report only issues supported by the supplied text; return an empty list when you find none.\n\nNo change context was supplied.",
+       "schema": {
+        "type": "object",
+        "required": [
+         "findings"
+        ],
+        "properties": {
+         "findings": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "title",
+            "severity"
+           ],
+           "properties": {
+            "title": {
+             "type": "string"
+            },
+            "severity": {
+             "type": "string",
+             "enum": [
+              "high",
+              "medium",
+              "low"
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       "label": "audit:security"
+      },
+      {
+       "prompt": "Review this change context for style issues. Report only issues supported by the supplied text; return an empty list when you find none.\n\nNo change context was supplied.",
+       "schema": {
+        "type": "object",
+        "required": [
+         "findings"
+        ],
+        "properties": {
+         "findings": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "title",
+            "severity"
+           ],
+           "properties": {
+            "title": {
+             "type": "string"
+            },
+            "severity": {
+             "type": "string",
+             "enum": [
+              "high",
+              "medium",
+              "low"
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       "label": "audit:style"
+      }
+     ]
+    }
+   ],
+   "workflow_directory_exists": true
+  },
+  {
+   "name": "review_changes_invalid",
+   "template": "review_changes",
+   "sort_events": false,
+   "workflow_name": "review-changes",
+   "agent_cap": null,
+   "runs": [
+    {
+     "request": {
+      "name": "review-changes",
+      "args": {
+       "changes": 7
+      },
+      "variant": null,
+      "resume": null,
+      "runner_mode": "queue",
+      "answers": [],
+      "tokens": 7,
+      "stop": false
+     },
+     "payload": {
+      "run_id": "<run_id>",
+      "resume_from_run_id": "<run_id>",
+      "workflow": "review-changes",
+      "status": "failed",
+      "agents": 0,
+      "tokens": 0,
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "result": {
+       "error": "args.changes must be a string"
+      },
+      "error": "args.changes must be a string"
+     },
+     "files": {
+      ".json": true,
+      ".journal.jsonl": true,
+      ".output.json": true
+     },
+     "snapshot": {
+      "run_id": "<run_id>",
+      "workflow": "review-changes",
+      "args": {
+       "changes": 7
+      },
+      "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+      "task": {
+       "task_id": "workflow_<run_id>",
+       "task_type": "workflow",
+       "run_id": "<run_id>",
+       "workflow": "review-changes",
+       "status": "failed",
+       "agents": 0,
+       "tokens": 0,
+       "progress": [
+        {
+         "type": "started",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "phases": [
+          "Review",
+          "Verify"
+         ],
+         "resume": false
+        },
+        {
+         "type": "phase",
+         "run_id": "<run_id>",
+         "workflow": "review-changes",
+         "phase": "Review"
+        }
+       ]
+      }
+     },
+     "events": [
+      {
+       "category": "workflow",
+       "title": "Workflow started: review-changes",
+       "data": {
+        "type": "started",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "phases": [
+         "Review",
+         "Verify"
+        ],
+        "resume": false
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow phase: Review",
+       "data": {
+        "type": "phase",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "phase": "Review"
+       }
+      },
+      {
+       "category": "workflow",
+       "title": "Workflow failed",
+       "data": {
+        "type": "finished",
+        "run_id": "<run_id>",
+        "workflow": "review-changes",
+        "status": "failed",
+        "agents": 0,
+        "tokens": 0,
+        "output_file": "<root>\\.ngy-agent\\.workflows\\<run_id>.output.json",
+        "error": "args.changes must be a string"
+       }
+      }
+     ],
+     "calls": []
+    }
+   ],
+   "workflow_directory_exists": true
+  }
+ ]
+}

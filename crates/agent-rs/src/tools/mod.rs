@@ -54,9 +54,10 @@ pub mod vault_http;
 pub mod web_browser;
 pub mod web_fetch;
 pub mod web_search;
+pub mod workflow;
 
 /// Tools this crate can execute, in the source registry's registration order.
-pub const IMPLEMENTED_TOOLS: [&str; 25] = [
+pub const IMPLEMENTED_TOOLS: [&str; 26] = [
     "todo_write",
     "memory_search",
     "memory_save",
@@ -67,6 +68,7 @@ pub const IMPLEMENTED_TOOLS: [&str; 25] = [
     "task_claim",
     "task_complete",
     "subagent",
+    "workflow",
     "code_interpreter",
     "glob",
     "grep",
@@ -344,6 +346,7 @@ pub struct ToolRegistry {
     mcp: Option<Arc<mcp_probe::McpBridge>>,
     mcp_tools: Vec<String>,
     subagent: Option<Arc<dyn crate::subagent::SubagentRunner>>,
+    workflow: Option<Arc<dyn crate::tools::workflow::WorkflowToolRunner>>,
 }
 
 /// The schema shape a configured provider protocol asks for
@@ -427,6 +430,7 @@ impl ToolRegistry {
             mcp: None,
             mcp_tools: Vec::new(),
             subagent: None,
+            workflow: None,
         }
     }
 
@@ -483,6 +487,41 @@ impl ToolRegistry {
         self.subagent.is_some()
     }
 
+    /// Give the `workflow` tool its runtime, when the run has the tool: the
+    /// runtime needs the provider and the event sink, and a mode without the
+    /// tool (`ask`, `plan`) must not pay for a runtime it cannot reach.
+    pub fn attach_workflow(
+        &mut self,
+        provider: Arc<dyn crate::provider::ChatProvider>,
+        emitter: EventEmitter,
+        should_stop: Option<crate::loop_run::StopCheck>,
+        base_dir: Option<&str>,
+    ) {
+        if !self.has_tool(crate::tools::workflow::WORKFLOW_TOOL_NAME) {
+            return;
+        }
+        let runtime = crate::workflow::WorkflowRuntime::new(
+            Arc::new(crate::workflow::ProviderAgentRunner::new(provider, false)),
+            None,
+            base_dir.map(str::to_string),
+            emitter,
+            should_stop,
+        );
+        self.workflow = Some(Arc::new(runtime));
+    }
+
+    /// Bind an arbitrary runner (tests); production uses [`Self::attach_workflow`].
+    pub fn set_workflow_runner(
+        &mut self,
+        runner: Arc<dyn crate::tools::workflow::WorkflowToolRunner>,
+    ) {
+        self.workflow = Some(runner);
+    }
+
+    pub fn has_workflow_runner(&self) -> bool {
+        self.workflow.is_some()
+    }
+
     /// `_build_child_registry`: the parent's tools minus `CHILD_EXCLUDED_TOOLS`,
     /// with the parent's MCP tools copied under their registered names.
     fn child_registry(&self) -> Self {
@@ -506,6 +545,7 @@ impl ToolRegistry {
             mcp: self.mcp.clone(),
             mcp_tools: self.mcp_tools.clone(),
             subagent: None,
+            workflow: None,
         }
     }
 
@@ -601,6 +641,7 @@ pub fn run_implemented(
         "task_claim" => Some(Ok(task_tools::claim(env, arguments))),
         "task_complete" => Some(Ok(task_tools::complete(env, arguments))),
         "subagent" => Some(subagent::execute(arguments, None)),
+        "workflow" => Some(workflow::execute(arguments, None)),
         "code_interpreter" => Some(code_interpreter::execute(arguments)),
         "glob" => Some(Ok(glob::execute(env, &args))),
         "grep" => Some(Ok(grep::execute(env, &args))),
