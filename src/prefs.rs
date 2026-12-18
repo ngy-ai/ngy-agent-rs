@@ -495,13 +495,22 @@ pub(crate) fn follow_appearance(
 /// `render`，拖窗口边框不在其中，于是把窗口拉窄之后界面还是宽窗的样子，
 /// 拉到 1024 才发现内容被裁——而且再点任何东西都恢复正常，看起来像「偶发」。
 pub(crate) fn follow_window_width(window: &mut Window, cx: &mut Context<Shell>) -> Subscription {
+    let mut last_width = f32::from(window.viewport_size().width);
     cx.observe_window_bounds(window, move |this, window, cx| {
-        let narrow = is_narrow(f32::from(window.viewport_size().width));
+        let width = f32::from(window.viewport_size().width);
+        let narrow = is_narrow(width);
         if narrow != this.narrow {
             this.narrow = narrow;
             // 换了结构就把临时拉开的那一下收回去：宽窗里它是常驻的，窄窗里它是例外。
             this.sidebar_open = false;
         }
+        // 窗口变宽（包括右上角最大化）时重分智能体区与文件编辑区（ADR-237）：
+        // 左右固定面板宽度不变，其余按「超半保留、否则均分」分配；变窄仍由渲染
+        // 时的夹取逻辑保各栏下限。
+        if width > last_width {
+            this.rebalance_workbench_center_panes(last_width, width, window.scale_factor());
+        }
+        last_width = width;
         // 根 frame 的像素尺寸在 `render` 里按 `window.viewport_size()` 注入，任何一次
         // 尺寸变化（宽或高）都必须重跑 `render` 才能拿到新视口，否则窗口已经变了，
         // 根 frame 还停在旧像素尺寸上。所以这里无条件 notify，而不是只在断点变化时。

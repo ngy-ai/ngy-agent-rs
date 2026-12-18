@@ -8443,3 +8443,26 @@ Consequences:
 - 焦点在文件编辑器里（文本正文、Markdown 混合左侧编辑器、图片查看器、二进制信息卡、归档、diff 或原生预览）按 `Ctrl+W` 关闭当前页签并消费按键；连续按 `Ctrl+W` 可以逐个关闭后续页签，焦点跟随新的当前文本编辑器或编辑区容器。
 - 焦点在终端、搜索框、资源管理器、任务过滤框或智能体输入框时，`Ctrl+W` 不再误关文件页签；整页编程模式里终端的 `Ctrl+W` 恢复为发给 shell 的按键。
 - 验证：`cargo test --bin ngy-rust-agent --offline` 281 项全部通过（新增 `tests::code_shortcuts` 2 项）；`cargo build --offline --bin ngy-rust-agent` 通过。变红验证：临时把 `code_open_mode_uses_text_editor` 改成恒 `false`，`focus_returns_to_the_next_editor_or_the_editor_pane_after_ctrl_w` 失败；临时去掉 `app.stop_propagation()`，`ctrl_w_belongs_to_the_file_editor_pane_not_the_whole_page` 失败，均复原后转绿。临时副本库 + 隔离 `NGY_UI`（`NGY_DB` / `NGY_LANG=zh-CN`、125% DPI）实拍：打开 `package.json` / `tsconfig.json` 并在文本编辑器内连续按两次 `Ctrl+W`，日志依次 `close tab tsconfig.json`、`close tab package.json`，文件列随最后一个页签隐藏；打开 `src/img/big_num.png`，点击图片正文后按 `Ctrl+W` 关闭图片页签；重新打开图片页签、把焦点放到任务过滤框后按 `Ctrl+W`，图片页签保持打开。临时库、`ui.json`、截图与隔离进程已清理，真实库未写。
+
+## ADR-237 — 智能体区与文件编辑区默认 1:1，最大化时按超半保留重分
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- 用户截图圈出任务台工作台的智能体区（左红框）与文件编辑区（右红框）：原先文件列是固定默认 400，智能体区吃剩余空间，1280 窗（会话列 240 + 资源管理 320）下两栏为 320 / 400，不是 1:1。
+- 用户要求：① 智能体区与文件编辑区比重是 1:1；② 右上角最大化时，最左侧工作台面板与最右侧资源管理面板的宽度保持不变，智能体区和文件编辑区各占剩余空间的一半；如果其中一栏本来已经超过剩余一半，保持该栏宽度不变，剩余空间给另一栏。
+
+Decision:
+
+1. `shell/workbench/geometry.rs` 新增 `center_file_target`、`center_file_pane_width`、`file_column_reserved_for_panels`、`rebalance_center_panes`、`file_column_after_center_rebalance`：文件列状态 `None` 表示自动按「窗口宽 − 会话列 − 资源管理」的一半取值；窗口变宽时比较变宽前两栏实际宽度与新剩余空间一半，原本超过一半的一栏保持宽度、另一栏拿剩余，否则两栏各占新剩余一半；均分结果写回 `None`，不均分写回 `Some(file)`。`WorkbenchState.file_column_width` 由 `f32` 改为 `Option<f32>`，默认 `None`，隐藏文件列时仍保留手动宽度。
+2. `shell/workbench.rs` / `shell/render.rs` 的渲染、拖动和宽度预算统一调用新函数；拖动文件列分隔线写回 `Some(width)`，自动模式下会话列 / 停靠面板拖动时文件列只预留 `mins.file`（最窄 300 物理像素），让中间两栏能一起缩到各自下限，固定宽度仍按原宽度预留。
+3. `prefs.rs::follow_window_width` 记录上次视口宽，窗口变宽（`width > last_width`，包含右上角最大化）时调用 `Shell::rebalance_workbench_center_panes` 重分；窗口变窄不重排，继续由渲染时的既有夹取逻辑保底。文件编辑区不可见（无页签或被收起）时没有两栏比例可分，保留原状态。
+4. `tests/workbench.rs` 更新默认状态断言并新增 `center_panes_default_to_one_to_one_and_rebalance_on_window_grow`、`auto_file_column_reserves_only_its_minimum_when_dragging_fixed_panels`、`window_grow_rebalances_center_panes_and_shrink_keeps_clamping` 三项用例。
+
+Consequences:
+
+- 默认 1280×800（125% DPI）打开文件列后四栏为工作台 240 / 智能体 360 / 文件编辑 360 / 资源管理 320；文件列未手动拖动时始终与智能体区按 1:1 平分剩余空间。
+- 最大化实测（125% DPI，客户区 2048 逻辑宽）：默认两栏各 744，工作台与资源管理保持 240 / 320；先拖宽文件列到 1000 再最大化，文件列保持 1000、智能体拿剩余 488；先拖窄文件列到最窄 240 再最大化，智能体保持 1100、文件列拿剩余 388。
+- 手动拖动文件列仍可自由调宽；隐藏 / 显示文件列保留 `Some` 宽度，窗口变窄仍按 300 物理像素下限夹取。
+- 验证：`cargo test --bin ngy-rust-agent tests::workbench --offline` 24 项通过，全量根包 289 项通过（并入并行未提交改动），`cargo build --offline` 通过；变红验证：临时去掉 `rebalance_center_panes` 的超半判断，`center_panes_default_to_one_to_one_and_rebalance_on_window_grow` 失败（`(420.0, 420.0)` ≠ `(360.0, 480.0)`），恢复后转绿；临时副本库 + 隔离 `NGY_UI`、125% DPI 实拍完成上述四组宽度核对。

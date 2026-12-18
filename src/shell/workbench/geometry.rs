@@ -43,8 +43,9 @@ pub(crate) fn workbench_left_reserved(session_width: f32, console_min: f32) -> f
     session_width + console_min
 }
 pub(crate) const WORKBENCH_STATUS_BAR_HEIGHT: f32 = 26.;
-/// 停靠面板左侧的文件列默认宽度（ADR-124）：打开文件时插在内容区与停靠
-/// 面板之间，显示 / 编辑当前文件。
+/// 文件列的历史默认宽度（ADR-124）：只留给夹取边界测试作固定宽度样本；
+/// 正常打开文件列时已改成与智能体区 1:1 平分剩余空间（ADR-237）。
+#[cfg(test)]
 pub(crate) const WORKBENCH_FILE_WIDTH: f32 = 400.;
 /// 文件列最窄宽度：用户指定 300（屏幕物理像素，ADR-147）：编辑器与预览卡片仍能读出
 /// 几列字，按窗口缩放因子折成逻辑像素后夹取。
@@ -97,6 +98,86 @@ pub(crate) fn clamp_file_column_width(
     let max = (window_width - dock_width - workbench_left_reserved(session_width, mins.console))
         .max(mins.file);
     width.clamp(mins.file, max)
+}
+
+/// 文件列的目标宽度（ADR-237）：`None` 是默认自动模式，与智能体区按 1:1 平分
+/// 窗口扣掉左右固定面板后的剩余空间；`Some(width)` 是拖动或最大化后定下的宽度。
+pub(crate) fn center_file_target(saved: Option<f32>, available: f32) -> f32 {
+    match saved {
+        Some(width) => width,
+        None => available.max(0.) / 2.,
+    }
+}
+
+/// 文件列实际宽度（ADR-237 / 124 / 147）：自动模式取剩余空间的一半，固定宽度沿用
+/// 夹取，保证左侧智能体区仍有任务台最小宽度、文件列自身不小于最窄宽度。
+pub(crate) fn center_file_pane_width(
+    saved: Option<f32>,
+    viewport_width: f32,
+    session_width: f32,
+    dock_width: f32,
+    mins: WorkbenchMins,
+) -> f32 {
+    let available = viewport_width - session_width - dock_width;
+    let desired = center_file_target(saved, available);
+    clamp_file_column_width(desired, viewport_width, session_width, dock_width, mins)
+}
+
+/// 会话列 / 停靠面板拖动时给文件列预留的宽度（ADR-237）：自动 1:1 模式会随剩余
+/// 空间缩到最窄，因此预留下限 `mins.file` 即可；固定宽度按停靠面板最窄夹一次后预留。
+pub(crate) fn file_column_reserved_for_panels(
+    saved: Option<f32>,
+    viewport_width: f32,
+    session_width: f32,
+    dock_min: f32,
+    mins: WorkbenchMins,
+) -> f32 {
+    match saved {
+        None => mins.file,
+        Some(width) => {
+            clamp_file_column_width(width, viewport_width, session_width, dock_min, mins)
+        }
+    }
+}
+
+/// 窗口变宽（含右上角最大化）时重分中间两栏（ADR-237）：返回 `(智能体区, 文件编辑区)`。
+/// `console_before` / `file_before` 是变化前的实际宽度，`available` 是新窗口扣掉左右
+/// 固定面板后的剩余空间。两栏都不超过新剩余一半时各占一半；若某一栏本来就超过
+/// 新剩余的一半，保持它的宽度不变，剩余空间全给另一栏。
+pub(crate) fn rebalance_center_panes(
+    console_before: f32,
+    file_before: f32,
+    available: f32,
+    mins: WorkbenchMins,
+) -> (f32, f32) {
+    let available = available.max(0.);
+    let half = available / 2.;
+    let (console, file) = if console_before > half {
+        (console_before, available - console_before)
+    } else if file_before > half {
+        (available - file_before, file_before)
+    } else {
+        (half, half)
+    };
+    // 正常窗口变宽不会触底；极端窄窗下各栏仍守自己的最窄宽度，由既有窄窗策略承担。
+    (console.max(mins.console), file.max(mins.file))
+}
+
+/// 窗口变宽后要写回的文件列状态（ADR-237）：结果回到 1:1 均分时用 `None`（后续窗口
+/// 变化继续自动平分），否则记录保持下来的具体宽度。
+pub(crate) fn file_column_after_center_rebalance(
+    console_before: f32,
+    file_before: f32,
+    available: f32,
+    mins: WorkbenchMins,
+) -> Option<f32> {
+    let half = available.max(0.) / 2.;
+    let (console, file) = rebalance_center_panes(console_before, file_before, available, mins);
+    if (console - half).abs() < 0.5 && (file - half).abs() < 0.5 {
+        None
+    } else {
+        Some(file)
+    }
 }
 
 /// 任务台的「工作台」列是否出现（ADR-125）：它像右侧停靠面板一样独占窗口一列，

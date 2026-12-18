@@ -21,8 +21,8 @@ fn workbench_starts_on_the_task_pane_without_sidebar() {
     );
     assert_eq!(state.dock_width, WORKBENCH_DOCK_WIDTH, "停靠面板默认 320");
     assert_eq!(
-        state.file_column_width, WORKBENCH_FILE_WIDTH,
-        "文件列默认 400（ADR-135）"
+        state.file_column_width, None,
+        "文件列默认自动与智能体区按 1:1 平分剩余空间（ADR-237）"
     );
     assert_eq!(state.dock_note, None);
 }
@@ -156,7 +156,7 @@ fn task_row_hides_meta_only_when_the_console_is_too_narrow() {
         task_row_inline_meta(console, padding),
         "720 宽的任务台要能单行放下标题与整组元信息"
     );
-    // 文件列 400 打开后只剩 320：放不下，元信息收起。
+    // 固定 400 文件列打开后只剩 320（ADR-237 默认平分下是 360）：同样放不下，元信息收起。
     let console_with_file = console - WORKBENCH_FILE_WIDTH;
     assert!(
         !task_row_inline_meta(console_with_file, padding),
@@ -369,6 +369,163 @@ fn file_column_shows_only_with_a_live_dock_panel_and_an_active_tab() {
             false,
         ),
         "状态栏按钮收起文件编辑区后，活动页签仍在也不画文件列"
+    );
+}
+
+/// 中间两栏（智能体区 / 文件编辑区）默认 1:1；窗口变宽（含右上角最大化）时左右固定
+/// 面板宽度不变，剩余空间各占一半；原本已超过新剩余一半的那一栏保持宽度，其余给另一栏
+/// （ADR-237）。
+#[test]
+fn center_panes_default_to_one_to_one_and_rebalance_on_window_grow() {
+    let mins = workbench_mins(1.25);
+
+    // 默认 1280 窗：会话列 240 + 资源管理 320 后剩 720，智能体与文件各 360。
+    let file = center_file_pane_width(
+        None,
+        WINDOW_SIZE.0,
+        SESSION_PANE_WIDTH,
+        WORKBENCH_DOCK_WIDTH,
+        mins,
+    );
+    assert_eq!(file, 360., "默认文件列为剩余空间的一半");
+    assert_eq!(
+        WINDOW_SIZE.0 - SESSION_PANE_WIDTH - WORKBENCH_DOCK_WIDTH - file,
+        360.,
+        "默认智能体区也是剩余空间的一半，两栏 1:1"
+    );
+    assert_eq!(
+        center_file_target(None, 720.),
+        360.,
+        "自动模式直接取可用空间的一半"
+    );
+    assert_eq!(
+        center_file_target(Some(420.), 720.),
+        420.,
+        "手动宽度不再自动平分"
+    );
+    // 会话列收起时，两栏平分更宽的剩余空间。
+    assert_eq!(
+        center_file_pane_width(None, WINDOW_SIZE.0, 0., WORKBENCH_DOCK_WIDTH, mins),
+        480.,
+        "会话列收起后剩余 960，两栏各 480"
+    );
+
+    // 最大化：旧 360 / 360 都不超过新一半（新剩余 1360、一半 680），各拿 680。
+    let available = 1920. - SESSION_PANE_WIDTH - WORKBENCH_DOCK_WIDTH;
+    assert_eq!(available, 1360.);
+    let (console, file) = rebalance_center_panes(360., 360., available, mins);
+    assert_eq!(
+        (console, file),
+        (680., 680.),
+        "最大化后两栏各占新剩余的一半"
+    );
+    assert_eq!(
+        file_column_after_center_rebalance(360., 360., available, mins),
+        None,
+        "均分结果回到自动 1:1，后续窗口变化继续平分"
+    );
+
+    // 文件编辑区本来超过新剩余一半（旧 240 / 480，新剩余 840、一半 420）：
+    // 保持 480 不变，智能体拿余下 360。
+    let (console, file) = rebalance_center_panes(240., 480., 840., mins);
+    assert_eq!(
+        (console, file),
+        (360., 480.),
+        "文件编辑区超半时保持宽度不变"
+    );
+    assert_eq!(
+        file_column_after_center_rebalance(240., 480., 840., mins),
+        Some(480.),
+        "不等分结果保留文件列的具体宽度"
+    );
+
+    // 智能体区本来超过新剩余一半（旧 480 / 240，新剩余 840、一半 420）：
+    // 智能体保持 480，文件拿余下 360。
+    let (console, file) = rebalance_center_panes(480., 240., 840., mins);
+    assert_eq!((console, file), (480., 360.), "智能体区超半时保持宽度不变");
+    assert_eq!(
+        file_column_after_center_rebalance(480., 240., 840., mins),
+        Some(360.),
+        "文件列记下另一个栏拿到的剩余宽度"
+    );
+
+    // 原来略超旧一半、但未超过新剩余一半（旧 320 / 400 -> 新剩 840、一半 420）：
+    // 按最大化后的新剩余均分，不把原本的 400 保留成固定值。
+    assert_eq!(
+        rebalance_center_panes(320., 400., 840., mins),
+        (420., 420.),
+        "未超过新剩余一半时各占一半"
+    );
+    assert_eq!(
+        file_column_after_center_rebalance(320., 400., 840., mins),
+        None
+    );
+    // 恰好等于一半也算没有超过：均分。
+    assert_eq!(rebalance_center_panes(360., 360., 720., mins), (360., 360.));
+    assert_eq!(
+        file_column_after_center_rebalance(360., 360., 720., mins),
+        None
+    );
+    // 极端窄窗下仍保各自下限。
+    assert_eq!(
+        rebalance_center_panes(100., 100., 200., mins),
+        (mins.console, mins.file)
+    );
+}
+
+/// 自动 1:1 模式下文件列会随剩余空间一起缩到最窄，会话列 / 停靠面板拖动时只预留
+/// 它的最窄宽度；手动固定宽度仍按实际宽度预留（ADR-237 / 146 / 188）。
+#[test]
+fn auto_file_column_reserves_only_its_minimum_when_dragging_fixed_panels() {
+    let mins = workbench_mins(1.25);
+    assert_eq!(
+        file_column_reserved_for_panels(None, WINDOW_SIZE.0, SESSION_PANE_WIDTH, mins.dock, mins),
+        mins.file,
+        "自动文件列按最窄 240（300 物理像素）预留"
+    );
+    assert_eq!(
+        file_column_reserved_for_panels(
+            Some(WORKBENCH_FILE_WIDTH),
+            WINDOW_SIZE.0,
+            SESSION_PANE_WIDTH,
+            mins.dock,
+            mins,
+        ),
+        WORKBENCH_FILE_WIDTH,
+        "手动固定 400 时沿用原来的预留宽度"
+    );
+    // 默认 1280 窗、自动 1:1：会话列上限 = 1280 - 停靠 320 - 文件最窄 240 - 智能体最窄 240 = 480。
+    let right_reserved = WORKBENCH_DOCK_WIDTH + mins.file;
+    assert_eq!(
+        clamp_session_pane_width(2000., WINDOW_SIZE.0, right_reserved, mins),
+        480.,
+        "自动 1:1 下会话列最多拉到两栏各自触底的位置"
+    );
+    // 停靠面板同样可拉到两栏触底：1280 - 会话列 240 - 两栏最窄 240*2 = 560。
+    assert_eq!(
+        clamp_dock_width(2000., WINDOW_SIZE.0, SESSION_PANE_WIDTH, mins, mins.file),
+        560.,
+        "自动 1:1 下停靠面板最多拉到两栏各自触底的位置"
+    );
+}
+
+/// 窗口变宽回调必须接到重分配；变窄仍由渲染夹取（ADR-237）。
+#[test]
+fn window_grow_rebalances_center_panes_and_shrink_keeps_clamping() {
+    let prefs = include_str!("../prefs.rs");
+    assert!(
+        prefs.contains("if width > last_width"),
+        "只有窗口变宽（含最大化）才触发重分配"
+    );
+    assert!(
+        prefs
+            .contains("rebalance_workbench_center_panes(last_width, width, window.scale_factor())"),
+        "窗口 bounds 回调要调用中间两栏重分配"
+    );
+    let workbench = include_str!("../shell/workbench.rs");
+    assert!(
+        workbench.contains("file_column_after_center_rebalance("),
+        "重分配结果要写回文件列状态"
     );
 }
 

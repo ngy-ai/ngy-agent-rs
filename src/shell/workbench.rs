@@ -373,14 +373,13 @@ impl Shell {
                 self.workbench.file_pane_visible,
             );
         if file_visible {
-            dock_width
-                + clamp_file_column_width(
-                    self.workbench.file_column_width,
-                    viewport_width,
-                    0.,
-                    dock_width,
-                    mins,
-                )
+            let file_width = match self.workbench.file_column_width {
+                // 自动 1:1 模式下文件列会跟着会话列增宽一起缩到最窄；上限只预留它
+                // 的最窄宽度，否则拿当前一半算会话列上限会把上限算死（ADR-237）。
+                None => mins.file,
+                Some(width) => clamp_file_column_width(width, viewport_width, 0., dock_width, mins),
+            };
+            dock_width + file_width
         } else {
             dock_width
         }
@@ -388,7 +387,8 @@ impl Shell {
 
     /// 停靠态文件列当前实际占用的宽度（不可见时为 0）。文件列宽度先按停靠面板最窄
     /// 夹一次，剩下的宽度再交给 `clamp_dock_width` 从停靠面板上限里扣掉：文件列打开时
-    /// 拖停靠分隔线，中间任务台仍保住 `mins.console`（ADR-146）。
+    /// 拖停靠分隔线，中间任务台仍保住 `mins.console`（ADR-146）。自动 1:1 模式会
+    /// 随剩余空间缩到最窄，预留它自己的下限即可（ADR-237）。
     pub(crate) fn workbench_file_column_reserved(
         &self,
         viewport_width: f32,
@@ -402,7 +402,7 @@ impl Shell {
             self.active_tab_ref().is_some(),
             self.workbench.file_pane_visible,
         ) {
-            clamp_file_column_width(
+            file_column_reserved_for_panels(
                 self.workbench.file_column_width,
                 viewport_width,
                 session_width,
@@ -412,6 +412,71 @@ impl Shell {
         } else {
             0.
         }
+    }
+
+    /// 停靠态文件列当前实际宽度（ADR-237）：默认 `None` 自动与智能体区 1:1 平分
+    /// 剩余空间，拖动或最大化后定下的 `Some(width)` 按窗口夹取。
+    pub(crate) fn workbench_file_pane_width(
+        &self,
+        viewport_width: f32,
+        session_width: f32,
+        dock_width: f32,
+        mins: WorkbenchMins,
+    ) -> f32 {
+        center_file_pane_width(
+            self.workbench.file_column_width,
+            viewport_width,
+            session_width,
+            dock_width,
+            mins,
+        )
+    }
+
+    /// 窗口变宽（包括右上角最大化）时重分中间两栏（ADR-237）：最左侧工作台面板与
+    /// 最右侧资源管理面板的宽度保持不变，智能体区与文件编辑区拿剩余空间——两栏都
+    /// 不超过新剩余一半时各占一半；原本已超过一半的那一栏保持宽度，其余给另一栏。
+    /// 文件编辑区不可见（没有页签或被收起）时没有两栏比例可分，保留原状态。
+    pub(crate) fn rebalance_workbench_center_panes(
+        &mut self,
+        old_width: f32,
+        new_width: f32,
+        scale_factor: f32,
+    ) {
+        if self.workbench.management_view {
+            return;
+        }
+        let file_visible = workbench_file_column_visible(
+            self.workbench.management_view,
+            self.workbench.right_panel,
+            self.workbench.dock_note.as_deref(),
+            self.active_tab_ref().is_some(),
+            self.workbench.file_pane_visible,
+        );
+        if !file_visible {
+            return;
+        }
+        let mins = workbench_mins(scale_factor);
+        let session_visible =
+            workbench_session_column_visible(false, self.page, self.workbench.session_pane_visible);
+        let old_session = if session_visible {
+            self.workbench_session_column_width(old_width, mins)
+        } else {
+            0.
+        };
+        let old_file_reserved = self.workbench_file_column_reserved(old_width, old_session, mins);
+        let old_dock = clamp_dock_width(
+            self.workbench.dock_width,
+            old_width,
+            old_session,
+            mins,
+            old_file_reserved,
+        );
+        let old_file = self.workbench_file_pane_width(old_width, old_session, old_dock, mins);
+        let old_console = (old_width - old_session - old_file - old_dock).max(0.);
+        // 左右固定列保持旧宽度：新增空间只分给中间的智能体区与文件编辑区。
+        let available_new = (new_width - old_session - old_dock).max(0.);
+        self.workbench.file_column_width =
+            file_column_after_center_rebalance(old_console, old_file, available_new, mins);
     }
 
     /// 停靠面板左侧的文件列（ADR-124）：宽度按当前窗口与停靠面板夹取，
@@ -427,13 +492,7 @@ impl Shell {
         mins: WorkbenchMins,
     ) -> AnyElement {
         let theme = cx.theme().clone();
-        let width = clamp_file_column_width(
-            self.workbench.file_column_width,
-            viewport_width,
-            session_width,
-            dock_width,
-            mins,
-        );
+        let width = self.workbench_file_pane_width(viewport_width, session_width, dock_width, mins);
         let key_target = cx.weak_entity();
         let drag_target: WeakEntity<Self> = cx.weak_entity();
         v_flex()
@@ -457,8 +516,8 @@ impl Shell {
                 );
                 let target = drag_target.clone();
                 let _ = target.update(cx, |this, cx| {
-                    if this.workbench.file_column_width != width {
-                        this.workbench.file_column_width = width;
+                    if this.workbench.file_column_width != Some(width) {
+                        this.workbench.file_column_width = Some(width);
                         cx.notify();
                     }
                 });

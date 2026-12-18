@@ -102,13 +102,7 @@ impl Render for Shell {
                 self.workbench.file_pane_visible,
             );
             let file_width = if file_visible {
-                clamp_file_column_width(
-                    self.workbench.file_column_width,
-                    viewport_width,
-                    session_width,
-                    dock_width,
-                    mins,
-                )
+                self.workbench_file_pane_width(viewport_width, session_width, dock_width, mins)
             } else {
                 0.
             };

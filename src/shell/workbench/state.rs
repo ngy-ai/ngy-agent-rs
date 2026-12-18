@@ -25,9 +25,10 @@ pub(crate) struct WorkbenchState {
     /// 右侧停靠面板的宽度（ADR-118）：拖动它左侧的分隔线改写，夹取见
     /// `clamp_dock_width`；不写盘，关掉再开保留本次窗口里的宽度。
     pub(crate) dock_width: f32,
-    /// 停靠面板左侧文件列的宽度（ADR-135）：拖动它左侧的分隔线改写，夹取见
-    /// `clamp_file_column_width`；不写盘，关掉再开保留本次窗口里的宽度。
-    pub(crate) file_column_width: f32,
+    /// 停靠面板左侧文件列的宽度（ADR-135 / ADR-237）：`None` 表示默认与智能体区
+    /// 按 1:1 平分剩余空间；拖动分隔线或窗口最大化后的非均分结果写入 `Some(width)`。
+    /// 隐藏文件列时保留它，再显示时恢复；不写盘，关掉再开保留本次窗口里的宽度。
+    pub(crate) file_column_width: Option<f32>,
     /// 打不开面板时的提示（例如没有工作区），显示在右侧面板区域。
     pub(crate) dock_note: Option<String>,
 }
@@ -42,7 +43,7 @@ impl Default for WorkbenchState {
             right_panel: Some(WorkbenchPanel::Explorer),
             session_pane_width: SESSION_PANE_WIDTH,
             dock_width: WORKBENCH_DOCK_WIDTH,
-            file_column_width: WORKBENCH_FILE_WIDTH,
+            file_column_width: None,
             dock_note: None,
         }
     }
