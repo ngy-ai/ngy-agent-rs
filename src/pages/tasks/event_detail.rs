@@ -10,6 +10,7 @@
 use super::payload_block;
 use crate::events::{FriendlyEvent, SectionKind, Tone};
 use crate::*;
+use gpui_kit::assets::IconName;
 
 /// The tabs of one event, in the order the source shows them. `None` for the
 /// reasoning tab is what hides it instead of opening it onto emptiness.
@@ -33,7 +34,19 @@ impl Shell {
         fullscreen: bool,
     ) -> AnyElement {
         let tabs = tab_items(self, event);
-        let mut row = h_flex().gap_1().flex_wrap().min_w(px(0.)).flex_shrink_0();
+        let translation = self
+            .reasoning_translation_for(&event.event_id)
+            .map(str::to_string);
+        let reasoning = self.reasoning_section(event);
+        let translated_trace = translation.is_some() && reasoning.is_some();
+        let show_translation = self.reasoning_translation.show_translation;
+        let mut row = h_flex()
+            .w_full()
+            .items_center()
+            .gap_1()
+            .flex_wrap()
+            .min_w(px(0.))
+            .flex_shrink_0();
         for (tab, label, offered) in tabs {
             if !offered {
                 continue;
@@ -59,9 +72,53 @@ impl Shell {
                 });
             }));
         }
+        if translated_trace {
+            row = row.child(div().flex_1());
+            let toggle_target = weak.clone();
+            let event_id = event.event_id.clone();
+            let label = if show_translation {
+                tr(self.lang, "eventReasoningOriginal")
+            } else {
+                tr(self.lang, "languageName")
+            };
+            let tooltip = if show_translation {
+                tr(self.lang, "eventReasoningShowOriginal")
+            } else {
+                tr(self.lang, "eventReasoningShowTranslation")
+            };
+            row = row.child(
+                Button::new(SharedString::from(format!(
+                    "event-translation-toggle-{event_id}"
+                )))
+                .ghost()
+                .compact()
+                .icon(IconName::Languages)
+                .label(label.to_string())
+                .tooltip(tooltip)
+                .on_click(move |_, _, cx| {
+                    cx.stop_propagation();
+                    let target = toggle_target.clone();
+                    let _ = target.update(cx, |this, cx| {
+                        this.reasoning_translation.show_translation =
+                            !this.reasoning_translation.show_translation;
+                        cx.notify();
+                    });
+                }),
+            );
+        }
         let content = match self.event_tab {
-            EventTab::Reasoning => match self.reasoning_section(event) {
+            EventTab::Reasoning => match reasoning {
                 Some(section) => {
+                    let section = if show_translation
+                        && let Some(text) = translation
+                    {
+                        let mut translated = section;
+                        translated.text = text;
+                        translated.meta = String::new();
+                        translated
+                    } else {
+                        section
+                    };
                     render_sections(theme, std::slice::from_ref(&section), false, self.lang)
                         .into_any_element()
                 }

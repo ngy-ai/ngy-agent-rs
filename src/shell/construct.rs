@@ -339,6 +339,7 @@ impl Shell {
             _composer_query_subscription: composer_query_subscription,
             _composer_key_interceptor: composer_key_interceptor,
             task_runtime: TaskRuntimeState::default(),
+            reasoning_translation: ReasoningTranslationState::default(),
             open_memory: None,
             memories_scroll: ScrollHandle::default(),
             memory_search,

@@ -53,6 +53,7 @@ impl Shell {
                         }
                         this.lang = option;
                         save_ui_prefs(&this.ui_prefs());
+                        this.maybe_auto_translate_reasoning(cx);
                         cx.notify();
                     });
                 },

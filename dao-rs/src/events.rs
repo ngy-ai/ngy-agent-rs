@@ -13,6 +13,15 @@ use serde_json::Value;
 
 use crate::Store;
 
+/// One event with its payload, for readers that inspect the log itself rather
+/// than rendering its metadata (reasoning traces, recovery).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EventPayload {
+    pub event_id: String,
+    pub category: String,
+    pub data: String,
+}
+
 /// One row of a task's log, without the payload.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct EventMeta {
@@ -48,6 +57,21 @@ impl Store {
         let mut stmt = self.conn.prepare("SELECT data FROM events WHERE event_id = ?1")?;
         stmt.query_row([event_id], |row| row.get::<_, String>(0))
             .optional()
+    }
+
+    /// Every event of a task with its payload, in log order.
+    pub fn list_event_payloads(&self, task_id: &str) -> rusqlite::Result<Vec<EventPayload>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT event_id, category, data FROM events WHERE task_id = ?1 ORDER BY id ASC",
+        )?;
+        let rows = stmt.query_map([task_id], |row| {
+            Ok(EventPayload {
+                event_id: row.get(0)?,
+                category: row.get(1)?,
+                data: row.get(2)?,
+            })
+        })?;
+        rows.collect()
     }
 }
 

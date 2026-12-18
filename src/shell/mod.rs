@@ -351,6 +351,8 @@ pub(crate) struct Shell {
     pub(crate) _composer_key_interceptor: Subscription,
     /// 任务窗口的后台执行与运行中定时刷新（ADR-100）：见 `pages/tasks/runtime.rs`。
     pub(crate) task_runtime: TaskRuntimeState,
+    /// 选中任务的深度思考翻译状态（ADR-234）：见 `pages/tasks/translation.rs`。
+    pub(crate) reasoning_translation: ReasoningTranslationState,
     /// The memory page's open note. The list shows the one-line index; the body is
     /// the note, so expanding is how the page shows what the source's edit dialog
     /// showed.

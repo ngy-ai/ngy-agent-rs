@@ -35,6 +35,7 @@ mod skills;
 mod task_detail;
 mod tasks;
 mod todos;
+mod translations;
 mod workspaces;
 
 pub use tasks::{NewEvent, StoredEvent, TaskCreate, TaskFinish, UnfinishedTask};
@@ -52,7 +53,8 @@ pub use board::{BOARD_SESSION_PREFIX, BOARD_WORKSPACE_PREFIX, BoardTask, BoardTa
 pub use catalog::{TOOLS, ToolParam, ToolSpec, tool_count};
 pub use console::{ContextUsage, ForkResult};
 pub use session_write::{MAX_SESSION_NAME_CHARS, SessionWriteError};
-pub use events::{EventMeta, event_payload};
+pub use events::{EventMeta, EventPayload, event_payload};
+pub use translations::Translation;
 pub use task_detail::{TaskUsage, elapsed_ms, elapsed_since_now};
 pub use llm::{
     DEFAULT_OPENAI_BASE_URL, LlmWriteError, MAX_MODEL_NAME_CHARS, MAX_PROVIDER_BASE_URL_CHARS,

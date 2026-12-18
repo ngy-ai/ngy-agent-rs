@@ -128,6 +128,9 @@ impl Shell {
                     .min_w(px(0.))
                     .gap_1()
                     .pt_2();
+                if !self.events.is_empty() {
+                    body = body.child(self.reasoning_translation_toolbar(theme, weak.clone()));
+                }
                 if self.events.is_empty() {
                     body = body.child(empty_note(theme, tr(self.lang, "guiRoundNoEvents")));
                 }
@@ -171,6 +174,9 @@ impl Shell {
                     this.task_pane.tab = tab;
                     this.events_scroll = ScrollHandle::default();
                     this.task_panel_scroll = ScrollHandle::default();
+                }
+                if tab == TaskTab::Events {
+                    this.maybe_auto_translate_reasoning(cx);
                 }
                 cx.notify();
             });

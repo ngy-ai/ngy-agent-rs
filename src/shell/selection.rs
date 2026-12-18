@@ -31,6 +31,8 @@ impl Shell {
             None => Vec::new(),
         };
         self.selected_task = Some(task_id.clone());
+        self.reasoning_translation.show_translation = true;
+        self.load_reasoning_translations();
         // 选中即展开：任务详情 / 任务日志挂在任务项下边，切换到别的任务时同一时间只留
         // 这一步展开（单槽位）。
         self.task_pane.expand_task(&task_id);
@@ -80,6 +82,7 @@ impl Shell {
             EventTab::Friendly
         };
         self.open_event = Some(event_id);
+        self.reasoning_translation.show_translation = true;
     }
 
     /// Does this event carry a reasoning trace? The tab is only offered when it

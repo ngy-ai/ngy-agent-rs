@@ -587,6 +587,49 @@ pub(crate) struct TaskRuntimeState {
     pub(crate) prompt_generation: u64,
 }
 
+/// 选中的任务在当前界面语言下的深度思考翻译（ADR-234，对应源
+/// `web-admin/src/events/reasoningTranslation.js` 的 hook 状态）。
+pub(crate) struct ReasoningTranslationState {
+    /// 当前 items 属于哪个任务、哪种语言。
+    pub(crate) task_id: String,
+    pub(crate) locale: String,
+    /// event_id -> 译文；只由数据库里的 event_translations 读回。
+    pub(crate) items: HashMap<String, String>,
+    pub(crate) translating: bool,
+    /// 工具栏状态行的 i18n 键；`None` 不显示。
+    pub(crate) notice: Option<&'static str>,
+    /// 这一轮是不是用户点击发起的：只有点击才需要念「完成 / 无内容 / 部分延后」。
+    pub(crate) manual: bool,
+    /// 已经自动请求过的 `task|locale`：轮询重绘不能变成第二次请求。
+    pub(crate) auto_key: String,
+    pub(crate) polling: bool,
+    pub(crate) poll_generation: u64,
+    pub(crate) notice_generation: u64,
+    /// 「尚未指定翻译模型」模态层是否开着。
+    pub(crate) needs_model: bool,
+    /// 展开的事件明细里，深度思考页签显示译文还是原文；有译文时默认译文。
+    pub(crate) show_translation: bool,
+}
+
+impl Default for ReasoningTranslationState {
+    fn default() -> Self {
+        Self {
+            task_id: String::new(),
+            locale: String::new(),
+            items: HashMap::new(),
+            translating: false,
+            notice: None,
+            manual: false,
+            auto_key: String::new(),
+            polling: false,
+            poll_generation: 0,
+            notice_generation: 0,
+            needs_model: false,
+            show_translation: true,
+        }
+    }
+}
+
 /// 一次由本窗口发起、尚未收尾的后台任务：任务 id 与协作式停止标志。
 pub(crate) struct ActiveTaskRun {
     pub(crate) task_id: String,

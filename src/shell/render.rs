@@ -40,6 +40,9 @@ impl Render for Shell {
             if self.task_prompt_visible() {
                 frame = frame.child(self.task_prompt_modal(cx));
             }
+            if self.reasoning_translation.needs_model {
+                frame = frame.child(self.translation_needs_model_modal(cx));
+            }
             return frame;
         }
         let show_sidebar = self.workbench.management_view;
@@ -344,6 +347,9 @@ impl Render for Shell {
         // 上等用户回答，所以这一层画在所有页面模态层之上。
         if self.task_prompt_visible() {
             frame = frame.child(self.task_prompt_modal(cx));
+        }
+        if self.reasoning_translation.needs_model {
+            frame = frame.child(self.translation_needs_model_modal(cx));
         }
         frame
     }

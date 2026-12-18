@@ -26,6 +26,7 @@ mod layout;
 mod markdown;
 mod material_icons;
 mod media_player;
+mod reasoning_translation;
 mod result_window;
 mod runtime_services;
 mod schedules;

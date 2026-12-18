@@ -110,6 +110,7 @@ pub(crate) fn clear_task_selection(shell: &mut Shell) {
     shell.event_raw_editor = None;
     shell.event_tab = EventTab::default();
     shell.event_fullscreen = false;
+    shell.reasoning_translation = ReasoningTranslationState::default();
 }
 
 pub(crate) fn session_title(session: &Session, lang: Lang) -> String {

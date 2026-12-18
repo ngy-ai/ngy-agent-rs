@@ -368,6 +368,16 @@ impl Store {
         let cutoff = (chrono::Utc::now() - chrono::Duration::days(retention_days))
             .to_rfc3339_opts(chrono::SecondsFormat::Micros, false);
         let tx = self.conn.unchecked_transaction()?;
+        if self.table_exists("event_translations")? {
+            tx.execute(
+                "DELETE FROM event_translations
+                 WHERE event_id IN (
+                     SELECT event_id FROM events
+                     WHERE task_id IN (SELECT task_id FROM tasks WHERE created_at < ?1)
+                 )",
+                [&cutoff],
+            )?;
+        }
         tx.execute(
             "DELETE FROM events
              WHERE task_id IN (SELECT task_id FROM tasks WHERE created_at < ?1)",

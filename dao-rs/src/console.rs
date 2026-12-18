@@ -157,6 +157,7 @@ impl Store {
     /// `ON DELETE CASCADE` was in the schema keeps its old `events` table, and
     /// the cascade would silently not run there.
     pub fn delete_task(&self, task_id: &str) -> rusqlite::Result<bool> {
+        self.delete_task_translations(task_id)?;
         self.conn
             .execute("DELETE FROM events WHERE task_id = ?1", [task_id])?;
         let removed = self

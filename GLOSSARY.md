@@ -146,6 +146,7 @@
 | todo reminder | 当允许工具表包含 `todo_write` 时，连续 3 轮未更新计划就把 `<reminder>Update your todos.</reminder>` 附在本轮最后一个 tool 结果末尾 | `agent_rs::context::todo_reminder` + `RunSpec.todo_reminder`（ADR-225） |
 | workbench file pane toggle | 状态栏左侧「文件编辑区」开关：显示或隐藏停靠态文件列（`WorkbenchState.file_pane_visible`），按实际可见性切换；收起时释放列宽、保留页签与未保存内容并藏起 HTML 预览 WebView2，重新打开文件自动展开，右侧停靠面板全收起时点击会先重开资源管理面板 | `shell/workbench/{geometry,state}.rs` + `Shell::{toggle_workbench_file_pane, show_workbench_file_pane}` + `status-file-pane` + `workbench_file_column_visible`（ADR-230） |
 | live preview buffer overlay | 实时预览的编辑器文本覆盖层：`LivePreviewState.buffers` 按规范化（正斜杠、小写）工作区相对路径保存未保存文本，`ngylive` 协议优先返回覆盖正文（MIME 按磁盘扩展名），没有覆盖时读取磁盘；编辑器 `InputEvent::Change` 与磁盘 `notify` 都递增同一版本，400ms 轮询按 `CodeHtmlPreview::live_revision()` 判断重载；实时预览相对链接经桥脚本上报 `code-live-preview-navigate` 由编辑器打开或切换目标 HTML 实时预览 | `code_rs::LivePreviewState` + `pages/code/{live_preview,preview_protocol,doc_preview}.rs`（ADR-231） |
+| reasoning translation | 深度思考译文：`event_translations(event_id, locale)` 存译文与模型；六档 locale 名称表、按段落 3000 字分块、RPM 预算内逐条翻译、每条成功即落库；`deferred` 表示因端点 RPM 用尽留待下次，`skipped` 为已有译文，`force` 重译；任务结束有模型时自动跑一轮，工具栏按钮手动触发，事件页签在译文 / 原文间切换 | `dao_rs::Translation` + `agent_rs::reasoning_translate` + `pages/tasks/translation.rs`（ADR-234） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

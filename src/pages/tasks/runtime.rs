@@ -185,6 +185,7 @@ impl Shell {
             if let Some(shell) = this.upgrade() {
                 shell.update(cx, |this, cx| {
                     this.finish_task_run(&task_id, outcome);
+                    this.maybe_auto_translate_reasoning(cx);
                     cx.notify();
                 });
             }
@@ -255,6 +256,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.maybe_auto_translate_reasoning(cx);
         if self.selected_task_running() {
             self.ensure_task_poll(cx);
             self.ensure_prompt_poll(window, cx);
@@ -443,6 +445,7 @@ impl Shell {
                     }
                     let _ = this.reload_console();
                     this.refresh_selected_events();
+                    this.maybe_auto_translate_reasoning(cx);
                     cx.notify();
                     let live = this.has_live_task_work();
                     if !live {

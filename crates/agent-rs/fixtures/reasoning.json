@@ -1,0 +1,1475 @@
+{
+ "_source": "agent/runtime/reasoning_translate.py",
+ "locales": {
+  "entries": [
+   {
+    "locale": "en",
+    "language": "English"
+   },
+   {
+    "locale": "zh-CN",
+    "language": "Simplified Chinese"
+   },
+   {
+    "locale": "zh-TW",
+    "language": "Traditional Chinese"
+   },
+   {
+    "locale": "fr",
+    "language": "French"
+   },
+   {
+    "locale": "de",
+    "language": "German"
+   },
+   {
+    "locale": "ru",
+    "language": "Russian"
+   }
+  ],
+  "supported": [
+   {
+    "locale": "en",
+    "expected": true
+   },
+   {
+    "locale": "zh-CN",
+    "expected": true
+   },
+   {
+    "locale": "zh-TW",
+    "expected": true
+   },
+   {
+    "locale": "fr",
+    "expected": true
+   },
+   {
+    "locale": "de",
+    "expected": true
+   },
+   {
+    "locale": "ru",
+    "expected": true
+   },
+   {
+    "locale": "",
+    "expected": false
+   },
+   {
+    "locale": "ja",
+    "expected": false
+   },
+   {
+    "locale": "zh-cn",
+    "expected": false
+   },
+   {
+    "locale": "zh-CN ",
+    "expected": false
+   }
+  ]
+ },
+ "split": [
+  {
+   "name": "empty",
+   "text": "",
+   "max_chars": 3000,
+   "expected": []
+  },
+  {
+   "name": "one_paragraph",
+   "text": "hello world",
+   "max_chars": 3000,
+   "expected": [
+    "hello world"
+   ]
+  },
+  {
+   "name": "two_short_paragraphs",
+   "text": "aaa\n\nbbb",
+   "max_chars": 3000,
+   "expected": [
+    "aaa\n\nbbb"
+   ]
+  },
+  {
+   "name": "split_paragraphs",
+   "text": "aaa\n\nbbb\n\nccc",
+   "max_chars": 6,
+   "expected": [
+    "aaa",
+    "bbb",
+    "ccc"
+   ]
+  },
+  {
+   "name": "exact_boundary",
+   "text": "abcdef\n\ngh",
+   "max_chars": 8,
+   "expected": [
+    "abcdef",
+    "gh"
+   ]
+  },
+  {
+   "name": "long_paragraph",
+   "text": "xxxxxxxxxx",
+   "max_chars": 4,
+   "expected": [
+    "xxxx",
+    "xxxx",
+    "xx"
+   ]
+  },
+  {
+   "name": "unicode_cut",
+   "text": "你好世界",
+   "max_chars": 3,
+   "expected": [
+    "你好世",
+    "界"
+   ]
+  },
+  {
+   "name": "zero_limit_means_one",
+   "text": "abc",
+   "max_chars": 0,
+   "expected": [
+    "a",
+    "b",
+    "c"
+   ]
+  },
+  {
+   "name": "keeps_blank_paragraphs",
+   "text": "a\n\n\n\nb",
+   "max_chars": 4,
+   "expected": [
+    "a\n\n",
+    "b"
+   ]
+  },
+  {
+   "name": "single_newline_is_not_a_split",
+   "text": "a\nb\nc",
+   "max_chars": 10,
+   "expected": [
+    "a\nb\nc"
+   ]
+  }
+ ],
+ "traces": [
+  {
+   "name": "filters_and_collapses",
+   "task_id": "task-1",
+   "events": [
+    {
+     "event_id": "e-request",
+     "task_id": "task-1",
+     "category": "llm_request",
+     "data": {
+      "reasoning": "ignored request"
+     }
+    },
+    {
+     "event_id": "e-null",
+     "task_id": "task-1",
+     "category": "llm_response",
+     "data": {
+      "reasoning": null
+     }
+    },
+    {
+     "event_id": "e-missing",
+     "task_id": "task-1",
+     "category": "llm_response",
+     "data": {
+      "content": "answer"
+     }
+    },
+    {
+     "event_id": "e-empty",
+     "task_id": "task-1",
+     "category": "llm_response",
+     "data": {
+      "reasoning": ""
+     }
+    },
+    {
+     "event_id": "e-spaces",
+     "task_id": "task-1",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "  \n\t "
+     }
+    },
+    {
+     "event_id": "e-string",
+     "task_id": "task-1",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "  think first  "
+     }
+    },
+    {
+     "event_id": "e-blocks",
+     "task_id": "task-1",
+     "category": "llm_response",
+     "data": {
+      "reasoning": [
+       {
+        "type": "thinking",
+        "thinking": "hmm"
+       }
+      ]
+     }
+    },
+    {
+     "event_id": "e-content-only",
+     "task_id": "task-1",
+     "category": "llm_response",
+     "data": {
+      "reasoning_content": "not read"
+     }
+    },
+    {
+     "event_id": "e-other-task",
+     "task_id": "task-2",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "other task"
+     }
+    }
+   ],
+   "expected": [
+    [
+     "e-string",
+     "think first"
+    ],
+    [
+     "e-blocks",
+     "[{'type': 'thinking', 'thinking': 'hmm'}]"
+    ]
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "name": "not_configured",
+   "task_id": "task-1",
+   "locale": "zh-CN",
+   "force": false,
+   "translation_model_id": "",
+   "budget": null,
+   "models": [
+    {
+     "model_id": "model-1",
+     "name": "translator",
+     "provider_id": "provider-1",
+     "provider_name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "supports_tool_calls": true,
+     "supports_image_input": false,
+     "thinking_mode": false,
+     "max_input_tokens": 0,
+     "max_output_tokens": 0,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "providers": [
+    {
+     "provider_id": "provider-1",
+     "name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "api_key": "sk-test",
+     "rpm_limit": 0,
+     "model_count": 1,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "events": [
+    {
+     "task_id": "task-1",
+     "event_id": "e1",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "first thought"
+     }
+    },
+    {
+     "task_id": "task-1",
+     "event_id": "e2",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "second thought"
+     }
+    }
+   ],
+   "stored": [],
+   "responses": [],
+   "expected": {
+    "error": "TranslationNotConfigured: No translation model is configured; choose one in the global settings."
+   },
+   "calls": [],
+   "built": []
+  },
+  {
+   "name": "deleted_model",
+   "task_id": "task-1",
+   "locale": "zh-CN",
+   "force": false,
+   "translation_model_id": "missing-model",
+   "budget": null,
+   "models": [
+    {
+     "model_id": "model-1",
+     "name": "translator",
+     "provider_id": "provider-1",
+     "provider_name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "supports_tool_calls": true,
+     "supports_image_input": false,
+     "thinking_mode": false,
+     "max_input_tokens": 0,
+     "max_output_tokens": 0,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "providers": [
+    {
+     "provider_id": "provider-1",
+     "name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "api_key": "sk-test",
+     "rpm_limit": 0,
+     "model_count": 1,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "events": [
+    {
+     "task_id": "task-1",
+     "event_id": "e1",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "first thought"
+     }
+    },
+    {
+     "task_id": "task-1",
+     "event_id": "e2",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "second thought"
+     }
+    }
+   ],
+   "stored": [],
+   "responses": [],
+   "expected": {
+    "error": "TranslationNotConfigured: No translation model is configured; choose one in the global settings."
+   },
+   "calls": [],
+   "built": []
+  },
+  {
+   "name": "unsupported_locale",
+   "task_id": "task-1",
+   "locale": "ja",
+   "force": false,
+   "translation_model_id": "model-1",
+   "budget": null,
+   "models": [
+    {
+     "model_id": "model-1",
+     "name": "translator",
+     "provider_id": "provider-1",
+     "provider_name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "supports_tool_calls": true,
+     "supports_image_input": false,
+     "thinking_mode": false,
+     "max_input_tokens": 0,
+     "max_output_tokens": 0,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "providers": [
+    {
+     "provider_id": "provider-1",
+     "name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "api_key": "sk-test",
+     "rpm_limit": 0,
+     "model_count": 1,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "events": [
+    {
+     "task_id": "task-1",
+     "event_id": "e1",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "first thought"
+     }
+    },
+    {
+     "task_id": "task-1",
+     "event_id": "e2",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "second thought"
+     }
+    }
+   ],
+   "stored": [],
+   "responses": [],
+   "expected": {
+    "error": "ValueError: Unsupported locale 'ja'."
+   },
+   "calls": [],
+   "built": []
+  },
+  {
+   "name": "no_traces",
+   "task_id": "task-1",
+   "locale": "zh-CN",
+   "force": false,
+   "translation_model_id": "model-1",
+   "budget": null,
+   "models": [
+    {
+     "model_id": "model-1",
+     "name": "translator",
+     "provider_id": "provider-1",
+     "provider_name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "supports_tool_calls": true,
+     "supports_image_input": false,
+     "thinking_mode": false,
+     "max_input_tokens": 0,
+     "max_output_tokens": 0,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "providers": [
+    {
+     "provider_id": "provider-1",
+     "name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "api_key": "sk-test",
+     "rpm_limit": 0,
+     "model_count": 1,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "events": [
+    {
+     "task_id": "task-1",
+     "event_id": "r1",
+     "category": "llm_request",
+     "data": {
+      "reasoning": "request only"
+     }
+    }
+   ],
+   "stored": [],
+   "responses": [],
+   "expected": {
+    "locale": "zh-CN",
+    "model_id": "model-1",
+    "items": {},
+    "translated": 0,
+    "skipped": 0,
+    "failed": 0,
+    "deferred": 0,
+    "errors": []
+   },
+   "calls": [],
+   "built": []
+  },
+  {
+   "name": "translates_and_skips",
+   "task_id": "task-1",
+   "locale": "zh-CN",
+   "force": false,
+   "translation_model_id": "model-1",
+   "budget": null,
+   "models": [
+    {
+     "model_id": "model-1",
+     "name": "translator",
+     "provider_id": "provider-1",
+     "provider_name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "supports_tool_calls": true,
+     "supports_image_input": false,
+     "thinking_mode": false,
+     "max_input_tokens": 0,
+     "max_output_tokens": 0,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "providers": [
+    {
+     "provider_id": "provider-1",
+     "name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "api_key": "sk-test",
+     "rpm_limit": 0,
+     "model_count": 1,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "events": [
+    {
+     "task_id": "task-1",
+     "event_id": "e1",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "first thought"
+     }
+    },
+    {
+     "task_id": "task-1",
+     "event_id": "e2",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "second thought"
+     }
+    }
+   ],
+   "stored": [
+    {
+     "event_id": "e1",
+     "locale": "zh-CN",
+     "text": "已存译文",
+     "model_id": "model-old"
+    }
+   ],
+   "responses": [
+    {
+     "content": " 第二段思考 "
+    }
+   ],
+   "expected": {
+    "locale": "zh-CN",
+    "model_id": "model-1",
+    "items": {
+     "e1": "已存译文",
+     "e2": "第二段思考"
+    },
+    "translated": 1,
+    "skipped": 1,
+    "failed": 0,
+    "deferred": 0,
+    "errors": []
+   },
+   "calls": [
+    {
+     "system": "You translate the private reasoning trace of an AI agent. Translate the user's text into Simplified Chinese. Keep code, file paths, tool names, Markdown and line breaks exactly as they are. Reply with the translation only - no preamble, no notes.",
+     "user": "second thought"
+    }
+   ],
+   "built": [
+    {
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "model": "translator",
+     "api_key": "sk-test"
+    }
+   ]
+  },
+  {
+   "name": "force_retranslates",
+   "task_id": "task-1",
+   "locale": "zh-CN",
+   "force": true,
+   "translation_model_id": "model-1",
+   "budget": null,
+   "models": [
+    {
+     "model_id": "model-1",
+     "name": "translator",
+     "provider_id": "provider-1",
+     "provider_name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "supports_tool_calls": true,
+     "supports_image_input": false,
+     "thinking_mode": false,
+     "max_input_tokens": 0,
+     "max_output_tokens": 0,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "providers": [
+    {
+     "provider_id": "provider-1",
+     "name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "api_key": "sk-test",
+     "rpm_limit": 0,
+     "model_count": 1,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "events": [
+    {
+     "task_id": "task-1",
+     "event_id": "e1",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "first thought"
+     }
+    },
+    {
+     "task_id": "task-1",
+     "event_id": "e2",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "second thought"
+     }
+    }
+   ],
+   "stored": [
+    {
+     "event_id": "e1",
+     "locale": "zh-CN",
+     "text": "已存译文",
+     "model_id": "model-old"
+    }
+   ],
+   "responses": [
+    {
+     "content": "新一"
+    },
+    {
+     "content": "新二"
+    }
+   ],
+   "expected": {
+    "locale": "zh-CN",
+    "model_id": "model-1",
+    "items": {
+     "e1": "新一",
+     "e2": "新二"
+    },
+    "translated": 2,
+    "skipped": 0,
+    "failed": 0,
+    "deferred": 0,
+    "errors": []
+   },
+   "calls": [
+    {
+     "system": "You translate the private reasoning trace of an AI agent. Translate the user's text into Simplified Chinese. Keep code, file paths, tool names, Markdown and line breaks exactly as they are. Reply with the translation only - no preamble, no notes.",
+     "user": "first thought"
+    },
+    {
+     "system": "You translate the private reasoning trace of an AI agent. Translate the user's text into Simplified Chinese. Keep code, file paths, tool names, Markdown and line breaks exactly as they are. Reply with the translation only - no preamble, no notes.",
+     "user": "second thought"
+    }
+   ],
+   "built": [
+    {
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "model": "translator",
+     "api_key": "sk-test"
+    }
+   ]
+  },
+  {
+   "name": "chunks_and_join",
+   "task_id": "task-1",
+   "locale": "zh-CN",
+   "force": false,
+   "translation_model_id": "model-1",
+   "budget": null,
+   "models": [
+    {
+     "model_id": "model-1",
+     "name": "translator",
+     "provider_id": "provider-1",
+     "provider_name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "supports_tool_calls": true,
+     "supports_image_input": false,
+     "thinking_mode": false,
+     "max_input_tokens": 0,
+     "max_output_tokens": 0,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "providers": [
+    {
+     "provider_id": "provider-1",
+     "name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "api_key": "sk-test",
+     "rpm_limit": 0,
+     "model_count": 1,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "events": [
+    {
+     "task_id": "task-1",
+     "event_id": "e-long",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n\ncccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   ],
+   "stored": [],
+   "responses": [
+    {
+     "content": "A"
+    },
+    {
+     "content": " B "
+    },
+    {
+     "content": ""
+    }
+   ],
+   "expected": {
+    "locale": "zh-CN",
+    "model_id": "model-1",
+    "items": {
+     "e-long": "A\n\nB"
+    },
+    "translated": 1,
+    "skipped": 0,
+    "failed": 0,
+    "deferred": 0,
+    "errors": []
+   },
+   "calls": [
+    {
+     "system": "You translate the private reasoning trace of an AI agent. Translate the user's text into Simplified Chinese. Keep code, file paths, tool names, Markdown and line breaks exactly as they are. Reply with the translation only - no preamble, no notes.",
+     "user": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+     "system": "You translate the private reasoning trace of an AI agent. Translate the user's text into Simplified Chinese. Keep code, file paths, tool names, Markdown and line breaks exactly as they are. Reply with the translation only - no preamble, no notes.",
+     "user": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+     "system": "You translate the private reasoning trace of an AI agent. Translate the user's text into Simplified Chinese. Keep code, file paths, tool names, Markdown and line breaks exactly as they are. Reply with the translation only - no preamble, no notes.",
+     "user": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+   ],
+   "built": [
+    {
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "model": "translator",
+     "api_key": "sk-test"
+    }
+   ]
+  },
+  {
+   "name": "failure_continues",
+   "task_id": "task-1",
+   "locale": "zh-CN",
+   "force": false,
+   "translation_model_id": "model-1",
+   "budget": null,
+   "models": [
+    {
+     "model_id": "model-1",
+     "name": "translator",
+     "provider_id": "provider-1",
+     "provider_name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "supports_tool_calls": true,
+     "supports_image_input": false,
+     "thinking_mode": false,
+     "max_input_tokens": 0,
+     "max_output_tokens": 0,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "providers": [
+    {
+     "provider_id": "provider-1",
+     "name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "api_key": "sk-test",
+     "rpm_limit": 0,
+     "model_count": 1,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "events": [
+    {
+     "task_id": "task-1",
+     "event_id": "e1",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "first thought"
+     }
+    },
+    {
+     "task_id": "task-1",
+     "event_id": "e2",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "second thought"
+     }
+    }
+   ],
+   "stored": [],
+   "responses": [
+    {
+     "error": "FakeProviderError",
+     "message": "boom"
+    },
+    {
+     "content": "ok"
+    }
+   ],
+   "expected": {
+    "locale": "zh-CN",
+    "model_id": "model-1",
+    "items": {
+     "e2": "ok"
+    },
+    "translated": 1,
+    "skipped": 0,
+    "failed": 1,
+    "deferred": 0,
+    "errors": [
+     "e1: FakeProviderError: boom"
+    ]
+   },
+   "calls": [
+    {
+     "system": "You translate the private reasoning trace of an AI agent. Translate the user's text into Simplified Chinese. Keep code, file paths, tool names, Markdown and line breaks exactly as they are. Reply with the translation only - no preamble, no notes.",
+     "user": "first thought"
+    },
+    {
+     "system": "You translate the private reasoning trace of an AI agent. Translate the user's text into Simplified Chinese. Keep code, file paths, tool names, Markdown and line breaks exactly as they are. Reply with the translation only - no preamble, no notes.",
+     "user": "second thought"
+    }
+   ],
+   "built": [
+    {
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "model": "translator",
+     "api_key": "sk-test"
+    }
+   ]
+  },
+  {
+   "name": "empty_translation",
+   "task_id": "task-1",
+   "locale": "zh-CN",
+   "force": false,
+   "translation_model_id": "model-1",
+   "budget": null,
+   "models": [
+    {
+     "model_id": "model-1",
+     "name": "translator",
+     "provider_id": "provider-1",
+     "provider_name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "supports_tool_calls": true,
+     "supports_image_input": false,
+     "thinking_mode": false,
+     "max_input_tokens": 0,
+     "max_output_tokens": 0,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "providers": [
+    {
+     "provider_id": "provider-1",
+     "name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "api_key": "sk-test",
+     "rpm_limit": 0,
+     "model_count": 1,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "events": [
+    {
+     "task_id": "task-1",
+     "event_id": "e1",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "first thought"
+     }
+    }
+   ],
+   "stored": [],
+   "responses": [
+    {
+     "content": "   "
+    }
+   ],
+   "expected": {
+    "locale": "zh-CN",
+    "model_id": "model-1",
+    "items": {},
+    "translated": 0,
+    "skipped": 0,
+    "failed": 1,
+    "deferred": 0,
+    "errors": [
+     "e1: empty translation"
+    ]
+   },
+   "calls": [
+    {
+     "system": "You translate the private reasoning trace of an AI agent. Translate the user's text into Simplified Chinese. Keep code, file paths, tool names, Markdown and line breaks exactly as they are. Reply with the translation only - no preamble, no notes.",
+     "user": "first thought"
+    }
+   ],
+   "built": [
+    {
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "model": "translator",
+     "api_key": "sk-test"
+    }
+   ]
+  },
+  {
+   "name": "budget_zero",
+   "task_id": "task-1",
+   "locale": "zh-CN",
+   "force": false,
+   "translation_model_id": "model-1",
+   "budget": 0,
+   "models": [
+    {
+     "model_id": "model-1",
+     "name": "translator",
+     "provider_id": "provider-1",
+     "provider_name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "supports_tool_calls": true,
+     "supports_image_input": false,
+     "thinking_mode": false,
+     "max_input_tokens": 0,
+     "max_output_tokens": 0,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "providers": [
+    {
+     "provider_id": "provider-1",
+     "name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "api_key": "sk-test",
+     "rpm_limit": 0,
+     "model_count": 1,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "events": [
+    {
+     "task_id": "task-1",
+     "event_id": "e1",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "first thought"
+     }
+    },
+    {
+     "task_id": "task-1",
+     "event_id": "e2",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "second thought"
+     }
+    }
+   ],
+   "stored": [],
+   "responses": [],
+   "expected": {
+    "locale": "zh-CN",
+    "model_id": "model-1",
+    "items": {},
+    "translated": 0,
+    "skipped": 0,
+    "failed": 0,
+    "deferred": 2,
+    "errors": []
+   },
+   "calls": [],
+   "built": []
+  },
+  {
+   "name": "budget_partial",
+   "task_id": "task-1",
+   "locale": "zh-CN",
+   "force": false,
+   "translation_model_id": "model-1",
+   "budget": 1,
+   "models": [
+    {
+     "model_id": "model-1",
+     "name": "translator",
+     "provider_id": "provider-1",
+     "provider_name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "supports_tool_calls": true,
+     "supports_image_input": false,
+     "thinking_mode": false,
+     "max_input_tokens": 0,
+     "max_output_tokens": 0,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "providers": [
+    {
+     "provider_id": "provider-1",
+     "name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "api_key": "sk-test",
+     "rpm_limit": 0,
+     "model_count": 1,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "events": [
+    {
+     "task_id": "task-1",
+     "event_id": "e-long",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n\ncccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     }
+    },
+    {
+     "task_id": "task-1",
+     "event_id": "e-next",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "later thought"
+     }
+    }
+   ],
+   "stored": [],
+   "responses": [
+    {
+     "content": "A"
+    },
+    {
+     "content": "B"
+    },
+    {
+     "content": "C"
+    }
+   ],
+   "expected": {
+    "locale": "zh-CN",
+    "model_id": "model-1",
+    "items": {
+     "e-long": "A\n\nB\n\nC"
+    },
+    "translated": 1,
+    "skipped": 0,
+    "failed": 0,
+    "deferred": 1,
+    "errors": []
+   },
+   "calls": [
+    {
+     "system": "You translate the private reasoning trace of an AI agent. Translate the user's text into Simplified Chinese. Keep code, file paths, tool names, Markdown and line breaks exactly as they are. Reply with the translation only - no preamble, no notes.",
+     "user": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+     "system": "You translate the private reasoning trace of an AI agent. Translate the user's text into Simplified Chinese. Keep code, file paths, tool names, Markdown and line breaks exactly as they are. Reply with the translation only - no preamble, no notes.",
+     "user": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+     "system": "You translate the private reasoning trace of an AI agent. Translate the user's text into Simplified Chinese. Keep code, file paths, tool names, Markdown and line breaks exactly as they are. Reply with the translation only - no preamble, no notes.",
+     "user": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+   ],
+   "built": [
+    {
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "model": "translator",
+     "api_key": "sk-test"
+    }
+   ]
+  },
+  {
+   "name": "rpm_limit_defers",
+   "task_id": "task-1",
+   "locale": "zh-CN",
+   "force": false,
+   "translation_model_id": "model-1",
+   "budget": null,
+   "models": [
+    {
+     "model_id": "model-1",
+     "name": "translator",
+     "provider_id": "provider-1",
+     "provider_name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "supports_tool_calls": true,
+     "supports_image_input": false,
+     "thinking_mode": false,
+     "max_input_tokens": 0,
+     "max_output_tokens": 0,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "providers": [
+    {
+     "provider_id": "provider-1",
+     "name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "api_key": "sk-test",
+     "rpm_limit": 0,
+     "model_count": 1,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "events": [
+    {
+     "task_id": "task-1",
+     "event_id": "e1",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "first thought"
+     }
+    },
+    {
+     "task_id": "task-1",
+     "event_id": "e2",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "second thought"
+     }
+    }
+   ],
+   "stored": [],
+   "responses": [
+    {
+     "error": "RpmLimitError",
+     "message": "Provider 'openai' at http://127.0.0.1:18080/v1 allows 1 requests per minute; the next slot is 120s away, beyond the 60s wait limit. Raise the RPM limit (Web Admin -> Providers) or retry later."
+    }
+   ],
+   "expected": {
+    "locale": "zh-CN",
+    "model_id": "model-1",
+    "items": {},
+    "translated": 0,
+    "skipped": 0,
+    "failed": 0,
+    "deferred": 2,
+    "errors": [
+     "Provider 'openai' at http://127.0.0.1:18080/v1 allows 1 requests per minute; the next slot is 120s away, beyond the 60s wait limit. Raise the RPM limit (Web Admin -> Providers) or retry later."
+    ]
+   },
+   "calls": [
+    {
+     "system": "You translate the private reasoning trace of an AI agent. Translate the user's text into Simplified Chinese. Keep code, file paths, tool names, Markdown and line breaks exactly as they are. Reply with the translation only - no preamble, no notes.",
+     "user": "first thought"
+    }
+   ],
+   "built": [
+    {
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "model": "translator",
+     "api_key": "sk-test"
+    }
+   ]
+  },
+  {
+   "name": "blocks_repr",
+   "task_id": "task-1",
+   "locale": "zh-CN",
+   "force": false,
+   "translation_model_id": "model-1",
+   "budget": null,
+   "models": [
+    {
+     "model_id": "model-1",
+     "name": "translator",
+     "provider_id": "provider-1",
+     "provider_name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "supports_tool_calls": true,
+     "supports_image_input": false,
+     "thinking_mode": false,
+     "max_input_tokens": 0,
+     "max_output_tokens": 0,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "providers": [
+    {
+     "provider_id": "provider-1",
+     "name": "Test Provider",
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "api_key": "sk-test",
+     "rpm_limit": 0,
+     "model_count": 1,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "events": [
+    {
+     "task_id": "task-1",
+     "event_id": "e-blocks",
+     "category": "llm_response",
+     "data": {
+      "reasoning": [
+       {
+        "type": "thinking",
+        "thinking": "hmm"
+       }
+      ]
+     }
+    }
+   ],
+   "stored": [],
+   "responses": [
+    {
+     "content": "translated"
+    }
+   ],
+   "expected": {
+    "locale": "zh-CN",
+    "model_id": "model-1",
+    "items": {
+     "e-blocks": "translated"
+    },
+    "translated": 1,
+    "skipped": 0,
+    "failed": 0,
+    "deferred": 0,
+    "errors": []
+   },
+   "calls": [
+    {
+     "system": "You translate the private reasoning trace of an AI agent. Translate the user's text into Simplified Chinese. Keep code, file paths, tool names, Markdown and line breaks exactly as they are. Reply with the translation only - no preamble, no notes.",
+     "user": "[{'type': 'thinking', 'thinking': 'hmm'}]"
+    }
+   ],
+   "built": [
+    {
+     "protocol": "openai",
+     "base_url": "http://127.0.0.1:18080/v1",
+     "model": "translator",
+     "api_key": "sk-test"
+    }
+   ]
+  },
+  {
+   "name": "anthropic_provider",
+   "task_id": "task-1",
+   "locale": "zh-CN",
+   "force": false,
+   "translation_model_id": "model-2",
+   "budget": null,
+   "models": [
+    {
+     "model_id": "model-2",
+     "name": "translator",
+     "provider_id": "provider-2",
+     "provider_name": "Test Provider",
+     "protocol": "anthropic",
+     "base_url": "",
+     "supports_tool_calls": true,
+     "supports_image_input": false,
+     "thinking_mode": false,
+     "max_input_tokens": 0,
+     "max_output_tokens": 0,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "providers": [
+    {
+     "provider_id": "provider-2",
+     "name": "Test Provider",
+     "protocol": "anthropic",
+     "base_url": "",
+     "api_key": "",
+     "rpm_limit": 0,
+     "model_count": 1,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "events": [
+    {
+     "task_id": "task-1",
+     "event_id": "e1",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "one"
+     }
+    }
+   ],
+   "stored": [],
+   "responses": [
+    {
+     "content": "translated"
+    }
+   ],
+   "expected": {
+    "locale": "zh-CN",
+    "model_id": "model-2",
+    "items": {
+     "e1": "translated"
+    },
+    "translated": 1,
+    "skipped": 0,
+    "failed": 0,
+    "deferred": 0,
+    "errors": []
+   },
+   "calls": [
+    {
+     "system": "You translate the private reasoning trace of an AI agent. Translate the user's text into Simplified Chinese. Keep code, file paths, tool names, Markdown and line breaks exactly as they are. Reply with the translation only - no preamble, no notes.",
+     "user": "one"
+    }
+   ],
+   "built": [
+    {
+     "protocol": "anthropic",
+     "base_url": null,
+     "model": "translator",
+     "api_key": ""
+    }
+   ]
+  },
+  {
+   "name": "missing_provider_falls_back",
+   "task_id": "task-1",
+   "locale": "zh-CN",
+   "force": false,
+   "translation_model_id": "model-2",
+   "budget": null,
+   "models": [
+    {
+     "model_id": "model-2",
+     "name": "translator",
+     "provider_id": "provider-x",
+     "provider_name": "Test Provider",
+     "protocol": "",
+     "base_url": "",
+     "supports_tool_calls": true,
+     "supports_image_input": false,
+     "thinking_mode": false,
+     "max_input_tokens": 0,
+     "max_output_tokens": 0,
+     "created_at": "2026-12-18T03:00:00Z",
+     "updated_at": "2026-12-18T03:00:00Z"
+    }
+   ],
+   "providers": [],
+   "events": [
+    {
+     "task_id": "task-1",
+     "event_id": "e1",
+     "category": "llm_response",
+     "data": {
+      "reasoning": "one"
+     }
+    }
+   ],
+   "stored": [],
+   "responses": [
+    {
+     "content": "translated"
+    }
+   ],
+   "expected": {
+    "locale": "zh-CN",
+    "model_id": "model-2",
+    "items": {
+     "e1": "translated"
+    },
+    "translated": 1,
+    "skipped": 0,
+    "failed": 0,
+    "deferred": 0,
+    "errors": []
+   },
+   "calls": [
+    {
+     "system": "You translate the private reasoning trace of an AI agent. Translate the user's text into Simplified Chinese. Keep code, file paths, tool names, Markdown and line breaks exactly as they are. Reply with the translation only - no preamble, no notes.",
+     "user": "one"
+    }
+   ],
+   "built": [
+    {
+     "protocol": "openai-compatible",
+     "base_url": null,
+     "model": "translator",
+     "api_key": ""
+    }
+   ]
+  }
+ ]
+}

@@ -34,6 +34,7 @@ pub(crate) mod runtime;
 pub(crate) mod session_menu;
 mod sessions;
 mod task_list;
+pub(crate) mod translation;
 pub(crate) use actions::workspace_header_child_index;
 #[cfg(test)]
 pub(crate) use actions::{

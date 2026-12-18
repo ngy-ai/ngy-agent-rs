@@ -25,6 +25,7 @@ pub mod prompts;
 pub mod provider;
 pub mod purge;
 pub mod rate_limit;
+pub mod reasoning_translate;
 pub mod recovery;
 pub mod replay;
 pub mod runner;

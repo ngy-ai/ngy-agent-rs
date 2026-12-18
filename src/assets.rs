@@ -46,7 +46,8 @@ gpui_kit::assets::icon_assets!(
         FolderPlus,
         FileDiff,
         Columns2,
-        Rows2
+        Rows2,
+        Languages
     ]
 );
 
