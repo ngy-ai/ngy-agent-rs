@@ -18,6 +18,10 @@ use notify::{EventKind, RecursiveMode, Watcher};
 use crate::paths::{relative_from_absolute, resolve_in_workspace, resolve_path};
 use crate::CodeError;
 
+mod file;
+pub use file::live_preview_mime;
+use file::file_response;
+
 pub const LIVE_PREVIEW_PROTOCOL: &str = "ngylive";
 pub const LIVE_PREVIEW_ORIGIN: &str = "http://ngylive.localhost";
 
@@ -562,53 +566,6 @@ fn directory_listing(dir: &Path, segments: &[String]) -> LivePreviewResponse {
     }
     html.push_str("</ul></body></html>");
     LivePreviewResponse::ok("text/html; charset=utf-8", html.into_bytes())
-}
-
-fn file_response(path: &Path) -> LivePreviewResponse {
-    match fs::read(path) {
-        Ok(body) => LivePreviewResponse::ok(live_preview_mime(path), body),
-        Err(_) => LivePreviewResponse::status(404),
-    }
-}
-
-/// MIME type for the files a web preview normally loads.
-pub fn live_preview_mime(path: &Path) -> &'static str {
-    let extension = path
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    match extension.as_str() {
-        "html" | "htm" => "text/html; charset=utf-8",
-        "css" => "text/css; charset=utf-8",
-        "js" | "mjs" | "cjs" => "text/javascript; charset=utf-8",
-        "json" | "map" => "application/json; charset=utf-8",
-        "xml" => "application/xml; charset=utf-8",
-        "txt" | "md" | "csv" | "log" => "text/plain; charset=utf-8",
-        "svg" => "image/svg+xml",
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
-        "gif" => "image/gif",
-        "webp" => "image/webp",
-        "ico" => "image/x-icon",
-        "bmp" => "image/bmp",
-        "avif" => "image/avif",
-        "woff" => "font/woff",
-        "woff2" => "font/woff2",
-        "ttf" => "font/ttf",
-        "otf" => "font/otf",
-        "eot" => "application/vnd.ms-fontobject",
-        "mp3" => "audio/mpeg",
-        "wav" => "audio/wav",
-        "ogg" => "audio/ogg",
-        "m4a" => "audio/mp4",
-        "mp4" => "video/mp4",
-        "webm" => "video/webm",
-        "mov" => "video/quicktime",
-        "wasm" => "application/wasm",
-        "pdf" => "application/pdf",
-        _ => "application/octet-stream",
-    }
 }
 
 /// Serve one `ngylive` protocol request from `root`.
