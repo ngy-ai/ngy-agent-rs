@@ -178,6 +178,10 @@ fn task_list_uses_the_gpui_kit_accordion_for_turns() {
     assert!(source.contains(".multiple(false)"));
     assert!(source.contains(".small()"));
     assert!(source.contains(".h_auto()"));
+    assert!(
+        source.contains(".flex_none()"),
+        "Accordion 不能被滚动列压扁：展开内容被裁掉，外层滚动条也不会出现"
+    );
     assert!(source.contains(".on_toggle_click(move |open, window, cx| {"));
     assert!(source.contains("Some(task_id) if !this.task_pane.is_task_expanded(&task_id) => {"));
     assert!(source.contains("this.toggle_task_expanded(task_id, window, cx);"));
@@ -200,6 +204,28 @@ fn task_list_uses_the_gpui_kit_accordion_for_turns() {
         !source.contains("pub(crate) fn task_row("),
         "任务行应由 Accordion item 组装，而不是继续使用手写卡片"
     );
+}
+
+/// 展开在任务项里的详情 / 日志不应该再套一层边框（ADR-252）；长内容交给外层
+/// 任务列表滚动，滚动条由任务台的 `Scrollbar::vertical(&self.tasks_scroll)` 画出。
+#[test]
+fn task_detail_panel_has_no_inner_border() {
+    let source = include_str!("../pages/tasks/events.rs");
+    let panel = source
+        .split("pub(crate) fn task_detail_panel(")
+        .nth(1)
+        .and_then(|tail| tail.split("/// 面板标题栏").next())
+        .expect("task_detail_panel source");
+    assert!(
+        !panel.contains(".border_1()") && !panel.contains(".border_color("),
+        "任务详情 / 日志面板不能有边框"
+    );
+    assert!(
+        panel.contains(".bg(theme.muted.opacity(0.15))"),
+        "去边框后仍以浅底色区分展开区"
+    );
+    let tasks = include_str!("../pages/tasks/mod.rs");
+    assert!(tasks.contains("Scrollbar::vertical(&self.tasks_scroll)"));
 }
 
 /// 事件明细页签（ADR-246）：深度思考只在事件带推理时出现，选中索引按过滤后的

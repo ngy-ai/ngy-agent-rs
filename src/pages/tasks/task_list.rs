@@ -120,6 +120,10 @@ impl Shell {
             .multiple(false)
             .small()
             .h_auto()
+            // `Accordion` 默认带外框与 `overflow_hidden`，又先设了 `size_full()`：作为
+            // 滚动列里的 flex 子项，不禁止收缩就会被压到可视高度，展开的详情 / 日志
+            // 被裁掉，外层列表也就没有可滚动的高度、滚动条不会出现。
+            .flex_none()
             .w_full()
             .on_toggle_click(move |open, window, cx| {
                 let target = toggle_target.clone();

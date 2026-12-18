@@ -8867,3 +8867,28 @@ Consequences:
 
 - `subagent` 由运行期真实执行：模型可把独立子任务委派给嵌套 ReAct 循环；子代理拥有同工作空间、同权限门与同工具（减去 `CHILD_EXCLUDED_TOOLS`），不能继续委派，子工具调用不进入父对话与父 `tool_call` / `tool_result` 事件，只以 `subagent` 事件和最终报告返回。
 - 验证：`cargo test -p agent-rs --offline` 176 项全部通过（含新增 6 项）；`cargo test --bin ngy-rust-agent --offline` 308 项通过；`cargo check --workspace --all-targets --offline` 通过（仅既有 `src/tests/code_ai_column.rs` unused import 警告）；`cargo build --offline` 在运行中的 `ngy agent` 窗口关闭后通过（exit 0）。变红验证：临时把结束标题 `Subagent finished` 改为 `Subagent completed`，`nested_loop_scenarios_match_the_source` 失败；临时把 `CHILD_EXCLUDED_TOOLS` 的 `memory_save` 换成 `memory_search`，`child_tool_list_matches_the_source` 失败；均复原后通过。
+
+## ADR-252 — 任务详情 / 任务日志去边框并恢复列表滚动
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- 用户截图红框圈出 Accordion 展开后的任务详情 / 任务日志，要求内部不要有边框，并且高度被遮挡时要有滚动条。
+- ADR-249 换成 gpui-kit `Accordion` 后，展开面板仍沿用 ADR-121 的内层边框（`task_detail_panel` 的 `.border_1().border_color(theme.border)` + `.rounded_md()` + 浅底色），在 Accordion 自身的整组外框里又套了一层卡片边框。详情与日志共用这个面板，因此两个页签都带上了这层边框。
+- `Accordion` 默认 `bordered(true)`，根节点先 `.size_full()` 再由调用方 `.h_auto()`，并带 `overflow_hidden()`；放进 `task_column`（`v_flex().flex_1().min_h(0.).overflow_y_scroll()`）后，根节点保留默认 `flex-shrink: 1`，内容超过视口时被压回可视高度：展开的详情 / 日志在下沿被裁掉，页码与选择行紧贴在裁切线下方，外层没有可滚动高度，`Scrollbar::vertical(&self.tasks_scroll).mode(Always)` 也就不会出现（任务台与编程模式智能体列共用 `task_column`，两处同样受影响）。
+
+Decision:
+
+1. `pages/tasks/task_list.rs::task_accordion` 的 Accordion 链在 `.h_auto()` 后增加 `.flex_none()`：根节点按内容自然高度展开、不参与滚动列收缩；长内容继续由外层 `task_column` 的 `overflow_y_scroll` 滚动，任务台与编程模式智能体列已有的 `Scrollbar::vertical(&self.tasks_scroll)` 在内容超出视口时出现。
+2. `pages/tasks/events.rs::task_detail_panel` 删除 `.border_1()` 与 `.border_color(theme.border)`，保留 `.rounded_md()` 与 `.bg(theme.muted.opacity(0.15))` 的浅底色；任务详情与任务日志两个页签共用该面板，因此同时无边框。事件卡片、提示词 / 结果内部控件与分区发丝线保持不变。
+3. `src/tests/task_detail.rs` 扩展 `task_list_uses_the_gpui_kit_accordion_for_turns` 锁定 `.flex_none()`，并新增 `task_detail_panel_has_no_inner_border` 断言面板函数体不含 `border_1` / `border_color`、保留浅底色且任务台仍挂 `tasks_scroll` 的垂直滚动条。
+
+Deviations:
+
+- 无行为差异；属于用户指定的视觉调整（去内层边框）与修复 Accordion 在滚动列里的布局收缩缺陷。Accordion 整组外框（`bordered(true)`）保留，事件卡片边框按源设计保留。
+
+Consequences:
+
+- 展开的任务详情 / 任务日志不再在任务项里套第二层边框；内容高度超过任务台可视区时任务列表出现滚动条并可滚到底，分页与选择行位于展开内容之后。
+- 验证：`cargo test --bin ngy-rust-agent --offline` 312 项全部通过；`cargo build --bin ngy-rust-agent --offline` 编译与链接生成 `target/debug/build/ngy-rust-agent/c59ac8c9af6d56ad/out/ngy_rust_agent.exe`，仅最后替换被运行中的用户窗口占用的 `target/debug/ngy-rust-agent.exe` 拒绝，实拍用的就是这份新链接产物。变红验证：临时去掉 `.flex_none()` 并给 `task_detail_panel` 加回 `.border_1().border_color(theme.border)`，`task_list_uses_the_gpui_kit_accordion_for_turns` 与 `task_detail_panel_has_no_inner_border` 两项失败，复原后通过。临时副本库 + 隔离 `NGY_UI`、125% DPI 实拍：浅色 1280×800 与深色 1280×800 展开长任务后详情无内层边框、右侧滚动条可见，滚轮可滚到底看到后续任务行、分页与选择行；任务日志页签同一面板无边框、事件卡片可滚动；深色 1009×600 窄窗展开后滚动条仍可见。真实库未写，临时库、临时 UI、截图、脚本与进程已清理。

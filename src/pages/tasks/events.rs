@@ -14,6 +14,7 @@ use gpui_kit::component::tab::{Tab, TabBar};
 impl Shell {
     /// 展开在任务项下边的任务详情 / 任务日志面板（ADR-121）。原第三列合并进来，
     /// 所以这里没有自己的滚动体：外层任务列表列负责滚动，面板跟着行一起展开。
+    /// 面板不再画边框（ADR-252），底色与 Accordion 项一起区分展开区，避免卡片套卡片。
     pub(crate) fn task_detail_panel(
         &self,
         theme: &Theme,
@@ -30,8 +31,6 @@ impl Shell {
             .gap_0()
             .p_3()
             .rounded_md()
-            .border_1()
-            .border_color(theme.border)
             .bg(theme.muted.opacity(0.15))
             .child(self.task_panel_header(theme, weak.clone(), "inline"));
         if !self.task_pane.todos.is_empty() {
