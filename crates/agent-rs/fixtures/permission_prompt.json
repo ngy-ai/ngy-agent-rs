@@ -144,6 +144,124 @@
    "rules": []
   },
   {
+   "label": "web_browser_allow_once",
+   "tool": "web_browser",
+   "kind": "read",
+   "arguments": {
+    "url": "https://example.com/page"
+   },
+   "mode": "ask",
+   "action": "allow",
+   "scope": "once",
+   "wait_seconds": 0.5,
+   "scopes": null,
+   "request": {
+    "request_id": "<id>",
+    "task_id": "task-1",
+    "tool": "web_browser",
+    "kind": "read",
+    "summary": "Browse example.com",
+    "target": "example.com",
+    "details": {
+     "kind": "read",
+     "url": "https://example.com/page",
+     "reason": "network_browse"
+    },
+    "scopes": [
+     "once",
+     "session",
+     "always"
+    ],
+    "created_at": "<now>",
+    "timeout_seconds": 0.5
+   },
+   "events": [
+    {
+     "category": "permission_request",
+     "title": "Permission required: web_browser",
+     "data": {
+      "request_id": "<id>",
+      "task_id": "task-1",
+      "tool": "web_browser",
+      "kind": "read",
+      "summary": "Browse example.com",
+      "target": "example.com",
+      "details": {
+       "kind": "read",
+       "url": "https://example.com/page",
+       "reason": "network_browse"
+      },
+      "scopes": [
+       "once",
+       "session",
+       "always"
+      ],
+      "created_at": "<now>",
+      "timeout_seconds": 0.5
+     }
+    },
+    {
+     "category": "permission_decision",
+     "title": "Permission granted: web_browser",
+     "data": {
+      "tool": "web_browser",
+      "target": "example.com",
+      "allowed": true,
+      "reason": "user_allowed",
+      "scope": "once"
+     }
+    }
+   ],
+   "result": null,
+   "rules": []
+  },
+  {
+   "label": "web_browser_unusable_url",
+   "tool": "web_browser",
+   "kind": "read",
+   "arguments": {
+    "url": "not a url"
+   },
+   "mode": "ask",
+   "action": "auto",
+   "scope": null,
+   "wait_seconds": 0.5,
+   "scopes": null,
+   "request": null,
+   "events": [],
+   "result": null,
+   "rules": []
+  },
+  {
+   "label": "web_browser_auto_approve",
+   "tool": "web_browser",
+   "kind": "read",
+   "arguments": {
+    "url": "https://example.com/other"
+   },
+   "mode": "auto_approve",
+   "action": "auto",
+   "scope": null,
+   "wait_seconds": 0.5,
+   "scopes": null,
+   "request": null,
+   "events": [
+    {
+     "category": "permission_decision",
+     "title": "Permission granted: web_browser",
+     "data": {
+      "tool": "web_browser",
+      "target": "example.com",
+      "allowed": true,
+      "reason": "auto_approved",
+      "scope": "once"
+     }
+    }
+   ],
+   "result": null,
+   "rules": []
+  },
+  {
    "label": "write_denied",
    "tool": "write_file",
    "kind": "write",

@@ -255,6 +255,11 @@ pub fn permission_request_details(
         details.insert("url".to_string(), json!(url));
         details.insert("reason".to_string(), json!("network_fetch"));
         summary = format!("Fetch {target}");
+    } else if kind == "read" && tool == "web_browser" {
+        let url = py_text_or_empty(arguments.get("url"));
+        details.insert("url".to_string(), json!(url));
+        details.insert("reason".to_string(), json!("network_browse"));
+        summary = format!("Browse {target}");
     } else if kind == "read" {
         details.insert("reason".to_string(), json!("sensitive_path"));
         summary = format!("Read {target}");

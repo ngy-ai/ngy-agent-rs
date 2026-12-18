@@ -383,6 +383,31 @@
     }
    },
    {
+    "name": "web_browser",
+    "description": "Open a web page in a built-in Chromium and return the title, the final URL and the text a person would see - JavaScript has run, so pages that build themselves in the browser come back complete. Only http and https URLs work, and only pages that need no login: a page behind authentication answers with a login page or an HTTP error, so report that to the user instead of retrying. 'action' is 'navigate' (default) to read the page, or 'screenshot' to also capture a PNG of the viewport: the result then carries 'screenshot_path', and the image is attached to your next turn when the configured model accepts images. It still cannot click, type, scroll or wait for a user: it opens one URL, reads it and closes the browser. The text is the page's rendered inner text, so scripts and styles are already applied and site chrome that the page itself paints is included; link targets and code fences do not survive. Use web_fetch instead when the structure matters, when the HTTP status / content type / encoding are needed, or when a non-text body should be saved to disk. A redirect to a different host is not followed: the result carries 'redirect_to' and you should open that URL in a separate call, so the new site gets its own permission decision. Same-host redirects, and the assets a page loads from other hosts (fonts, images, scripts), are followed. Text longer than 50,000 characters is cut and the content ends with '[truncated]'. When the text still does not fit the output token budget it is written to a file and 'content' holds a preview plus 'persisted_path', which read_file reads back in slices. The result is 'title', 'url' (the final URL), 'action', 'content' and 'truncated', plus 'screenshot_path' for the screenshot action. A failure is 'error' plus 'reason', with 'title' set to 'HTTP 404' or 'Error'. The first page from a host in a task asks the user for permission; later pages from the same host do not ask again.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "url": {
+       "type": "string",
+       "description": "Absolute http:// or https:// URL of the page to open. URLs with an embedded user name or password are refused."
+      },
+      "action": {
+       "type": "string",
+       "enum": [
+        "navigate",
+        "screenshot"
+       ],
+       "default": "navigate",
+       "description": "'navigate' (default) opens the page and returns its text. 'screenshot' returns the same text plus a PNG of the viewport, reported as 'screenshot_path' and attached as an image when the model accepts images."
+      }
+     },
+     "required": [
+      "url"
+     ]
+    }
+   },
+   {
     "name": "vault_http",
     "description": "Send one HTTPS request with a secret taken from the local vault. The secret is referenced by NAME ('vault_auth_key'), never passed in: the vault holds the value, the tool attaches it to the request and scrubs every form of it out of the result, so neither the model nor the transcript ever sees it. Use this for endpoints that need a token, an API key or basic auth; use web_fetch for public pages. Rules: only https:// URLs are accepted (plain http is refused); redirects are NOT followed - a 30x is returned with 'redirect_to' and must be requested as a separate call, so the new host gets its own approval; a body can be sent with POST, PUT, PATCH or DELETE but not with GET. auth_scheme decides where the secret goes: 'bearer' (default) sends 'Authorization: Bearer <secret>', 'basic' sends 'Authorization: Basic base64(<secret>)' where the stored secret is 'user:password', 'header_x_api_key' sends 'X-Api-Key: <secret>', and 'custom' sends the secret in the header named by 'auth_header_name'. Arguments are matched exactly: an unknown or misspelled argument is refused instead of ignored. The result reports 'status' and 'status_text' (the HTTP status), 'response_headers' (scrubbed), 'body' (scrubbed; JSON and text as sent), 'bytes', 'duration_ms', 'encoding' and 'redirect_to' when the server redirected. A body above the output token budget is written to a file and 'body' holds a preview plus 'persisted_path', which read_file reads back in slices. Every call asks the user for permission first, keyed on the key name plus the host; a standing approval covers that pair only and this question is asked even when confirmations are otherwise auto-approved. A failure is '{\"error\", \"reason\", ...}' with no status or body.",
     "input_schema": {
@@ -1098,6 +1123,31 @@
     }
    },
    {
+    "name": "web_browser",
+    "description": "Open a web page in a built-in Chromium and return the title, the final URL and the text a person would see - JavaScript has run, so pages that build themselves in the browser come back complete. Only http and https URLs work, and only pages that need no login: a page behind authentication answers with a login page or an HTTP error, so report that to the user instead of retrying. 'action' is 'navigate' (default) to read the page, or 'screenshot' to also capture a PNG of the viewport: the result then carries 'screenshot_path', and the image is attached to your next turn when the configured model accepts images. It still cannot click, type, scroll or wait for a user: it opens one URL, reads it and closes the browser. The text is the page's rendered inner text, so scripts and styles are already applied and site chrome that the page itself paints is included; link targets and code fences do not survive. Use web_fetch instead when the structure matters, when the HTTP status / content type / encoding are needed, or when a non-text body should be saved to disk. A redirect to a different host is not followed: the result carries 'redirect_to' and you should open that URL in a separate call, so the new site gets its own permission decision. Same-host redirects, and the assets a page loads from other hosts (fonts, images, scripts), are followed. Text longer than 50,000 characters is cut and the content ends with '[truncated]'. When the text still does not fit the output token budget it is written to a file and 'content' holds a preview plus 'persisted_path', which read_file reads back in slices. The result is 'title', 'url' (the final URL), 'action', 'content' and 'truncated', plus 'screenshot_path' for the screenshot action. A failure is 'error' plus 'reason', with 'title' set to 'HTTP 404' or 'Error'. The first page from a host in a task asks the user for permission; later pages from the same host do not ask again.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "url": {
+       "type": "string",
+       "description": "Absolute http:// or https:// URL of the page to open. URLs with an embedded user name or password are refused."
+      },
+      "action": {
+       "type": "string",
+       "enum": [
+        "navigate",
+        "screenshot"
+       ],
+       "default": "navigate",
+       "description": "'navigate' (default) opens the page and returns its text. 'screenshot' returns the same text plus a PNG of the viewport, reported as 'screenshot_path' and attached as an image when the model accepts images."
+      }
+     },
+     "required": [
+      "url"
+     ]
+    }
+   },
+   {
     "name": "vault_http",
     "description": "Send one HTTPS request with a secret taken from the local vault. The secret is referenced by NAME ('vault_auth_key'), never passed in: the vault holds the value, the tool attaches it to the request and scrubs every form of it out of the result, so neither the model nor the transcript ever sees it. Use this for endpoints that need a token, an API key or basic auth; use web_fetch for public pages. Rules: only https:// URLs are accepted (plain http is refused); redirects are NOT followed - a 30x is returned with 'redirect_to' and must be requested as a separate call, so the new host gets its own approval; a body can be sent with POST, PUT, PATCH or DELETE but not with GET. auth_scheme decides where the secret goes: 'bearer' (default) sends 'Authorization: Bearer <secret>', 'basic' sends 'Authorization: Basic base64(<secret>)' where the stored secret is 'user:password', 'header_x_api_key' sends 'X-Api-Key: <secret>', and 'custom' sends the secret in the header named by 'auth_header_name'. Arguments are matched exactly: an unknown or misspelled argument is refused instead of ignored. The result reports 'status' and 'status_text' (the HTTP status), 'response_headers' (scrubbed), 'body' (scrubbed; JSON and text as sent), 'bytes', 'duration_ms', 'encoding' and 'redirect_to' when the server redirected. A body above the output token budget is written to a file and 'body' holds a preview plus 'persisted_path', which read_file reads back in slices. Every call asks the user for permission first, keyed on the key name plus the host; a standing approval covers that pair only and this question is asked even when confirmations are otherwise auto-approved. A failure is '{\"error\", \"reason\", ...}' with no status or body.",
     "input_schema": {
@@ -1805,6 +1855,31 @@
       "url": {
        "type": "string",
        "description": "Absolute http:// or https:// URL of the page to read. URLs with an embedded user name or password are refused."
+      }
+     },
+     "required": [
+      "url"
+     ]
+    }
+   },
+   {
+    "name": "web_browser",
+    "description": "Open a web page in a built-in Chromium and return the title, the final URL and the text a person would see - JavaScript has run, so pages that build themselves in the browser come back complete. Only http and https URLs work, and only pages that need no login: a page behind authentication answers with a login page or an HTTP error, so report that to the user instead of retrying. 'action' is 'navigate' (default) to read the page, or 'screenshot' to also capture a PNG of the viewport: the result then carries 'screenshot_path', and the image is attached to your next turn when the configured model accepts images. It still cannot click, type, scroll or wait for a user: it opens one URL, reads it and closes the browser. The text is the page's rendered inner text, so scripts and styles are already applied and site chrome that the page itself paints is included; link targets and code fences do not survive. Use web_fetch instead when the structure matters, when the HTTP status / content type / encoding are needed, or when a non-text body should be saved to disk. A redirect to a different host is not followed: the result carries 'redirect_to' and you should open that URL in a separate call, so the new site gets its own permission decision. Same-host redirects, and the assets a page loads from other hosts (fonts, images, scripts), are followed. Text longer than 50,000 characters is cut and the content ends with '[truncated]'. When the text still does not fit the output token budget it is written to a file and 'content' holds a preview plus 'persisted_path', which read_file reads back in slices. The result is 'title', 'url' (the final URL), 'action', 'content' and 'truncated', plus 'screenshot_path' for the screenshot action. A failure is 'error' plus 'reason', with 'title' set to 'HTTP 404' or 'Error'. The first page from a host in a task asks the user for permission; later pages from the same host do not ask again.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "url": {
+       "type": "string",
+       "description": "Absolute http:// or https:// URL of the page to open. URLs with an embedded user name or password are refused."
+      },
+      "action": {
+       "type": "string",
+       "enum": [
+        "navigate",
+        "screenshot"
+       ],
+       "default": "navigate",
+       "description": "'navigate' (default) opens the page and returns its text. 'screenshot' returns the same text plus a PNG of the viewport, reported as 'screenshot_path' and attached as an image when the model accepts images."
       }
      },
      "required": [
@@ -2585,6 +2660,35 @@
    },
    {
     "toolSpec": {
+     "name": "web_browser",
+     "description": "Open a web page in a built-in Chromium and return the title, the final URL and the text a person would see - JavaScript has run, so pages that build themselves in the browser come back complete. Only http and https URLs work, and only pages that need no login: a page behind authentication answers with a login page or an HTTP error, so report that to the user instead of retrying. 'action' is 'navigate' (default) to read the page, or 'screenshot' to also capture a PNG of the viewport: the result then carries 'screenshot_path', and the image is attached to your next turn when the configured model accepts images. It still cannot click, type, scroll or wait for a user: it opens one URL, reads it and closes the browser. The text is the page's rendered inner text, so scripts and styles are already applied and site chrome that the page itself paints is included; link targets and code fences do not survive. Use web_fetch instead when the structure matters, when the HTTP status / content type / encoding are needed, or when a non-text body should be saved to disk. A redirect to a different host is not followed: the result carries 'redirect_to' and you should open that URL in a separate call, so the new site gets its own permission decision. Same-host redirects, and the assets a page loads from other hosts (fonts, images, scripts), are followed. Text longer than 50,000 characters is cut and the content ends with '[truncated]'. When the text still does not fit the output token budget it is written to a file and 'content' holds a preview plus 'persisted_path', which read_file reads back in slices. The result is 'title', 'url' (the final URL), 'action', 'content' and 'truncated', plus 'screenshot_path' for the screenshot action. A failure is 'error' plus 'reason', with 'title' set to 'HTTP 404' or 'Error'. The first page from a host in a task asks the user for permission; later pages from the same host do not ask again.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "url": {
+         "type": "string",
+         "description": "Absolute http:// or https:// URL of the page to open. URLs with an embedded user name or password are refused."
+        },
+        "action": {
+         "type": "string",
+         "enum": [
+          "navigate",
+          "screenshot"
+         ],
+         "default": "navigate",
+         "description": "'navigate' (default) opens the page and returns its text. 'screenshot' returns the same text plus a PNG of the viewport, reported as 'screenshot_path' and attached as an image when the model accepts images."
+        }
+       },
+       "required": [
+        "url"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
      "name": "vault_http",
      "description": "Send one HTTPS request with a secret taken from the local vault. The secret is referenced by NAME ('vault_auth_key'), never passed in: the vault holds the value, the tool attaches it to the request and scrubs every form of it out of the result, so neither the model nor the transcript ever sees it. Use this for endpoints that need a token, an API key or basic auth; use web_fetch for public pages. Rules: only https:// URLs are accepted (plain http is refused); redirects are NOT followed - a 30x is returned with 'redirect_to' and must be requested as a separate call, so the new host gets its own approval; a body can be sent with POST, PUT, PATCH or DELETE but not with GET. auth_scheme decides where the secret goes: 'bearer' (default) sends 'Authorization: Bearer <secret>', 'basic' sends 'Authorization: Basic base64(<secret>)' where the stored secret is 'user:password', 'header_x_api_key' sends 'X-Api-Key: <secret>', and 'custom' sends the secret in the header named by 'auth_header_name'. Arguments are matched exactly: an unknown or misspelled argument is refused instead of ignored. The result reports 'status' and 'status_text' (the HTTP status), 'response_headers' (scrubbed), 'body' (scrubbed; JSON and text as sent), 'bytes', 'duration_ms', 'encoding' and 'redirect_to' when the server redirected. A body above the output token budget is written to a file and 'body' holds a preview plus 'persisted_path', which read_file reads back in slices. Every call asks the user for permission first, keyed on the key name plus the host; a standing approval covers that pair only and this question is asked even when confirmations are otherwise auto-approved. A failure is '{\"error\", \"reason\", ...}' with no status or body.",
      "inputSchema": {
@@ -3156,7 +3260,7 @@
       "content": [
        {
         "type": "tool_use",
-        "id": "5f46a540-a6df-48cd-80d1-2bd2d9dc8d25",
+        "id": "f4b4fd01-ccb7-4ef4-933a-84c83efbb428",
         "name": "glob",
         "input": {}
        },
@@ -3268,7 +3372,7 @@
       "content": [
        {
         "type": "tool_use",
-        "id": "84715a75-8eb7-446d-8574-0818f9c2cb16",
+        "id": "ffc9e837-7c09-4d82-8a25-6374690a7346",
         "name": "glob",
         "input": {}
        },

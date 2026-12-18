@@ -134,6 +134,7 @@ fn parse_url_text(raw: &str) -> Result<FetchUrl, UrlError> {
         ));
     }
 
+    validate_bracketed_host(host_port)?;
     let (host_raw, port_raw) = split_host_port(host_port);
     let host = host_raw
         .trim()
@@ -216,6 +217,48 @@ fn split_host_port(host_port: &str) -> (&str, Option<&str>) {
         Some((host, port)) => (host, Some(port)),
         None => (host_port, None),
     }
+}
+
+/// `urlsplit`'s bracket rules: a mismatched bracket is an invalid IPv6 URL, and a
+/// bracketed host must itself be a valid IP address. Python reports the latter
+/// with `ipaddress`'s sentence.
+fn validate_bracketed_host(host_port: &str) -> Result<(), UrlError> {
+    if let Some(rest) = host_port.strip_prefix('[') {
+        let Some(close) = rest.find(']') else {
+            return Err(UrlError::new(
+                "Cannot parse the URL: Invalid IPv6 URL",
+                "invalid_url",
+            ));
+        };
+        let inner = &rest[..close];
+        let after = &rest[close + 1..];
+        if !after.is_empty() && !after.starts_with(':') {
+            return Err(UrlError::new(
+                "Cannot parse the URL: Invalid IPv6 URL",
+                "invalid_url",
+            ));
+        }
+        let address = inner.split('%').next().unwrap_or(inner);
+        if address.parse::<std::net::Ipv6Addr>().is_err()
+            && inner.parse::<std::net::Ipv4Addr>().is_err()
+        {
+            return Err(UrlError::new(
+                format!(
+                    "Cannot parse the URL: {} does not appear to be an IPv4 or IPv6 address",
+                    repr(&Value::String(inner.to_string()))
+                ),
+                "invalid_url",
+            ));
+        }
+        return Ok(());
+    }
+    if host_port.contains('[') || host_port.contains(']') {
+        return Err(UrlError::new(
+            "Cannot parse the URL: Invalid IPv6 URL",
+            "invalid_url",
+        ));
+    }
+    Ok(())
 }
 
 fn format_authority(host: &str, port: Option<u16>, scheme: &str) -> String {

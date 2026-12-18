@@ -435,6 +435,35 @@
    "strict": false
   }
  },
+ "web_browser": {
+  "type": "function",
+  "function": {
+   "name": "web_browser",
+   "description": "Open a web page in a built-in Chromium and return the title, the final URL and the text a person would see - JavaScript has run, so pages that build themselves in the browser come back complete. Only http and https URLs work, and only pages that need no login: a page behind authentication answers with a login page or an HTTP error, so report that to the user instead of retrying. 'action' is 'navigate' (default) to read the page, or 'screenshot' to also capture a PNG of the viewport: the result then carries 'screenshot_path', and the image is attached to your next turn when the configured model accepts images. It still cannot click, type, scroll or wait for a user: it opens one URL, reads it and closes the browser. The text is the page's rendered inner text, so scripts and styles are already applied and site chrome that the page itself paints is included; link targets and code fences do not survive. Use web_fetch instead when the structure matters, when the HTTP status / content type / encoding are needed, or when a non-text body should be saved to disk. A redirect to a different host is not followed: the result carries 'redirect_to' and you should open that URL in a separate call, so the new site gets its own permission decision. Same-host redirects, and the assets a page loads from other hosts (fonts, images, scripts), are followed. Text longer than 50,000 characters is cut and the content ends with '[truncated]'. When the text still does not fit the output token budget it is written to a file and 'content' holds a preview plus 'persisted_path', which read_file reads back in slices. The result is 'title', 'url' (the final URL), 'action', 'content' and 'truncated', plus 'screenshot_path' for the screenshot action. A failure is 'error' plus 'reason', with 'title' set to 'HTTP 404' or 'Error'. The first page from a host in a task asks the user for permission; later pages from the same host do not ask again.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "url": {
+      "type": "string",
+      "description": "Absolute http:// or https:// URL of the page to open. URLs with an embedded user name or password are refused."
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "navigate",
+       "screenshot"
+      ],
+      "default": "navigate",
+      "description": "'navigate' (default) opens the page and returns its text. 'screenshot' returns the same text plus a PNG of the viewport, reported as 'screenshot_path' and attached as an image when the model accepts images."
+     }
+    },
+    "required": [
+     "url"
+    ]
+   },
+   "strict": false
+  }
+ },
  "vault_http": {
   "type": "function",
   "function": {

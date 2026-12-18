@@ -8716,3 +8716,35 @@ Consequences:
 
 - 事件明细的页签获得 gpui-kit Tabs 的 `tablist` / `tab` 语义、单一 tab stop、左右方向键 / Home / End 切换、Enter / Space 激活、可见焦点环、悬停与滑动下划线指示；主题颜色由 `TabVariant::Underline` 从 `tab_foreground` / `tab_active_foreground` / `primary` / `border` token 取。
 - 验证：`cargo test --bin ngy-rust-agent --offline task_detail` 9 项通过（含新增 2 项）；全量 `cargo test --bin ngy-rust-agent --offline -- --skip hover_style_has_one_source` 303 项通过；未跳过时唯一失败 `tests::layout::click_affordance::hover_style_has_one_source` 来自并行未提交的 `src/pages/tasks/task_list.rs:150 .hover(...)`（本次未新增 `.hover`，与本条无关）；`rustfmt --edition 2024 --check src/pages/tasks/event_detail.rs src/tests/task_detail.rs` 通过。变红验证：临时把 `.underline()` 改成 `.segmented()` 后 `event_detail_tabs_use_the_gpui_kit_underline_tabs` 在 `.underline()` 断言失败，复原后通过。临时库副本 + 隔离 `NGY_UI`、125% DPI 实拍：浅色任务「Start task execution」无深度思考时显示「友好展示 / 原始文本」Underline 页签，切到「原始文本」后只读 JSON 编辑器显示且下划线跟随；深色 1009×600 窄窗任务「生成 README.md」的 `LLM response Step 1` 显示「深度思考 / 友好展示 / 原始文本」三页签与右侧「原文」按钮且不溢出，切到「原始文本」正常。临时库、截图与进程已清理，真实库未写。
+
+## ADR-247 — `web_browser` 工具与 CDP 浏览器驱动
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- 上一轮清单里 `web_browser` 尚未移植：`dao-rs/src/catalog/network.rs` 与 `modes.rs` 的 ask 工具表早已包含它，权限门也有 `NETWORK_READ_TOOLS`，但 `IMPLEMENTED_TOOLS` 只有 23 个，运行期调用只会得到 "Tool not found"。
+- 源实现 `agent/tools/web_browser/` 用 Playwright 启动内置 Chromium（找不到时回退 Chrome → Edge），每次调用一个浏览器、一个页面；CDP `Fetch` 域拦截主文档请求，跨 host 重定向不跟随并以 `redirect_to` 报告；正文取 `document.body.innerText`，按 50,000 字符截断，再按输出 token 预算落盘预览；`action=screenshot` 返回视口 PNG 作为 `ToolImage` 挂入下一轮；权限为 `read`、目标 host、`reason=network_browse`。
+- Rust 端没有 Playwright 与随包 Chromium，但本机有 Chrome/Edge 且项目已有 `ureq`/`base64`/`sha1` 等依赖；需要一条不依赖外部进程桥的纯 Rust CDP 驱动路径，并在行为上继续对齐源实现。
+
+Decision:
+
+1. 新增 `crates/agent-rs/src/tools/web_browser/`，按职责拆分：`limits.rs`（超时/视口/通道环境变量、Python `int`/`float` 解析、媒体类型判定）、`errors.rs`（`WebBrowserError`、`translate_error` reason 映射、`failure_from` 的 title/url 重排、`timeout_seconds` 用 float 输出）、`render.rs`（`clamp` 50,000 字符、`fit_content`/`_text_fields`、落盘 NUL→U+FFFD）、`screenshot.rs`（`save_png`）、`ws.rs`（RFC 6455 极简客户端：握手校验、掩码、16/64 位长度、分片、ping/pong、close、截止时间）、`cdp.rs`（JSON-RPC 请求与错误）、`browser.rs`（通道解析、Chrome/Edge 查找与启动、`DevToolsActivePort`、`Browser.close` + 超时强杀 + profile 清理）、`page.rs`（`Page.navigate`、`Fetch` 主文档 host 守卫、`Network` 响应头记录、`Page.lifecycleEvent` 的 `load`/`networkIdle`、`Runtime.evaluate` 读取 title/innerText、`Page.captureScreenshot`）。
+2. 浏览器选择：`WEB_BROWSER_CHANNEL` 显式指定 `chrome`/`msedge` 时只试该通道不降级；未设置时按源的降级顺序尝试已安装的 Chrome、Edge（源的第一候选是 Playwright 自带 Chromium，Rust 不随包引擎，见 Deviations）。Windows 额外传 `--edge-skip-compat-layer-relaunch`（否则 Edge 经兼容层重启并以 0 退出）；通用标志含 `--headless=new --disable-gpu --hide-scrollbars --no-proxy-server --remote-debugging-port=0 --lang=en-US --user-data-dir=<临时目录> --window-size=W,H` 等。进程挂到 `ProcessTree`（Job Object / 进程组），正常结束先发 `Browser.close`，1.5 秒未退再强杀并删除临时 profile。
+3. 行为对齐：`action` 闭合校验（缺省/空串/空白回退 `navigate`、大小写与前后空格归一、未知值报 `'action' must be one of ...`）；URL 复用 `web_urls::parse_url` 并按新增的 6 个真源用例补上 Python `urlsplit` 的方括号 IPv6 校验；`Fetch.requestPaused` 仅拦 `frameId == main_frame` 且 host 不同的 `Document`（`_host_of` 语义：忽略端口、去尾点、空 host 放行），记录最后一个被拦 URL 与最近 3xx 状态，返回 `cross_host_redirect` 载荷；`isDownload`/`Page.downloadWillBegin` 与非文本媒体类型返回 `not_text`；HTTP ≥400 返回 `http_error` 且 title `HTTP <code>`；`timeout`、`too_many_redirects`、`connection_failed`、`tls_error`、`invalid_url`、`browser_failed`、`navigation_failed` 的 reason 与措辞按 `translate_error` 移植；`load` 后等 `networkIdle`（上限 `min(3000ms, timeout)`，超时不报错）；读取失败（页面在 evaluate 时导航/关闭）按源返回空串/无截图；`_text_fields` 字段顺序、空页面句、`fit_content` 落盘文案、`screenshot_path`/`screenshot_error`、`ToolOutcome.model_text`（Python 默认 ASCII JSON）与 `ToolImage`（`image/png`）一致。
+4. 权限与注册：`IMPLEMENTED_TOOLS` 扩至 24 个（`web_browser` 位于 `web_fetch` 与 `vault_http` 之间，保持源注册顺序）；`gate.rs` 将 `web_browser` 加入 `NETWORK_READ_TOOLS` 与 `read` 类别，目标为 URL 主机（无效/非字符串 URL 无目标，不询问）；`prompts.rs` 增加 `kind=read && tool=web_browser` 分支，详情 `kind/url/reason=network_browse`、摘要 `Browse <host>`；`AutoApprove` 与其它读工具一样直接通过，`DenyAll` 对无目标 URL 直接交给工具报 URL 错误。`run_implemented` 返回 `Result`，缺失 `url`/未知参数复刻 CPython 闭包 `make_web_browser_tool.<locals>.web_browser()` 的 `TypeError` 文案。
+5. 夹具与测试：新增 `fixtures/gen_web_browser.py` → `web_browser.json`（11 个 action 校验、20 个启动前失败调用、5 个参数错误、6 个 clamp 边界（含多字节/emoji）、12 个媒体类型、27 个错误翻译、环境变量解析、7 个文本字段/落盘、4 个截图保存、8 个失败/重定向载荷），并扩展 `gen_web_tools.py` 的 URL 夹具（6 个 IPv6 方括号错误）；重新生成 `tool_schemas.json`（24 工具）与 `provider_wire.json`；`gen_permission_prompt.py` 新增 `web_browser_allow_once` / `web_browser_unusable_url` / `web_browser_auto_approve`。新增 `web_browser_test` 11 项（纯逻辑夹具 + 权限门）与 `web_browser_live_test` 4 项（本地 HTTP 服务 + 真实 Chrome，默认通道与 `WEB_BROWSER_CHANNEL=msedge` 均实跑通过），`ws.rs` 另加 3 个单测（帧长、未掩码帧、分片/ping/大帧）。
+
+Deviations:
+
+- 引擎与降级：源用 Playwright 自带 Chromium → Chrome → Edge；Rust 无随包引擎，默认直接按 Chrome → Edge 查找；显式通道只认 `chrome` / `msedge`，找不到或未知通道返回 `browser_unavailable`（hint 改为「安装 Chrome/Edge，或设置 WEB_BROWSER_CHANNEL=msedge」，不再提示 `uv run playwright install chromium`）。
+- 错误文本：`translate_error` 的 reason 与模板措辞和源一致，但实际导航失败消息来自 CDP `net::ERR_*` / `errorText`，不含 Playwright 的 `page.goto:` 调用日志与多行 call log；纯函数夹具对翻译表逐条比对。
+- 不同步轮询 `ToolEnv.should_stop`（源 `page.goto` 之外也没有停止轮询）；导航超时由 `WEB_BROWSER_TIMEOUT_SECONDS`/`timeout` 控制，整体上限为 `timeout + 25s`（`LAUNCH_ALLOWANCE_SECONDS`），启动等待 DevTools 端口另有 30 秒上限（超时归为 `browser_unavailable`）。
+- 浏览器进程挂到 `ProcessTree`（默认 64 进程 / 2048 MB 的 Job Object，POSIX 进程组）；若把 `EXEC_ACTIVE_PROCESS_LIMIT` 调得低于 Chrome 自身子进程数，启动可能失败。
+- 视口默认 1280×800 由 `Emulation.setDeviceMetricsOverride` 固定（实拍 PNG IHDR 为 1280×800）；`locale=en-US` / `timezone=UTC` 通过 `Emulation.setLocaleOverride` / `setTimezoneOverride` 设置。
+- 未提供 Playwright 的引擎自动下载；源本身也不支持点击/输入/滚动/等待用户。
+
+Consequences:
+
+- `web_browser` 由运行期真实执行：标题、最终地址、JS 渲染后的 `innerText`、同 host 重定向、跨 host 报告、HTTP 错误、下载/非文本拒绝、50k 截断、token 预算落盘、视口 PNG 与 `ToolImage` 附件均可工作；`ask` 模式下按 host 询问一次（`Browse <host>` / `network_browse`）。
+- 验证：`cargo test -p agent-rs --offline` 170 项全通过（含新增 18 项）；`cargo test --bin ngy-rust-agent --offline` 304 项通过；`cargo check --workspace --all-targets --offline` 通过（仅既有 `src/tests/code_ai_column.rs` unused import 警告）；`cargo build --offline` 因运行中的 `ngy agent` 窗口（PID 68640，16:36 启动）占用 `target\debug\ngy-rust-agent.exe` 报拒绝访问，未关闭该窗口；`WEB_BROWSER_CHANNEL=msedge cargo test -p agent-rs --offline --test web_browser_live_test` 4 项通过。变红验证：临时把 `network_browse` 改为 `network_fetch`，`permission_prompt_test` 在 `web_browser_allow_once` 失败；临时禁用跨 host 判断，`redirects_and_http_failures_match_the_contract` 在 `cross_host_redirect` 失败；均复原后通过。E 盘 `target` 写满时清理了 `target/debug/build/{agent-rs,ngy-rust-agent,dao-rs}` 与 `incremental` 中 336 个超过 24 小时的旧目录（释放约 8.5 GB），并清理了探针残留的 `edge-probe-*` 临时 Edge 进程与目录。
