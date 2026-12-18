@@ -241,8 +241,9 @@ impl Shell {
             .into_any_element()
     }
 
-    /// One log line, expandable. The header is the timeline row; expanding it
-    /// reads the payload and shows the view the detail tabs point at.
+    /// One log line, expandable. The header is the timeline row and the only
+    /// hit area that toggles the card; the detail below it is ordinary reading
+    /// surface, so selecting text or changing tabs there never collapses it.
     pub(crate) fn event_card(&self, theme: &Theme, weak: WeakEntity<Self>, event: &EventMeta) -> Stateful<Div> {
         let open = self.open_event.as_deref() == Some(event.event_id.as_str());
         let event_id = event.event_id.clone();
@@ -261,8 +262,11 @@ impl Shell {
             .border_color(if open { theme.primary } else { theme.border })
             .child({
                 // 时间 / 分类 / 标题 / 展开按钮在同一行（ADR-154）；`source` 恒为
-                // `agent`，不再占一列。
-                let mut row = h_flex()
+                // `agent`，不再占一列。整行是展开 / 折叠的唯一命中区（ADR-223）：
+                // 明细在标题行外，点页签、表格或原始文本不会误收起卡片。
+                let mut header = h_flex()
+                    .id(SharedString::from(format!("event-header-{event_id}")))
+                    .w_full()
                     .items_center()
                     .gap_2()
                     .min_w(px(0.))
@@ -294,22 +298,24 @@ impl Shell {
                             .child(event.title.clone()),
                     );
                 if open {
-                    row = row.child(self.event_card_buttons(weak.clone(), event_id.clone()));
+                    header = header.child(self.event_card_buttons(weak.clone(), event_id.clone()));
                 }
-                row
+                // 行内的全屏 / 新窗口按钮各自 stop_propagation，点它们不会折叠；
+                // 标题行其余位置才切换明细。
+                header.click(theme, move |_, _, app| {
+                    let event_id = event_id.clone();
+                    let _ = target.update(app, |this, cx| {
+                        this.toggle_event_detail(event_id);
+                        cx.notify();
+                    });
+                })
             });
 
         if open {
             card = card.child(self.event_detail(weak.clone(), theme, event, false));
         }
 
-        card.click(theme, move |_, _, app| {
-            let event_id = event_id.clone();
-            let _ = target.update(app, |this, cx| {
-                this.toggle_event_detail(event_id);
-                cx.notify();
-            });
-        })
+        card
     }
 
     /// The two enlarge buttons on an open card: fullscreen here, a new window

@@ -166,3 +166,33 @@ fn task_panel_header_uses_the_gpui_kit_tabs() {
     assert!(source.contains("this.task_panel_scroll = ScrollHandle::default();"));
     assert!(!source.contains("fn console_tab("), "页签不能退回手写 div");
 }
+
+/// 事件卡只有标题行切换展开 / 折叠（ADR-223）：明细在标题行外，点页签、
+/// 表格、原始文本编辑器或卡片空白处都不会命中标题行的点击区。
+#[test]
+fn only_the_event_card_header_toggles_the_detail() {
+    let source = include_str!("../pages/tasks/events.rs");
+    let card = source
+        .split("pub(crate) fn event_card(")
+        .nth(1)
+        .and_then(|tail| tail.split("fn event_card_buttons").next())
+        .expect("event_card source");
+    assert!(card.contains("event-header-{event_id}"));
+    assert!(card.contains(".w_full()"));
+    assert!(
+        card.contains("header.click(theme"),
+        "标题行必须自己接展开 / 折叠点击"
+    );
+    assert!(
+        !card.contains("card.click(theme"),
+        "整张卡片不能挂点击切换，否则正文点击会误收起"
+    );
+    assert!(
+        card.contains("header = header.child(self.event_card_buttons"),
+        "展开后的全屏 / 新窗口按钮仍要在标题行内"
+    );
+    assert!(
+        card.contains("card = card.child(self.event_detail"),
+        "事件明细必须是卡片的子节点，而不是标题行点击区的一部分"
+    );
+}

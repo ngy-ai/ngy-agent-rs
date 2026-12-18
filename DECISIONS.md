@@ -8105,3 +8105,25 @@ Consequences:
 - 任务中通过 `write_file` / `edit_file` / `delete_file` / `exec_command` 造成的文件变化会进入工作区外的私有 git 历史；任务结果区与行菜单可以展开内联变更列表，在编辑区查看文件 / 只读 diff 页签并按文件撤销，冲突文件不会被静默覆盖；删任务会丢弃其检查点分支。
 - 编辑发送和重新执行会先把目标轮及其后的同会话轮次撤销并删除，新任务的历史上下文因此从干净的截断点继续；冲突时不会删除原任务。
 - 验证：`cargo test -p checkpoint-rs --offline` 9 项通过（8 个夹具/行为单项 + 1 个启用开关）；`cargo test -p agent-rs --offline` 89 项全部通过（新增 `checkpoint_task_test` 7 项）；根包 `cargo test --bin ngy-rust-agent --offline` 254 项全部通过（新增 `task_changes` 7 项与 `code_workspace_switch` 的检查点页签键用例 1 项；页签条拆到 `editor_tabs.rs` 后既有 `tab_weight` 用例的扫描目标同步更新并通过）；`cargo check --workspace --all-targets --offline`、`cargo check --bin ngy-rust-agent --offline`、独立 target 的 `cargo build --offline` 均通过。临时副本库 + 临时工作区实拍：结果区显示「查看变更 (2)」，展开后列出 `app.py`（可撤销）与 `second.py`（冲突，撤销禁用，红字说明），点 `app.py` 行尾 diff 图标在停靠编辑区打开只读 diff 页签并显示 `-v0/+v1`；agent-rs 测试覆盖撤销全部 / 单文件 / 冲突 / `Task reverted` 事件与编辑重跑截断。截图与临时目录已清理。变红验证：把 `CheckpointStore::path_conflicts` 临时改成恒 `false` 时 `conflicts_leave_the_task_success_and_force_restores_it` 在 `assert!(app.conflict)` 失败，复原后通过。
+
+## ADR-223 — 事件卡只在标题行切换展开 / 折叠
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- 任务台事件卡此前把 `.click` 挂在整个 `v_flex` 卡片上；展开后点击明细里的页签、字段表、原始文本编辑器或正文空白都会冒泡成「收起事件」。
+- 用户圈出事件卡的标题行（时间 / 分类 / 标题 / 全屏与新窗口按钮），要求只有点这里才展开 / 折叠内容。
+- 为阻挡正文冒泡，`event_detail.rs` 曾给页签按钮和只读 JSON 编辑器加 `stop_propagation`。
+
+Decision:
+
+- `pages/tasks/events.rs::event_card` 删除整张卡片上的 `.click`，把展开 / 折叠点击只挂到标题行 `header`（新增 `event-header-{event_id}` 稳定 id 与 `w_full`，卡片外框 id / 边框 / 内边距不变）。
+- 标题行内的全屏 / 在新窗口打开按钮继续各自 `stop_propagation`（事件卡展开时它们仍在 `header` 内），点按钮只打开放大视图，不折叠卡片；标题行其余区域调用 `toggle_event_detail`。
+- `pages/tasks/event_detail.rs` 删除页签按钮和只读 JSON 编辑器外层不再需要的 `stop_propagation` / `on_mouse_down` 拦截：事件明细已不在点击区的子树里。
+- 新增 `tests/task_detail.rs::only_the_event_card_header_toggles_the_detail`，钉住标题行 id / 点击接线、标题行内保留放大按钮、整卡不再挂点击，以及明细仍是卡片子节点。
+
+Consequences:
+
+- 点标题行展开 / 折叠事件；点页签、表格、正文空白、在原始文本编辑器里选择内容都不会收起卡片；全屏 / 新窗口按钮行为不变。
+- 验证：`cargo test --bin ngy-rust-agent --offline` 255 项全部通过（编译仅有一条 `tests/code_ai_column.rs` 未使用 import 的既有警告）；变红验证：把 `.click` 临时移回 `card` 后新增测试在「标题行必须自己接展开 / 折叠点击」断言失败，复原后通过。独立 target 构建 + 临时副本库（`NGY_DB` / `NGY_UI` / `NGY_LANG=zh-CN`）实拍第二实例，选中「删除 .workbuddy 目录」任务进「任务日志」，展开 `debug / Start task execution`：点友好展示正文、切到「原始文本」、在 JSON 编辑器内点击均保持展开；点标题行收起，再点标题行重新展开。临时 target、副本库与测试进程已清理，真实库未写。

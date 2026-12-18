@@ -53,8 +53,6 @@ impl Shell {
                 button.ghost()
             };
             row = row.child(button.on_click(move |_, window, cx| {
-                // 页签在事件卡里，不拦住这次点击就会冒泡成「展开/收起事件」。
-                cx.stop_propagation();
                 let target = target.clone();
                 let _ = target.update(cx, |this, cx| {
                     this.select_event_tab(tab, window, cx);
@@ -346,8 +344,8 @@ pub(crate) fn raw_editor_height(category: &str) -> f32 {
 }
 
 /// The read-only JSON editor the 原始文本 tab renders: line numbers, folding,
-/// word wrap and copy/selection, no edits. The wrapper stops the card's click
-/// handler on mouse down so selecting inside the editor cannot collapse the card.
+/// word wrap and copy/selection, no edits. It sits outside the event card's
+/// clickable header, so selecting inside it never toggles the card.
 pub(crate) fn raw_json_editor(
     editor: &Entity<EditorState>,
     height: f32,
@@ -356,9 +354,6 @@ pub(crate) fn raw_json_editor(
     div()
         .w_full()
         .min_w(px(0.))
-        .on_mouse_down(gpui_kit::MouseButton::Left, |_, _, cx| {
-            cx.stop_propagation();
-        })
         .child(
             Editor::new(editor)
                 .readonly(true)
@@ -382,9 +377,6 @@ pub(crate) fn raw_json_editor_filling(
         .min_w(px(0.))
         .flex_1()
         .min_h(px(0.))
-        .on_mouse_down(gpui_kit::MouseButton::Left, |_, _, cx| {
-            cx.stop_propagation();
-        })
         .child(
             Editor::new(editor)
                 .readonly(true)
