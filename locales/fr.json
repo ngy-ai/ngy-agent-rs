@@ -1380,5 +1380,6 @@
   "codeBinaryUnsupported": "Le fichier n'est pas affiché dans l'éditeur de texte car il est binaire ou utilise un encodage de texte non pris en charge.",
   "codeBinaryInfoTitle": "Informations sur le fichier",
   "codeBinaryOpenSystem": "Ouvrir avec l'application par défaut",
-  "guiFileEditorPane": "Éditeur de fichiers"
+  "guiFileEditorPane": "Éditeur de fichiers",
+  "guiUntitledFile": "Sans titre-{}"
 }

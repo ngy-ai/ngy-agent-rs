@@ -1380,5 +1380,6 @@
   "codeBinaryUnsupported": "此文件是二进制文件或使用了不受支持的文本编码，所以无法在文本编辑器中显示。",
   "codeBinaryInfoTitle": "文件信息",
   "codeBinaryOpenSystem": "用系统默认应用打开",
-  "guiFileEditorPane": "文件编辑区"
+  "guiFileEditorPane": "文件编辑区",
+  "guiUntitledFile": "未命名-{}"
 }

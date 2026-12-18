@@ -205,12 +205,20 @@ impl Shell {
                     .child(self.code.workspace_name.clone()),
             );
         if let Some(tab) = self.active_tab_ref() {
+            let title = code_tab_file_name(tab, lang);
             let detail = match &tab.content {
                 CodeTabContent::Text { editor } => {
-                    let language = code_language_for_path(&tab.path);
-                    if tab.read_only {
+                    if code_tab_is_untitled(tab) {
+                        format!(
+                            "{} \u{00b7} {}",
+                            tr(lang, "codeEditorPlainText"),
+                            tr(lang, "codeFileUnsaved")
+                        )
+                    } else if tab.read_only {
+                        let language = code_language_for_path(&tab.path);
                         format!("{language} \u{00b7} {}", tr(lang, "codeFileReadOnly"))
                     } else {
+                        let language = code_language_for_path(&tab.path);
                         let dirty = code_tab_dirty(editor.read(cx).value().as_ref(), &tab.saved);
                         let state = if dirty {
                             tr(lang, "codeFileUnsaved")
@@ -234,7 +242,7 @@ impl Shell {
                     .min_w(px(0.))
                     .whitespace_nowrap()
                     .text_ellipsis()
-                    .child(format!("{} \u{00b7} {}", tab.path, detail)),
+                    .child(format!("{} \u{00b7} {}", title, detail)),
             );
         }
         if let Some(notice) = &self.code.notice {

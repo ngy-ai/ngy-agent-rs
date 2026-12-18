@@ -41,6 +41,7 @@ pub(crate) use code::open_with::{
     code_default_preview_mode,
 };
 pub(crate) use code::outside::*;
+pub(crate) use code::untitled::*;
 pub(crate) use code::{
     CodeMediaInfoTab, CodeMediaPhase, CodeMediaSession, CodeMode, CodePrompt, CodeTab,
     CodeTabContent, CodeTerminalSession, CodeView,

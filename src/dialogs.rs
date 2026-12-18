@@ -1,4 +1,4 @@
-//! Native pickers: a folder, a ZIP archive, and one attachment of any type.
+//! Native pickers: a folder, a ZIP archive, one attachment of any type, and Save As.
 //!
 //! The source page uses `<input type="file" webkitdirectory>` and
 //! `<input type="file" accept=".zip">`. A desktop window has no browser file
@@ -40,11 +40,14 @@ mod platform {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Com::{
         CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
+        IBindCtx,
     };
     use windows::Win32::UI::Shell::{
-        FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS,
-        FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH,
+        FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, FOS_PATHMUSTEXIST,
+        FOS_PICKFOLDERS, FileOpenDialog, FileSaveDialog, IFileOpenDialog, IFileSaveDialog,
+        IShellItem, SHCreateItemFromParsingName, SIGDN_FILESYSPATH,
     };
+    use windows::core::PCWSTR;
 
     /// Open the folder picker, modal to `owner` (0 = no owner); `None` when cancelled.
     pub(crate) fn pick_folder(owner: isize) -> Option<String> {
@@ -59,6 +62,16 @@ mod platform {
     /// The composer's paperclip: any existing file, classified by the caller.
     pub(crate) fn pick_attachment(owner: isize) -> Option<String> {
         open_dialog(false, owner)
+    }
+
+    /// The untitled editor's Save As dialog, modal to `owner`; `None` when cancelled.
+    pub(crate) fn save_file(
+        owner: isize,
+        default_name: &str,
+        default_dir: Option<&str>,
+    ) -> Option<String> {
+        let path = unsafe { show_save_dialog(owner, default_name, default_dir) }?;
+        if path.trim().is_empty() { None } else { Some(path) }
     }
 
     fn open_dialog(folders: bool, owner: isize) -> Option<String> {
@@ -96,6 +109,47 @@ mod platform {
         text
     }
 
+    unsafe fn show_save_dialog(
+        owner: isize,
+        default_name: &str,
+        default_dir: Option<&str>,
+    ) -> Option<String> {
+        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        let dialog: IFileSaveDialog =
+            unsafe { CoCreateInstance(&FileSaveDialog, None, CLSCTX_ALL) }.ok()?;
+        let options = FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT | FOS_PATHMUSTEXIST;
+        unsafe { dialog.SetOptions(options) }.ok()?;
+        let name = wide_string(default_name);
+        unsafe { dialog.SetFileName(PCWSTR(name.as_ptr())) }.ok()?;
+        if let Some(dir) = default_dir {
+            let folder = wide_string(dir);
+            if let Ok(item) = unsafe {
+                SHCreateItemFromParsingName::<_, _, IShellItem>(
+                    PCWSTR(folder.as_ptr()),
+                    None::<&IBindCtx>,
+                )
+            } {
+                let _ = unsafe { dialog.SetFolder(&item) };
+            }
+        }
+        let owner = (owner != 0).then_some(HWND(owner as *mut core::ffi::c_void));
+        if unsafe { dialog.Show(owner) }.is_err() {
+            return None;
+        }
+        let item = unsafe { dialog.GetResult() }.ok()?;
+        let name = unsafe { item.GetDisplayName(SIGDN_FILESYSPATH) }.ok()?;
+        let pointer = name.0;
+        // SAFETY: `GetDisplayName` returned an owned, NUL-terminated wide string;
+        // it is read before CoTaskMemFree releases it.
+        let text = unsafe { wide_to_string(pointer) };
+        unsafe { CoTaskMemFree(Some(pointer as *const core::ffi::c_void)) };
+        text
+    }
+
+    fn wide_string(text: &str) -> Vec<u16> {
+        text.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
     unsafe fn wide_to_string(pointer: *const u16) -> Option<String> {
         if pointer.is_null() {
             return None;
@@ -127,6 +181,14 @@ mod platform {
     pub(crate) fn pick_attachment(_owner: isize) -> Option<String> {
         None
     }
+
+    pub(crate) fn save_file(
+        _owner: isize,
+        _default_name: &str,
+        _default_dir: Option<&str>,
+    ) -> Option<String> {
+        None
+    }
 }
 
-pub(crate) use platform::{pick_attachment, pick_folder, pick_zip};
+pub(crate) use platform::{pick_attachment, pick_folder, pick_zip, save_file};

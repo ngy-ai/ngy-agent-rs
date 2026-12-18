@@ -67,7 +67,7 @@ fn file_pane_button_toggles_the_file_column_and_open_reveals_it() {
     );
     dock_closed.file_pane_visible = next;
     assert!(
-        dock_closed.needs_dock_for_file_pane(true),
+        dock_closed.needs_dock_for_file_pane(),
         "重新展开文件编辑区时应顺带重开资源管理面板"
     );
 }
@@ -81,22 +81,18 @@ fn showing_file_pane_reopens_the_dock_only_when_needed() {
         ..WorkbenchState::default()
     };
     assert!(
-        state.needs_dock_for_file_pane(true),
-        "有活动页签且没有右侧面板时需要重开停靠面板"
-    );
-    assert!(
-        !state.needs_dock_for_file_pane(false),
-        "没有活动页签时不必为了文件列重开面板"
+        state.needs_dock_for_file_pane(),
+        "没有右侧面板时，点击显示文件编辑区要重开停靠面板来挂文件列"
     );
     state.right_panel = Some(WorkbenchPanel::Explorer);
     assert!(
-        !state.needs_dock_for_file_pane(true),
+        !state.needs_dock_for_file_pane(),
         "右侧面板已经开着时保持原面板"
     );
     state.right_panel = None;
     state.file_pane_visible = false;
     assert!(
-        !state.needs_dock_for_file_pane(true),
+        !state.needs_dock_for_file_pane(),
         "文件编辑区被收起时不需要停靠面板"
     );
 }

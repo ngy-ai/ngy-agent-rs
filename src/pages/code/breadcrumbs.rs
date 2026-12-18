@@ -164,7 +164,15 @@ impl Shell {
         tab: &CodeTab,
     ) -> AnyElement {
         let lang = self.lang;
-        let crumbs = code_breadcrumbs(&self.code.workspace_name, &tab.path);
+        let crumbs = if code_tab_is_untitled(tab) {
+            vec![CodeBreadcrumb {
+                label: code_tab_file_name(tab, lang),
+                target: None,
+                kind: CodeBreadcrumbKind::File,
+            }]
+        } else {
+            code_breadcrumbs(&self.code.workspace_name, &tab.path)
+        };
         let mode = match &tab.content {
             CodeTabContent::Text { .. } => {
                 let language = code_language_display(code_language_for_path(&tab.path))

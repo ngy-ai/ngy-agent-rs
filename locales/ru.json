@@ -1380,5 +1380,6 @@
   "codeBinaryUnsupported": "Файл не отображается в текстовом редакторе, поскольку он является двоичным или использует неподдерживаемую текстовую кодировку.",
   "codeBinaryInfoTitle": "Сведения о файле",
   "codeBinaryOpenSystem": "Открыть в приложении по умолчанию",
-  "guiFileEditorPane": "Редактор файлов"
+  "guiFileEditorPane": "Редактор файлов",
+  "guiUntitledFile": "Без имени-{}"
 }

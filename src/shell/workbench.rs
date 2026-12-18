@@ -252,10 +252,10 @@ impl Shell {
             tr(lang, "guiFileEditorPane"),
             file_pane_active,
             theme.primary,
-            move |_, _, cx| {
+            move |_, window, cx| {
                 let target = file_target.clone();
                 let _ = target.update(cx, |this, cx| {
-                    this.toggle_workbench_file_pane(cx);
+                    this.toggle_workbench_file_pane(window, cx);
                 });
             },
         );
@@ -463,7 +463,7 @@ impl Shell {
                 });
                 window.refresh();
             })
-            .on_key_down(move |event, _, app| {
+            .on_key_down(move |event, window, app| {
                 let modifiers = event.keystroke.modifiers;
                 if !(modifiers.control || modifiers.platform) {
                     return;
@@ -472,7 +472,8 @@ impl Shell {
                 let target = key_target.clone();
                 match key.as_str() {
                     "s" => {
-                        let _ = target.update(app, |this, cx| this.save_active_code_tab(cx));
+                        let _ = target
+                            .update(app, |this, cx| this.save_active_code_tab(window, cx));
                     }
                     "w" => {
                         let _ = target.update(app, |this, cx| this.close_active_code_tab(cx));

@@ -1380,5 +1380,6 @@
   "codeBinaryUnsupported": "此檔案是二進位檔案或使用了不受支援的文字編碼，所以無法在文字編輯器中顯示。",
   "codeBinaryInfoTitle": "檔案資訊",
   "codeBinaryOpenSystem": "以系統預設應用程式開啟",
-  "guiFileEditorPane": "檔案編輯區"
+  "guiFileEditorPane": "檔案編輯區",
+  "guiUntitledFile": "未命名-{}"
 }

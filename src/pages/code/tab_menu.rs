@@ -31,6 +31,8 @@ pub(crate) struct CodeTabMenuState {
     pub(crate) current: Option<CodeOpenWith>,
     /// 来自任务检查点的只读页签（diff / 已删除文件快照）：不按磁盘文件重开。
     pub(crate) checkpoint_view: bool,
+    /// 未命名空白页签（ADR-232）：没有磁盘路径，复制路径 / 重开 / 显示等文件操作置灰。
+    pub(crate) untitled: bool,
 }
 
 impl CodeTabMenuState {
@@ -70,6 +72,7 @@ impl CodeTabMenuState {
             dirty,
             current,
             checkpoint_view: tab.checkpoint_view,
+            untitled: code_tab_is_untitled(tab),
         }
     }
 }
@@ -129,21 +132,24 @@ pub(crate) fn fill_code_tab_menu(
 
     // 复制路径（绝对路径）与复制相对路径。工作区外页签的路径本身就是绝对路径
     // （ADR-181）：复制路径就是它；它没有工作区相对写法，那一项置灰。
-    let outside = code_path_is_outside(&path);
+    let untitled = state.untitled;
+    let outside = !untitled && code_path_is_outside(&path);
     let absolute = if outside {
         path.clone()
     } else {
         absolute_code_path(&state.root_path, &path)
     };
     menu = menu.item(
-        PopupMenuItem::new(tr(lang, "codeTabCopyPath").to_string()).on_click(move |_, _, cx| {
-            cx.write_to_clipboard(ClipboardItem::new_string(absolute.clone()));
-        }),
+        PopupMenuItem::new(tr(lang, "codeTabCopyPath").to_string())
+            .disabled(untitled)
+            .on_click(move |_, _, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(absolute.clone()));
+            }),
     );
     let relative = path.clone();
     menu = menu.item(
         PopupMenuItem::new(tr(lang, "codeTabCopyRelativePath").to_string())
-            .disabled(outside)
+            .disabled(outside || untitled)
             .on_click(move |_, _, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(relative.clone()));
             }),
@@ -159,6 +165,7 @@ pub(crate) fn fill_code_tab_menu(
     let sub_dirty = state.dirty;
     let sub_current = state.current;
     let sub_checkpoint = state.checkpoint_view;
+    let sub_untitled = state.untitled;
     menu = menu.submenu(
         tr(lang, "codeTabReopenWith").to_string(),
         window,
@@ -168,6 +175,7 @@ pub(crate) fn fill_code_tab_menu(
             for mode in CodeOpenWith::ALL {
                 // 有未保存修改的文本页签不能重读，否则编辑会被磁盘内容盖掉。
                 let available = !sub_checkpoint
+                    && !sub_untitled
                     && mode.available(&sub_path, sub_is_text)
                     && !(mode == CodeOpenWith::Text && sub_dirty);
                 let target = sub_weak.clone();
@@ -195,7 +203,7 @@ pub(crate) fn fill_code_tab_menu(
         let target_key = key.clone();
         menu = menu.item(
             PopupMenuItem::new(tr(lang, "codeAddToChat").to_string())
-                .disabled(!state.is_text || state.checkpoint_view)
+                .disabled(!state.is_text || state.checkpoint_view || state.untitled)
                 .on_click(move |_, window, cx| {
                     let target = target.clone();
                     let target_key = target_key.clone();
@@ -213,7 +221,7 @@ pub(crate) fn fill_code_tab_menu(
         let target_path = path.clone();
         menu = menu.item(
             PopupMenuItem::new(tr(lang, "codeMenuRevealSystem").to_string())
-                .disabled(state.checkpoint_view)
+                .disabled(state.checkpoint_view || state.untitled)
                 .on_click(move |_, _, cx| {
                     let target = target.clone();
                     let target_path = target_path.clone();
@@ -230,7 +238,7 @@ pub(crate) fn fill_code_tab_menu(
         menu = menu.item(
             PopupMenuItem::new(tr(lang, "codeMenuRevealExplorer").to_string())
                 // 工作区外的文件不在资源管理器那棵树里（ADR-181），没有可定位的项。
-                .disabled(outside || state.checkpoint_view)
+                .disabled(outside || state.checkpoint_view || state.untitled)
                 .on_click(move |_, _, cx| {
                     let target = target.clone();
                     let target_path = target_path.clone();
@@ -281,7 +289,7 @@ impl Shell {
             .code
             .tabs
             .iter()
-            .find(|tab| tab.key == key)
+            .find(|tab| tab.key == key && !code_tab_is_untitled(tab))
             .and_then(|tab| match &tab.content {
                 CodeTabContent::Text { editor } => {
                     Some((editor.read(cx).value().to_string(), tab.path.clone()))
@@ -336,7 +344,7 @@ impl Shell {
             .code
             .tabs
             .iter()
-            .find(|tab| tab.key == key)
+            .find(|tab| tab.key == key && !code_tab_is_untitled(tab))
             .map(|tab| tab.path.clone())
         else {
             return;

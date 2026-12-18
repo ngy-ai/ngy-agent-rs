@@ -207,7 +207,10 @@ impl Shell {
     pub(crate) fn sync_code_live_preview_dirty_buffers(&self, cx: &mut Context<Self>) {
         let state = &self.code.live_preview_shared;
         for tab in &self.code.tabs {
-            if tab.checkpoint_view || code_path_is_outside(&tab.path) {
+            if code_tab_is_untitled(tab)
+                || tab.checkpoint_view
+                || code_path_is_outside(&tab.path)
+            {
                 continue;
             }
             let CodeTabContent::Text { editor } = &tab.content else {
@@ -242,7 +245,10 @@ impl Shell {
         }) else {
             return;
         };
-        if tab.checkpoint_view || code_path_is_outside(&tab.path) {
+        if code_tab_is_untitled(tab)
+            || tab.checkpoint_view
+            || code_path_is_outside(&tab.path)
+        {
             return;
         }
         let text = editor.read(cx).value();

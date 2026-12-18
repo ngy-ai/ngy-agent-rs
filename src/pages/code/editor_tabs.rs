@@ -95,10 +95,10 @@ impl Shell {
                     .icon(IconName::Save)
                     .tooltip(tr(lang, "codeSaveShortcut"))
                     .when(dirty, |button| button.primary())
-                    .on_click(move |_, _, cx| {
+                    .on_click(move |_, window, cx| {
                         let target = save_target.clone();
                         let _ = target.update(cx, |this, cx| {
-                            this.save_active_code_tab(cx);
+                            this.save_active_code_tab(window, cx);
                         });
                     }),
             );
@@ -197,7 +197,7 @@ impl Shell {
             }
             _ => false,
         };
-        let name = tab.path.rsplit('/').next().unwrap_or(&tab.path).to_string();
+        let name = code_tab_file_name(tab, lang);
         let is_diff = matches!(tab.content, CodeTabContent::Diff { .. });
         let label = if is_diff {
             format!("{name} \u{00b7} {}", tr(lang, "revertPreview"))
@@ -287,10 +287,10 @@ impl Shell {
 }
 
 fn code_tab_display_name(tab: &CodeTab, lang: Lang) -> String {
-    let name = tab.path.rsplit('/').next().unwrap_or(&tab.path);
+    let name = code_tab_file_name(tab, lang);
     if matches!(tab.content, CodeTabContent::Diff { .. }) {
         format!("{name} ({})", tr(lang, "revertPreview"))
     } else {
-        name.to_string()
+        name
     }
 }

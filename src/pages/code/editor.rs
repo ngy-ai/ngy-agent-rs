@@ -44,7 +44,11 @@ impl Shell {
             .code
             .tabs
             .iter()
-            .find(|tab| !tab.checkpoint_view && code_tab_matches_path(&root, &tab.path, path))
+            .find(|tab| {
+                !tab.checkpoint_view
+                    && !code_tab_is_untitled(tab)
+                    && code_tab_matches_path(&root, &tab.path, path)
+            })
             .map(|tab| tab.key.clone());
         if let Some(existing) = existing {
             self.code.active_tab = Some(existing);
@@ -246,7 +250,9 @@ impl Shell {
             return;
         };
         let removed = self.code.tabs.remove(index);
-        if matches!(removed.content, CodeTabContent::Text { .. }) {
+        if matches!(removed.content, CodeTabContent::Text { .. })
+            && !code_tab_is_untitled(&removed)
+        {
             self.code.live_preview_shared.remove_buffer(&removed.path);
         }
         if self.code.active_tab.as_deref() == Some(key) {
@@ -321,6 +327,7 @@ impl Shell {
             .filter(|tab| {
                 targets.iter().any(|target| target == &tab.key)
                     && matches!(tab.content, CodeTabContent::Text { .. })
+                    && !code_tab_is_untitled(tab)
             })
             .map(|tab| tab.path.clone())
             .collect();
@@ -376,7 +383,11 @@ impl Shell {
         }
     }
 
-    pub(crate) fn save_active_code_tab(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn save_active_code_tab(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(index) = self
             .code
             .tabs
@@ -388,13 +399,21 @@ impl Shell {
         if self.code.tabs[index].read_only {
             return;
         }
-        let (path, value) = {
+        let (key, path, value) = {
             let tab = &self.code.tabs[index];
             let CodeTabContent::Text { editor } = &tab.content else {
                 return;
             };
-            (tab.path.clone(), editor.read(cx).value().to_string())
+            (
+                tab.key.clone(),
+                tab.path.clone(),
+                editor.read(cx).value().to_string(),
+            )
         };
+        if code_tab_is_untitled(&self.code.tabs[index]) {
+            self.begin_save_untitled_code_tab(&key, &value, window, cx);
+            return;
+        }
         let Some(root) = self.code.root.clone() else {
             return;
         };

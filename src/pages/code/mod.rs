@@ -40,6 +40,7 @@ pub(crate) mod source;
 pub(crate) mod tab_menu;
 pub(crate) mod task_diff;
 pub(crate) mod terminal;
+pub(crate) mod untitled;
 
 use agent_pane::{CodeAiDrag, clamp_code_ai_width};
 
@@ -274,6 +275,10 @@ pub(crate) struct CodeMode {
     pub(crate) git_tree_view: bool,
     pub(crate) git_collapsed: BTreeSet<String>,
     pub(crate) tabs: Vec<CodeTab>,
+    /// 下一个未命名页签的序号（`untitled:1`、`untitled:2`…），关闭后不回收。
+    pub(crate) untitled_serial: u64,
+    /// 未命名页签的原生另存为对话框是否已经弹出（防止连按 Ctrl+S 开多个模态）。
+    pub(crate) untitled_save_pending: bool,
     /// HTML 预览的 WebView2 子窗口：第一次把 HTML 页签切到预览时异步创建，
     /// 之后在这个代码上下文里复用；切走只隐藏（ADR-147）。
     pub(crate) html_preview: Option<Rc<doc_preview::CodeHtmlPreview>>,
@@ -482,7 +487,7 @@ impl Shell {
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
-            .on_key_down(move |event, _, app| {
+            .on_key_down(move |event, window, app| {
                 let modifiers = event.keystroke.modifiers;
                 if !(modifiers.control || modifiers.platform) {
                     return;
@@ -491,7 +496,8 @@ impl Shell {
                 let target = key_target.clone();
                 match key.as_str() {
                     "s" => {
-                        let _ = target.update(app, |this, cx| this.save_active_code_tab(cx));
+                        let _ = target
+                            .update(app, |this, cx| this.save_active_code_tab(window, cx));
                     }
                     "w" => {
                         let _ = target.update(app, |this, cx| this.close_active_code_tab(cx));

@@ -71,9 +71,10 @@ impl WorkbenchState {
     }
 
     /// 点「显示文件编辑区」时是否需要顺带展开资源管理面板：文件列住在停靠行里
-    /// （ADR-124），右侧面板全收起时没有位置挂文件列，得先把它重新打开。
-    pub(crate) fn needs_dock_for_file_pane(&self, active_tab: bool) -> bool {
-        self.file_pane_visible && self.right_panel.is_none() && active_tab
+    /// （ADR-124），右侧面板全收起时没有位置挂文件列，得先把它重新打开。没有
+    /// 活动页签时也会开一个未命名空白页签（ADR-232），所以不再以有页签为前提。
+    pub(crate) fn needs_dock_for_file_pane(&self) -> bool {
+        self.file_pane_visible && self.right_panel.is_none()
     }
 
     /// 任务台（主页）按钮落点：回到无侧栏的工作台视图，工作台区域的显隐
@@ -161,26 +162,42 @@ impl Shell {
         cx.notify();
     }
 
-    /// 状态栏左侧文件编辑区按钮：显示或隐藏工作台的文件列。管理页里点击先回任务台
-    /// 工作台，保留文件编辑区当前显隐状态（与工作台 / 智能体按钮同形）。文件列住在
-    /// 停靠行里（ADR-124），右侧面板全收起时点显示，先展开默认的资源管理面板。
-    pub(crate) fn toggle_workbench_file_pane(&mut self, cx: &mut Context<Self>) {
+    /// 状态栏左侧文件编辑区按钮（ADR-230 / ADR-232）：按实际可见性切换；收起时
+    /// 保留页签与未保存内容。要显示时先回任务台工作台、必要时重开右侧停靠面板，
+    /// 没有当前页签就激活已有页签或开一个未命名空白编辑器——文件编辑区一定要显示。
+    pub(crate) fn toggle_workbench_file_pane(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let active_tab = self.active_tab_ref().is_some();
+        let show = next_file_pane_visible(
+            self.workbench.management_view,
+            self.workbench.right_panel,
+            self.workbench.dock_note.as_deref(),
+            active_tab,
+            self.workbench.file_pane_visible,
+        );
+        if !show {
+            self.workbench.file_pane_visible = false;
+            cx.notify();
+            return;
+        }
         if self.workbench.management_view {
             self.enter_task_workbench();
-        } else {
-            let active_tab = self.active_tab_ref().is_some();
-            let visible = next_file_pane_visible(
-                false,
-                self.workbench.right_panel,
-                self.workbench.dock_note.as_deref(),
-                active_tab,
-                self.workbench.file_pane_visible,
-            );
-            self.workbench.file_pane_visible = visible;
-            if visible && self.workbench.needs_dock_for_file_pane(active_tab) {
-                self.workbench.right_panel = Some(WorkbenchPanel::Explorer);
+        }
+        self.workbench.file_pane_visible = true;
+        if self.workbench.needs_dock_for_file_pane() {
+            let had_context = self.code.root.is_some();
+            self.workbench.right_panel = Some(WorkbenchPanel::Explorer);
+            if had_context {
                 self.workbench.dock_note = None;
+            } else {
+                self.open_default_workbench_dock(window, cx);
             }
+        }
+        if self.workbench.dock_note.is_none() {
+            self.ensure_file_editor_tab(window, cx);
         }
         cx.notify();
     }
