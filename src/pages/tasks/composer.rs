@@ -14,6 +14,8 @@
 
 use std::rc::Rc;
 
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::progress::ProgressCircle;
 use gpui_kit::component::tooltip::Tooltip;
 
 use super::detail::{fixed_one, format_token_total};
@@ -257,8 +259,9 @@ impl Shell {
             .into_any_element()
     }
 
-    /// 发送按钮旁的上下文读数徽章：圆环按占比着色（≥80% 黄、≥95% 红），旁边
-    /// 保留紧凑的整数百分比；悬停时由 `context_meter_view` 弹出 Token 明细。
+    /// 发送按钮旁的上下文读数徽章：gpui-kit `ProgressCircle` 按占比着色
+    /// （≥80% 黄、≥95% 红），旁边保留紧凑的整数百分比；悬停时由
+    /// `context_meter_view` 弹出 Token 明细。
     pub(crate) fn context_meter(&self, theme: &Theme) -> AnyElement {
         context_meter_view(theme, self.lang, self.context_usage.as_ref())
     }
@@ -435,35 +438,27 @@ pub(crate) fn context_meter_view(
                 Some(context_meter_tip(usage, lang)),
             )
         }
-        // An unread session: an empty, quiet ring, not a colored zero.
-        None => (theme.border, 0.0, None, None),
+        // 未读会话画一个空的静默圆环，而不是有色的零。`ProgressCircle` 的轨道是
+        // 传入颜色的 20% 透明度，用 `foreground` 与正常读数的轨道一致；值是 0 时
+        // 组件跳过进度弧。
+        None => (theme.foreground, 0.0, None, None),
     };
     let aria_label: SharedString = tip
         .as_ref()
         .map(|tip| tip.summary.clone())
         .unwrap_or_else(|| tr(lang, "composerContextUsed").to_string())
         .into();
-    // The dot inside the ring grows with the reading: 0% is a pinprick, 100%
-    // fills the ring's inner width (10 px inside the 14 px ring).
-    let dot = px(2.0 + 8.0 * fill as f32 / 100.0).max(px(2.0));
     h_flex()
         .id("composer-context-meter")
         .items_center()
         .gap_1()
         .flex_shrink_0()
-        .role(gpui_kit::Role::Image)
-        .aria_label(aria_label)
         .child(
-            div()
-                .id("composer-context")
-                .size(px(14.))
-                .rounded_full()
-                .border_1()
-                .border_color(color)
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(div().size(dot).rounded_full().bg(color)),
+            ProgressCircle::new("composer-context")
+                .value(fill as f32)
+                .color(color)
+                .small()
+                .accessibility_label(aria_label),
         )
         .when_some(label, |this, label| {
             this.child(

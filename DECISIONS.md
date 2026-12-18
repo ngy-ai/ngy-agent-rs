@@ -9042,3 +9042,29 @@ Consequences:
 
 - `Task finished` 的友好展示（任务台内联、全屏层与独立事件窗口共用 `render_friendly`）在空结果时显示「无」，有结果时直接显示结果文本，不再出现「字段 / 值」表格或重复的 `Task finished` 正文。
 - 验证：`cargo test --bin ngy-rust-agent --offline` 318 项全部通过（含新增 5 项与 i18n 六语键集 / 翻译测试）；`cargo test --bin ngy-rust-agent --offline event_friendly` 5 项通过；变红验证临时把空结果分支改为直接返回空串，`task_finished_empty_result_shows_none_and_no_table` 与 `task_finished_title_match_is_case_insensitive` 失败，复原后通过；`cargo build --bin ngy-rust-agent --offline` 通过。临时副本库（`NGY_DB` / `NGY_UI` 隔离、`NGY_LANG=zh-CN`、125% DPI）实拍：选中含 `Task finished` 空 result 的真实任务日志，展开事件后「友好展示」显示「无」、无表格；把副本中该事件 result 改成非空文本后重启，友好展示直接显示「任务已完成：全部检查通过」、无表格。真实库未写（mtime 18:27 未变），临时库、临时 UI、截图与进程已清理。
+
+## ADR-259 — 任务台上下文占用圆环改用 gpui-kit ProgressCircle
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- 用户截图红框标出任务台输入区发送按钮左侧的上下文占用指示（圆环 + 百分比），要求把红框位置改用 gpui-kit 的 `ProgressCircle` 组件。
+- 原 `pages/tasks/composer.rs::context_meter_view` 用 `div` 手写 14 px 边框圆环 + 随占比变大的圆点（正常 `theme.foreground`、≥80% `theme.yellow`、≥95% `theme.red`），并在外层挂 `Role::Image` 与 `aria_label`；gpui-kit 0.13 的 `ProgressCircle` 原生提供数值圆弧、20% 透明轨道、`Sizable` 尺寸、`accessibility_label` 与 `ProgressIndicator` 可访问语义（0–100 数值），且值变化带主题过渡动画。
+
+Decision:
+
+1. `pages/tasks/composer.rs` 引入 `gpui_kit::component::progress::ProgressCircle` 与 `Sizable as _`；`context_meter_view` 删除手写圆环与圆点（`let dot`、`rounded_full` / `border_1` / `border_color`），改为 `ProgressCircle::new("composer-context").value(fill as f32).color(color).small().accessibility_label(aria_label)`。`small()` 为 `size_3`（12 px），与旁边 `text_xs` 百分比及紧凑发送按钮对齐；颜色规则不变：正常 `theme.foreground`、≥80% `theme.yellow`、≥95% `theme.red`。
+2. 未读会话（`usage == None`）仍显示空的静默圆环：`fill = 0.0` 时 `ProgressCircle` 跳过进度弧，仅画 20% 透明度的轨道，因此颜色取 `theme.foreground` 以与正常读数的轨道一致，不显示百分比与悬停明细。
+3. 百分比文案（`{fill:.0}%`）仍放在圆环右侧；悬停 Token 明细（`context_meter_tip`）仍挂在外层 `h_flex`；外层移除手写 `Role::Image` / `aria_label`，改由 `ProgressCircle` 提供 `ProgressIndicator` 角色、0–100 数值与 `aria_label`。
+4. 测试：`src/tests/composer_context.rs` 新增 `context_meter_uses_the_gpui_kit_progress_circle`，锁定 `ProgressCircle` 导入与构造、`value(fill as f32)`、`color(color)`、`small()`、`accessibility_label(aria_label)`，并断言不再出现手写圆环 + 圆点且百分比与 `.tooltip(...)` 保留。
+
+Deviations:
+
+- 圆环从 14 px 手写 1 px 边框 + 内部圆点改为 gpui-kit 标准 12 px `ProgressCircle`（15% 线宽弧 + 20% 轨道）；这是改用组件后的标准外观，不是源 Python 实现的逐像素复刻。
+- 可访问性从外层 `Role::Image` + 整块 `aria_label` 改为 `ProgressCircle` 的 `Role::ProgressIndicator` + 数值 0–100 + 同一 `aria_label`；悬停明细与视觉输出保持不变。
+
+Consequences:
+
+- 任务台发送按钮左侧的上下文占用改用 gpui-kit 标准 `ProgressCircle`，浅 / 深色主题与 1009×600 窄窗下均随主题着色，值变化带组件过渡动画；百分比与悬停 Token 明细保持原行为。
+- 验证：`cargo test --bin ngy-rust-agent --offline` 321 项全部通过（含新增 1 项）；`rustfmt --edition 2024 --check src/pages/tasks/composer.rs src/tests/composer_context.rs` 通过；`cargo build --bin ngy-rust-agent --offline` 编译并生成 `target/debug/build/ngy-rust-agent/2cd7e57cef20598f/out/ngy_rust_agent.exe`，仅替换被运行中窗口占用的 `target/debug/ngy-rust-agent.exe` 被拒绝。变红验证：临时把 `.value(fill as f32)` 改成 `.value(0.0)`，`context_meter_uses_the_gpui_kit_progress_circle` 失败，复原后通过。临时副本库 + 隔离 `NGY_UI`、125% DPI 实拍：浅色 1280×800 与深色 1280×800 圆环按 `ProgressCircle` 绘制（5% 细弧 + 浅轨道）且悬停弹出 Token 明细；浅色 1009×600 窄窗下圆环、`5%` 与发送按钮完整显示。真实库未写，临时库、临时 UI、截图与测试进程已清理。

@@ -170,6 +170,7 @@
 | task detail collapsible | 任务详情「提示词 / 结果」两个折叠分区：用 gpui-kit `Collapsible::new().open(open)` 承载，标题行与结果用量 / 耗时 / 「查看变更」元信息行留在常显 `.child` 槽，正文经 `.content` 槽并在展开时构造；折叠状态仍由 `TaskPaneState.{prompt_open, result_open}` 控制 | `pages/tasks/detail.rs::task_prompt_panel` + `pages/tasks/result.rs::task_result_panel`（ADR-255） |
 | workflow | 宿主机注册的保存工作流：模型只传名字与 args；脚本以 `agent()`（无工具单次模型调用，带 JSON schema 校验与一次重试）、`parallel`（屏障）、`pipeline`（逐项分阶段）、`phase`、`log`、`workflow`（仅一层）编排；`call_key` 语义键落在 `<workspace>/.ngy-agent/.workflows/<runId>.journal.jsonl` 供 `resume_from_run_id` 回放；运行快照 / 输出 / 锁同目录，进度以 `workflow` 类别事件发布；内置 `review-changes` | `agent_rs::workflow` + `tools::workflow`（ADR-256） |
 | task finished friendly | `Task finished` 调试事件的「友好展示」：payload 仅含 `result`（及可选 trace 字段）时不渲染两列表格，直接把 result 文本作为正文；result 缺失 / null / 纯空白时显示本地化 `guiEventNoResult`（中文「无」），不回退显示事件标题 | `events::builders::build_task_finished`（ADR-257） |
+| context meter progress | 任务台输入区发送按钮左侧的上下文占用指示：gpui-kit `ProgressCircle`（12 px 圆弧 + 20% 轨道，按占比 ≥80% 黄 / ≥95% 红着色）加右侧整数百分比，悬停弹 Token 明细；未读会话显示 0 值空环 | `pages/tasks/composer.rs::context_meter_view`（ADR-259） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

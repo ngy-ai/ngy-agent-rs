@@ -77,6 +77,36 @@ fn context_percent_always_has_one_decimal_and_collapses_invalid_readings() {
     assert_eq!(format_context_percent(100.0), "100.0%");
 }
 
+/// 红框里的上下文占用圆环使用 gpui-kit 的 `ProgressCircle`（ADR-258）：
+/// 按占比着色、带数值与可访问名，不再手写边框 + 圆点；百分比与悬停明细保留。
+#[test]
+fn context_meter_uses_the_gpui_kit_progress_circle() {
+    let source = include_str!("../pages/tasks/composer.rs");
+    assert!(source.contains("use gpui_kit::component::Sizable as _;"));
+    assert!(source.contains("use gpui_kit::component::progress::ProgressCircle;"));
+    let meter = source
+        .split("pub(crate) fn context_meter_view(")
+        .nth(1)
+        .and_then(|tail| tail.split("pub(crate) struct ContextMeterTip").next())
+        .expect("context_meter_view source");
+    assert!(meter.contains("ProgressCircle::new(\"composer-context\")"));
+    assert!(meter.contains(".value(fill as f32)"));
+    assert!(meter.contains(".color(color)"));
+    assert!(meter.contains(".small()"));
+    assert!(meter.contains(".accessibility_label(aria_label)"));
+    assert!(
+        !meter.contains("Role::Image")
+            && !meter.contains(".rounded_full()")
+            && !meter.contains("let dot = px("),
+        "上下文占用圆环不能退回手写边框 + 圆点"
+    );
+    assert!(
+        meter.contains(".when_some(label, |this, label| {")
+            && meter.contains(".tooltip(move |window, cx| {"),
+        "替换圆环后仍保留百分比文案与悬停 Token 明细"
+    );
+}
+
 fn model(model_id: &str) -> Model {
     Model {
         model_id: model_id.to_string(),
