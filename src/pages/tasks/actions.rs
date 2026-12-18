@@ -153,9 +153,12 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // 新会话 / 复用的空会话不一定命中当前关键词；清掉筛选让刚选中的一行
-        // 确实出现在列表里。
-        self.clear_session_search(window, cx);
+        // 新会话 / 复用的空会话不一定命中当前关键词；清掉所在分区的筛选让刚
+        // 选中的一行确实出现在列表里（ADR-248/254）。
+        match workspace_id {
+            Some(_) => self.clear_session_search(window, cx),
+            None => self.clear_task_group_search(window, cx),
+        }
         let empty = self
             .data
             .sessions

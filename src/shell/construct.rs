@@ -144,6 +144,8 @@ impl Shell {
         let (tool_search, tool_search_sub) = tool_search_input(window, cx, prefs.lang);
         let (task_search, task_search_sub) = task_search_input(window, cx, prefs.lang);
         let (session_search, session_search_sub) = session_search_input(window, cx, prefs.lang);
+        let (task_group_search, task_group_search_sub) =
+            task_group_search_input(window, cx, prefs.lang);
         let composer_query = composer_inputs(window, cx, prefs.lang);
         let composer_query_subscription =
             cx.subscribe(&composer_query, |this, _, event: &InputEvent, cx| {
@@ -311,6 +313,9 @@ impl Shell {
             session_search,
             _session_search_subscription: session_search_sub,
             session_search_state: SessionSearchState::default(),
+            task_group_search,
+            _task_group_search_subscription: task_group_search_sub,
+            task_group_search_state: SessionSearchState::default(),
             open_event: None,
             event_data: None,
             event_json: None,

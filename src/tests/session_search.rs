@@ -1,4 +1,4 @@
-//! 会话列关键词搜索：会话 / 任务 / 事件日志的命中规则、范围和接线（ADR-248）。
+//! 会话列关键词搜索：会话 / 任务 / 事件日志的命中规则、范围和接线（ADR-248/254）。
 
 use crate::pages::tasks::session_search::*;
 use crate::*;
@@ -159,6 +159,89 @@ fn event_hits_only_count_sessions_in_the_current_scope() {
 }
 
 #[test]
+fn each_section_searches_only_its_own_sessions() {
+    let mut workspace_session = session("s-workspace", "Workspace conversation");
+    workspace_session.workspace_id = Some("w-1".to_string());
+    let orphan = session("s-orphan", "Task conversation");
+    let tasks = [
+        task(
+            "t-workspace",
+            "s-workspace",
+            "Needle workspace task",
+            "",
+            "",
+        ),
+        task("t-orphan", "s-orphan", "Needle task-group task", "", ""),
+    ];
+    let event_sessions = vec!["s-workspace".to_string(), "s-orphan".to_string()];
+    let sessions = [workspace_session, orphan];
+    let refs: Vec<&Session> = sessions.iter().collect();
+
+    let workspace = SessionSearchResults::build_scoped(
+        SessionSearchScope::Workspace,
+        &refs,
+        &tasks,
+        &event_sessions,
+        "needle",
+    );
+    assert_eq!((workspace.matched(), workspace.total()), (1, 1));
+    assert_eq!(
+        workspace.hit("s-workspace"),
+        Some(&SessionSearchMatch::Task(
+            "Needle workspace task".to_string()
+        ))
+    );
+    assert_eq!(workspace.hit("s-orphan"), None);
+
+    let task_group = SessionSearchResults::build_scoped(
+        SessionSearchScope::TaskGroup,
+        &refs,
+        &tasks,
+        &event_sessions,
+        "needle",
+    );
+    assert_eq!((task_group.matched(), task_group.total()), (1, 1));
+    assert_eq!(
+        task_group.hit("s-orphan"),
+        Some(&SessionSearchMatch::Task(
+            "Needle task-group task".to_string()
+        ))
+    );
+    assert_eq!(task_group.hit("s-workspace"), None);
+}
+
+#[test]
+fn task_group_search_covers_session_name_tasks_and_event_logs() {
+    let orphan = session("s-orphan", "Softmax notes");
+    let mut workspace_session = session("s-workspace", "Softmax workspace");
+    workspace_session.workspace_id = Some("w-1".to_string());
+    let tasks = [task("t-orphan", "s-orphan", "", "transformer prompt", "")];
+    let event_sessions = vec!["s-orphan".to_string(), "s-workspace".to_string()];
+    let sessions = [orphan, workspace_session];
+    let refs: Vec<&Session> = sessions.iter().collect();
+    let expected = [
+        ("softmax", SessionSearchMatch::SessionName),
+        (
+            "transformer",
+            SessionSearchMatch::Task("transformer prompt".to_string()),
+        ),
+        ("trace-only", SessionSearchMatch::EventLog),
+    ];
+    for (keyword, want) in expected {
+        let results = SessionSearchResults::build_scoped(
+            SessionSearchScope::TaskGroup,
+            &refs,
+            &tasks,
+            &event_sessions,
+            keyword,
+        );
+        assert_eq!(results.total(), 1, "keyword {keyword:?}");
+        assert_eq!(results.matched(), 1, "keyword {keyword:?}");
+        assert_eq!(results.hit("s-orphan"), Some(&want), "keyword {keyword:?}");
+    }
+}
+
+#[test]
 fn search_copy_exists_in_every_language_and_fills_placeholders() {
     let keys = [
         "guiSessionSearchPlaceholder",
@@ -185,38 +268,67 @@ fn session_column_wires_pinned_search_background_events_and_collapse_lock() {
     let search = include_str!("../pages/tasks/session_search.rs");
     let sessions = include_str!("../pages/tasks/sessions.rs");
     let forms = include_str!("../forms/mod.rs");
+    let actions = include_str!("../pages/tasks/actions.rs");
 
     assert!(
-        tasks_mod.contains(
-            "SessionSearchResults::build(&sessions, &self.data.tasks, event_matches, &needle)"
-        ) && tasks_mod.contains("self.session_search_bar(theme, &search_results, searching)")
-            && tasks_mod.contains("self.session_search_state.event_query == needle"),
-        "会话列必须用统一结果构建并渲染搜索框，且只合并当前关键词的事件结果"
+        tasks_mod.contains("SessionSearchScope::Workspace")
+            && tasks_mod.contains("SessionSearchScope::TaskGroup")
+            && tasks_mod.contains("self.session_search_bar(")
+            && tasks_mod.contains("&workspace_results")
+            && tasks_mod.contains("workspace_searching")
+            && tasks_mod.contains("self.task_group_search_bar(")
+            && tasks_mod.contains("&task_group_results")
+            && tasks_mod.contains("task_group_searching")
+            && tasks_mod.contains("self.session_search_state.event_query")
+            && tasks_mod.contains("self.task_group_search_state.event_query"),
+        "工作空间与任务分组两个搜索框必须各自构建分区结果，并只合并当前关键词的事件结果"
+    );
+    let header_at = tasks_mod
+        .find("tr(lang, \"taskGroupTitle\")")
+        .expect("任务分组标题必须存在");
+    let bar_at = tasks_mod
+        .find("self.task_group_search_bar(")
+        .expect("任务分组搜索框必须存在");
+    let rows_at = tasks_mod
+        .rfind("if task_group_searching {")
+        .expect("任务分组搜索结果分支必须存在");
+    assert!(
+        header_at < bar_at && bar_at < rows_at,
+        "任务分组搜索框要排在组头之后、会话行之前（截图红框位置）"
     );
     assert!(
         tasks_mod.contains(".child(header)\n            .child(session_column)"),
-        "列头与搜索框要固定在滚动容器外（ADR-248）"
+        "工作空间搜索框要固定在滚动容器外（ADR-248）"
     );
     assert!(
-        tasks_mod.contains(
-            "if searching && owned.is_empty() {\n                continue;\n            }"
-        ) && tasks_mod.contains("guiSessionSearchNoMatch"),
-        "搜索时隐藏空分组并在无命中时给空态"
+        tasks_mod.contains("if workspace_searching && owned.is_empty()")
+            && tasks_mod.matches("guiSessionSearchNoMatch").count() >= 2,
+        "搜索时隐藏空工作区组，并给两个分区各自的无命中空态"
     );
     assert!(
         search.contains(".cleanable(true)")
             && search.contains(".aria_label(placeholder)")
             && search.contains("sessions_matching_events")
             && search.contains("SESSION_SEARCH_DEBOUNCE")
-            && search.contains("this.session_search_state.event_generation != generation"),
+            && search.contains("state.event_generation != generation"),
         "搜索框、后台事件日志查询、防抖与过期结果丢弃都要在位"
     );
     assert!(
-        sessions.contains(".disabled(searching)"),
-        "搜索时折叠按钮应禁用"
+        sessions.contains(".disabled(searching)")
+            && sessions
+                .contains("self.session_search_active(cx) || self.task_group_search_active(cx)"),
+        "任一搜索进行时折叠按钮应禁用"
     );
     assert!(
-        forms.contains("session_search_input") && forms.contains("on_session_search_changed"),
-        "输入框订阅要驱动搜索状态"
+        forms.contains("session_search_input")
+            && forms.contains("on_session_search_changed")
+            && forms.contains("task_group_search_input")
+            && forms.contains("on_task_group_search_changed"),
+        "两个输入框订阅要各自驱动搜索状态"
+    );
+    assert!(
+        actions.contains("Some(_) => self.clear_session_search(window, cx)")
+            && actions.contains("None => self.clear_task_group_search(window, cx)"),
+        "新建会话要清掉所在分区的筛选"
     );
 }

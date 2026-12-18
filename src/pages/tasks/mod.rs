@@ -46,7 +46,7 @@ pub(crate) use task_list::TaskRowLayout;
 pub(crate) mod workspace_menu;
 
 use session_menu::{ORPHAN_GROUP_KEY, fill_session_menu, visible_session_limit};
-use session_search::{SessionSearchMatch, SessionSearchResults};
+use session_search::{SessionSearchMatch, SessionSearchResults, SessionSearchScope};
 use std::rc::Rc;
 
 use crate::*;
@@ -123,19 +123,48 @@ impl Shell {
         // with no workspace never matches (`ensureWorkspaceSession`).
         let sessions = self.console_sessions();
         let scoped = self.workspace_scope.is_some();
-        let needle = self.session_search_needle(cx);
-        let searching = !needle.is_empty();
-        let event_matches: &[String] = if self.session_search_state.event_query == needle {
-            &self.session_search_state.event_matches
-        } else {
-            &[]
-        };
-        let search_results = if searching {
-            SessionSearchResults::build(&sessions, &self.data.tasks, event_matches, &needle)
+        let workspace_needle = self.session_search_needle(cx);
+        let workspace_searching = !workspace_needle.is_empty();
+        let workspace_event_matches: &[String] =
+            if self.session_search_state.event_query == workspace_needle {
+                &self.session_search_state.event_matches
+            } else {
+                &[]
+            };
+        // 顶部搜索框只筛「工作空间」分区（ADR-254）；scoped 时会话本来就都属于
+        // 当前工作区，build_scoped 仍只保留有 workspace_id 的会话。
+        let workspace_results = if workspace_searching {
+            SessionSearchResults::build_scoped(
+                SessionSearchScope::Workspace,
+                &sessions,
+                &self.data.tasks,
+                workspace_event_matches,
+                &workspace_needle,
+            )
         } else {
             SessionSearchResults::default()
         };
-        let matched = search_results.matched();
+        // 「任务」分组自己的搜索框（ADR-254）：只在未 scoped 时出现，只筛无工作区
+        // 的会话，但搜索范围与顶部框一致——会话名、任务字段与事件日志。
+        let task_group_needle = self.task_group_search_needle(cx);
+        let task_group_searching = !scoped && !task_group_needle.is_empty();
+        let task_group_event_matches: &[String] =
+            if self.task_group_search_state.event_query == task_group_needle {
+                &self.task_group_search_state.event_matches
+            } else {
+                &[]
+            };
+        let task_group_results = if task_group_searching {
+            SessionSearchResults::build_scoped(
+                SessionSearchScope::TaskGroup,
+                &sessions,
+                &self.data.tasks,
+                task_group_event_matches,
+                &task_group_needle,
+            )
+        } else {
+            SessionSearchResults::default()
+        };
 
         // 列头固定（ADR-248）：工作台标题、工作区 / scope 条与搜索框不随会话树
         // 滚走，长列表滚到底部时仍能直接改关键词；滚动区只装分组与会话行。
@@ -168,7 +197,8 @@ impl Shell {
         } else {
             header = header.child(self.session_workspaces_header(cx, theme));
         }
-        header = header.child(self.session_search_bar(theme, &search_results, searching));
+        header =
+            header.child(self.session_search_bar(theme, &workspace_results, workspace_searching));
 
         // 行与行之间不留间距（ADR-090）：一行会话就是一列文字，`gap_1` 的四像素
         // 会让 17 条会话看起来散成一堆；上下留白由行自己的 `py_1` 提供。
@@ -194,7 +224,7 @@ impl Shell {
                 .collect(),
             None => self.data.workspaces.iter().collect(),
         };
-        if workspaces.is_empty() && !scoped && !searching {
+        if workspaces.is_empty() && !scoped && !workspace_searching {
             session_column = session_column.child(empty_note(theme, tr(lang, "workspaceEmpty")));
         }
         for workspace in workspaces {
@@ -204,11 +234,13 @@ impl Shell {
                 .filter(|session| {
                     session.workspace_id.as_deref() == Some(workspace.workspace_id.as_str())
                 })
-                .filter(|session| !searching || search_results.hit(&session.session_id).is_some())
+                .filter(|session| {
+                    !workspace_searching || workspace_results.hit(&session.session_id).is_some()
+                })
                 .collect();
             // 搜索时没有命中的工作区整组收起：分组只是上下文，不该让空标题占满
             // 一屏，也不该让用户误以为该组里还有结果。
-            if searching && owned.is_empty() {
+            if workspace_searching && owned.is_empty() {
                 continue;
             }
             let name = if workspace.name.is_empty() {
@@ -222,13 +254,13 @@ impl Shell {
                 Some(&workspace.workspace_id),
                 &name,
             ));
-            if searching {
+            if workspace_searching {
                 for session in owned {
                     session_column = session_column.child(self.session_row(
                         theme,
                         weak.clone(),
                         session,
-                        search_results.hit(&session.session_id),
+                        workspace_results.hit(&session.session_id),
                     ));
                 }
             } else if !self.group_collapsed(Some(&workspace.workspace_id)) {
@@ -255,29 +287,51 @@ impl Shell {
                 }
             }
         }
+        if workspace_searching
+            && workspace_results.matched() == 0
+            && !self.session_search_state.event_busy
+            && self.session_search_state.event_error.is_none()
+        {
+            session_column =
+                session_column.child(empty_note(theme, tr(lang, "guiSessionSearchNoMatch")));
+        }
         if !scoped {
             let orphans: Vec<&Session> = sessions
                 .iter()
                 .copied()
                 .filter(|session| session.workspace_id.is_none())
-                .filter(|session| !searching || search_results.hit(&session.session_id).is_some())
+                .filter(|session| {
+                    !task_group_searching || task_group_results.hit(&session.session_id).is_some()
+                })
                 .collect();
-            if !(searching && orphans.is_empty()) {
-                session_column = session_column.child(self.session_group_header(
-                    cx,
-                    theme,
-                    None,
-                    tr(lang, "taskGroupTitle"),
-                ));
-            }
-            if searching {
+            // 「任务」组头始终保留（ADR-254）：搜索框就在它下面，分组里没有命中
+            // 时也要让用户看得见并继续改关键词。
+            session_column = session_column.child(self.session_group_header(
+                cx,
+                theme,
+                None,
+                tr(lang, "taskGroupTitle"),
+            ));
+            session_column = session_column.child(self.task_group_search_bar(
+                theme,
+                &task_group_results,
+                task_group_searching,
+            ));
+            if task_group_searching {
                 for session in orphans {
                     session_column = session_column.child(self.session_row(
                         theme,
                         weak.clone(),
                         session,
-                        search_results.hit(&session.session_id),
+                        task_group_results.hit(&session.session_id),
                     ));
+                }
+                if task_group_results.matched() == 0
+                    && !self.task_group_search_state.event_busy
+                    && self.task_group_search_state.event_error.is_none()
+                {
+                    session_column = session_column
+                        .child(empty_note(theme, tr(lang, "guiSessionSearchNoMatch")));
                 }
             } else if !self.group_collapsed(None) {
                 let expanded = self.session_group_expanded(ORPHAN_GROUP_KEY);
@@ -301,14 +355,6 @@ impl Shell {
                     ));
                 }
             }
-        }
-        if searching
-            && matched == 0
-            && !self.session_search_state.event_busy
-            && self.session_search_state.event_error.is_none()
-        {
-            session_column =
-                session_column.child(empty_note(theme, tr(lang, "guiSessionSearchNoMatch")));
         }
 
         // 外层整列（ADR-136）：内容列在里侧滚动，外层保留固定宽与拖拽手柄；

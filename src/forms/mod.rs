@@ -275,6 +275,23 @@ pub(crate) fn session_search_input(
     (search, subscription)
 }
 
+/// 「任务」分组的关键词搜索框（ADR-254）。占位符与顶部搜索框相同，因为搜索的
+/// 仍是会话 / 任务 / 事件日志这三处，只是分区限定为无工作区的会话。
+pub(crate) fn task_group_search_input(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+    lang: Lang,
+) -> (Entity<InputState>, Subscription) {
+    let search = cx
+        .new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiSessionSearchPlaceholder")));
+    let subscription = cx.subscribe(&search, |this, _, event: &InputEvent, cx| {
+        if matches!(event, InputEvent::Change) {
+            this.on_task_group_search_changed(cx);
+        }
+    });
+    (search, subscription)
+}
+
 /// The composer's query box. A `TextareaState` rather than an input: a task prompt
 /// is a paragraph, and a single-line field would hide everything past the first
 /// screenful (the schedule editor's prompt is a textarea for the same reason).

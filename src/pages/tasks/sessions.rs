@@ -28,7 +28,7 @@ impl Shell {
         let weak: WeakEntity<Self> = cx.weak_entity();
         let collapse_target = weak.clone();
         let collapse_all = self.all_groups_collapsed();
-        let searching = self.session_search_active(cx);
+        let searching = self.session_search_active(cx) || self.task_group_search_active(cx);
         h_flex()
             .items_center()
             .justify_between()
@@ -210,7 +210,10 @@ impl Shell {
     ) -> AnyElement {
         let weak: WeakEntity<Self> = cx.weak_entity();
         let collapsed = self.group_collapsed(workspace_id);
-        let searching = self.session_search_active(cx);
+        let searching = match workspace_id {
+            Some(_) => self.session_search_active(cx),
+            None => self.task_group_search_active(cx),
+        };
         let owned = workspace_id.map(str::to_string);
         let menu_weak = weak.clone();
         let context_weak = weak.clone();

@@ -4,6 +4,10 @@
 //! 连接，按代次丢弃过期结果，并且只查事件日志，会话名 / 任务文本仍在内存里即时
 //! 过滤。分组折叠与「查看更多」只在浏览态生效，搜索时所有命中都展开，清空查询
 //! 后恢复原来的折叠状态。
+//!
+//! 两处搜索框各管一个分区（ADR-254）：顶部搜索框属于「工作空间」，只看有
+//! workspace_id 的会话；「任务」分组标题下的搜索框只看无工作区的会话。两者的
+//! 命中规则、命中优先级与事件日志检索完全一致，只是分区不同。
 
 use std::time::Duration;
 
@@ -12,8 +16,25 @@ use crate::*;
 /// 事件日志查询的防抖：输入停下来才扫库，连续打字不会每个字符都发起查询。
 pub(crate) const SESSION_SEARCH_DEBOUNCE: Duration = Duration::from_millis(200);
 
-/// 会话列的搜索状态：输入框与订阅挂在 `Shell` 上，这里只放后台事件日志检索
-/// 的跨帧结果与代次。
+/// 搜索框所属分区（ADR-254）：顶部搜索框筛工作空间分区，「任务」分组里的
+/// 搜索框筛无工作区的会话。scoped 模式只会出现工作空间分区。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SessionSearchScope {
+    Workspace,
+    TaskGroup,
+}
+
+impl SessionSearchScope {
+    pub(crate) fn matches(self, session: &Session) -> bool {
+        match self {
+            Self::Workspace => session.workspace_id.is_some(),
+            Self::TaskGroup => session.workspace_id.is_none(),
+        }
+    }
+}
+
+/// 一个搜索框的后台状态（工作空间与任务分组各一份，ADR-254）：输入框与订阅挂在
+/// `Shell` 上，这里只放后台事件日志检索的跨帧结果与代次。
 #[derive(Default)]
 pub(crate) struct SessionSearchState {
     pub(crate) event_matches: Vec<String>,
@@ -62,6 +83,23 @@ impl SessionSearchResults {
             }
         }
         results
+    }
+
+    /// 只统计属于指定分区的会话（ADR-254）。事件命中集合来自整库查询，包含其它
+    /// 分区的 session_id，这里按传入会话逐个过滤，不会把别的分区算进命中或总数。
+    pub(crate) fn build_scoped(
+        scope: SessionSearchScope,
+        sessions: &[&Session],
+        tasks: &[Task],
+        event_sessions: &[String],
+        keyword: &str,
+    ) -> Self {
+        let scoped: Vec<&Session> = sessions
+            .iter()
+            .copied()
+            .filter(|session| scope.matches(session))
+            .collect();
+        Self::build(&scoped, tasks, event_sessions, keyword)
     }
 
     pub(crate) fn hit(&self, session_id: &str) -> Option<&SessionSearchMatch> {
@@ -142,6 +180,27 @@ pub(crate) fn session_search_match(
 }
 
 impl Shell {
+    fn event_search_state(&self, scope: SessionSearchScope) -> &SessionSearchState {
+        match scope {
+            SessionSearchScope::Workspace => &self.session_search_state,
+            SessionSearchScope::TaskGroup => &self.task_group_search_state,
+        }
+    }
+
+    fn event_search_state_mut(&mut self, scope: SessionSearchScope) -> &mut SessionSearchState {
+        match scope {
+            SessionSearchScope::Workspace => &mut self.session_search_state,
+            SessionSearchScope::TaskGroup => &mut self.task_group_search_state,
+        }
+    }
+
+    fn search_input_for(&self, scope: SessionSearchScope) -> &Entity<InputState> {
+        match scope {
+            SessionSearchScope::Workspace => &self.session_search,
+            SessionSearchScope::TaskGroup => &self.task_group_search,
+        }
+    }
+
     pub(crate) fn session_search_needle(&self, cx: &App) -> String {
         self.session_search.read(cx).value().trim().to_string()
     }
@@ -150,34 +209,61 @@ impl Shell {
         !self.session_search_needle(cx).is_empty()
     }
 
-    fn reset_session_event_search(&mut self, cx: &mut Context<Self>) {
-        self.session_search_state.event_generation =
-            self.session_search_state.event_generation.wrapping_add(1);
-        self.session_search_state.event_matches.clear();
-        self.session_search_state.event_query.clear();
-        self.session_search_state.event_busy = false;
-        self.session_search_state.event_error = None;
+    pub(crate) fn task_group_search_needle(&self, cx: &App) -> String {
+        self.task_group_search.read(cx).value().trim().to_string()
+    }
+
+    pub(crate) fn task_group_search_active(&self, cx: &App) -> bool {
+        !self.task_group_search_needle(cx).is_empty()
+    }
+
+    fn reset_event_search(&mut self, scope: SessionSearchScope, cx: &mut Context<Self>) {
+        let state = self.event_search_state_mut(scope);
+        state.event_generation = state.event_generation.wrapping_add(1);
+        state.event_matches.clear();
+        state.event_query.clear();
+        state.event_busy = false;
+        state.event_error = None;
         cx.notify();
     }
 
-    /// 新建会话 / 工作区后清空筛选：刚建出来的那一行不一定命中当前关键词，
-    /// 留着筛选会让用户以为会话没创建。`set_value` 不发 `InputEvent::Change`，
+    /// 新建会话 / 工作区后清空对应分区的筛选：刚建出来的那一行不一定命中当前
+    /// 关键词，留着筛选会让用户以为会话没创建。`set_value` 不发 `InputEvent::Change`，
     /// 所以这里同时手动重置后台检索状态。
     pub(crate) fn clear_session_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.session_search
             .update(cx, |state, cx| state.set_value("", window, cx));
-        self.reset_session_event_search(cx);
+        self.reset_event_search(SessionSearchScope::Workspace, cx);
+    }
+
+    pub(crate) fn clear_task_group_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.task_group_search
+            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.reset_event_search(SessionSearchScope::TaskGroup, cx);
     }
 
     pub(crate) fn on_session_search_changed(&mut self, cx: &mut Context<Self>) {
-        let needle = self.session_search_needle(cx);
-        self.session_search_state.event_generation =
-            self.session_search_state.event_generation.wrapping_add(1);
-        let generation = self.session_search_state.event_generation;
-        self.session_search_state.event_matches.clear();
-        self.session_search_state.event_query = needle.clone();
-        self.session_search_state.event_busy = false;
-        self.session_search_state.event_error = None;
+        self.on_search_changed(SessionSearchScope::Workspace, cx);
+    }
+
+    pub(crate) fn on_task_group_search_changed(&mut self, cx: &mut Context<Self>) {
+        self.on_search_changed(SessionSearchScope::TaskGroup, cx);
+    }
+
+    fn on_search_changed(&mut self, scope: SessionSearchScope, cx: &mut Context<Self>) {
+        let needle = match scope {
+            SessionSearchScope::Workspace => self.session_search_needle(cx),
+            SessionSearchScope::TaskGroup => self.task_group_search_needle(cx),
+        };
+        let generation = {
+            let state = self.event_search_state_mut(scope);
+            state.event_generation = state.event_generation.wrapping_add(1);
+            state.event_matches.clear();
+            state.event_query = needle.clone();
+            state.event_busy = false;
+            state.event_error = None;
+            state.event_generation
+        };
         if needle.is_empty() {
             cx.notify();
             return;
@@ -190,7 +276,7 @@ impl Shell {
             cx.notify();
             return;
         };
-        self.session_search_state.event_busy = true;
+        self.event_search_state_mut(scope).event_busy = true;
         cx.notify();
         cx.spawn(async move |this, cx| {
             cx.background_executor()
@@ -198,8 +284,8 @@ impl Shell {
                 .await;
             let still_current = this
                 .update(cx, |shell, _| {
-                    shell.session_search_state.event_generation == generation
-                        && shell.session_search_state.event_query == needle
+                    let state = shell.event_search_state(scope);
+                    state.event_generation == generation && state.event_query == needle
                 })
                 .unwrap_or(false);
             if !still_current {
@@ -216,19 +302,21 @@ impl Shell {
                 .await;
             if let Some(shell) = this.upgrade() {
                 shell.update(cx, |this, cx| {
-                    if this.session_search_state.event_generation != generation {
+                    let lang = this.lang;
+                    let state = this.event_search_state_mut(scope);
+                    if state.event_generation != generation {
                         return;
                     }
-                    this.session_search_state.event_busy = false;
+                    state.event_busy = false;
                     match matches {
                         Ok(session_ids) => {
-                            this.session_search_state.event_matches = session_ids;
-                            this.session_search_state.event_error = None;
+                            state.event_matches = session_ids;
+                            state.event_error = None;
                         }
                         Err(error) => {
-                            this.session_search_state.event_matches.clear();
-                            this.session_search_state.event_error =
-                                Some(trf(this.lang, "guiSessionSearchEventError", &[&error]));
+                            state.event_matches.clear();
+                            state.event_error =
+                                Some(trf(lang, "guiSessionSearchEventError", &[&error]));
                         }
                     }
                     cx.notify();
@@ -238,10 +326,13 @@ impl Shell {
         .detach();
     }
 
-    /// 会话列顶部的搜索框与一行状态：输入时显示事件日志扫描进度，结束后显示
-    /// 命中数；事件日志查询失败时把错误留在框下，而不是假装没有命中。
-    pub(crate) fn session_search_bar(
+    /// 一个搜索框与一行状态：输入时显示事件日志扫描进度，结束后显示命中数；
+    /// 事件日志查询失败时把错误留在框下，而不是假装没有命中。两处分区的框共用
+    /// 这份画法，只换绑定的输入实体与后台状态（ADR-254）。
+    fn session_search_bar_for(
         &self,
+        input: &Entity<InputState>,
+        state: &SessionSearchState,
         theme: &Theme,
         results: &SessionSearchResults,
         searching: bool,
@@ -249,7 +340,7 @@ impl Shell {
         let lang = self.lang;
         let placeholder = tr(lang, "guiSessionSearchPlaceholder");
         let mut bar = v_flex().w_full().min_w(px(0.)).gap_1().pb_2().child(
-            Input::new(&self.session_search)
+            Input::new(input)
                 .w_full()
                 .cleanable(true)
                 .aria_label(placeholder)
@@ -260,12 +351,12 @@ impl Shell {
                 ),
         );
         if searching {
-            let (status, color) = if self.session_search_state.event_busy {
+            let (status, color) = if state.event_busy {
                 (
                     tr(lang, "guiSessionSearchScanning").to_string(),
                     theme.muted_foreground,
                 )
-            } else if let Some(error) = &self.session_search_state.event_error {
+            } else if let Some(error) = &state.event_error {
                 (error.clone(), theme.red)
             } else {
                 (
@@ -290,5 +381,29 @@ impl Shell {
             );
         }
         bar.into_any_element()
+    }
+
+    /// 「工作空间」分区顶部搜索框。
+    pub(crate) fn session_search_bar(
+        &self,
+        theme: &Theme,
+        results: &SessionSearchResults,
+        searching: bool,
+    ) -> AnyElement {
+        let input = self.search_input_for(SessionSearchScope::Workspace);
+        let state = self.event_search_state(SessionSearchScope::Workspace);
+        self.session_search_bar_for(input, state, theme, results, searching)
+    }
+
+    /// 「任务」分组标题下的搜索框（ADR-254）。
+    pub(crate) fn task_group_search_bar(
+        &self,
+        theme: &Theme,
+        results: &SessionSearchResults,
+        searching: bool,
+    ) -> AnyElement {
+        let input = self.search_input_for(SessionSearchScope::TaskGroup);
+        let state = self.event_search_state(SessionSearchScope::TaskGroup);
+        self.session_search_bar_for(input, state, theme, results, searching)
     }
 }
