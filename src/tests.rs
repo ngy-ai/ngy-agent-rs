@@ -38,6 +38,7 @@ mod schedules;
 mod search;
 mod session_dates;
 mod session_menu;
+mod session_search;
 mod shell;
 mod skills_add;
 mod task_changes;

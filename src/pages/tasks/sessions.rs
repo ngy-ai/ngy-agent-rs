@@ -19,6 +19,7 @@
 use std::rc::Rc;
 
 use crate::*;
+use gpui_kit::component::Disableable as _;
 
 impl Shell {
     /// The pane title with its two controls on the right: the sort menu and the
@@ -27,6 +28,7 @@ impl Shell {
         let weak: WeakEntity<Self> = cx.weak_entity();
         let collapse_target = weak.clone();
         let collapse_all = self.all_groups_collapsed();
+        let searching = self.session_search_active(cx);
         h_flex()
             .items_center()
             .justify_between()
@@ -59,6 +61,8 @@ impl Shell {
                             } else {
                                 gpui_kit::assets::IconName::ChevronUp
                             })
+                            // 搜索时命中的分组一律展开，折叠按钮没有可执行的结果（ADR-248）。
+                            .disabled(searching)
                             .tooltip(if collapse_all {
                                 tr(self.lang, "sessionExpand")
                             } else {
@@ -80,7 +84,11 @@ impl Shell {
     /// 工作区总数（用户要求 2026-12-16）。右端换成一枚 `+` 图标按钮，直接打开新建
     /// 工作空间模态——与工作区页标题行的「新建工作区」同一张表单。
     /// 只在不 scoped 时出现（scoped 时列顶是 scope 条）。
-    pub(crate) fn session_workspaces_header(&self, cx: &Context<Self>, theme: &Theme) -> AnyElement {
+    pub(crate) fn session_workspaces_header(
+        &self,
+        cx: &Context<Self>,
+        theme: &Theme,
+    ) -> AnyElement {
         let lang = self.lang;
         let add_target: WeakEntity<Self> = cx.weak_entity();
         // 与列顶「工作台」标题同一左边界（ADR-144）：`bare_row` 自带的左右内边距
@@ -202,6 +210,7 @@ impl Shell {
     ) -> AnyElement {
         let weak: WeakEntity<Self> = cx.weak_entity();
         let collapsed = self.group_collapsed(workspace_id);
+        let searching = self.session_search_active(cx);
         let owned = workspace_id.map(str::to_string);
         let menu_weak = weak.clone();
         let context_weak = weak.clone();
@@ -219,7 +228,7 @@ impl Shell {
         let menu_lang = self.lang;
         let active = workspace_id.is_some()
             && self.session_menu.active_workspace_id.as_deref() == workspace_id;
-        let folder = if collapsed {
+        let folder = if collapsed && !searching {
             gpui_kit::assets::IconName::Folder
         } else {
             gpui_kit::assets::IconName::FolderOpen
@@ -232,7 +241,9 @@ impl Shell {
         // 组头与列顶标题对齐从同一左边界开始（ADR-144）：行容器去掉 `bare_row` 的
         // 左右 8 px 内边距，12 px 文件夹图标从列内边距就开始画，不再在左侧留出空白。
         let main = h_flex()
-            .id(SharedString::from(format!("session-group-main-{group_key}")))
+            .id(SharedString::from(format!(
+                "session-group-main-{group_key}"
+            )))
             .items_center()
             .gap_1()
             .flex_1()
@@ -310,35 +321,34 @@ impl Shell {
                                 .compact()
                                 .icon(gpui_kit::assets::IconName::Ellipsis)
                                 .tooltip(tr(self.lang, "taskMoreActions"))
-                                .dropdown_menu_with_anchor(
-                                    group_menu_anchor,
-                                    move |menu, _, _| {
-                                        fill_group_menu(
-                                            menu,
-                                            menu_weak.clone(),
-                                            menu_lang,
-                                            menu_owned.clone(),
-                                            collapsed,
-                                        )
-                                    },
-                                )
-                                .on_open_change(move |open, window, cx| {
-                                    if !*open {
-                                        return;
-                                    }
-                                    let upward = group_menu_opens_upward(
-                                        window.mouse_position().y.as_f32(),
-                                        window.viewport_size().height.as_f32(),
-                                        menu_has_workspace,
-                                    );
-                                    let target = direction_weak.clone();
-                                    let _ = target.update(cx, |this, cx| {
-                                        if this.session_menu.group_menu_upward != upward {
-                                            this.session_menu.group_menu_upward = upward;
-                                            cx.notify();
+                                .dropdown_menu_with_anchor(group_menu_anchor, move |menu, _, _| {
+                                    fill_group_menu(
+                                        menu,
+                                        menu_weak.clone(),
+                                        menu_lang,
+                                        menu_owned.clone(),
+                                        collapsed,
+                                    )
+                                })
+                                .on_open_change(
+                                    move |open, window, cx| {
+                                        if !*open {
+                                            return;
                                         }
-                                    });
-                                }),
+                                        let upward = group_menu_opens_upward(
+                                            window.mouse_position().y.as_f32(),
+                                            window.viewport_size().height.as_f32(),
+                                            menu_has_workspace,
+                                        );
+                                        let target = direction_weak.clone();
+                                        let _ = target.update(cx, |this, cx| {
+                                            if this.session_menu.group_menu_upward != upward {
+                                                this.session_menu.group_menu_upward = upward;
+                                                cx.notify();
+                                            }
+                                        });
+                                    },
+                                ),
                             ),
                     ),
             );

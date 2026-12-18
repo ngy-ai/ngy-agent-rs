@@ -21,10 +21,7 @@ pub(crate) fn newest_workspace_session<'a>(
 
 /// 恢复会话时该折起哪些工作区组（ADR-170）：`keep` 是会话所属工作区，只有它留着展开；
 /// `None` 表示会话在「任务」组（无归属），那就一个工作区也不留。纯函数，边界可单测。
-pub(crate) fn folded_workspaces_for(
-    workspaces: &[Workspace],
-    keep: Option<&str>,
-) -> Vec<String> {
+pub(crate) fn folded_workspaces_for(workspaces: &[Workspace], keep: Option<&str>) -> Vec<String> {
     workspaces
         .iter()
         .filter(|workspace| Some(workspace.workspace_id.as_str()) != keep)
@@ -39,23 +36,24 @@ pub(crate) fn kept_workspace_for_restore(
     session_workspace: Option<&str>,
     task_was_open: bool,
 ) -> Option<&str> {
-    if task_was_open { None } else { session_workspace }
+    if task_was_open {
+        None
+    } else {
+        session_workspace
+    }
 }
 
-/// 新建工作区的组头在会话列滚动容器里的子索引（ADR-171）。容器依次画：列标题、
-/// (可选)复制回执、列头（未 scoped 时是「工作空间」标题行）、每个工作区的组头
-/// （其后才是该组展开的会话行）。新建发生在未 scoped 且列表非空时，且其它组都已
-/// 折起，所以每个前序工作区只占一行。目标不在列表里返回 `None`。
+/// 新建工作区的组头在会话列滚动容器里的子索引（ADR-171/248）。列标题、复制回执、
+/// 列头与搜索框固定在滚动容器之外，滚动区里只有每个工作区的组头（其后才是该组
+/// 展开的会话行）。新建发生在未 scoped 且列表非空时，且其它组都已折起，所以每个
+/// 前序工作区只占一行。目标不在列表里返回 `None`。
 pub(crate) fn workspace_header_child_index(
     workspaces: &[Workspace],
     target: &str,
-    has_notice: bool,
 ) -> Option<usize> {
-    let position = workspaces
+    workspaces
         .iter()
-        .position(|workspace| workspace.workspace_id == target)?;
-    let before_groups = 1 + usize::from(has_notice) + 1;
-    Some(before_groups + position)
+        .position(|workspace| workspace.workspace_id == target)
 }
 
 impl Shell {
@@ -92,9 +90,7 @@ impl Shell {
             .map(|workspace| Some(workspace.workspace_id.as_str()))
             .chain(std::iter::once(None))
             .collect();
-        groups
-            .iter()
-            .all(|group| self.group_collapsed(*group))
+        groups.iter().all(|group| self.group_collapsed(*group))
     }
 
     pub(crate) fn toggle_all_groups(&mut self) {
@@ -157,6 +153,9 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // 新会话 / 复用的空会话不一定命中当前关键词；清掉筛选让刚选中的一行
+        // 确实出现在列表里。
+        self.clear_session_search(window, cx);
         let empty = self
             .data
             .sessions
@@ -192,6 +191,8 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // 新建工作区后要把它绑定并选中的会话展示出来，搜索筛选不能把它藏起来。
+        self.clear_session_search(window, cx);
         let session_id = match newest_workspace_session(&self.data.sessions, workspace_id) {
             Some(session) => Some(session.session_id.clone()),
             None => {
@@ -264,8 +265,12 @@ impl Shell {
             .map_err(|error| trf(lang, "guiLoadTasksFailed", &[&error]))?;
         // The selected turn may be the one just deleted.
         // 源的 effect 在任务列表刷新后把不存在的 id 剔出批量选择（App.jsx:795）。
-        let known: std::collections::HashSet<&str> =
-            self.data.tasks.iter().map(|task| task.task_id.as_str()).collect();
+        let known: std::collections::HashSet<&str> = self
+            .data
+            .tasks
+            .iter()
+            .map(|task| task.task_id.as_str())
+            .collect();
         self.selected_task_ids
             .retain(|task_id| known.contains(task_id.as_str()));
         let close_changes = self
@@ -277,11 +282,7 @@ impl Shell {
         }
         drop(known);
         if let Some(task_id) = self.selected_task.clone()
-            && !self
-                .data
-                .tasks
-                .iter()
-                .any(|task| task.task_id == task_id)
+            && !self.data.tasks.iter().any(|task| task.task_id == task_id)
         {
             clear_task_selection(self);
         }
@@ -337,8 +338,7 @@ impl Shell {
                 .iter()
                 .all(|id| self.selected_task_ids.contains(id));
         if all_selected {
-            self.selected_task_ids
-                .retain(|id| !page_ids.contains(id));
+            self.selected_task_ids.retain(|id| !page_ids.contains(id));
         } else {
             for id in page_ids {
                 if !self.selected_task_ids.contains(id) {
@@ -393,8 +393,7 @@ impl Shell {
                 .tasks
                 .iter()
                 .filter(|task| {
-                    task.session_id == self.selected_session
-                        && !ids.contains(&task.task_id)
+                    task.session_id == self.selected_session && !ids.contains(&task.task_id)
                 })
                 .collect();
             let next = remaining
@@ -577,7 +576,12 @@ impl Shell {
     /// now — the standalone copy does not follow the console afterwards, which
     /// is exactly what the source's URL-shaped page does either.
     pub(crate) fn open_event_window(&mut self, event_id: &str, cx: &mut Context<Self>) {
-        let Some(event) = self.events.iter().find(|event| event.event_id == event_id).cloned() else {
+        let Some(event) = self
+            .events
+            .iter()
+            .find(|event| event.event_id == event_id)
+            .cloned()
+        else {
             return;
         };
         let Some(data) = self.event_json.clone() else {

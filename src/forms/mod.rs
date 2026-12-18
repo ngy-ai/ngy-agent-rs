@@ -40,18 +40,14 @@ pub(crate) fn schedule_inputs(
     Entity<TextareaState>,
     Entity<InputState>,
 ) {
-    let name = cx.new(|cx| {
-        InputState::new(window, cx).placeholder(tr(lang, "guiScheduleNamePlaceholder"))
-    });
-    let cron = cx.new(|cx| {
-        InputState::new(window, cx).placeholder(tr(lang, "guiCronPlaceholder"))
-    });
+    let name = cx
+        .new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiScheduleNamePlaceholder")));
+    let cron = cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiCronPlaceholder")));
     let prompt = cx.new(|cx| {
         TextareaState::new(window, cx).placeholder(tr(lang, "guiSchedulePromptPlaceholder"))
     });
-    let agent = cx.new(|cx| {
-        InputState::new(window, cx).placeholder(tr(lang, "guiScheduleAgentPlaceholder"))
-    });
+    let agent = cx
+        .new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiScheduleAgentPlaceholder")));
     (name, cron, prompt, agent)
 }
 
@@ -68,15 +64,13 @@ pub(crate) fn memory_inputs(
     Entity<InputState>,
     Entity<TextareaState>,
 ) {
-    let name = cx.new(|cx| {
-        InputState::new(window, cx).placeholder(tr(lang, "guiMemoryNamePlaceholder"))
-    });
+    let name =
+        cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiMemoryNamePlaceholder")));
     let description = cx.new(|cx| {
         InputState::new(window, cx).placeholder(tr(lang, "guiMemoryDescriptionPlaceholder"))
     });
-    let body = cx.new(|cx| {
-        TextareaState::new(window, cx).placeholder(tr(lang, "guiMemoryBodyPlaceholder"))
-    });
+    let body = cx
+        .new(|cx| TextareaState::new(window, cx).placeholder(tr(lang, "guiMemoryBodyPlaceholder")));
     (name, description, body)
 }
 
@@ -96,18 +90,15 @@ pub(crate) fn agent_inputs(
     Entity<InputState>,
     Entity<TextareaState>,
 ) {
-    let name = cx.new(|cx| {
-        InputState::new(window, cx).placeholder(tr(lang, "guiAgentNamePlaceholder"))
-    });
-    let icon = cx.new(|cx| {
-        InputState::new(window, cx).placeholder(tr(lang, "guiAgentIconPlaceholder"))
-    });
+    let name =
+        cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiAgentNamePlaceholder")));
+    let icon =
+        cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiAgentIconPlaceholder")));
     let description = cx.new(|cx| {
         InputState::new(window, cx).placeholder(tr(lang, "guiAgentDescriptionPlaceholder"))
     });
-    let prompt = cx.new(|cx| {
-        TextareaState::new(window, cx).placeholder(tr(lang, "agentFormPrompt"))
-    });
+    let prompt =
+        cx.new(|cx| TextareaState::new(window, cx).placeholder(tr(lang, "agentFormPrompt")));
     (name, icon, description, prompt)
 }
 
@@ -161,24 +152,21 @@ pub(crate) fn llm_form_inputs(
         provider_rpm: cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr(lang, "guiProviderRpmPlaceholder"))
         }),
-        model_name: cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(lang, "guiModelNamePlaceholder"))
-        }),
+        model_name: cx
+            .new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiModelNamePlaceholder"))),
         model_input_tokens: cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr(lang, "guiModelInputTokensPlaceholder"))
         }),
         model_output_tokens: cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr(lang, "guiModelOutputTokensPlaceholder"))
         }),
-        mcp_name: cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(lang, "guiMcpNamePlaceholder"))
-        }),
+        mcp_name: cx
+            .new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiMcpNamePlaceholder"))),
         mcp_description: cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr(lang, "guiMcpDescriptionPlaceholder"))
         }),
-        mcp_target: cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(lang, "guiMcpTargetPlaceholder"))
-        }),
+        mcp_target: cx
+            .new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiMcpTargetPlaceholder"))),
     }
 }
 
@@ -198,15 +186,12 @@ pub(crate) fn manager_search_inputs(
     Entity<InputState>,
     [Subscription; 3],
 ) {
-    let provider = cx.new(|cx| {
-        InputState::new(window, cx).placeholder(tr(lang, "providerSearchPlaceholder"))
-    });
-    let model = cx.new(|cx| {
-        InputState::new(window, cx).placeholder(tr(lang, "modelSearchPlaceholder"))
-    });
-    let mcp = cx.new(|cx| {
-        InputState::new(window, cx).placeholder(tr(lang, "mcpSearchPlaceholder"))
-    });
+    let provider =
+        cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "providerSearchPlaceholder")));
+    let model =
+        cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "modelSearchPlaceholder")));
+    let mcp =
+        cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "mcpSearchPlaceholder")));
     let subscriptions = [
         // 打字是另一个问题，所以回到第一页（ADR-068）：第 3 页在只有两行的新列表里
         // 没有意义，`provider_view` 也会把它夹回去，但状态本身该跟着问题一起重置。
@@ -231,12 +216,10 @@ pub(crate) fn agent_workspace_search_inputs(
     cx: &mut Context<Shell>,
     lang: Lang,
 ) -> (Entity<InputState>, Entity<InputState>, [Subscription; 2]) {
-    let agent = cx.new(|cx| {
-        InputState::new(window, cx).placeholder(tr(lang, "agentSearchPlaceholder"))
-    });
-    let workspace = cx.new(|cx| {
-        InputState::new(window, cx).placeholder(tr(lang, "workspaceSearchPlaceholder"))
-    });
+    let agent =
+        cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "agentSearchPlaceholder")));
+    let workspace = cx
+        .new(|cx| InputState::new(window, cx).placeholder(tr(lang, "workspaceSearchPlaceholder")));
     let subscriptions = [
         cx.subscribe(&agent, |_, _, _: &InputEvent, cx| cx.notify()),
         cx.subscribe(&workspace, |_, _, _: &InputEvent, cx| cx.notify()),
@@ -252,9 +235,8 @@ pub(crate) fn tool_search_input(
     cx: &mut Context<Shell>,
     lang: Lang,
 ) -> (Entity<InputState>, Subscription) {
-    let search = cx.new(|cx| {
-        InputState::new(window, cx).placeholder(tr(lang, "toolSearchPlaceholder"))
-    });
+    let search =
+        cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "toolSearchPlaceholder")));
     let subscription = cx.subscribe(&search, |_, _, _: &InputEvent, cx| cx.notify());
     (search, subscription)
 }
@@ -267,12 +249,28 @@ pub(crate) fn task_search_input(
     cx: &mut Context<Shell>,
     lang: Lang,
 ) -> (Entity<InputState>, Subscription) {
-    let search = cx.new(|cx| {
-        InputState::new(window, cx).placeholder(tr(lang, "taskSearchPlaceholder"))
-    });
+    let search =
+        cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "taskSearchPlaceholder")));
     let subscription = cx.subscribe(&search, |this, _, _: &InputEvent, cx| {
         this.task_page = 1;
         cx.notify();
+    });
+    (search, subscription)
+}
+
+/// 会话列的关键词搜索框。占位符同时点出三处搜索范围（会话 / 任务 / 事件日志），
+/// 输入变化只更新会话列筛选并触发后台事件日志查询，不重置当前选中的会话或任务。
+pub(crate) fn session_search_input(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+    lang: Lang,
+) -> (Entity<InputState>, Subscription) {
+    let search = cx
+        .new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiSessionSearchPlaceholder")));
+    let subscription = cx.subscribe(&search, |this, _, event: &InputEvent, cx| {
+        if matches!(event, InputEvent::Change) {
+            this.on_session_search_changed(cx);
+        }
     });
     (search, subscription)
 }
@@ -285,9 +283,7 @@ pub(crate) fn composer_inputs(
     cx: &mut Context<Shell>,
     lang: Lang,
 ) -> Entity<TextareaState> {
-    cx.new(|cx| {
-        TextareaState::new(window, cx).placeholder(tr(lang, "taskFormPlaceholder"))
-    })
+    cx.new(|cx| TextareaState::new(window, cx).placeholder(tr(lang, "taskFormPlaceholder")))
 }
 
 /// The config page's three numbers, seeded with the values the loaders answered.

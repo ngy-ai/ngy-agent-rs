@@ -49,13 +49,12 @@ pub use agents::{
     MAX_MCP_ID_CHARS, MAX_MCP_NAME_CHARS, MAX_MCP_TARGET_CHARS, MAX_MCP_TRANSPORT_CHARS, McpEntry,
     McpSelection, legacy_mcp_id, resolve_mcp_servers, split_mcp_servers,
 };
-pub use board::{BOARD_SESSION_PREFIX, BOARD_WORKSPACE_PREFIX, BoardTask, BoardTaskPatch, BoardTaskView};
+pub use board::{
+    BOARD_SESSION_PREFIX, BOARD_WORKSPACE_PREFIX, BoardTask, BoardTaskPatch, BoardTaskView,
+};
 pub use catalog::{TOOLS, ToolParam, ToolSpec, tool_count};
 pub use console::{ContextUsage, ForkResult};
-pub use session_write::{MAX_SESSION_NAME_CHARS, SessionWriteError};
 pub use events::{EventMeta, EventPayload, event_payload};
-pub use translations::Translation;
-pub use task_detail::{TaskUsage, elapsed_ms, elapsed_since_now};
 pub use llm::{
     DEFAULT_OPENAI_BASE_URL, LlmWriteError, MAX_MODEL_NAME_CHARS, MAX_PROVIDER_BASE_URL_CHARS,
     MAX_PROVIDER_NAME_CHARS, Model, ModelInput, ModelPatch, PROVIDER_PROTOCOL_OPTIONS, Provider,
@@ -78,6 +77,7 @@ pub use schedules::{
     Schedule, ScheduleInput, ScheduleInputError, SchedulePatch, ScheduleRun, ScheduleRunCreate,
     TRIGGER_CRON, TRIGGER_MANUAL,
 };
+pub use session_write::{MAX_SESSION_NAME_CHARS, SessionWriteError};
 pub use settings::{
     AgentsMdConfig, ConfigWriteError, DEFAULT_AGENTS_MD_MAX_BYTES, DEFAULT_FETCH_PROVIDER,
     DEFAULT_MAX_STEPS, DEFAULT_PERMISSION_MODE, DEFAULT_RETENTION_DAYS, DEFAULT_SEARCH_PROVIDER,
@@ -88,6 +88,8 @@ pub use settings::{
 pub use skills::{
     MAX_SKILL_ROOT_CHARS, SkillRoot, SkillRootsError, normalize_roots as normalize_skill_roots,
 };
+pub use task_detail::{TaskUsage, elapsed_ms, elapsed_since_now};
+pub use translations::Translation;
 pub use workspaces::{
     MAX_WORKSPACE_NAME_CHARS, MAX_WORKSPACE_ROOT_CHARS, Workspace, WorkspaceInput, WorkspacePatch,
     WorkspaceWriteError,
@@ -172,8 +174,14 @@ impl Store {
     /// port that is not finished cannot damage the file the Python server owns.
     pub fn open_read_only(path: impl AsRef<Path>) -> rusqlite::Result<Self> {
         let path = path.as_ref();
+        let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        // Event-log searches open a second, read-only connection while the
+        // window's writer may be committing a running task's events. Wait for
+        // the writer like the main connection does instead of failing the
+        // search with "database is locked".
+        conn.busy_timeout(std::time::Duration::from_secs(5))?;
         Ok(Self {
-            conn: Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?,
+            conn,
             path: file_path(path),
         })
     }

@@ -1382,5 +1382,11 @@
   "codeBinaryOpenSystem": "Открыть в приложении по умолчанию",
   "guiFileEditorPane": "Редактор файлов",
   "guiUntitledFile": "Без имени-{}",
-  "guiWebPage": "Веб-страница"
+  "guiWebPage": "Веб-страница",
+  "guiSessionSearchPlaceholder": "Сеансы, задачи, журналы",
+  "guiSessionSearchNoMatch": "Подходящих сеансов нет",
+  "guiSessionSearchScanning": "Поиск по журналам событий…",
+  "guiSessionSearchEventError": "Не удалось выполнить поиск по журналам событий: {}",
+  "guiSessionSearchHitTask": "Задача: {}",
+  "guiSessionSearchHitEvent": "Из журнала событий"
 }

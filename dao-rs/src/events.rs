@@ -54,7 +54,9 @@ impl Store {
     /// column is a whole tool result or model response, and the detail panel
     /// reads it for the one event the operator opened.
     pub fn get_event_data(&self, event_id: &str) -> rusqlite::Result<Option<String>> {
-        let mut stmt = self.conn.prepare("SELECT data FROM events WHERE event_id = ?1")?;
+        let mut stmt = self
+            .conn
+            .prepare("SELECT data FROM events WHERE event_id = ?1")?;
         stmt.query_row([event_id], |row| row.get::<_, String>(0))
             .optional()
     }
@@ -73,6 +75,49 @@ impl Store {
         })?;
         rows.collect()
     }
+
+    /// Sessions with at least one event whose metadata or payload contains
+    /// `keyword`. Case-insensitive for ASCII (SQLite `LIKE`), literal for `%`,
+    /// `_` and `\`, and a blank keyword matches nothing.
+    ///
+    /// `llm_request` payloads are deliberately skipped: each one embeds the
+    /// whole conversation so far, accounts for most of the database's bytes,
+    /// and repeats text already covered by task queries, responses and tool
+    /// events. Its metadata (`title` / `category` / `source`) is still searched,
+    /// so an operator can still find the request row itself.
+    pub fn sessions_matching_events(&self, keyword: &str) -> rusqlite::Result<Vec<String>> {
+        let needle = keyword.trim();
+        if needle.is_empty() {
+            return Ok(Vec::new());
+        }
+        let pattern = like_pattern(needle);
+        let mut stmt = self.conn.prepare(
+            "SELECT DISTINCT s.session_id
+             FROM sessions s
+             JOIN tasks t ON t.session_id = s.session_id
+             JOIN events e ON e.task_id = t.task_id
+             WHERE e.title LIKE ?1 ESCAPE '\\'
+                OR e.category LIKE ?1 ESCAPE '\\'
+                OR e.source LIKE ?1 ESCAPE '\\'
+                OR (lower(e.category) <> 'llm_request' AND e.data LIKE ?1 ESCAPE '\\')
+             ORDER BY s.session_id",
+        )?;
+        let rows = stmt.query_map([pattern], |row| row.get::<_, String>(0))?;
+        rows.collect()
+    }
+}
+
+fn like_pattern(needle: &str) -> String {
+    let mut pattern = String::with_capacity(needle.len() + 2);
+    pattern.push('%');
+    for character in needle.chars() {
+        if matches!(character, '\\' | '%' | '_') {
+            pattern.push('\\');
+        }
+        pattern.push(character);
+    }
+    pattern.push('%');
+    pattern
 }
 
 /// The payload a detail panel shows, from `getRawEventPayload` + `safeStringify`

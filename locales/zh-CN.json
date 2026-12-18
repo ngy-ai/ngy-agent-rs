@@ -1382,5 +1382,11 @@
   "codeBinaryOpenSystem": "用系统默认应用打开",
   "guiFileEditorPane": "文件编辑区",
   "guiUntitledFile": "未命名-{}",
-  "guiWebPage": "网页"
+  "guiWebPage": "网页",
+  "guiSessionSearchPlaceholder": "搜索会话、任务、事件日志",
+  "guiSessionSearchNoMatch": "没有匹配的会话",
+  "guiSessionSearchScanning": "正在搜索事件日志…",
+  "guiSessionSearchEventError": "搜索事件日志失败：{}",
+  "guiSessionSearchHitTask": "任务：{}",
+  "guiSessionSearchHitEvent": "来自事件日志"
 }

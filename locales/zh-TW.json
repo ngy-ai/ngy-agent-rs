@@ -1382,5 +1382,11 @@
   "codeBinaryOpenSystem": "以系統預設應用程式開啟",
   "guiFileEditorPane": "檔案編輯區",
   "guiUntitledFile": "未命名-{}",
-  "guiWebPage": "網頁"
+  "guiWebPage": "網頁",
+  "guiSessionSearchPlaceholder": "搜尋工作階段、任務、事件日誌",
+  "guiSessionSearchNoMatch": "沒有符合的工作階段",
+  "guiSessionSearchScanning": "正在搜尋事件日誌…",
+  "guiSessionSearchEventError": "搜尋事件日誌失敗：{}",
+  "guiSessionSearchHitTask": "任務：{}",
+  "guiSessionSearchHitEvent": "來自事件日誌"
 }

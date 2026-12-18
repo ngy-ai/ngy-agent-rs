@@ -6,8 +6,8 @@
 //!
 //! 这一块只画内容：边框、底色与遮罩由 `Shell::workspace_modal` 的卡片给（ADR-083）。
 
-use crate::*;
 use crate::pages::tasks::workspace_header_child_index;
+use crate::*;
 
 /// 保存工作区表单后是否要绑一条空会话：只有工作台会话列的「+」新建时成立。
 /// 工作区管理页的同名表单与任何编辑都不碰会话与选中态（ADR-168）。
@@ -180,8 +180,7 @@ impl Shell {
         }
         let root = self.workspace_root_input.read(cx).value().to_string();
         let current = self.workspace_name_input.read(cx).value().to_string();
-        let Some(next) =
-            workspace_auto_name(&root, &current, self.workspace_auto_name.as_deref())
+        let Some(next) = workspace_auto_name(&root, &current, self.workspace_auto_name.as_deref())
         else {
             return;
         };
@@ -254,8 +253,18 @@ impl Shell {
     /// 单总是把两列都显示出来——「没改」与「没看」在这里没有区别。
     pub(crate) fn submit_workspace(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.workspace_write_error = None;
-        let name = self.workspace_name_input.read(cx).value().trim().to_string();
-        let root_path = self.workspace_root_input.read(cx).value().trim().to_string();
+        let name = self
+            .workspace_name_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_string();
+        let root_path = self
+            .workspace_root_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_string();
         if name.is_empty() {
             self.workspace_write_error = Some(tr(self.lang, "workspaceNameRequired").to_string());
             return;
@@ -301,14 +310,12 @@ impl Shell {
                 if bind_session {
                     self.ensure_workspace_session(&workspace_id, window, cx);
                     // 只展开新建的这一组，其余工作区折起，并把它的组头滚进视口
-                    // （用户要求 2026-12-17，ADR-171）。索引按折叠后的子项数算：
-                    // 列标题、可选回执、列头各占一行，前序工作区各占一行。
+                    // （用户要求 2026-12-17，ADR-171）。列标题、回执、列头与搜索框
+                    // 已固定在滚动容器之外（ADR-248），前序工作区各占一行。
                     self.fold_workspaces_except(&workspace_id);
-                    if let Some(index) = workspace_header_child_index(
-                        &self.data.workspaces,
-                        &workspace_id,
-                        self.workspace_menu.notice.is_some(),
-                    ) {
+                    if let Some(index) =
+                        workspace_header_child_index(&self.data.workspaces, &workspace_id)
+                    {
                         self.session_scroll.scroll_to_item(index);
                     }
                 }

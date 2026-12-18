@@ -22,16 +22,17 @@ pub(crate) mod changes;
 pub(crate) mod composer;
 pub(crate) mod composer_rich;
 pub(crate) mod composer_rich_ui;
-pub(crate) mod file_index;
 pub(crate) mod detail;
 pub(crate) mod event_detail;
 mod events;
+pub(crate) mod file_index;
 mod panels;
 pub(crate) mod prompt;
 pub(crate) mod prompt_parts;
 pub(crate) mod result;
 pub(crate) mod runtime;
 pub(crate) mod session_menu;
+pub(crate) mod session_search;
 mod sessions;
 mod task_list;
 pub(crate) mod translation;
@@ -45,6 +46,7 @@ pub(crate) use task_list::TaskRowLayout;
 pub(crate) mod workspace_menu;
 
 use session_menu::{ORPHAN_GROUP_KEY, fill_session_menu, visible_session_limit};
+use session_search::{SessionSearchMatch, SessionSearchResults};
 use std::rc::Rc;
 
 use crate::*;
@@ -121,25 +123,35 @@ impl Shell {
         // with no workspace never matches (`ensureWorkspaceSession`).
         let sessions = self.console_sessions();
         let scoped = self.workspace_scope.is_some();
-        // 行与行之间不留间距（ADR-090）：一行会话就是一列文字，`gap_1` 的四像素
-        // 会让 17 条会话看起来散成一堆；上下留白由行自己的 `py_1` 提供。
-        let mut session_column = v_flex()
-            .id("console-sessions-list")
+        let needle = self.session_search_needle(cx);
+        let searching = !needle.is_empty();
+        let event_matches: &[String] = if self.session_search_state.event_query == needle {
+            &self.session_search_state.event_matches
+        } else {
+            &[]
+        };
+        let search_results = if searching {
+            SessionSearchResults::build(&sessions, &self.data.tasks, event_matches, &needle)
+        } else {
+            SessionSearchResults::default()
+        };
+        let matched = search_results.matched();
+
+        // 列头固定（ADR-248）：工作台标题、工作区 / scope 条与搜索框不随会话树
+        // 滚走，长列表滚到底部时仍能直接改关键词；滚动区只装分组与会话行。
+        let mut header = v_flex()
             .w_full()
-            .min_h(px(0.))
-            .flex_1()
+            .min_w(px(0.))
+            .flex_shrink_0()
+            .px_3()
+            .pt_3()
             .gap_0()
-            .p_3()
-            .overflow_y_scroll()
-            // 新建工作区后要把新组头滚进视口（ADR-171）：句柄由窗口持有，
-            // 这里只把这一列交给它跟踪，子项索引由 `workspace_header_child_index` 算。
-            .track_scroll(&self.session_scroll)
             .child(self.session_pane_title(cx, theme));
 
         // 复制根路径的回执（ADR-112）：源把菜单项文案换成「已复制」1600ms，
         // 桌面菜单点击即收，改在会话列标题下写同一句，时长照旧。
         if let Some(notice) = &self.workspace_menu.notice {
-            session_column = session_column.child(
+            header = header.child(
                 div()
                     .pb_1()
                     .text_xs()
@@ -152,10 +164,26 @@ impl Shell {
         // 否则是「工作空间 N」标题行；工作区分组全部列出（没会话的分组写「暂无会话」），
         // 无工作区的分组只在未 scoped 时出现，每组默认十行、其余折进「查看更多」。
         if scoped {
-            session_column = session_column.child(self.session_scope_bar(cx, theme));
+            header = header.child(self.session_scope_bar(cx, theme));
         } else {
-            session_column = session_column.child(self.session_workspaces_header(cx, theme));
+            header = header.child(self.session_workspaces_header(cx, theme));
         }
+        header = header.child(self.session_search_bar(theme, &search_results, searching));
+
+        // 行与行之间不留间距（ADR-090）：一行会话就是一列文字，`gap_1` 的四像素
+        // 会让 17 条会话看起来散成一堆；上下留白由行自己的 `py_1` 提供。
+        let mut session_column = v_flex()
+            .id("console-sessions-list")
+            .w_full()
+            .min_h(px(0.))
+            .flex_1()
+            .gap_0()
+            .px_3()
+            .pb_3()
+            .overflow_y_scroll()
+            // 新建工作区后要把新组头滚进视口（ADR-171）：句柄由窗口持有，
+            // 这里只把这一列交给它跟踪，子项索引由 `workspace_header_child_index` 算。
+            .track_scroll(&self.session_scroll);
         let lang = self.lang;
         let workspaces: Vec<&Workspace> = match self.workspace_scope.as_deref() {
             Some(scope) => self
@@ -166,7 +194,7 @@ impl Shell {
                 .collect(),
             None => self.data.workspaces.iter().collect(),
         };
-        if workspaces.is_empty() && !scoped {
+        if workspaces.is_empty() && !scoped && !searching {
             session_column = session_column.child(empty_note(theme, tr(lang, "workspaceEmpty")));
         }
         for workspace in workspaces {
@@ -176,7 +204,13 @@ impl Shell {
                 .filter(|session| {
                     session.workspace_id.as_deref() == Some(workspace.workspace_id.as_str())
                 })
+                .filter(|session| !searching || search_results.hit(&session.session_id).is_some())
                 .collect();
+            // 搜索时没有命中的工作区整组收起：分组只是上下文，不该让空标题占满
+            // 一屏，也不该让用户误以为该组里还有结果。
+            if searching && owned.is_empty() {
+                continue;
+            }
             let name = if workspace.name.is_empty() {
                 workspace.workspace_id.clone()
             } else {
@@ -188,14 +222,23 @@ impl Shell {
                 Some(&workspace.workspace_id),
                 &name,
             ));
-            if !self.group_collapsed(Some(&workspace.workspace_id)) {
+            if searching {
+                for session in owned {
+                    session_column = session_column.child(self.session_row(
+                        theme,
+                        weak.clone(),
+                        session,
+                        search_results.hit(&session.session_id),
+                    ));
+                }
+            } else if !self.group_collapsed(Some(&workspace.workspace_id)) {
                 let group_key = workspace.workspace_id.as_str();
                 let expanded = self.session_group_expanded(group_key);
                 let limit = visible_session_limit(expanded, owned.len());
                 let hidden = owned.len() - limit;
                 for session in owned.iter().take(limit) {
                     session_column =
-                        session_column.child(self.session_row(theme, weak.clone(), session));
+                        session_column.child(self.session_row(theme, weak.clone(), session, None));
                 }
                 if owned.is_empty() {
                     session_column =
@@ -217,20 +260,32 @@ impl Shell {
                 .iter()
                 .copied()
                 .filter(|session| session.workspace_id.is_none())
+                .filter(|session| !searching || search_results.hit(&session.session_id).is_some())
                 .collect();
-            session_column = session_column.child(self.session_group_header(
-                cx,
-                theme,
-                None,
-                tr(lang, "taskGroupTitle"),
-            ));
-            if !self.group_collapsed(None) {
+            if !(searching && orphans.is_empty()) {
+                session_column = session_column.child(self.session_group_header(
+                    cx,
+                    theme,
+                    None,
+                    tr(lang, "taskGroupTitle"),
+                ));
+            }
+            if searching {
+                for session in orphans {
+                    session_column = session_column.child(self.session_row(
+                        theme,
+                        weak.clone(),
+                        session,
+                        search_results.hit(&session.session_id),
+                    ));
+                }
+            } else if !self.group_collapsed(None) {
                 let expanded = self.session_group_expanded(ORPHAN_GROUP_KEY);
                 let limit = visible_session_limit(expanded, orphans.len());
                 let hidden = orphans.len() - limit;
                 for session in orphans.iter().take(limit) {
                     session_column =
-                        session_column.child(self.session_row(theme, weak.clone(), session));
+                        session_column.child(self.session_row(theme, weak.clone(), session, None));
                 }
                 if orphans.is_empty() {
                     session_column =
@@ -246,6 +301,14 @@ impl Shell {
                     ));
                 }
             }
+        }
+        if searching
+            && matched == 0
+            && !self.session_search_state.event_busy
+            && self.session_search_state.event_error.is_none()
+        {
+            session_column =
+                session_column.child(empty_note(theme, tr(lang, "guiSessionSearchNoMatch")));
         }
 
         // 外层整列（ADR-136）：内容列在里侧滚动，外层保留固定宽与拖拽手柄；
@@ -277,6 +340,7 @@ impl Shell {
                 });
                 window.refresh();
             })
+            .child(header)
             .child(session_column)
             .child(
                 resize_handle::<SessionPaneDrag, SessionPaneDrag>(
@@ -403,11 +467,13 @@ impl Shell {
     /// 当前会话用**加粗**而不是一圈描边（ADR-090）——描边在无框的列表里太跳，
     /// 而字重变化正好落在扫视时盯的那个位置。
     /// 行尾的会话事件数徽标也已移除（用户要求）：只留标题与日期。
+    /// 搜索命中任务或事件日志时，行下临时多一行来源提示（ADR-248）。
     pub(crate) fn session_row(
         &self,
         theme: &Theme,
         weak: WeakEntity<Self>,
         session: &Session,
+        search_match: Option<&SessionSearchMatch>,
     ) -> AnyElement {
         let id = session.session_id.clone();
         let selected = self.selected_session.as_deref() == Some(id.as_str());
@@ -440,10 +506,34 @@ impl Shell {
                     .text_color(theme.muted_foreground)
                     .child(date_of_current_year(&session.updated_at)),
             );
+        let mut body = v_flex().w_full().min_w(px(0.)).gap_0().child(line);
+        if let Some(hit) = search_match {
+            let hint = match hit {
+                SessionSearchMatch::SessionName => None,
+                SessionSearchMatch::Task(label) => {
+                    Some(trf(lang, "guiSessionSearchHitTask", &[label.as_str()]))
+                }
+                SessionSearchMatch::EventLog => {
+                    Some(tr(lang, "guiSessionSearchHitEvent").to_string())
+                }
+            };
+            if let Some(hint) = hint {
+                body = body.child(
+                    div()
+                        .w_full()
+                        .min_w(px(0.))
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(hint),
+                );
+            }
+        }
         let menu_session_id = Rc::new(id.clone());
         bare_row()
             .id(SharedString::from(format!("session-{id}")))
-            .child(line)
+            .child(body)
             .click(theme, move |_, window, app| {
                 let id = id.clone();
                 let _ = target.update(app, |this, cx| {
@@ -473,10 +563,7 @@ fn session_more_button(
         .compact()
         .text_xs()
         .text_color(theme.muted_foreground)
-        .label(format!(
-            "{} ({hidden})",
-            tr(shell.lang, "sessionShowMore")
-        ))
+        .label(format!("{} ({hidden})", tr(shell.lang, "sessionShowMore")))
         .on_click(move |_, _, cx| {
             let target = target.clone();
             let key = key_owned.clone();

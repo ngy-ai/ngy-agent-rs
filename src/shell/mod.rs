@@ -281,6 +281,11 @@ pub(crate) struct Shell {
     pub(crate) task_search: Entity<InputState>,
     pub(crate) _task_search_subscription: Subscription,
     pub(crate) task_page: usize,
+    /// 会话列的关键词搜索框与后台事件日志检索状态（ADR-248）：会话名与任务文本
+    /// 在内存里即时过滤，事件日志由只读连接补查后合并；查询代次用来丢弃过期结果。
+    pub(crate) session_search: Entity<InputState>,
+    pub(crate) _session_search_subscription: Subscription,
+    pub(crate) session_search_state: SessionSearchState,
     /// Which event's detail is expanded, and the payload read for it. Read on
     /// click, not on load: a whole task log can be megabytes of `data`, and the
     /// console shows one event at a time. `event_json` is the same payload

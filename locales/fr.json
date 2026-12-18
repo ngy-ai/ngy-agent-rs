@@ -1382,5 +1382,11 @@
   "codeBinaryOpenSystem": "Ouvrir avec l'application par défaut",
   "guiFileEditorPane": "Éditeur de fichiers",
   "guiUntitledFile": "Sans titre-{}",
-  "guiWebPage": "Page web"
+  "guiWebPage": "Page web",
+  "guiSessionSearchPlaceholder": "Sessions, tâches, journaux",
+  "guiSessionSearchNoMatch": "Aucune session correspondante",
+  "guiSessionSearchScanning": "Recherche dans les journaux d’événements…",
+  "guiSessionSearchEventError": "Échec de la recherche dans les journaux d’événements : {}",
+  "guiSessionSearchHitTask": "Tâche : {}",
+  "guiSessionSearchHitEvent": "Dans le journal d’événements"
 }

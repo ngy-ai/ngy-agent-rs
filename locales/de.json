@@ -1382,5 +1382,11 @@
   "codeBinaryOpenSystem": "Mit Standard-App öffnen",
   "guiFileEditorPane": "Dateieditor",
   "guiUntitledFile": "Unbenannt-{}",
-  "guiWebPage": "Webseite"
+  "guiWebPage": "Webseite",
+  "guiSessionSearchPlaceholder": "Sitzungen, Aufgaben, Protokolle",
+  "guiSessionSearchNoMatch": "Keine passenden Sitzungen",
+  "guiSessionSearchScanning": "Ereignisprotokolle werden durchsucht…",
+  "guiSessionSearchEventError": "Suche in den Ereignisprotokollen fehlgeschlagen: {}",
+  "guiSessionSearchHitTask": "Aufgabe: {}",
+  "guiSessionSearchHitEvent": "Aus dem Ereignisprotokoll"
 }

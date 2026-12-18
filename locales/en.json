@@ -1382,5 +1382,11 @@
   "codeBinaryOpenSystem": "Open with default app",
   "guiFileEditorPane": "File editor",
   "guiUntitledFile": "Untitled-{}",
-  "guiWebPage": "Web page"
+  "guiWebPage": "Web page",
+  "guiSessionSearchPlaceholder": "Sessions, tasks, event logs",
+  "guiSessionSearchNoMatch": "No matching sessions",
+  "guiSessionSearchScanning": "Searching event logs…",
+  "guiSessionSearchEventError": "Event log search failed: {}",
+  "guiSessionSearchHitTask": "Task: {}",
+  "guiSessionSearchHitEvent": "From event logs"
 }

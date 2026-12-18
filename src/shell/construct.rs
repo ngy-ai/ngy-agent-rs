@@ -34,8 +34,9 @@ impl Shell {
             .iter()
             .max_by(|left, right| left.updated_at.cmp(&right.updated_at))
             .map(|session| session.session_id.clone());
-        let memory_search = cx
-            .new(|cx| InputState::new(window, cx).placeholder(tr(prefs.lang, "guiMemorySearchPlaceholder")));
+        let memory_search = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiMemorySearchPlaceholder"))
+        });
         let subscription = cx.subscribe(&memory_search, |_, _, _: &InputEvent, cx| cx.notify());
         let (schedule_name_input, schedule_cron_input, schedule_prompt_input, schedule_agent_input) =
             schedule_inputs(window, cx, prefs.lang);
@@ -61,12 +62,10 @@ impl Shell {
         });
         let memory_enabled = data.memory_config.enabled;
         let memory_auto_extract = data.memory_config.auto_extract;
-        let skill_root_input =
-            cx.new(|cx| {
+        let skill_root_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr(prefs.lang, "skillRootPlaceholder"))
         });
-        let skill_search =
-            cx.new(|cx| {
+        let skill_search = cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr(prefs.lang, "skillSearchPlaceholder"))
         });
         let skill_search_subscription =
@@ -77,26 +76,24 @@ impl Shell {
         let skill_add_github_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr(prefs.lang, "skillAddGithubPlaceholder"))
         });
-        let skill_add_github_subscription = cx.subscribe(
-            &skill_add_github_input,
-            |_, _, _: &InputEvent, cx| cx.notify(),
-        );
+        let skill_add_github_subscription = cx
+            .subscribe(&skill_add_github_input, |_, _, _: &InputEvent, cx| {
+                cx.notify()
+            });
         // The blacklist form opens on one empty argument row, the way the source's
         // form starts: a rule with no arguments blocks the whole tool, and an empty
         // row is how the page says "no condition".
-        let deny_tool_input =
-            cx.new(|cx| {
+        let deny_tool_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr(prefs.lang, "guiDenyToolPlaceholder"))
         });
-        let deny_reason_input =
-            cx.new(|cx| {
+        let deny_reason_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr(prefs.lang, "guiDenyReasonPlaceholder"))
         });
         let deny_tool_input_subscription =
             cx.subscribe(&deny_tool_input, |_, _, _: &InputEvent, cx| cx.notify());
-        let permission_search =
-            cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(prefs.lang, "permissionRulesSearchPlaceholder"))
+        let permission_search = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(tr(prefs.lang, "permissionRulesSearchPlaceholder"))
         });
         // Typing is a new question, so it starts at page one — the same reset the
         // source does in `changeSearch`, which is the only place it is observable.
@@ -118,8 +115,7 @@ impl Shell {
         let deny_args = vec![DenyArgRow::new(window, cx, prefs.lang)];
         let (agent_name_input, agent_icon_input, agent_description_input, agent_prompt_input) =
             agent_inputs(window, cx, prefs.lang);
-        let (workspace_name_input, workspace_root_input) =
-            workspace_inputs(window, cx, prefs.lang);
+        let (workspace_name_input, workspace_root_input) = workspace_inputs(window, cx, prefs.lang);
         // 根路径打字 / 选文件夹都走 `InputEvent::Change`；`set_value` 不发事件，
         // 选文件夹那条路径在 forms/workspace.rs 里显式调同一个方法（ADR-169）。
         let workspace_weak = cx.weak_entity();
@@ -147,16 +143,15 @@ impl Shell {
             agent_workspace_search_inputs(window, cx, prefs.lang);
         let (tool_search, tool_search_sub) = tool_search_input(window, cx, prefs.lang);
         let (task_search, task_search_sub) = task_search_input(window, cx, prefs.lang);
+        let (session_search, session_search_sub) = session_search_input(window, cx, prefs.lang);
         let composer_query = composer_inputs(window, cx, prefs.lang);
-        let composer_query_subscription = cx.subscribe(
-            &composer_query,
-            |this, _, event: &InputEvent, cx| {
+        let composer_query_subscription =
+            cx.subscribe(&composer_query, |this, _, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change) {
                     this.sync_composer_mention(cx);
                     cx.notify();
                 }
-            },
-        );
+            });
         let composer_key_target = cx.weak_entity();
         let composer_key_interceptor = cx.intercept_keystrokes(move |event, window, cx| {
             let Some(target) = composer_key_target.upgrade() else {
@@ -313,6 +308,9 @@ impl Shell {
             task_search,
             _task_search_subscription: task_search_sub,
             task_page: 1,
+            session_search,
+            _session_search_subscription: session_search_sub,
+            session_search_state: SessionSearchState::default(),
             open_event: None,
             event_data: None,
             event_json: None,

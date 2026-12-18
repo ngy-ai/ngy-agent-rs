@@ -8748,3 +8748,36 @@ Consequences:
 
 - `web_browser` 由运行期真实执行：标题、最终地址、JS 渲染后的 `innerText`、同 host 重定向、跨 host 报告、HTTP 错误、下载/非文本拒绝、50k 截断、token 预算落盘、视口 PNG 与 `ToolImage` 附件均可工作；`ask` 模式下按 host 询问一次（`Browse <host>` / `network_browse`）。
 - 验证：`cargo test -p agent-rs --offline` 170 项全通过（含新增 18 项）；`cargo test --bin ngy-rust-agent --offline` 304 项通过；`cargo check --workspace --all-targets --offline` 通过（仅既有 `src/tests/code_ai_column.rs` unused import 警告）；`cargo build --offline` 初次因运行中的 `ngy agent` 窗口（PID 68640，16:36 启动）占用 `target\debug\ngy-rust-agent.exe` 报拒绝访问，该窗口关闭后重跑 `cargo build --offline` 通过；`WEB_BROWSER_CHANNEL=msedge cargo test -p agent-rs --offline --test web_browser_live_test` 4 项通过。变红验证：临时把 `network_browse` 改为 `network_fetch`，`permission_prompt_test` 在 `web_browser_allow_once` 失败；临时禁用跨 host 判断，`redirects_and_http_failures_match_the_contract` 在 `cross_host_redirect` 失败；均复原后通过。E 盘 `target` 写满时清理了 `target/debug/build/{agent-rs,ngy-rust-agent,dao-rs}` 与 `incremental` 中 336 个超过 24 小时的旧目录（释放约 8.5 GB），并清理了探针残留的 `edge-probe-*` 临时 Edge 进程与目录。
+
+## ADR-248 — 会话列关键词搜索：会话名、任务文本与事件日志
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- 用户截图红框圈出任务台左侧会话列表，要求加「使用关键词搜索会话」，并且搜索范围必须同时覆盖会话、任务、事件日志三层。
+- 会话名与任务字段都在窗口已加载的 `sessions` / `tasks` 里，可以即时筛；事件日志不在内存里（`dao-rs` 只在点开事件时按需读单条 payload），且库很大——真实库 33 个会话、75 条任务、7,887 条事件，`events.data` 合计约 157 MB，其中 `llm_request` 一类就占 137 MB（每轮请求都带完整历史），放在 UI 线程里逐条 `LIKE` 会卡住输入。
+- 源 Web 端曾有一个独立的「会话历史搜索」弹窗（commit `4c0f631`，后在 `25c7c4d` 移除）；桌面端按用户要求做成会话列顶部常驻的筛选框，不需要额外开弹窗，沿用同一套 `matchesKeyword` 语义（trim + 小写 + 子串）。
+
+Decision:
+
+1. `dao-rs/src/events.rs` 新增 `Store::sessions_matching_events(keyword)`：`sessions` JOIN `tasks` JOIN `events`，对事件 `title` / `category` / `source` 以及 `data` 做 `LIKE '%…%' ESCAPE '\'`（`%`、`_`、`\` 全部转义成字面量，空串 / 纯空白返回空），`DISTINCT` 会话并按 `session_id` 排序；`llm_request` 只搜元数据、不搜 `data`（它的 payload 是整段对话副本，已被任务提示词 / 结果和工具事件覆盖；实测跳过它单次查询从约 730 ms 降到 120–145 ms；其 `title` / `category` / `source` 仍可搜到请求行本身）。只返回 `sessions` 表里真实存在且 `tasks.session_id` 非空 / 不悬空的会话。`Store::open_read_only` 补 5 秒 `busy_timeout`，避免运行中任务写事件时后台搜索报 `database is locked`。
+2. `src/pages/tasks/session_search.rs`（新文件）承载纯逻辑与搜索状态：`SessionSearchState` 存事件日志命中集合、对应关键词、进行中 / 错误标志与代次；`SessionSearchMatch::{SessionName, Task(String), EventLog}`、`SessionSearchResults::build` 的命中优先级是会话名 → 最新命中任务（`created_at` 降序、同刻按 `task_id`）→ 事件日志；`task_matches_session_search` 覆盖任务列表搜索的全部字段（`task_id` / `provider` / `status` / `query` / `model_name`）再加任务短名 `name` 与 `result`；行下提示的任务标签取短名、没有就取提示词开头、再没有就取 id，超过 40 字符用 `…` 截断。空关键词 / 纯空白不命中任何会话。
+3. `src/forms/mod.rs::session_search_input` 建搜索框（占位符 `guiSessionSearchPlaceholder` 点明三处范围），`InputEvent::Change` 调 `Shell::on_session_search_changed`：会话名与任务字段在每一帧即时过滤；事件日志查询经 `SESSION_SEARCH_DEBOUNCE`（200 ms）防抖后放到后台执行器开只读连接查询，返回时按 `event_generation` 丢弃过期结果，错误写进 `event_error`。`session_search_bar` 画输入框（带搜索图标与清除按钮）与一行状态：查询中显示 `guiSessionSearchScanning`，失败显示 `guiSessionSearchEventError`，结束后显示 `managerSearchResult` 的 `命中/总数`。
+4. `src/pages/tasks/mod.rs`：列头（工作台标题、复制回执、工作区 / scope 条与搜索框）固定在滚动容器之外，滚动区只装分组与会话行（`workspace_header_child_index` 因此去掉 `has_notice`，子索引就是工作区位置，`forms/workspace.rs` 与 `tests/workbench.rs` 同步）；搜索只作用于当前 `workspace_scope` 内的会话，无命中的分组整组隐藏，命中分组强制展开并忽略「查看更多」，清空后恢复原折叠状态；`sessions.rs` 的「全部折叠 / 展开」按钮在搜索时禁用；`session_row` 多接收 `Option<&SessionSearchMatch>`，任务命中时在行下加一行 `任务：<标签>`（`guiSessionSearchHitTask`），事件日志命中加 `来自事件日志`（`guiSessionSearchHitEvent`），会话名命中不重复解释；完全无命中且事件查询已结束时显示 `guiSessionSearchNoMatch`。新建会话 / 新建工作区绑定会话（`actions.rs::add_session_to_group` / `ensure_workspace_session`）会先 `clear_session_search`，避免新建出来的会话被当前筛选藏住。
+5. 六份语言包末尾补 6 个 `gui*` 键（占位符、无命中、扫描中、事件查询失败、任务命中提示、事件命中提示）；英文 / 法文 / 德文 / 俄文占位符压短到一行内。
+6. 测试：`dao-rs/src/tests/session_event_search.rs` 4 项（元数据与 payload 均命中、通配符字面量与空白、`llm_request` payload 跳过但元数据可搜、去重且忽略无会话 / 空 `session_id` / 悬空会话）；`src/tests/session_search.rs` 6 项（命中优先级与最新任务、任务字段清单、空关键词与标签截断、仅统计当前 scope、六语键与占位符、源码接线与固定列头）。
+
+Deviations:
+
+- 源 Web 端旧版是独立弹窗搜索，且 2026-09 后该入口已被移除；本功能是按用户截图新做的会话列内联筛选，没有逐像素对应的旧 UI。搜索语义（trim / 小写子串）沿用 `keyword_matches`。
+- 事件日志检索用 SQLite `LIKE` 扫表而不是 FTS 索引：不新增表、不写库、不改 schema，真实库 7,887 条事件单次查询 120–145 ms，配合 200 ms 防抖与后台线程对输入无阻塞；`LIKE` 的大小写折叠只对 ASCII 生效，非 ASCII 大小写需按原文搜。
+- `events.data` 按 JSON 原文子串匹配，不是按 JSON 字段解析；`llm_request` 的 `data` 不参与匹配（其上下文在任务文本与其它事件里已经存在），只允许搜到它的 `title` / `category` / `source`。
+- 搜索只在当前会话列可见范围（工作区 / workspace scope）内生效，不跨 scope 拉入别的分组。
+- 搜索中折叠 / 「查看更多」不再展开，清空查询即恢复原先折叠状态；新会话清空筛选属于桌面端交互决定。
+
+Consequences:
+
+- 用户可在任务台会话列顶部直接输入关键词，立刻按会话名与任务文本过滤，并在一百多毫秒后合并事件日志命中；行下明示命中的是任务还是事件日志，无命中时给空态，后台查询失败时在框下报错而不是假装空结果。
+- 真实库副本 + 隔离 `NGY_UI`、125% DPI 实拍：浅色中文输入「权限」「Transformer」「Memories」出现对应会话与来源提示、输入不存在关键词显示「没有匹配的会话」、滚动会话树时搜索框保持固定、1009×600 窄窗不溢出；深色英文占位符压短后可完整单行显示；真实库未写，临时库、截图与进程已清理。
+- 验证：`cargo test --bin ngy-rust-agent --offline` 307 项全部通过（含新增 6 项）；`cargo test -p dao-rs --offline session_event_search` 4 项通过；`cargo test -p dao-rs --offline` 101 通过、7 个 `tests::overview_fixture::*` 失败系真实库相对快照夹具增长（今日新增会话 / 任务）造成的既有漂移，与本次改动无关；`cargo build --bin ngy-rust-agent --offline` 通过。变红验证：临时把 `session_search_match` 的事件日志分支改成 `if false && …`，`session_search` 的 `hits_prefer_session_name_then_newest_task_then_event_log` 与 `event_hits_only_count_sessions_in_the_current_scope` 两项失败，复原后全绿；`rustfmt --edition 2024 --check` 对全部改动文件通过。

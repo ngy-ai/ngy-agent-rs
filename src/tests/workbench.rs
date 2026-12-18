@@ -1,7 +1,7 @@
 //! 工作台壳层：默认首页、状态栏按钮与右侧面板的纯状态约定。
 
-use crate::*;
 use crate::pages::tasks::{folded_workspaces_for, kept_workspace_for_restore};
+use crate::*;
 
 #[test]
 fn workbench_starts_on_the_task_pane_without_sidebar() {
@@ -33,18 +33,15 @@ fn workbench_starts_on_the_task_pane_without_sidebar() {
 #[test]
 fn dock_width_clamps_between_panel_min_and_left_console_floor() {
     assert_eq!(
-        WORKBENCH_CONSOLE_PANE_MIN_WIDTH,
-        300.,
+        WORKBENCH_CONSOLE_PANE_MIN_WIDTH, 300.,
         "中间任务台拖动时的最小宽度是用户指定的 300 物理像素（ADR-144）"
     );
     assert_eq!(
-        WORKBENCH_DOCK_MIN_WIDTH,
-        300.,
+        WORKBENCH_DOCK_MIN_WIDTH, 300.,
         "停靠面板最窄宽度是用户指定的 300 物理像素（ADR-147）"
     );
     assert_eq!(
-        WORKBENCH_FILE_MIN_WIDTH,
-        300.,
+        WORKBENCH_FILE_MIN_WIDTH, 300.,
         "文件编辑列最窄宽度是用户指定的 300 物理像素（ADR-147）"
     );
     let hundred = workbench_mins(1.);
@@ -168,7 +165,10 @@ fn task_row_hides_meta_only_when_the_console_is_too_narrow() {
     );
     // 边界：内容区刚好 500 是内联的最后一档。
     let boundary = TASK_ROW_INLINE_META_MIN_WIDTH + chrome;
-    assert_eq!(task_row_content_width(boundary, padding), TASK_ROW_INLINE_META_MIN_WIDTH);
+    assert_eq!(
+        task_row_content_width(boundary, padding),
+        TASK_ROW_INLINE_META_MIN_WIDTH
+    );
     assert!(task_row_inline_meta(boundary, padding));
     assert!(!task_row_inline_meta(boundary - 1., padding));
     assert_eq!(
@@ -239,21 +239,9 @@ fn agents_button_toggles_console_pane_and_keeps_state_across_task_entries() {
 /// 跟着收起，管理页与其它页面的页头不受影响。
 #[test]
 fn task_heading_hides_only_with_the_workbench_console_pane() {
-    assert!(workbench_task_heading_visible(
-        false,
-        Page::Tasks,
-        true
-    ));
-    assert!(!workbench_task_heading_visible(
-        false,
-        Page::Tasks,
-        false
-    ));
-    assert!(workbench_task_heading_visible(
-        true,
-        Page::Tasks,
-        false
-    ));
+    assert!(workbench_task_heading_visible(false, Page::Tasks, true));
+    assert!(!workbench_task_heading_visible(false, Page::Tasks, false));
+    assert!(workbench_task_heading_visible(true, Page::Tasks, false));
     assert!(workbench_task_heading_visible(
         false,
         Page::Workspaces,
@@ -298,26 +286,14 @@ fn selecting_a_session_reveals_the_console_pane() {
 /// 且状态栏左侧工作台按钮未收起时出现；管理页与其他页面不挂这一列。
 #[test]
 fn session_column_shows_only_as_a_task_page_workbench_dock() {
-    assert!(workbench_session_column_visible(
-        false,
-        Page::Tasks,
-        true
-    ));
-    assert!(!workbench_session_column_visible(
-        false,
-        Page::Tasks,
-        false
-    ));
+    assert!(workbench_session_column_visible(false, Page::Tasks, true));
+    assert!(!workbench_session_column_visible(false, Page::Tasks, false));
     assert!(!workbench_session_column_visible(
         false,
         Page::Workspaces,
         true
     ));
-    assert!(!workbench_session_column_visible(
-        true,
-        Page::Tasks,
-        true
-    ));
+    assert!(!workbench_session_column_visible(true, Page::Tasks, true));
 }
 
 /// 文件列（ADR-124 / ADR-230）：只有在工作台里、停靠面板实际有内容、选中了文件页签，
@@ -333,11 +309,7 @@ fn file_column_shows_only_with_a_live_dock_panel_and_an_active_tab() {
         true,
     ));
     assert!(!workbench_file_column_visible(
-        false,
-        None,
-        None,
-        true,
-        true,
+        false, None, None, true, true,
     ));
     assert!(!workbench_file_column_visible(
         true,
@@ -361,13 +333,7 @@ fn file_column_shows_only_with_a_live_dock_panel_and_an_active_tab() {
         true,
     ));
     assert!(
-        !workbench_file_column_visible(
-            false,
-            Some(WorkbenchPanel::Explorer),
-            None,
-            true,
-            false,
-        ),
+        !workbench_file_column_visible(false, Some(WorkbenchPanel::Explorer), None, true, false,),
         "状态栏按钮收起文件编辑区后，活动页签仍在也不画文件列"
     );
 }
@@ -679,7 +645,12 @@ fn every_dock_panel_has_a_unique_button_and_localized_label() {
     for panel in panels {
         for lang in i18n::LOCALES {
             let label = panel.label(lang);
-            assert!(!label.trim().is_empty(), "{:?} 在 {} 缺标签", panel, lang.code());
+            assert!(
+                !label.trim().is_empty(),
+                "{:?} 在 {} 缺标签",
+                panel,
+                lang.code()
+            );
         }
     }
 }
@@ -735,8 +706,8 @@ fn an_open_task_folds_all_workspace_groups() {
     assert_eq!(kept_workspace_for_restore(None, true), None);
 }
 
-/// 新建工作区后的滚动定位（ADR-171）：其它组都折起时，每个前序工作区在滚动容器里
-/// 只占组头一行；列标题、列头（与可选复制回执）排在组头之前。
+/// 新建工作区后的滚动定位（ADR-171/248）：其它组都折起时，每个前序工作区在滚动容器里
+/// 只占组头一行；列标题、回执、列头与搜索框固定在滚动容器之外。
 #[test]
 fn new_workspace_header_child_index_counts_folded_groups() {
     use crate::pages::tasks::workspace_header_child_index;
@@ -750,20 +721,15 @@ fn new_workspace_header_child_index_counts_folded_groups() {
         session_count: 0,
     });
     assert_eq!(
-        workspace_header_child_index(&workspaces, "alpha", false),
-        Some(2),
-        "第一个工作区的组头紧跟列标题与列头"
+        workspace_header_child_index(&workspaces, "alpha"),
+        Some(0),
+        "第一个工作区的组头就是滚动区的第一项"
     );
     assert_eq!(
-        workspace_header_child_index(&workspaces, "gamma", false),
-        Some(4),
+        workspace_header_child_index(&workspaces, "gamma"),
+        Some(2),
         "新建的工作区排在最后，前面两个折起的组各占一行"
     );
-    assert_eq!(
-        workspace_header_child_index(&workspaces, "gamma", true),
-        Some(5),
-        "复制回执也在列标题与列头之间占一行"
-    );
-    assert_eq!(workspace_header_child_index(&workspaces, "gone", false), None);
-    assert_eq!(workspace_header_child_index(&[], "alpha", false), None);
+    assert_eq!(workspace_header_child_index(&workspaces, "gone"), None);
+    assert_eq!(workspace_header_child_index(&[], "alpha"), None);
 }

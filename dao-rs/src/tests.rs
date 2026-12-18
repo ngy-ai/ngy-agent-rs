@@ -20,6 +20,7 @@ mod policy_storage_fixture;
 mod schedule_fixture;
 mod schedule_run_fixture;
 mod schedule_write_fixture;
+mod session_event_search;
 mod session_write_fixture;
 mod settings_fixture;
 mod settings_write_fixture;
