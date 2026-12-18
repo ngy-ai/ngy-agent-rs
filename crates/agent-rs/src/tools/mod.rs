@@ -27,6 +27,7 @@ use crate::file_access::FileAccess;
 use crate::jsonutil::dumps_ascii;
 
 mod gate;
+pub mod background;
 pub mod mcp;
 pub mod delete_file;
 pub mod edit_file;
@@ -41,12 +42,14 @@ pub mod task_board;
 pub mod task_tools;
 pub mod todo_write;
 pub mod write_file;
+pub mod write_stdin;
+pub mod process_sessions;
 pub mod ask_user_question;
 pub mod web_fetch;
 pub mod web_search;
 
 /// Tools this crate can execute, in the source registry's registration order.
-pub const IMPLEMENTED_TOOLS: [&str; 19] = [
+pub const IMPLEMENTED_TOOLS: [&str; 20] = [
     "todo_write",
     "memory_search",
     "memory_save",
@@ -65,6 +68,7 @@ pub const IMPLEMENTED_TOOLS: [&str; 19] = [
     "write_file",
     "delete_file",
     "exec_command",
+    "write_stdin",
     "ask_user_question",
 ];
 
@@ -191,6 +195,8 @@ pub struct ToolEnv {
     pub task_id: String,
     /// The private git history this run's mutating tool calls are recorded in.
     pub checkpoint: Option<Arc<checkpoint_rs::CheckpointStore>>,
+    /// The run's background-command ledger (ADR-235).
+    pub background: Option<Arc<background::BackgroundTasks>>,
     pub should_stop: Option<Arc<AtomicBool>>,
     pub permission_mode: PermissionMode,
 }
@@ -211,6 +217,7 @@ impl ToolEnv {
             session_id: String::new(),
             task_id: String::new(),
             checkpoint: None,
+            background: None,
             should_stop: None,
             permission_mode,
         }
@@ -233,6 +240,15 @@ impl ToolEnv {
         self.should_stop
             .as_ref()
             .is_some_and(|flag| flag.load(Ordering::SeqCst))
+    }
+
+    /// The workspace string a session is stamped with (`bindings.base_dir or ""`).
+    pub fn workspace_string(&self) -> String {
+        self.access
+            .workspace
+            .as_ref()
+            .map(|path| path.to_string_lossy().into_owned())
+            .unwrap_or_default()
     }
 
     pub fn has_session_rule(&self, tool: &str, target: &str) -> bool {
@@ -496,6 +512,7 @@ pub fn run_implemented(
         "write_file" => Some(Ok(write_file::execute(env, &args))),
         "delete_file" => Some(Ok(delete_file::execute(env, &args))),
         "exec_command" => Some(Ok(exec_command::execute(env, &args))),
+        "write_stdin" => Some(Ok(write_stdin::execute(env, &args))),
         "ask_user_question" => Some(Ok(ask_user_question::execute(
             env,
             arguments,

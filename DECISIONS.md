@@ -8327,3 +8327,33 @@ Consequences:
 - 翻译过程中日志工具栏会显示进度提示；点击语言按钮可补译缺失 trace，已全部有译文时提示「没有需要翻译的内容」，因 RPM 用尽的部分提示稍后再点。
 - 未配置模型或模型被删除时，点击翻译会弹出引导层并可直接跳到全局配置页，不会静默失败。
 - 验证：`cargo test -p agent-rs --offline --test reasoning_translate_test` 6 项通过（语言表、分块、trace 提取、14 个翻译场景、后台任务去重计数、真实 HTTP 翻译写库）；`cargo test -p dao-rs --offline translations` 3 项通过；根包 `cargo test --bin ngy-rust-agent --offline` 279 项全部通过（新增 `reasoning_translation` 3 项）；`cargo check --bin ngy-rust-agent --offline`、`cargo build --offline` 通过。临时副本库 + 本地模拟翻译模型实拍：打开已完成任务自动请求翻译并写入 `event_translations`；任务日志工具栏显示语言按钮，展开 `llm_response` 后深度思考默认显示译文，点击「原文 / 简体中文」切换成功；点击按钮出现「已开始后台翻译，译文会陆续出现」及「没有需要翻译的内容」；清除翻译模型后点击弹出「尚未指定翻译模型」层，点「去配置」进入全局配置页。变红验证：把已存译文跳过条件临时改为恒假后 `translation_passes_match_the_source` 失败，复原后通过。
+
+## ADR-235 — 后台命令会话、`write_stdin` 与 `<task_notification>` 注入
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- `exec_command` 此前只有前台模式：`run_in_background` 与 `tty` 被明确拒绝，输出只截断 64K 字符而不落盘，也没有 `write_stdin` 工具、后台会话表与循环前的后台完成通知。源由 `agent/tools/exec_command/`、`write_stdin/`、`process_store.py`、`process_group.py`、`background.py` 与 `agent/agent_loop/background_context.py` 组成，并在任务结束时统一停止该任务的后台会话（ADR 0008 / 0034）。
+- 没有这组能力，模型无法启动长命令、在运行期间输入或读取新输出，也收不到结束通知；`IMPLEMENTED_TOOLS` 只有 19 个工具。
+
+Decision:
+
+1. **会话表 `tools/process_sessions.rs`**：进程级 `HashMap<session_id, Arc<BackgroundSession>>`；`session_id` 为 4 字节随机数的 8 位十六进制；会话记录 `process_id / pid / log_path / task_id / workspace / meta` 以及 `Child`、stdin 管道、读取偏移与创建时间。`get(process_id, task_id, workspace)` 做归属校验（不匹配等同不存在）；`register` 前 `sweep` 清理已退出或超过 30 分钟的会话；每任务最多 8 个会话，超限时杀掉新进程并返回 `too_many_sessions`。`stop_task(task_id)` 停止并遗忘该任务全部会话，`retire` 仅释放已退出会话，`read_new` 从上次偏移读取日志新增字节。
+2. **`exec_command` 后台分支与前台增强**：`run_in_background=true`（`tty` 仍明确拒绝为 `tty_unavailable`）把命令的 stdout / stderr 直接重定向到 `<output_directory>/<stem>.log`（不占管道缓冲），stdin 接管道，写入 `<stem>.pid.json`，返回 pid、session_id、日志路径与 `exec_command : {摘要}` 事件；成功后向本次运行的 `BackgroundTasks` 登记。前台超时上限从 600000 调整为源值 1800000 ms；按 `check_text(combined, env.max_tokens)` 判断输出预算，超预算或二进制输出把完整文本写入 `<output_directory>/<stem>.txt` 并返回路径与预览，`persistedOutputPath` / `output_truncated` / 截断后的 `stdout` / `stderr` / `output_size` 对齐源；事件详情里 `containment.process_tree` 标为 `"plain"`。
+3. **`write_stdin` 工具**：加入 `IMPLEMENTED_TOOLS`（20 个）与 schema 夹具；参数校验与源一致（`chars` 必须为字符串，`yield_time_ms` 写入上限 30000、轮询夹在 5000–300000，`max_output_tokens` 至少 1 且受运行预算约束）；`session_id` 归属不匹配按 `unknown_session` 处理；`\u0003` 作为中断而不是输入；等待循环以 50ms 步进读取新输出并对停止标志让步；把 `child.try_wait` 的退出码写入 `running / exit_code`；超过预算时 `fit_output` 落盘 `<stem>-stdin.txt` 并返回预览；模型文本为 `Chunk ID / Wall time / Process running|exited / Original token count / Output`，完成后 `retire`。权限门把它归入 `exec`，target 为 `session:<id>`，仅提供一次 / 本任务两种 scope，确认文案为 `Write to session ...` / `Poll session ...`。
+4. **后台完成通知与循环注入**：`tools/background.rs` 的 `BackgroundTasks` 按任务保存已启动但未报告的命令（按 session id 幂等）；`collect` 检查会话是否已退出，取出退出码、读日志末 600 字节并 `retire`，生成 `<task_notification>` 文本（描述或首行截断到 120 字符、`exit code N` 或 `exit code unknown (the session was already closed)`、session/pid/日志路径与末尾输出，空输出写 `It printed nothing.`）。`context::before_request` 在 `apply_snip_compact` 之后调用 `inject_background_results`：追加一条 `role=user` 消息并发布 `Background command finished` debug 事件（step / count / commands 列表）。`runner.rs` 每次运行创建并同时传给 `ToolEnv` 与 `RunSpec`，无论循环以何种结果返回都调用 `stop_task(&task_id)`。
+5. **夹具与测试**：新增 `gen_shell_tools.py` → `shell_tools.json`（write_stdin 规则与错误、有效 yield / budget 夹取、`fit_output` 三类场景、后台标签 / 日志尾部 / 通知文本、`render` 运行中与退出两例）。新增 `shell_tools_test.rs`（规则与渲染重放、真实后台命令经 `write_stdin` 写入并读回、完成后通知注入与事件、归属与参数拒绝、8 会话上限）与 `background_loop_test.rs`（ReAct 循环内启动后台命令、后续请求收到 `<task_notification>`）。`gen_tool_schemas.py` / `gen_provider_wire.py` 的 IMPLEMENTED 列表加入 `write_stdin` 并重生成 `tool_schemas.json` / `provider_wire.json`。
+
+Deliberate differences:
+
+- 不创建 Windows Job Object / POSIX 进程组：停止会话与前台超时只终止直接子进程，`containment.process_tree` 标为 `"plain"`、`resource_limits` 为空；源的内存 / 进程数上限与整棵进程树终止仍待后续补齐。
+- 不实现 ConPTY 伪终端：`tty=true` 仍返回 `tty_unavailable`，`write_stdin` 详情固定 `tty=false`。
+- 日志按 UTF-8（去掉 BOM、非法字节替换）解码；PowerShell 5 重定向输出若是 UTF-16 会乱码（源用编码探测）。`write_stdin` 的 `wall_time_seconds` 用 Rust 浮点四舍五入到 4 位，`Chunk ID` 为随机 6 位十六进制。
+- 源的 `process_store` 还有 atexit 兜底与 `stop_background(pid)` 管理接口，本移植仅由任务边界 `stop_task` 与 `sweep` 清理，不提供进程级 atexit。
+
+Consequences:
+
+- 模型可用 `exec_command(run_in_background=true)` 启动长命令，拿 `pid` / `session_id` / 日志路径；运行期间用 `write_stdin` 输入、轮询、发送 Ctrl-C 中断；命令结束后的下一次模型请求会收到 `<task_notification>`，日志尾部直接给出结果摘要，不必再轮询。
+- 任务以任何方式结束时（成功 / 失败 / 停止），该任务的后台会话都会被停止并遗忘；每任务最多 8 个会话，超过时明确拒绝新命令而不杀旧会话。
+- 验证：`cargo test -p agent-rs --offline` 122 项全部通过（新增 `shell_tools_test` 8 项、`background_loop_test` 1 项；`reasoning_translate_test` 6 项见 ADR-234）；根包 `cargo test --bin ngy-rust-agent --offline` 279 项全部通过；`cargo check --workspace --all-targets --offline`、`cargo build --offline` 通过；全量 `dao-rs` 97 通过 / 7 失败均为既有 `overview_fixture` 对真实库的漂移。变红验证：把通知里的 `exit code` 文案临时改成 `exit` 后 `background_notifications_match_the_source` 失败，复原后通过。

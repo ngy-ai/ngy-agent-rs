@@ -118,6 +118,7 @@ fn loop_spec(
         recalled_memories: Vec::new(),
         memory_max_chars: 4000,
         mcp_status: Vec::new(),
+        background: None,
         todo_reminder,
         should_stop: None,
         provider,

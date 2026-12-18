@@ -1,0 +1,1348 @@
+{
+ "_source": "agent/tools/write_stdin/{rules,render}.py, agent/tools/background.py",
+ "rules": {
+  "constants": {
+   "default_yield_ms": 250,
+   "poll_min_yield_ms": 5000,
+   "poll_max_yield_ms": 300000,
+   "write_max_yield_ms": 30000,
+   "default_max_output_tokens": 10000,
+   "ctrl_c": "\u0003"
+  },
+  "as_chars": [
+   {
+    "name": "none",
+    "value": null,
+    "expected": {
+     "ok": ""
+    }
+   },
+   {
+    "name": "empty",
+    "value": "",
+    "expected": {
+     "ok": ""
+    }
+   },
+   {
+    "name": "text",
+    "value": "hello",
+    "expected": {
+     "ok": "hello"
+    }
+   },
+   {
+    "name": "newline",
+    "value": "hello\n",
+    "expected": {
+     "ok": "hello\n"
+    }
+   },
+   {
+    "name": "ctrl_c",
+    "value": "\u0003",
+    "expected": {
+     "ok": "\u0003"
+    }
+   },
+   {
+    "name": "number",
+    "value": 7,
+    "expected": {
+     "error": {
+      "message": "'chars' must be a string.",
+      "reason": "invalid_argument",
+      "details": {
+       "error": "'chars' must be a string.",
+       "reason": "invalid_argument",
+       "argument": "chars"
+      }
+     }
+    }
+   },
+   {
+    "name": "list",
+    "value": [],
+    "expected": {
+     "error": {
+      "message": "'chars' must be a string.",
+      "reason": "invalid_argument",
+      "details": {
+       "error": "'chars' must be a string.",
+       "reason": "invalid_argument",
+       "argument": "chars"
+      }
+     }
+    }
+   }
+  ],
+  "yield_ms": [
+   {
+    "value": null,
+    "is_write": true,
+    "expected": {
+     "ok": 250
+    }
+   },
+   {
+    "value": null,
+    "is_write": false,
+    "expected": {
+     "ok": 5000
+    }
+   },
+   {
+    "value": 0,
+    "is_write": true,
+    "expected": {
+     "ok": 0
+    }
+   },
+   {
+    "value": 0,
+    "is_write": false,
+    "expected": {
+     "ok": 5000
+    }
+   },
+   {
+    "value": 100,
+    "is_write": true,
+    "expected": {
+     "ok": 100
+    }
+   },
+   {
+    "value": 100,
+    "is_write": false,
+    "expected": {
+     "ok": 5000
+    }
+   },
+   {
+    "value": 250,
+    "is_write": true,
+    "expected": {
+     "ok": 250
+    }
+   },
+   {
+    "value": 250,
+    "is_write": false,
+    "expected": {
+     "ok": 5000
+    }
+   },
+   {
+    "value": 5000,
+    "is_write": true,
+    "expected": {
+     "ok": 5000
+    }
+   },
+   {
+    "value": 5000,
+    "is_write": false,
+    "expected": {
+     "ok": 5000
+    }
+   },
+   {
+    "value": 40000,
+    "is_write": true,
+    "expected": {
+     "ok": 30000
+    }
+   },
+   {
+    "value": 40000,
+    "is_write": false,
+    "expected": {
+     "ok": 40000
+    }
+   },
+   {
+    "value": 400000,
+    "is_write": true,
+    "expected": {
+     "ok": 30000
+    }
+   },
+   {
+    "value": 400000,
+    "is_write": false,
+    "expected": {
+     "ok": 300000
+    }
+   },
+   {
+    "value": 123.9,
+    "is_write": true,
+    "expected": {
+     "ok": 123
+    }
+   },
+   {
+    "value": 123.9,
+    "is_write": false,
+    "expected": {
+     "ok": 5000
+    }
+   },
+   {
+    "value": true,
+    "is_write": true,
+    "expected": {
+     "error": {
+      "message": "'yield_time_ms' must be a number of milliseconds.",
+      "reason": "invalid_argument",
+      "details": {
+       "error": "'yield_time_ms' must be a number of milliseconds.",
+       "reason": "invalid_argument",
+       "argument": "yield_time_ms"
+      }
+     }
+    }
+   },
+   {
+    "value": true,
+    "is_write": false,
+    "expected": {
+     "error": {
+      "message": "'yield_time_ms' must be a number of milliseconds.",
+      "reason": "invalid_argument",
+      "details": {
+       "error": "'yield_time_ms' must be a number of milliseconds.",
+       "reason": "invalid_argument",
+       "argument": "yield_time_ms"
+      }
+     }
+    }
+   },
+   {
+    "value": "fast",
+    "is_write": true,
+    "expected": {
+     "error": {
+      "message": "'yield_time_ms' must be a number of milliseconds.",
+      "reason": "invalid_argument",
+      "details": {
+       "error": "'yield_time_ms' must be a number of milliseconds.",
+       "reason": "invalid_argument",
+       "argument": "yield_time_ms"
+      }
+     }
+    }
+   },
+   {
+    "value": "fast",
+    "is_write": false,
+    "expected": {
+     "error": {
+      "message": "'yield_time_ms' must be a number of milliseconds.",
+      "reason": "invalid_argument",
+      "details": {
+       "error": "'yield_time_ms' must be a number of milliseconds.",
+       "reason": "invalid_argument",
+       "argument": "yield_time_ms"
+      }
+     }
+    }
+   }
+  ],
+  "output_budget": [
+   {
+    "requested": null,
+    "configured": 0,
+    "expected": {
+     "ok": 10000
+    }
+   },
+   {
+    "requested": null,
+    "configured": 100,
+    "expected": {
+     "ok": 100
+    }
+   },
+   {
+    "requested": 1,
+    "configured": 0,
+    "expected": {
+     "ok": 1
+    }
+   },
+   {
+    "requested": 1,
+    "configured": 100,
+    "expected": {
+     "ok": 1
+    }
+   },
+   {
+    "requested": 500,
+    "configured": 0,
+    "expected": {
+     "ok": 500
+    }
+   },
+   {
+    "requested": 500,
+    "configured": 100,
+    "expected": {
+     "ok": 100
+    }
+   },
+   {
+    "requested": 10000,
+    "configured": 0,
+    "expected": {
+     "ok": 10000
+    }
+   },
+   {
+    "requested": 10000,
+    "configured": 100,
+    "expected": {
+     "ok": 100
+    }
+   },
+   {
+    "requested": 0,
+    "configured": 0,
+    "expected": {
+     "error": {
+      "message": "'max_output_tokens' must be at least 1.",
+      "reason": "invalid_argument",
+      "details": {
+       "error": "'max_output_tokens' must be at least 1.",
+       "reason": "invalid_argument",
+       "argument": "max_output_tokens"
+      }
+     }
+    }
+   },
+   {
+    "requested": 0,
+    "configured": 100,
+    "expected": {
+     "error": {
+      "message": "'max_output_tokens' must be at least 1.",
+      "reason": "invalid_argument",
+      "details": {
+       "error": "'max_output_tokens' must be at least 1.",
+       "reason": "invalid_argument",
+       "argument": "max_output_tokens"
+      }
+     }
+    }
+   },
+   {
+    "requested": -5,
+    "configured": 0,
+    "expected": {
+     "error": {
+      "message": "'max_output_tokens' must be at least 1.",
+      "reason": "invalid_argument",
+      "details": {
+       "error": "'max_output_tokens' must be at least 1.",
+       "reason": "invalid_argument",
+       "argument": "max_output_tokens"
+      }
+     }
+    }
+   },
+   {
+    "requested": -5,
+    "configured": 100,
+    "expected": {
+     "error": {
+      "message": "'max_output_tokens' must be at least 1.",
+      "reason": "invalid_argument",
+      "details": {
+       "error": "'max_output_tokens' must be at least 1.",
+       "reason": "invalid_argument",
+       "argument": "max_output_tokens"
+      }
+     }
+    }
+   },
+   {
+    "requested": 100.9,
+    "configured": 0,
+    "expected": {
+     "ok": 100
+    }
+   },
+   {
+    "requested": 100.9,
+    "configured": 100,
+    "expected": {
+     "ok": 100
+    }
+   },
+   {
+    "requested": true,
+    "configured": 0,
+    "expected": {
+     "error": {
+      "message": "'max_output_tokens' must be a positive number.",
+      "reason": "invalid_argument",
+      "details": {
+       "error": "'max_output_tokens' must be a positive number.",
+       "reason": "invalid_argument",
+       "argument": "max_output_tokens"
+      }
+     }
+    }
+   },
+   {
+    "requested": true,
+    "configured": 100,
+    "expected": {
+     "error": {
+      "message": "'max_output_tokens' must be a positive number.",
+      "reason": "invalid_argument",
+      "details": {
+       "error": "'max_output_tokens' must be a positive number.",
+       "reason": "invalid_argument",
+       "argument": "max_output_tokens"
+      }
+     }
+    }
+   },
+   {
+    "requested": "big",
+    "configured": 0,
+    "expected": {
+     "error": {
+      "message": "'max_output_tokens' must be a positive number.",
+      "reason": "invalid_argument",
+      "details": {
+       "error": "'max_output_tokens' must be a positive number.",
+       "reason": "invalid_argument",
+       "argument": "max_output_tokens"
+      }
+     }
+    }
+   },
+   {
+    "requested": "big",
+    "configured": 100,
+    "expected": {
+     "error": {
+      "message": "'max_output_tokens' must be a positive number.",
+      "reason": "invalid_argument",
+      "details": {
+       "error": "'max_output_tokens' must be a positive number.",
+       "reason": "invalid_argument",
+       "argument": "max_output_tokens"
+      }
+     }
+    }
+   }
+  ]
+ },
+ "fit_output": [
+  {
+   "name": "small",
+   "text": "hello",
+   "budget": 1000,
+   "expected": {
+    "rendered": "hello",
+    "tokens": 2,
+    "truncated": false,
+    "persisted": null
+   }
+  },
+  {
+   "name": "over_budget",
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "budget": 10,
+   "expected": {
+    "rendered": "The output was too large to return and was truncated (original token count: 1250, 5000 bytes); the full text is at <dir>/20261218-035320-ebee63-stdin.txt. Read it in slices with read_file (offset/limit).\n--- preview ---\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n... [truncated: 3000 more characters in the persisted file]\n",
+    "tokens": 1250,
+    "truncated": true,
+    "persisted": "<dir>/20261218-035320-ebee63-stdin.txt"
+   }
+  },
+  {
+   "name": "empty",
+   "text": "",
+   "budget": 1,
+   "expected": {
+    "rendered": "",
+    "tokens": 0,
+    "truncated": false,
+    "persisted": null
+   }
+  },
+  {
+   "name": "over_budget_without_directory",
+   "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "budget": 10,
+   "expected": {
+    "rendered": "The output was too large to return and was truncated (original token count: 1250, 5000 bytes); it could not be persisted, so only this preview survives.\n--- preview ---\nyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\n... [truncated: 3000 more characters in the persisted file]\n",
+    "tokens": 1250,
+    "truncated": true,
+    "persisted": null
+   }
+  }
+ ],
+ "background": {
+  "labels": [
+   {
+    "command": "npm run build",
+    "description": "Build the project",
+    "expected": "Build the project"
+   },
+   {
+    "command": "echo one\necho two",
+    "description": "",
+    "expected": "echo one"
+   },
+   {
+    "command": "   ",
+    "description": "   ",
+    "expected": "(no command)"
+   },
+   {
+    "command": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "description": "",
+    "expected": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..."
+   },
+   {
+    "command": "cmd",
+    "description": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "expected": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd..."
+   }
+  ],
+  "tails": [
+   {
+    "name": "short",
+    "bytes": [
+     104,
+     101,
+     108,
+     108,
+     111,
+     13,
+     10
+    ],
+    "expected": "hello"
+   },
+   {
+    "name": "long",
+    "bytes": [
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     97,
+     13,
+     10,
+     108,
+     97,
+     115,
+     116,
+     32,
+     108,
+     105,
+     110,
+     101,
+     13,
+     10
+    ],
+    "expected": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nlast line"
+   },
+   {
+    "name": "empty",
+    "bytes": [],
+    "expected": ""
+   },
+   {
+    "name": "invalid_utf8",
+    "bytes": [
+     111,
+     107,
+     32,
+     255,
+     254,
+     13,
+     10
+    ],
+    "expected": "ok ��"
+   },
+   {
+    "name": "missing",
+    "bytes": null,
+    "expected": ""
+   }
+  ],
+  "records": [
+   {
+    "session_id": "ab12cd34",
+    "pid": 4242,
+    "command": "echo hi",
+    "description": "Say hello",
+    "log_path": "C:/tmp/out.log",
+    "tty": false
+   },
+   {
+    "session_id": "ffff0000",
+    "pid": 1,
+    "command": "exit 3",
+    "description": "",
+    "log_path": "",
+    "tty": false
+   }
+  ],
+  "notifications": [
+   {
+    "exit_code": 0,
+    "tail": "hi",
+    "expected": "<task_notification>\nBackground command finished: Say hello (exit code 0)\nsession ab12cd34 (pid 4242); output: C:/tmp/out.log\n\nLast output:\nhi\n</task_notification>"
+   },
+   {
+    "exit_code": null,
+    "tail": "",
+    "expected": "<task_notification>\nBackground command finished: exit 3 (exit code unknown (the session was already closed))\nsession ffff0000 (pid 1); output: (not recorded)\nIt printed nothing.\n</task_notification>"
+   }
+  ]
+ },
+ "render": {
+  "running": {
+   "model_text": "Chunk ID: <chunk>\nWall time: 0.1235 seconds\nProcess running with session ID ab12cd34\nOriginal token count: 12\nOutput:\nhello output",
+   "details": {
+    "success": true,
+    "session_id": "ab12cd34",
+    "running": true,
+    "exit_code": null,
+    "chars_sent": "",
+    "interrupted": false,
+    "wall_time_seconds": 0.1235,
+    "yield_time_ms": 5000,
+    "original_token_count": 12,
+    "output": "hello output",
+    "output_truncated": false,
+    "persistedOutputPath": null,
+    "output_bytes": 12,
+    "tty": false
+   }
+  },
+  "exited": {
+   "model_text": "Chunk ID: <chunk>\nWall time: 1.0000 seconds\nProcess exited with code 2\nOriginal token count: 3\nOutput:\nbye",
+   "details": {
+    "success": true,
+    "session_id": null,
+    "running": false,
+    "exit_code": 2,
+    "chars_sent": "\u0003",
+    "interrupted": true,
+    "wall_time_seconds": 1.0,
+    "yield_time_ms": 250,
+    "original_token_count": 3,
+    "output": "bye",
+    "output_truncated": false,
+    "persistedOutputPath": null,
+    "output_bytes": 3,
+    "tty": false
+   }
+  }
+ }
+}

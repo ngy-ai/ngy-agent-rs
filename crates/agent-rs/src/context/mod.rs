@@ -13,6 +13,7 @@ use serde_json::Value;
 
 use crate::events::EventEmitter;
 use crate::provider::ChatProvider;
+use crate::tools::background::{BackgroundTasks, inject_background_results};
 
 pub mod compact_history;
 pub mod micro_compact;
@@ -32,6 +33,7 @@ pub struct ContextCompactor {
     emitter: EventEmitter,
     user_query: String,
     provider: Arc<dyn ChatProvider>,
+    background: Option<Arc<BackgroundTasks>>,
 }
 
 impl ContextCompactor {
@@ -40,12 +42,14 @@ impl ContextCompactor {
         emitter: EventEmitter,
         user_query: String,
         provider: Arc<dyn ChatProvider>,
+        background: Option<Arc<BackgroundTasks>>,
     ) -> Self {
         Self {
             base_dir,
             emitter,
             user_query,
             provider,
+            background,
         }
     }
 
@@ -61,6 +65,12 @@ impl ContextCompactor {
             messages,
             None,
             self.base_dir.as_deref(),
+            &self.emitter,
+            step,
+        );
+        inject_background_results(
+            messages,
+            self.background.as_deref(),
             &self.emitter,
             step,
         );

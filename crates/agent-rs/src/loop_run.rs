@@ -77,6 +77,9 @@ pub struct RunSpec {
     pub recalled_memories: Vec<Memory>,
     pub memory_max_chars: usize,
     pub mcp_status: Vec<Value>,
+    /// The run's background-command ledger; finished commands reach the next
+    /// request as a user notification (ADR-235).
+    pub background: Option<Arc<crate::tools::background::BackgroundTasks>>,
     /// Whether this run's registry carries `todo_write`; only then may the model
     /// be nudged to update its plan.
     pub todo_reminder: bool,
@@ -142,6 +145,7 @@ pub fn run_react_loop(spec: RunSpec) -> Result<String, LoopError> {
         emitter.clone(),
         spec.user_query.clone(),
         spec.provider.clone(),
+        spec.background.clone(),
     );
     let mut seen: HashSet<String> = HashSet::new();
     let mut todo_reminder = spec.todo_reminder.then(TodoReminder::default);

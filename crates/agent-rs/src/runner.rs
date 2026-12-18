@@ -205,6 +205,10 @@ pub fn run_prepared_task_with_broker(
     env.checkpoint =
         checkpoint_rs::CheckpointStore::for_run(prepared.base_dir.as_deref(), &task_id)
             .map(Arc::new);
+    let background = Arc::new(crate::tools::background::BackgroundTasks::new(
+        task_id.clone(),
+    ));
+    env.background = Some(background.clone());
     env.should_stop = Some(cancel.clone());
     let mut registry =
         ToolRegistry::with_schema_protocol(Arc::new(env), tool_names, &schema_protocol);
@@ -247,6 +251,7 @@ pub fn run_prepared_task_with_broker(
         recalled_memories,
         memory_max_chars,
         mcp_status,
+        background: Some(background),
         todo_reminder: enable_tools && has_todo_write,
         should_stop: Some(stop_check),
         provider,
@@ -256,6 +261,9 @@ pub fn run_prepared_task_with_broker(
     };
 
     let outcome = run_react_loop(spec);
+    // The task boundary stops every background session it still owns, on every
+    // outcome (ADR-0008 / ADR-235).
+    crate::tools::process_sessions::stop_task(&task_id);
     if let Some(bridge) = &mcp_bridge {
         bridge.close();
     }

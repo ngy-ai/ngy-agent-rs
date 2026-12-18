@@ -133,6 +133,16 @@ pub fn permission_request_details(
         };
         details.insert("command".to_string(), json!(command));
         details.insert("description".to_string(), json!(description));
+    } else if kind == "exec" && tool == "write_stdin" {
+        let session = py_text_or_empty(arguments.get("session_id"));
+        let chars = py_text_or_empty(arguments.get("chars"));
+        summary = if chars.is_empty() {
+            format!("Poll session {session}")
+        } else {
+            format!("Write to session {session}")
+        };
+        details.insert("session_id".to_string(), json!(session));
+        details.insert("chars".to_string(), json!(truncate_preview(&chars)));
     } else if kind == "exec" {
         let code = py_text_or_empty(arguments.get("code"));
         summary = "Run Python code".to_string();

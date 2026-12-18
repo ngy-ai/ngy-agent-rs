@@ -58,6 +58,7 @@ IMPLEMENTED = [
     "write_file",
     "delete_file",
     "exec_command",
+    "write_stdin",
     "ask_user_question",
 ]
 

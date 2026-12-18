@@ -1,26 +1,32 @@
-//! `exec_command`: run one shell command in the workspace (foreground only), from
+//! `exec_command`: run one shell command in the workspace, from
 //! `agent/tools/exec_command/`.
 //!
-//! Scope of this slice: a foreground command started through the platform shell in
-//! the workspace root, with the source's millisecond timeout clamping, output
-//! capture and model text (`exit_code` / `--- stdout ---` / `--- stderr ---`).
-//! Background sessions, `write_stdin`, TTY allocation, persisted output files and
-//! OS-level process containment are not ported yet; `run_in_background` and `tty`
-//! are refused with an explicit message instead of being silently ignored.
+//! Foreground commands capture stdout/stderr, honor the millisecond timeout and
+//! persist output over the token budget; `run_in_background` starts a session
+//! whose output is appended to a log file and whose stdin `write_stdin` can
+//! type into. Pseudo terminals (ConPTY), Windows Job Objects and POSIX process
+//! groups are not created in this port (ADR-235); `tty` is refused with the
+//! source's reason instead of falling back to pipes.
 
 use std::io::Read;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use chrono::Utc;
 use serde_json::{Value, json};
 
+use crate::output_store::{ensure_dir, new_stem, path_text, persist_text, preview};
+use crate::token_budget::check_text;
+use crate::tools::background::BackgroundCommand;
+use crate::tools::process_sessions::{self, BackgroundStartError, SessionMeta};
 use crate::tools::{ToolEnv, ToolOutcome};
 
 const DEFAULT_TIMEOUT_MS: i64 = 120_000;
 const MIN_TIMEOUT_MS: i64 = 1_000;
-const MAX_TIMEOUT_MS: i64 = 600_000;
-const OUTPUT_CAP_CHARS: usize = 64 * 1024;
+const MAX_TIMEOUT_MS: i64 = 30 * 60 * 1000;
+const DETAILS_OUTPUT_CAP_CHARS: usize = 64 * 1024;
+const DEFAULT_PREVIEW_CHARS: usize = 2000;
 
 fn failure(command: &str, message: &str, reason: &str, extra: Vec<(&str, Value)>) -> ToolOutcome {
     let mut details = serde_json::Map::new();
@@ -54,12 +60,12 @@ fn normalize_timeout(raw: Option<&Value>) -> Result<i64, String> {
     }
 }
 
-fn clip(text: &str) -> (String, bool) {
+fn cap_chars(text: &str, limit: usize) -> (String, bool) {
     let chars: Vec<char> = text.chars().collect();
-    if chars.len() <= OUTPUT_CAP_CHARS {
+    if chars.len() <= limit {
         return (text.to_string(), false);
     }
-    (chars[..OUTPUT_CAP_CHARS].iter().collect(), true)
+    (chars[..limit].iter().collect(), true)
 }
 
 fn describe_command(command: &str, description: Option<&str>) -> String {
@@ -137,14 +143,8 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
             vec![],
         );
     }
-    if arguments.get("run_in_background").and_then(Value::as_bool) == Some(true) {
-        return failure(
-            &command,
-            "Background command sessions are not available in this runtime yet.",
-            "background_unavailable",
-            vec![],
-        );
-    }
+    let run_in_background =
+        arguments.get("run_in_background").and_then(Value::as_bool) == Some(true);
     let timeout_ms = match normalize_timeout(arguments.get("timeout")) {
         Ok(value) => value,
         Err(message) => {
@@ -166,6 +166,19 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
             "The workspace root does not exist, so the command has nowhere to start.",
             "workspace_missing",
             vec![],
+        );
+    }
+    let disabled_by_caller = arguments
+        .get("dangerouslyDisableSandbox")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    if run_in_background {
+        return execute_background(
+            env,
+            &command,
+            description.as_deref(),
+            disabled_by_caller,
+            &cwd,
         );
     }
     let started = Instant::now();
@@ -217,28 +230,98 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
     let stderr_raw = read_stream(stderr_handle);
     let stdout_decoded = String::from_utf8_lossy(&stdout_raw).to_string();
     let stderr_decoded = String::from_utf8_lossy(&stderr_raw).to_string();
-    let (stdout, stdout_clipped) = clip(&stdout_decoded);
-    let (stderr, stderr_clipped) = clip(&stderr_decoded);
-    let output_truncated = stdout_clipped || stderr_clipped;
+    let binary = stdout_raw.contains(&0) || stderr_raw.contains(&0);
     let duration_ms = started.elapsed().as_millis() as i64;
-    let model_text = foreground_text(
+    let stopped_by_task = interrupted_by.as_deref() == Some("stopped_by_task");
+    let display_text = foreground_text(
         exit_code,
-        &stdout,
-        &stderr,
+        &stdout_decoded,
+        &stderr_decoded,
         interrupted,
         timeout_ms,
-        interrupted_by.as_deref() == Some("stopped_by_task"),
+        stopped_by_task,
     );
+    let stored_text = display_text.clone();
+    let combined = if !stdout_decoded.is_empty() && !stderr_decoded.is_empty() {
+        format!("{stdout_decoded}\n{stderr_decoded}")
+    } else if !stdout_decoded.is_empty() {
+        stdout_decoded.clone()
+    } else {
+        stderr_decoded.clone()
+    };
+    let directory = ensure_dir(&env.output_directory()).ok();
+    let mut persisted_path: Option<String> = None;
+    let mut stdout_for_details = stdout_decoded.clone();
+    let mut stderr_for_details = stderr_decoded.clone();
+    let mut output_truncated = false;
+    let exit_text = exit_code
+        .map(|code| code.to_string())
+        .unwrap_or_else(|| "unknown".to_string());
+    let model_text = if binary {
+        if let Some(directory) = &directory
+            && let Ok(path) = persist_text(
+                directory,
+                &format!("{}.txt", new_stem("")),
+                &stored_text,
+            )
+        {
+            persisted_path = Some(path_text(&path));
+        }
+        let where_text = persisted_path
+            .clone()
+            .unwrap_or_else(|| "an unpersisted location".to_string());
+        let mut text = format!(
+            "exit_code: {exit_text}\nThe command produced binary output ({} bytes on stdout), so it was written to {where_text} instead of being inlined.",
+            stdout_raw.len()
+        );
+        if interrupted {
+            text = format!("The command was stopped after {timeout_ms} ms.\n{text}");
+        }
+        stdout_for_details.clear();
+        stderr_for_details.clear();
+        output_truncated = true;
+        text
+    } else {
+        let report = check_text(&combined, env.max_tokens);
+        if report.ok {
+            display_text
+        } else {
+            if let Some(directory) = &directory
+                && let Ok(path) = persist_text(
+                    directory,
+                    &format!("{}.txt", new_stem("")),
+                    &stored_text,
+                )
+            {
+                persisted_path = Some(path_text(&path));
+            }
+            let where_text = match &persisted_path {
+                Some(path) => format!(
+                    "the full text is at {path}. Read it in slices with read_file (offset/limit)."
+                ),
+                None => "it could not be persisted, so only this preview survives.".to_string(),
+            };
+            stdout_for_details = preview(&stdout_decoded, DEFAULT_PREVIEW_CHARS);
+            stderr_for_details = preview(&stderr_decoded, DEFAULT_PREVIEW_CHARS);
+            output_truncated = true;
+            format!(
+                "exit_code: {exit_text}\nThe output was too large to return ({} bytes); {where_text}\n--- preview ---\n{}",
+                combined.len(),
+                preview(&stored_text, DEFAULT_PREVIEW_CHARS),
+            )
+        }
+    };
+    let (stdout, stdout_clipped) = cap_chars(&stdout_for_details, DETAILS_OUTPUT_CAP_CHARS);
+    let (stderr, stderr_clipped) = cap_chars(&stderr_for_details, DETAILS_OUTPUT_CAP_CHARS);
+    if stdout_clipped || stderr_clipped {
+        output_truncated = true;
+    }
     let title_command = describe_command(&command, description.as_deref());
     let description_text = description
         .as_deref()
         .map(str::trim)
         .unwrap_or("")
         .to_string();
-    let disabled_by_caller = arguments
-        .get("dangerouslyDisableSandbox")
-        .and_then(Value::as_bool)
-        .unwrap_or(false);
     let details = json!({
         "success": true,
         "background": false,
@@ -250,14 +333,14 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
         "stderr": stderr,
         "interrupted": interrupted,
         "interrupted_by": interrupted_by,
-        "persistedOutputPath": Value::Null,
+        "persistedOutputPath": persisted_path,
         "output_truncated": output_truncated,
         "output_encoding": "utf-8",
         "output_decoded_with_replacements": false,
-        "output_binary": stdout_raw.contains(&0) || stderr_raw.contains(&0),
+        "output_binary": binary,
         "output_size": {
-            "characters": stdout_decoded.chars().count() + stderr_decoded.chars().count(),
-            "bytes": stdout_raw.len() + stderr_raw.len(),
+            "characters": combined.chars().count(),
+            "bytes": combined.len(),
         },
         "duration_ms": duration_ms,
         "tty": false,
@@ -283,6 +366,191 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
     )
 }
 
+fn containment_report(disabled_by_caller: bool) -> Value {
+    json!({
+        "disabled_by_caller": disabled_by_caller,
+        "integrity_level": "unchanged",
+        "note": "Resource limits and process-tree termination only; commands are not confined to the workspace and this is not a security boundary.",
+        "process_tree": "plain",
+        "resource_limits": Value::Null,
+    })
+}
+
+/// `exec_command(run_in_background=True)`: start the command without waiting,
+/// return its pid, session id and log path, and register it as a live session.
+fn execute_background(
+    env: &ToolEnv,
+    command: &str,
+    description: Option<&str>,
+    disabled_by_caller: bool,
+    cwd: &Path,
+) -> ToolOutcome {
+    let started = Instant::now();
+    let directory = match ensure_dir(&env.output_directory()) {
+        Ok(directory) => directory,
+        Err(error) => {
+            return failure(
+                command,
+                &format!("Failed to prepare the output directory: {error}"),
+                "output_directory_failed",
+                vec![],
+            );
+        }
+    };
+    let stem = new_stem("");
+    let log_path = directory.join(format!("{stem}.log"));
+    let description_text = description
+        .map(str::trim)
+        .unwrap_or("")
+        .to_string();
+    let workspace = env.workspace_string();
+    let meta = SessionMeta {
+        command: command.to_string(),
+        description: description_text.clone(),
+        cwd: path_text(cwd),
+        tty: false,
+    };
+    let mut spawned = None;
+    let mut last_error: Option<std::io::Error> = None;
+    for (family, program, args) in shell_candidates(command) {
+        match process_sessions::spawn_background(
+            &args,
+            program,
+            cwd,
+            &log_path,
+            &env.task_id,
+            &workspace,
+            meta.clone(),
+        ) {
+            Ok(session) => {
+                spawned = Some((session, family, format!("{program} ({family})")));
+                break;
+            }
+            Err(BackgroundStartError::Limit(limit)) => {
+                return failure(
+                    command,
+                    &format!(
+                        "This task already has {limit} background commands running. Finish one with write_stdin, or stop one, before starting another."
+                    ),
+                    "too_many_sessions",
+                    vec![("limit", json!(limit))],
+                );
+            }
+            Err(BackgroundStartError::Io(error)) => last_error = Some(error),
+        }
+    }
+    let Some((session, shell_family, shell_description)) = spawned else {
+        let detail = last_error
+            .map(|error| error.to_string())
+            .unwrap_or_else(|| "no shell available".to_string());
+        return failure(
+            command,
+            &format!("Failed to start the command: {detail}"),
+            "spawn_failed",
+            vec![],
+        );
+    };
+    let log_text = path_text(&log_path);
+    let pid_file_path = directory.join(format!("{stem}.pid.json"));
+    let pid_info = json!({
+        "pid": session.pid,
+        "session_id": session.process_id,
+        "kind": "plain",
+        "command": command,
+        "description": description_text,
+        "cwd": path_text(cwd),
+        "shell": shell_description,
+        "tty": false,
+        "started_at": Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Micros, false),
+        "log": log_text,
+    });
+    if let Ok(text) = serde_json::to_string_pretty(&pid_info) {
+        let _ = std::fs::write(&pid_file_path, text);
+    }
+    if let Some(background) = &env.background {
+        background.track(BackgroundCommand {
+            session_id: session.process_id.clone(),
+            pid: session.pid,
+            command: command.to_string(),
+            description: description_text.clone(),
+            log_path: log_text.clone(),
+            tty: false,
+        });
+    }
+    let model_text = format!(
+        "Started in the background (pid {}, session_id {}). Output is being written to {log_text}; read it with read_file, or use write_stdin to type into this session and read what it prints. It is stopped when the task ends.",
+        session.pid, session.process_id
+    );
+    let details = json!({
+        "success": true,
+        "background": true,
+        "pid": session.pid,
+        "session_id": session.process_id,
+        "stdout": "",
+        "stderr": "",
+        "interrupted": false,
+        "persistedOutputPath": log_text,
+        "pidFile": path_text(&pid_file_path),
+        "containment": containment_report(disabled_by_caller),
+        "duration_ms": started.elapsed().as_millis() as i64,
+        "command": command,
+        "cwd": path_text(cwd),
+        "description": description_text,
+        "tty": false,
+        "shell": shell_description,
+        "shell_family": shell_family,
+        "withheld_env_vars": 2,
+    });
+    ToolOutcome::with_event(
+        model_text,
+        "exec",
+        format!(
+            "exec_command : {}",
+            describe_command(command, description)
+        ),
+        details,
+    )
+}
+
+fn shell_candidates(command: &str) -> Vec<(&'static str, &'static str, Vec<String>)> {
+    let mut candidates: Vec<(&'static str, &'static str, Vec<String>)> = Vec::new();
+    #[cfg(windows)]
+    {
+        candidates.push((
+            "powershell",
+            "pwsh",
+            vec![
+                "-NoLogo".to_string(),
+                "-NoProfile".to_string(),
+                "-NonInteractive".to_string(),
+                "-Command".to_string(),
+                command.to_string(),
+            ],
+        ));
+        candidates.push((
+            "powershell",
+            "powershell",
+            vec![
+                "-NoLogo".to_string(),
+                "-NoProfile".to_string(),
+                "-NonInteractive".to_string(),
+                "-Command".to_string(),
+                command.to_string(),
+            ],
+        ));
+        candidates.push(("cmd", "cmd", vec!["/C".to_string(), command.to_string()]));
+    }
+    #[cfg(not(windows))]
+    {
+        candidates.push((
+            "posix",
+            "sh",
+            vec!["-c".to_string(), command.to_string()],
+        ));
+    }
+    candidates
+}
+
 fn spawn_shell(
     command: &str,
     cwd: &PathBuf,
@@ -293,39 +561,8 @@ fn spawn_shell(
     &'static str,
     String,
 )> {
-    let mut candidates: Vec<(&'static str, &'static str, Vec<&str>)> = Vec::new();
-    #[cfg(windows)]
-    {
-        candidates.push((
-            "powershell",
-            "pwsh",
-            vec![
-                "-NoLogo",
-                "-NoProfile",
-                "-NonInteractive",
-                "-Command",
-                command,
-            ],
-        ));
-        candidates.push((
-            "powershell",
-            "powershell",
-            vec![
-                "-NoLogo",
-                "-NoProfile",
-                "-NonInteractive",
-                "-Command",
-                command,
-            ],
-        ));
-        candidates.push(("cmd", "cmd", vec!["/C", command]));
-    }
-    #[cfg(not(windows))]
-    {
-        candidates.push(("posix", "sh", vec!["-c", command]));
-    }
     let mut last_error = None;
-    for (family, program, args) in candidates {
+    for (family, program, args) in shell_candidates(command) {
         let mut builder = Command::new(program);
         builder.args(&args);
         builder

@@ -177,6 +177,7 @@ fn tool_scenarios_match_the_source() {
             session_id: String::new(),
             task_id: String::new(),
             checkpoint: None,
+            background: None,
             should_stop: None,
             permission_mode: PermissionMode::AutoApprove,
         };

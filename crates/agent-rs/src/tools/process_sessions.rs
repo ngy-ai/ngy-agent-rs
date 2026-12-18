@@ -1,0 +1,366 @@
+//! Live background commands that are still open, keyed by a short session id,
+//! from `agent/tools/process_store.py` and the background half of
+//! `agent/tools/exec_command/runtime.py`.
+//!
+//! Ownership is part of the contract: a session belongs to the task and
+//! workspace that started it, and a foreign id is answered exactly like an
+//! unknown one. A task may hold at most eight sessions; a finished session is
+//! swept before the next registration, and sessions older than the TTL are
+//! stopped. Windows Job Objects / POSIX process groups are not created in this
+//! port: stopping a session terminates the direct child (see ADR-235).
+
+use std::collections::HashMap;
+use std::fs::OpenOptions;
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+use uuid::Uuid;
+
+/// 4 bytes -> 8 hex characters, short enough to read in a prompt.
+pub const SESSION_ID_BYTES: usize = 4;
+/// A task may hold at most this many live sessions at once.
+pub const MAX_LIVE_SESSIONS_PER_TASK: usize = 8;
+/// Sessions older than this are stopped and forgotten.
+pub const SESSION_TTL_SECONDS: u64 = 30 * 60;
+
+/// Why a background start did not become a session: the task's limit, or the
+/// OS refusing to spawn the process.
+pub enum BackgroundStartError {
+    Limit(usize),
+    Io(std::io::Error),
+}
+
+impl From<std::io::Error> for BackgroundStartError {
+    fn from(error: std::io::Error) -> Self {
+        Self::Io(error)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionMeta {
+    pub command: String,
+    pub description: String,
+    pub cwd: String,
+    pub tty: bool,
+}
+
+/// One background command, still reachable by its id.
+pub struct BackgroundSession {
+    pub process_id: String,
+    pub pid: u32,
+    pub log_path: PathBuf,
+    pub task_id: String,
+    pub workspace: String,
+    pub meta: SessionMeta,
+    child: Mutex<Child>,
+    stdin: Mutex<Option<ChildStdin>>,
+    read_offset: Mutex<u64>,
+    created_at: Instant,
+}
+
+impl BackgroundSession {
+    /// The exit code once the command is gone; `None` while it runs.
+    pub fn poll(&self) -> Option<i32> {
+        let mut child = self.child.lock().unwrap_or_else(|error| error.into_inner());
+        match child.try_wait() {
+            Ok(Some(status)) => Some(status.code().unwrap_or(-1)),
+            Ok(None) => None,
+            Err(_) => Some(-1),
+        }
+    }
+
+    pub fn running(&self) -> bool {
+        self.poll().is_none()
+    }
+
+    pub fn exit_code(&self) -> Option<i32> {
+        self.poll()
+    }
+
+    pub fn wait_timeout(&self, timeout: Duration) -> bool {
+        let deadline = Instant::now() + timeout;
+        loop {
+            if self.poll().is_some() {
+                return true;
+            }
+            if Instant::now() >= deadline {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    pub fn has_stdin(&self) -> bool {
+        self.stdin
+            .lock()
+            .map(|stream| stream.is_some())
+            .unwrap_or(false)
+    }
+
+    /// Type into the command's stdin pipe; a missing pipe is `no_stdin`.
+    pub fn write_input(&self, bytes: &[u8]) -> std::io::Result<()> {
+        let mut guard = self.stdin.lock().unwrap_or_else(|error| error.into_inner());
+        let Some(stream) = guard.as_mut() else {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                "This session has no writable stdin.",
+            ));
+        };
+        stream.write_all(bytes)?;
+        stream.flush()
+    }
+
+    pub fn close_input(&self) {
+        let mut guard = self.stdin.lock().unwrap_or_else(|error| error.into_inner());
+        if let Some(mut stream) = guard.take() {
+            let _ = stream.flush();
+        }
+    }
+
+    /// Stop the command (there is no graceful equivalent on Windows; the direct
+    /// child is terminated, see the module note).
+    pub fn stop(&self) {
+        let mut child = self.child.lock().unwrap_or_else(|error| error.into_inner());
+        let _ = child.kill();
+    }
+
+    pub fn interrupt(&self) {
+        self.stop();
+    }
+
+    pub fn kill(&self) {
+        self.stop();
+    }
+
+    /// Bytes appended to the log since the last read, advancing the cursor.
+    pub fn read_new(&self) -> Vec<u8> {
+        let mut offset = self
+            .read_offset
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let Ok(mut file) = std::fs::File::open(&self.log_path) else {
+            return Vec::new();
+        };
+        if file.seek(SeekFrom::Start(*offset)).is_err() {
+            return Vec::new();
+        }
+        let mut chunk = Vec::new();
+        if file.read_to_end(&mut chunk).is_err() {
+            return Vec::new();
+        }
+        *offset += chunk.len() as u64;
+        chunk
+    }
+}
+
+fn sessions() -> &'static Mutex<HashMap<String, Arc<BackgroundSession>>> {
+    static SESSIONS: OnceLock<Mutex<HashMap<String, Arc<BackgroundSession>>>> = OnceLock::new();
+    SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+pub fn new_process_id() -> String {
+    Uuid::new_v4().simple().to_string()[..SESSION_ID_BYTES * 2].to_string()
+}
+
+/// Start one background command: its output goes straight to `log_path`, its
+/// stdin is a pipe for `write_stdin`, and the child is registered as a session.
+pub fn spawn_background(
+    argv: &[String],
+    program: &str,
+    cwd: &Path,
+    log_path: &Path,
+    task_id: &str,
+    workspace: &str,
+    meta: SessionMeta,
+) -> Result<Arc<BackgroundSession>, BackgroundStartError> {
+    let stdout = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log_path)?;
+    let stderr = stdout.try_clone()?;
+    let mut command = Command::new(program);
+    command
+        .args(argv)
+        .current_dir(cwd)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::from(stdout))
+        .stderr(Stdio::from(stderr));
+    let mut child = command.spawn()?;
+    let stdin = child.stdin.take();
+    let pid = child.id();
+    match register(child, stdin, log_path, task_id, workspace, meta) {
+        Ok(session) => Ok(session),
+        Err((_, mut child)) => {
+            let _ = child.kill();
+            let _ = pid;
+            Err(BackgroundStartError::Limit(MAX_LIVE_SESSIONS_PER_TASK))
+        }
+    }
+}
+
+/// Remember a started command; `Err` gives the child back so the caller can
+/// terminate a refused start (the task already holds the maximum sessions).
+pub fn register(
+    child: Child,
+    stdin: Option<ChildStdin>,
+    log_path: &Path,
+    task_id: &str,
+    workspace: &str,
+    meta: SessionMeta,
+) -> Result<Arc<BackgroundSession>, (usize, Child)> {
+    sweep();
+    let pid = child.id();
+    let mut sessions = sessions().lock().unwrap_or_else(|error| error.into_inner());
+    let owned = sessions
+        .values()
+        .filter(|session| session.task_id == task_id)
+        .count();
+    if owned >= MAX_LIVE_SESSIONS_PER_TASK {
+        return Err((MAX_LIVE_SESSIONS_PER_TASK, child));
+    }
+    let mut process_id = new_process_id();
+    while sessions.contains_key(&process_id) {
+        process_id = new_process_id();
+    }
+    let session = Arc::new(BackgroundSession {
+        process_id: process_id.clone(),
+        pid,
+        log_path: log_path.to_path_buf(),
+        task_id: task_id.to_string(),
+        workspace: workspace.to_string(),
+        meta,
+        child: Mutex::new(child),
+        stdin: Mutex::new(stdin),
+        read_offset: Mutex::new(0),
+        created_at: Instant::now(),
+    });
+    sessions.insert(process_id, session.clone());
+    Ok(session)
+}
+
+/// The session for `process_id`, or `None`. `task_id` / `workspace` are a
+/// capability check: a mismatch reads exactly like "no such session".
+pub fn get(
+    process_id: &str,
+    task_id: Option<&str>,
+    workspace: Option<&str>,
+) -> Option<Arc<BackgroundSession>> {
+    let sessions = sessions().lock().unwrap_or_else(|error| error.into_inner());
+    let session = sessions.get(process_id.trim())?.clone();
+    if let Some(task_id) = task_id
+        && session.task_id != task_id
+    {
+        return None;
+    }
+    if let Some(workspace) = workspace
+        && session.workspace != workspace
+    {
+        return None;
+    }
+    Some(session)
+}
+
+pub fn list_sessions() -> Vec<Arc<BackgroundSession>> {
+    sessions()
+        .lock()
+        .map(|sessions| sessions.values().cloned().collect())
+        .unwrap_or_default()
+}
+
+pub fn find_by_pid(pid: u32) -> Option<Arc<BackgroundSession>> {
+    sessions()
+        .lock()
+        .ok()?
+        .values()
+        .find(|session| session.pid == pid)
+        .cloned()
+}
+
+pub fn for_task(task_id: &str) -> Vec<Arc<BackgroundSession>> {
+    list_sessions()
+        .into_iter()
+        .filter(|session| session.task_id == task_id)
+        .collect()
+}
+
+/// Forget a finished session and release its handles.
+pub fn retire(session: &Arc<BackgroundSession>) {
+    forget(&session.process_id);
+    session.close_input();
+}
+
+pub fn forget(process_id: &str) -> Option<Arc<BackgroundSession>> {
+    sessions()
+        .lock()
+        .ok()
+        .and_then(|mut sessions| sessions.remove(process_id))
+}
+
+fn stop_session(session: &Arc<BackgroundSession>) {
+    forget(&session.process_id);
+    session.interrupt();
+    session.close_input();
+}
+
+/// Stop and forget every session a task still owns; returns how many.
+pub fn stop_task(task_id: &str) -> usize {
+    let wanted = task_id.trim();
+    if wanted.is_empty() {
+        return 0;
+    }
+    let owned: Vec<Arc<BackgroundSession>> = sessions()
+        .lock()
+        .map(|sessions| {
+            sessions
+                .values()
+                .filter(|session| session.task_id == wanted)
+                .cloned()
+                .collect()
+        })
+        .unwrap_or_default();
+    for session in &owned {
+        stop_session(session);
+    }
+    owned.len()
+}
+
+/// Forget finished sessions and stop ones past their TTL; runs before every
+/// registration so a model that forgets to poll cannot consume the store.
+pub fn sweep() -> usize {
+    let now = Instant::now();
+    let stale: Vec<Arc<BackgroundSession>> = {
+        let Ok(mut sessions) = sessions().lock() else {
+            return 0;
+        };
+        let ids: Vec<String> = sessions
+            .values()
+            .filter(|session| {
+                !session.running()
+                    || now.duration_since(session.created_at).as_secs() > SESSION_TTL_SECONDS
+            })
+            .map(|session| session.process_id.clone())
+            .collect();
+        ids.into_iter()
+            .filter_map(|id| sessions.remove(&id))
+            .collect()
+    };
+    for session in &stale {
+        if session.running() {
+            session.interrupt();
+        }
+        session.close_input();
+    }
+    stale.len()
+}
+
+/// Stop and forget one session (used by tests and shutdown paths).
+pub fn stop(process_id: &str) -> bool {
+    let Some(session) = get(process_id, None, None) else {
+        return false;
+    };
+    stop_session(&session);
+    true
+}

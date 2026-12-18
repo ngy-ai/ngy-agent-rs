@@ -513,6 +513,37 @@
     }
    },
    {
+    "name": "write_stdin",
+    "description": "Type into a command that exec_command left running, and read what it prints back. Pass the 'session_id' that exec_command returned for a command still running. Set 'chars' to write text to the command's stdin (include '\\n' to send a line); leave 'chars' empty to read new output from a command you already know is running - the end of a background command arrives as a <task_notification>, so polling is not how you learn it is over. A 'chars' equal to Ctrl-C ('\\u0003') interrupts the command instead of writing it. 'yield_time_ms' bounds how long to wait for output and 'max_output_tokens' bounds how much is returned. The result says whether the command is still running (it prints a session_id) or has finished (it prints an exit_code); a finished session cannot be reused.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "session_id": {
+       "type": "string",
+       "description": "The session id exec_command returned for a command still running. A finished session is rejected."
+      },
+      "chars": {
+       "type": "string",
+       "description": "Text to write to the command's stdin. Empty (the default) only polls for new output. A single Ctrl-C character ('\\u0003') interrupts the command."
+      },
+      "yield_time_ms": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 300000,
+       "description": "How long to wait for output, in MILLISECONDS. A poll (empty 'chars') is raised to at least 5000 and capped at 300000; a write waits at most 30000. Defaults to 250."
+      },
+      "max_output_tokens": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "Token budget for the returned output. Defaults to 10000; a larger request may be capped by policy. Output above the budget is persisted and its path is returned."
+      }
+     },
+     "required": [
+      "session_id"
+     ]
+    }
+   },
+   {
     "name": "ask_user_question",
     "description": "Ask the user one to three short questions and wait for the answers. Use it when the decision is genuinely the user's - which of two designs to take, which environment to target, whether to replace something - and the answer changes what you do next. Do not use it to ask permission: tool calls are confirmed by the client, not by you. Ask every question you need in one call (at most three), keep each to a single sentence, give two or three mutually exclusive options, and put the option you recommend first with '(Recommended)' at the end of its label. Do not add an 'Other' option: the client adds a free-form one to every question. The result is JSON keyed by each question's id ('{\"answers\": {\"<id>\": {\"answers\": [...]}}}'); an option the user picked appears as its label, anything they typed appears as another entry, and a question they skipped has an empty list. The wait has no time limit: the call returns when the user answers, or with an empty answer set when no client is connected or the task is stopped - the result says why, and then you decide yourself with the information you have, state the assumption you made, and do not ask again.",
     "input_schema": {
@@ -1084,6 +1115,37 @@
     }
    },
    {
+    "name": "write_stdin",
+    "description": "Type into a command that exec_command left running, and read what it prints back. Pass the 'session_id' that exec_command returned for a command still running. Set 'chars' to write text to the command's stdin (include '\\n' to send a line); leave 'chars' empty to read new output from a command you already know is running - the end of a background command arrives as a <task_notification>, so polling is not how you learn it is over. A 'chars' equal to Ctrl-C ('\\u0003') interrupts the command instead of writing it. 'yield_time_ms' bounds how long to wait for output and 'max_output_tokens' bounds how much is returned. The result says whether the command is still running (it prints a session_id) or has finished (it prints an exit_code); a finished session cannot be reused.",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "session_id": {
+       "type": "string",
+       "description": "The session id exec_command returned for a command still running. A finished session is rejected."
+      },
+      "chars": {
+       "type": "string",
+       "description": "Text to write to the command's stdin. Empty (the default) only polls for new output. A single Ctrl-C character ('\\u0003') interrupts the command."
+      },
+      "yield_time_ms": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 300000,
+       "description": "How long to wait for output, in MILLISECONDS. A poll (empty 'chars') is raised to at least 5000 and capped at 300000; a write waits at most 30000. Defaults to 250."
+      },
+      "max_output_tokens": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "Token budget for the returned output. Defaults to 10000; a larger request may be capped by policy. Output above the budget is persisted and its path is returned."
+      }
+     },
+     "required": [
+      "session_id"
+     ]
+    }
+   },
+   {
     "name": "ask_user_question",
     "description": "Ask the user one to three short questions and wait for the answers. Use it when the decision is genuinely the user's - which of two designs to take, which environment to target, whether to replace something - and the answer changes what you do next. Do not use it to ask permission: tool calls are confirmed by the client, not by you. Ask every question you need in one call (at most three), keep each to a single sentence, give two or three mutually exclusive options, and put the option you recommend first with '(Recommended)' at the end of its label. Do not add an 'Other' option: the client adds a free-form one to every question. The result is JSON keyed by each question's id ('{\"answers\": {\"<id>\": {\"answers\": [...]}}}'); an option the user picked appears as its label, anything they typed appears as another entry, and a question they skipped has an empty list. The wait has no time limit: the call returns when the user answers, or with an empty answer set when no client is connected or the task is stopped - the result says why, and then you decide yourself with the information you have, state the assumption you made, and do not ask again.",
     "input_schema": {
@@ -1651,6 +1713,37 @@
      },
      "required": [
       "command"
+     ]
+    }
+   },
+   {
+    "name": "write_stdin",
+    "description": "Type into a command that exec_command left running, and read what it prints back. Pass the 'session_id' that exec_command returned for a command still running. Set 'chars' to write text to the command's stdin (include '\\n' to send a line); leave 'chars' empty to read new output from a command you already know is running - the end of a background command arrives as a <task_notification>, so polling is not how you learn it is over. A 'chars' equal to Ctrl-C ('\\u0003') interrupts the command instead of writing it. 'yield_time_ms' bounds how long to wait for output and 'max_output_tokens' bounds how much is returned. The result says whether the command is still running (it prints a session_id) or has finished (it prints an exit_code); a finished session cannot be reused.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "session_id": {
+       "type": "string",
+       "description": "The session id exec_command returned for a command still running. A finished session is rejected."
+      },
+      "chars": {
+       "type": "string",
+       "description": "Text to write to the command's stdin. Empty (the default) only polls for new output. A single Ctrl-C character ('\\u0003') interrupts the command."
+      },
+      "yield_time_ms": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 300000,
+       "description": "How long to wait for output, in MILLISECONDS. A poll (empty 'chars') is raised to at least 5000 and capped at 300000; a write waits at most 30000. Defaults to 250."
+      },
+      "max_output_tokens": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "Token budget for the returned output. Defaults to 10000; a larger request may be capped by policy. Output above the budget is persisted and its path is returned."
+      }
+     },
+     "required": [
+      "session_id"
      ]
     }
    },
@@ -2299,6 +2392,41 @@
    },
    {
     "toolSpec": {
+     "name": "write_stdin",
+     "description": "Type into a command that exec_command left running, and read what it prints back. Pass the 'session_id' that exec_command returned for a command still running. Set 'chars' to write text to the command's stdin (include '\\n' to send a line); leave 'chars' empty to read new output from a command you already know is running - the end of a background command arrives as a <task_notification>, so polling is not how you learn it is over. A 'chars' equal to Ctrl-C ('\\u0003') interrupts the command instead of writing it. 'yield_time_ms' bounds how long to wait for output and 'max_output_tokens' bounds how much is returned. The result says whether the command is still running (it prints a session_id) or has finished (it prints an exit_code); a finished session cannot be reused.",
+     "inputSchema": {
+      "json": {
+       "type": "object",
+       "properties": {
+        "session_id": {
+         "type": "string",
+         "description": "The session id exec_command returned for a command still running. A finished session is rejected."
+        },
+        "chars": {
+         "type": "string",
+         "description": "Text to write to the command's stdin. Empty (the default) only polls for new output. A single Ctrl-C character ('\\u0003') interrupts the command."
+        },
+        "yield_time_ms": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 300000,
+         "description": "How long to wait for output, in MILLISECONDS. A poll (empty 'chars') is raised to at least 5000 and capped at 300000; a write waits at most 30000. Defaults to 250."
+        },
+        "max_output_tokens": {
+         "type": "integer",
+         "minimum": 1,
+         "description": "Token budget for the returned output. Defaults to 10000; a larger request may be capped by policy. Output above the budget is persisted and its path is returned."
+        }
+       },
+       "required": [
+        "session_id"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "toolSpec": {
      "name": "ask_user_question",
      "description": "Ask the user one to three short questions and wait for the answers. Use it when the decision is genuinely the user's - which of two designs to take, which environment to target, whether to replace something - and the answer changes what you do next. Do not use it to ask permission: tool calls are confirmed by the client, not by you. Ask every question you need in one call (at most three), keep each to a single sentence, give two or three mutually exclusive options, and put the option you recommend first with '(Recommended)' at the end of its label. Do not add an 'Other' option: the client adds a free-form one to every question. The result is JSON keyed by each question's id ('{\"answers\": {\"<id>\": {\"answers\": [...]}}}'); an option the user picked appears as its label, anything they typed appears as another entry, and a question they skipped has an empty list. The wait has no time limit: the call returns when the user answers, or with an empty answer set when no client is connected or the task is stopped - the result says why, and then you decide yourself with the information you have, state the assumption you made, and do not ask again.",
      "inputSchema": {
@@ -2564,7 +2692,7 @@
       "content": [
        {
         "type": "tool_use",
-        "id": "6d8e239a-ddfd-427d-9b6b-d059af34cae3",
+        "id": "2c6ddc76-0043-4868-9604-3c248b56f8f4",
         "name": "glob",
         "input": {}
        },
@@ -2676,7 +2804,7 @@
       "content": [
        {
         "type": "tool_use",
-        "id": "bd6479fa-c1dd-4a49-8037-f2a7c664fbca",
+        "id": "5370fb28-5adf-4c80-8246-0a685aed72ee",
         "name": "glob",
         "input": {}
        },

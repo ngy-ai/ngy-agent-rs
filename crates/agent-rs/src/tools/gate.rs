@@ -35,7 +35,7 @@ impl ToolRegistry {
             | "ask_user_question" => "none",
             "glob" | "grep" | "read_file" | "web_fetch" | "web_search" => "read",
             "edit_file" | "write_file" | "delete_file" => "write",
-            "exec_command" => "exec",
+            "exec_command" | "write_stdin" => "exec",
             _ => "none",
         }
     }
@@ -83,6 +83,11 @@ impl ToolRegistry {
                     Some(command.to_string())
                 }
             }
+            "write_stdin" => {
+                let session = arguments.get("session_id").and_then(Value::as_str)?;
+                let session = session.trim();
+                (!session.is_empty()).then(|| format!("session:{session}"))
+            }
             _ => None,
         }
     }
@@ -91,7 +96,7 @@ impl ToolRegistry {
         let scopes: &[&str] = match name {
             // A standing rule for a single delete is meaningless: the target is
             // one file, and the source offers only "this task" (ADR 0008).
-            "delete_file" => &[SCOPE_ONCE, SCOPE_SESSION],
+            "delete_file" | "write_stdin" => &[SCOPE_ONCE, SCOPE_SESSION],
             _ => &SCOPES,
         };
         scopes.iter().map(|scope| scope.to_string()).collect()

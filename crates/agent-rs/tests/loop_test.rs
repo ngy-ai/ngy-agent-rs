@@ -419,6 +419,7 @@ fn loop_cases_match_the_source() {
             recalled_memories: Vec::new(),
             memory_max_chars: 4000,
             mcp_status: Vec::new(),
+            background: None,
             todo_reminder: false,
             should_stop: stop_check,
             provider: provider.clone(),
