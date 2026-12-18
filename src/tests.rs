@@ -41,5 +41,6 @@ mod tasks_runtime;
 mod tool_test;
 mod tools;
 mod workbench;
+mod workbench_file_pane;
 mod workspace_form;
 mod workspace_menu;
