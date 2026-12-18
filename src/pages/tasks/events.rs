@@ -33,7 +33,7 @@ impl Shell {
             .border_1()
             .border_color(theme.border)
             .bg(theme.muted.opacity(0.15))
-            .child(self.task_panel_header(weak.clone(), "inline"));
+            .child(self.task_panel_header(theme, weak.clone(), "inline"));
         if !self.task_pane.todos.is_empty() {
             panel = panel.child(self.todo_panel(theme, weak.clone()));
         }
@@ -45,11 +45,20 @@ impl Shell {
             .into_any_element()
     }
 
-    /// 面板标题栏：页签在左，右侧是「全屏」与「在新窗口中打开」两枚图标按钮；
+    /// 面板标题栏：页签在左，右侧是深度思考翻译、全屏与「在新窗口中打开」；
     /// 全屏层自己的标题栏把全屏按钮换成关闭按钮（ADR-121）。
-    fn task_panel_header(&self, weak: WeakEntity<Self>, scope: &'static str) -> AnyElement {
+    /// 翻译按钮移到页签行后，点击后的状态提示放在它左侧的弹性槽里（ADR-250）。
+    fn task_panel_header(
+        &self,
+        theme: &Theme,
+        weak: WeakEntity<Self>,
+        scope: &'static str,
+    ) -> AnyElement {
         let lang = self.lang;
         let mut right = h_flex().items_center().gap_1().flex_shrink_0();
+        if !self.events.is_empty() {
+            right = right.child(self.reasoning_translation_button(weak.clone(), scope));
+        }
         if scope != "fullscreen" {
             let target = weak.clone();
             right = right.child(
@@ -109,28 +118,16 @@ impl Shell {
             .min_w(px(0.))
             .flex_wrap()
             .child(self.task_console_tabs(weak, scope))
-            .child(div().flex_1())
+            .child(self.reasoning_translation_notice(theme))
             .child(right)
             .into_any_element()
     }
 
-    fn task_console_body(
-        &self,
-        theme: &Theme,
-        weak: WeakEntity<Self>,
-        task: &Task,
-    ) -> AnyElement {
+    fn task_console_body(&self, theme: &Theme, weak: WeakEntity<Self>, task: &Task) -> AnyElement {
         match self.task_pane.tab {
             TaskTab::Detail => self.task_detail_body(theme, weak, task),
             TaskTab::Events => {
-                let mut body = v_flex()
-                    .w_full()
-                    .min_w(px(0.))
-                    .gap_1()
-                    .pt_2();
-                if !self.events.is_empty() {
-                    body = body.child(self.reasoning_translation_toolbar(theme, weak.clone()));
-                }
+                let mut body = v_flex().w_full().min_w(px(0.)).gap_1().pt_2();
                 if self.events.is_empty() {
                     body = body.child(empty_note(theme, tr(self.lang, "guiRoundNoEvents")));
                 }
@@ -215,7 +212,7 @@ impl Shell {
                             .py_2()
                             .border_b_1()
                             .border_color(theme.border)
-                            .child(self.task_panel_header(weak.clone(), "fullscreen")),
+                            .child(self.task_panel_header(theme, weak.clone(), "fullscreen")),
                     )
                     .child(
                         // 外面必须是 flex 盒：`div()` 是 block，`flex_1` 在 block 里不

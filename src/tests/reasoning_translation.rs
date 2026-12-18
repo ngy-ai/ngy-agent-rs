@@ -64,3 +64,45 @@ fn manual_finish_notice_prefers_deferred_over_done_and_empty() {
     assert_eq!(translation_finish_notice_key(2, 0), "eventsTranslateDone");
     assert_eq!(translation_finish_notice_key(0, 0), "eventsTranslateEmpty");
 }
+
+/// 翻译按钮从事件日志工具栏移到任务面板标题栏（ADR-250）：位于全屏按钮左侧，
+/// 有事件时在两个页签都显示；内联与全屏层用各自的 scope 区分 ElementId。
+#[test]
+fn translation_button_sits_in_the_task_panel_header_before_fullscreen() {
+    let events = include_str!("../pages/tasks/events.rs");
+    let header = events
+        .split("fn task_panel_header(")
+        .nth(1)
+        .and_then(|tail| tail.split("fn task_console_body(").next())
+        .expect("task_panel_header source");
+    let translate_at = header
+        .find("self.reasoning_translation_button(weak.clone(), scope)")
+        .expect("标题栏必须渲染翻译按钮");
+    let fullscreen_at = header
+        .find("{scope}-task-fullscreen")
+        .expect("非全屏标题栏保留全屏按钮");
+    assert!(translate_at < fullscreen_at, "翻译按钮要排在全屏按钮左侧");
+    assert!(
+        header.contains("self.reasoning_translation_notice(theme)"),
+        "翻译状态提示与按钮一起留在标题栏"
+    );
+    assert!(events.contains("self.task_panel_header(theme, weak.clone(), \"inline\")"));
+    assert!(events.contains("self.task_panel_header(theme, weak.clone(), \"fullscreen\")"));
+
+    let body = events
+        .split("fn task_console_body(")
+        .nth(1)
+        .and_then(|tail| tail.split("fn task_console_tabs(").next())
+        .expect("task_console_body source");
+    assert!(
+        !body.contains("reasoning_translation_toolbar"),
+        "日志正文顶部不再保留旧的翻译工具栏"
+    );
+
+    let translation = include_str!("../pages/tasks/translation.rs");
+    assert!(translation.contains("\"{scope}-task-translate-reasoning\""));
+    assert!(translation.contains(".disabled(translating)"));
+    assert!(translation.contains("IconName::Languages"));
+    assert!(translation.contains("this.translate_selected_reasoning(cx);"));
+    assert!(translation.contains(".flex_1().min_w(px(0.)).justify_end()"));
+}

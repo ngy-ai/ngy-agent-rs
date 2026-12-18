@@ -331,49 +331,50 @@ impl Shell {
         .detach();
     }
 
-    /// 事件日志工具栏右端的翻译按钮与提示行。
-    pub(crate) fn reasoning_translation_toolbar(
+    /// 任务面板标题栏右端的翻译按钮（ADR-250）：位于全屏 / 新窗口按钮左侧。
+    /// 内联面板与全屏层会同时挂载，`scope` 保证两层 ElementId 不串。
+    pub(crate) fn reasoning_translation_button(
         &self,
-        theme: &Theme,
         weak: WeakEntity<Self>,
+        scope: &'static str,
     ) -> AnyElement {
         let lang = self.lang;
         let translating = self.reasoning_translation.translating;
         let target = weak;
-        let mut toolbar = h_flex()
-            .w_full()
-            .min_w(px(0.))
-            .items_center()
-            .gap_2()
-            .pb_1()
-            .child(div().flex_1());
+        Button::new(SharedString::from(format!(
+            "{scope}-task-translate-reasoning"
+        )))
+        .ghost()
+        .compact()
+        .disabled(translating)
+        .icon(IconName::Languages)
+        .tooltip(tr(lang, "eventsTranslateReasoning"))
+        .on_click(move |_, _, cx| {
+            cx.stop_propagation();
+            let target = target.clone();
+            let _ = target.update(cx, |this, cx| {
+                this.translate_selected_reasoning(cx);
+            });
+        })
+        .into_any_element()
+    }
+
+    /// 点击翻译后的状态提示（已开始 / 正在翻译 / 完成 / 无内容 / 部分延后），
+    /// 放在标题栏按钮左侧的弹性槽里：无提示时只当占位，窄窗时先截断文字。
+    pub(crate) fn reasoning_translation_notice(&self, theme: &Theme) -> AnyElement {
+        let mut slot = h_flex().flex_1().min_w(px(0.)).justify_end();
         if let Some(notice) = self.reasoning_translation.notice {
-            toolbar = toolbar.child(
+            slot = slot.child(
                 div()
-                    .text_xs()
                     .min_w(px(0.))
-                    .text_ellipsis()
+                    .text_xs()
                     .text_color(theme.muted_foreground)
-                    .child(tr(lang, notice)),
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(tr(self.lang, notice)),
             );
         }
-        toolbar
-            .child(
-                Button::new("events-translate-reasoning")
-                    .ghost()
-                    .compact()
-                    .disabled(translating)
-                    .icon(IconName::Languages)
-                    .tooltip(tr(lang, "eventsTranslateReasoning"))
-                    .on_click(move |_, _, cx| {
-                        cx.stop_propagation();
-                        let target = target.clone();
-                        let _ = target.update(cx, |this, cx| {
-                            this.translate_selected_reasoning(cx);
-                        });
-                    }),
-            )
-            .into_any_element()
+        slot.into_any_element()
     }
 
     /// 「尚未指定翻译模型」引导层：去配置或取消（`TranslationModelDialog.jsx`）。

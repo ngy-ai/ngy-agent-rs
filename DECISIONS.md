@@ -8810,3 +8810,31 @@ Consequences:
 
 - 任务列表改用标准 Accordion：单开状态由受控 `open` 与 `.multiple(false)` 共同保证，展开时带组件的 chevron 旋转与面板动画，标题行具备组件提供的按钮角色 / `aria-expanded`；详情 / 日志仍内联在各自任务项下方。
 - 验证：`cargo test --bin ngy-rust-agent --offline` 307 项全部通过（含新增 2 项）；`cargo build --bin ngy-rust-agent --offline` 通过。变红验证：临时把 `.multiple(false)` 改成 `.multiple(true)`，`task_list_uses_the_gpui_kit_accordion_for_turns` 失败；临时把 `accordion_open_task_id` 的索引加一，`accordion_open_indices_map_to_visible_task_ids` 失败；均复原后通过。临时库副本 + 隔离 `NGY_UI`、125% DPI 实拍：浅色 1280×800 与深色 1280×800 下任务组为 Accordion 卡片，展开任务「生成 README.md」显示内联详情 / 任务日志页签，点面板正文不折叠、点复选框 / 菜单不触发展开、点「全部折叠」收起并保留选中底色；深色 1009×600 窄窗显示窄行排布且展开后元信息落回标题下一行；真实库未写，临时库与进程已清理。
+
+## ADR-250 — 深度思考翻译按钮移到任务面板标题栏
+
+Status: Accepted (2026-12-18)
+
+Context:
+
+- 用户截图红框圈出任务日志页签上方事件列表右端的「将深度思考翻译成当前语言」图标按钮（ADR-234 新增的 `pages/tasks/translation.rs::reasoning_translation_toolbar`），要求把它移到任务面板标题栏右端、全屏按钮左边的空位。
+- 原按钮在任务日志页签里单独占一条工具栏行，导致事件列表顶部多出一条空行；任务面板标题栏右侧本来只有全屏与「在新窗口中打开」两枚图标按钮，中间是留给弹性的空白。
+- 任务面板标题栏（`pages/tasks/events.rs::task_panel_header`）同时服务内联面板与全屏层，两层会同时挂载；旧按钮固定用 `events-translate-reasoning` 作为 ElementId。
+
+Decision:
+
+1. `pages/tasks/events.rs::task_panel_header` 在右侧按钮组的全屏 / 新窗口按钮之前渲染 `Shell::reasoning_translation_button(weak, scope)`：有事件（`!self.events.is_empty()`）时在两个页签都显示，无事件不显示；`scope`（`inline` / `fullscreen`）拼进按钮 id `{scope}-task-translate-reasoning`，保证内联与全屏层同时挂载时状态互不串。
+2. 按钮保留 `ghost` / `compact` / `Languages` 图标 / `eventsTranslateReasoning` tooltip / 翻译中禁用，点击仍调用 `translate_selected_reasoning`；内联时图标在全屏按钮左侧，全屏层时在新窗口按钮左侧（关闭按钮之前），与用户红框一致。
+3. 删除任务日志页签里旧工具栏与 `pb_1` 空行，`task_console_body` 的日志页签直接从事件卡开始；点击后的状态提示（`eventsTranslateStarted` / `Working` / `Done` / `Empty` / `Deferred`）改由 `Shell::reasoning_translation_notice(theme)` 放在标题栏页签与按钮之间的弹性槽里，右对齐、`whitespace_nowrap` + `text_ellipsis` 截断，无提示时只作占位，窄窗不挤掉页签或按钮。
+4. `src/tests/reasoning_translation.rs` 新增 `translation_button_sits_in_the_task_panel_header_before_fullscreen`：扫描 `task_panel_header` 中翻译按钮调用位于 `{scope}-task-fullscreen` 之前、提示槽在标题栏、日志正文不再有旧工具栏，并锁定带 scope 的按钮 id 与禁用 / 图标 / 点击接线。
+
+Deviations:
+
+- 原按钮只在任务日志页签显示（源 Web 的 `EventTimeline` 工具栏）；移到共享标题栏后只要有事件就在「任务详情」与「任务日志」两个页签都显示，对应它翻译的是当前任务的全部深度思考而非某一页签的内容。
+- 旧工具栏的翻译进度提示从事件列表上方独立一行改成标题栏按钮左侧的截断文本。
+- 按钮 ElementId 从固定 `events-translate-reasoning` 改为按 `inline` / `fullscreen` 分 scope；与标题栏其它图标按钮（`{scope}-task-fullscreen` 等）的统一防串规则对齐。
+
+Consequences:
+
+- 事件日志顶部不再为翻译按钮额外占一行，按钮固定在「任务详情 / 任务日志」页签右侧、全屏按钮左侧；全屏层出现在新窗口与关闭按钮之前；内联与全屏层可同时各自点击而不会串状态。
+- 验证：`cargo test --bin ngy-rust-agent --offline` 307 项全部通过（含新增 1 项）；`cargo build --offline` 通过；`rustfmt --edition 2024 --check` 对三个改动文件通过；变红验证：临时把翻译按钮调用移到全屏按钮之后，`translation_button_sits_in_the_task_panel_header_before_fullscreen` 在「翻译按钮要排在全屏按钮左侧」处失败，复原后通过。临时副本库 + 隔离 `NGY_UI`、125% DPI 实拍：浅色中文 1280×800 任务「生成 README.md」的任务日志页签标题栏从左到右为页签、`文A`、全屏、新窗口，点击后「没有需要翻译的内容」提示出现在按钮左侧；全屏层标题栏为 `文A`、新窗口、关闭；1009×600 窄窗标题栏仍在一行内且长提示自动省略；未配置翻译模型时点击仍弹出「尚未指定翻译模型」引导层；临时库、临时 UI、截图与进程已清理，真实库未写。
