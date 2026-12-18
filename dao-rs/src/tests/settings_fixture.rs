@@ -57,7 +57,7 @@ fn store_with(settings: &serde_json::Map<String, serde_json::Value>) -> Store {
         )
         .expect("insert setting");
     }
-    Store { conn }
+    Store { conn, path: None }
 }
 
 #[test]

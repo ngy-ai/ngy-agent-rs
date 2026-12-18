@@ -24,7 +24,7 @@ fn store() -> Store {
         .to_string();
     let conn = rusqlite::Connection::open_in_memory().expect("in-memory database");
     conn.execute_batch(&dump).expect("the fixture dump replays");
-    Store { conn }
+    Store { conn, path: None }
 }
 
 fn to_json<T: Serialize + ?Sized>(value: &T) -> serde_json::Value {

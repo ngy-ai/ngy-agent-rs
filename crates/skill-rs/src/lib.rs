@@ -48,7 +48,7 @@ pub use github::{
     github_url_to_skills, github_url_to_skills_with, parse_github_url,
 };
 pub use install::{
-    InstalledSkill, SkillFile, SourceError, install_into_roots, install_skill_files,
+    InstalledSkill, MAX_FILES, SkillFile, SourceError, install_into_roots, install_skill_files,
     install_skills_into_roots, validate_skill_name,
 };
 pub use zip_source::zip_bytes_to_files;

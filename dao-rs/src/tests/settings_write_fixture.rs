@@ -48,7 +48,7 @@ fn store() -> Store {
         [],
     )
     .expect("model row");
-    Store { conn }
+    Store { conn, path: None }
 }
 
 fn rows(store: &Store) -> serde_json::Value {

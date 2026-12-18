@@ -43,7 +43,7 @@ fn fixture() -> Value {
 fn store() -> Store {
     let conn = rusqlite::Connection::open_in_memory().expect("in-memory database");
     conn.execute_batch(SCHEMA).expect("schema");
-    Store { conn }
+    Store { conn, path: None }
 }
 
 /// pydantic's `int` in lax mode: a JSON integer, an integral float, a bool, or

@@ -678,5 +678,47 @@
    },
    "strict": false
   }
+ },
+ "skill_create": {
+  "type": "function",
+  "function": {
+   "name": "skill_create",
+   "description": "Save a reusable skill into the skill library. A skill is a folder with a SKILL.md whose frontmatter carries the display name and the description, plus optional Markdown/TXT/JSON/YAML/CSV resource files; a later session picks the skill up from the library by that description. Call it when the user asks to create, capture or formalize a skill - for example 'remember this workflow as a skill' - and after you have clarified with the user what the skill should do.\n\nRules: the 'name' argument is the directory name and must match ^[a-z0-9][a-z0-9._-]{0,63}$ (lowercase ASCII slug, at most 64 characters, e.g. 'weekly-report'); the display name in any language goes into SKILL.md frontmatter 'name' and 'description' says when the skill applies. Content is instruction-only text - no scripts, no binaries. At most 128 files. An existing skill is never overwritten; pick another name or tell the user how to update it. The result says whether the skill was saved and where.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "Lowercase ASCII directory name for the skill, e.g. 'weekly-report'. The display name belongs in SKILL.md frontmatter."
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "path": {
+         "type": "string",
+         "description": "Relative POSIX path inside the skill folder, e.g. 'SKILL.md'."
+        },
+        "content": {
+         "type": "string",
+         "description": "UTF-8 text of the file."
+        }
+       },
+       "required": [
+        "path",
+        "content"
+       ]
+      },
+      "description": "The skill's files; must include a top-level SKILL.md with frontmatter 'name' and 'description'."
+     }
+    },
+    "required": [
+     "name",
+     "files"
+    ]
+   },
+   "strict": false
+  }
  }
 }

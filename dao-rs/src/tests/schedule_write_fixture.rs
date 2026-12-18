@@ -102,7 +102,7 @@ fn store(data: &serde_json::Value) -> Store {
         )
         .expect("insert workspace");
     }
-    Store { conn }
+    Store { conn, path: None }
 }
 
 fn input_from(payload: &serde_json::Value) -> ScheduleInput {

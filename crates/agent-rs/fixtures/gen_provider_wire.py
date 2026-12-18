@@ -60,6 +60,7 @@ IMPLEMENTED = [
     "exec_command",
     "write_stdin",
     "ask_user_question",
+    "skill_create",
 ]
 
 UUID_RE = re.compile(

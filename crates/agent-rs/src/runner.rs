@@ -198,6 +198,10 @@ pub fn run_prepared_task_with_broker(
     env.scratch_dir = Some(scratch_dir);
     env.max_tokens = prepared.model.max_input_tokens;
     env.store = Some(store.clone());
+    env.skills_root = Some({
+        let guard = store.lock().unwrap_or_else(|error| error.into_inner());
+        crate::tools::skill_create::resolve_skills_root(&guard)
+    });
     env.memory_enabled = memory_enabled;
     env.prompts = prompts;
     env.session_id = prepared.task.session_id.clone();

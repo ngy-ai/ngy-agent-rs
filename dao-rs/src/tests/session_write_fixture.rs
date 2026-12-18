@@ -56,7 +56,7 @@ fn fixture() -> serde_json::Value {
 fn seeded_store(single: bool) -> Store {
     let conn = rusqlite::Connection::open_in_memory().expect("in-memory database");
     conn.execute_batch(SCHEMA).expect("schema");
-    let store = Store { conn };
+    let store = Store { conn, path: None };
     let now = "2026-12-14T00:00:00+00:00";
     // The Python store bootstraps one default session; the fixture counts it.
     store

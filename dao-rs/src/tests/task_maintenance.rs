@@ -53,7 +53,7 @@ const SCHEMA: &str = "
 fn store() -> Store {
     let conn = rusqlite::Connection::open_in_memory().expect("in-memory database");
     conn.execute_batch(SCHEMA).expect("schema");
-    Store { conn }
+    Store { conn, path: None }
 }
 
 #[allow(clippy::too_many_arguments)]

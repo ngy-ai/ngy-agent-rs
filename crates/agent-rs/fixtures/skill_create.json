@@ -1,0 +1,398 @@
+{
+ "_source": "agent/tools/skill_create/*.py",
+ "description": "Save a reusable skill into the skill library. A skill is a folder with a SKILL.md whose frontmatter carries the display name and the description, plus optional Markdown/TXT/JSON/YAML/CSV resource files; a later session picks the skill up from the library by that description. Call it when the user asks to create, capture or formalize a skill - for example 'remember this workflow as a skill' - and after you have clarified with the user what the skill should do.\n\nRules: the 'name' argument is the directory name and must match ^[a-z0-9][a-z0-9._-]{0,63}$ (lowercase ASCII slug, at most 64 characters, e.g. 'weekly-report'); the display name in any language goes into SKILL.md frontmatter 'name' and 'description' says when the skill applies. Content is instruction-only text - no scripts, no binaries. At most 128 files. An existing skill is never overwritten; pick another name or tell the user how to update it. The result says whether the skill was saved and where.",
+ "parameters": {
+  "type": "object",
+  "properties": {
+   "name": {
+    "type": "string",
+    "description": "Lowercase ASCII directory name for the skill, e.g. 'weekly-report'. The display name belongs in SKILL.md frontmatter."
+   },
+   "files": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "path": {
+       "type": "string",
+       "description": "Relative POSIX path inside the skill folder, e.g. 'SKILL.md'."
+      },
+      "content": {
+       "type": "string",
+       "description": "UTF-8 text of the file."
+      }
+     },
+     "required": [
+      "path",
+      "content"
+     ]
+    },
+    "description": "The skill's files; must include a top-level SKILL.md with frontmatter 'name' and 'description'."
+   }
+  },
+  "required": [
+   "name",
+   "files"
+  ]
+ },
+ "cases": [
+  {
+   "name": "valid_install",
+   "skills_root": "<temp>",
+   "calls": [
+    {
+     "arguments": {
+      "name": "weekly-report",
+      "files": [
+       {
+        "path": "SKILL.md",
+        "content": "---\nname: Demo Skill\ndescription: a demo skill\n---\nbody\n"
+       },
+       {
+        "path": "docs/guide.md",
+        "content": "# guide\n"
+       },
+       {
+        "path": "data/notes.txt",
+        "content": "note\n"
+       }
+      ]
+     },
+     "model_text": "Saved skill 'weekly-report' (3 files) at <root>\\weekly-report.\nIt is now part of the skill library; the display name and description come from its SKILL.md frontmatter.",
+     "details": {
+      "success": true,
+      "name": "weekly-report",
+      "path": "<root>\\weekly-report",
+      "file_count": 3
+     }
+    }
+   ],
+   "tree": {
+    "weekly-report/data/notes.txt": "note\n",
+    "weekly-report/docs/guide.md": "# guide\n",
+    "weekly-report/SKILL.md": "---\nname: Demo Skill\ndescription: a demo skill\n---\nbody\n"
+   }
+  },
+  {
+   "name": "name_is_trimmed",
+   "skills_root": "<temp>",
+   "calls": [
+    {
+     "arguments": {
+      "name": "  demo  ",
+      "files": [
+       {
+        "path": "SKILL.md",
+        "content": "---\nname: Demo Skill\ndescription: a demo skill\n---\nbody\n"
+       }
+      ]
+     },
+     "model_text": "Saved skill 'demo' (1 files) at <root>\\demo.\nIt is now part of the skill library; the display name and description come from its SKILL.md frontmatter.",
+     "details": {
+      "success": true,
+      "name": "demo",
+      "path": "<root>\\demo",
+      "file_count": 1
+     }
+    }
+   ],
+   "tree": {
+    "demo/SKILL.md": "---\nname: Demo Skill\ndescription: a demo skill\n---\nbody\n"
+   }
+  },
+  {
+   "name": "missing_skill_md",
+   "skills_root": "<temp>",
+   "calls": [
+    {
+     "arguments": {
+      "name": "demo",
+      "files": [
+       {
+        "path": "readme.md",
+        "content": "hi"
+       }
+      ]
+     },
+     "model_text": "Error: A skill needs a SKILL.md at its top level (frontmatter 'name' and 'description').",
+     "details": {
+      "success": false,
+      "reason": "invalid_skill",
+      "error": "A skill needs a SKILL.md at its top level (frontmatter 'name' and 'description')."
+     }
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "name": "existing_skill_is_not_overwritten",
+   "skills_root": "<temp>",
+   "calls": [
+    {
+     "arguments": {
+      "name": "demo",
+      "files": [
+       {
+        "path": "SKILL.md",
+        "content": "---\nname: Demo Skill\ndescription: a demo skill\n---\nbody\n"
+       }
+      ]
+     },
+     "model_text": "Saved skill 'demo' (1 files) at <root>\\demo.\nIt is now part of the skill library; the display name and description come from its SKILL.md frontmatter.",
+     "details": {
+      "success": true,
+      "name": "demo",
+      "path": "<root>\\demo",
+      "file_count": 1
+     }
+    },
+    {
+     "arguments": {
+      "name": "demo",
+      "files": [
+       {
+        "path": "SKILL.md",
+        "content": "---\nname: Other\n---\n"
+       }
+      ]
+     },
+     "model_text": "Error: Skill 'demo' already exists. Nothing was overwritten. Choose a different name, or tell the user how the existing skill should be updated.",
+     "details": {
+      "success": false,
+      "reason": "conflict",
+      "error": "Skill 'demo' already exists."
+     }
+    }
+   ],
+   "tree": {
+    "demo/SKILL.md": "---\nname: Demo Skill\ndescription: a demo skill\n---\nbody\n"
+   }
+  },
+  {
+   "name": "nested_skill_md",
+   "skills_root": "<temp>",
+   "calls": [
+    {
+     "arguments": {
+      "name": "demo",
+      "files": [
+       {
+        "path": "SKILL.md",
+        "content": "---\nname: Demo Skill\ndescription: a demo skill\n---\nbody\n"
+       },
+       {
+        "path": "inner/SKILL.md",
+        "content": "---\nname: Demo Skill\ndescription: a demo skill\n---\nbody\n"
+       }
+      ]
+     },
+     "model_text": "Error: 'inner/SKILL.md': a skill folder must hold exactly one SKILL.md at its top level; import the skill's own subdirectory instead of a parent folder.",
+     "details": {
+      "success": false,
+      "reason": "invalid_skill",
+      "error": "'inner/SKILL.md': a skill folder must hold exactly one SKILL.md at its top level; import the skill's own subdirectory instead of a parent folder."
+     }
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "name": "bad_name_uppercase",
+   "skills_root": "<temp>",
+   "calls": [
+    {
+     "arguments": {
+      "name": "Demo",
+      "files": [
+       {
+        "path": "SKILL.md",
+        "content": "---\nname: Demo Skill\ndescription: a demo skill\n---\nbody\n"
+       }
+      ]
+     },
+     "model_text": "Error: Skill name must be 1-64 lowercase letters, digits, dots, underscores or hyphens and start with a letter or digit (for example 'weekly-report'); put the display name into SKILL.md's frontmatter instead.",
+     "details": {
+      "success": false,
+      "reason": "invalid_skill",
+      "error": "Skill name must be 1-64 lowercase letters, digits, dots, underscores or hyphens and start with a letter or digit (for example 'weekly-report'); put the display name into SKILL.md's frontmatter instead."
+     }
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "name": "bad_name_too_long",
+   "skills_root": "<temp>",
+   "calls": [
+    {
+     "arguments": {
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "files": [
+       {
+        "path": "SKILL.md",
+        "content": "---\nname: Demo Skill\ndescription: a demo skill\n---\nbody\n"
+       }
+      ]
+     },
+     "model_text": "Error: Skill name must be 1-64 lowercase letters, digits, dots, underscores or hyphens and start with a letter or digit (for example 'weekly-report'); put the display name into SKILL.md's frontmatter instead.",
+     "details": {
+      "success": false,
+      "reason": "invalid_skill",
+      "error": "Skill name must be 1-64 lowercase letters, digits, dots, underscores or hyphens and start with a letter or digit (for example 'weekly-report'); put the display name into SKILL.md's frontmatter instead."
+     }
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "name": "path_traversal",
+   "skills_root": "<temp>",
+   "calls": [
+    {
+     "arguments": {
+      "name": "demo",
+      "files": [
+       {
+        "path": "SKILL.md",
+        "content": "---\nname: Demo Skill\ndescription: a demo skill\n---\nbody\n"
+       },
+       {
+        "path": "../escape.md",
+        "content": "x"
+       }
+      ]
+     },
+     "model_text": "Error: Invalid skill file path: '../escape.md'.",
+     "details": {
+      "success": false,
+      "reason": "invalid_skill",
+      "error": "Invalid skill file path: '../escape.md'."
+     }
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "name": "duplicate_path_case_insensitive",
+   "skills_root": "<temp>",
+   "calls": [
+    {
+     "arguments": {
+      "name": "demo",
+      "files": [
+       {
+        "path": "SKILL.md",
+        "content": "---\nname: Demo Skill\ndescription: a demo skill\n---\nbody\n"
+       },
+       {
+        "path": "README.md",
+        "content": "one"
+       },
+       {
+        "path": "readme.md",
+        "content": "two"
+       }
+      ]
+     },
+     "model_text": "Error: Duplicate file path (case-insensitive): 'readme.md'.",
+     "details": {
+      "success": false,
+      "reason": "invalid_skill",
+      "error": "Duplicate file path (case-insensitive): 'readme.md'."
+     }
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "name": "non_text_content",
+   "skills_root": "<temp>",
+   "calls": [
+    {
+     "arguments": {
+      "name": "demo",
+      "files": [
+       {
+        "path": "SKILL.md",
+        "content": 5
+       }
+      ]
+     },
+     "model_text": "Error: File 'SKILL.md': content must be text.",
+     "details": {
+      "success": false,
+      "reason": "invalid_skill",
+      "error": "File 'SKILL.md': content must be text."
+     }
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "name": "missing_path_field",
+   "skills_root": "<temp>",
+   "calls": [
+    {
+     "arguments": {
+      "name": "demo",
+      "files": [
+       {
+        "content": "x"
+       }
+      ]
+     },
+     "model_text": "Error: Invalid skill file path: ''.",
+     "details": {
+      "success": false,
+      "reason": "invalid_skill",
+      "error": "Invalid skill file path: ''."
+     }
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "name": "empty_files",
+   "skills_root": "<temp>",
+   "calls": [
+    {
+     "arguments": {
+      "name": "demo",
+      "files": []
+     },
+     "model_text": "Error: A skill needs at least one file.",
+     "details": {
+      "success": false,
+      "reason": "invalid_skill",
+      "error": "A skill needs at least one file."
+     }
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "name": "unbound_library",
+   "skills_root": null,
+   "calls": [
+    {
+     "arguments": {
+      "name": "demo",
+      "files": [
+       {
+        "path": "SKILL.md",
+        "content": "---\nname: Demo Skill\ndescription: a demo skill\n---\nbody\n"
+       }
+      ]
+     },
+     "model_text": "Error: The skill library root is not configured.",
+     "details": {
+      "success": false,
+      "reason": "invalid_skill",
+      "error": "The skill library root is not configured."
+     }
+    }
+   ],
+   "tree": {}
+  }
+ ]
+}

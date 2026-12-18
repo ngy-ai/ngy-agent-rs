@@ -15,7 +15,7 @@ fn store() -> Store {
     let conn = rusqlite::Connection::open_in_memory().expect("in-memory database");
     conn.execute_batch(SETTINGS_SCHEMA)
         .expect("settings schema");
-    let store = Store { conn };
+    let store = Store { conn, path: None };
     store.ensure_policy_tables().expect("policy tables");
     store
 }

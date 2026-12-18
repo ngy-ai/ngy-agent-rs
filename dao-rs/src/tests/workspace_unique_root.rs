@@ -25,7 +25,7 @@ const SCHEMA: &str = "
 fn store() -> Store {
     let conn = rusqlite::Connection::open_in_memory().expect("in-memory database");
     conn.execute_batch(SCHEMA).expect("schema");
-    Store { conn }
+    Store { conn, path: None }
 }
 
 fn workspace(name: &str, root_path: &str) -> WorkspaceInput {

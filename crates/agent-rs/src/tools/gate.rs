@@ -34,7 +34,7 @@ impl ToolRegistry {
             | "task_complete"
             | "ask_user_question" => "none",
             "glob" | "grep" | "read_file" | "web_fetch" | "web_search" => "read",
-            "edit_file" | "write_file" | "delete_file" => "write",
+            "edit_file" | "write_file" | "delete_file" | "skill_create" => "write",
             "exec_command" | "write_stdin" => "exec",
             _ => "none",
         }

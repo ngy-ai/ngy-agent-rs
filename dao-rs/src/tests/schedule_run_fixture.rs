@@ -26,7 +26,7 @@ fn store(case: &serde_json::Value) -> Store {
         .to_string();
     let conn = rusqlite::Connection::open_in_memory().expect("in-memory database");
     conn.execute_batch(&dump).expect("the fixture dump replays");
-    Store { conn }
+    Store { conn, path: None }
 }
 
 fn count(store: &Store, table: &str) -> i64 {

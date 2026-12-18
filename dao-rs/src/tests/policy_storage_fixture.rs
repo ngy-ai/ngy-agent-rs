@@ -28,7 +28,7 @@ fn store() -> Store {
                                 updated_at TEXT NOT NULL);",
     )
     .expect("settings schema");
-    let store = Store { conn };
+    let store = Store { conn, path: None };
     store.ensure_policy_tables().expect("policy tables");
     store
 }

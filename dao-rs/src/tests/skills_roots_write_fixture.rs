@@ -20,7 +20,7 @@ fn store() -> Store {
     let conn = rusqlite::Connection::open_in_memory().expect("in-memory database");
     conn.execute_batch("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)")
         .expect("settings schema");
-    Store { conn }
+    Store { conn, path: None }
 }
 
 /// `SkillsRootsUpdateRequest` as the route receives it: the shape checks pydantic

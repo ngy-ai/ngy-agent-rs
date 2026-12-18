@@ -40,6 +40,7 @@ pub mod grep;
 pub mod memory_notes;
 pub mod memory_tools;
 pub mod read_file;
+pub mod skill_create;
 pub mod task_board;
 pub mod task_tools;
 pub mod todo_write;
@@ -51,7 +52,7 @@ pub mod web_fetch;
 pub mod web_search;
 
 /// Tools this crate can execute, in the source registry's registration order.
-pub const IMPLEMENTED_TOOLS: [&str; 20] = [
+pub const IMPLEMENTED_TOOLS: [&str; 21] = [
     "todo_write",
     "memory_search",
     "memory_save",
@@ -72,6 +73,7 @@ pub const IMPLEMENTED_TOOLS: [&str; 20] = [
     "exec_command",
     "write_stdin",
     "ask_user_question",
+    "skill_create",
 ];
 
 const TOOL_SCHEMAS_JSON: &str = include_str!("../../fixtures/tool_schemas.json");
@@ -187,6 +189,9 @@ pub struct ToolEnv {
     pub max_tokens: i64,
     /// Scratch directory for large tool output; `None` derives the default tree.
     pub scratch_dir: Option<PathBuf>,
+    /// Where `skill_create` installs a skill. `None` keeps the tool but answers
+    /// "not configured" (the source's `ToolRegistry(skills_root=None)`).
+    pub skills_root: Option<String>,
     /// The window's confirmation/question channel. `None` means nobody can be
     /// asked: confirmations fail closed with `timeout`, questions answer
     /// `no_client` (the source's library-caller shape).
@@ -214,6 +219,7 @@ impl ToolEnv {
             memory_enabled: true,
             max_tokens: 0,
             scratch_dir: None,
+            skills_root: None,
             prompts: None,
             session_rules: Mutex::new(Vec::new()),
             session_id: String::new(),
@@ -520,6 +526,7 @@ pub fn run_implemented(
             arguments,
             &EventEmitter::disabled(),
         ))),
+        "skill_create" => Some(Ok(skill_create::execute(env, &args))),
         _ => None,
     }
 }

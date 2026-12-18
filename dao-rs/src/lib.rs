@@ -17,7 +17,7 @@
 
 use rusqlite::{Connection, OpenFlags, Row};
 use serde::Serialize;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 mod agents;
 mod board;
@@ -93,8 +93,22 @@ pub use workspaces::{
     WorkspaceWriteError,
 };
 
+/// `sqlite3`'s in-memory names are not files a caller can take a folder from.
+fn file_path(path: &Path) -> Option<PathBuf> {
+    let text = path.to_string_lossy();
+    if text.is_empty() || text == ":memory:" {
+        None
+    } else {
+        Some(path.to_path_buf())
+    }
+}
+
 pub struct Store {
     conn: Connection,
+    /// Where the database file lives; `None` for in-memory stores (and dumps).
+    /// `skill_create` derives its default skill root from the database's folder,
+    /// the same way the Python app derives it from `ROOT_DIR`.
+    path: Option<PathBuf>,
 }
 
 /// One conversation, from `SessionEntity` (`dao/sessions.py`).
@@ -137,25 +151,37 @@ impl Store {
         let conn = Connection::open_in_memory()?;
         conn.execute_batch("PRAGMA foreign_keys=OFF;")?;
         conn.execute_batch(dump)?;
-        Ok(Self { conn })
+        Ok(Self { conn, path: None })
     }
 
     /// Open for writing. Used by tests that build their own database.
     pub fn open(path: impl AsRef<Path>) -> rusqlite::Result<Self> {
+        let path = path.as_ref();
         let conn = Connection::open(path)?;
         // Python's `sqlite3.connect` waits up to 5 s on a locked database by
         // default; the executor thread and the window share one file, so a write
         // from either side must wait for the other instead of failing outright.
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
-        Ok(Self { conn })
+        Ok(Self {
+            conn,
+            path: file_path(path),
+        })
     }
 
     /// Open the production database the way the desktop app will: read-only, so a
     /// port that is not finished cannot damage the file the Python server owns.
     pub fn open_read_only(path: impl AsRef<Path>) -> rusqlite::Result<Self> {
+        let path = path.as_ref();
         Ok(Self {
             conn: Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?,
+            path: file_path(path),
         })
+    }
+
+    /// The database file this store was opened from, or `None` for an in-memory
+    /// database (`:memory:` and dumps).
+    pub fn path(&self) -> Option<&Path> {
+        self.path.as_deref()
     }
 
     /// Write a consistent copy of the database to `target`, which must not exist.

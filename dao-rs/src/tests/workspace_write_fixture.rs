@@ -52,7 +52,7 @@ fn fixture() -> serde_json::Value {
 fn store() -> Store {
     let conn = rusqlite::Connection::open_in_memory().expect("in-memory database");
     conn.execute_batch(SCHEMA).expect("schema");
-    Store { conn }
+    Store { conn, path: None }
 }
 
 /// The row every case starts from, plus the session and the two task boards the

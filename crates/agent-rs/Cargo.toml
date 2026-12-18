@@ -9,6 +9,7 @@ dao-rs = { path = "../../dao-rs" }
 pycompat = { path = "../pycompat" }
 mcp-probe = { path = "../mcp-probe" }
 checkpoint-rs = { path = "../checkpoint-rs" }
+skill-rs = { path = "../skill-rs" }
 serde_json = { version = "1", features = ["preserve_order"] }
 uuid = { version = "1", features = ["v4"] }
 chrono = "0.4"
