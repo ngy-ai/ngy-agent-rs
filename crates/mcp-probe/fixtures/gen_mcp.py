@@ -7,7 +7,8 @@ Run from anywhere::
 The session cases drive the real `agent.mcp.session` helpers with a recording
 fake session; the tool metadata cases call the bridge's own private description
 and parameter helpers; permission cases call the real `PermissionBroker` with a
-throwaway rule store. No child process or network is started here.
+throwaway rule store. The tool-call cases spawn a throwaway stdio server written
+to a temporary file (no network), exactly like the source's `mcp_tool_call_test`.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import shlex
 import sys
 import tempfile
 from pathlib import Path
@@ -39,6 +41,7 @@ from agent.mcp.models import McpToolInfo  # noqa: E402
 from agent.mcp.names import remote_of, server_of, tool_name  # noqa: E402
 from agent.mcp.prompt import append_server_status  # noqa: E402
 from agent.mcp.sse import parse_events  # noqa: E402
+from agent.mcp.tool_call import call_server_tool  # noqa: E402
 from agent.mcp.transport import (  # noqa: E402
     normalize_transport,
     open_session,
@@ -55,6 +58,57 @@ from agent.tools.registry import ToolRegistry  # noqa: E402
 
 PNG_BYTES = b"\x89PNG\r\n\x1a\n"
 PNG_B64 = base64.b64encode(PNG_BYTES).decode("ascii")
+
+CALL_SERVER = r'''
+import json
+import sys
+
+
+def send(payload):
+    sys.stdout.write(json.dumps(payload) + "\n")
+    sys.stdout.flush()
+
+
+for raw in sys.stdin:
+    raw = raw.strip()
+    if not raw:
+        continue
+    message = json.loads(raw)
+    method = message.get("method")
+    request_id = message.get("id")
+    if method == "initialize":
+        send({
+            "jsonrpc": "2.0",
+            "id": request_id,
+            "result": {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": "fake-call", "version": "1.0.0"},
+            },
+        })
+        continue
+    if method == "tools/call":
+        params = message.get("params") or {}
+        if params.get("name") == "fail":
+            send({
+                "jsonrpc": "2.0",
+                "id": request_id,
+                "result": {
+                    "isError": True,
+                    "content": [{"type": "text", "text": "it broke"}],
+                },
+            })
+        else:
+            arguments = json.dumps(params.get("arguments") or {}, sort_keys=True)
+            send({
+                "jsonrpc": "2.0",
+                "id": request_id,
+                "result": {"content": [{"type": "text", "text": "echo " + arguments}]},
+            })
+        continue
+    if request_id is not None:
+        send({"jsonrpc": "2.0", "id": request_id, "result": {}})
+'''
 
 
 class RecordingSession:
@@ -219,6 +273,64 @@ def open_session_cases():
             expected = {"error": str(exc)}
         out.append({"preset": preset, "expected": expected})
     return out
+
+
+def tool_call_cases():
+    """One hand-run call against a throwaway stdio server, from `tool_call.py`."""
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        script = root / "fake_call_server.py"
+        script.write_text(CALL_SERVER, encoding="utf-8")
+        parts = [sys.executable, str(script)]
+        if os.name == "nt":
+            target = " ".join(f'"{part}"' for part in parts)
+        else:
+            target = shlex.join(parts)
+        normalized = {"transport": "stdio", "target": "<fixture-server>"}
+        live = {"transport": "stdio", "target": target}
+        cases = [
+            ("success", normalized, live, "echo-json", {"text": "hi"}),
+            ("no_arguments", normalized, live, "echo-json", None),
+            ("is_error", normalized, live, "fail", {}),
+            ("empty_tool_name", normalized, live, "   ", {}),
+            (
+                "unknown_transport",
+                {"transport": "websocket", "target": "ws://x"},
+                {"transport": "websocket", "target": "ws://x"},
+                "echo-json",
+                {},
+            ),
+            (
+                "empty_target",
+                {"transport": "stdio", "target": "  "},
+                {"transport": "stdio", "target": "  "},
+                "echo-json",
+                {},
+            ),
+            (
+                "headers_on_stdio",
+                {"transport": "stdio", "target": "<fixture-server>", "headers": {"A": "b"}},
+                {"transport": "stdio", "target": target, "headers": {"A": "b"}},
+                "echo-json",
+                {},
+            ),
+        ]
+        out = []
+        for label, preset, live_preset, tool, arguments in cases:
+            result = call_server_tool(live_preset, tool, arguments)
+            expected = result.as_dict()
+            # Wall-clock timing is not part of the contract.
+            expected.pop("duration_ms", None)
+            out.append(
+                {
+                    "label": label,
+                    "preset": preset,
+                    "tool": tool,
+                    "arguments": arguments,
+                    "expected": expected,
+                }
+            )
+        return out
 
 
 def name_cases():
@@ -669,6 +781,7 @@ def main() -> None:
         "headers": header_cases(),
         "vault_headers": vault_header_cases(),
         "open_session": open_session_cases(),
+        "tool_call": tool_call_cases(),
         "names": name_cases(),
         "name_parse": name_parse_cases(),
         "prompts": prompt_cases(),

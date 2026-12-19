@@ -337,6 +337,118 @@
    }
   }
  ],
+ "tool_call": [
+  {
+   "label": "success",
+   "preset": {
+    "transport": "stdio",
+    "target": "<fixture-server>"
+   },
+   "tool": "echo-json",
+   "arguments": {
+    "text": "hi"
+   },
+   "expected": {
+    "ok": true,
+    "tool": "echo-json",
+    "result": "echo {\"text\": \"hi\"}",
+    "error": ""
+   }
+  },
+  {
+   "label": "no_arguments",
+   "preset": {
+    "transport": "stdio",
+    "target": "<fixture-server>"
+   },
+   "tool": "echo-json",
+   "arguments": null,
+   "expected": {
+    "ok": true,
+    "tool": "echo-json",
+    "result": "echo {}",
+    "error": ""
+   }
+  },
+  {
+   "label": "is_error",
+   "preset": {
+    "transport": "stdio",
+    "target": "<fixture-server>"
+   },
+   "tool": "fail",
+   "arguments": {},
+   "expected": {
+    "ok": false,
+    "tool": "fail",
+    "result": "",
+    "error": "it broke"
+   }
+  },
+  {
+   "label": "empty_tool_name",
+   "preset": {
+    "transport": "stdio",
+    "target": "<fixture-server>"
+   },
+   "tool": "   ",
+   "arguments": {},
+   "expected": {
+    "ok": false,
+    "tool": "",
+    "result": "",
+    "error": "The tool name is empty, so there is nothing to call."
+   }
+  },
+  {
+   "label": "unknown_transport",
+   "preset": {
+    "transport": "websocket",
+    "target": "ws://x"
+   },
+   "tool": "echo-json",
+   "arguments": {},
+   "expected": {
+    "ok": false,
+    "tool": "echo-json",
+    "result": "",
+    "error": "The 'websocket' transport is not supported; use stdio, sse or http."
+   }
+  },
+  {
+   "label": "empty_target",
+   "preset": {
+    "transport": "stdio",
+    "target": "  "
+   },
+   "tool": "echo-json",
+   "arguments": {},
+   "expected": {
+    "ok": false,
+    "tool": "echo-json",
+    "result": "",
+    "error": "The MCP target is empty, so there is nothing to connect to."
+   }
+  },
+  {
+   "label": "headers_on_stdio",
+   "preset": {
+    "transport": "stdio",
+    "target": "<fixture-server>",
+    "headers": {
+     "A": "b"
+    }
+   },
+   "tool": "echo-json",
+   "arguments": {},
+   "expected": {
+    "ok": false,
+    "tool": "echo-json",
+    "result": "",
+    "error": "Headers only apply to the sse and http transports, not to a stdio command."
+   }
+  }
+ ],
  "names": [
   {
    "server": "filesystem",

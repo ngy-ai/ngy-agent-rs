@@ -213,7 +213,7 @@ pub(crate) struct Shell {
     /// 都在手头的数据上筛，不落库。
     pub(crate) mcp_filter_transport: Option<String>,
     pub(crate) mcp_search_scope: McpSearchScope,
-    /// 连接测试的进行时状态，形状见 `types.rs::McpProbeState`。`render` 按它挂着
+    /// 连接测试的进行时状态，形状见 `pages/mcp_tool_test.rs::McpProbeState`。`render` 按它挂着
     /// `mcp_probe_modal`，与表单、确认层互斥（开始一次测试会收起另外两层）。
     pub(crate) mcp_probe: Option<McpProbeState>,
     /// 开始新一轮测试时递增的计数。后台线程按它回填：层关了再开、同一行连测两轮，

@@ -21,9 +21,14 @@ pub(crate) enum ToolInputKind {
 /// `ParameterInput`'s branch order: enum options or a boolean become a select,
 /// object/array a JSON textarea, everything else a single-line input.
 pub(crate) fn input_kind(param: &ToolParam) -> ToolInputKind {
-    if !param.options.is_empty() || param.ty == "boolean" {
+    input_kind_for(param.ty, !param.options.is_empty())
+}
+
+/// The same branch for a dynamic schema (MCP tools have no static catalog row).
+pub(crate) fn input_kind_for(ty: &str, has_options: bool) -> ToolInputKind {
+    if has_options || ty == "boolean" {
         ToolInputKind::Select
-    } else if param.ty == "object" || param.ty == "array" {
+    } else if ty == "object" || ty == "array" {
         ToolInputKind::Textarea
     } else {
         ToolInputKind::Input
@@ -146,6 +151,193 @@ fn js_number_value(parsed: f64) -> Value {
         .unwrap_or_else(|| json!(0))
 }
 
+/// JavaScript `String(value)` for the values a JSON schema can carry. Used for
+/// enum options and default placeholders, where `toolMeta.js` maps through
+/// `String` rather than Python's `str` (booleans stay lowercase).
+pub(crate) fn js_string(value: &Value) -> String {
+    match value {
+        Value::Null => "null".to_string(),
+        Value::Bool(true) => "true".to_string(),
+        Value::Bool(false) => "false".to_string(),
+        Value::Number(number) => number.to_string(),
+        Value::String(text) => text.clone(),
+        Value::Array(items) => items
+            .iter()
+            .map(|item| match item {
+                Value::Null => String::new(),
+                other => js_string(other),
+            })
+            .collect::<Vec<_>>()
+            .join(","),
+        Value::Object(_) => "[object Object]".to_string(),
+    }
+}
+
+fn js_truthy(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Bool(flag) => *flag,
+        Value::Number(number) => number.as_f64().is_some_and(|value| value != 0.0),
+        Value::String(text) => !text.is_empty(),
+        Value::Array(_) | Value::Object(_) => true,
+    }
+}
+
+/// One `normalizeParameters` row for an MCP tool's `inputSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct McpParam {
+    pub(crate) name: String,
+    /// The schema's `type`; a list is joined with `" | "`, a missing one is
+    /// `"any"` — `normalizeParameters`' own fallbacks.
+    pub(crate) ty: String,
+    pub(crate) description: String,
+    pub(crate) required: bool,
+    /// `Some(Null)` is an explicit `default: null`; `None` means the schema
+    /// never wrote `default` (the two differ for the input placeholder).
+    pub(crate) default_value: Option<Value>,
+    /// `enum` values mapped through JavaScript's `String`.
+    pub(crate) options: Vec<String>,
+}
+
+/// `normalizeParameters` from `AgentDetail.jsx`, over a dynamic JSON schema.
+pub(crate) fn normalize_parameters(parameters: &Value) -> Vec<McpParam> {
+    let Some(object) = parameters.as_object() else {
+        return Vec::new();
+    };
+    let Some(properties) = object.get("properties").and_then(Value::as_object) else {
+        return Vec::new();
+    };
+    let required: Vec<&str> = object
+        .get("required")
+        .and_then(Value::as_array)
+        .map(|items| items.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    properties
+        .iter()
+        .map(|(name, schema)| {
+            let schema = schema.as_object();
+            let ty = match schema.and_then(|schema| schema.get("type")) {
+                Some(Value::Array(items)) => items
+                    .iter()
+                    .map(|item| match item {
+                        Value::Null => String::new(),
+                        other => js_string(other),
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" | "),
+                Some(value) if js_truthy(value) => js_string(value),
+                _ => "any".to_string(),
+            };
+            let description = schema
+                .and_then(|schema| schema.get("description"))
+                .filter(|value| js_truthy(value))
+                .map(js_string)
+                .unwrap_or_default();
+            let default_value = schema.and_then(|schema| schema.get("default")).cloned();
+            let options = schema
+                .and_then(|schema| schema.get("enum"))
+                .and_then(Value::as_array)
+                .map(|items| items.iter().map(js_string).collect())
+                .unwrap_or_default();
+            McpParam {
+                name: name.clone(),
+                ty,
+                description,
+                required: required.contains(&name.as_str()),
+                default_value,
+                options,
+            }
+        })
+        .collect()
+}
+
+pub(crate) fn mcp_input_kind(param: &McpParam) -> ToolInputKind {
+    input_kind_for(&param.ty, !param.options.is_empty())
+}
+
+pub(crate) fn mcp_input_options(param: &McpParam) -> Vec<String> {
+    if !param.options.is_empty() {
+        param.options.clone()
+    } else if param.ty == "boolean" {
+        vec!["true".to_string(), "false".to_string()]
+    } else {
+        Vec::new()
+    }
+}
+
+pub(crate) fn mcp_input_placeholder(param: &McpParam) -> String {
+    if param.ty == "object" {
+        return "{\"key\": \"value\"}".to_string();
+    }
+    if param.ty == "array" {
+        return "[\"value\"]".to_string();
+    }
+    match &param.default_value {
+        Some(default) => js_string(default),
+        None => param.name.clone(),
+    }
+}
+
+/// `initialValues` for one dynamic parameter.
+pub(crate) fn mcp_initial_value(param: &McpParam) -> String {
+    match &param.default_value {
+        None | Some(Value::Null) => String::new(),
+        Some(value) if value.is_object() || value.is_array() => {
+            serde_json::to_string(value).unwrap_or_else(|_| "null".to_string())
+        }
+        Some(value) => js_string(value),
+    }
+}
+
+/// `initialValues(params)` in parameter order.
+pub(crate) fn mcp_initial_values(params: &[McpParam]) -> Map<String, Value> {
+    let mut values = Map::new();
+    for param in params {
+        values.insert(param.name.clone(), Value::String(mcp_initial_value(param)));
+    }
+    values
+}
+
+/// One trimmed form string converted by the declared type. `Ok(None)` is an
+/// empty optional argument: omitted rather than sent as `""`.
+pub(crate) fn build_typed_argument(
+    name: &str,
+    ty: &str,
+    required: bool,
+    raw: &str,
+) -> Result<Option<Value>, ToolArgumentError> {
+    let raw = js_trim(raw);
+    if raw.is_empty() {
+        if required {
+            return Err(ToolArgumentError {
+                kind: ToolArgumentErrorKind::Missing,
+                name: name.to_string(),
+            });
+        }
+        return Ok(None);
+    }
+    let value = match ty {
+        "boolean" => Value::Bool(raw == "true"),
+        "integer" | "number" => {
+            let Some(parsed) = js_number(raw) else {
+                return Err(ToolArgumentError {
+                    kind: ToolArgumentErrorKind::Number,
+                    name: name.to_string(),
+                });
+            };
+            js_number_value(parsed)
+        }
+        "object" | "array" => {
+            serde_json::from_str::<Value>(raw).map_err(|_| ToolArgumentError {
+                kind: ToolArgumentErrorKind::Json,
+                name: name.to_string(),
+            })?
+        }
+        _ => Value::String(raw.to_string()),
+    };
+    Ok(Some(value))
+}
+
 /// `buildArguments` from `toolMeta.js`: trim each value, omit empty optional
 /// arguments, convert booleans/numbers/JSON by the declared type, and report the
 /// first refusal with its argument name.
@@ -155,36 +347,25 @@ pub(crate) fn build_tool_arguments(
 ) -> Result<Map<String, Value>, ToolArgumentError> {
     let mut arguments = Map::new();
     for (index, param) in tool.params.iter().enumerate() {
-        let raw = js_trim(values.get(index).map(String::as_str).unwrap_or(""));
-        if raw.is_empty() {
-            if param.required {
-                return Err(ToolArgumentError {
-                    kind: ToolArgumentErrorKind::Missing,
-                    name: param.name.to_string(),
-                });
-            }
-            continue;
+        let raw = values.get(index).map(String::as_str).unwrap_or("");
+        if let Some(value) = build_typed_argument(param.name, param.ty, param.required, raw)? {
+            arguments.insert(param.name.to_string(), value);
         }
-        let value = match param.ty {
-            "boolean" => Value::Bool(raw == "true"),
-            "integer" | "number" => {
-                let Some(parsed) = js_number(raw) else {
-                    return Err(ToolArgumentError {
-                        kind: ToolArgumentErrorKind::Number,
-                        name: param.name.to_string(),
-                    });
-                };
-                js_number_value(parsed)
-            }
-            "object" | "array" => {
-                serde_json::from_str::<Value>(raw).map_err(|_| ToolArgumentError {
-                    kind: ToolArgumentErrorKind::Json,
-                    name: param.name.to_string(),
-                })?
-            }
-            _ => Value::String(raw.to_string()),
-        };
-        arguments.insert(param.name.to_string(), value);
+    }
+    Ok(arguments)
+}
+
+/// `buildArguments` over dynamic MCP parameters.
+pub(crate) fn build_mcp_arguments(
+    params: &[McpParam],
+    values: &[String],
+) -> Result<Map<String, Value>, ToolArgumentError> {
+    let mut arguments = Map::new();
+    for (index, param) in params.iter().enumerate() {
+        let raw = values.get(index).map(String::as_str).unwrap_or("");
+        if let Some(value) = build_typed_argument(&param.name, &param.ty, param.required, raw)? {
+            arguments.insert(param.name.clone(), value);
+        }
     }
     Ok(arguments)
 }

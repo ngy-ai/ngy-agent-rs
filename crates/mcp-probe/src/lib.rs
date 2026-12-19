@@ -13,6 +13,7 @@ pub mod names;
 pub mod prompt;
 pub mod session;
 pub mod sse;
+pub mod tool_call;
 pub mod transport;
 
 pub(crate) mod polling;
@@ -34,6 +35,7 @@ pub use images::{MAX_IMAGE_BYTES, McpImage};
 pub use names::{MAX_TOOL_NAME, MCP_TOOL_PREFIX, remote_of, server_of, tool_name};
 pub use prompt::append_server_status;
 pub use session::{McpCallOutcome, McpServerInfo, McpToolInfo};
+pub use tool_call::{McpToolCallResult, call_server_tool};
 pub use transport::{SUPPORTED_TRANSPORTS, VaultLookup, normalize_transport};
 
 /// What this client offers to speak. A server that only knows an older revision
@@ -109,6 +111,7 @@ pub trait McpSession: Send {
 pub struct McpProbeTool {
     pub name: String,
     pub description: String,
+    pub input_schema: Value,
 }
 
 /// What one probe run found out.
@@ -188,6 +191,7 @@ pub fn probe_preset(preset: &Map<String, Value>, vault: Option<&VaultLookup>) ->
                 .map(|tool| McpProbeTool {
                     name: tool.name,
                     description: tool.description,
+                    input_schema: tool.input_schema,
                 })
                 .collect();
         }

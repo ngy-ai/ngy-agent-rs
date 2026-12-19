@@ -31,6 +31,7 @@ mod icons;
 mod layout;
 mod markdown;
 mod material_icons;
+mod mcp_tool_test;
 mod media_player;
 mod reasoning_translation;
 mod result_window;

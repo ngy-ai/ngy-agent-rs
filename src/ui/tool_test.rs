@@ -111,7 +111,7 @@ pub(crate) fn tool_test_run_button(
 /// One output block: bordered inset, lines split like `payload_block`. The
 /// surrounding result box scrolls as a whole, matching the source's single
 /// scrolling `.tool-test-result`.
-fn output_block(theme: &Theme, text: &str, color: gpui_kit::Hsla) -> Div {
+pub(crate) fn output_block(theme: &Theme, text: &str, color: gpui_kit::Hsla) -> Div {
     let mut block = v_flex()
         .w_full()
         .min_w(px(0.))

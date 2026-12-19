@@ -48,6 +48,14 @@ fn answer(message: &Value) -> Option<Value> {
                         "inputSchema": {"type": "object", "properties": {}},
                     },
                     {
+                        "name": "echo-json",
+                        "description": "Echo the arguments as sorted JSON",
+                        "inputSchema": {
+                            "type": "object",
+                            "properties": {"text": {"type": "string"}},
+                        },
+                    },
+                    {
                         "name": "no-schema",
                         "description": "",
                     },
@@ -81,6 +89,14 @@ fn answer(message: &Value) -> Option<Value> {
                         "jsonrpc": "2.0",
                         "id": id,
                         "result": {"content": [{"type": "text", "text": format!("echo: {text}")}]},
+                    }))
+                }
+                "echo-json" => {
+                    let text = pycompat::json_dumps_sorted(&arguments);
+                    Some(json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": {"content": [{"type": "text", "text": format!("echo {text}")}]},
                     }))
                 }
                 "fail" => Some(json!({

@@ -1,0 +1,626 @@
+{
+ "_source": "AgentDetail.jsx normalizeParameters, toolMeta.js initialValues/buildArguments, and ParameterInput.jsx branch rules over representative MCP inputSchema documents",
+ "schema_count": 7,
+ "schemas": [
+  {
+   "label": "all_types",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "Text to echo"
+     },
+     "count": {
+      "type": "integer",
+      "default": 2
+     },
+     "ratio": {
+      "type": "number",
+      "default": 0.5
+     },
+     "loud": {
+      "type": "boolean",
+      "default": false
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "fast",
+       "slow"
+      ],
+      "default": "fast"
+     },
+     "flags": {
+      "type": "array",
+      "enum": [
+       1,
+       true,
+       "x"
+      ],
+      "default": [
+       "a"
+      ]
+     },
+     "payload": {
+      "type": "object",
+      "description": "JSON object"
+     },
+     "maybe": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Optional text"
+     },
+     "untyped": {},
+     "nothing": {
+      "type": "null",
+      "default": null
+     }
+    },
+    "required": [
+     "text",
+     "count"
+    ]
+   },
+   "params": [
+    {
+     "name": "text",
+     "type": "string",
+     "description": "Text to echo",
+     "required": true,
+     "options": []
+    },
+    {
+     "name": "count",
+     "type": "integer",
+     "description": "",
+     "required": true,
+     "default_value": 2,
+     "options": []
+    },
+    {
+     "name": "ratio",
+     "type": "number",
+     "description": "",
+     "required": false,
+     "default_value": 0.5,
+     "options": []
+    },
+    {
+     "name": "loud",
+     "type": "boolean",
+     "description": "",
+     "required": false,
+     "default_value": false,
+     "options": []
+    },
+    {
+     "name": "mode",
+     "type": "string",
+     "description": "",
+     "required": false,
+     "default_value": "fast",
+     "options": [
+      "fast",
+      "slow"
+     ]
+    },
+    {
+     "name": "flags",
+     "type": "array",
+     "description": "",
+     "required": false,
+     "default_value": [
+      "a"
+     ],
+     "options": [
+      "1",
+      "true",
+      "x"
+     ]
+    },
+    {
+     "name": "payload",
+     "type": "object",
+     "description": "JSON object",
+     "required": false,
+     "options": []
+    },
+    {
+     "name": "maybe",
+     "type": "string | null",
+     "description": "Optional text",
+     "required": false,
+     "options": []
+    },
+    {
+     "name": "untyped",
+     "type": "any",
+     "description": "",
+     "required": false,
+     "options": []
+    },
+    {
+     "name": "nothing",
+     "type": "null",
+     "description": "",
+     "required": false,
+     "default_value": null,
+     "options": []
+    }
+   ],
+   "initial_values": {
+    "text": "",
+    "count": "2",
+    "ratio": "0.5",
+    "loud": "false",
+    "mode": "fast",
+    "flags": "[\"a\"]",
+    "payload": "",
+    "maybe": "",
+    "untyped": "",
+    "nothing": ""
+   },
+   "inputs": [
+    {
+     "name": "text",
+     "kind": "input",
+     "placeholder": "text",
+     "choices": []
+    },
+    {
+     "name": "count",
+     "kind": "input",
+     "placeholder": "2",
+     "choices": []
+    },
+    {
+     "name": "ratio",
+     "kind": "input",
+     "placeholder": "0.5",
+     "choices": []
+    },
+    {
+     "name": "loud",
+     "kind": "select",
+     "placeholder": "false",
+     "choices": [
+      "true",
+      "false"
+     ]
+    },
+    {
+     "name": "mode",
+     "kind": "select",
+     "placeholder": "fast",
+     "choices": [
+      "fast",
+      "slow"
+     ]
+    },
+    {
+     "name": "flags",
+     "kind": "select",
+     "placeholder": "[\"value\"]",
+     "choices": [
+      "1",
+      "true",
+      "x"
+     ]
+    },
+    {
+     "name": "payload",
+     "kind": "textarea",
+     "placeholder": "{\"key\": \"value\"}",
+     "choices": []
+    },
+    {
+     "name": "maybe",
+     "kind": "input",
+     "placeholder": "maybe",
+     "choices": []
+    },
+    {
+     "name": "untyped",
+     "kind": "input",
+     "placeholder": "untyped",
+     "choices": []
+    },
+    {
+     "name": "nothing",
+     "kind": "input",
+     "placeholder": "null",
+     "choices": []
+    }
+   ]
+  },
+  {
+   "label": "empty_schema",
+   "schema": {},
+   "params": [],
+   "initial_values": {},
+   "inputs": []
+  },
+  {
+   "label": "no_properties",
+   "schema": {
+    "type": "object",
+    "properties": {}
+   },
+   "params": [],
+   "initial_values": {},
+   "inputs": []
+  },
+  {
+   "label": "properties_not_object",
+   "schema": {
+    "type": "object",
+    "properties": "oops"
+   },
+   "params": [],
+   "initial_values": {},
+   "inputs": []
+  },
+  {
+   "label": "schema_not_object",
+   "schema": "oops",
+   "params": [],
+   "initial_values": {},
+   "inputs": []
+  },
+  {
+   "label": "required_not_array",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "a": {
+      "type": "string"
+     }
+    },
+    "required": "a"
+   },
+   "params": [
+    {
+     "name": "a",
+     "type": "string",
+     "description": "",
+     "required": false,
+     "options": []
+    }
+   ],
+   "initial_values": {
+    "a": ""
+   },
+   "inputs": [
+    {
+     "name": "a",
+     "kind": "input",
+     "placeholder": "a",
+     "choices": []
+    }
+   ]
+  },
+  {
+   "label": "odd_types",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "a": {
+      "type": 123
+     },
+     "b": {
+      "type": ""
+     },
+     "c": {
+      "type": [
+       "number",
+       "string"
+      ]
+     },
+     "d": {
+      "enum": [
+       0,
+       false,
+       null
+      ]
+     }
+    },
+    "required": [
+     "a",
+     "zzz"
+    ]
+   },
+   "params": [
+    {
+     "name": "a",
+     "type": 123,
+     "description": "",
+     "required": true,
+     "options": []
+    },
+    {
+     "name": "b",
+     "type": "any",
+     "description": "",
+     "required": false,
+     "options": []
+    },
+    {
+     "name": "c",
+     "type": "number | string",
+     "description": "",
+     "required": false,
+     "options": []
+    },
+    {
+     "name": "d",
+     "type": "any",
+     "description": "",
+     "required": false,
+     "options": [
+      "0",
+      "false",
+      "null"
+     ]
+    }
+   ],
+   "initial_values": {
+    "a": "",
+    "b": "",
+    "c": "",
+    "d": ""
+   },
+   "inputs": [
+    {
+     "name": "a",
+     "kind": "input",
+     "placeholder": "a",
+     "choices": []
+    },
+    {
+     "name": "b",
+     "kind": "input",
+     "placeholder": "b",
+     "choices": []
+    },
+    {
+     "name": "c",
+     "kind": "input",
+     "placeholder": "c",
+     "choices": []
+    },
+    {
+     "name": "d",
+     "kind": "select",
+     "placeholder": "d",
+     "choices": [
+      "0",
+      "false",
+      "null"
+     ]
+    }
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "label": "valid all types",
+   "schema": "all_types",
+   "values": {
+    "text": "  hello  ",
+    "count": "42",
+    "ratio": "1.5",
+    "loud": "true",
+    "mode": "slow",
+    "flags": "[\"x\", 2]",
+    "payload": "{\"a\": 1}",
+    "maybe": "hi",
+    "untyped": "raw",
+    "nothing": "null"
+   },
+   "expected_arguments": {
+    "text": "hello",
+    "count": 42,
+    "ratio": 1.5,
+    "loud": true,
+    "mode": "slow",
+    "flags": [
+     "x",
+     2
+    ],
+    "payload": {
+     "a": 1
+    },
+    "maybe": "hi",
+    "untyped": "raw",
+    "nothing": "null"
+   }
+  },
+  {
+   "label": "missing required text",
+   "schema": "all_types",
+   "values": {
+    "text": "   ",
+    "count": "1"
+   },
+   "expected_error": {
+    "kind": "missing",
+    "name": "text"
+   }
+  },
+  {
+   "label": "missing required count",
+   "schema": "all_types",
+   "values": {
+    "text": "hi",
+    "count": "  "
+   },
+   "expected_error": {
+    "kind": "missing",
+    "name": "count"
+   }
+  },
+  {
+   "label": "empty optional omitted",
+   "schema": "all_types",
+   "values": {
+    "text": "hi",
+    "count": "1"
+   },
+   "expected_arguments": {
+    "text": "hi",
+    "count": 1
+   }
+  },
+  {
+   "label": "invalid number",
+   "schema": "all_types",
+   "values": {
+    "text": "hi",
+    "count": "abc"
+   },
+   "expected_error": {
+    "kind": "number",
+    "name": "count"
+   }
+  },
+  {
+   "label": "infinity is not finite",
+   "schema": "all_types",
+   "values": {
+    "text": "hi",
+    "count": "Infinity"
+   },
+   "expected_error": {
+    "kind": "number",
+    "name": "count"
+   }
+  },
+  {
+   "label": "hex integer",
+   "schema": "all_types",
+   "values": {
+    "text": "hi",
+    "count": "0x10"
+   },
+   "expected_arguments": {
+    "text": "hi",
+    "count": 16
+   }
+  },
+  {
+   "label": "negative zero",
+   "schema": "all_types",
+   "values": {
+    "text": "hi",
+    "count": "1",
+    "ratio": "-0"
+   },
+   "expected_arguments": {
+    "text": "hi",
+    "count": 1,
+    "ratio": 0
+   }
+  },
+  {
+   "label": "invalid json array",
+   "schema": "all_types",
+   "values": {
+    "text": "hi",
+    "count": "1",
+    "flags": "[not json"
+   },
+   "expected_error": {
+    "kind": "json",
+    "name": "flags"
+   }
+  },
+  {
+   "label": "invalid json object",
+   "schema": "all_types",
+   "values": {
+    "text": "hi",
+    "count": "1",
+    "payload": "{bad"
+   },
+   "expected_error": {
+    "kind": "json",
+    "name": "payload"
+   }
+  },
+  {
+   "label": "boolean uppercase is false",
+   "schema": "all_types",
+   "values": {
+    "text": "hi",
+    "count": "1",
+    "loud": "TRUE"
+   },
+   "expected_arguments": {
+    "text": "hi",
+    "count": 1,
+    "loud": false
+   }
+  },
+  {
+   "label": "boolean false",
+   "schema": "all_types",
+   "values": {
+    "text": "hi",
+    "count": "1",
+    "loud": "false"
+   },
+   "expected_arguments": {
+    "text": "hi",
+    "count": 1,
+    "loud": false
+   }
+  },
+  {
+   "label": "json null object",
+   "schema": "all_types",
+   "values": {
+    "text": "hi",
+    "count": "1",
+    "payload": "null"
+   },
+   "expected_arguments": {
+    "text": "hi",
+    "count": 1,
+    "payload": null
+   }
+  },
+  {
+   "label": "trim string values",
+   "schema": "all_types",
+   "values": {
+    "text": "hi",
+    "count": "1",
+    "maybe": "  x  "
+   },
+   "expected_arguments": {
+    "text": "hi",
+    "count": 1,
+    "maybe": "x"
+   }
+  },
+  {
+   "label": "odd types stay strings",
+   "schema": "odd_types",
+   "values": {
+    "a": "  0  ",
+    "b": "true",
+    "c": "42",
+    "d": "x"
+   },
+   "expected_arguments": {
+    "a": "0",
+    "b": "true",
+    "c": "42",
+    "d": "x"
+   }
+  }
+ ]
+}

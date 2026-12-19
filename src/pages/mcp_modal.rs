@@ -166,21 +166,47 @@ impl Shell {
             return div().into_any_element();
         };
         let dismiss_target = weak.clone();
-        let close_target = weak;
+        let close_target = weak.clone();
+        let picked = probe.test.tool.as_ref();
+        let title = if picked.is_some() {
+            tr(self.lang, "mcpToolTestTitle")
+        } else {
+            tr(self.lang, "mcpProbeTitle")
+        };
+        let hint = match picked {
+            Some(tool) => format!("{} · {}", probe.name, tool.name),
+            None => trf(self.lang, "guiEditingName", &[&probe.name]),
+        };
 
-        let mut body = v_flex().gap_3().p_4().rounded_lg().border_1().border_color(
-            theme.border,
-        ).bg(theme.background).w(px(MCP_PROBE_WIDTH)).max_h_full().occlude();
+        let mut body = v_flex()
+            .id("mcp-probe-body")
+            .gap_3()
+            .p_4()
+            .rounded_lg()
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.background)
+            .w(px(MCP_PROBE_WIDTH))
+            .max_h_full()
+            .overflow_y_scroll()
+            .occlude();
         body = body
-            .child(div().text_sm().child(tr(self.lang, "mcpProbeTitle")))
+            .child(div().text_sm().child(title))
             .child(
                 div()
                     .text_xs()
                     .text_color(theme.muted_foreground)
-                    .child(trf(self.lang, "guiEditingName", &[&probe.name])),
+                    .child(hint),
             );
 
-        if probe.running {
+        if picked.is_some() {
+            body = body.child(super::mcp_tool_test::mcp_tool_test_body(
+                theme,
+                probe,
+                weak.clone(),
+                self.lang,
+            ));
+        } else if probe.running {
             body = body.child(
                 div()
                     .text_sm()
@@ -259,8 +285,16 @@ impl Shell {
                         } else {
                             tool.description.clone()
                         };
+                        let pick_name = tool.name.clone();
+                        let pick_target = weak.clone();
+                        let button_name = tool.name.clone();
+                        let button_target = weak.clone();
                         tools = tools.child(
                             h_flex()
+                                .id(SharedString::from(format!(
+                                    "mcp-probe-tool-{}",
+                                    tool.name
+                                )))
                                 .items_center()
                                 .gap_3()
                                 .border_b_1()
@@ -284,16 +318,88 @@ impl Shell {
                                         .whitespace_nowrap()
                                         .text_ellipsis()
                                         .child(description),
-                                ),
+                                )
+                                .child(
+                                    action_button(theme, tr(self.lang, "toolTest"), false)
+                                        .id(SharedString::from(format!(
+                                            "mcp-probe-tool-test-{}",
+                                            tool.name
+                                        )))
+                                        .click(theme, move |_, window, app| {
+                                            app.stop_propagation();
+                                            let name = button_name.clone();
+                                            let _ = button_target.update(app, |this, cx| {
+                                                this.pick_mcp_tool(&name, window, cx);
+                                            });
+                                        }),
+                                )
+                                .click(theme, move |_, window, app| {
+                                    let name = pick_name.clone();
+                                    let _ = pick_target.update(app, |this, cx| {
+                                        this.pick_mcp_tool(&name, window, cx);
+                                    });
+                                }),
                         );
                     }
                 }
                 body = body
                     .child(
-                        div()
+                        h_flex()
+                            .items_center()
+                            .justify_between()
+                            .gap_3()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.muted_foreground)
+                                    .child(tr(self.lang, "mcpProbeTools")),
+                            )
+                            .child(
+                                h_flex()
+                                    .items_center()
+                                    .gap_2()
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(theme.muted_foreground)
+                                            .child(if result.tools.is_empty() {
+                                                String::new()
+                                            } else {
+                                                tr(self.lang, "mcpToolTestPickHint").to_string()
+                                            }),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(theme.muted_foreground)
+                                            .child(result.tools.len().to_string()),
+                                    ),
+                            ),
+                    )
+                    .child(
+                        h_flex()
+                            .gap_3()
+                            .px_1()
                             .text_xs()
                             .text_color(theme.muted_foreground)
-                            .child(tr(self.lang, "mcpProbeTools")),
+                            .child(
+                                div()
+                                    .w(px(180.))
+                                    .flex_shrink_0()
+                                    .child(tr(self.lang, "mcpProbeToolName")),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w(px(0.))
+                                    .child(tr(self.lang, "mcpProbeToolDescription")),
+                            )
+                            .child(
+                                div()
+                                    .w(px(72.))
+                                    .flex_shrink_0()
+                                    .child(tr(self.lang, "modelListActions")),
+                            ),
                     )
                     .child(tools);
             }

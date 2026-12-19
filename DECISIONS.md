@@ -9307,3 +9307,30 @@ Consequences:
 
 - `vault:<key>` 的 MCP HTTP / SSE 请求头在运行期真正解析；缺键、空保险柜、缺文件等失败按服务器状态行报告，不会发出未认证请求。
 - 验证：`cargo test -p mcp-probe --offline` 17 项通过（新增 2 项：单测 + 本地 HTTP 集成）；`cargo test -p agent-rs --offline` 222 项通过（新增 2 项：夹具重放 + runner 端到端）；`cargo test --bin ngy-rust-agent --offline` 327 项通过；`cargo test -p dao-rs --offline` 103 项、`policy-rs` 10 项通过；`cargo check --workspace --all-targets --offline`、`cargo build --offline` 通过（仅既有 `code_ai_column.rs` unused import 警告）。变红验证：临时让 `resolve_value` 忽略查找器 → `vault_headers_resolve_through_the_injected_lookup` 与 `mcp_vault_header_cases_match_the_source` 失败；临时让 runner 传 `None` → `runner_resolves_mcp_vault_headers_from_the_store_path` 失败；均复原后通过。`mcp.json` 连续两次生成 sha256 一致。
+
+## ADR-267 — MCP 工具试调与探测弹窗的工具表单
+
+Status: Accepted (2026-12-19)
+
+Context:
+
+- ADR-221 把 MCP 运行期与「测试连接」接上后，探测结果只列出工具名和说明；源 `McpProbeDialog.jsx` 点工具行会进入 `McpToolTestView.jsx`，按工具的 `inputSchema` 填参数并调用一次 `tools/call`（`agent/mcp/tool_call.py`）。ADR-221 当时明确把「一次性 MCP 工具试调界面」留到后续。
+- 源路由 `POST /api/mcp-servers/{id}/tools/{tool}/test` 明确不是任务 API：没有 task_id、没有事件流、没有权限确认门；调用失败（包括工具返回 `isError`）是 `ok=false` 的结果而不是 HTTP 错误，结果文本按 20000 字符截断（`_clip`）。
+
+Decision:
+
+1. `crates/mcp-probe/src/tool_call.rs` 新增 `McpToolCallResult` 与 `call_server_tool(preset, tool_name, arguments, timeout, vault)`：工具名按源 `str(tool_name or "").strip()`，空名不连接直接返回 `The tool name is empty, so there is nothing to call.`；其余按 `open_session_with` → `start` → `initialize` → `tools/call` → `close` 的顺序，任何 `McpError` 都折成 `ok=false` 与源错误文案，`duration_ms` 从连接对象创建计时。
+2. `McpProbeTool` 增加 `input_schema`（来自 `tools/list` 的 `inputSchema`），`probe_preset` 原样带上，供试调表单使用。
+3. 窗口侧 `src/tool_test.rs` 增加动态 schema 的 `normalizeParameters` / `initialValues` / `buildArguments`（`McpParam`、`js_string`、`mcp_input_*`、`build_mcp_arguments`），与内置工具测试共用 `build_typed_argument`；`src/pages/mcp_tool_test.rs` 实现探测层内的试调视图（工具说明、参数卡、运行/返回按钮、结果徽标与耗时、`_clip` 截断提示），`mcp_modal.rs` 的工具清单改为可点行 + 行末「测试」，`McpProbeState` 保存 transport/target 与 `McpToolTestState`；调用在后台执行器上运行，按 epoch 丢弃返回时已关闭/已切换视图的迟到结果。
+4. 夹具：`crates/mcp-probe/fixtures/gen_mcp.py` 新增 `tool_call` 7 例（成功、空参数、`isError`、空工具名、未知传输、空 target、stdio 带 headers），用临时 stdio fake server 跑真 `call_server_tool`；`mcp_fixture_server` 增加 `echo-json` 工具供 Rust 重放。`dao-rs/fixtures/gen_mcp_tool_test_form.mjs` 用 web-admin 真 `normalizeParameters` / `initialValues` / `buildArguments` 与 `ParameterInput` 分支规则生成 `mcp_tool_test_form.json`（7 个 schema、15 个参数构建用例）。
+
+Deviations:
+
+- 源路由按 `mcp_id` 重新读取预设；桌面端探测层打开后整页是模态层，编辑/删除不可达，因此试调沿用探测时保存的 transport/target，语义等价。
+- 源 `call_server_tool` 的默认超时 60 秒；Rust 由调用方传入 `mcp_probe::PROBE_TIMEOUT`（同为 60 秒），并把 vault 查找器作为显式参数（管理页预设没有 headers，传 `None`）。
+- `_clip` 在源里位于路由层；Rust 没有 HTTP 路由，截断放在窗口侧 `McpToolTestResult::from_call`，复用 `agent_rs::tool_test::clip` 的 20000 字符规则。
+
+Consequences:
+
+- MCP 管理页的「测试连接」弹窗可以从工具清单进入单个工具的试调表单，填写参数后直接看到服务端结果或错误；失败不弹异常、不影响任务与权限门。
+- 验证：`cargo test -p mcp-probe --offline` 18 项通过（新增 1 项夹具重放 + 1 项 `echo-json` 工具）；`cargo test --bin ngy-rust-agent --offline` 331 项通过（新增 4 项）；`cargo test -p agent-rs --offline` 222 项通过；`cargo test -p dao-rs --offline` 103 项、`policy-rs` 10 项通过；`cargo check --workspace --all-targets --offline`、`cargo build --offline` 通过（仅既有 `code_ai_column.rs` unused import 警告）。变红验证：改坏 `call_server_tool` 的空工具名文案 → `tool_call_fixture_matches_the_source` 失败；把 `normalize_parameters` 的缺省类型回退从 `any` 改为 `string` → `mcp_form_metadata_matches_the_source_normalization` 失败；均复原后通过。`mcp.json` 与 `mcp_tool_test_form.json` 连续两次生成 sha256 一致。真实窗口验收：临时库副本 + `mcp_fixture_server` 预设，测试连接列出 6 个工具，点 `echo` 行填 `hello` 显示「执行成功 · echo: hello」，点 `fail` 显示「执行失败 · it broke」。

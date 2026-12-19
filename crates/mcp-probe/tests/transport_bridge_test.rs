@@ -11,7 +11,7 @@ use std::time::Duration;
 use mcp_probe::bridge::McpBridge;
 use mcp_probe::session;
 use mcp_probe::transport::{open_session, open_session_with};
-use mcp_probe::{McpErrorKind, VaultLookup, probe, probe_preset};
+use mcp_probe::{McpErrorKind, VaultLookup, call_server_tool, probe, probe_preset};
 use serde_json::{Map, Value, json};
 
 #[derive(Clone)]
@@ -481,7 +481,7 @@ fn stdio_bridge_registers_calls_and_closes_remote_tools() {
     );
     let statuses = bridge.statuses_json();
     assert_eq!(statuses[0]["ok"], true, "{statuses:?}");
-    assert_eq!(statuses[0]["tool_count"], 5);
+    assert_eq!(statuses[0]["tool_count"], 6);
     assert_eq!(statuses[1]["ok"], false);
     let broken_error = statuses[1]["error"].as_str().unwrap();
     assert!(
@@ -565,7 +565,16 @@ fn stdio_probe_and_broken_start_report_the_source_errors() {
     assert!(result.ok, "{:?}", result.error);
     assert_eq!(result.server_name, "fake-tools");
     assert_eq!(result.protocol_version, "2025-06-18");
-    assert_eq!(result.tools.len(), 5);
+    assert_eq!(result.tools.len(), 6);
+    let echo = result
+        .tools
+        .iter()
+        .find(|tool| tool.name == "echo")
+        .expect("echo tool");
+    assert_eq!(
+        echo.input_schema["properties"]["text"]["type"],
+        json!("string")
+    );
 
     let broken_command = format!("{} --broken", fixture_command());
     let bridge = McpBridge::open(
@@ -582,6 +591,37 @@ fn stdio_probe_and_broken_start_report_the_source_errors() {
             .contains("fixture server diagnostic"),
         "{status}"
     );
+}
+
+#[test]
+fn tool_call_fixture_matches_the_source() {
+    let data: Value =
+        serde_json::from_str(include_str!("../fixtures/mcp.json")).expect("mcp fixture");
+    for case in data["tool_call"].as_array().expect("tool_call cases") {
+        let label = case["label"].as_str().expect("label");
+        let mut preset = case["preset"].as_object().expect("preset object").clone();
+        if preset.get("target").and_then(Value::as_str) == Some("<fixture-server>") {
+            preset.insert("target".to_string(), json!(fixture_command()));
+        }
+        let arguments = case["arguments"].as_object().cloned();
+        let result = call_server_tool(
+            &preset,
+            case["tool"].as_str().expect("tool"),
+            arguments.as_ref(),
+            Duration::from_secs(5),
+            None,
+        );
+        let expected = &case["expected"];
+        assert_eq!(result.ok, expected["ok"].as_bool().unwrap(), "{label}");
+        assert_eq!(result.tool, expected["tool"].as_str().unwrap(), "{label}");
+        assert_eq!(
+            result.result,
+            expected["result"].as_str().unwrap(),
+            "{label}"
+        );
+        assert_eq!(result.error, expected["error"].as_str().unwrap(), "{label}");
+        assert_eq!(result.to_value()["duration_ms"], json!(result.duration_ms));
+    }
 }
 
 #[test]
@@ -610,7 +650,9 @@ fn duplicate_server_names_get_unique_tool_names() {
     assert_eq!(
         names
             .iter()
-            .filter(|name| name.starts_with("mcp__filesystem__echo"))
+            .filter(|name| {
+                **name == "mcp__filesystem__echo" || **name == "mcp__filesystem__echo_2"
+            })
             .count(),
         2
     );

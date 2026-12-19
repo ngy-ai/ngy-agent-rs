@@ -546,8 +546,11 @@ impl Shell {
         self.mcp_probe = Some(McpProbeState {
             mcp_id: server.mcp_id.clone(),
             name: server.name.clone(),
+            transport: server.transport.clone(),
+            target: server.target.clone(),
             running: true,
             result: None,
+            test: McpToolTestState::default(),
         });
         cx.notify();
 
