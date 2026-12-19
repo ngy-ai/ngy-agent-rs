@@ -43,6 +43,10 @@ fn claim(task_id: &str) -> bool {
     if crate::prompts::task_prompts(task_id).is_some() {
         return false;
     }
+    if crate::task_stop::is_task_active(task_id) {
+        // A live thread owns it: the row is running because it *is* running.
+        return false;
+    }
     claims.insert(task_id.to_string());
     true
 }
@@ -332,6 +336,8 @@ fn resume_one(store: &Store, task: &Task) -> Result<Option<PreparedTask>, String
         agent_id,
         created_at: task.created_at.clone(),
     };
+    let cancel = Arc::new(AtomicBool::new(false));
+    crate::task_stop::register_task_stop(&task_id, cancel.clone());
     Ok(Some(PreparedTask {
         launched,
         task_id,
@@ -347,7 +353,7 @@ fn resume_one(store: &Store, task: &Task) -> Result<Option<PreparedTask>, String
         permission_mode,
         agents_md_settings,
         session_todos,
-        cancel: Arc::new(AtomicBool::new(false)),
+        cancel,
         resume,
     }))
 }

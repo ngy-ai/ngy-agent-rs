@@ -41,11 +41,6 @@ fn normalize_status(status: &str) -> String {
         .join("_")
 }
 
-/// 已收尾的三种状态；停止请求遇到这些状态时不再改行（源 `_SETTLED_STATUSES`）。
-fn settled_status(status: &str) -> bool {
-    matches!(normalize_status(status).as_str(), "success" | "failed" | "stopped" | "reverted")
-}
-
 /// 定时刷新循环该不该继续：自己的后台任务还在跑，或者选中的任务还在跑。
 pub(crate) fn live_task_work(own_active: bool, selected_status: Option<&str>) -> bool {
     own_active || selected_status.is_some_and(task_running_status)
@@ -242,18 +237,10 @@ impl Shell {
         };
         self.clear_task_prompt();
         active.cancel.store(true, std::sync::atomic::Ordering::SeqCst);
-        if let Some(store) = &self.store
-            && let Ok(Some(current)) = store.task_status(&active.task_id)
-            && !settled_status(&current)
-        {
-            let _ = store.finish_task(
-                &active.task_id,
-                &dao_rs::TaskFinish {
-                    success: false,
-                    result: None,
-                    status: Some("stopped".to_string()),
-                },
-            );
+        if let Some(store) = &self.store {
+            // Signal through the registry and settle the row at the click
+            // (`routes/task_api.py::stop_task`); a settled task is left alone.
+            let _ = agent_rs::task_stop::stop_task(store, &active.task_id);
         }
         let _ = self.reload_console();
         self.refresh_selected_events();

@@ -1,0 +1,179 @@
+{
+  "_source": "routes/task_api.py::stop_task via FastAPI TestClient; commons/state.py task-stop registry; dao/tasks.py finish_task",
+  "cases": [
+    {
+      "name": "running_is_settled",
+      "initial": "running",
+      "register": true,
+      "steps": [
+        {
+          "op": "stop"
+        }
+      ],
+      "responses": [
+        {
+          "status_code": 200,
+          "stopped": true
+        }
+      ],
+      "flag_set": true,
+      "final": {
+        "status": "stopped",
+        "result": ""
+      }
+    },
+    {
+      "name": "waiting_is_settled",
+      "initial": "waiting",
+      "register": true,
+      "steps": [
+        {
+          "op": "stop"
+        }
+      ],
+      "responses": [
+        {
+          "status_code": 200,
+          "stopped": true
+        }
+      ],
+      "flag_set": true,
+      "final": {
+        "status": "stopped",
+        "result": ""
+      }
+    },
+    {
+      "name": "second_click_does_nothing",
+      "initial": "running",
+      "register": true,
+      "steps": [
+        {
+          "op": "stop"
+        },
+        {
+          "op": "stop"
+        }
+      ],
+      "responses": [
+        {
+          "status_code": 200,
+          "stopped": true
+        },
+        {
+          "status_code": 200,
+          "stopped": false
+        }
+      ],
+      "flag_set": true,
+      "final": {
+        "status": "stopped",
+        "result": ""
+      }
+    },
+    {
+      "name": "finished_task_is_untouched",
+      "initial": "running",
+      "register": false,
+      "steps": [
+        {
+          "op": "finish",
+          "success": true,
+          "result": "all done",
+          "status": null
+        },
+        {
+          "op": "stop"
+        }
+      ],
+      "responses": [
+        {
+          "status_code": 200,
+          "stopped": false
+        }
+      ],
+      "flag_set": null,
+      "final": {
+        "status": "success",
+        "result": "all done"
+      }
+    },
+    {
+      "name": "late_worker_cannot_undo_stop",
+      "initial": "running",
+      "register": true,
+      "steps": [
+        {
+          "op": "stop"
+        },
+        {
+          "op": "finish",
+          "success": true,
+          "result": "answered anyway",
+          "status": null
+        }
+      ],
+      "responses": [
+        {
+          "status_code": 200,
+          "stopped": true
+        }
+      ],
+      "flag_set": true,
+      "final": {
+        "status": "stopped",
+        "result": "answered anyway"
+      }
+    },
+    {
+      "name": "revert_is_not_undone_by_late_worker",
+      "initial": "running",
+      "register": true,
+      "steps": [
+        {
+          "op": "stop"
+        },
+        {
+          "op": "set_status",
+          "status": "reverted"
+        },
+        {
+          "op": "finish",
+          "success": false,
+          "result": null,
+          "status": "stopped"
+        }
+      ],
+      "responses": [
+        {
+          "status_code": 200,
+          "stopped": true
+        }
+      ],
+      "flag_set": true,
+      "final": {
+        "status": "reverted",
+        "result": ""
+      }
+    },
+    {
+      "name": "unknown_task_is_404",
+      "initial": null,
+      "register": false,
+      "steps": [
+        {
+          "op": "stop",
+          "target": "missing"
+        }
+      ],
+      "responses": [
+        {
+          "status_code": 404,
+          "detail": "Task not found."
+        }
+      ],
+      "flag_set": null,
+      "final": null
+    }
+  ]
+}

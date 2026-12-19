@@ -140,3 +140,20 @@ fn the_window_subscribes_to_the_live_bus_instead_of_repolling_every_second() {
     );
     assert_eq!(tick.matches("refresh_selected_events()").count(), 1);
 }
+
+#[test]
+fn the_window_stop_button_goes_through_the_shared_stop_task() {
+    let runtime = include_str!("../pages/tasks/runtime.rs");
+    let start = runtime
+        .find("pub(crate) fn stop_composer_task")
+        .expect("stop_composer_task");
+    let rest = &runtime[start..];
+    let end = rest
+        .find("pub(crate) fn watch_selected_task")
+        .expect("the next method");
+    let body = &rest[..end];
+    assert!(
+        body.contains("agent_rs::task_stop::stop_task(store, &active.task_id)"),
+        "the click settles through the shared stop_task (signal + settle + publish)"
+    );
+}

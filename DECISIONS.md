@@ -9360,3 +9360,30 @@ Consequences:
 
 - Elo 更新不再让 `cargo test --workspace` 出现与本项目无关的红项；真实归档在任意构建下仍会被解析并读取 `package.json`。
 - 验证：`cargo test -p archive-rs --offline` 8 项通过；`cargo test --workspace --offline` 783 项全部通过（此前唯一的红项 `installed_archives_match_the_generated_fixture` 消失）；`cargo check --workspace --all-targets --offline` 与 `cargo build --offline` 通过（仅既有 `code_ai_column.rs` unused import 警告）。变红验证：把夹具 `asar.files` 改为 25008 → `installed_archives_match_the_generated_fixture` 失败（left 25009 right 25008）；把夹具 `app_version` 改为 `0.1.9999` → 门控走实机契约分支并通过；均复原。`real_archives.json` 连续两次生成 sha256 一致（`de472b47…`）。
+
+## ADR-269 — 按 task_id 停止运行中任务：进程级停止登记表
+
+Status: Accepted (2026-12-19)
+
+Context:
+
+- ADR-211 实现定时调度器时记录：窗口的「停止」只停 composer 自己发起的那一轮；源 `POST /api/tasks/{id}/stop` 经 `commons/state.py` 的进程级停止登记表（`register_task_stop` / `signal_task_stop` / `is_task_active` / `clear_task_stop`）可以按 task_id 通知任何运行中线程，`revertAndDeleteTask` 在截断后续运行中轮次时也对每个后轮调用 `stopTask(laterId)`。
+- Rust 侧 `PreparedTask.cancel` 是 `Arc<AtomicBool>`，但只有发起者持有（窗口的 `ActiveTaskRun`）；`agent_rs::checkpoints::truncate_session_from_task` 对后续运行中任务只调用 `finish_task(status=stopped)` 再删除行，不置取消标志，线程会继续执行到自然结束；也没有按 task_id 停止的公共入口。
+- 源 `routes/task_api.py::stop_task` 的语义由 `test/task_stop_test.py` 钉住：未知任务 404；已收尾（success / failed / stopped / reverted）不动并答 `stopped: false`；运行 / 等待中的任务立即落 `stopped`、发出状态推送；迟到的 worker 不能把状态改回去。
+
+Decision:
+
+1. 新增 `crates/agent-rs/src/task_stop.rs`：进程级 `HashMap<String, Arc<AtomicBool>>` 登记表，提供 `register_task_stop` / `unregister_task_stop`（只移除同一个 `Arc`，避免旧线程误删新一轮登记）/ `signal_task_stop` / `is_task_active` / `clear_task_stop`；`stop_task(store, task_id)` 复刻源路由：无行返回 `Err("Task not found.")`，已收尾返回 `Ok(false)`，否则置标志、`finish_task(success=false, status=stopped)`、`live::publish_task_status`，返回 `Ok(true)`。
+2. `PreparedTask` 在构造时（`launch.rs::prepare_launch` 与 `recovery/launch.rs`）登记它的 `cancel`，并实现 `Drop` 在运行结束或被丢弃时注销——与源 launcher 在起线程前登记、runner 结束时清掉同构；恢复扫描的 `claim` 增加 `is_task_active` 检查（源 `task_recovery/launch.py::_claim`）。
+3. `checkpoints.rs::truncate_session_from_task_in` 对后续运行中轮次改调 `task_stop::stop_task` 再删除，与源 `revertAndDeleteTask` 的 `stopTask(laterId).catch(() => {})` 一致；窗口 `stop_composer_task` 改走同一个 `task_stop::stop_task`（仍先置 active 的取消标志兜底），不再自行拼 `finish_task`，状态推送由门面统一发出。
+4. 夹具 `crates/agent-rs/fixtures/gen_task_stop.py` → `task_stop.json`：用 FastAPI `TestClient` 驱动真实 `routes/task_api.py::stop_task` 与真实 `commons.state` 登记表，覆盖 7 个场景（running / waiting 结算、二次点击、已收尾不动、迟到 worker 不能翻状态、revert 不被迟到 worker 撤销、未知 id 404）；Rust 重放同一组步骤与最终行。
+
+Deviations:
+
+- 源路由返回 HTTP 404；Rust 没有 HTTP 层，`stop_task` 以 `Err("Task not found.")` 表达同一事实，窗口忽略该错误（任务已被删时点击无副作用）。
+- 状态归一（大小写 / 空白）沿用 Rust 侧既有 `normalize_status` 口径；源比较的是存储的枚举值。
+
+Consequences:
+
+- 编辑 / 重跑截断后续运行中任务时会真正通知线程停止，而不是只改库里的状态；定时 / 恢复 / 窗口发起的任务都通过同一登记表可被 `task_id` 停止。
+- 验证：`cargo test -p agent-rs --offline` 227 项通过（新增 5 项：`task_stop_test` 4 项 + `recovery_test` 的 live-thread claim）；`cargo test --bin ngy-rust-agent --offline` 332 项通过（新增 1 项 source-scan）；`cargo test --workspace --offline` 789 项全部通过；`cargo check --workspace --all-targets --offline` 与 `cargo build --offline` 通过（仅既有 `code_ai_column.rs` unused import 警告）。变红验证：临时让 `stop_task` 不调用 `signal_task_stop` → `task_stop_test` 3 项失败；临时让已收尾判断恒假 → `stop_route_semantics_match_the_source` 的 `second_click_does_nothing` 失败；均复原后通过。`task_stop.json` 连续两次生成 sha256 一致（`0d77dae5…`）。

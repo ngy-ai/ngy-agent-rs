@@ -10,7 +10,7 @@
 use std::path::Path;
 
 use checkpoint_rs::{Change, CheckpointStore, RevertResult};
-use dao_rs::{NewEvent, Store, Task, TaskFinish};
+use dao_rs::{NewEvent, Store, Task};
 use serde_json::{Map, Value, json};
 
 use crate::jsonutil::dumps;
@@ -291,14 +291,11 @@ pub fn truncate_session_from_task_in(
     let mut removed = vec![task_id.to_string()];
     for task in later {
         if is_running_status(&task.status) {
-            let _ = store.finish_task(
-                &task.task_id,
-                &TaskFinish {
-                    success: false,
-                    result: None,
-                    status: Some("stopped".to_string()),
-                },
-            );
+            // The source's `revertAndDeleteTask` calls `stopTask(laterId)` for
+            // every later turn that is still running: settle it and signal its
+            // thread before deleting the row (a failed stop still lets the
+            // delete through, hence the ignored error).
+            let _ = crate::task_stop::stop_task(store, &task.task_id);
         }
         if !delete_task_with_checkpoints_in(store, &task.task_id, root)? {
             return Err("Task not found.".to_string());

@@ -87,6 +87,14 @@ pub struct PreparedTask {
     pub resume: Option<ResumeStart>,
 }
 
+impl Drop for PreparedTask {
+    fn drop(&mut self) {
+        // The run is over (or a prepared task was dropped without running):
+        // the stop registry must not keep a flag nobody polls.
+        crate::task_stop::unregister_task_stop(&self.task_id, &self.cancel);
+    }
+}
+
 /// The rebuilt conversation a restarted process continues from.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResumeStart {
@@ -225,6 +233,8 @@ pub fn prepare_launch(
         agent_id: created.agent_id,
         created_at: created.created_at,
     };
+    let cancel = Arc::new(AtomicBool::new(false));
+    crate::task_stop::register_task_stop(&task_id, cancel.clone());
     Ok(PreparedTask {
         launched,
         task_id,
@@ -240,7 +250,7 @@ pub fn prepare_launch(
         permission_mode,
         agents_md_settings,
         session_todos,
-        cancel: Arc::new(AtomicBool::new(false)),
+        cancel,
         resume: None,
     })
 }

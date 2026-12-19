@@ -517,3 +517,26 @@ fn a_recovered_task_continues_from_its_rebuilt_conversation() {
     assert_eq!(task.result, "resumed answer");
     drop(directory);
 }
+
+#[test]
+fn a_live_thread_claim_is_not_resumed() {
+    reset_recovery_claims();
+    let (_directory, path, store) = database();
+    add_task(&path, "t-live", "running", 0);
+    resumable_events(&store, "t-live");
+    let flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    agent_rs::task_stop::register_task_stop("t-live", flag.clone());
+
+    assert!(
+        resume_interrupted_tasks(&store).is_empty(),
+        "a live thread owns the task; startup recovery must not adopt it"
+    );
+
+    agent_rs::task_stop::clear_task_stop("t-live");
+    assert_eq!(
+        resume_interrupted_tasks(&store).len(),
+        1,
+        "once the thread is gone the unfinished task is resumable"
+    );
+    reset_recovery_claims();
+}
