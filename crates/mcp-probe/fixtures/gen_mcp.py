@@ -119,6 +119,87 @@ def header_cases():
     return out
 
 
+def _replace_vault_path(value, root: Path):
+    if isinstance(value, dict):
+        return {key: _replace_vault_path(item, root) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_replace_vault_path(item, root) for item in value]
+    if isinstance(value, str):
+        vault = root / "vault.json"
+        for old in (str(vault), vault.as_posix()):
+            value = value.replace(old, "<vault>")
+        return value
+    return value
+
+
+def vault_header_cases():
+    """`vault:<key>` header references resolved through the real VaultStore."""
+    cases = [
+        (
+            "resolved",
+            {"secrets": {"mcp-token": "Bearer test-token"}},
+            [{"name": "Authorization", "value": "vault:mcp-token"}],
+        ),
+        (
+            "trimmed_key",
+            {"secrets": {"mcp-token": "Bearer test-token"}},
+            {"X-Token": "vault:  mcp-token  "},
+        ),
+        (
+            "literal_and_vault",
+            {"secrets": {"mcp-token": "Bearer test-token"}},
+            {"X-Tenant": "acme", "Authorization": "vault:mcp-token"},
+        ),
+        (
+            "missing_key",
+            {"secrets": {"mcp-token": "Bearer test-token"}},
+            [{"name": "Authorization", "value": "vault:nope"}],
+        ),
+        (
+            "empty_key",
+            {"secrets": {"mcp-token": "Bearer test-token"}},
+            [{"name": "X", "value": "vault:"}],
+        ),
+        ("empty_vault", {"secrets": {}}, {"X": "vault:mcp-token"}),
+        ("missing_file", None, {"X": "vault:mcp-token"}),
+        (
+            "long_key",
+            {"secrets": {"mcp-token": "Bearer test-token"}},
+            {"X": "vault:" + "k" * 129},
+        ),
+    ]
+    out = []
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        vault = root / "vault.json"
+        previous = os.environ.get("VAULT_SECRETS_PATH")
+        try:
+            for label, contents, raw in cases:
+                if vault.exists():
+                    vault.unlink()
+                if contents is not None:
+                    vault.write_text(json.dumps(contents), encoding="utf-8")
+                os.environ["VAULT_SECRETS_PATH"] = str(vault)
+                try:
+                    expected = resolve_headers(raw)
+                except Exception as exc:  # noqa: BLE001 - the refusal is the evidence
+                    expected = {"error": str(exc)}
+                out.append(
+                    {
+                        "label": label,
+                        "vault": contents,
+                        "raw": raw,
+                        "expected": _replace_vault_path(expected, root),
+                    }
+                )
+        finally:
+            if previous is None:
+                os.environ.pop("VAULT_SECRETS_PATH", None)
+            else:
+                os.environ["VAULT_SECRETS_PATH"] = previous
+    return out
+
+
 def open_session_cases():
     presets = [
         {"transport": "websocket", "target": "ws://example.com"},
@@ -586,6 +667,7 @@ def main() -> None:
         "_source": "agent/mcp/*.py, agent/tools/permissions.py, agent/tools/registry.py",
         "transports": transport_cases(),
         "headers": header_cases(),
+        "vault_headers": vault_header_cases(),
         "open_session": open_session_cases(),
         "names": name_cases(),
         "name_parse": name_parse_cases(),

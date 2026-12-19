@@ -139,10 +139,15 @@ pub fn run_prepared_task_with_broker(
             .cloned()
             .collect();
         if !presets.is_empty() {
-            let bridge = Arc::new(mcp_probe::McpBridge::open(
+            let db_path = store
+                .lock()
+                .ok()
+                .and_then(|store| store.path().map(|path| path.to_path_buf()));
+            let bridge = Arc::new(mcp_probe::McpBridge::open_with_vault(
                 &presets,
                 Duration::from_secs_f64(mcp_probe::DEFAULT_START_TIMEOUT_SECONDS),
                 Duration::from_secs_f64(mcp_probe::DEFAULT_CALL_TIMEOUT_SECONDS),
+                Some(crate::vault_store::default_vault_lookup(db_path.as_deref())),
             ));
             mcp_status = bridge.statuses_json();
             mcp_bridge = Some(bridge);

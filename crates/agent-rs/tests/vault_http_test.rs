@@ -17,13 +17,14 @@ use agent_rs::tools::vault_http::request::{USER_AGENT, VaultResponse};
 use agent_rs::tools::vault_http::scrub::{scrub_headers, scrub_text, variants_of};
 use agent_rs::tools::vault_http::{RunOptions, run};
 use agent_rs::tools::{PermissionMode, ToolEnv, ToolRegistry};
-use agent_rs::vault_store::{VaultStore, default_vault_path};
+use agent_rs::vault_store::{VaultStore, default_vault_path, vault_lookup};
 use base64::Engine;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use tempfile::TempDir;
 
 const FIXTURE: &str = include_str!("../fixtures/vault.json");
+const MCP_FIXTURE: &str = include_str!("../../mcp-probe/fixtures/mcp.json");
 
 fn fixture() -> Value {
     serde_json::from_str(FIXTURE).expect("vault.json")
@@ -97,6 +98,34 @@ fn vault_store_cases_match_the_source() {
                 normalize_value(&actual, &pairs),
                 "{name}: step {step}"
             );
+        }
+    }
+}
+
+#[test]
+fn mcp_vault_header_cases_match_the_source() {
+    let data: Value = serde_json::from_str(MCP_FIXTURE).expect("mcp.json");
+    for case in data["vault_headers"].as_array().expect("vault headers") {
+        let label = case["label"].as_str().expect("label");
+        let directory = TempDir::new().unwrap();
+        let path = directory.path().join("vault.json");
+        if !case["vault"].is_null() {
+            fs::write(&path, serde_json::to_string(&case["vault"]).unwrap()).unwrap();
+        }
+        let lookup = vault_lookup(&path);
+        let outcome = mcp_probe::transport::resolve_headers_with(Some(&case["raw"]), Some(&lookup));
+        let expected = &case["expected"];
+        let vault = path.to_string_lossy().replace('\\', "/");
+        if let Some(error) = expected.get("error").and_then(Value::as_str) {
+            let actual = outcome.expect_err("fixture expects a vault refusal");
+            assert_eq!(actual.message, error.replace("<vault>", &vault), "{label}");
+        } else {
+            let pairs = outcome.unwrap_or_else(|error| panic!("{label}: {}", error.message));
+            let mut map = Map::new();
+            for (name, value) in pairs {
+                map.insert(name, json!(value));
+            }
+            assert_eq!(Value::Object(map), *expected, "{label}");
         }
     }
 }

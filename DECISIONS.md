@@ -9280,3 +9280,30 @@ Consequences:
 
 - 编辑确认弹窗能直接看到即将发生的统一 diff；`write_file` 覆盖已有文件时事件里带可应用的整文件 diff；同一行多个替换、CRLF 文件、BOM 文件与跨 hunk 的新行号都与源夹具一致。
 - 验证：`cargo test -p agent-rs --offline` 220 项通过（新增 4 项）；`cargo test --bin ngy-rust-agent --offline` 327 项通过；`cargo check --workspace --all-targets --offline` 与 `cargo build --offline` 通过（仅既有 `code_ai_column.rs` unused import 警告）。变红验证：把 `edit_git_diff` 的 `keep_cr` 改为 `false` → `tools_test` 的 CRLF `gitDiff` 失配；临时移除 `gate.rs` 的 `edit_file` 预览合并 → `permission_prompt_test` 失败；均复原后通过。`tools.json` / `permission_prompt.json` 连续两次生成 sha256 一致。
+
+## ADR-266 — MCP 预设的 `vault:<key>` 请求头解析
+
+Status: Accepted (2026-12-19)
+
+Context:
+
+- ADR-221 把 MCP 运行期接入 Rust 时，`mcp-probe/src/transport.rs` 的 `resolve_value` 对所有 `vault:` 请求头固定返回「The vault is not available in this runtime.」；源 `agent/mcp/transport.py` 则在 `open_session` 时调用 `VaultStore().get(key)`，把密钥解析进 HTTP / SSE 请求头，失败包装为 `Header 'Name' could not be filled from the vault: ...`。
+- ADR-242 已实现 `agent_rs::vault_store::VaultStore`（`VAULT_SECRETS_PATH` → 数据库目录 `data/vault.json` → 仓库默认路径，按次重读文件），但 `mcp-probe` 是低层 crate，不能依赖 `agent-rs`。
+
+Decision:
+
+1. `mcp-probe::transport` 新增 `VaultLookup = Arc<dyn Fn(&str) -> Result<String, String> + Send + Sync>`，`resolve_headers_with` / `open_session_with` 接收可选查找器；`McpBridge::open_with_vault` 与 `probe_preset` 把同一查找器带到连接阶段。没有查找器时仍保留「The vault is not available in this runtime.」的明确报错，避免静默发出空凭据。
+2. `agent_rs::vault_store` 新增 `vault_lookup(path)` 与 `default_vault_lookup(db_path)`；后者每次解析都重走 `default_vault_path`，与源 `VaultStore()` 按次读取 `VAULT_SECRETS_PATH` / 文件一致。`runner.rs` 在打开 MCP 桥时用数据库路径构造查找器并传给 `McpBridge::open_with_vault`。
+3. 错误消息保持源格式：`Header {name!r} could not be filled from the vault: {VaultStoreError.message}`；查找器只传 `error.message`，不含密钥值。重复请求头仍以后者覆盖前者，解析顺序与源一致。
+4. 夹具与测试：`gen_mcp.py` 新增 `vault_headers` 8 例（成功、键名 trim、字面量与 vault 混用、缺键、空键、空保险柜、缺文件、超长键），由真 `VaultStore` 生成，路径归一成 `<vault>`；`agent-rs` 重放时用真实 `VaultStore` 与 `resolve_headers_with` 逐字比较；`mcp-probe` 新增注入查找器的单测与本地 HTTP 实连测试（请求头实际到达服务器、缺键只生成失败状态）；新增 `tests/mcp_vault_test.rs` 用 `VAULT_SECRETS_PATH` 驱动完整 runner，验证 runner 绑定、请求头与 `mcp_status`。
+
+Deviations:
+
+- 源 `VaultStore()` 默认路径是原仓根 `data/vault.json`；Rust 沿用 ADR-242 的约定（`VAULT_SECRETS_PATH` → 数据库目录 `data/vault.json` → 原仓根默认），因为桌面端数据库可用 `NGY_DB` 迁移。
+- `probe`（MCP 管理页）只传 transport / target，没有 headers；新增的 `probe_preset` 才接收完整 preset 与查找器，与源 `probe_server(preset)` 的接口对齐。管理页行模型（`mcp_servers` 表）没有 headers 字段，与源 `McpServerEntity` 一致。
+- 代理快照里的 `headers` 只在运行时读取；Rust 的 `McpEntry` 与源 `McpServerConfig` 一样在编辑保存时只保留 name / transport / target / mcp_id，因此该路径面向历史或手工写入的 preset，不新增界面字段。
+
+Consequences:
+
+- `vault:<key>` 的 MCP HTTP / SSE 请求头在运行期真正解析；缺键、空保险柜、缺文件等失败按服务器状态行报告，不会发出未认证请求。
+- 验证：`cargo test -p mcp-probe --offline` 17 项通过（新增 2 项：单测 + 本地 HTTP 集成）；`cargo test -p agent-rs --offline` 222 项通过（新增 2 项：夹具重放 + runner 端到端）；`cargo test --bin ngy-rust-agent --offline` 327 项通过；`cargo test -p dao-rs --offline` 103 项、`policy-rs` 10 项通过；`cargo check --workspace --all-targets --offline`、`cargo build --offline` 通过（仅既有 `code_ai_column.rs` unused import 警告）。变红验证：临时让 `resolve_value` 忽略查找器 → `vault_headers_resolve_through_the_injected_lookup` 与 `mcp_vault_header_cases_match_the_source` 失败；临时让 runner 传 `None` → `runner_resolves_mcp_vault_headers_from_the_store_path` 失败；均复原后通过。`mcp.json` 连续两次生成 sha256 一致。

@@ -16,7 +16,7 @@ use crate::jsonrpc::{
 use crate::names::{remote_of, server_of, tool_name};
 use crate::session::{self, McpToolInfo};
 use crate::sse::parse_events;
-use crate::transport::{header_pairs, open_session, resolve_headers};
+use crate::transport::{header_pairs, open_session, resolve_headers, resolve_headers_with};
 
 const FIXTURE: &str = include_str!("../fixtures/mcp.json");
 
@@ -377,6 +377,41 @@ fn probe_refuses_empty_and_unknown_transports() {
     let unknown = probe("websocket", "anything");
     assert!(!unknown.ok);
     assert!(unknown.error.unwrap().contains("use stdio, sse or http"));
+}
+
+#[test]
+fn vault_headers_resolve_through_the_injected_lookup() {
+    let lookup: crate::transport::VaultLookup = std::sync::Arc::new(|key: &str| match key {
+        "token" => Ok("Bearer abc".to_string()),
+        "missing" => {
+            Err("The vault has no key named 'missing'. Keys that do exist: token.".to_string())
+        }
+        other => Err(format!("unexpected key {other}")),
+    });
+    let raw = json!([
+        {"name": "X-Tenant", "value": "acme"},
+        {"name": "Authorization", "value": "vault:token"},
+    ]);
+    assert_eq!(
+        resolve_headers_with(Some(&raw), Some(&lookup)).expect("vault header"),
+        vec![
+            ("X-Tenant".to_string(), "acme".to_string()),
+            ("Authorization".to_string(), "Bearer abc".to_string()),
+        ]
+    );
+    let missing = json!({"Authorization": "vault:missing"});
+    let error = resolve_headers_with(Some(&missing), Some(&lookup)).expect_err("missing vault key");
+    assert_eq!(
+        error.message,
+        "Header 'Authorization' could not be filled from the vault: \
+         The vault has no key named 'missing'. Keys that do exist: token."
+    );
+    let no_lookup = resolve_headers(Some(&json!({"X": "vault:token"}))).expect_err("no vault");
+    assert!(
+        no_lookup
+            .message
+            .contains("The vault is not available in this runtime.")
+    );
 }
 
 #[test]

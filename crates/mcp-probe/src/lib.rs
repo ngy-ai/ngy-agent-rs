@@ -34,7 +34,7 @@ pub use images::{MAX_IMAGE_BYTES, McpImage};
 pub use names::{MAX_TOOL_NAME, MCP_TOOL_PREFIX, remote_of, server_of, tool_name};
 pub use prompt::append_server_status;
 pub use session::{McpCallOutcome, McpServerInfo, McpToolInfo};
-pub use transport::{SUPPORTED_TRANSPORTS, normalize_transport};
+pub use transport::{SUPPORTED_TRANSPORTS, VaultLookup, normalize_transport};
 
 /// What this client offers to speak. A server that only knows an older revision
 /// answers with the revision it picked.
@@ -143,17 +143,25 @@ pub(crate) fn remaining(deadline: Instant) -> Duration {
 
 /// Connect to one preset and report what it is and what it offers.
 pub fn probe(transport: &str, target: &str) -> McpProbeResult {
-    let started = Instant::now();
     let transport = normalize_transport(transport);
+    let mut preset = Map::new();
+    preset.insert("transport".to_string(), json!(transport));
+    preset.insert("target".to_string(), json!(target));
+    probe_preset(&preset, None)
+}
+
+/// Connect to one preset map (transport, target and optional headers) and
+/// report what it is and what it offers. `vault` resolves `vault:<key>` header
+/// values, matching `agent.mcp.probe.probe_server`.
+pub fn probe_preset(preset: &Map<String, Value>, vault: Option<&VaultLookup>) -> McpProbeResult {
+    let started = Instant::now();
+    let transport = transport::preset_transport(preset.get("transport"));
     let mut result = McpProbeResult {
         transport: transport.clone(),
         ..McpProbeResult::default()
     };
-    let mut preset = Map::new();
-    preset.insert("transport".to_string(), json!(transport));
-    preset.insert("target".to_string(), json!(target));
 
-    let mut session = match transport::open_session(&preset) {
+    let mut session = match transport::open_session_with(preset, vault) {
         Ok(session) => session,
         Err(error) => {
             result.error = Some(error.message);

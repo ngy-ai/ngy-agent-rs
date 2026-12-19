@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use mcp_probe::bridge::McpBridge;
 use mcp_probe::session;
-use mcp_probe::transport::open_session;
-use mcp_probe::{McpErrorKind, probe};
+use mcp_probe::transport::{open_session, open_session_with};
+use mcp_probe::{McpErrorKind, VaultLookup, probe, probe_preset};
 use serde_json::{Map, Value, json};
 
 #[derive(Clone)]
@@ -343,6 +343,67 @@ fn streamable_http_round_trip_keeps_session_and_protocol_headers() {
     assert_eq!(
         listed.headers.get("mcp-session-id").map(String::as_str),
         Some("sess-1")
+    );
+}
+
+#[test]
+fn vault_headers_are_resolved_before_http_requests() {
+    let (base, shared) = start_server();
+    let lookup: VaultLookup = Arc::new(|key: &str| match key {
+        "mcp-token" => Ok("Bearer vault-token".to_string()),
+        "missing" => {
+            Err("The vault has no key named 'missing'. Keys that do exist: mcp-token.".to_string())
+        }
+        other => Err(format!("unexpected key {other}")),
+    });
+    let mut preset = preset("http", &format!("{base}/mcp"));
+    preset.insert(
+        "headers".to_string(),
+        json!([{"name": "Authorization", "value": "vault:mcp-token"}]),
+    );
+    let mut session = open_session_with(&preset, Some(&lookup)).expect("open with vault");
+    session.start().expect("start");
+    session::initialize(session.as_mut(), Duration::from_secs(5)).expect("init");
+    session.close();
+    {
+        let state = shared.state.lock().unwrap();
+        assert!(!state.records.is_empty());
+        assert!(state.records.iter().all(|record| {
+            record.headers.get("authorization").map(String::as_str) == Some("Bearer vault-token")
+        }));
+    }
+
+    let probe_result = probe_preset(&preset, Some(&lookup));
+    assert!(probe_result.ok, "{:?}", probe_result.error);
+
+    let bridge = McpBridge::open_with_vault(
+        &[Value::Object(preset.clone())],
+        Duration::from_secs(5),
+        Duration::from_secs(5),
+        Some(Arc::clone(&lookup)),
+    );
+    let statuses = bridge.statuses_json();
+    assert_eq!(statuses[0]["ok"], true, "{statuses:?}");
+    assert_eq!(statuses[0]["tool_count"], 1);
+    bridge.close();
+
+    let mut missing = preset;
+    missing.insert(
+        "headers".to_string(),
+        json!([{"name": "Authorization", "value": "vault:missing"}]),
+    );
+    let failed = McpBridge::open_with_vault(
+        &[Value::Object(missing)],
+        Duration::from_secs(5),
+        Duration::from_secs(5),
+        Some(lookup),
+    );
+    let status = &failed.statuses_json()[0];
+    assert_eq!(status["ok"], false);
+    assert_eq!(
+        status["error"].as_str().unwrap(),
+        "Header 'Authorization' could not be filled from the vault: \
+         The vault has no key named 'missing'. Keys that do exist: mcp-token."
     );
 }
 

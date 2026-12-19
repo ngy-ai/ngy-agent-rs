@@ -1,6 +1,8 @@
 //! Which transport a preset asks for and how to open it, from
 //! `agent/mcp/transport.py`.
 
+use std::sync::Arc;
+
 use pycompat::str_of;
 use serde_json::{Map, Value};
 
@@ -12,6 +14,11 @@ use crate::{McpError, McpSession};
 pub const SUPPORTED_TRANSPORTS: [&str; 3] = ["stdio", "sse", "http"];
 pub const DEFAULT_TRANSPORT: &str = "stdio";
 pub const VAULT_REFERENCE_PREFIX: &str = "vault:";
+
+/// Resolves a `vault:<key>` header value to its secret. The task runtime binds
+/// this to `agent_rs::vault_store::VaultStore`; tests can inject a map. The
+/// error is the vault's own message and never contains a secret value.
+pub type VaultLookup = Arc<dyn Fn(&str) -> Result<String, String> + Send + Sync>;
 
 /// The stored transport name, with the spellings people use for Streamable HTTP.
 pub fn normalize_transport(value: &str) -> String {
@@ -25,7 +32,7 @@ pub fn normalize_transport(value: &str) -> String {
     }
 }
 
-fn preset_transport(value: Option<&Value>) -> String {
+pub(crate) fn preset_transport(value: Option<&Value>) -> String {
     let raw = value
         .filter(|value| truthy(value))
         .map(str_of)
@@ -118,24 +125,45 @@ pub fn header_pairs(raw: Option<&Value>) -> Result<Vec<(String, String)>, McpErr
     Ok(pairs)
 }
 
-fn resolve_value(name: &str, value: String) -> Result<String, McpError> {
+fn resolve_value(
+    name: &str,
+    value: String,
+    vault: Option<&VaultLookup>,
+) -> Result<String, McpError> {
     let Some(reference) = value.strip_prefix(VAULT_REFERENCE_PREFIX) else {
         return Ok(value);
     };
     let key = reference.trim();
-    let _ = key;
-    Err(McpError::session(format!(
-        "Header {} could not be filled from the vault: \
-         The vault is not available in this runtime.",
-        pycompat::repr(&Value::String(name.to_string()))
-    )))
+    let Some(lookup) = vault else {
+        return Err(McpError::session(format!(
+            "Header {} could not be filled from the vault: \
+             The vault is not available in this runtime.",
+            pycompat::repr(&Value::String(name.to_string()))
+        )));
+    };
+    match lookup(key) {
+        Ok(secret) => Ok(secret),
+        Err(message) => Err(McpError::session(format!(
+            "Header {} could not be filled from the vault: {message}",
+            pycompat::repr(&Value::String(name.to_string()))
+        ))),
+    }
 }
 
 /// Header pairs for a preset, with `vault:<name>` values resolved.
 pub fn resolve_headers(raw: Option<&Value>) -> Result<Vec<(String, String)>, McpError> {
+    resolve_headers_with(raw, None)
+}
+
+/// Like [`resolve_headers`], with an injected vault lookup for `vault:<name>`
+/// references. Without one, a reference is refused with the runtime message.
+pub fn resolve_headers_with(
+    raw: Option<&Value>,
+    vault: Option<&VaultLookup>,
+) -> Result<Vec<(String, String)>, McpError> {
     let mut resolved: Vec<(String, String)> = Vec::new();
     for (name, value) in header_pairs(raw)? {
-        let value = resolve_value(&name, value)?;
+        let value = resolve_value(&name, value, vault)?;
         if let Some(existing) = resolved.iter_mut().find(|(key, _)| key == &name) {
             existing.1 = value;
         } else {
@@ -148,6 +176,14 @@ pub fn resolve_headers(raw: Option<&Value>) -> Result<Vec<(String, String)>, Mcp
 /// The session a preset describes. Refusals become `McpError` sentences, never
 /// panics: a configuration mistake belongs in the server status line.
 pub fn open_session(preset: &Map<String, Value>) -> Result<Box<dyn McpSession>, McpError> {
+    open_session_with(preset, None)
+}
+
+/// Like [`open_session`], resolving `vault:<name>` headers through `vault`.
+pub fn open_session_with(
+    preset: &Map<String, Value>,
+    vault: Option<&VaultLookup>,
+) -> Result<Box<dyn McpSession>, McpError> {
     let transport = preset_transport(preset.get("transport"));
     let target = preset_target(preset.get("target"));
     if !SUPPORTED_TRANSPORTS.contains(&transport.as_str()) {
@@ -160,7 +196,7 @@ pub fn open_session(preset: &Map<String, Value>) -> Result<Box<dyn McpSession>, 
             "The MCP target is empty, so there is nothing to connect to.",
         ));
     }
-    let headers = resolve_headers(preset.get("headers"))?;
+    let headers = resolve_headers_with(preset.get("headers"), vault)?;
     if transport == "stdio" {
         if !headers.is_empty() {
             return Err(McpError::session(

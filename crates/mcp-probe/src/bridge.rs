@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 use crate::jsonrpc::truthy;
 use crate::names::tool_name;
 use crate::session::{self, McpCallOutcome, McpToolInfo};
-use crate::transport::open_session;
+use crate::transport::{VaultLookup, open_session_with};
 use crate::{McpError, McpSession};
 
 pub const DEFAULT_START_TIMEOUT_SECONDS: f64 = 60.0;
@@ -63,6 +63,18 @@ impl McpBridge {
     /// Connect to every preset in turn, keeping whatever answered. A broken
     /// preset becomes a failed status line and never fails the run.
     pub fn open(presets: &[Value], start_timeout: Duration, call_timeout: Duration) -> Self {
+        Self::open_with_vault(presets, start_timeout, call_timeout, None)
+    }
+
+    /// Like [`McpBridge::open`], with a vault lookup for `vault:<key>` preset
+    /// headers. The task runtime binds this to its vault store; a reference
+    /// without a lookup is reported as a failed server status.
+    pub fn open_with_vault(
+        presets: &[Value],
+        start_timeout: Duration,
+        call_timeout: Duration,
+        vault: Option<VaultLookup>,
+    ) -> Self {
         let mut statuses = Vec::new();
         let mut servers = Vec::new();
         for preset in presets {
@@ -70,7 +82,7 @@ impl McpBridge {
                 continue;
             };
             let label = preset_label(preset);
-            let mut session = match open_session(preset) {
+            let mut session = match open_session_with(preset, vault.as_ref()) {
                 Ok(session) => session,
                 Err(error) => {
                     statuses.push(failed_status(label, error.message));

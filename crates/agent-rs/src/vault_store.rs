@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use dao_rs::Store;
 use serde_json::{Map, Value, json};
@@ -101,6 +102,30 @@ pub fn default_vault_path(db_path: Option<&Path>) -> PathBuf {
 /// The default vault file for a run bound to `store`.
 pub fn default_vault_path_for_store(store: &Store) -> PathBuf {
     default_vault_path(store.path())
+}
+
+/// A `vault:<key>` resolver over one vault file. The error string is the
+/// vault's own message: it names keys, never secret values.
+pub fn vault_lookup(path: impl Into<PathBuf>) -> mcp_probe::VaultLookup {
+    let path = path.into();
+    Arc::new(move |key: &str| {
+        VaultStore::new(&path)
+            .get(key)
+            .map_err(|error| error.message)
+    })
+}
+
+/// The resolver the MCP runtime binds for a task database. The path is
+/// resolved on every lookup so `VAULT_SECRETS_PATH` changes take effect the
+/// way the source's per-lookup `VaultStore()` does.
+pub fn default_vault_lookup(db_path: Option<&Path>) -> mcp_probe::VaultLookup {
+    let db_path = db_path.map(Path::to_path_buf);
+    Arc::new(move |key: &str| {
+        let path = default_vault_path(db_path.as_deref());
+        VaultStore::new(path)
+            .get(key)
+            .map_err(|error| error.message)
+    })
 }
 
 /// Read-only view of the secret file.

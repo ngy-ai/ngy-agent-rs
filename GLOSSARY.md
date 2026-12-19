@@ -178,6 +178,7 @@
 | system UI language | 首次启动时的界面语言来源：`NGY_LANG` 强制覆盖 → Windows 首选 UI 语言（`GetUserPreferredUILanguages` 的首个 BCP 47 标签，失败用 `GetUserDefaultUILanguage` + `LCIDToLocaleName`）→ `LC_ALL` / `LANG` → 简体中文；首选语言不在六档内时回退英文，与源 Web `resolveLocale(navigator.language) || "en"` 一致；之后用户手动选择存 `ui.json` | `src/i18n.rs::{from_os, os_ui_language_tags}`（ADR-262） |
 | overview fixture snapshot | `dao-rs` 概览 / 事件 / 记忆查询的冻结输入库：`overview.sql` 由真库副本生成（`events.data` 置 `{}`、删 `event_translations`、清空 `providers.api_key`），`dump_overview.py` 从它产出三个 JSON，`overview_fixture.rs` 用 `Store::from_dump` 在内存加载同一份快照；真实库继续增长不再造成测试漂移 | `dao-rs/fixtures/{snapshot_overview_db.py,dump_overview.py,overview.sql}` + `dao-rs/src/tests/overview_fixture.rs`（ADR-264） |
 | file patch / edit preview | `edit_file` / `write_file` 的整行补丁：`structured_patch` 给界面展示（去掉行终止符），`gitDiff` 保留 CR 以便 `git apply`；`edit_file` 先无副作用准备再原子写入，写入前拒绝外部改动，确认弹窗通过 `build_preview` 合并 `gitDiff` / `match_count` / `encoding`；插入文本采用文件主导行尾，CRLF / BOM 原样保留 | `tools/file_patch.rs` + `tools/edit_file.rs` + `tools/write_file.rs` + `tools/gate.rs`（ADR-265） |
+| MCP vault header | MCP 预设请求头里的 `vault:<key>` 引用：连接前经 `VaultLookup` 从本地 vault 解析成真实值，失败包装为 `Header 'Name' could not be filled from the vault: ...` 并只成为该服务器的失败状态；`runner` 以数据库路径绑定 `default_vault_lookup`，`probe_preset` 可按需传入同一查找器 | `mcp_probe::transport::{VaultLookup, resolve_headers_with, open_session_with}` + `McpBridge::open_with_vault` + `agent_rs::vault_store::{vault_lookup, default_vault_lookup}`（ADR-266） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

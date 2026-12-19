@@ -158,6 +158,125 @@
    }
   }
  ],
+ "vault_headers": [
+  {
+   "label": "resolved",
+   "vault": {
+    "secrets": {
+     "mcp-token": "Bearer test-token"
+    }
+   },
+   "raw": [
+    {
+     "name": "Authorization",
+     "value": "vault:mcp-token"
+    }
+   ],
+   "expected": {
+    "Authorization": "Bearer test-token"
+   }
+  },
+  {
+   "label": "trimmed_key",
+   "vault": {
+    "secrets": {
+     "mcp-token": "Bearer test-token"
+    }
+   },
+   "raw": {
+    "X-Token": "vault:  mcp-token  "
+   },
+   "expected": {
+    "X-Token": "Bearer test-token"
+   }
+  },
+  {
+   "label": "literal_and_vault",
+   "vault": {
+    "secrets": {
+     "mcp-token": "Bearer test-token"
+    }
+   },
+   "raw": {
+    "X-Tenant": "acme",
+    "Authorization": "vault:mcp-token"
+   },
+   "expected": {
+    "X-Tenant": "acme",
+    "Authorization": "Bearer test-token"
+   }
+  },
+  {
+   "label": "missing_key",
+   "vault": {
+    "secrets": {
+     "mcp-token": "Bearer test-token"
+    }
+   },
+   "raw": [
+    {
+     "name": "Authorization",
+     "value": "vault:nope"
+    }
+   ],
+   "expected": {
+    "error": "Header 'Authorization' could not be filled from the vault: The vault has no key named 'nope'. Keys that do exist: mcp-token."
+   }
+  },
+  {
+   "label": "empty_key",
+   "vault": {
+    "secrets": {
+     "mcp-token": "Bearer test-token"
+    }
+   },
+   "raw": [
+    {
+     "name": "X",
+     "value": "vault:"
+    }
+   ],
+   "expected": {
+    "error": "Header 'X' could not be filled from the vault: '' is not a usable vault key name."
+   }
+  },
+  {
+   "label": "empty_vault",
+   "vault": {
+    "secrets": {}
+   },
+   "raw": {
+    "X": "vault:mcp-token"
+   },
+   "expected": {
+    "error": "Header 'X' could not be filled from the vault: The vault has no key named 'mcp-token'. The vault is empty; add the key to <vault> (or set VAULT_SECRETS_PATH) before retrying."
+   }
+  },
+  {
+   "label": "missing_file",
+   "vault": null,
+   "raw": {
+    "X": "vault:mcp-token"
+   },
+   "expected": {
+    "error": "Header 'X' could not be filled from the vault: The vault file does not exist: <vault>. Create it with {\"secrets\": {\"<key name>\": \"<secret>\"}} or point VAULT_SECRETS_PATH at an existing file."
+   }
+  },
+  {
+   "label": "long_key",
+   "vault": {
+    "secrets": {
+     "mcp-token": "Bearer test-token"
+    }
+   },
+   "raw": {
+    "X": "vault:kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+   },
+   "expected": {
+    "error": "Header 'X' could not be filled from the vault: 'kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk' is not a usable vault key name."
+   }
+  }
+ ],
  "open_session": [
   {
    "preset": {
