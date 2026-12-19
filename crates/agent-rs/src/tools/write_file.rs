@@ -4,22 +4,28 @@
 //! (unlimited) read in this task run and the file must be unchanged since that
 //! read, a successful write records the new stamp so a following write needs a
 //! fresh read, line endings follow the dominant style of the file/content, and
-//! the event details carry encoding/BOM/byte counts. The unified diff preview
-//! (`gitDiff`) is not generated in this slice.
+//! the event details carry encoding/BOM/byte counts and the whole-file
+//! `gitDiff` preview.
 
 use std::fs;
 use std::path::Path;
 
 use serde_json::{Value, json};
 
+use crate::tools::file_patch::{
+    apply_line_ending, dominant_line_ending, split_lines, whole_file_diff,
+};
 use crate::tools::file_support::{
     decode_utf8, display_for, encode_text, file_stamp, ledger_key, normalize_encoding,
+    write_atomically,
 };
 use crate::tools::{ToolEnv, ToolOutcome};
 
 const READ_REQUIRED: &str = "The file already exists and has not been read in full, so writing it \
 would destroy content you have not seen. Read it first (read_file without 'limit'), or use \
 edit_file to change just a part of it.";
+const FILE_CHANGED: &str =
+    "The file changed on disk after it was read; read it again before overwriting it.";
 
 fn failure(display: &str, message: &str, reason: &str, extra: Vec<(&str, Value)>) -> ToolOutcome {
     let mut details = serde_json::Map::new();
@@ -32,46 +38,6 @@ fn failure(display: &str, message: &str, reason: &str, extra: Vec<(&str, Value)>
     let details = Value::Object(details);
     let title = format!("File write failed: {display}");
     ToolOutcome::with_event(format!("Error: {message}"), "file_write", title, details)
-}
-
-/// The terminator `text` uses most; `\n` when it uses none (`dominant_line_ending`).
-fn dominant_line_ending(text: &str) -> &'static str {
-    let crlf = text.matches("\r\n").count();
-    let lf = text.matches('\n').count() - crlf;
-    let cr = text.matches('\r').count() - crlf;
-    let best = crlf.max(lf).max(cr);
-    if best == 0 {
-        return "\n";
-    }
-    if crlf == best {
-        "\r\n"
-    } else if lf == best {
-        "\n"
-    } else {
-        "\r"
-    }
-}
-
-/// Rewrite every terminator in `text` to `ending` (`apply_line_ending`).
-fn apply_line_ending(text: &str, ending: &str) -> String {
-    if text.is_empty() {
-        return String::new();
-    }
-    let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars().peekable();
-    while let Some(ch) = chars.next() {
-        if ch == '\r' {
-            if chars.peek() == Some(&'\n') {
-                chars.next();
-            }
-            out.push_str(ending);
-        } else if ch == '\n' {
-            out.push_str(ending);
-        } else {
-            out.push(ch);
-        }
-    }
-    out
 }
 
 pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
@@ -147,20 +113,38 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
             vec![("file_path", json!(display))],
         );
     }
-    if existing {
+    let stamp_before = if existing {
         let key = ledger_key(&path);
-        let unchanged = file_stamp(&path)
-            .map(|stamp| env.has_full_read(&key, stamp))
-            .unwrap_or(false);
-        if !unchanged {
+        let Some(stamp) = file_stamp(&path) else {
             return failure(
                 &display,
                 READ_REQUIRED,
                 "read_required",
                 vec![("file_path", json!(display))],
             );
+        };
+        match env.recorded_read(&key) {
+            None => {
+                return failure(
+                    &display,
+                    READ_REQUIRED,
+                    "read_required",
+                    vec![("file_path", json!(display))],
+                );
+            }
+            Some(recorded) if recorded != stamp => {
+                return failure(
+                    &display,
+                    FILE_CHANGED,
+                    "file_changed",
+                    vec![("file_path", json!(display))],
+                );
+            }
+            Some(_) => Some(stamp),
         }
-    }
+    } else {
+        None
+    };
     let parent = path.parent();
     if !existing {
         if let Some(parent) = parent {
@@ -213,6 +197,16 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
     } else {
         content.clone()
     };
+    if let Some(before) = stamp_before
+        && file_stamp(&path) != Some(before)
+    {
+        return failure(
+            &display,
+            FILE_CHANGED,
+            "file_changed",
+            vec![("file_path", json!(display))],
+        );
+    }
     let bytes = encode_text(&payload_text, bom);
     if let Err(error) = write_atomically(&path, &bytes) {
         return failure(
@@ -240,6 +234,12 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
             json!(payload_text != *original),
         );
         details.insert("original_file".to_string(), json!(original));
+        let old_lines = split_lines(original);
+        let new_lines = split_lines(&payload_text);
+        details.insert(
+            "gitDiff".to_string(),
+            json!(whole_file_diff(&display, &old_lines, &new_lines)),
+        );
     }
     ToolOutcome::with_event(
         format!("The file {display} has been {verb} successfully."),
@@ -247,26 +247,6 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
         format!("File write: {display}"),
         Value::Object(details),
     )
-}
-
-fn write_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let parent = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let file_name = path
-        .file_name()
-        .map(|name| name.to_string_lossy().to_string())
-        .unwrap_or_else(|| "file".to_string());
-    let temp = parent.join(format!(".{file_name}.{}.tmp", uuid::Uuid::new_v4()));
-    fs::write(&temp, bytes)?;
-    match fs::rename(&temp, path) {
-        Ok(()) => Ok(()),
-        Err(error) => {
-            let _ = fs::remove_file(&temp);
-            Err(error)
-        }
-    }
 }
 
 /// Kept for tests that check `write_file`'s view of an existing file.

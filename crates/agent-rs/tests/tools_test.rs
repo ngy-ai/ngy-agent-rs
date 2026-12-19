@@ -2,10 +2,9 @@
 //! replayed on a temporary workspace, comparing model-facing text, event details
 //! and the resulting files on disk.
 //!
-//! Known deviations (ADR-100) are stripped before comparison: the unified diff
-//! previews (`gitDiff`, `structured_patch`) and process-containment/shell
-//! metadata (`containment`, `shell`, `shell_family`, `withheld_env_vars`) are
-//! not generated in this slice.
+//! Known deviations (ADR-100) are stripped before comparison: process-containment
+//! and shell metadata (`containment`, `shell`, `shell_family`,
+//! `withheld_env_vars`) are not generated in this slice.
 
 use std::collections::HashMap;
 use std::fs;
@@ -18,17 +17,11 @@ use agent_rs::tools::{
     PermissionMode, ToolEnv, ToolOutcome, delete_file, edit_file, exec_command, glob, grep,
     read_file, todo_write, write_file,
 };
+use base64::Engine;
 use serde_json::{Map, Value, json};
 
 const TOOLS: &str = include_str!("../fixtures/tools.json");
-const IGNORED_KEYS: [&str; 6] = [
-    "gitDiff",
-    "structured_patch",
-    "containment",
-    "shell",
-    "shell_family",
-    "withheld_env_vars",
-];
+const IGNORED_KEYS: [&str; 4] = ["containment", "shell", "shell_family", "withheld_env_vars"];
 
 fn parse_json(text: &str) -> Value {
     serde_json::from_str(text).expect("fixture is valid JSON")
@@ -156,6 +149,40 @@ fn temp_workspace() -> PathBuf {
     base
 }
 
+fn snapshot_tree(root: &Path) -> Value {
+    fn walk(root: &Path, directory: &Path, files: &mut Vec<(String, String)>) {
+        let mut entries: Vec<_> = fs::read_dir(directory)
+            .expect("read directory")
+            .map(|entry| entry.expect("directory entry").path())
+            .collect();
+        entries.sort();
+        for path in entries {
+            if path.is_dir() {
+                walk(root, &path, files);
+            } else if path.is_file() {
+                let relative = path
+                    .strip_prefix(root)
+                    .expect("path below root")
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                let bytes = fs::read(&path).expect("read file");
+                files.push((
+                    relative,
+                    base64::engine::general_purpose::STANDARD.encode(bytes),
+                ));
+            }
+        }
+    }
+
+    let mut files = Vec::new();
+    walk(root, root, &mut files);
+    let mut map = Map::new();
+    for (path, bytes) in files {
+        map.insert(path, Value::String(bytes));
+    }
+    Value::Object(map)
+}
+
 #[test]
 fn tool_scenarios_match_the_source() {
     let fixture = parse_json(TOOLS);
@@ -220,6 +247,13 @@ fn tool_scenarios_match_the_source() {
                     actual
                 ));
             }
+        }
+        let actual_files = snapshot_tree(&root);
+        let expected_files = normalize(&scenario["after_files"], &root);
+        if actual_files != expected_files {
+            failures.push(format!(
+                "{name}: after_files\n  expect {expected_files}\n  actual {actual_files}"
+            ));
         }
         let _ = fs::remove_dir_all(&root);
     }

@@ -290,7 +290,16 @@ impl ToolRegistry {
                     );
                     return None;
                 }
-                let (summary, details) = permission_request_details(name, kind, &target, arguments);
+                let (summary, mut details) =
+                    permission_request_details(name, kind, &target, arguments);
+                if name == "edit_file"
+                    && let Value::Object(map) = &mut details
+                {
+                    for (key, value) in crate::tools::edit_file::build_preview(&self.env, arguments)
+                    {
+                        map.insert(key, value);
+                    }
+                }
                 let request = PermissionRequest {
                     request_id: uuid::Uuid::new_v4().simple().to_string(),
                     task_id: self.env.task_id.clone(),

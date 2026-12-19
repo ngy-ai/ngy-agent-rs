@@ -29,6 +29,7 @@ os.chdir(PYROOT)
 
 from agent.tools.file_access import FileAccessConfig  # noqa: E402
 from agent.tools.computer_control import build_preview as computer_preview  # noqa: E402
+from agent.tools.edit_file import make_edit_preview  # noqa: E402
 from agent.tools.permission_rules import PermissionRuleStore  # noqa: E402
 from agent.tools.permissions import (  # noqa: E402
     PERMISSION_COMPUTER,
@@ -122,6 +123,7 @@ def run_single(
     root.mkdir()
     (root / ".env").write_text("SECRET=1", encoding="utf-8")
     (root / "a.txt").write_text("old", encoding="utf-8")
+    preview_fn = make_edit_preview(base_dir=str(root)) if preview == "edit" else preview
     rules = PermissionRuleStore(tmp / "permission_rules.json")
     events = []
     stop = {"value": False}
@@ -138,12 +140,12 @@ def run_single(
 
     if action in ("auto", "deny_all"):
         box["result"] = broker.check(
-            tool, kind, arguments, preview=preview, scopes=scopes
+            tool, kind, arguments, preview=preview_fn, scopes=scopes
         )
     else:
         def worker():
             box["result"] = broker.check(
-                tool, kind, arguments, preview=preview, scopes=scopes
+                tool, kind, arguments, preview=preview_fn, scopes=scopes
             )
 
         thread = threading.Thread(target=worker)
@@ -274,6 +276,15 @@ def main() -> None:
             kind=PERMISSION_WRITE,
             arguments={"file_path": "a.txt", "old_string": "old", "new_string": "new"},
             action="deny",
+            preview="edit",
+        ),
+        run_single(
+            "edit_preview_unavailable",
+            tool="edit_file",
+            kind=PERMISSION_WRITE,
+            arguments={"file_path": "a.txt", "old_string": "absent", "new_string": "new"},
+            action="deny",
+            preview="edit",
         ),
         run_single(
             "delete_offers_no_always",

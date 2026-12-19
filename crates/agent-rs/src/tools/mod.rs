@@ -39,6 +39,7 @@ pub mod pty;
 pub mod delete_file;
 pub mod edit_file;
 pub mod exec_command;
+pub mod file_patch;
 pub mod file_support;
 pub mod glob;
 pub mod grep;
@@ -302,6 +303,14 @@ impl ToolEnv {
             .lock()
             .map(|ledger| ledger.get(key).is_some_and(|recorded| *recorded == stamp))
             .unwrap_or(false)
+    }
+
+    /// The stamp recorded for a path, if this run has read it in full.
+    pub fn recorded_read(&self, key: &str) -> Option<ReadStamp> {
+        self.ledger
+            .lock()
+            .ok()
+            .and_then(|ledger| ledger.get(key).copied())
     }
 
     pub fn is_stopped(&self) -> bool {

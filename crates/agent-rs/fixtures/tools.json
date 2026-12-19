@@ -876,6 +876,758 @@
    "factories": "file"
   },
   {
+   "name": "edit_patch",
+   "initial_files": {
+    "notes.txt": "bDEKbDIKbDMKbDQKbDUKbDYKbDcKbDgK",
+    "multi.txt": "aGVhZApmb28KbWlkCmZvbwp0YWlsCg==",
+    "distant.txt": "eDEKTAp4Mgp4Mwp4NAp4NQp4Ngp4Nwp4OApMCng5Cg==",
+    "shift.txt": "YQpMCmMKZAplCmYKZwpoCmkKTAprCg==",
+    "crlf.txt": "YQ0KYg0K",
+    "sub.txt": "eGZvb3kK",
+    "same.txt": "YWFhCg==",
+    "bom.txt": "77u/YWxwaGEK",
+    "identical.txt": "YWxwaGEK",
+    "windows.txt": "b25lDQp0d28NCg=="
+   },
+   "calls": [
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "notes.txt",
+      "old_string": "l4",
+      "new_string": "X4"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file notes.txt has been updated successfully.",
+      "category": "file_edit",
+      "title": "File edit: notes.txt",
+      "details": {
+       "success": true,
+       "file_path": "notes.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "old_string": "l4",
+       "new_string": "X4",
+       "inserted_line_ending": "\n",
+       "replace_all": false,
+       "match_count": 1,
+       "original_file": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\n",
+       "structured_patch": [
+        {
+         "oldStart": 1,
+         "oldLines": 7,
+         "newStart": 1,
+         "newLines": 7,
+         "lines": [
+          " l1",
+          " l2",
+          " l3",
+          "-l4",
+          "+X4",
+          " l5",
+          " l6",
+          " l7"
+         ]
+        }
+       ],
+       "gitDiff": "diff --git a/notes.txt b/notes.txt\n--- a/notes.txt\n+++ b/notes.txt\n@@ -1,7 +1,7 @@\n l1\n l2\n l3\n-l4\n+X4\n l5\n l6\n l7\n"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "multi.txt",
+      "old_string": "foo",
+      "new_string": "bar",
+      "replace_all": true
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file multi.txt has been updated successfully.",
+      "category": "file_edit",
+      "title": "File edit: multi.txt",
+      "details": {
+       "success": true,
+       "file_path": "multi.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "old_string": "foo",
+       "new_string": "bar",
+       "inserted_line_ending": "\n",
+       "replace_all": true,
+       "match_count": 2,
+       "original_file": "head\nfoo\nmid\nfoo\ntail\n",
+       "structured_patch": [
+        {
+         "oldStart": 1,
+         "oldLines": 5,
+         "newStart": 1,
+         "newLines": 5,
+         "lines": [
+          " head",
+          "-foo",
+          "+bar",
+          " mid",
+          " foo",
+          " tail"
+         ]
+        },
+        {
+         "oldStart": 1,
+         "oldLines": 5,
+         "newStart": 1,
+         "newLines": 5,
+         "lines": [
+          " head",
+          " foo",
+          " mid",
+          "-foo",
+          "+bar",
+          " tail"
+         ]
+        }
+       ],
+       "gitDiff": "diff --git a/multi.txt b/multi.txt\n--- a/multi.txt\n+++ b/multi.txt\n@@ -1,5 +1,5 @@\n head\n-foo\n+bar\n mid\n-foo\n+bar\n tail\n"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "distant.txt",
+      "old_string": "L",
+      "new_string": "M",
+      "replace_all": true
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file distant.txt has been updated successfully.",
+      "category": "file_edit",
+      "title": "File edit: distant.txt",
+      "details": {
+       "success": true,
+       "file_path": "distant.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "old_string": "L",
+       "new_string": "M",
+       "inserted_line_ending": "\n",
+       "replace_all": true,
+       "match_count": 2,
+       "original_file": "x1\nL\nx2\nx3\nx4\nx5\nx6\nx7\nx8\nL\nx9\n",
+       "structured_patch": [
+        {
+         "oldStart": 1,
+         "oldLines": 5,
+         "newStart": 1,
+         "newLines": 5,
+         "lines": [
+          " x1",
+          "-L",
+          "+M",
+          " x2",
+          " x3",
+          " x4"
+         ]
+        },
+        {
+         "oldStart": 7,
+         "oldLines": 5,
+         "newStart": 7,
+         "newLines": 5,
+         "lines": [
+          " x6",
+          " x7",
+          " x8",
+          "-L",
+          "+M",
+          " x9"
+         ]
+        }
+       ],
+       "gitDiff": "diff --git a/distant.txt b/distant.txt\n--- a/distant.txt\n+++ b/distant.txt\n@@ -1,5 +1,5 @@\n x1\n-L\n+M\n x2\n x3\n x4\n@@ -7,5 +7,5 @@\n x6\n x7\n x8\n-L\n+M\n x9\n"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "shift.txt",
+      "old_string": "L",
+      "new_string": "L1\nL2",
+      "replace_all": true
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file shift.txt has been updated successfully.",
+      "category": "file_edit",
+      "title": "File edit: shift.txt",
+      "details": {
+       "success": true,
+       "file_path": "shift.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "old_string": "L",
+       "new_string": "L1\nL2",
+       "inserted_line_ending": "\n",
+       "replace_all": true,
+       "match_count": 2,
+       "original_file": "a\nL\nc\nd\ne\nf\ng\nh\ni\nL\nk\n",
+       "structured_patch": [
+        {
+         "oldStart": 1,
+         "oldLines": 5,
+         "newStart": 1,
+         "newLines": 6,
+         "lines": [
+          " a",
+          "-L",
+          "+L1",
+          "+L2",
+          " c",
+          " d",
+          " e"
+         ]
+        },
+        {
+         "oldStart": 7,
+         "oldLines": 5,
+         "newStart": 8,
+         "newLines": 6,
+         "lines": [
+          " g",
+          " h",
+          " i",
+          "-L",
+          "+L1",
+          "+L2",
+          " k"
+         ]
+        }
+       ],
+       "gitDiff": "diff --git a/shift.txt b/shift.txt\n--- a/shift.txt\n+++ b/shift.txt\n@@ -1,5 +1,6 @@\n a\n-L\n+L1\n+L2\n c\n d\n e\n@@ -7,5 +8,6 @@\n g\n h\n i\n-L\n+L1\n+L2\n k\n"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "crlf.txt",
+      "old_string": "a",
+      "new_string": "x\ny"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file crlf.txt has been updated successfully.",
+      "category": "file_edit",
+      "title": "File edit: crlf.txt",
+      "details": {
+       "success": true,
+       "file_path": "crlf.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "old_string": "a",
+       "new_string": "x\ny",
+       "inserted_line_ending": "\r\n",
+       "replace_all": false,
+       "match_count": 1,
+       "original_file": "a\r\nb\r\n",
+       "structured_patch": [
+        {
+         "oldStart": 1,
+         "oldLines": 2,
+         "newStart": 1,
+         "newLines": 3,
+         "lines": [
+          "-a",
+          "+x",
+          "+y",
+          " b"
+         ]
+        }
+       ],
+       "gitDiff": "diff --git a/crlf.txt b/crlf.txt\n--- a/crlf.txt\n+++ b/crlf.txt\n@@ -1,2 +1,3 @@\n-a\r\n+x\r\n+y\r\n b\r\n"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "sub.txt",
+      "old_string": "foo",
+      "new_string": "bar"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file sub.txt has been updated successfully.",
+      "category": "file_edit",
+      "title": "File edit: sub.txt",
+      "details": {
+       "success": true,
+       "file_path": "sub.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "old_string": "foo",
+       "new_string": "bar",
+       "inserted_line_ending": "\n",
+       "replace_all": false,
+       "match_count": 1,
+       "original_file": "xfooy\n",
+       "structured_patch": [
+        {
+         "oldStart": 1,
+         "oldLines": 1,
+         "newStart": 1,
+         "newLines": 1,
+         "lines": [
+          "-xfooy",
+          "+xbary"
+         ]
+        }
+       ],
+       "gitDiff": "diff --git a/sub.txt b/sub.txt\n--- a/sub.txt\n+++ b/sub.txt\n@@ -1,1 +1,1 @@\n-xfooy\n+xbary\n"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "same.txt",
+      "old_string": "a",
+      "new_string": "b",
+      "replace_all": true
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file same.txt has been updated successfully.",
+      "category": "file_edit",
+      "title": "File edit: same.txt",
+      "details": {
+       "success": true,
+       "file_path": "same.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "old_string": "a",
+       "new_string": "b",
+       "inserted_line_ending": "\n",
+       "replace_all": true,
+       "match_count": 3,
+       "original_file": "aaa\n",
+       "structured_patch": [
+        {
+         "oldStart": 1,
+         "oldLines": 1,
+         "newStart": 1,
+         "newLines": 1,
+         "lines": [
+          "-aaa",
+          "+bbb"
+         ]
+        }
+       ],
+       "gitDiff": "diff --git a/same.txt b/same.txt\n--- a/same.txt\n+++ b/same.txt\n@@ -1,1 +1,1 @@\n-aaa\n+bbb\n"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "bom.txt",
+      "old_string": "alpha",
+      "new_string": "beta"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file bom.txt has been updated successfully.",
+      "category": "file_edit",
+      "title": "File edit: bom.txt",
+      "details": {
+       "success": true,
+       "file_path": "bom.txt",
+       "encoding": "utf-8",
+       "bom": true,
+       "old_string": "alpha",
+       "new_string": "beta",
+       "inserted_line_ending": "\n",
+       "replace_all": false,
+       "match_count": 1,
+       "original_file": "alpha\n",
+       "structured_patch": [
+        {
+         "oldStart": 1,
+         "oldLines": 1,
+         "newStart": 1,
+         "newLines": 1,
+         "lines": [
+          "-alpha",
+          "+beta"
+         ]
+        }
+       ],
+       "gitDiff": "diff --git a/bom.txt b/bom.txt\n--- a/bom.txt\n+++ b/bom.txt\n@@ -1,1 +1,1 @@\n-alpha\n+beta\n"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "identical.txt",
+      "old_string": "alpha",
+      "new_string": "alpha"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: 'old_string' and 'new_string' are identical; there is nothing to change.",
+      "category": "file_edit",
+      "title": "File edit failed: identical.txt",
+      "details": {
+       "success": false,
+       "error": "'old_string' and 'new_string' are identical; there is nothing to change.",
+       "reason": "identical_strings"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "notes.txt",
+      "old_string": "l4",
+      "new_string": 123
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: 'new_string' must be a string.",
+      "category": "file_edit",
+      "title": "File edit failed: notes.txt",
+      "details": {
+       "success": false,
+       "error": "'new_string' must be a string.",
+       "reason": "invalid_argument",
+       "argument": "new_string"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "notes.txt",
+      "old_string": "l4",
+      "new_string": "X4",
+      "replace_all": "true"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: 'replace_all' must be a boolean.",
+      "category": "file_edit",
+      "title": "File edit failed: notes.txt",
+      "details": {
+       "success": false,
+       "error": "'replace_all' must be a boolean.",
+       "reason": "invalid_argument",
+       "argument": "replace_all"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "windows.txt",
+      "old_string": "a\nb\n",
+      "new_string": "x"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: 'old_string' was not found; read the file again and copy the exact text, including surrounding context.",
+      "category": "file_edit",
+      "title": "File edit failed: windows.txt",
+      "details": {
+       "success": false,
+       "error": "'old_string' was not found; read the file again and copy the exact text, including surrounding context.",
+       "reason": "no_match",
+       "file_path": "windows.txt",
+       "match_count": 0,
+       "encoding": "utf-8"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "windows.txt",
+      "old_string": "one\r\ntwo\r\n",
+      "new_string": "one\r\nTWO\r\n"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file windows.txt has been updated successfully.",
+      "category": "file_edit",
+      "title": "File edit: windows.txt",
+      "details": {
+       "success": true,
+       "file_path": "windows.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "old_string": "one\r\ntwo\r\n",
+       "new_string": "one\r\nTWO\r\n",
+       "inserted_line_ending": "\r\n",
+       "replace_all": false,
+       "match_count": 1,
+       "original_file": "one\r\ntwo\r\n",
+       "structured_patch": [
+        {
+         "oldStart": 1,
+         "oldLines": 2,
+         "newStart": 1,
+         "newLines": 2,
+         "lines": [
+          "-one",
+          "-two",
+          "+one",
+          "+TWO"
+         ]
+        }
+       ],
+       "gitDiff": "diff --git a/windows.txt b/windows.txt\n--- a/windows.txt\n+++ b/windows.txt\n@@ -1,2 +1,2 @@\n-one\r\n-two\r\n+one\r\n+TWO\r\n"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "windows.txt",
+      "old_string": "one",
+      "new_string": "1\n2"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file windows.txt has been updated successfully.",
+      "category": "file_edit",
+      "title": "File edit: windows.txt",
+      "details": {
+       "success": true,
+       "file_path": "windows.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "old_string": "one",
+       "new_string": "1\n2",
+       "inserted_line_ending": "\r\n",
+       "replace_all": false,
+       "match_count": 1,
+       "original_file": "one\r\nTWO\r\n",
+       "structured_patch": [
+        {
+         "oldStart": 1,
+         "oldLines": 2,
+         "newStart": 1,
+         "newLines": 3,
+         "lines": [
+          "-one",
+          "+1",
+          "+2",
+          " TWO"
+         ]
+        }
+       ],
+       "gitDiff": "diff --git a/windows.txt b/windows.txt\n--- a/windows.txt\n+++ b/windows.txt\n@@ -1,2 +1,3 @@\n-one\r\n+1\r\n+2\r\n TWO\r\n"
+      }
+     }
+    }
+   ],
+   "after_files": {
+    "bom.txt": "77u/YmV0YQo=",
+    "crlf.txt": "eA0KeQ0KYg0K",
+    "distant.txt": "eDEKTQp4Mgp4Mwp4NAp4NQp4Ngp4Nwp4OApNCng5Cg==",
+    "identical.txt": "YWxwaGEK",
+    "multi.txt": "aGVhZApiYXIKbWlkCmJhcgp0YWlsCg==",
+    "notes.txt": "bDEKbDIKbDMKWDQKbDUKbDYKbDcKbDgK",
+    "same.txt": "YmJiCg==",
+    "shift.txt": "YQpMMQpMMgpjCmQKZQpmCmcKaAppCkwxCkwyCmsK",
+    "sub.txt": "eGJhcnkK",
+    "windows.txt": "MQ0KMg0KVFdPDQo="
+   },
+   "factories": "file"
+  },
+  {
+   "name": "write_patch",
+   "initial_files": {
+    "lf.txt": "b25lCnR3bwo=",
+    "crlf.txt": "YQ0KYg0K",
+    "bom.txt": "77u/YWxwaGEK"
+   },
+   "calls": [
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "lf.txt"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "lf.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "start_line": 1,
+       "end_line": 2,
+       "returned_lines": 2,
+       "total_lines": 2,
+       "truncated": false,
+       "file_bytes_read": 8,
+       "token_budget": {
+        "ok": true,
+        "tokens": 4,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\tone\n2\ttwo\n"
+      }
+     }
+    },
+    {
+     "tool": "write_file",
+     "args": {
+      "file_path": "lf.txt",
+      "content": "ONE\nTWO\n"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file lf.txt has been replaced successfully.",
+      "category": "file_write",
+      "title": "File write: lf.txt",
+      "details": {
+       "success": true,
+       "file_path": "lf.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "created": false,
+       "inserted_line_ending": "\n",
+       "bytes_written": 8,
+       "content_changed": true,
+       "original_file": "one\ntwo\n",
+       "gitDiff": "diff --git a/lf.txt b/lf.txt\n--- a/lf.txt\n+++ b/lf.txt\n@@ -1,2 +1,2 @@\n-one\n-two\n+ONE\n+TWO\n"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "crlf.txt"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "crlf.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "start_line": 1,
+       "end_line": 2,
+       "returned_lines": 2,
+       "total_lines": 2,
+       "truncated": false,
+       "file_bytes_read": 6,
+       "token_budget": {
+        "ok": true,
+        "tokens": 4,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\ta\r\n2\tb\r\n"
+      }
+     }
+    },
+    {
+     "tool": "write_file",
+     "args": {
+      "file_path": "crlf.txt",
+      "content": "x\ny\n"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file crlf.txt has been replaced successfully.",
+      "category": "file_write",
+      "title": "File write: crlf.txt",
+      "details": {
+       "success": true,
+       "file_path": "crlf.txt",
+       "encoding": "utf-8",
+       "bom": false,
+       "created": false,
+       "inserted_line_ending": "\r\n",
+       "bytes_written": 6,
+       "content_changed": true,
+       "original_file": "a\r\nb\r\n",
+       "gitDiff": "diff --git a/crlf.txt b/crlf.txt\n--- a/crlf.txt\n+++ b/crlf.txt\n@@ -1,2 +1,2 @@\n-a\r\n-b\r\n+x\r\n+y\r\n"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "bom.txt"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "bom.txt",
+       "encoding": "utf-8",
+       "bom": true,
+       "start_line": 1,
+       "end_line": 1,
+       "returned_lines": 1,
+       "total_lines": 1,
+       "truncated": false,
+       "file_bytes_read": 6,
+       "token_budget": {
+        "ok": true,
+        "tokens": 3,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\talpha\n"
+      }
+     }
+    },
+    {
+     "tool": "write_file",
+     "args": {
+      "file_path": "bom.txt",
+      "content": "beta\n"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file bom.txt has been replaced successfully.",
+      "category": "file_write",
+      "title": "File write: bom.txt",
+      "details": {
+       "success": true,
+       "file_path": "bom.txt",
+       "encoding": "utf-8",
+       "bom": true,
+       "created": false,
+       "inserted_line_ending": "\n",
+       "bytes_written": 8,
+       "content_changed": true,
+       "original_file": "alpha\n",
+       "gitDiff": "diff --git a/bom.txt b/bom.txt\n--- a/bom.txt\n+++ b/bom.txt\n@@ -1,1 +1,1 @@\n-alpha\n+beta\n"
+      }
+     }
+    }
+   ],
+   "after_files": {
+    "bom.txt": "77u/YmV0YQo=",
+    "crlf.txt": "eA0KeQ0K",
+    "lf.txt": "T05FClRXTwo="
+   },
+   "factories": "file"
+  },
+  {
    "name": "delete_guard",
    "initial_files": {
     "a.txt": "YWxwaGEKYmV0YQpnYW1tYQo=",
@@ -1572,7 +2324,7 @@
        "shell": "pwsh (PowerShell 7+) at C:\\Program Files\\PowerShell\\7\\pwsh.EXE (version 7.6.11)",
        "shell_family": "powershell",
        "cwd": "<ws>",
-       "withheld_env_vars": 2,
+       "withheld_env_vars": 7,
        "tty": false
       }
      }

@@ -367,7 +367,10 @@
     "details": {
      "kind": "write",
      "old_string": "old",
-     "new_string": "new"
+     "new_string": "new",
+     "gitDiff": "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-old\n+new\n",
+     "match_count": 1,
+     "encoding": "utf-8"
     },
     "scopes": [
      "once",
@@ -391,6 +394,92 @@
       "details": {
        "kind": "write",
        "old_string": "old",
+       "new_string": "new",
+       "gitDiff": "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-old\n+new\n",
+       "match_count": 1,
+       "encoding": "utf-8"
+      },
+      "scopes": [
+       "once",
+       "session",
+       "always"
+      ],
+      "created_at": "<now>",
+      "timeout_seconds": 0.5
+     }
+    },
+    {
+     "category": "permission_decision",
+     "title": "Permission denied: edit_file",
+     "data": {
+      "tool": "edit_file",
+      "target": "<ws>/a.txt",
+      "allowed": false,
+      "reason": "user_denied",
+      "scope": "once"
+     }
+    }
+   ],
+   "result": {
+    "model_text": "Permission denied for edit_file ('<ws>/a.txt').\nreason: user_denied\nThe user refused this call. Do not retry the same call; ask the user what to do instead, or continue with what you can do without it.",
+    "details": {
+     "reason": "user_denied",
+     "tool": "edit_file",
+     "kind": "write",
+     "target": "<ws>/a.txt",
+     "allowed": false
+    }
+   },
+   "rules": []
+  },
+  {
+   "label": "edit_preview_unavailable",
+   "tool": "edit_file",
+   "kind": "write",
+   "arguments": {
+    "file_path": "a.txt",
+    "old_string": "absent",
+    "new_string": "new"
+   },
+   "mode": "ask",
+   "action": "deny",
+   "scope": "once",
+   "wait_seconds": 0.5,
+   "scopes": null,
+   "request": {
+    "request_id": "<id>",
+    "task_id": "task-1",
+    "tool": "edit_file",
+    "kind": "write",
+    "summary": "Edit <ws>/a.txt",
+    "target": "<ws>/a.txt",
+    "details": {
+     "kind": "write",
+     "old_string": "absent",
+     "new_string": "new"
+    },
+    "scopes": [
+     "once",
+     "session",
+     "always"
+    ],
+    "created_at": "<now>",
+    "timeout_seconds": 0.5
+   },
+   "events": [
+    {
+     "category": "permission_request",
+     "title": "Permission required: edit_file",
+     "data": {
+      "request_id": "<id>",
+      "task_id": "task-1",
+      "tool": "edit_file",
+      "kind": "write",
+      "summary": "Edit <ws>/a.txt",
+      "target": "<ws>/a.txt",
+      "details": {
+       "kind": "write",
+       "old_string": "absent",
        "new_string": "new"
       },
       "scopes": [

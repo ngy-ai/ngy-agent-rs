@@ -124,9 +124,10 @@ struct CaseEnv {
 
 fn build_case(case: &Value) -> CaseEnv {
     let dir = tempfile::tempdir().expect("tempdir");
-    // The permission fixture was generated in a workspace with `.env`; the
-    // target path is only resolved, not read, by the broker.
+    // The permission fixture was generated in a workspace with `.env` and
+    // `a.txt`; edit_file's preview reads `a.txt` before the dialog is shown.
     fs::write(dir.path().join(".env"), "SECRET=1").expect("write .env");
+    fs::write(dir.path().join("a.txt"), "old").expect("write a.txt");
     let dir_path = dir.path().to_path_buf();
     let root = dir_path.to_string_lossy().replace('\\', "/");
     let tool = case["tool"].as_str().expect("tool");
