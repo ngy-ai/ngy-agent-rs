@@ -12,10 +12,12 @@
     "file_size": 6038096
   },
   "asar": {
-    "files": 24591,
-    "dirs": 3228,
+    "app_name": "@elo/desktop",
+    "app_version": "0.1.1170",
+    "files": 25009,
+    "dirs": 3237,
     "unpacked": 161,
-    "data_offset": 6451680,
-    "file_size": 516371834
+    "data_offset": 6564956,
+    "file_size": 550570407
   }
 }

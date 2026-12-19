@@ -16,6 +16,13 @@ this snapshot when the files exist; on a machine without the installation the
 test is a no-op and the synthetic builders in `tests/archive.rs` still cover the
 layout.
 
+The snapshot pins one installed build. Elo updates on this machine change
+`app.asar` (counts, header size, file size) while the reader stays correct, so
+the fixture records the build's identity (`app_name`, `app_version`, and the
+file sizes). The Rust test compares field by field only when the installed
+archive is that build; a different build is still parsed and its
+`package.json` read, but the stale counts are not asserted (ADR-268).
+
 Run from the original Python repository root:
 
     cd E:\\projects\\ngy-py-agent
@@ -80,6 +87,7 @@ def read_asar(path: Path) -> dict:
             raise SystemExit("asar Pickle lengths are not coherent")
         json_bytes = handle.read(json_len)
     header = json.loads(json_bytes)
+    package = read_package_json(path, header, header_pickle)
 
     files = dirs = unpacked = 0
 
@@ -98,12 +106,27 @@ def read_asar(path: Path) -> dict:
 
     walk(header)
     return {
+        "app_name": str(package.get("name", "")),
+        "app_version": str(package.get("version", "")),
         "files": files,
         "dirs": dirs,
         "unpacked": unpacked,
         "data_offset": 8 + header_pickle,
         "file_size": size,
     }
+
+
+def read_package_json(path: Path, header: dict, header_pickle: int) -> dict:
+    node = header.get("files", {}).get("package.json")
+    if not isinstance(node, dict) or "offset" not in node:
+        raise SystemExit("app.asar has no package.json entry")
+    with path.open("rb") as handle:
+        handle.seek(8 + header_pickle + int(node["offset"]))
+        payload = handle.read(int(node["size"]))
+    package = json.loads(payload)
+    if not isinstance(package, dict):
+        raise SystemExit("app.asar package.json is not an object")
+    return package
 
 
 def main() -> int:

@@ -2,7 +2,13 @@
 //!
 //! The byte builders below write the documented layouts directly; the real
 //! Chromium and Electron files are checked separately by
-//! `installed_archives_match_the_fixture` when they exist on this machine.
+//! `installed_archives_match_the_generated_fixture` when they exist on this
+//! machine.
+//!
+//! That fixture pins one installed Elo build: when the machine carries a
+//! different build (its version or file size moved), the test still opens the
+//! real archives and reads `package.json`, but only the pinned build is
+//! compared field by field (ADR-268).
 
 use std::io::Write;
 use std::path::Path;
@@ -106,7 +112,11 @@ fn pak_v5_reads_index_aliases_and_storage() {
     assert_eq!(listing.aliases, 1);
     assert_eq!(listing.files, 3);
     assert_eq!(listing.compressed, 1);
-    let ids: Vec<u32> = listing.entries.iter().filter_map(|entry| entry.id).collect();
+    let ids: Vec<u32> = listing
+        .entries
+        .iter()
+        .filter_map(|entry| entry.id)
+        .collect();
     assert_eq!(ids, [10, 20, 30]);
     assert_eq!(listing.entries[0].storage, ArchiveStorage::Gzip);
     assert_eq!(listing.entries[1].storage, ArchiveStorage::Png);
@@ -138,11 +148,7 @@ fn pak_v4_uses_a_nine_byte_header() {
 
 #[test]
 fn pak_rejects_incoherent_headers_instead_of_opening_them() {
-    let good = build_pak(
-        5,
-        &[(1, b"hello".to_vec()), (2, b"world".to_vec())],
-        &[],
-    );
+    let good = build_pak(5, &[(1, b"hello".to_vec()), (2, b"world".to_vec())], &[]);
     let (_dir, path) = write_temp("bad.pak", &good);
     let mut bad = good.clone();
     // Sentinel offset no longer equals the file size.
@@ -192,7 +198,10 @@ fn asar_lists_directories_files_links_and_unpacked_entries() {
         .iter()
         .map(|entry| entry.path.as_str())
         .collect();
-    assert_eq!(paths, ["a.txt", "dir", "dir/b.txt", "empty", "ext.bin", "link"]);
+    assert_eq!(
+        paths,
+        ["a.txt", "dir", "dir/b.txt", "empty", "ext.bin", "link"]
+    );
     assert_eq!(listing.entries[0].kind, ArchiveEntryKind::File);
     assert_eq!(listing.entries[1].kind, ArchiveEntryKind::Directory);
     assert_eq!(listing.entries[1].depth, 0);
@@ -233,7 +242,10 @@ fn asar_rejects_bad_lengths_escaping_paths_and_out_of_range_offsets() {
     std::fs::write(&path, &bad).unwrap();
     assert!(open(&path).unwrap().is_none());
 
-    let escaped = build_asar(r#"{"files":{"..":{"files":{"x":{"size":0,"offset":"0"}}}}}"#, b"");
+    let escaped = build_asar(
+        r#"{"files":{"..":{"files":{"x":{"size":0,"offset":"0"}}}}}"#,
+        b"",
+    );
     std::fs::write(&path, &escaped).unwrap();
     assert!(open(&path).unwrap().is_none());
 
@@ -255,6 +267,22 @@ fn previews_stop_at_the_requested_limit() {
     assert!(read.truncated);
 }
 
+/// `package.json` inside the installed asar: the build's name and version.
+fn package_identity(path: &Path, listing: &ArchiveListing) -> (String, String) {
+    let index = listing
+        .entries
+        .iter()
+        .position(|entry| entry.path == "package.json")
+        .expect("app.asar carries package.json");
+    let read = read_entry(path, listing, index, 256 * 1024).expect("package.json is readable");
+    let package: serde_json::Value =
+        serde_json::from_slice(&read.bytes).expect("package.json is JSON");
+    (
+        package["name"].as_str().unwrap_or_default().to_string(),
+        package["version"].as_str().unwrap_or_default().to_string(),
+    )
+}
+
 #[test]
 fn installed_archives_match_the_generated_fixture() {
     let fixture: serde_json::Value =
@@ -263,38 +291,55 @@ fn installed_archives_match_the_generated_fixture() {
     if pak_path.exists() {
         let pak = fixture["pak"].as_object().unwrap();
         let listing = open(pak_path).unwrap().expect("resources.pak is a pak");
-        assert_eq!(listing.version.unwrap() as u64, pak["version"].as_u64().unwrap());
-        assert_eq!(listing.files as u64, pak["resources"].as_u64().unwrap());
-        assert_eq!(listing.aliases as u64, pak["aliases"].as_u64().unwrap());
-        assert_eq!(listing.compressed as u64, pak["gzip"].as_u64().unwrap());
-        assert_eq!(
-            listing.entries.first().unwrap().id.unwrap() as u64,
-            pak["first_id"].as_u64().unwrap()
-        );
-        assert_eq!(
-            listing.entries.last().unwrap().id.unwrap() as u64,
-            pak["last_id"].as_u64().unwrap()
-        );
+        if listing.file_size == pak["file_size"].as_u64().unwrap() {
+            assert_eq!(
+                listing.version.unwrap() as u64,
+                pak["version"].as_u64().unwrap()
+            );
+            assert_eq!(listing.files as u64, pak["resources"].as_u64().unwrap());
+            assert_eq!(listing.aliases as u64, pak["aliases"].as_u64().unwrap());
+            assert_eq!(listing.compressed as u64, pak["gzip"].as_u64().unwrap());
+            assert_eq!(
+                listing.entries.first().unwrap().id.unwrap() as u64,
+                pak["first_id"].as_u64().unwrap()
+            );
+            assert_eq!(
+                listing.entries.last().unwrap().id.unwrap() as u64,
+                pak["last_id"].as_u64().unwrap()
+            );
+        } else {
+            // Another Electron build: the snapshot is stale, but the reader
+            // must still recognise the real pack.
+            assert!(listing.files > 0, "an installed pak lists resources");
+        }
         let first = read_entry(pak_path, &listing, 0, 1024).unwrap();
-        assert!(!first.bytes.is_empty(), "first gzip resource must decompress");
+        assert!(
+            !first.bytes.is_empty(),
+            "first gzip resource must decompress"
+        );
     }
     let asar_path = Path::new(r"E:\dev\elo\resources\app.asar");
     if asar_path.exists() {
         let asar = fixture["asar"].as_object().unwrap();
         let listing = open(asar_path).unwrap().expect("app.asar is an asar");
-        assert_eq!(listing.files as u64, asar["files"].as_u64().unwrap());
-        assert_eq!(listing.dirs as u64, asar["dirs"].as_u64().unwrap());
-        assert_eq!(listing.unpacked as u64, asar["unpacked"].as_u64().unwrap());
-        assert_eq!(listing.data_offset, asar["data_offset"].as_u64().unwrap());
-        assert_eq!(listing.file_size, asar["file_size"].as_u64().unwrap());
-        let package = listing
-            .entries
-            .iter()
-            .position(|entry| entry.path == "package.json")
-            .expect("app.asar carries package.json");
-        let read = read_entry(asar_path, &listing, package, 4096).unwrap();
-        let text = String::from_utf8_lossy(&read.bytes);
-        assert!(text.contains("\"@elo/desktop\""), "{text}");
-        assert!(text.contains("0.1.1115"), "{text}");
+        let (name, version) = package_identity(asar_path, &listing);
+        let pinned = version == asar["app_version"].as_str().unwrap()
+            && listing.file_size == asar["file_size"].as_u64().unwrap();
+        if pinned {
+            assert_eq!(listing.files as u64, asar["files"].as_u64().unwrap());
+            assert_eq!(listing.dirs as u64, asar["dirs"].as_u64().unwrap());
+            assert_eq!(listing.unpacked as u64, asar["unpacked"].as_u64().unwrap());
+            assert_eq!(listing.data_offset, asar["data_offset"].as_u64().unwrap());
+            assert_eq!(name, asar["app_name"].as_str().unwrap());
+            assert_eq!(version, asar["app_version"].as_str().unwrap());
+        } else {
+            // A newer Elo build: counts belong to another snapshot, so only
+            // the live contract is asserted.
+            assert!(listing.files > 0, "an installed asar lists files");
+            assert!(
+                !name.is_empty() && !version.is_empty(),
+                "package.json identity"
+            );
+        }
     }
 }

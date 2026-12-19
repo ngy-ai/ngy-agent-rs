@@ -180,6 +180,7 @@
 | file patch / edit preview | `edit_file` / `write_file` 的整行补丁：`structured_patch` 给界面展示（去掉行终止符），`gitDiff` 保留 CR 以便 `git apply`；`edit_file` 先无副作用准备再原子写入，写入前拒绝外部改动，确认弹窗通过 `build_preview` 合并 `gitDiff` / `match_count` / `encoding`；插入文本采用文件主导行尾，CRLF / BOM 原样保留 | `tools/file_patch.rs` + `tools/edit_file.rs` + `tools/write_file.rs` + `tools/gate.rs`（ADR-265） |
 | MCP vault header | MCP 预设请求头里的 `vault:<key>` 引用：连接前经 `VaultLookup` 从本地 vault 解析成真实值，失败包装为 `Header 'Name' could not be filled from the vault: ...` 并只成为该服务器的失败状态；`runner` 以数据库路径绑定 `default_vault_lookup`，`probe_preset` 可按需传入同一查找器 | `mcp_probe::transport::{VaultLookup, resolve_headers_with, open_session_with}` + `McpBridge::open_with_vault` + `agent_rs::vault_store::{vault_lookup, default_vault_lookup}`（ADR-266） |
 | MCP tool test | MCP 探测弹窗里的单工具试调：点工具行按 `inputSchema` 生成表单（`normalizeParameters` / `initialValues` / `buildArguments` 同源规则），后台重新握手并调用一次 `tools/call`；无任务 / 事件 / 权限门，失败是 `ok=false` 结果，结果按 20000 字符截断并显示成功/失败徽标与耗时 | `mcp_probe::call_server_tool` + `pages/mcp_tool_test.rs` + `tool_test::{normalize_parameters, build_mcp_arguments}`（ADR-267） |
+| installed-archive snapshot | `archive-rs` 的真实安装归档夹具：`real_archives.json` 除计数外还钉住 `app_name` / `app_version` 与文件大小；测试只在安装的 Elo 构建与夹具一致时逐字段比较，换了构建仍解析真实归档并读 `package.json`，但不断言过期计数（不冻结 550 MB 安装包） | `crates/archive-rs/fixtures/gen_archives.py` + `tests/archive.rs::installed_archives_match_the_generated_fixture`（ADR-268） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 
