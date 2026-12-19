@@ -9224,3 +9224,32 @@ Consequences:
 - 启动不再触碰 `data/permission_rules.json`、`data/tool_denylist.json`、`data/file_access.json`，也不受三个路径环境变量影响；策略表、设置行与备份是唯一真相。
 - 旧策略 JSON 不再是“退回旧版本仍可见”的第二份状态，规则编辑只写 SQLite。
 - 验证：`cargo test -p policy-rs --offline` 10 项通过；`cargo test -p dao-rs policy_storage --offline` 11 项通过；`cargo test -p agent-rs --offline` 216 项通过；`cargo test --bin ngy-rust-agent --offline` 327 项通过；`cargo test -p dao-rs --offline` 96 项通过、7 项既有 `overview_fixture` 真库漂移失败；`cargo check --workspace --all-targets --offline` 与 `cargo build --offline` 通过（仅既有 `code_ai_column.rs` unused import 警告）。变红验证：去掉 `permission::parse` 的 `trim()` → `payload_cases_match_python` 失败；临时在 `dao-rs/src/policies.rs` 放入 `policy_legacy_imported` 常量 → `policy_runtime_has_no_legacy_json_readers` 失败；均复原后通过。
+
+## ADR-264 — 概览夹具改用冻结数据库快照，止住真库漂移
+
+Status: Accepted (2026-12-19)
+
+Context:
+
+- ADR-014 的概览证据把 Rust 查询与真实 Python `_SqliteTaskStore` 跑在同一个数据库上的结果逐字段比对；输入是 `E:\projects\ngy-py-agent\monitor_tasks.db`，库不存在时跳过。
+- 真实库是活的：12 月 15 日刷新过一次（`0433f4d`），之后又新增工作区、会话、任务、事件、模型与记忆，`overview_fixture` 的 7 项（sessions / workspaces / every_task / tasks_by_session / providers / models / memories）持续失败。ADR-209 之后每一轮都只能记为「既有真库漂移，与本轮无关」，真正的回归会被噪音淹没。
+- 根因不是查询写错，而是 fixture 只冻了**输出**，没冻**输入**。
+
+Decision:
+
+1. 新增 `dao-rs/fixtures/snapshot_overview_db.py`：从真库的副本生成 `dao-rs/fixtures/overview.sql`（SQLite `iterdump` 文本）。生成时只保留查询会读的内容：`events.data` 置为 `{}`（原约 154 MB 负载）、删除 `event_translations`、清空 `providers.api_key`（密钥不进仓库）；表结构和其他行原样保留。脚本前后核对真库行数，并在内存库回放验证。
+2. `dump_overview.py` 不再读 `monitor_tasks.db`，改为把 `overview.sql` 回放到临时库，再跑真实 Python store，产出 `overview.json` / `events.json` / `memories.json`。重新基线化是一次显式动作：先跑 `snapshot_overview_db.py`，再跑 `dump_overview.py`。
+3. `dao-rs/src/tests/overview_fixture.rs` 用 `Store::from_dump(include_str!("../../fixtures/overview.sql"))` 在内存里加载同一份快照（`OnceLock<Mutex<Store>>` 只加载一次），删除对真库路径的读取与「库不存在就跳过」分支。
+4. 夹具按当前快照重新生成：33 sessions / 15 workspaces / 75 tasks / 7887 events / 25 memories / 2 models / 3 providers / 4 agents / 1 MCP server；`tool_names` 仍来自 Python `ToolRegistry` 的 32 个工具。
+
+Deviations:
+
+- `overview.sql` 是文本而不是二进制 `.db`：可 diff、可审阅；1.8 MB 的 SQL 在 debug 构建下加载约 2 秒，所以测试进程内只建一次。
+- 快照写文件必须关闭文本换行翻译（`newline=""`）：Windows 文本模式会把 SQL 字符串字面量里的 `\n` 改成 `\r\n`，Python 的 universal-newline 读回 `\n`，而 Rust `include_str!` 会原样拿到 `\r\n`，两侧数据就分叉了；现在两侧都按原始字节读同一份 LF 文本。
+- 快照里 `events.data` 是 `{}`、`event_translations` 为空、`providers.api_key` 为空：概览与事件元数据查询不读它们，`dump_overview.py` 也从不导出密钥。
+- 重新基线化后夹具行数比 12 月 15 日快照多（33/15/75/7887/25），这是当前真库的内容，不是手写期望值。
+
+Consequences:
+
+- `cargo test -p dao-rs` 不再受真实库增长影响，也不会因为没有数据库而静默跳过；只有显式重跑快照脚本才会更新基线。
+- 验证：`cargo test -p dao-rs --offline` 103 项全部通过（原 7 项 `overview_fixture` 漂移失败消失）；`overview.sql` / 三个 JSON 连续两次生成 sha256 一致；变红验证：把 `dao-rs/src/llm/store.rs::list_providers` 的 `ORDER BY p.created_at ASC` 临时改成 `DESC`，`overview_fixture::providers_match_the_python_store` 失败，复原后通过；`cargo test --bin ngy-rust-agent --offline` 327 项通过；`cargo check --workspace --all-targets --offline` 与 `cargo build --offline` 通过。

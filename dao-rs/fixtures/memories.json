@@ -2,6 +2,26 @@
  "_source": "dao.store._SqliteTaskStore.list_memories + routes.admin_api._load_memory_config",
  "memories": [
   {
+   "memory_id": "dbd812c8851d4ac8",
+   "name": "agents-md-generated",
+   "type": "project",
+   "description": "仓库根目录已生成 AGENTS.md，汇总 workspace 结构、常用命令、代码约定与易踩坑项",
+   "body": "AGENTS.md 基于 README、mobile/README、各 Cargo.toml 和 .cargo/config.toml 整理，包含 desktop/mobile/shared 三层 workspace 结构、cargo 与 build-android.ps1 常用命令、pinyin_core 别名与零依赖约定、xpatch/wgpu debug-assertions/音量键补丁等环境坑，以及音频 CC BY-SA 与无开放许可的合规红线。后续代理在改代码前应参考此文件以快速理解约束。",
+   "source_task_id": "f0ce0663-838d-4cdb-810f-64221119ddc2",
+   "created_at": "2026-12-18T02:33:24.511924+00:00",
+   "updated_at": "2026-12-18T02:33:24.511924+00:00"
+  },
+  {
+   "memory_id": "657f3febff144c3b",
+   "name": "audio-licensing-boundaries",
+   "type": "project",
+   "description": "tone/ 目录为 CC BY-SA 需保留署名，base/ 目录无开放许可，发布前必须处理",
+   "body": "音频许可红线：tone/ 下的资源采用 CC BY-SA，发布时必须保留署名；base/ 下的资源没有开放许可，发布前需要另行处理或替换。",
+   "source_task_id": "f0ce0663-838d-4cdb-810f-64221119ddc2",
+   "created_at": "2026-12-18T02:33:24.816481+00:00",
+   "updated_at": "2026-12-18T02:33:24.816481+00:00"
+  },
+  {
    "memory_id": "6efd11b236d8ce15",
    "name": "audit-report-facts-not-legal-conclusions",
    "type": "feedback",
@@ -102,6 +122,36 @@
    "updated_at": "2026-12-08T02:38:23.399110+00:00"
   },
   {
+   "memory_id": "18dc3c307ed64508",
+   "name": "ngy-lab-rust-readme-generation",
+   "type": "project",
+   "description": "根目录已生成 README.md，并修正 docs/README.md 目录树错误",
+   "body": "在 ngy-lab-rust 项目根目录生成了 README.md，内容涵盖项目定位（纯 Rust 零依赖 GPT 风格 LLM 训练）、特性、快速开始、目录结构、学习文档索引、常用命令、易踩坑项（梯度清零顺序、数值梯度检查、因果掩码）及技术要点。生成过程中核对了 main.rs 全文、Cargo.toml 与目录树，并修正了 docs/README.md 中误将 docs/ 画在 src/ 下的目录树错误。",
+   "source_task_id": "efe53d4e-6e99-4b43-a838-a20c0296e90f",
+   "created_at": "2026-12-18T05:53:39.444258+00:00",
+   "updated_at": "2026-12-18T05:53:39.444258+00:00"
+  },
+  {
+   "memory_id": "7a32fa85bb3f4d1d",
+   "name": "ngy-lab-rust-readme-pitfalls",
+   "type": "reference",
+   "description": "README 中记录的三个最易踩坑点及数值阈值",
+   "body": "ngy-lab-rust 的 README 明确列出三个易踩坑项：1) 优化器 step() 必须在 zero_grads() 之前执行，否则会清空梯度；2) 数值梯度检查护栏阈值为 <1e-2；3) 因果掩码不可删除。这些约束是后续维护与审计该项目时需持续遵守的事实。",
+   "source_task_id": "efe53d4e-6e99-4b43-a838-a20c0296e90f",
+   "created_at": "2026-12-18T05:53:39.456064+00:00",
+   "updated_at": "2026-12-18T05:53:39.456064+00:00"
+  },
+  {
+   "memory_id": "888ff78110144d0e",
+   "name": "ngy-lab-rust-source-file-layout",
+   "type": "project",
+   "description": "ngy-lab-rust 中语料、词汇表、批采样与 Rng 实现均位于 src/main.rs，而非独立的 data.rs 或 rand.rs。",
+   "body": "项目源码仅包含 main.rs, math.rs, autograd.rs 和 gpt.rs 四个文件。生成文档或 README 时，不应假设存在 src/data.rs 或 src/rand.rs，所有数据管道相关函数（build_corpus, build_vocab, sample_batch, Rng）均封装在 main.rs 内部。",
+   "source_task_id": "8027b222-c40f-4bd7-b733-36ac34bae8e8",
+   "created_at": "2026-12-18T05:31:17.751091+00:00",
+   "updated_at": "2026-12-18T05:31:17.751091+00:00"
+  },
+  {
    "memory_id": "7d76bb1f236f564b",
    "name": "ngy-lab-rust-steps-docs-convention",
    "type": "project",
@@ -190,6 +240,16 @@
    "source_task_id": "e502adc3-3ee6-478a-908d-7763161c75c8",
    "created_at": "2026-12-09T09:26:35.187011+00:00",
    "updated_at": "2026-12-09T09:26:35.187011+00:00"
+  },
+  {
+   "memory_id": "96492887d9cc458a",
+   "name": "wgpu-debug-assertions-pitfall",
+   "type": "feedback",
+   "description": "wgpu 的 debug-assertions 配置不能写成通配符 \"*\"，否则会波及 rust-embed 等依赖",
+   "body": "在 .cargo/config.toml 或相关构建配置中，wgpu 的 debug-assertions 若配置为 \"*\" 会误影响 rust-embed 等下游依赖，导致构建或运行异常。修改该配置时需限定具体 crate，避免使用通配符。",
+   "source_task_id": "f0ce0663-838d-4cdb-810f-64221119ddc2",
+   "created_at": "2026-12-18T02:33:24.828252+00:00",
+   "updated_at": "2026-12-18T02:33:24.828252+00:00"
   }
  ],
  "config": {
@@ -197,6 +257,6 @@
   "auto_extract": true,
   "max_prompt_chars": 4000,
   "source": "default",
-  "total": 19
+  "total": 25
  }
 }

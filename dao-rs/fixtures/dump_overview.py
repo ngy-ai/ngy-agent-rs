@@ -1,10 +1,15 @@
 """Dump the overview queries from the original store, for the Rust port to match.
 
 The Python store is the reference: this script runs the real `_SqliteTaskStore`
-against a copy of the production database and writes what its queries returned.
-The port is then judged by comparing its own answers to this file, which is a
-stronger check than recording calls would be — SQL behaviour is a database state,
-not a return value, and the state is what this pins down.
+against a temporary database rebuilt from the frozen `overview.sql` snapshot and
+writes what its queries returned. The port is then judged by comparing its own
+answers to these files, which is a stronger check than recording calls would be
+— SQL behaviour is a database state, not a return value, and the state is what
+this pins down.
+
+`overview.sql` is generated once from a copy of the production database by
+`snapshot_overview_db.py`; the live `monitor_tasks.db` is never read here, so
+new sessions or tasks cannot drift these fixtures (ADR-264).
 
 Two things the overview counts are not rows:
 
@@ -23,7 +28,7 @@ from __future__ import annotations
 
 import importlib
 import json
-import shutil
+import sqlite3
 import sys
 import tempfile
 from datetime import datetime
@@ -179,20 +184,31 @@ def event_meta_row(event) -> dict[str, object]:
 
 
 def main() -> int:
-    source = ROOT / "monitor_tasks.db"
-    if not source.exists():
-        print(f"missing database: {source}", file=sys.stderr)
+    here = Path(__file__).resolve().parent
+    snapshot = here / "overview.sql"
+    if not snapshot.exists():
+        print(
+            f"missing fixture snapshot: {snapshot}; "
+            "run snapshot_overview_db.py first",
+            file=sys.stderr,
+        )
         return 1
 
     # The store's constructor migrates whatever database it opens, so it gets a
-    # copy: the production file belongs to the running server.
+    # temporary copy rebuilt from the snapshot.
     with tempfile.TemporaryDirectory() as tmp:
         copy = Path(tmp) / "monitor_tasks.db"
-        shutil.copyfile(source, copy)
+        conn = sqlite3.connect(copy)
+        try:
+            with snapshot.open(encoding="utf-8", newline="") as handle:
+                conn.executescript(handle.read())
+        finally:
+            conn.close()
 
-        # ``dao.mcp`` builds its store at import time, pointed at the production
-        # file. Pointing the default at the copy first means the import cannot
-        # touch the real database, and the singleton then reads the copy.
+        # ``dao.mcp`` builds its store at import time from ``dao.base.TASK_DB_PATH``
+        # (whose default is the production file). Pointing the default at the
+        # copy first means the import cannot touch the real database, and the
+        # singleton then reads the copy.
         dao.base.TASK_DB_PATH = copy
         mcp_module = importlib.import_module("dao.mcp")
         registry_module = importlib.import_module("agent.tools.registry")
@@ -209,7 +225,10 @@ def main() -> int:
                 for session in sessions
             }
             payload = {
-                "_source": "dao.store._SqliteTaskStore on a copy of monitor_tasks.db",
+                "_source": (
+                    "dao.store._SqliteTaskStore on a copy of fixtures/overview.sql "
+                    "(frozen monitor_tasks.db snapshot)"
+                ),
                 "sessions": [session_row(session) for session in sessions],
                 "workspaces": [workspace_row(workspace) for workspace in workspaces],
                 "tasks_all": [task_row(task) for task in tasks],
@@ -265,7 +284,6 @@ def main() -> int:
             # temporary directory is deleted when this block ends.
             mcp_module.mcp_store.close()
 
-    here = Path(__file__).resolve().parent
     out = here / "overview.json"
     out.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
     print(

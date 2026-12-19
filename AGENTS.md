@@ -46,8 +46,9 @@ junction，两边看到的是同一批文件（ADR-002）。
   每个生成器头部写清「为什么只能这么取证据」——它同时是留给下一个人的论证。
 - Python 侧用真 `TestClient` / 真 `_SqliteTaskStore` / 真 `_load_*` 装载器；JS 侧用 node 求值
   真 `.jsx`（按文本切出 `useMemo` 语句、注入 `matchesKeyword` 等原函数），不重写一遍再比。
-- 生成物提交进库：`fixtures/*.json`、以及由 `fixtures/gen_catalog.py` 生成的
-  `dao-rs/src/catalog/`（一个分类一个文件，`TOOLS` 按注册顺序排在 `mod.rs`）。
+- 生成物提交进库：`fixtures/*.json`、`dao-rs/fixtures/overview.sql`（概览查询的冻结输入库，
+  ADR-264），以及由 `fixtures/gen_catalog.py` 生成的 `dao-rs/src/catalog/`（一个分类一个
+  文件，`TOOLS` 按注册顺序排在 `mod.rs`）。
   **不要手改生成文件**——它有测试比回 fixture；要改就改生成器再重跑。
 - 边界必须有用例：坏 JSON、越界数值、坏正则、空串/纯空白、`null` 的三种语义、库满、不存在
   的 id。源里「不可达」的分支也要记一条（ADR-031 的 clamp）。

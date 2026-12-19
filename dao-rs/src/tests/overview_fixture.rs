@@ -1,17 +1,13 @@
-//! ixtures/overview.json: what the real store answered, field by field.
+//! `fixtures/overview.json` / `events.json` / `memories.json`: what the real
+//! Python store answered on a copy of `fixtures/overview.sql`, field by field.
+//!
+//! The input database is frozen in the repository (ADR-264): the live
+//! `monitor_tasks.db` changes every time the app runs, and comparing against it
+//! turned these tests red whenever a session, task or memory was added.
 
 use super::*;
 use std::path::PathBuf;
-
-/// The production database: the fixture was dumped from a copy of it, so both
-/// sides describe the same file.
-fn database() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("ngy-py-agent")
-        .join("monitor_tasks.db")
-}
+use std::sync::{Mutex, MutexGuard, OnceLock};
 
 fn fixture() -> serde_json::Value {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -42,15 +38,23 @@ fn parameter_fixture() -> serde_json::Value {
     serde_json::from_str(&text).expect("fixture is JSON")
 }
 
-/// `None` when this checkout has no data file, so the suite still runs where the
-/// database is absent. The dump script is what produces both.
-fn store() -> Option<Store> {
-    let path = database();
-    if !path.is_file() {
-        eprintln!("skipping: no database at {}", path.display());
-        return None;
-    }
-    Some(Store::open_read_only(&path).expect("database opens read-only"))
+/// The frozen input database, rebuilt in memory from the committed SQL dump.
+/// Both sides describe the same rows: `snapshot_overview_db.py` froze them and
+/// `dump_overview.py` ran the Python store on a copy of the same dump.
+///
+/// Loading 1.8 MB of SQL takes about two seconds in a debug build, so the
+/// tests share one in-memory store instead of rebuilding it eleven times.
+fn store() -> MutexGuard<'static, Store> {
+    static STORE: OnceLock<Mutex<Store>> = OnceLock::new();
+    STORE
+        .get_or_init(|| {
+            Mutex::new(
+                Store::from_dump(include_str!("../../fixtures/overview.sql"))
+                    .expect("fixtures/overview.sql loads"),
+            )
+        })
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 fn to_json<T: Serialize + ?Sized>(value: &T) -> serde_json::Value {
@@ -59,28 +63,28 @@ fn to_json<T: Serialize + ?Sized>(value: &T) -> serde_json::Value {
 
 #[test]
 fn sessions_match_the_python_store() {
-    let Some(store) = store() else { return };
+    let store = store();
     let got = to_json(&store.list_sessions().expect("list_sessions"));
     assert_eq!(got, fixture()["sessions"]);
 }
 
 #[test]
 fn workspaces_match_the_python_store() {
-    let Some(store) = store() else { return };
+    let store = store();
     let got = to_json(&store.list_workspaces().expect("list_workspaces"));
     assert_eq!(got, fixture()["workspaces"]);
 }
 
 #[test]
 fn every_task_matches_the_python_store() {
-    let Some(store) = store() else { return };
+    let store = store();
     let got = to_json(&store.list_tasks(None).expect("list_tasks"));
     assert_eq!(got, fixture()["tasks_all"]);
 }
 
 #[test]
 fn tasks_by_session_match_the_python_store() {
-    let Some(store) = store() else { return };
+    let store = store();
     let fixture = fixture();
     let by_session = fixture["tasks_by_session"].as_object().expect("a map");
     assert!(!by_session.is_empty(), "the fixture must carry sessions");
@@ -92,28 +96,28 @@ fn tasks_by_session_match_the_python_store() {
 
 #[test]
 fn agents_match_the_python_store() {
-    let Some(store) = store() else { return };
+    let store = store();
     let got = to_json(&store.list_agents().expect("list_agents"));
     assert_eq!(got, fixture()["agents"]);
 }
 
 #[test]
 fn providers_match_the_python_store() {
-    let Some(store) = store() else { return };
+    let store = store();
     let got = to_json(&store.list_providers().expect("list_providers"));
     assert_eq!(got, fixture()["providers"]);
 }
 
 #[test]
 fn models_match_the_python_store() {
-    let Some(store) = store() else { return };
+    let store = store();
     let got = to_json(&store.list_models().expect("list_models"));
     assert_eq!(got, fixture()["models"]);
 }
 
 #[test]
 fn mcp_servers_match_the_python_store() {
-    let Some(store) = store() else { return };
+    let store = store();
     let got = to_json(&store.list_mcp_servers().expect("list_mcp_servers"));
     assert_eq!(got, fixture()["mcp_servers"]);
 }
@@ -202,7 +206,7 @@ fn tool_catalog_matches_the_python_registry() {
 /// store is what distinguishes those two.
 #[test]
 fn tool_agent_bindings_match_the_python_join() {
-    let Some(store) = store() else { return };
+    let store = store();
     let agents = store.list_agents().expect("list_agents");
     let expected = tool_fixture();
     for expected in expected["tools"].as_array().expect("tools") {
@@ -342,7 +346,7 @@ fn tool_arguments_match_the_normalized_schema() {
 /// and would bury the queries above.
 #[test]
 fn events_match_the_python_store() {
-    let Some(store) = store() else { return };
+    let store = store();
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("fixtures")
         .join("events.json");
@@ -362,7 +366,7 @@ fn events_match_the_python_store() {
 /// directly would look right and disagree with the prompt the agent builds.
 #[test]
 fn memories_match_the_python_store() {
-    let Some(store) = store() else { return };
+    let store = store();
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("fixtures")
         .join("memories.json");
