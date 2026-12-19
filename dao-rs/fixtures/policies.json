@@ -5,201 +5,66 @@
     "routes": "routes/admin_api.py"
   },
   "permission": {
-    "default_path": "data/permission_rules.json",
-    "env": "PERMISSION_RULES_CONFIG",
-    "file_cases": [
+    "payload_cases": [
       {
-        "label": "live file",
-        "text": "{\n  \"rules\": [\n    {\n      \"tool\": \"code_interpreter\",\n      \"target\": \"def add(a, b):\\n    return a + b\",\n      \"kind\": \"exec\",\n      \"created_at\": \"2026-09-22T03:46:33.017428+00:00\"\n    },\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/projects/ngy-py-agent/test.py\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-09-22T04:01:50.089642+00:00\"\n    },\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/projects/ngy-py-agent/data/default_workspace/test.py\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-10-22T06:37:26.838985+00:00\"\n    },\n    {\n      \"tool\": \"exec_command\",\n      \"target\": \"python ./test.py\",\n      \"kind\": \"exec\",\n      \"created_at\": \"2026-10-22T06:43:33.823311+00:00\"\n    },\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/projects/ngy-lab-python/test.py\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-10-22T06:58:16.943509+00:00\"\n    },\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/projects/ngy-lab-python/num_test.py\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-10-22T10:02:06.139887+00:00\"\n    },\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/projects/ngy-lab-rust/num_test.py\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-11-13T08:04:23.571147+00:00\"\n    },\n    {\n      \"tool\": \"code_interpreter\",\n      \"target\": \"import os\\nos.makedirs('/e/projects/ngy-lab-rust', exist_ok=True)\\nprint(os.listdir('/e'))\\nprint(os.listdir('/e/projects'))\\nprint(os.listdir('/e/projects/ngy-lab-rust'))\",\n      \"kind\": \"exec\",\n      \"created_at\": \"2026-11-13T08:05:02.131574+00:00\"\n    },\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/projects/ngy-lab-python/pyproject.toml\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-11-13T09:11:44.829751+00:00\"\n    },\n    {\n      \"tool\": \"edit_file\",\n      \"target\": \"E:/projects/ngy-lab-python/num_test.py\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-11-13T09:21:30.206139+00:00\"\n    },\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/projects/ngy-lab-python/test_num_test.py\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-11-13T09:24:22.187832+00:00\"\n    },\n    {\n      \"tool\": \"edit_file\",\n      \"target\": \"E:/projects/ngy-lab-python/pyproject.toml\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-11-13T09:24:26.923896+00:00\"\n    }\n  ]\n}",
-        "present": true,
+        "label": "sample payload",
+        "text": "{\n  \"rules\": [\n    {\n      \"tool\": \"write_file\",\n      \"target\": \"E:/example/out.txt\",\n      \"kind\": \"write\",\n      \"created_at\": \"2026-01-02T03:04:05+00:00\"\n    },\n    {\n      \"tool\": \"exec_command\",\n      \"target\": \"git status\",\n      \"kind\": \"exec\",\n      \"created_at\": \"2026-01-03T04:05:06+00:00\"\n    }\n  ]\n}",
         "rules": [
           {
-            "tool": "code_interpreter",
-            "target": "def add(a, b):\n    return a + b",
-            "kind": "exec",
-            "created_at": "2026-09-22T03:46:33.017428+00:00"
-          },
-          {
             "tool": "write_file",
-            "target": "E:/projects/ngy-py-agent/test.py",
+            "target": "E:/example/out.txt",
             "kind": "write",
-            "created_at": "2026-09-22T04:01:50.089642+00:00"
-          },
-          {
-            "tool": "write_file",
-            "target": "E:/projects/ngy-py-agent/data/default_workspace/test.py",
-            "kind": "write",
-            "created_at": "2026-10-22T06:37:26.838985+00:00"
+            "created_at": "2026-01-02T03:04:05+00:00"
           },
           {
             "tool": "exec_command",
-            "target": "python ./test.py",
+            "target": "git status",
             "kind": "exec",
-            "created_at": "2026-10-22T06:43:33.823311+00:00"
-          },
-          {
-            "tool": "write_file",
-            "target": "E:/projects/ngy-lab-python/test.py",
-            "kind": "write",
-            "created_at": "2026-10-22T06:58:16.943509+00:00"
-          },
-          {
-            "tool": "write_file",
-            "target": "E:/projects/ngy-lab-python/num_test.py",
-            "kind": "write",
-            "created_at": "2026-10-22T10:02:06.139887+00:00"
-          },
-          {
-            "tool": "write_file",
-            "target": "E:/projects/ngy-lab-rust/num_test.py",
-            "kind": "write",
-            "created_at": "2026-11-13T08:04:23.571147+00:00"
-          },
-          {
-            "tool": "code_interpreter",
-            "target": "import os\nos.makedirs('/e/projects/ngy-lab-rust', exist_ok=True)\nprint(os.listdir('/e'))\nprint(os.listdir('/e/projects'))\nprint(os.listdir('/e/projects/ngy-lab-rust'))",
-            "kind": "exec",
-            "created_at": "2026-11-13T08:05:02.131574+00:00"
-          },
-          {
-            "tool": "write_file",
-            "target": "E:/projects/ngy-lab-python/pyproject.toml",
-            "kind": "write",
-            "created_at": "2026-11-13T09:11:44.829751+00:00"
-          },
-          {
-            "tool": "edit_file",
-            "target": "E:/projects/ngy-lab-python/num_test.py",
-            "kind": "write",
-            "created_at": "2026-11-13T09:21:30.206139+00:00"
-          },
-          {
-            "tool": "write_file",
-            "target": "E:/projects/ngy-lab-python/test_num_test.py",
-            "kind": "write",
-            "created_at": "2026-11-13T09:24:22.187832+00:00"
-          },
-          {
-            "tool": "edit_file",
-            "target": "E:/projects/ngy-lab-python/pyproject.toml",
-            "kind": "write",
-            "created_at": "2026-11-13T09:24:26.923896+00:00"
+            "created_at": "2026-01-03T04:05:06+00:00"
           }
         ]
       },
       {
-        "label": "missing file",
-        "text": null,
-        "present": false,
-        "rules": []
-      },
-      {
         "label": "bare list",
-        "text": "[{\"tool\": \"code_interpreter\", \"target\": \"def add(a, b):\\n    return a + b\", \"kind\": \"exec\", \"created_at\": \"2026-09-22T03:46:33.017428+00:00\"}, {\"tool\": \"write_file\", \"target\": \"E:/projects/ngy-py-agent/test.py\", \"kind\": \"write\", \"created_at\": \"2026-09-22T04:01:50.089642+00:00\"}, {\"tool\": \"write_file\", \"target\": \"E:/projects/ngy-py-agent/data/default_workspace/test.py\", \"kind\": \"write\", \"created_at\": \"2026-10-22T06:37:26.838985+00:00\"}, {\"tool\": \"exec_command\", \"target\": \"python ./test.py\", \"kind\": \"exec\", \"created_at\": \"2026-10-22T06:43:33.823311+00:00\"}, {\"tool\": \"write_file\", \"target\": \"E:/projects/ngy-lab-python/test.py\", \"kind\": \"write\", \"created_at\": \"2026-10-22T06:58:16.943509+00:00\"}, {\"tool\": \"write_file\", \"target\": \"E:/projects/ngy-lab-python/num_test.py\", \"kind\": \"write\", \"created_at\": \"2026-10-22T10:02:06.139887+00:00\"}, {\"tool\": \"write_file\", \"target\": \"E:/projects/ngy-lab-rust/num_test.py\", \"kind\": \"write\", \"created_at\": \"2026-11-13T08:04:23.571147+00:00\"}, {\"tool\": \"code_interpreter\", \"target\": \"import os\\nos.makedirs('/e/projects/ngy-lab-rust', exist_ok=True)\\nprint(os.listdir('/e'))\\nprint(os.listdir('/e/projects'))\\nprint(os.listdir('/e/projects/ngy-lab-rust'))\", \"kind\": \"exec\", \"created_at\": \"2026-11-13T08:05:02.131574+00:00\"}, {\"tool\": \"write_file\", \"target\": \"E:/projects/ngy-lab-python/pyproject.toml\", \"kind\": \"write\", \"created_at\": \"2026-11-13T09:11:44.829751+00:00\"}, {\"tool\": \"edit_file\", \"target\": \"E:/projects/ngy-lab-python/num_test.py\", \"kind\": \"write\", \"created_at\": \"2026-11-13T09:21:30.206139+00:00\"}, {\"tool\": \"write_file\", \"target\": \"E:/projects/ngy-lab-python/test_num_test.py\", \"kind\": \"write\", \"created_at\": \"2026-11-13T09:24:22.187832+00:00\"}, {\"tool\": \"edit_file\", \"target\": \"E:/projects/ngy-lab-python/pyproject.toml\", \"kind\": \"write\", \"created_at\": \"2026-11-13T09:24:26.923896+00:00\"}]",
-        "present": true,
+        "text": "[{\"tool\": \"write_file\", \"target\": \"E:/example/out.txt\", \"kind\": \"write\", \"created_at\": \"2026-01-02T03:04:05+00:00\"}, {\"tool\": \"exec_command\", \"target\": \"git status\", \"kind\": \"exec\", \"created_at\": \"2026-01-03T04:05:06+00:00\"}]",
         "rules": [
           {
-            "tool": "code_interpreter",
-            "target": "def add(a, b):\n    return a + b",
-            "kind": "exec",
-            "created_at": "2026-09-22T03:46:33.017428+00:00"
-          },
-          {
             "tool": "write_file",
-            "target": "E:/projects/ngy-py-agent/test.py",
+            "target": "E:/example/out.txt",
             "kind": "write",
-            "created_at": "2026-09-22T04:01:50.089642+00:00"
-          },
-          {
-            "tool": "write_file",
-            "target": "E:/projects/ngy-py-agent/data/default_workspace/test.py",
-            "kind": "write",
-            "created_at": "2026-10-22T06:37:26.838985+00:00"
+            "created_at": "2026-01-02T03:04:05+00:00"
           },
           {
             "tool": "exec_command",
-            "target": "python ./test.py",
+            "target": "git status",
             "kind": "exec",
-            "created_at": "2026-10-22T06:43:33.823311+00:00"
-          },
-          {
-            "tool": "write_file",
-            "target": "E:/projects/ngy-lab-python/test.py",
-            "kind": "write",
-            "created_at": "2026-10-22T06:58:16.943509+00:00"
-          },
-          {
-            "tool": "write_file",
-            "target": "E:/projects/ngy-lab-python/num_test.py",
-            "kind": "write",
-            "created_at": "2026-10-22T10:02:06.139887+00:00"
-          },
-          {
-            "tool": "write_file",
-            "target": "E:/projects/ngy-lab-rust/num_test.py",
-            "kind": "write",
-            "created_at": "2026-11-13T08:04:23.571147+00:00"
-          },
-          {
-            "tool": "code_interpreter",
-            "target": "import os\nos.makedirs('/e/projects/ngy-lab-rust', exist_ok=True)\nprint(os.listdir('/e'))\nprint(os.listdir('/e/projects'))\nprint(os.listdir('/e/projects/ngy-lab-rust'))",
-            "kind": "exec",
-            "created_at": "2026-11-13T08:05:02.131574+00:00"
-          },
-          {
-            "tool": "write_file",
-            "target": "E:/projects/ngy-lab-python/pyproject.toml",
-            "kind": "write",
-            "created_at": "2026-11-13T09:11:44.829751+00:00"
-          },
-          {
-            "tool": "edit_file",
-            "target": "E:/projects/ngy-lab-python/num_test.py",
-            "kind": "write",
-            "created_at": "2026-11-13T09:21:30.206139+00:00"
-          },
-          {
-            "tool": "write_file",
-            "target": "E:/projects/ngy-lab-python/test_num_test.py",
-            "kind": "write",
-            "created_at": "2026-11-13T09:24:22.187832+00:00"
-          },
-          {
-            "tool": "edit_file",
-            "target": "E:/projects/ngy-lab-python/pyproject.toml",
-            "kind": "write",
-            "created_at": "2026-11-13T09:24:26.923896+00:00"
+            "created_at": "2026-01-03T04:05:06+00:00"
           }
         ]
       },
       {
         "label": "rules is not a list",
         "text": "{\"rules\": {\"a\": 1}}",
-        "present": true,
         "rules": []
       },
       {
         "label": "no rules key",
         "text": "{\"version\": 2}",
-        "present": true,
         "rules": []
       },
       {
         "label": "invalid json",
         "text": "{\"rules\": [",
-        "present": true,
         "rules": []
       },
       {
         "label": "json is a number",
         "text": "42",
-        "present": true,
         "rules": []
       },
       {
         "label": "entries are filtered",
         "text": "{\"rules\": [\"not an object\", null, {\"target\": \"/tmp/a\"}, {\"tool\": \"write_file\"}, {\"tool\": \"\", \"target\": \"/tmp/b\"}, {\"tool\": \"   \", \"target\": \"/tmp/c\"}, {\"tool\": 0, \"target\": \"/tmp/d\"}, {\"tool\": false, \"target\": \"/tmp/e\"}, {\"tool\": 123, \"target\": 456}, {\"tool\": true, \"target\": \"  padded  \"}, {\"tool\": \" write_file \", \"target\": \"E:/x.py\", \"kind\": 7}, {\"tool\": \"write_file\", \"target\": \"E:/y.py\", \"kind\": null, \"created_at\": 5}, {\"tool\": \"write_file\", \"target\": \"E:/z.py\", \"extra\": \"ignored\"}]}",
-        "present": true,
         "rules": [
           {
             "tool": "123",
@@ -236,140 +101,42 @@
     ]
   },
   "deny": {
-    "default_path": "data/tool_denylist.json",
-    "env": "TOOL_DENYLIST_CONFIG",
-    "file_cases": [
-      {
-        "label": "live file",
-        "text": "{\n  \"rules\": [\n    {\n      \"id\": \"ui-1f122b87\",\n      \"tool\": {\n        \"match\": \"fixed\",\n        \"value\": \"exec_command\"\n      },\n      \"args\": [\n        {\n          \"field\": \"command\",\n          \"match\": \"fixed\",\n          \"value\": \"rm\\\\s+-rf\\\\s+/\\\\s*\"\n        }\n      ],\n      \"reason\": \"危险操作\"\n    },\n    {\n      \"id\": \"ui-2f60581c\",\n      \"tool\": {\n        \"match\": \"fixed\",\n        \"value\": \"delete_file\"\n      },\n      \"args\": [\n        {\n          \"field\": \"file_path\",\n          \"match\": \"fixed\",\n          \"value\": \"\\\\s*/\\\\s*\"\n        }\n      ],\n      \"reason\": \"危险操作\"\n    }\n  ]\n}",
-        "present": true,
-        "rules": [
-          {
-            "id": "ui-1f122b87",
-            "tool": {
-              "match": "fixed",
-              "value": "exec_command"
-            },
-            "args": [
-              {
-                "field": "command",
-                "match": "fixed",
-                "value": "rm\\s+-rf\\s+/\\s*"
-              }
-            ],
-            "reason": "危险操作"
-          },
-          {
-            "id": "ui-2f60581c",
-            "tool": {
-              "match": "fixed",
-              "value": "delete_file"
-            },
-            "args": [
-              {
-                "field": "file_path",
-                "match": "fixed",
-                "value": "\\s*/\\s*"
-              }
-            ],
-            "reason": "危险操作"
-          }
-        ],
-        "problems": [],
-        "problem_prefixes": [],
-        "exact": true
-      },
-      {
-        "label": "missing file",
-        "text": null,
-        "present": false,
-        "rules": [],
-        "problems": [],
-        "problem_prefixes": [],
-        "exact": true
-      },
-      {
-        "label": "invalid json",
-        "text": "{\"rules\": [",
-        "present": true,
-        "rules": [],
-        "problems": [
-          "<path>: Expecting value: line 1 column 12 (char 11)"
-        ],
-        "problem_prefixes": [
-          "<path>: "
-        ],
-        "exact": false
-      },
-      {
-        "label": "one good rule and one bad pattern",
-        "text": "{\"rules\": [{\"id\": \"ok\", \"tool\": \"exec_command\", \"args\": {\"command\": {\"match\": \"regex\", \"pattern\": \"git\\\\s+push\"}}}, {\"id\": \"bad\", \"tool\": {\"match\": \"regex\", \"pattern\": \"((\"}}]}",
-        "present": true,
-        "rules": [
-          {
-            "id": "ok",
-            "tool": {
-              "match": "fixed",
-              "value": "exec_command"
-            },
-            "args": [
-              {
-                "field": "command",
-                "match": "regex",
-                "pattern": "git\\s+push"
-              }
-            ]
-          }
-        ],
-        "problems": [
-          "rules[1].tool: invalid regex '((': missing ), unterminated subpattern at position 1"
-        ],
-        "problem_prefixes": [
-          "rules[1].tool: invalid regex '(('"
-        ],
-        "exact": false
-      }
-    ],
     "parse_cases": [
       {
-        "label": "live payload",
+        "label": "sample payload",
         "payload": {
           "rules": [
             {
-              "id": "ui-1f122b87",
-              "tool": {
-                "match": "fixed",
-                "value": "exec_command"
-              },
+              "id": "no-rm-root",
+              "tool": "exec_command",
               "args": [
                 {
                   "field": "command",
                   "match": "fixed",
-                  "value": "rm\\s+-rf\\s+/\\s*"
+                  "value": "rm -rf /"
                 }
               ],
-              "reason": "危险操作"
+              "reason": "Never."
             },
             {
-              "id": "ui-2f60581c",
+              "id": "no-computer",
               "tool": {
-                "match": "fixed",
-                "value": "delete_file"
+                "match": "regex",
+                "pattern": "^computer_"
               },
               "args": [
                 {
-                  "field": "file_path",
-                  "match": "fixed",
-                  "value": "\\s*/\\s*"
+                  "field": "x",
+                  "match": "regex",
+                  "pattern": "a.*b"
                 }
-              ],
-              "reason": "危险操作"
+              ]
             }
           ]
         },
         "rules": [
           {
-            "id": "ui-1f122b87",
+            "id": "no-rm-root",
             "tool": {
               "match": "fixed",
               "value": "exec_command"
@@ -378,25 +145,24 @@
               {
                 "field": "command",
                 "match": "fixed",
-                "value": "rm\\s+-rf\\s+/\\s*"
+                "value": "rm -rf /"
               }
             ],
-            "reason": "危险操作"
+            "reason": "Never."
           },
           {
-            "id": "ui-2f60581c",
+            "id": "no-computer",
             "tool": {
-              "match": "fixed",
-              "value": "delete_file"
+              "match": "regex",
+              "pattern": "^computer_"
             },
             "args": [
               {
-                "field": "file_path",
-                "match": "fixed",
-                "value": "\\s*/\\s*"
+                "field": "x",
+                "match": "regex",
+                "pattern": "a.*b"
               }
-            ],
-            "reason": "危险操作"
+            ]
           }
         ],
         "problems": [],

@@ -1,27 +1,14 @@
-//! The "always allow" approvals the permission gate remembers: the shape, the
-//! legacy JSON reader and the validation rules from `agent/tools/permission_rules.py`.
+//! The "always allow" approvals the permission gate remembers: the shape and the
+//! validation rules from `agent/tools/permission_rules.py`.
 //!
-//! A rule is one tool plus one **exact** target. The rules used to live in
-//! `data/permission_rules.json` (`PERMISSION_RULES_CONFIG` moved it); since ADR-205
-//! they live in the `permission_rules` table and `dao-rs` owns the writes. This
-//! module keeps the JSON reader because the first launch after the move imports
-//! that file once.
-//!
-//! A missing or unparseable legacy file means "no rules" — the gate asks again
-//! rather than allowing — so this reader degrades to an empty list on purpose, not
-//! by accident.
-
-use std::path::{Path, PathBuf};
+//! A rule is one tool plus one **exact** target. Since ADR-205 the rules live in
+//! the `permission_rules` table and `dao-rs` owns both reads and writes; the old
+//! `data/permission_rules.json` is no longer part of the runtime (ADR-263).
 
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::{expand_user, str_or_empty};
-
-/// Environment variable that moves the rule file, spelled as the source spells it.
-pub const RULE_FILE_ENV: &str = "PERMISSION_RULES_CONFIG";
-/// `DEFAULT_RULE_PATH` from the source, relative to the repository root.
-pub const DEFAULT_RULE_PATH: &str = "data/permission_rules.json";
+use crate::str_or_empty;
 
 /// One remembered approval, with the four fields `to_payload()` always emits.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -36,55 +23,11 @@ pub struct PermissionRule {
     pub created_at: String,
 }
 
-/// The file plus what was in it. `present` separates the two reasons the list can
-/// be empty — "no approvals yet" and "no file at all" — which the page says out
-/// loud because the second one is not the same promise.
-#[derive(Debug, Clone)]
-pub struct PermissionRules {
-    pub path: PathBuf,
-    pub rules: Vec<PermissionRule>,
-    pub present: bool,
-}
-
-impl PermissionRules {
-    pub fn posix_path(&self) -> String {
-        crate::posix(&self.path)
-    }
-}
-
-/// Where the rule file lives: `PERMISSION_RULES_CONFIG` when it is set, else
-/// `<root>/data/permission_rules.json`. `root` is the directory the source app
-/// calls `ROOT_DIR` — the one holding `monitor_tasks.db`.
-pub fn resolve_path(root: &Path) -> PathBuf {
-    if let Ok(text) = std::env::var(RULE_FILE_ENV) {
-        let text = text.trim();
-        if !text.is_empty() {
-            return expand_user(text);
-        }
-    }
-    root.join(DEFAULT_RULE_PATH)
-}
-
-/// Read a rule file. `io::Error` and a parse error both land on "no rules", the
-/// same way `_read()` swallows `OSError` and `ValueError`.
-pub fn load(path: impl Into<PathBuf>) -> PermissionRules {
-    let path = path.into();
-    let present = path.is_file();
-    let rules = std::fs::read_to_string(&path)
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-        .map(|payload| parse(&payload))
-        .unwrap_or_default();
-    PermissionRules {
-        path,
-        rules,
-        present,
-    }
-}
-
-/// `_read()` over an already-parsed payload: a bare list or `{"rules": [...]}`, and
+/// `_read()`'s payload shape: a bare list or `{"rules": [...]}`, and
 /// the per-entry filter (`tool` is `str(... or "").strip()`, `target` is
-/// `str(... or "")`, both must be non-empty).
+/// `str(... or "")`, both must be non-empty). Kept for the fixture evidence and
+/// for tests that seed the table from the old payload shape; the runtime reads
+/// typed rows from SQLite.
 pub fn parse(payload: &Value) -> Vec<PermissionRule> {
     let items: Option<&Vec<Value>> = match payload {
         Value::Object(map) => match map.get("rules") {
@@ -164,36 +107,31 @@ impl PermissionRuleError {
 mod tests {
     use super::*;
     use serde_json::json;
+    use std::path::PathBuf;
 
     fn fixture() -> Value {
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../dao-rs/fixtures/policies.json");
+        let path =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../dao-rs/fixtures/policies.json");
         let text = std::fs::read_to_string(&path).expect("fixtures/policies.json is readable");
         serde_json::from_str(&text).expect("fixture is JSON")
     }
 
-    /// Every recorded file case: write the text, read it, compare the four fields.
+    /// Every recorded payload case: parse the text, compare the four fields.
     #[test]
-    fn file_cases_match_python() {
+    fn payload_cases_match_python() {
         let fixture = fixture();
-        let cases = fixture["permission"]["file_cases"]
+        let cases = fixture["permission"]["payload_cases"]
             .as_array()
-            .expect("permission.file_cases");
+            .expect("permission.payload_cases");
         for case in cases {
             let label = case["label"].as_str().unwrap_or("");
-            let dir = tempfile::tempdir().expect("tempdir");
-            let path = dir.path().join("permission_rules.json");
-            if let Some(text) = case["text"].as_str() {
-                std::fs::write(&path, text).expect("write case file");
-            }
-            let got = load(&path);
+            let got = case["text"]
+                .as_str()
+                .and_then(|text| serde_json::from_str::<Value>(text).ok())
+                .map(|payload| parse(&payload))
+                .unwrap_or_default();
             assert_eq!(
-                got.present,
-                case["present"].as_bool().unwrap_or(false),
-                "{label}: present"
-            );
-            assert_eq!(
-                serde_json::to_value(&got.rules).expect("serialises"),
+                serde_json::to_value(&got).expect("serialises"),
                 case["rules"],
                 "{label}: rules"
             );
@@ -239,5 +177,4 @@ mod tests {
             ]
         );
     }
-
 }

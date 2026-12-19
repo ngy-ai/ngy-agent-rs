@@ -360,7 +360,6 @@
   "permissionRulesPage": "页码",
   "sidebarQuickRefreshPermissionRules": "刷新",
   "denyListTitle": "工具黑名单",
-  "denyListPath": "规则文件",
   "denyListEmpty": "暂无黑名单规则。",
   "denyListRemove": "移除",
   "denyListWholeTool": "该工具的所有调用都会被拒绝",

@@ -1,7 +1,7 @@
 //! The hard deny-list: tool calls that never run and never ask. The rule shape,
 //! parser and validation come from `agent/tools/denylist.py`; the rules used to
-//! live in `data/tool_denylist.json` (`TOOL_DENYLIST_CONFIG` moved it) and, since
-//! ADR-205, live in the `deny_rules` table owned by `dao-rs`.
+//! lived in `data/tool_denylist.json`; since ADR-205 they live in the `deny_rules`
+//! table owned by `dao-rs`, and ADR-263 removed the runtime file reader.
 //!
 //! A rule is a **tool matcher** plus zero or more **argument matchers**, all of
 //! which must hold. Both sides are either `fixed` (the whole value equals the text)
@@ -9,28 +9,18 @@
 //! match their JSON form, which is how the value appears in the call the model sent.
 //! [`DenyRule::matched_fields`] is the runtime form of the same rule.
 //!
-//! Two properties the source is careful about, and this reader keeps:
+//! A rule that half-parses is **dropped whole** and reported through the parser's
+//! problem list, because a malformed rule that kept matching would deny calls the
+//! user never wrote down.
 //!
-//! * a missing or unreadable file means **no rules** — nothing here can widen
-//!   access, only withhold it, so degradation is safe;
-//! * a rule that half-parses is **dropped whole** and reported through
-//!   [`DenyList::problems`], because a malformed rule that kept matching would
-//!   deny calls the user never wrote down.
-//!
-//! This module still reads the legacy file because the first launch after the move
-//! imports it once; the parsed rules are what the database receives, so a rule the
-//! reader drops is not imported.
-
-use std::path::{Path, PathBuf};
+//! [`parse_rules`] remains because every `deny_rules` row is parsed through the
+//! same validator: a row a hand-edited database corrupted is reported as a problem
+//! instead of silently matching something the operator never wrote.
 
 use serde_json::{Map, Value};
 
-use crate::{expand_user, posix, str_or_empty, truthy};
+use crate::{str_or_empty, truthy};
 
-/// Environment variable that moves the rule file.
-pub const DENYLIST_ENV: &str = "TOOL_DENYLIST_CONFIG";
-/// `DEFAULT_DENYLIST_PATH` from the source, relative to the repository root.
-pub const DEFAULT_DENYLIST_PATH: &str = "data/tool_denylist.json";
 pub const MATCH_FIXED: &str = "fixed";
 pub const MATCH_REGEX: &str = "regex";
 
@@ -187,67 +177,6 @@ fn lookup_argument<'a>(arguments: &'a Map<String, Value>, field: &str) -> Option
     Some(current)
 }
 
-/// The file plus what was in it. `problems` are the rules that were dropped and
-/// why — the page shows them, because a rule the user thinks is enforced but which
-/// the task silently ignores is worse than no rule.
-#[derive(Debug, Clone)]
-pub struct DenyList {
-    pub path: PathBuf,
-    pub rules: Vec<DenyRule>,
-    pub problems: Vec<String>,
-    pub present: bool,
-}
-
-impl DenyList {
-    pub fn posix_path(&self) -> String {
-        posix(&self.path)
-    }
-}
-
-/// Where the deny-list lives: `TOOL_DENYLIST_CONFIG` when set, else
-/// `<root>/data/tool_denylist.json`.
-pub fn resolve_path(root: &Path) -> PathBuf {
-    if let Ok(text) = std::env::var(DENYLIST_ENV) {
-        let text = text.trim();
-        if !text.is_empty() {
-            return expand_user(text);
-        }
-    }
-    root.join(DEFAULT_DENYLIST_PATH)
-}
-
-/// Read a deny-list file. A file that is not there yields no rules and no
-/// problems, exactly as `_load()` treats a failed `stat`.
-pub fn load(path: impl Into<PathBuf>) -> DenyList {
-    let path = path.into();
-    let present = path.is_file();
-    let mut rules = Vec::new();
-    let mut problems = Vec::new();
-    match std::fs::read_to_string(&path) {
-        Ok(text) => match serde_json::from_str::<Value>(&text) {
-            Ok(payload) => {
-                let (parsed, found) = parse_rules(&payload);
-                rules = parsed;
-                problems = found;
-            }
-            // Python reports `JSONDecodeError` here; the message differs, the fact
-            // does not. See ADR-023.
-            Err(error) => problems.push(format!("{}: {error}", posix(&path))),
-        },
-        Err(error) => {
-            if present {
-                problems.push(format!("{}: {error}", posix(&path)));
-            }
-        }
-    }
-    DenyList {
-        path,
-        rules,
-        problems,
-        present,
-    }
-}
-
 /// `parse_rules(payload)`: `{"rules": [...]}` or a bare list, into the rules that
 /// parsed plus the problems of those that did not.
 pub fn parse_rules(payload: &Value) -> (Vec<DenyRule>, Vec<String>) {
@@ -256,7 +185,10 @@ pub fn parse_rules(payload: &Value) -> (Vec<DenyRule>, Vec<String>) {
         other => (Some(other), "the deny-list"),
     };
     let Some(Value::Array(items)) = items else {
-        return (Vec::new(), vec![format!("{place}: expected a list of rules")]);
+        return (
+            Vec::new(),
+            vec![format!("{place}: expected a list of rules")],
+        );
     };
 
     let mut rules = Vec::new();
@@ -278,7 +210,10 @@ fn parse_rule(raw: &Value, index: usize) -> (Option<DenyRule>, Vec<String>) {
     };
 
     let missing = Value::Null;
-    let tool = match parse_spec(entry.get("tool").unwrap_or(&missing), &format!("{place}.tool")) {
+    let tool = match parse_spec(
+        entry.get("tool").unwrap_or(&missing),
+        &format!("{place}.tool"),
+    ) {
         Ok(spec) => spec,
         Err(problem) => return (None, vec![problem]),
     };
@@ -574,7 +509,8 @@ pub fn build_rule(draft: &DenyRuleDraft) -> Result<DenyRule, DenyRuleError> {
     posted.insert(
         "reason".to_string(),
         Value::String(draft.reason.trim().to_string()),
-    );    if !draft_args.is_empty() {
+    );
+    if !draft_args.is_empty() {
         posted.insert("args".to_string(), Value::Array(draft_args));
     }
 

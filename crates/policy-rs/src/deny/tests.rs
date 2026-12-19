@@ -1,9 +1,10 @@
-//! The rule file's tests: parsing, adding, removing, and the exact bytes written.
+//! The rule parser's tests: payload shapes, problems, and matcher display.
 //!
 //! Split out of deny.rs by the size rule; the module itself is unchanged.
 
 use super::*;
 use serde_json::json;
+use std::path::PathBuf;
 
 fn fixture() -> Value {
     let path =
@@ -12,16 +13,12 @@ fn fixture() -> Value {
     serde_json::from_str(&text).expect("fixture is JSON")
 }
 
-fn compare_problems(got: &[String], case: &Value, label: &str, path: Option<&str>) {
+fn compare_problems(got: &[String], case: &Value, label: &str) {
     let expected: Vec<String> = case["problems"]
         .as_array()
         .expect("problems")
         .iter()
         .map(|problem| problem.as_str().unwrap_or("").to_string())
-        .map(|problem| match path {
-            Some(path) => problem.replace("<path>", path),
-            None => problem,
-        })
         .collect();
     if case["exact"].as_bool().unwrap_or(true) {
         assert_eq!(got, expected.as_slice(), "{label}: problems");
@@ -31,13 +28,7 @@ fn compare_problems(got: &[String], case: &Value, label: &str, path: Option<&str
         .as_array()
         .expect("problem_prefixes")
         .iter()
-        .map(|prefix| {
-            let prefix = prefix.as_str().unwrap_or("").to_string();
-            match path {
-                Some(path) => prefix.replace("<path>", path),
-                None => prefix,
-            }
-        })
+        .map(|prefix| prefix.as_str().unwrap_or("").to_string())
         .collect();
     assert_eq!(got.len(), prefixes.len(), "{label}: problem count");
     for (index, (problem, prefix)) in got.iter().zip(prefixes.iter()).enumerate() {
@@ -49,41 +40,17 @@ fn compare_problems(got: &[String], case: &Value, label: &str, path: Option<&str
 }
 
 #[test]
-fn file_cases_match_python() {
-    let fixture = fixture();
-    for case in fixture["deny"]["file_cases"].as_array().expect("file_cases") {
-        let label = case["label"].as_str().unwrap_or("");
-        let dir = tempfile::tempdir().expect("tempdir");
-        let path = dir.path().join("tool_denylist.json");
-        if let Some(text) = case["text"].as_str() {
-            std::fs::write(&path, text).expect("write case file");
-        }
-        let got = load(&path);
-        assert_eq!(
-            got.present,
-            case["present"].as_bool().unwrap_or(false),
-            "{label}: present"
-        );
-        let rules: Vec<Value> = got.rules.iter().map(DenyRule::to_value).collect();
-        assert_eq!(Value::Array(rules), case["rules"], "{label}: rules");
-        compare_problems(
-            &got.problems,
-            case,
-            label,
-            Some(&posix(&path)),
-        );
-    }
-}
-
-#[test]
 fn parse_cases_match_python() {
     let fixture = fixture();
-    for case in fixture["deny"]["parse_cases"].as_array().expect("parse_cases") {
+    for case in fixture["deny"]["parse_cases"]
+        .as_array()
+        .expect("parse_cases")
+    {
         let label = case["label"].as_str().unwrap_or("");
         let (rules, problems) = parse_rules(&case["payload"]);
         let rules: Vec<Value> = rules.iter().map(DenyRule::to_value).collect();
         assert_eq!(Value::Array(rules), case["rules"], "{label}: rules");
-        compare_problems(&problems, case, label, None);
+        compare_problems(&problems, case, label);
     }
 }
 
@@ -91,7 +58,10 @@ fn parse_cases_match_python() {
 #[test]
 fn labels_read_like_the_page() {
     assert_eq!(MatchSpec::Fixed("rm -rf /".into()).label(), "rm -rf /");
-    assert_eq!(MatchSpec::Regex("git\\s+push".into()).label(), "/git\\s+push/");
+    assert_eq!(
+        MatchSpec::Regex("git\\s+push".into()).label(),
+        "/git\\s+push/"
+    );
     assert!(MatchSpec::Regex("x".into()).is_regex());
     assert!(!MatchSpec::Fixed("x".into()).is_regex());
 }

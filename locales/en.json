@@ -360,7 +360,6 @@
   "permissionRulesPage": "Page",
   "sidebarQuickRefreshPermissionRules": "Refresh",
   "denyListTitle": "Deny list",
-  "denyListPath": "Rule file",
   "denyListEmpty": "No denied calls yet.",
   "denyListRemove": "Remove",
   "denyListWholeTool": "Every call of this tool is denied",

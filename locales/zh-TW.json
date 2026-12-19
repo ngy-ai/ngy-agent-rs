@@ -360,7 +360,6 @@
   "permissionRulesPage": "頁碼",
   "sidebarQuickRefreshPermissionRules": "重新整理",
   "denyListTitle": "工具黑名單",
-  "denyListPath": "規則檔案",
   "denyListEmpty": "尚無黑名單規則。",
   "denyListRemove": "移除",
   "denyListWholeTool": "此工具的所有呼叫都會被拒絕",

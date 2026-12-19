@@ -9195,3 +9195,32 @@ Consequences:
 - 英文、繁体中文、法语、德语、俄语 Windows 上首次启动即使用对应界面；中文系统保持简体；`ui.json` 已保存的语言仍优先（除 `NGY_LANG`）。
 - 新增 `the_os_preferred_language_list_picks_the_first_tag`（8 组标签：中文、繁体、英/法/德/俄、不支持语言、空列表）与 Windows-only `windows_reports_a_preferred_ui_language`（真实 API 返回非空标签；本机实测 `["zh-CN", "en-US"]`）。
 - 验证：`cargo test --bin ngy-rust-agent --offline` 327 项通过；`cargo check --workspace --all-targets --offline` 与 `cargo build --offline` 通过（仅既有 `code_ai_column.rs` unused import 警告）。变红验证：把不支持标签的回退改为中文 → `the_os_preferred_language_list_picks_the_first_tag` 失败；临时让 `os_ui_language_tags()` 返回空 → `windows_reports_a_preferred_ui_language` 失败；均复原后通过。
+
+## ADR-263 — 清理旧策略 JSON 读取与一次性导入
+
+Status: Accepted (2026-12-19)
+
+Context:
+
+- ADR-205 / ADR-209 把白名单、黑名单和全局文件访问策略迁入 SQLite 时，保留了 `data/*.json` 的读取器、路径环境变量和首次启动一次性导入，作为旧库升级的过渡层。
+- 本轮核对真实库：`permission_rules` 12 条与 `data/permission_rules.json` 完全一致，`deny_rules` 2 条与 `data/tool_denylist.json` 一致，`file_access_config` 为空且与 `data/file_access.json` 一致；`policy_legacy_imported` 与 `file_access_legacy_imported` 标记都存在。继续保留文件读取会让旧 JSON 看起来仍是权威来源，也留下不再需要的环境变量和测试分支。
+- 用户已确认 Rust 端完全替代原 Python 程序，旧 Python 参考仓只作行为参照。
+
+Decision:
+
+1. `crates/policy-rs` 删除 `permission::load` / `resolve_path`、`deny::load` / `resolve_path`、`file_access::load` / `resolve_path`，删除 `PERMISSION_RULES_CONFIG`、`TOOL_DENYLIST_CONFIG`、`FILE_ACCESS_CONFIG` 三个环境变量常量和文件包装类型；保留纯 payload 解析 `permission::parse` 与 `deny::parse_rules`，前者继续服务夹具证据，后者仍用于校验数据库里的每一行黑名单。
+2. `dao-rs` 删除 `prepare_policy_storage`、`migrate_legacy_policies`、`migrate_legacy_file_access` 与两个导入标记常量；`prefs::open_store` 备份后只调用 `ensure_policy_tables`。数据库成为唯一策略存储。
+3. 测试改为直接向 `permission_rules` / `deny_rules` 写种子，`policy_write.json` 的 43 例继续在 SQLite 上重放；删除旧导入、缺文件、坏文件、导入回滚等不再存在的路径测试；新增 `policy_runtime_has_no_legacy_json_readers`，扫描运行期源码防止旧环境变量、导入标记或 `std::fs::read_to_string` 回流。
+4. `dao-rs/fixtures/gen_policies.py` 不再读取旧 `data/*.json`，改用自带样本 payload 跑真实 Python 解析器；重新生成 `policies.json`（7 个 permission payload 用例、49 个 deny parse 用例）。六份语言包删除未使用的 `denyListPath`。
+5. 旧 Python 参考仓中的三份 JSON 不删除：该仓只作行为参照，且 Rust 运行期、测试与夹具生成器都已不再依赖它们。
+
+Deviations:
+
+- 这是对升级兼容性的有意收口：尚未运行过 ADR-205 / ADR-209 的旧数据库需要先用上一版程序打开一次完成导入，再升级到本版；本机真实库已核验完成迁移。
+- `permission::parse` 与 `deny::parse_rules` 的纯解析代码保留，但不再拥有文件路径、环境变量或导入副作用；这是为了继续钉住规则形状和报告手工改坏的数据库行。
+
+Consequences:
+
+- 启动不再触碰 `data/permission_rules.json`、`data/tool_denylist.json`、`data/file_access.json`，也不受三个路径环境变量影响；策略表、设置行与备份是唯一真相。
+- 旧策略 JSON 不再是“退回旧版本仍可见”的第二份状态，规则编辑只写 SQLite。
+- 验证：`cargo test -p policy-rs --offline` 10 项通过；`cargo test -p dao-rs policy_storage --offline` 11 项通过；`cargo test -p agent-rs --offline` 216 项通过；`cargo test --bin ngy-rust-agent --offline` 327 项通过；`cargo test -p dao-rs --offline` 96 项通过、7 项既有 `overview_fixture` 真库漂移失败；`cargo check --workspace --all-targets --offline` 与 `cargo build --offline` 通过（仅既有 `code_ai_column.rs` unused import 警告）。变红验证：去掉 `permission::parse` 的 `trim()` → `payload_cases_match_python` 失败；临时在 `dao-rs/src/policies.rs` 放入 `policy_legacy_imported` 常量 → `policy_runtime_has_no_legacy_json_readers` 失败；均复原后通过。

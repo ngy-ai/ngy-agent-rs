@@ -2,11 +2,11 @@
 //! same 43 cases that pinned the JSON files (ADR-205).
 //!
 //! `crates/policy-rs/fixtures/policy_write.json` was generated from the real
-//! FastAPI routes; its `seed` is the legacy file text and its `rules` /
-//! `deny_rules` are what a fresh store read back after the request. The database
-//! version seeds through the real import path, runs the same write and compares
+//! FastAPI routes; its `seed` is the old JSON text and its `rules` / `deny_rules`
+//! are what a fresh store read back after the request. The database version seeds
+//! the tables through the same payload parsers, runs the same write and compares
 //! the status, response, detail and read-back rules. The recorded `file_text` is
-//! the one field not compared: the files are no longer written.
+//! the one field not compared: the files are no longer written or read.
 
 use super::*;
 use policy_rs::deny;
@@ -33,22 +33,50 @@ fn store() -> Store {
     store
 }
 
-/// Write the case's legacy seed file(s) and import them through the real path.
+/// Seed the tables from the case's old JSON payload, using the same parsers the
+/// one-time import used. The files themselves are never created or read.
 fn seed(store: &Store, case: &Value) {
-    let dir = tempfile::tempdir().expect("tempdir");
-    let permission_path = dir.path().join("permission_rules.json");
-    let deny_path = dir.path().join("tool_denylist.json");
-    if let Some(text) = case["seed"].as_str() {
-        let path = if case["kind"] == "permission" {
-            &permission_path
-        } else {
-            &deny_path
-        };
-        std::fs::write(path, text).expect("write seed");
+    let Some(text) = case["seed"].as_str() else {
+        return;
+    };
+    let Ok(payload) = serde_json::from_str::<Value>(text) else {
+        return;
+    };
+    if case["kind"] == "permission" {
+        for rule in policy_rs::permission::parse(&payload) {
+            store
+                .conn
+                .execute(
+                    "INSERT OR IGNORE INTO permission_rules (tool, target, kind, created_at)
+                     VALUES (?1, ?2, ?3, ?4)",
+                    rusqlite::params![rule.tool, rule.target, rule.kind, rule.created_at],
+                )
+                .expect("seed permission rule");
+        }
+        return;
     }
-    store
-        .migrate_legacy_policies(&permission_path, &deny_path)
-        .expect("legacy import");
+    let (rules, _) = deny::parse_rules(&payload);
+    for rule in rules {
+        let (tool_match, tool_value) = match &rule.tool {
+            deny::MatchSpec::Fixed(value) => ("fixed", value.as_str()),
+            deny::MatchSpec::Regex(pattern) => ("regex", pattern.as_str()),
+        };
+        let args = Value::Array(rule.args.iter().map(|arg| arg.to_value()).collect());
+        store
+            .conn
+            .execute(
+                "INSERT OR IGNORE INTO deny_rules (id, tool_match, tool_value, args, reason)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                rusqlite::params![
+                    rule.id,
+                    tool_match,
+                    tool_value,
+                    args.to_string(),
+                    rule.reason
+                ],
+            )
+            .expect("seed deny rule");
+    }
 }
 
 /// Compare a 400/404 sentence. A broken regex is compared up to the point where the

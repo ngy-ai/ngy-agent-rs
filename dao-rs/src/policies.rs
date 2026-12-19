@@ -1,27 +1,19 @@
-//! The whitelist, blacklist and global file-access policy tables/storage, and the
-//! one-time import from the JSON files they used to live in (ADR-205 / ADR-208).
+//! The whitelist, blacklist and global file-access policy tables/storage
+//! (ADR-205 / ADR-209).
 //!
 //! `permission_rules` stores one remembered approval per `(tool, target)` pair;
-//! `deny_rules` stores one rule per `id`. Both lists keep the order the file had
-//! (`rowid`): an import inserts in document order, adding a permission appends,
-//! and replacing a deny rule moves it to the end — the source's `retain + push`.
+//! `deny_rules` stores one rule per `id`. Both lists keep their insertion order
+//! (`rowid`): adding a permission appends, and replacing a deny rule moves it to
+//! the end — the source's `retain + push`.
 //!
 //! A row that no longer parses — only a hand-edited database can produce one — is
 //! reported in `list_deny_rules`'s problems list instead of silently matching
-//! something the operator never wrote, the same way the file reader did.
-//!
-//! The first launch creates both tables and imports the legacy JSON files once. The
-//! marker is a `settings` row (`policy_legacy_imported`), written in the same
-//! transaction as the rows: a failed import leaves neither rows nor marker, so the
-//! next launch retries; a missing or corrupt file imports zero rules, which is the
-//! safe direction both source stores chose.
+//! something the operator never wrote, the same way the old file reader did.
 //!
 //! `file_access_config` is one `settings` row holding the three path lists the
-//! source kept in `data/file_access.json`; its own import marker
-//! (`file_access_legacy_imported`) is checked independently so an installation that
-//! already ran ADR-205 still imports the file-access policy once.
-
-use std::path::Path;
+//! source kept in `data/file_access.json`. The database is the only policy store;
+//! the one-time JSON import and its path environment variables were removed after
+//! the local database migration was verified (ADR-263).
 
 use policy_rs::deny::{ArgumentMatcher, DenyRule, DenyRuleError, MatchSpec};
 use policy_rs::file_access::FileAccessConfig;
@@ -31,13 +23,9 @@ use serde_json::{Map, Value};
 
 use crate::{Store, stamp_now};
 
-/// `settings` key that records the one-time legacy JSON import.
-pub const POLICY_IMPORT_KEY: &str = "policy_legacy_imported";
 /// `settings` key holding the global file-access policy (`deny_dirs`, `deny_files`,
 /// `allow_dirs`) as one JSON object.
 pub const FILE_ACCESS_CONFIG_KEY: &str = "file_access_config";
-/// `settings` key that records the one-time `file_access.json` import.
-pub const FILE_ACCESS_IMPORT_KEY: &str = "file_access_legacy_imported";
 
 /// The first blacklist rule that matches a call, plus the argument fields that
 /// matched. Mirrors `DenyMatch` from `agent/tools/denylist.py`.
@@ -71,88 +59,6 @@ impl Store {
         self.conn.execute_batch(POLICY_SCHEMA)
     }
 
-    /// Startup step (`prefs::open_store`): create the tables and, on the first
-    /// launch after ADR-205, copy the legacy JSON files into them.
-    ///
-    /// `PERMISSION_RULES_CONFIG` / `TOOL_DENYLIST_CONFIG` are honoured only here,
-    /// to find the files to import; afterwards the database is the only store.
-    pub fn prepare_policy_storage(&self, root: &Path) -> rusqlite::Result<()> {
-        self.ensure_policy_tables()?;
-        if self.setting(POLICY_IMPORT_KEY)?.is_none() {
-            let permission_path = policy_rs::permission::resolve_path(root);
-            let deny_path = policy_rs::deny::resolve_path(root);
-            self.migrate_legacy_policies(&permission_path, &deny_path)?;
-        }
-        if self.setting(FILE_ACCESS_IMPORT_KEY)?.is_none() {
-            let path = policy_rs::file_access::resolve_path(root);
-            self.migrate_legacy_file_access(&path)?;
-        }
-        Ok(())
-    }
-
-    /// Import the two legacy files once and mark them imported, atomically.
-    ///
-    /// The paths are passed in rather than resolved here so tests can point at a
-    /// fixture directory without touching the environment.
-    pub(crate) fn migrate_legacy_policies(
-        &self,
-        permission_path: &Path,
-        deny_path: &Path,
-    ) -> rusqlite::Result<()> {
-        self.ensure_policy_tables()?;
-        if self.setting(POLICY_IMPORT_KEY)?.is_some() {
-            return Ok(());
-        }
-        let permission = policy_rs::permission::load(permission_path);
-        let deny = policy_rs::deny::load(deny_path);
-        let transaction = self.conn.unchecked_transaction()?;
-        for rule in &permission.rules {
-            transaction.execute(
-                "INSERT OR IGNORE INTO permission_rules (tool, target, kind, created_at)
-                 VALUES (?1, ?2, ?3, ?4)",
-                params![rule.tool, rule.target, rule.kind, rule.created_at],
-            )?;
-        }
-        for rule in &deny.rules {
-            let (tool_match, tool_value) = spec_columns(&rule.tool);
-            let args = rule_args_json(&rule.args);
-            transaction.execute(
-                "INSERT OR IGNORE INTO deny_rules (id, tool_match, tool_value, args, reason)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![rule.id, tool_match, tool_value, args, rule.reason],
-            )?;
-        }
-        let imported_at = stamp_now();
-        transaction.execute(
-            "INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?1, ?2, ?3)",
-            params![POLICY_IMPORT_KEY, imported_at, imported_at],
-        )?;
-        transaction.commit()
-    }
-
-    /// Import the legacy `data/file_access.json` once and mark it imported,
-    /// atomically. A missing or corrupt file stores an empty policy, which the
-    /// source also treats as "no policy".
-    pub(crate) fn migrate_legacy_file_access(&self, path: &Path) -> rusqlite::Result<()> {
-        if self.setting(FILE_ACCESS_IMPORT_KEY)?.is_some() {
-            return Ok(());
-        }
-        let config = policy_rs::file_access::load(path);
-        let value = config.to_json();
-        let imported_at = stamp_now();
-        let transaction = self.conn.unchecked_transaction()?;
-        transaction.execute(
-            "INSERT INTO settings (key, value, updated_at) VALUES (?1, ?2, ?3)
-             ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-            params![FILE_ACCESS_CONFIG_KEY, &value, &imported_at],
-        )?;
-        transaction.execute(
-            "INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?1, ?2, ?3)",
-            params![FILE_ACCESS_IMPORT_KEY, &imported_at, &imported_at],
-        )?;
-        transaction.commit()
-    }
-
     /// The global file-access policy. Missing or malformed JSON means "no policy",
     /// matching `load_access_config`'s degradation.
     pub fn file_access_config(&self) -> rusqlite::Result<FileAccessConfig> {
@@ -163,8 +69,7 @@ impl Store {
     }
 
     /// Replace the global file-access policy row. The source had no admin route for
-    /// this file; the method exists for the one-time import and for callers/tests
-    /// that own the configuration.
+    /// this file; the method exists for callers/tests that own the configuration.
     pub fn set_file_access_config(&self, config: &FileAccessConfig) -> rusqlite::Result<()> {
         let value = config.to_json();
         let updated_at = stamp_now();

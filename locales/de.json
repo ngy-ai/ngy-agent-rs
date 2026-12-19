@@ -360,7 +360,6 @@
   "permissionRulesPage": "Seite",
   "sidebarQuickRefreshPermissionRules": "Aktualisieren",
   "denyListTitle": "Werkzeug-Sperrliste",
-  "denyListPath": "Regeldatei",
   "denyListEmpty": "Noch keine gesperrten Aufrufe.",
   "denyListRemove": "Entfernen",
   "denyListWholeTool": "Alle Aufrufe dieses Werkzeugs werden abgelehnt",

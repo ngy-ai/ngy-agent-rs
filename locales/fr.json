@@ -360,7 +360,6 @@
   "permissionRulesPage": "Page",
   "sidebarQuickRefreshPermissionRules": "Rafraîchir",
   "denyListTitle": "Liste de refus des outils",
-  "denyListPath": "Fichier de règles",
   "denyListEmpty": "Aucun appel refusé pour l'instant.",
   "denyListRemove": "Supprimer",
   "denyListWholeTool": "Tous les appels de cet outil sont refusés",

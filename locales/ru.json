@@ -360,7 +360,6 @@
   "permissionRulesPage": "Страница",
   "sidebarQuickRefreshPermissionRules": "Обновить",
   "denyListTitle": "Чёрный список инструментов",
-  "denyListPath": "Файл правил",
   "denyListEmpty": "Запрещённых вызовов пока нет.",
   "denyListRemove": "Удалить",
   "denyListWholeTool": "Все вызовы этого инструмента запрещены",

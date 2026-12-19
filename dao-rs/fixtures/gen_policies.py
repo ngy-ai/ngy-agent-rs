@@ -1,29 +1,24 @@
-"""Dump both policy pages' answers: two JSON files, not rows.
+"""Capture the policy payload parsers from the Python source.
 
-`GET /api/admin/permission-rules` and `GET /api/admin/denylist` read
-`data/permission_rules.json` and `data/tool_denylist.json`. Neither store touches
-SQLite, so a fixture of "what the page shows" has to carry **file contents** and
-the answer the real reader gave for each one — not a live directory, which would
-make the test depend on who runs it.
+The old `data/permission_rules.json` and `data/tool_denylist.json` files are no
+longer part of the Rust runtime (ADR-263), but the database still validates every
+deny row with the same parser. This generator therefore runs the real source
+parsers over self-contained payloads instead of reading the retired data files.
 
-Three groups are recorded:
+Two groups are recorded:
 
-* `permission.file_cases` — file text (or "no file") → the rules
-  `PermissionRuleStore.list()` returned. Covers a bare list, a non-list `rules`
-  value, a missing key, invalid JSON, and the per-entry filters (`or ""` then
-  `.strip()` for `tool`, no strip for `target`, both required).
-* `deny.file_cases` — file text → `ToolDenyList.list()` plus `.problems`. This is
-  where the "file could not be read" message lives; its path is written as
-  `<path>` because an absolute path is meaningless on another machine.
-* `deny.parse_cases` — a payload → `parse_rules(payload)`. The parser is the
-  interesting half: a literal or `{"match": ...}` on both sides, arguments as
-  `{"field": matcher}` or `[{"field": ...}]`, non-string values compared in their
-  JSON form, and a rule that half-parses being **dropped whole**.
+* `permission.payload_cases` — payload text → the rules the source's parser keeps.
+  Covers a bare list, a non-list `rules` value, a missing key, invalid JSON, and
+  the per-entry filters (`or ""` then `.strip()` for `tool`, no strip for `target`,
+  both required).
+* `deny.parse_cases` — a payload → `parse_rules(payload)`. A literal or
+  `{"match": ...}` on both sides, arguments as `{"field": matcher}` or
+  `[{"field": ...}]`, non-string values compared in their JSON form, and a rule
+  that half-parses being **dropped whole**.
 
 `exact` marks whether the recorded `problems` can be compared character for
-character. Two kinds cannot: `re.error` messages (a Rust engine words them
-differently) and `JSONDecodeError` messages inside the file-level case. Those
-record `problem_prefixes` instead, and the Rust test compares the stable head.
+character. Regex errors are worded differently by Python and Rust, so those
+record `problem_prefixes` instead and the Rust test compares the stable head.
 
 Run from the repository root:
 
@@ -49,10 +44,50 @@ sys.path.insert(0, str(ROOT))
 permission_rules = importlib.import_module("agent.tools.permission_rules")
 denylist_module = importlib.import_module("agent.tools.denylist")
 
-PERMISSION_FILE = ROOT / "data" / "permission_rules.json"
-DENYLIST_FILE = ROOT / "data" / "tool_denylist.json"
+PERMISSION_SAMPLE = json.dumps(
+    {
+        "rules": [
+            {
+                "tool": "write_file",
+                "target": "E:/example/out.txt",
+                "kind": "write",
+                "created_at": "2026-01-02T03:04:05+00:00",
+            },
+            {
+                "tool": "exec_command",
+                "target": "git status",
+                "kind": "exec",
+                "created_at": "2026-01-03T04:05:06+00:00",
+            },
+        ]
+    },
+    ensure_ascii=False,
+    indent=2,
+)
 
-PLACEHOLDER = "<path>"
+DENY_SAMPLE = json.dumps(
+    {
+        "rules": [
+            {
+                "id": "no-rm-root",
+                "tool": "exec_command",
+                "args": [
+                    {"field": "command", "match": "fixed", "value": "rm -rf /"}
+                ],
+                "reason": "Never.",
+            },
+            {
+                "id": "no-computer",
+                "tool": {"match": "regex", "pattern": "^computer_"},
+                "args": [
+                    {"field": "x", "match": "regex", "pattern": "a.*b"}
+                ],
+            },
+        ]
+    },
+    ensure_ascii=False,
+    indent=2,
+)
 
 
 def stable_prefix(problem: str) -> str:
@@ -76,35 +111,13 @@ def rule_payloads(store: permission_rules.PermissionRuleStore) -> list[dict[str,
 
 
 def read_permission_case(path: Path, label: str, text: str | None) -> dict[str, object]:
-    """Run the real store over one file (or over a path that does not exist)."""
+    """Run the real source store over one payload, using a temporary file."""
     if text is not None:
         path.write_text(text, encoding="utf-8")
     return {
         "label": label,
         "text": text,
-        "present": text is not None,
         "rules": rule_payloads(permission_rules.PermissionRuleStore(path)),
-    }
-
-
-def read_deny_case(path: Path, label: str, text: str | None) -> dict[str, object]:
-    if text is not None:
-        path.write_text(text, encoding="utf-8")
-    store = denylist_module.ToolDenyList(path)
-    rules = [rule.to_payload() for rule in store.list()]
-    problems = [
-        problem.replace(path.as_posix(), PLACEHOLDER) for problem in store.problems
-    ]
-    prefixes = [stable_prefix(problem) for problem in problems]
-    exact = all(prefix == problem for prefix, problem in zip(prefixes, problems))
-    return {
-        "label": label,
-        "text": text,
-        "present": text is not None,
-        "rules": rules,
-        "problems": problems,
-        "problem_prefixes": prefixes,
-        "exact": exact,
     }
 
 
@@ -124,22 +137,21 @@ def parse_case(label: str, payload: object) -> dict[str, object]:
 
 
 def permission_cases(tmp: Path) -> list[dict[str, object]]:
-    live = PERMISSION_FILE.read_text(encoding="utf-8")
-    live_payload = json.loads(live)
+    sample = PERMISSION_SAMPLE
+    sample_payload = json.loads(sample)
     cases = [
-        read_permission_case(tmp / "p00.json", "live file", live),
-        read_permission_case(tmp / "p01.json", "missing file", None),
+        read_permission_case(tmp / "p00.json", "sample payload", sample),
         read_permission_case(
-            tmp / "p02.json",
+            tmp / "p01.json",
             "bare list",
-            json.dumps(live_payload["rules"], ensure_ascii=False),
+            json.dumps(sample_payload["rules"], ensure_ascii=False),
         ),
-        read_permission_case(tmp / "p03.json", "rules is not a list", '{"rules": {"a": 1}}'),
-        read_permission_case(tmp / "p04.json", "no rules key", '{"version": 2}'),
-        read_permission_case(tmp / "p05.json", "invalid json", '{"rules": [',),
-        read_permission_case(tmp / "p06.json", "json is a number", "42"),
+        read_permission_case(tmp / "p02.json", "rules is not a list", '{"rules": {"a": 1}}'),
+        read_permission_case(tmp / "p03.json", "no rules key", '{"version": 2}'),
+        read_permission_case(tmp / "p04.json", "invalid json", '{"rules": [',),
+        read_permission_case(tmp / "p05.json", "json is a number", "42"),
         read_permission_case(
-            tmp / "p07.json",
+            tmp / "p06.json",
             "entries are filtered",
             json.dumps(
                 {
@@ -167,33 +179,10 @@ def permission_cases(tmp: Path) -> list[dict[str, object]]:
     return cases
 
 
-def deny_file_cases(tmp: Path) -> list[dict[str, object]]:
-    live = DENYLIST_FILE.read_text(encoding="utf-8")
-    return [
-        read_deny_case(tmp / "d00.json", "live file", live),
-        read_deny_case(tmp / "d01.json", "missing file", None),
-        read_deny_case(tmp / "d02.json", "invalid json", '{"rules": ['),
-        read_deny_case(
-            tmp / "d03.json",
-            "one good rule and one bad pattern",
-            json.dumps(
-                {
-                    "rules": [
-                        {"id": "ok", "tool": "exec_command",
-                         "args": {"command": {"match": "regex", "pattern": "git\\s+push"}}},
-                        {"id": "bad", "tool": {"match": "regex", "pattern": "(("}},
-                    ]
-                },
-                ensure_ascii=False,
-            ),
-        ),
-    ]
-
-
 def deny_parse_cases() -> list[dict[str, object]]:
-    live_payload = json.loads(DENYLIST_FILE.read_text(encoding="utf-8"))
+    sample_payload = json.loads(DENY_SAMPLE)
     payloads: list[tuple[str, object]] = [
-        ("live payload", live_payload),
+        ("sample payload", sample_payload),
         ("bare list", [{"id": "a", "tool": "exec_command"}]),
         ("rules is not a list", {"rules": "nope"}),
         ("payload is not a list", 42),
@@ -265,14 +254,9 @@ def main() -> int:
                 "routes": "routes/admin_api.py",
             },
             "permission": {
-                "default_path": permission_rules.DEFAULT_RULE_PATH,
-                "env": permission_rules.RULE_FILE_ENV,
-                "file_cases": permission_cases(tmp),
+                "payload_cases": permission_cases(tmp),
             },
             "deny": {
-                "default_path": denylist_module.DEFAULT_DENYLIST_PATH,
-                "env": denylist_module.DENYLIST_ENV,
-                "file_cases": deny_file_cases(tmp),
                 "parse_cases": deny_parse_cases(),
             },
         }
@@ -280,8 +264,7 @@ def main() -> int:
     out = Path(__file__).resolve().parent / "policies.json"
     out.write_text(json.dumps(fixture, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"wrote {out}")
-    print("permission file cases:", len(fixture["permission"]["file_cases"]))
-    print("deny file cases:", len(fixture["deny"]["file_cases"]))
+    print("permission payload cases:", len(fixture["permission"]["payload_cases"]))
     print("deny parse cases:", len(fixture["deny"]["parse_cases"]))
     for case in fixture["deny"]["parse_cases"]:
         if not case["exact"]:

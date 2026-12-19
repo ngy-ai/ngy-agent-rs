@@ -1,24 +1,20 @@
-//! The whitelist and blacklist rule shapes, their validation, and the two legacy
-//! JSON files they used to live in.
+//! The whitelist and blacklist rule shapes and their validation.
 //!
-//! Storage moved from those files into SQLite (ADR-205): `dao-rs/src/policies.rs`
-//! reads and writes the tables, and this crate owns the types and the rules about
-//! them:
+//! Storage moved from the source's JSON files into SQLite (ADR-205):
+//! `dao-rs/src/policies.rs` reads and writes the tables, and this crate owns the
+//! types and the rules about them. ADR-263 removed the last runtime file reader
+//! and its path environment variables.
 //!
 //! * [`permission`] — `agent/tools/permission_rules.py`: "this tool + this exact
-//!   target was approved". [`permission::load`] / [`permission::parse`] read the old
-//!   `data/permission_rules.json` once, during the first-launch import.
+//!   target was approved". [`permission::parse`] keeps the payload-shape rules for
+//!   fixture evidence; the runtime reads typed rows from SQLite.
 //! * [`deny`] — `agent/tools/denylist.py`: "this tool with these arguments never
-//!   runs". [`deny::load`] / [`deny::parse_rules`] read `data/tool_denylist.json`
-//!   the same way, and [`deny::build_rule`] turns the form draft into a rule.
+//!   runs". [`deny::parse_rules`] validates every stored row, and
+//!   [`deny::build_rule`] turns the form draft into a rule.
 //! * [`file_access`] — `agent/tools/file_access.py`: the global `deny_dirs` /
 //!   `deny_files` / `allow_dirs` policy that used to live in
-//!   `data/file_access.json`. It is imported into the `settings` table once
-//!   (`file_access_config`) and enforced by the file tools.
-//!
-//! A missing or unparsable legacy file means "no rules" on both sides. That
-//! direction is deliberate in the source — neither store can widen access by
-//! failing — and it is why the import never falls back to a default policy.
+//!   `data/file_access.json`. It lives in the `settings` table
+//!   (`file_access_config`) and is enforced by the file tools.
 
 #![forbid(unsafe_code)]
 
@@ -72,12 +68,6 @@ pub fn expand_user(text: &str) -> PathBuf {
         }
     }
     PathBuf::from(text)
-}
-
-/// `Path.as_posix()`: the source's routes report the rule file with forward
-/// slashes on every platform, and the page shows that string.
-pub fn posix(path: &std::path::Path) -> String {
-    path.to_string_lossy().replace('\\', "/")
 }
 
 /// `datetime.now(timezone.utc).isoformat()`: microseconds are printed only when

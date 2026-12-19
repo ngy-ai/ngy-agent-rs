@@ -400,8 +400,8 @@ pub(crate) struct OpenedStore {
     pub(crate) backup_error: Option<String>,
 }
 
-/// Open the database read-write, taking a copy first, then prepare the policy
-/// tables and run the one-time legacy JSON import (ADR-205).
+/// Open the database read-write, taking a copy first, then ensure the policy
+/// tables exist (ADR-205 / ADR-263).
 ///
 /// There is no read-only mode: the window exists to edit this store, and a viewer
 /// that silently refused every save read as broken (ADR-069). The backup is still
@@ -421,12 +421,11 @@ pub(crate) fn open_store(path: &Path, lang: Lang) -> Result<OpenedStore, String>
         ),
     };
     // The backup is taken before this write on purpose: on the first launch after
-    // ADR-205 it is a copy of the database *before* the policy tables and import
-    // exist. A failure here stops the window instead of opening pages whose tables
-    // are missing.
-    let root = path.parent().unwrap_or_else(|| Path::new("."));
+    // ADR-205 it is a copy of the database *before* the policy tables exist. A
+    // failure here stops the window instead of opening pages whose tables are
+    // missing.
     store
-        .prepare_policy_storage(root)
+        .ensure_policy_tables()
         .map_err(|error| trf(lang, "guiPolicyInitFailed", &[&error.to_string()]))?;
     Ok(OpenedStore {
         store,
