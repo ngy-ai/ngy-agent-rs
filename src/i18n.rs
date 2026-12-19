@@ -144,13 +144,18 @@ pub fn forced() -> Option<Lang> {
         .and_then(|value| Lang::resolve(&value))
 }
 
-/// 系统语言：先看 `NGY_LANG`，再看 `LANG` / `LC_ALL`。
+/// 系统语言：`NGY_LANG` 最高；其次看操作系统的首选 UI 语言（Windows 用
+/// `GetUserPreferredUILanguages`，取第一个 BCP 47 标签，等价于 Web 端的
+/// `navigator.language`）；平台读不到时再看 `LC_ALL` / `LANG`；最后落到简体中文
+/// ——那是这扇窗一直以来的默认（ADR-061、ADR-262）。
 ///
-/// 都读不到时落到简体中文——那是这扇窗一直以来的语言。真正去读 Windows 的 UI 语言得
-/// 拉一个平台依赖进来，而它只决定「第一次启动用哪种」：页脚点一下就改，改完就记住
-/// （ADR-061 把这条记成缺口，而不是假装已经跟着系统走了）。
+/// 系统报出的首选语言不在六档内时按源 `resolveLocale(...) || "en"` 回退英文，
+/// 而不是继续猜第二语言。语言只在启动时读一次；之后用户手动切换并记进 `ui.json`。
 pub fn from_os() -> Lang {
     if let Some(lang) = forced() {
+        return lang;
+    }
+    if let Some(lang) = language_from_os_tags(&os_ui_language_tags()) {
         return lang;
     }
     for name in ["LC_ALL", "LANG"] {
@@ -161,6 +166,82 @@ pub fn from_os() -> Lang {
         }
     }
     Lang::ZhCn
+}
+
+/// 把系统报出的首选 UI 语言列表折成一档。列表为空说明平台没给出答案（调用方
+/// 继续走环境变量和默认值）；第一项是用户的首选语言，认不出时回退英文，与源
+/// Web 端 `resolveLocale(window.navigator?.language) || "en"` 一致。
+fn language_from_os_tags(tags: &[String]) -> Option<Lang> {
+    tags.first()
+        .map(|tag| Lang::resolve(tag).unwrap_or(Lang::En))
+}
+
+/// 操作系统的首选 UI 语言标签，按优先级排列；非 Windows 或 API 失败时为空。
+#[cfg(windows)]
+fn os_ui_language_tags() -> Vec<String> {
+    use windows::Win32::Globalization::{
+        GetUserDefaultUILanguage, GetUserPreferredUILanguages, LCIDToLocaleName, MUI_LANGUAGE_NAME,
+    };
+    use windows::core::PWSTR;
+
+    // GetUserPreferredUILanguages returns a double-NUL-terminated list of BCP 47
+    // tags. First call asks for the size; a FALSE return with
+    // ERROR_INSUFFICIENT_BUFFER is the normal answer here.
+    let mut count: u32 = 0;
+    let mut size: u32 = 0;
+    let _ = unsafe { GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut count, None, &mut size) };
+    if size > 0 {
+        let mut buffer = vec![0u16; size as usize];
+        let mut written = size;
+        let ok = unsafe {
+            GetUserPreferredUILanguages(
+                MUI_LANGUAGE_NAME,
+                &mut count,
+                Some(PWSTR(buffer.as_mut_ptr())),
+                &mut written,
+            )
+        };
+        if ok.is_ok() {
+            let mut tags = Vec::new();
+            let mut start = 0usize;
+            for (index, unit) in buffer.iter().enumerate() {
+                if *unit != 0 {
+                    continue;
+                }
+                if index > start {
+                    tags.push(String::from_utf16_lossy(&buffer[start..index]));
+                } else if !tags.is_empty() {
+                    break;
+                }
+                start = index + 1;
+            }
+            if !tags.is_empty() {
+                return tags;
+            }
+        }
+    }
+
+    // Fallback for the rare case where the preferred-language list cannot be
+    // read: the user's default UI language LANGID mapped to its BCP 47 name.
+    // SORT_DEFAULT is zero, so the LCID is the LANGID in the low word.
+    let langid = unsafe { GetUserDefaultUILanguage() };
+    if langid != 0 {
+        let mut buffer = [0u16; 85];
+        let written = unsafe { LCIDToLocaleName(langid as u32, Some(buffer.as_mut_slice()), 0) };
+        if written > 0 {
+            let length = (written as usize).saturating_sub(1);
+            let tag = String::from_utf16_lossy(&buffer[..length]);
+            if !tag.is_empty() {
+                return vec![tag];
+            }
+        }
+    }
+    Vec::new()
+}
+
+#[cfg(not(windows))]
+fn os_ui_language_tags() -> Vec<String> {
+    Vec::new()
 }
 
 /// 查一句话。键不存在时依次退回英文包、键名本身（见文件头）。
@@ -400,6 +481,36 @@ mod tests {
         for (tag, expected) in cases {
             assert_eq!(Lang::resolve(tag), expected, "{tag:?} 映射错了");
         }
+    }
+
+    /// 系统首选 UI 语言列表：第一项决定界面语言，不支持的语言按源回退英文；
+    /// 列表为空表示平台没有给出答案，交给调用方继续回退。
+    #[test]
+    fn the_os_preferred_language_list_picks_the_first_tag() {
+        let cases: &[(&[&str], Option<Lang>)] = &[
+            (&["zh-CN", "en-US"], Some(Lang::ZhCn)),
+            (&["zh-Hant-TW"], Some(Lang::ZhTw)),
+            (&["en-US"], Some(Lang::En)),
+            (&["fr-FR"], Some(Lang::Fr)),
+            (&["de-DE"], Some(Lang::De)),
+            (&["ru-RU"], Some(Lang::Ru)),
+            (&["ja-JP", "en-US"], Some(Lang::En)),
+            (&[], None),
+        ];
+        for (tags, expected) in cases {
+            let tags: Vec<String> = tags.iter().map(|tag| tag.to_string()).collect();
+            assert_eq!(language_from_os_tags(&tags), *expected, "{tags:?}");
+        }
+    }
+
+    /// 真实 Windows API 至少应给出一个非空的 BCP 47 标签；具体是哪门语言随机器而变，
+    /// 不写死。
+    #[cfg(windows)]
+    #[test]
+    fn windows_reports_a_preferred_ui_language() {
+        let tags = os_ui_language_tags();
+        assert!(!tags.is_empty(), "Windows 没有返回首选 UI 语言");
+        assert!(!tags[0].trim().is_empty(), "首选 UI 语言标签是空的");
     }
 
     /// 落盘的标签要能原样读回来，且是 BCP 47 而不是 `Debug` 名（ADR-054 的同一条教训）。
