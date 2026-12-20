@@ -12,11 +12,7 @@ use gpui_kit::{FontStyle, HighlightStyle, Hsla, UnderlineStyle, rgb};
 use crate::*;
 
 impl Shell {
-    pub(crate) fn toggle_code_terminal(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn toggle_code_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.code.terminal_open = !self.code.terminal_open;
         if self.code.terminal_open {
             if self.code.terminal.is_none() {
@@ -187,9 +183,7 @@ impl Shell {
         if let Some(session) = self.code.terminal.as_mut() {
             session.screen.clear_keeping_cursor_line();
             session.lines = session.screen.render_lines().len();
-            session
-                .scroll
-                .set_offset(gpui_kit::point(px(0.), px(0.)));
+            session.scroll.set_offset(gpui_kit::point(px(0.), px(0.)));
         }
         cx.notify();
     }
@@ -325,9 +319,11 @@ impl Shell {
             if let Some(focus) = &self.code.terminal_focus {
                 let handle = focus.clone();
                 let click_handle = handle.clone();
-                host = host.track_focus(&handle).click(theme, move |_, window, app| {
-                    window.focus(&click_handle, app);
-                });
+                host = host
+                    .track_focus(&handle)
+                    .click(theme, move |_, window, app| {
+                        window.focus(&click_handle, app);
+                    });
             }
             host.into_any_element()
         } else {
@@ -350,14 +346,7 @@ impl Shell {
             })
             .when(!self.code.open, |pane| pane.flex_1().h_full())
             .child(header)
-            .child(
-                div()
-                    .flex_1()
-                    .min_h(px(0.))
-                    .w_full()
-                    .flex()
-                    .child(body),
-            )
+            .child(div().flex_1().min_h(px(0.)).w_full().flex().child(body))
             .into_any_element()
     }
 }
@@ -422,8 +411,7 @@ pub(crate) fn terminal_display(
             match cursor_range.as_ref() {
                 Some(cursor) if cursor.start >= start && cursor.end <= end => {
                     if start < cursor.start {
-                        highlights
-                            .push((line_start + start..line_start + cursor.start, base));
+                        highlights.push((line_start + start..line_start + cursor.start, base));
                     }
                     highlights.push((
                         line_start + cursor.start..line_start + cursor.end,
@@ -480,9 +468,9 @@ fn ansi_color(color: terminal_rs::AnsiColor, theme: &Theme) -> Hsla {
     match color {
         AnsiColor::Default => theme.foreground,
         AnsiColor::Indexed(index) => indexed_color(index, theme),
-        AnsiColor::Rgb(red, green, blue) => Hsla::from(rgb(
-            ((red as u32) << 16) | ((green as u32) << 8) | blue as u32,
-        )),
+        AnsiColor::Rgb(red, green, blue) => Hsla::from(rgb(((red as u32) << 16)
+            | ((green as u32) << 8)
+            | blue as u32)),
     }
 }
 

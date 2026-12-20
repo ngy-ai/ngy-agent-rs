@@ -44,7 +44,11 @@ impl Shell {
 
         // 写失败的红字留在页内第一行。新建按钮已经挪到标题行（ADR-083），所以这条
         // 只在有话说时出现——空着一条工具栏只会把表格往下推。
-        let mut page = v_flex().id("workspaces-scroll").flex_1().gap_4().overflow_y_scroll();
+        let mut page = v_flex()
+            .id("workspaces-scroll")
+            .flex_1()
+            .gap_4()
+            .overflow_y_scroll();
         if let Some(error) = &self.workspace_write_error {
             page = page.child(div().text_xs().text_color(theme.red).child(error.clone()));
         }
@@ -267,12 +271,15 @@ impl Shell {
                                             false,
                                         )
                                         .id("cancel-workspace-delete")
-                                        .click(theme, move |_, _, app| {
-                                            let _ = cancel_target.update(app, |this, cx| {
-                                                this.cancel_workspace_delete();
-                                                cx.notify();
-                                            });
-                                        }),
+                                        .click(
+                                            theme,
+                                            move |_, _, app| {
+                                                let _ = cancel_target.update(app, |this, cx| {
+                                                    this.cancel_workspace_delete();
+                                                    cx.notify();
+                                                });
+                                            },
+                                        ),
                                     )
                                     .child(
                                         action_button(
@@ -281,12 +288,15 @@ impl Shell {
                                             true,
                                         )
                                         .id("confirm-workspace-delete")
-                                        .click(theme, move |_, _, app| {
-                                            let _ = confirm_target.update(app, |this, cx| {
-                                                this.confirm_workspace_delete();
-                                                cx.notify();
-                                            });
-                                        }),
+                                        .click(
+                                            theme,
+                                            move |_, _, app| {
+                                                let _ = confirm_target.update(app, |this, cx| {
+                                                    this.confirm_workspace_delete();
+                                                    cx.notify();
+                                                });
+                                            },
+                                        ),
                                     ),
                             ),
                     ),

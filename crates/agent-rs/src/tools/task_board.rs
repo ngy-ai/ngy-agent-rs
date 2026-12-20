@@ -84,10 +84,7 @@ pub fn index_by_id(tasks: &[BoardTask]) -> HashMap<String, BoardTask> {
     index
 }
 
-pub fn incomplete_blockers(
-    task: &BoardTask,
-    index: &HashMap<String, BoardTask>,
-) -> Vec<String> {
+pub fn incomplete_blockers(task: &BoardTask, index: &HashMap<String, BoardTask>) -> Vec<String> {
     task.blocked_by
         .iter()
         .filter(|dependency| {
@@ -102,11 +99,7 @@ pub fn incomplete_blockers(
 
 pub fn is_ready(task: &BoardTask, index: &HashMap<String, BoardTask>) -> bool {
     task.status == STATUS_PENDING
-        && task
-            .owner
-            .as_deref()
-            .map(str::is_empty)
-            .unwrap_or(true)
+        && task.owner.as_deref().map(str::is_empty).unwrap_or(true)
         && incomplete_blockers(task, index).is_empty()
 }
 
@@ -157,10 +150,7 @@ pub fn task_object(task: &BoardTask) -> Map<String, Value> {
     object.insert("status".to_string(), Value::String(task.status.clone()));
     object.insert(
         "owner".to_string(),
-        task.owner
-            .clone()
-            .map(Value::String)
-            .unwrap_or(Value::Null),
+        task.owner.clone().map(Value::String).unwrap_or(Value::Null),
     );
     object.insert(
         "blocked_by".to_string(),
@@ -203,7 +193,9 @@ fn require_task<'a>(
         .iter()
         .rev()
         .find(|task| task.task_id == wanted)
-        .ok_or_else(|| TaskBoardError::with_reason(format!("no task {wanted} on this board"), "not_found"))
+        .ok_or_else(|| {
+            TaskBoardError::with_reason(format!("no task {wanted} on this board"), "not_found")
+        })
 }
 
 fn depends_on(index: &HashMap<String, BoardTask>, start: &str, target: &str) -> bool {
@@ -284,10 +276,7 @@ pub fn merged_dependencies(
         }
         if depends_on(&index, &dependency, &task.task_id) {
             return Err(TaskBoardError::with_reason(
-                format!(
-                    "cycle: {dependency} already depends on {}",
-                    task.task_id
-                ),
+                format!("cycle: {dependency} already depends on {}", task.task_id),
                 "conflict",
             ));
         }
@@ -296,11 +285,7 @@ pub fn merged_dependencies(
     Ok(merged)
 }
 
-pub fn plan_claim(
-    tasks: &[BoardTask],
-    task_id: &str,
-    _owner: &str,
-) -> Result<(), TaskBoardError> {
+pub fn plan_claim(tasks: &[BoardTask], task_id: &str, _owner: &str) -> Result<(), TaskBoardError> {
     let task = require_task(tasks, task_id)?;
     if task.status != STATUS_PENDING {
         return Err(TaskBoardError::with_reason(
@@ -386,7 +371,11 @@ fn owner_label(task: &BoardTask, owner: &str) -> String {
     let Some(task_owner) = task.owner.as_deref().filter(|value| !value.is_empty()) else {
         return String::new();
     };
-    let claimant = if owner.is_empty() { DEFAULT_OWNER } else { owner };
+    let claimant = if owner.is_empty() {
+        DEFAULT_OWNER
+    } else {
+        owner
+    };
     if task_owner == claimant {
         "owner: this conversation".to_string()
     } else {

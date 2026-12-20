@@ -59,11 +59,13 @@ fn board_tasks_keep_creation_order_and_python_json_spacing() {
         .expect("create second");
     assert!(first.task_id.starts_with("task_"));
     assert_eq!(first.task_id.len(), 13);
-    assert!(first
-        .task_id
-        .chars()
-        .skip(5)
-        .all(|character| character.is_ascii_hexdigit()));
+    assert!(
+        first
+            .task_id
+            .chars()
+            .skip(5)
+            .all(|character| character.is_ascii_hexdigit())
+    );
     assert_eq!(first.status, "pending");
     assert_eq!(first.owner, None);
     assert_eq!(first.blocked_by, Vec::<String>::new());
@@ -88,7 +90,10 @@ fn board_tasks_keep_creation_order_and_python_json_spacing() {
         )
         .expect("update")
         .expect("row exists");
-    assert_eq!(updated.blocked_by, vec![first.task_id.clone(), "task_x".to_string()]);
+    assert_eq!(
+        updated.blocked_by,
+        vec![first.task_id.clone(), "task_x".to_string()]
+    );
     let raw: String = store
         .conn
         .query_row(
@@ -106,10 +111,7 @@ fn board_tasks_keep_creation_order_and_python_json_spacing() {
         store.list_board_tasks("session:loose").unwrap(),
         vec![other_board]
     );
-    assert_eq!(
-        store.list_board_tasks("").unwrap(),
-        Vec::<BoardTask>::new()
-    );
+    assert_eq!(store.list_board_tasks("").unwrap(), Vec::<BoardTask>::new());
 }
 
 #[test]
@@ -132,14 +134,18 @@ fn claim_is_one_conditional_update_and_owner_is_three_state() {
             .is_none(),
         "second claim loses"
     );
-    assert!(store
-        .claim_board_task(board, "task_missing", "session-1")
-        .unwrap()
-        .is_none());
-    assert!(store
-        .claim_board_task("", &task.task_id, "session-1")
-        .unwrap()
-        .is_none());
+    assert!(
+        store
+            .claim_board_task(board, "task_missing", "session-1")
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        store
+            .claim_board_task("", &task.task_id, "session-1")
+            .unwrap()
+            .is_none()
+    );
 
     let cleared = store
         .update_board_task(

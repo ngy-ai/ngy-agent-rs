@@ -96,15 +96,30 @@ impl Shell {
                 }))
                 .collect();
         let permission_options: Vec<(Option<String>, String)> = vec![
-            (None, tr(self.lang, "scheduleFormPermissionGlobal").to_string()),
-            (Some("ask".to_string()), tr(self.lang, "permissionModeAsk").to_string()),
-            (Some("auto_approve".to_string()), tr(self.lang, "permissionModeAuto").to_string()),
-            (Some("deny_all".to_string()), tr(self.lang, "permissionModeDenyAll").to_string()),
+            (
+                None,
+                tr(self.lang, "scheduleFormPermissionGlobal").to_string(),
+            ),
+            (
+                Some("ask".to_string()),
+                tr(self.lang, "permissionModeAsk").to_string(),
+            ),
+            (
+                Some("auto_approve".to_string()),
+                tr(self.lang, "permissionModeAuto").to_string(),
+            ),
+            (
+                Some("deny_all".to_string()),
+                tr(self.lang, "permissionModeDenyAll").to_string(),
+            ),
         ];
         // `"period"` is not an id, it is this row's word for "the bool is true"; the
         // mapping happens in `schedule_choice_row`.
         let repeat_options: Vec<(Option<String>, String)> = vec![
-            (Some("period".to_string()), tr(self.lang, "scheduleFormRecurring").to_string()),
+            (
+                Some("period".to_string()),
+                tr(self.lang, "scheduleFormRecurring").to_string(),
+            ),
             (None, tr(self.lang, "guiOnce").to_string()),
         ];
         let repeat_current = if self.schedule_recurring {
@@ -416,7 +431,10 @@ impl Shell {
             }
         };
         match written {
-            Err(error) => self.schedule_write_error = Some(trf(self.lang, "guiWriteFailed", &[&error.to_string()])),
+            Err(error) => {
+                self.schedule_write_error =
+                    Some(trf(self.lang, "guiWriteFailed", &[&error.to_string()]))
+            }
             Ok(None) => self.schedule_write_error = Some("Scheduled task not found.".to_string()),
             Ok(Some(schedule)) => {
                 self.schedule_form_open = false;
@@ -439,7 +457,10 @@ impl Shell {
             .map(|store| store.set_schedule_enabled(&schedule_id, enabled));
         match result {
             None => {}
-            Some(Err(error)) => self.schedule_write_error = Some(trf(self.lang, "guiWriteFailed", &[&error.to_string()])),
+            Some(Err(error)) => {
+                self.schedule_write_error =
+                    Some(trf(self.lang, "guiWriteFailed", &[&error.to_string()]))
+            }
             Some(Ok(false)) => {
                 self.schedule_write_error = Some("Scheduled task not found.".to_string())
             }

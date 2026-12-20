@@ -3,17 +3,17 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::pages::code::explorer::join_code_path;
+use crate::pages::code::archive::{clamp_code_archive_preview_height, code_archive_hex_dump};
 use crate::pages::code::doc_preview::{
     preview_document_url, preview_navigate_href, preview_navigation_allowed,
     preview_protocol_response,
 };
+use crate::pages::code::explorer::join_code_path;
 use crate::pages::code::live_preview::is_live_preview_url;
-use crate::pages::code::archive::{clamp_code_archive_preview_height, code_archive_hex_dump};
 use crate::pages::code::model::{
     CodeMediaKind, CodeOpenWith, CodePreviewKind, CodeTabCloseScope, GitChangeTone, GitTreeRow,
-    absolute_code_path, code_ancestor_folders, code_drop_plan, code_format_bytes,
-    code_editor_profile, code_git_tree_rows, code_grammar_for_path, code_is_archive_path,
+    absolute_code_path, code_ancestor_folders, code_drop_plan, code_editor_profile,
+    code_format_bytes, code_git_tree_rows, code_grammar_for_path, code_is_archive_path,
     code_language_for_path, code_media_kind_for_path, code_mime_for_path,
     code_preview_kind_for_path, code_search_groups, code_tab_close_targets, code_tab_dirty,
     code_tree_rows, git_change_tone, is_external_code_href, resolve_code_preview_path,
@@ -118,7 +118,10 @@ fn editor_grammars_are_registered_with_a_real_parser() {
 
 #[test]
 fn tree_rows_stop_at_collapsed_folders_and_skip_unloaded_ones() {
-    let root = vec![entry("agent", "agent", true), entry("a.txt", "a.txt", false)];
+    let root = vec![
+        entry("agent", "agent", true),
+        entry("a.txt", "a.txt", false),
+    ];
     let mut children = BTreeMap::new();
     children.insert(
         "agent".to_string(),
@@ -271,10 +274,7 @@ fn git_tree_rows_hide_children_of_collapsed_folders() {
             GitTreeRow::File { change, .. } => change.path.clone(),
         })
         .collect();
-    assert_eq!(
-        labels,
-        vec!["src", "src/pages", "src/main.rs", "notes.txt"]
-    );
+    assert_eq!(labels, vec!["src", "src/pages", "src/main.rs", "notes.txt"]);
 }
 
 #[test]
@@ -285,8 +285,14 @@ fn tab_is_dirty_only_when_text_differs_from_disk() {
 
 #[test]
 fn absolute_path_matches_the_roots_separator() {
-    assert_eq!(absolute_code_path("E:\\proj", "src/main.rs"), "E:\\proj\\src\\main.rs");
-    assert_eq!(absolute_code_path("/home/me/proj/", "src/main.rs"), "/home/me/proj/src/main.rs");
+    assert_eq!(
+        absolute_code_path("E:\\proj", "src/main.rs"),
+        "E:\\proj\\src\\main.rs"
+    );
+    assert_eq!(
+        absolute_code_path("/home/me/proj/", "src/main.rs"),
+        "/home/me/proj/src/main.rs"
+    );
     assert_eq!(absolute_code_path("E:\\proj", ""), "E:\\proj");
 }
 
@@ -306,18 +312,44 @@ fn join_path_from_root_or_folder() {
 /// 不参与；`.ts` 是 TypeScript、`.svg` 是可编辑文本、不认识的扩展名回退文本。
 #[test]
 fn media_kind_matches_the_extension_lists() {
-    assert_eq!(code_media_kind_for_path("logo.PNG"), Some(CodeMediaKind::Image));
-    assert_eq!(code_media_kind_for_path("assets/photo.avif"), Some(CodeMediaKind::Image));
-    assert_eq!(code_media_kind_for_path("audio/song.mp3"), Some(CodeMediaKind::Audio));
-    assert_eq!(code_media_kind_for_path("audio/voice.m4a"), Some(CodeMediaKind::Audio));
-    assert_eq!(code_media_kind_for_path("clips/demo.mp4"), Some(CodeMediaKind::Video));
-    assert_eq!(code_media_kind_for_path("clips/demo.MKV"), Some(CodeMediaKind::Video));
-    assert_eq!(code_media_kind_for_path("src/app.ts"), None, "ts 不是 video");
+    assert_eq!(
+        code_media_kind_for_path("logo.PNG"),
+        Some(CodeMediaKind::Image)
+    );
+    assert_eq!(
+        code_media_kind_for_path("assets/photo.avif"),
+        Some(CodeMediaKind::Image)
+    );
+    assert_eq!(
+        code_media_kind_for_path("audio/song.mp3"),
+        Some(CodeMediaKind::Audio)
+    );
+    assert_eq!(
+        code_media_kind_for_path("audio/voice.m4a"),
+        Some(CodeMediaKind::Audio)
+    );
+    assert_eq!(
+        code_media_kind_for_path("clips/demo.mp4"),
+        Some(CodeMediaKind::Video)
+    );
+    assert_eq!(
+        code_media_kind_for_path("clips/demo.MKV"),
+        Some(CodeMediaKind::Video)
+    );
+    assert_eq!(
+        code_media_kind_for_path("src/app.ts"),
+        None,
+        "ts 不是 video"
+    );
     assert_eq!(code_media_kind_for_path("src/app.tsx"), None);
     assert_eq!(code_media_kind_for_path("icon.svg"), None, "svg 走文本编辑");
     assert_eq!(code_media_kind_for_path("README.md"), None);
     assert_eq!(code_media_kind_for_path("noextension"), None);
-    assert_eq!(code_media_kind_for_path("dir.mp4/readme"), None, "只看文件名");
+    assert_eq!(
+        code_media_kind_for_path("dir.mp4/readme"),
+        None,
+        "只看文件名"
+    );
 }
 
 #[test]
@@ -326,7 +358,10 @@ fn mime_and_byte_size_read_without_the_service() {
     assert_eq!(code_mime_for_path("song.mp3"), "audio/mpeg");
     assert_eq!(code_mime_for_path("movie.mp4"), "video/mp4");
     assert_eq!(code_mime_for_path("tool.exe"), "application/x-msdownload");
-    assert_eq!(code_mime_for_path("blob.unknown"), "application/octet-stream");
+    assert_eq!(
+        code_mime_for_path("blob.unknown"),
+        "application/octet-stream"
+    );
 
     assert_eq!(code_format_bytes(0), "0 B");
     assert_eq!(code_format_bytes(1023), "1023 B");
@@ -474,7 +509,11 @@ fn open_with_options_only_list_real_window_openers() {
     // 后缀只决定是否可试；文本内容仍可回到文本编辑器。
     assert_eq!(
         available("notes.pak", true),
-        [CodeOpenWith::Text, CodeOpenWith::Archive, CodeOpenWith::System]
+        [
+            CodeOpenWith::Text,
+            CodeOpenWith::Archive,
+            CodeOpenWith::System
+        ]
     );
     // 源 `media.js` 把 svg 留给文本编辑器；二进制信息卡页签只剩系统默认
     // 应用这一条真实出口。
@@ -556,18 +595,24 @@ fn archive_tabs_are_probed_before_text_and_rendered_as_a_list() {
     let preview = include_str!("../pages/code/archive/preview.rs");
     let rows = include_str!("../pages/code/archive_rows.rs");
     assert!(archive.contains("uniform_list("), "条目列表必须只画可见行");
-    assert!(archive.contains("archive_rs::read_entry"), "预览按偏移读取条目");
-    assert!(preview.contains("codeArchivePreviewBinary"), "二进制条目有十六进制提示");
-    assert!(rows.contains("code_archive_hex_dump"), "二进制预览有本地十六进制渲染");
+    assert!(
+        archive.contains("archive_rs::read_entry"),
+        "预览按偏移读取条目"
+    );
+    assert!(
+        preview.contains("codeArchivePreviewBinary"),
+        "二进制条目有十六进制提示"
+    );
+    assert!(
+        rows.contains("code_archive_hex_dump"),
+        "二进制预览有本地十六进制渲染"
+    );
 }
 
 #[test]
 fn archive_preview_split_height_clamps_between_both_panels() {
     // 指针在 y=300、下方可用区到 500：预览 200，仍在 96..404 之内。
-    assert_eq!(
-        clamp_code_archive_preview_height(500. - 300., 500.),
-        200.
-    );
+    assert_eq!(clamp_code_archive_preview_height(500. - 300., 500.), 200.);
     // 拖到顶 / 拖到底都会被下限与「列表至少 96」挡住。
     assert_eq!(clamp_code_archive_preview_height(10., 500.), 96.);
     assert_eq!(clamp_code_archive_preview_height(9999., 500.), 404.);
@@ -686,7 +731,10 @@ fn resolve_code_preview_path_follows_the_previewed_directory() {
         resolve_code_preview_path("guide.html", "../outside.html"),
         None
     );
-    assert_eq!(resolve_code_preview_path("docs/guide.html", "#section"), None);
+    assert_eq!(
+        resolve_code_preview_path("docs/guide.html", "#section"),
+        None
+    );
     assert_eq!(
         resolve_code_preview_path("docs/guide.html", "https://example.com"),
         None
@@ -697,10 +745,7 @@ fn resolve_code_preview_path_follows_the_previewed_directory() {
 #[test]
 fn preview_bridge_accepts_only_navigate_messages() {
     assert_eq!(
-        preview_navigate_href(
-            r#"{"type":"code-preview-navigate","href":"next.html"}"#
-        )
-        .as_deref(),
+        preview_navigate_href(r#"{"type":"code-preview-navigate","href":"next.html"}"#).as_deref(),
         Some("next.html")
     );
     assert_eq!(
@@ -739,9 +784,15 @@ fn preview_protocol_serves_html_larger_than_navigate_to_string_limit() {
     let html = format!("<!doctype html><p>{}</p>", "a".repeat(3 * 1024 * 1024));
     let response = preview_protocol_response("/index.html", &html);
     assert_eq!(response.status(), 200);
-    assert_eq!(response.headers()["content-type"], "text/html; charset=utf-8");
+    assert_eq!(
+        response.headers()["content-type"],
+        "text/html; charset=utf-8"
+    );
     assert_eq!(response.body().len(), html.len());
-    assert_eq!(preview_protocol_response("/favicon.ico", &html).status(), 404);
+    assert_eq!(
+        preview_protocol_response("/favicon.ico", &html).status(),
+        404
+    );
 }
 
 #[test]
@@ -838,8 +889,7 @@ fn dropped_files_split_into_workspace_and_outside_paths() {
     std::fs::write(&inside, b"fn main() {}").unwrap();
     std::fs::write(&outside, b"notes").unwrap();
 
-    let (relative, outside_paths) =
-        code_drop_plan(&root, &[inside.clone(), outside.clone()]);
+    let (relative, outside_paths) = code_drop_plan(&root, &[inside.clone(), outside.clone()]);
     assert_eq!(relative, vec!["src/main.rs".to_string()]);
     let expected = code_rs::absolute_code_path(&outside).unwrap();
     assert_eq!(outside_paths, vec![expected]);

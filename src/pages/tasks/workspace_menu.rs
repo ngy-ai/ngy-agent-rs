@@ -177,9 +177,10 @@ pub(crate) fn fill_group_menu(
                 },
             ),
             GroupMenuEntry::NewSession => (tr(lang, "sessionAdd"), IconName::MessageSquarePlus),
-            GroupMenuEntry::Workspace(workspace_entry) => {
-                (tr(lang, workspace_entry.locale_key()), workspace_entry.icon())
-            }
+            GroupMenuEntry::Workspace(workspace_entry) => (
+                tr(lang, workspace_entry.locale_key()),
+                workspace_entry.icon(),
+            ),
         };
         let mut item = PopupMenuItem::new(label.to_string()).icon(Icon::new(icon));
         if let GroupMenuEntry::Workspace(workspace_entry) = entry {
@@ -205,7 +206,11 @@ pub(crate) fn fill_group_menu(
                                     this.open_code_mode(workspace_id, window, cx);
                                 }
                                 WorkspaceMenuEntry::Rename => {
-                                    this.open_workspace_rename(workspace_id.to_string(), window, cx);
+                                    this.open_workspace_rename(
+                                        workspace_id.to_string(),
+                                        window,
+                                        cx,
+                                    );
                                 }
                                 WorkspaceMenuEntry::ViewRoot => {
                                     this.open_workspace_root_view(workspace_id, window, cx);
@@ -214,7 +219,9 @@ pub(crate) fn fill_group_menu(
                                     this.copy_workspace_root(workspace_id, cx);
                                 }
                                 WorkspaceMenuEntry::Delete => {
-                                    this.open_workspace_delete_from_console(workspace_id.to_string());
+                                    this.open_workspace_delete_from_console(
+                                        workspace_id.to_string(),
+                                    );
                                 }
                             }
                         }

@@ -155,10 +155,12 @@ impl Shell {
         } else {
             policy_rs::deny::MATCH_FIXED.to_string()
         };
-        self.deny_tool_input
-            .update(cx, |state, cx| state.set_value(rule.tool.text(), window, cx));
-        self.deny_reason_input
-            .update(cx, |state, cx| state.set_value(rule.reason.clone(), window, cx));
+        self.deny_tool_input.update(cx, |state, cx| {
+            state.set_value(rule.tool.text(), window, cx)
+        });
+        self.deny_reason_input.update(cx, |state, cx| {
+            state.set_value(rule.reason.clone(), window, cx)
+        });
         let lang = self.lang;
         let mut rows: Vec<DenyArgRow> = rule
             .args
@@ -169,8 +171,9 @@ impl Shell {
             rows.push(DenyArgRow::new(window, cx, lang));
         }
         for (row, arg) in rows.iter_mut().zip(rule.args.iter()) {
-            row.field
-                .update(cx, |state, cx| state.set_value(arg.field.clone(), window, cx));
+            row.field.update(cx, |state, cx| {
+                state.set_value(arg.field.clone(), window, cx)
+            });
             row.value
                 .update(cx, |state, cx| state.set_value(arg.spec.text(), window, cx));
             row.match_kind = if arg.spec.is_regex() {
@@ -264,8 +267,7 @@ impl Shell {
                 continue;
             }
             if field.trim().is_empty() || value.trim().is_empty() {
-                self.deny_write_error =
-                    Some(tr(self.lang, "denyListArgRequired").to_string());
+                self.deny_write_error = Some(tr(self.lang, "denyListArgRequired").to_string());
                 return;
             }
             args.push(DenyArgumentDraft {

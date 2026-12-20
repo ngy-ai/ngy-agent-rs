@@ -5,10 +5,7 @@ use chrono::Datelike as _;
 
 #[test]
 fn current_year_drops_the_year_in_session_rows() {
-    assert_eq!(
-        date_of_in_year("2026-12-08T09:37:14+00:00", 2026),
-        "12-08"
-    );
+    assert_eq!(date_of_in_year("2026-12-08T09:37:14+00:00", 2026), "12-08");
     assert_eq!(date_of_in_year("2026-01-01 00:00:00", 2026), "01-01");
 }
 
@@ -39,10 +36,7 @@ fn session_rows_use_the_current_local_year() {
     assert_eq!(date_of_current_year(&stamp), "12-08");
     let last_year = this_year - 1;
     let stamp = format!("{last_year}-12-08T09:37:14+00:00");
-    assert_eq!(
-        date_of_current_year(&stamp),
-        format!("{last_year}-12-08")
-    );
+    assert_eq!(date_of_current_year(&stamp), format!("{last_year}-12-08"));
 }
 
 #[test]

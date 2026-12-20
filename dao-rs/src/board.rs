@@ -81,11 +81,7 @@ impl Store {
                 |row| row.get(0),
             )
             .optional()?;
-        let workspace_id = workspace
-            .flatten()
-            .unwrap_or_default()
-            .trim()
-            .to_string();
+        let workspace_id = workspace.flatten().unwrap_or_default().trim().to_string();
         Ok(if workspace_id.is_empty() {
             format!("{BOARD_SESSION_PREFIX}{session_id}")
         } else {
@@ -230,9 +226,7 @@ impl Store {
             "UPDATE board_tasks SET {} WHERE board_id = ? AND task_id = ?",
             assignments.join(", ")
         );
-        let changed = self
-            .conn
-            .execute(&sql, params_from_iter(values.iter()))?;
+        let changed = self.conn.execute(&sql, params_from_iter(values.iter()))?;
         if changed == 0 {
             return Ok(None);
         }
@@ -331,11 +325,7 @@ impl Store {
                 })
                 .cloned()
                 .collect::<Vec<_>>();
-            let owner_unset = row
-                .owner
-                .as_deref()
-                .map(str::is_empty)
-                .unwrap_or(true);
+            let owner_unset = row.owner.as_deref().map(str::is_empty).unwrap_or(true);
             let ready = row.status == "pending" && owner_unset && incomplete_blockers.is_empty();
             let owner_name = match row.owner.as_deref().filter(|owner| !owner.is_empty()) {
                 None => String::new(),

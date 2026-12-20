@@ -66,7 +66,9 @@ fn every_named_icon_is_in_the_asset_source() {
     for icon in [IconName::Sparkles, IconName::SendHorizontal] {
         let path = icon.path();
         assert!(
-            assets.load(&path).is_ok_and(|bytes| bytes.is_some_and(|b| !b.is_empty())),
+            assets
+                .load(&path)
+                .is_ok_and(|bytes| bytes.is_some_and(|b| !b.is_empty())),
             "{icon:?} ({path}) must load from the registered asset source"
         );
     }

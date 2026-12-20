@@ -103,7 +103,8 @@ impl Store {
             "DELETE FROM session_todos WHERE session_id = ?1",
             [session_id],
         )?;
-        let deleted = transaction.execute("DELETE FROM sessions WHERE session_id = ?1", [session_id])?;
+        let deleted =
+            transaction.execute("DELETE FROM sessions WHERE session_id = ?1", [session_id])?;
         transaction.commit()?;
         if deleted == 0 {
             return Err(SessionWriteError::NotFound(

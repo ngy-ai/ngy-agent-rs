@@ -89,7 +89,10 @@ fn seed_session(store: &Store) -> (String, String, String) {
             [],
         )
         .expect("session row");
-    for (task_id, minute, status) in [("t-1", "01:01:00", "success"), ("t-2", "01:02:00", "success")] {
+    for (task_id, minute, status) in [
+        ("t-1", "01:01:00", "success"),
+        ("t-2", "01:02:00", "success"),
+    ] {
         store
             .conn
             .execute(
@@ -142,9 +145,13 @@ fn a_session_is_created_with_the_time_as_its_default_name() {
 fn an_explicit_name_survives_and_an_unknown_workspace_is_refused() {
     let store = store();
     seed_workspace(&store);
-    let session = store.create_session(Some("  Named  "), None).expect("create");
+    let session = store
+        .create_session(Some("  Named  "), None)
+        .expect("create");
     assert_eq!(session.name, "Named");
-    let error = store.create_session(None, Some("no-such-ws")).expect_err("refused");
+    let error = store
+        .create_session(None, Some("no-such-ws"))
+        .expect_err("refused");
     assert!(
         error.to_string().contains("workspace not found"),
         "unexpected error: {error}"
@@ -158,7 +165,11 @@ fn a_deleted_turn_takes_its_events_and_reports_whether_it_existed() {
     assert!(store.delete_task(&turn).expect("delete"));
     let events: i64 = store
         .conn
-        .query_row("SELECT COUNT(*) FROM events WHERE task_id = ?1", [turn], |row| row.get(0))
+        .query_row(
+            "SELECT COUNT(*) FROM events WHERE task_id = ?1",
+            [turn],
+            |row| row.get(0),
+        )
         .expect("count");
     assert_eq!(events, 0);
     assert!(!store.delete_task("no-such-task").expect("delete"));
@@ -192,10 +203,23 @@ fn an_in_flight_turn_is_not_forked_and_a_missing_one_returns_none() {
     let (_, first, _) = seed_session(&store);
     store
         .conn
-        .execute("UPDATE tasks SET status = 'running' WHERE task_id = 't-1'", [])
+        .execute(
+            "UPDATE tasks SET status = 'running' WHERE task_id = 't-1'",
+            [],
+        )
         .expect("set running");
-    assert!(store.fork_session_through_task(&first).expect("fork").is_none());
-    assert!(store.fork_session_through_task("no-such-task").expect("fork").is_none());
+    assert!(
+        store
+            .fork_session_through_task(&first)
+            .expect("fork")
+            .is_none()
+    );
+    assert!(
+        store
+            .fork_session_through_task("no-such-task")
+            .expect("fork")
+            .is_none()
+    );
 }
 
 #[test]
@@ -219,7 +243,10 @@ fn a_model_without_a_declared_window_falls_back_to_the_loop_budget() {
     let (_, _, _) = seed_session(&store);
     store
         .conn
-        .execute("UPDATE models SET max_input_tokens = 0 WHERE model_id = 'm-1'", [])
+        .execute(
+            "UPDATE models SET max_input_tokens = 0 WHERE model_id = 'm-1'",
+            [],
+        )
         .expect("clear window");
     let usage = store
         .session_context_usage("s-1", Some("m-1"))

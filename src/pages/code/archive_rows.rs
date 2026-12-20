@@ -97,14 +97,17 @@ pub(crate) fn code_archive_row(
                 .flex_shrink_0()
                 .text_right()
                 .whitespace_nowrap()
-                .child(if matches!(
-                    entry.kind,
-                    archive_rs::ArchiveEntryKind::Directory | archive_rs::ArchiveEntryKind::Link
-                ) {
-                    String::new()
-                } else {
-                    code_format_bytes(entry.size)
-                }),
+                .child(
+                    if matches!(
+                        entry.kind,
+                        archive_rs::ArchiveEntryKind::Directory
+                            | archive_rs::ArchiveEntryKind::Link
+                    ) {
+                        String::new()
+                    } else {
+                        code_format_bytes(entry.size)
+                    },
+                ),
         )
         .child(
             div()
@@ -122,7 +125,12 @@ pub(crate) fn code_archive_row(
                 .text_right()
                 .whitespace_nowrap()
                 .text_color(theme.muted_foreground)
-                .child(entry.offset.map(|offset| offset.to_string()).unwrap_or_default()),
+                .child(
+                    entry
+                        .offset
+                        .map(|offset| offset.to_string())
+                        .unwrap_or_default(),
+                ),
         );
     }
     row.click(theme, move |_, window, cx| {

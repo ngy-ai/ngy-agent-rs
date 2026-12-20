@@ -119,25 +119,23 @@ impl Shell {
             header = header.justify_center().child(brand);
         } else {
             let toggle_weak = weak.clone();
-            header = header
-                .child(brand)
-                .child(
-                    v_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .child(
-                            div()
-                                .text_base()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(tr(lang, "appTitle")),
-                        )
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(theme.muted_foreground)
-                                .child(tr(lang, "appSubtitle")),
-                        ),
-                );
+            header = header.child(brand).child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .text_base()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(tr(lang, "appTitle")),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(tr(lang, "appSubtitle")),
+                    ),
+            );
             if !self.narrow {
                 header = header.child(
                     SidebarToggleButton::new()
@@ -161,13 +159,10 @@ impl Shell {
         }
 
         let health = self.data.health;
-        let dot = div()
-            .size(px(7.))
-            .rounded_full()
-            .bg(match health {
-                Health::Ok => theme.success,
-                Health::Unavailable => theme.danger,
-            });
+        let dot = div().size(px(7.)).rounded_full().bg(match health {
+            Health::Ok => theme.success,
+            Health::Unavailable => theme.danger,
+        });
         let footer = if icon_collapsed {
             h_flex()
                 .w_full()
@@ -182,23 +177,19 @@ impl Shell {
                 .px_3()
                 .pb_3()
                 .child(
-                    h_flex()
-                        .items_center()
-                        .gap_2()
-                        .child(dot)
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(theme.muted_foreground)
-                                .child(format!(
-                                    "{} · {}",
-                                    tr(lang, "healthLabel"),
-                                    match health {
-                                        Health::Ok => tr(lang, "healthOk"),
-                                        Health::Unavailable => tr(lang, "healthUnavailable"),
-                                    }
-                                )),
-                        ),
+                    h_flex().items_center().gap_2().child(dot).child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(format!(
+                                "{} · {}",
+                                tr(lang, "healthLabel"),
+                                match health {
+                                    Health::Ok => tr(lang, "healthOk"),
+                                    Health::Unavailable => tr(lang, "healthUnavailable"),
+                                }
+                            )),
+                    ),
                 )
                 .child(
                     div()
@@ -258,11 +249,10 @@ impl Shell {
             // 页头仍是产品名「智能体」一行大字，下面补一行当前工作区（ADR-172）：
             // 左侧会话列会被状态栏按钮收起，收起后这里是唯一还标着工作区的地方。
             // 名字与右侧资源管理面板共用同一优先级，不会出现两处指不同目录。
-            let mut header = v_flex().flex_1().min_w_0().child(
-                div()
-                    .text_2xl()
-                    .child(tr(lang, "guiAgentWorkbenchTitle")),
-            );
+            let mut header = v_flex()
+                .flex_1()
+                .min_w_0()
+                .child(div().text_2xl().child(tr(lang, "guiAgentWorkbenchTitle")));
             if let Some(name) = self.current_workspace_name() {
                 header = header.child(
                     div()
@@ -294,11 +284,7 @@ impl Shell {
                             .text_color(theme.muted_foreground)
                             .child(tr(lang, group)),
                     )
-                    .child(
-                        div()
-                            .text_2xl()
-                            .child(self.page.label(lang)),
-                    ),
+                    .child(div().text_2xl().child(self.page.label(lang))),
             );
         }
         if let Some(actions) = self.header_actions(cx) {
@@ -310,18 +296,20 @@ impl Shell {
     /// 每秒刷新一次侧栏脚部的系统时间（源 `setInterval(..., 1000)`）。
     /// 窗口销毁后 `upgrade` 落空，循环自己退出。
     pub(crate) fn start_clock(cx: &mut Context<Self>) {
-        cx.spawn(async move |this, cx| loop {
-            cx.background_executor().timer(Duration::from_secs(1)).await;
-            let Some(shell) = this.upgrade() else {
-                break;
-            };
-            shell.update(cx, |this, cx| {
-                let next = system_time_text();
-                if this.now_text != next {
-                    this.now_text = next;
-                    cx.notify();
-                }
-            });
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+                let Some(shell) = this.upgrade() else {
+                    break;
+                };
+                shell.update(cx, |this, cx| {
+                    let next = system_time_text();
+                    if this.now_text != next {
+                        this.now_text = next;
+                        cx.notify();
+                    }
+                });
+            }
         })
         .detach();
     }
@@ -377,11 +365,7 @@ impl Shell {
         };
         // 管理页仍按 977 的表格宽度保底；工作台（默认无侧栏、可能带右侧停靠面板）由
         // 合并后的任务面板自己分宽度，不设 977 下限，否则停靠 320 的面板时会把任务面板挤出窗。
-        let min_width = if management {
-            CONTENT_MIN_WIDTH
-        } else {
-            0.
-        };
+        let min_width = if management { CONTENT_MIN_WIDTH } else { 0. };
         // 工作台任务台页的页头只有一行产品名，不再挂页面副标题（用户指定）。
         let agent_workbench = self.page == Page::Tasks && !management;
         let mut heading = v_flex().gap_4().child(title);

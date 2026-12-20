@@ -108,7 +108,13 @@ fn usage_sums_every_response_and_measures_the_wall_clock() {
         r#"{"raw_response":{"usage":{"input_tokens":20,"output_tokens":5}}}"#,
     );
     // A compaction summary carries no usage block and contributes nothing.
-    insert_event(&store, "e-3", "t-1", "llm_response", r#"{"raw_response":{}}"#);
+    insert_event(
+        &store,
+        "e-3",
+        "t-1",
+        "llm_response",
+        r#"{"raw_response":{}}"#,
+    );
     // Usage on some other category is not part of the turn's cost.
     insert_event(
         &store,
@@ -215,14 +221,23 @@ fn the_board_resolves_workspace_and_session_boards_with_derived_state() {
     assert_eq!(solo.len(), 1);
     assert_eq!(solo[0].subject, "alone");
     assert!(store.session_board(None).expect("board").is_empty());
-    assert!(store.session_board(Some("missing")).expect("board").is_empty());
+    assert!(
+        store
+            .session_board(Some("missing"))
+            .expect("board")
+            .is_empty()
+    );
 }
 
 #[test]
 fn clearing_todos_reports_whether_there_was_a_plan() {
     let store = store();
     store
-        .set_session_todos("s-1", "t-1", &serde_json::json!([{"content":"x","status":"pending"}]))
+        .set_session_todos(
+            "s-1",
+            "t-1",
+            &serde_json::json!([{"content":"x","status":"pending"}]),
+        )
         .expect("seed");
     assert_eq!(store.session_todos("s-1").expect("read").len(), 1);
     assert!(store.clear_session_todos("s-1").expect("clear"));

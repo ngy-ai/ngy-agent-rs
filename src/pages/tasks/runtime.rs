@@ -73,18 +73,19 @@ impl Shell {
         }
         if let Some(edit_task_id) = self.composer_editing.clone() {
             let session_id = self.selected_session.clone();
-            let outcome =
-                match self.truncate_for_replacement(&edit_task_id, session_id.as_deref()) {
-                    Ok(outcome) => outcome,
-                    Err(error) => {
-                        self.composer_error = Some(error);
-                        return;
-                    }
-                };
+            let outcome = match self.truncate_for_replacement(&edit_task_id, session_id.as_deref())
+            {
+                Ok(outcome) => outcome,
+                Err(error) => {
+                    self.composer_error = Some(error);
+                    return;
+                }
+            };
             if !outcome.deleted {
-                self.composer_error = Some(
-                    super::changes::revert_blocked_message(self.lang, &outcome.blocked),
-                );
+                self.composer_error = Some(super::changes::revert_blocked_message(
+                    self.lang,
+                    &outcome.blocked,
+                ));
                 return;
             }
             self.composer_editing = None;
@@ -149,11 +150,7 @@ impl Shell {
         }
         // 新任务排在这一会话的末尾：选中它，把分页落在最后一页，日志区空着等第一
         // 批事件到达。
-        self.task_page = self
-            .session_tasks()
-            .len()
-            .div_ceil(TASK_PAGE_SIZE)
-            .max(1);
+        self.task_page = self.session_tasks().len().div_ceil(TASK_PAGE_SIZE).max(1);
         self.select_task(task_id);
         // 源 `handleSubmit` 在新任务送达后把右侧切到任务日志（默认是任务详情）。
         self.task_pane.tab = TaskTab::Events;
@@ -176,8 +173,7 @@ impl Shell {
             let outcome = cx
                 .background_executor()
                 .spawn(async move {
-                    let store =
-                        dao_rs::Store::open(&path).map_err(|error| error.to_string())?;
+                    let store = dao_rs::Store::open(&path).map_err(|error| error.to_string())?;
                     let store = std::sync::Arc::new(std::sync::Mutex::new(store));
                     Ok::<_, String>(agent_rs::runner::run_prepared_task_with_broker(
                         store,
@@ -202,7 +198,11 @@ impl Shell {
     /// 在日志的 error 事件里、任务行也会落成 `failed`，不在 composer 下面再铺一遍长
     /// 文本（源也不这么做）；只有后台线程自己没起来（连库都打不开）才把那一行写出来，
     /// 并把卡住的运行中任务行收成失败。
-    fn finish_task_run(&mut self, task_id: &str, outcome: Result<agent_rs::runner::RunReport, String>) {
+    fn finish_task_run(
+        &mut self,
+        task_id: &str,
+        outcome: Result<agent_rs::runner::RunReport, String>,
+    ) {
         let ours = self
             .task_runtime
             .active
@@ -236,7 +236,9 @@ impl Shell {
             return;
         };
         self.clear_task_prompt();
-        active.cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+        active
+            .cancel
+            .store(true, std::sync::atomic::Ordering::SeqCst);
         if let Some(store) = &self.store {
             // Signal through the registry and settle the row at the click
             // (`routes/task_api.py::stop_task`); a settled task is left alone.
@@ -248,11 +250,7 @@ impl Shell {
 
     /// 选中的一轮还在跑时启动定时刷新：从运行记录页点进来的任务（不是本窗口发起的）
     /// 也能像源的实时流那样继续长日志。
-    pub(crate) fn watch_selected_task(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn watch_selected_task(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.maybe_auto_translate_reasoning(cx);
         if self.selected_task_running() {
             self.ensure_task_poll(cx);
@@ -436,8 +434,7 @@ impl Shell {
                     break;
                 };
                 let keep_going = shell.update(cx, |this, cx| {
-                    if !this.task_runtime.polling
-                        || this.task_runtime.poll_generation != generation
+                    if !this.task_runtime.polling || this.task_runtime.poll_generation != generation
                     {
                         return false;
                     }

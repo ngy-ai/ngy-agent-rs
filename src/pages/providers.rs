@@ -317,12 +317,10 @@ impl Shell {
                             .border_1()
                             .border_color(theme.border)
                             .bg(theme.background)
-                            .child(
-                                div().text_sm().child(format!(
-                                    "{} ({name})",
-                                    tr(self.lang, "providerDeleteConfirm")
-                                )),
-                            )
+                            .child(div().text_sm().child(format!(
+                                "{} ({name})",
+                                tr(self.lang, "providerDeleteConfirm")
+                            )))
                             .child(
                                 h_flex()
                                     .gap_2()
@@ -334,12 +332,15 @@ impl Shell {
                                             false,
                                         )
                                         .id("cancel-provider-delete")
-                                        .click(theme, move |_, _, app| {
-                                            let _ = cancel_target.update(app, |this, cx| {
-                                                this.cancel_provider_delete();
-                                                cx.notify();
-                                            });
-                                        }),
+                                        .click(
+                                            theme,
+                                            move |_, _, app| {
+                                                let _ = cancel_target.update(app, |this, cx| {
+                                                    this.cancel_provider_delete();
+                                                    cx.notify();
+                                                });
+                                            },
+                                        ),
                                     )
                                     .child(
                                         action_button(
@@ -348,12 +349,15 @@ impl Shell {
                                             true,
                                         )
                                         .id("confirm-provider-delete")
-                                        .click(theme, move |_, _, app| {
-                                            let _ = confirm_target.update(app, |this, cx| {
-                                                this.confirm_provider_delete();
-                                                cx.notify();
-                                            });
-                                        }),
+                                        .click(
+                                            theme,
+                                            move |_, _, app| {
+                                                let _ = confirm_target.update(app, |this, cx| {
+                                                    this.confirm_provider_delete();
+                                                    cx.notify();
+                                                });
+                                            },
+                                        ),
                                     ),
                             ),
                     ),
@@ -406,7 +410,11 @@ impl Shell {
                 // 向下展开：这一行在窗口顶部，向上会把菜单弹到窗口外。
                 Anchor::TopLeft,
             ))
-            .child(div().w(px(320.)).child(Input::new(&self.provider_search).cleanable(true)))
+            .child(
+                div()
+                    .w(px(320.))
+                    .child(Input::new(&self.provider_search).cleanable(true)),
+            )
             .child(
                 div()
                     .text_xs()
@@ -430,8 +438,7 @@ impl Shell {
         self.data.providers = store
             .list_providers()
             .map_err(|error| trf(lang, "guiLoadProvidersFailed", &[&error.to_string()]))?;
-        agent_rs::rate_limit::provider_throttle()
-            .configure_endpoints(&self.data.providers);
+        agent_rs::rate_limit::provider_throttle().configure_endpoints(&self.data.providers);
         self.data.models = store
             .list_models()
             .map_err(|error| trf(lang, "guiLoadModelsFailed", &[&error.to_string()]))?;

@@ -158,11 +158,10 @@ impl Shell {
                                 .min_w(px(0.))
                                 .whitespace_normal()
                                 .text_xs()
-                                .when(completed, |this| {
-                                    this.text_color(theme.muted_foreground)
-                                })
+                                .when(completed, |this| this.text_color(theme.muted_foreground))
                                 .when(in_progress, |this| {
-                                    this.text_color(theme.primary).font_weight(FontWeight::SEMIBOLD)
+                                    this.text_color(theme.primary)
+                                        .font_weight(FontWeight::SEMIBOLD)
                                 })
                                 .child(content),
                         ),
@@ -277,31 +276,22 @@ impl Shell {
                         .into_any_element(),
                 });
 
-            let mut body = v_flex()
-                .flex_1()
-                .min_w(px(0.))
-                .gap_1()
-                .child(
-                    div()
-                        .w_full()
-                        .min_w(px(0.))
-                        .whitespace_normal()
-                        .text_xs()
-                        .when(completed, |this| {
-                            this.text_color(theme.muted_foreground)
-                        })
-                        .when(in_progress, |this| {
-                            this.text_color(theme.primary).font_weight(FontWeight::SEMIBOLD)
-                        })
-                        .when(blocked, |this| this.text_color(theme.muted_foreground))
-                        .child(item.subject.clone()),
-                );
+            let mut body = v_flex().flex_1().min_w(px(0.)).gap_1().child(
+                div()
+                    .w_full()
+                    .min_w(px(0.))
+                    .whitespace_normal()
+                    .text_xs()
+                    .when(completed, |this| this.text_color(theme.muted_foreground))
+                    .when(in_progress, |this| {
+                        this.text_color(theme.primary)
+                            .font_weight(FontWeight::SEMIBOLD)
+                    })
+                    .when(blocked, |this| this.text_color(theme.muted_foreground))
+                    .child(item.subject.clone()),
+            );
             if !completed {
-                let mut meta = h_flex()
-                    .items_center()
-                    .flex_wrap()
-                    .gap_1()
-                    .min_w(px(0.));
+                let mut meta = h_flex().items_center().flex_wrap().gap_1().min_w(px(0.));
                 if in_progress {
                     meta = meta.child(status_badge(
                         theme,

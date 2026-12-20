@@ -309,9 +309,7 @@ impl Shell {
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption(
-                        tr(self.lang, "guiAgentMcpHint"),
-                    ))
+                    .child(caption(tr(self.lang, "guiAgentMcpHint")))
                     .child(mcp_chips),
             );
         // 错误在字段之后、按钮之前：模态层盖住了页面，红字若只留在页内就会被遮住。

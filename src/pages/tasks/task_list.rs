@@ -69,7 +69,11 @@ impl Shell {
             .overflow_y_scroll()
             .track_scroll(&self.tasks_scroll)
             .child(self.task_list_title(theme, weak.clone(), tasks.len()))
-            .child(div().w_full().child(Input::new(&self.task_search).cleanable(true)));
+            .child(
+                div()
+                    .w_full()
+                    .child(Input::new(&self.task_search).cleanable(true)),
+            );
 
         if let Some(notice) = &self.task_notice {
             column = column.child(
@@ -439,15 +443,16 @@ impl Shell {
                 let delete = delete.clone();
                 menu.min_w(px(220.))
                     .item(
-                        PopupMenuItem::new(tr(lang, "taskCopyPrompt").to_string())
-                            .on_click(move |_, _, cx| {
+                        PopupMenuItem::new(tr(lang, "taskCopyPrompt").to_string()).on_click(
+                            move |_, _, cx| {
                                 let (target, prompt) = copy.as_ref().clone();
                                 cx.write_to_clipboard(ClipboardItem::new_string(prompt));
                                 let _ = target.update(cx, |this, cx| {
                                     this.copy_task_prompt();
                                     cx.notify();
                                 });
-                            }),
+                            },
+                        ),
                     )
                     .item(
                         PopupMenuItem::new(tr(lang, "taskEdit").to_string())
@@ -511,14 +516,15 @@ impl Shell {
                     )
                     .separator()
                     .item(
-                        PopupMenuItem::new(tr(lang, "taskDelete").to_string())
-                            .on_click(move |_, _, cx| {
+                        PopupMenuItem::new(tr(lang, "taskDelete").to_string()).on_click(
+                            move |_, _, cx| {
                                 let (target, task_id, name) = delete.as_ref().clone();
                                 let _ = target.update(cx, |this, cx| {
                                     this.task_delete_pending = Some((task_id, name));
                                     cx.notify();
                                 });
-                            }),
+                            },
+                        ),
                     )
             })
             .into_any_element()

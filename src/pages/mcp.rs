@@ -131,33 +131,31 @@ impl Shell {
             let probe_target = weak.clone();
             let edit_target = weak.clone();
             let delete_target = weak.clone();
-            row = row.child(
-                mcp_row_actions(
-                    theme,
-                    self.lang,
-                    &mcp_id,
-                    MCP_ACTIONS_WIDTH,
-                    move |_, app| {
-                        let mcp_id = probe_id.clone();
-                        let _ = probe_target.update(app, |this, cx| {
-                            this.start_mcp_probe(mcp_id, cx);
-                        });
-                    },
-                    move |window, app| {
-                        let _ = edit_target.update(app, |this, cx| {
-                            this.open_mcp_editor(edit_id.clone(), window, cx);
-                            cx.notify();
-                        });
-                    },
-                    move |_, app| {
-                        let mcp_id = delete_id.clone();
-                        let _ = delete_target.update(app, |this, cx| {
-                            this.open_mcp_delete(mcp_id);
-                            cx.notify();
-                        });
-                    },
-                ),
-            );
+            row = row.child(mcp_row_actions(
+                theme,
+                self.lang,
+                &mcp_id,
+                MCP_ACTIONS_WIDTH,
+                move |_, app| {
+                    let mcp_id = probe_id.clone();
+                    let _ = probe_target.update(app, |this, cx| {
+                        this.start_mcp_probe(mcp_id, cx);
+                    });
+                },
+                move |window, app| {
+                    let _ = edit_target.update(app, |this, cx| {
+                        this.open_mcp_editor(edit_id.clone(), window, cx);
+                        cx.notify();
+                    });
+                },
+                move |_, app| {
+                    let mcp_id = delete_id.clone();
+                    let _ = delete_target.update(app, |this, cx| {
+                        this.open_mcp_delete(mcp_id);
+                        cx.notify();
+                    });
+                },
+            ));
             rows = rows.child(row);
         }
 
@@ -274,7 +272,11 @@ impl Shell {
                 scope_options,
                 Anchor::TopLeft,
             ))
-            .child(div().w(px(320.)).child(Input::new(&self.mcp_search).cleanable(true)))
+            .child(
+                div()
+                    .w(px(320.))
+                    .child(Input::new(&self.mcp_search).cleanable(true)),
+            )
             .child(
                 div()
                     .text_xs()
@@ -683,12 +685,13 @@ fn mcp_row_actions(
             let on_probe = Rc::new(on_probe);
             move |_, window, app| on_probe(window, app)
         }))
-        .child(chip("edit", tr(lang, "modelEdit")).click(theme, move |_, window, app| {
-            on_edit(window, app)
-        }))
-        .child(chip("delete", tr(lang, "permissionRulesRemove")).click(
-            theme,
-            move |_, window, app| on_delete(window, app),
-        ))
+        .child(
+            chip("edit", tr(lang, "modelEdit"))
+                .click(theme, move |_, window, app| on_edit(window, app)),
+        )
+        .child(
+            chip("delete", tr(lang, "permissionRulesRemove"))
+                .click(theme, move |_, window, app| on_delete(window, app)),
+        )
         .into_any_element()
 }

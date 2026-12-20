@@ -190,7 +190,11 @@ pub fn memory_slug(name: &str) -> String {
             text.push('-');
         }
     }
-    let cut: String = text.trim_matches('-').chars().take(MAX_NAME_CHARS).collect();
+    let cut: String = text
+        .trim_matches('-')
+        .chars()
+        .take(MAX_NAME_CHARS)
+        .collect();
     cut.trim_matches('-').to_string()
 }
 
@@ -511,7 +515,11 @@ impl Store {
                 total,
             },
             Some(payload) => MemoryConfig {
-                enabled: truthy(payload.get("enabled").unwrap_or(&serde_json::Value::Bool(true))),
+                enabled: truthy(
+                    payload
+                        .get("enabled")
+                        .unwrap_or(&serde_json::Value::Bool(true)),
+                ),
                 auto_extract: truthy(
                     payload
                         .get("auto_extract")

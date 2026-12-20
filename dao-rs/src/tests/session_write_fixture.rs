@@ -116,7 +116,12 @@ fn seeded_store(single: bool) -> Store {
 }
 
 fn counts(store: &Store, session_id: &str) -> serde_json::Value {
-    let one = |sql: &str| -> i64 { store.conn.query_row(sql, [], |row| row.get(0)).expect("count") };
+    let one = |sql: &str| -> i64 {
+        store
+            .conn
+            .query_row(sql, [], |row| row.get(0))
+            .expect("count")
+    };
     let sessions = one("SELECT COUNT(*) FROM sessions");
     let tasks: i64 = store
         .conn
@@ -200,9 +205,7 @@ fn session_writes_match_the_routes() {
         let expected_status = expected["status"].as_u64().expect("status") as u16;
         match expected_status {
             200 if op == "rename" => {
-                let value = result
-                    .expect(label)
-                    .expect("rename returns a session");
+                let value = result.expect(label).expect("rename returns a session");
                 let body = expected["value"].as_object().expect("value object");
                 assert_eq!(value.session_id, session_id, "{label}: id");
                 assert_eq!(value.name, body["name"].as_str().unwrap(), "{label}: name");
@@ -220,21 +223,44 @@ fn session_writes_match_the_routes() {
                 // `Session` does not carry them, and the fixture pins them empty.
                 assert_eq!(body["query_preview"], "");
                 assert_eq!(body["result_preview"], "");
-                let stored = store.raw_session_row(session_id).expect("row").expect("exists");
+                let stored = store
+                    .raw_session_row(session_id)
+                    .expect("row")
+                    .expect("exists");
                 let stored_expected = &expected["stored"];
-                assert_eq!(stored.0, stored_expected["session_id"].as_str().unwrap(), "{label}");
-                assert_eq!(stored.1, stored_expected["name"].as_str().unwrap(), "{label}");
+                assert_eq!(
+                    stored.0,
+                    stored_expected["session_id"].as_str().unwrap(),
+                    "{label}"
+                );
+                assert_eq!(
+                    stored.1,
+                    stored_expected["name"].as_str().unwrap(),
+                    "{label}"
+                );
                 assert_eq!(
                     stored.2.as_deref(),
                     stored_expected["workspace_id"].as_str(),
                     "{label}"
                 );
-                let shipment = store.get_session(session_id).expect("session").expect("exists");
-                assert_eq!(shipment.created_at, value.created_at, "{label}: created kept");
-                assert_ne!(shipment.updated_at, "2026-12-14T00:00:00+00:00", "{label}: updated");
+                let shipment = store
+                    .get_session(session_id)
+                    .expect("session")
+                    .expect("exists");
+                assert_eq!(
+                    shipment.created_at, value.created_at,
+                    "{label}: created kept"
+                );
+                assert_ne!(
+                    shipment.updated_at, "2026-12-14T00:00:00+00:00",
+                    "{label}: updated"
+                );
             }
             200 => {
-                assert!(result.expect(label).is_none(), "{label}: delete returns no row");
+                assert!(
+                    result.expect(label).is_none(),
+                    "{label}: delete returns no row"
+                );
             }
             422 => {
                 let error = result.expect_err(label);
@@ -273,6 +299,8 @@ fn the_character_ceiling_counts_code_points() {
     let name = "名".repeat(MAX_SESSION_NAME_CHARS);
     assert!(store.rename_session("s-seed", &name).is_ok());
     let too_long = format!("{name}x");
-    let error = store.rename_session("s-seed", &too_long).expect_err("too long");
+    let error = store
+        .rename_session("s-seed", &too_long)
+        .expect_err("too long");
     assert_eq!(error.status(), 422);
 }

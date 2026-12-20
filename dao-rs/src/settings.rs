@@ -112,16 +112,18 @@ impl Store {
 
     /// `_load_agent_max_steps_config`.
     pub fn max_steps_config(&self) -> rusqlite::Result<MaxStepsConfig> {
-        Ok(match self.setting("agent_max_steps")?.as_deref().and_then(py_int) {
-            None => MaxStepsConfig {
-                max_steps: DEFAULT_MAX_STEPS,
-                source: "default".to_string(),
+        Ok(
+            match self.setting("agent_max_steps")?.as_deref().and_then(py_int) {
+                None => MaxStepsConfig {
+                    max_steps: DEFAULT_MAX_STEPS,
+                    source: "default".to_string(),
+                },
+                Some(stored) => MaxStepsConfig {
+                    max_steps: clamp_max_steps(stored),
+                    source: "database".to_string(),
+                },
             },
-            Some(stored) => MaxStepsConfig {
-                max_steps: clamp_max_steps(stored),
-                source: "database".to_string(),
-            },
-        })
+        )
     }
 
     /// `_load_agents_md_config`.
@@ -141,10 +143,7 @@ impl Store {
         // DEFAULT` in the loader: 0 means "the key was missing or unreadable", and it
         // becomes the code default rather than a zero-byte cap. Any other number is
         // clamped, which is how a negative value lands on the floor.
-        let stored = payload
-            .get("max_bytes")
-            .and_then(as_int)
-            .unwrap_or(0);
+        let stored = payload.get("max_bytes").and_then(as_int).unwrap_or(0);
         let max_bytes = if stored == 0 {
             DEFAULT_AGENTS_MD_MAX_BYTES
         } else {
@@ -217,16 +216,22 @@ impl Store {
     /// The read is not clamped; the write path is (`max(0, days)`), so a negative
     /// number here can only come from a hand-edited database and is reported as it is.
     pub fn retention_config(&self) -> rusqlite::Result<RetentionConfig> {
-        Ok(match self.setting("task_retention_days")?.as_deref().and_then(py_int) {
-            None => RetentionConfig {
-                retention_days: DEFAULT_RETENTION_DAYS,
-                source: "default".to_string(),
+        Ok(
+            match self
+                .setting("task_retention_days")?
+                .as_deref()
+                .and_then(py_int)
+            {
+                None => RetentionConfig {
+                    retention_days: DEFAULT_RETENTION_DAYS,
+                    source: "default".to_string(),
+                },
+                Some(days) => RetentionConfig {
+                    retention_days: days,
+                    source: "database".to_string(),
+                },
             },
-            Some(days) => RetentionConfig {
-                retention_days: days,
-                source: "database".to_string(),
-            },
-        })
+        )
     }
 
     /// `_load_web_search_config`: which backend `web_search` calls.
@@ -241,7 +246,12 @@ impl Store {
 
     /// `_load_web_fetch_config`: which backend `web_fetch` calls.
     pub fn web_fetch_config(&self, env: &WebEnv<'_>) -> rusqlite::Result<WebBackendConfig> {
-        self.web_backend_config(WEB_FETCH_CONFIG_KEY, &FETCH_PROVIDERS, DEFAULT_FETCH_PROVIDER, env)
+        self.web_backend_config(
+            WEB_FETCH_CONFIG_KEY,
+            &FETCH_PROVIDERS,
+            DEFAULT_FETCH_PROVIDER,
+            env,
+        )
     }
 
     /// The two loaders are the same question with a different table.
@@ -260,7 +270,11 @@ impl Store {
         // `env_backend()` strips each variable and falls back to the keyless backend
         // *before* the id is canonicalised, so a blank variable is "not set".
         let raw = env.provider.unwrap_or("").trim();
-        let raw = if raw.is_empty() { default_provider } else { raw };
+        let raw = if raw.is_empty() {
+            default_provider
+        } else {
+            raw
+        };
         // The page only offers canonical ids, so an alias spelled in `.env` must not
         // leave the answer naming a value the form cannot display.
         let env_provider = canonical_provider(raw);
@@ -411,7 +425,7 @@ impl Store {
                 Ok(None) => {
                     return Err(ConfigWriteError::Rejected(format!(
                         "Model '{model_id}' not found."
-                    )))
+                    )));
                 }
                 Err(error) => return Err(ConfigWriteError::Store(error.to_string())),
             }
@@ -622,9 +636,9 @@ pub fn parse_int_input(text: &str) -> Result<i64, ConfigWriteError> {
     if trimmed.is_empty() {
         return Err(ConfigWriteError::Invalid("请输入一个整数。".to_string()));
     }
-    trimmed.parse::<i64>().map_err(|_| {
-        ConfigWriteError::Invalid(format!("「{trimmed}」不是整数。"))
-    })
+    trimmed
+        .parse::<i64>()
+        .map_err(|_| ConfigWriteError::Invalid(format!("「{trimmed}」不是整数。")))
 }
 
 /// `_clamp_max_steps`.
@@ -634,7 +648,9 @@ pub fn clamp_max_steps(value: i64) -> i64 {
 
 /// `_clamp_agents_md_bytes`.
 pub fn clamp_agents_md_bytes(value: i64) -> i64 {
-    value.max(MIN_AGENTS_MD_MAX_BYTES).min(MAX_AGENTS_MD_MAX_BYTES)
+    value
+        .max(MIN_AGENTS_MD_MAX_BYTES)
+        .min(MAX_AGENTS_MD_MAX_BYTES)
 }
 
 /// `normalize_mode`: trim, lower-case, turn dashes into underscores, then accept only

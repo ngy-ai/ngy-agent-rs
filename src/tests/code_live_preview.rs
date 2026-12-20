@@ -210,7 +210,10 @@ fn protocol_response_maps_status_headers_and_location() {
     state.set_buffer("index.html", "<h1>editor buffer</h1>");
     let buffered = live_preview_protocol_response(&state, "/index.html");
     assert_eq!(buffered.status(), 200);
-    assert_eq!(buffered.headers()["content-type"], "text/html; charset=utf-8");
+    assert_eq!(
+        buffered.headers()["content-type"],
+        "text/html; charset=utf-8"
+    );
     assert_eq!(buffered.headers()["cache-control"], "no-store");
     assert_eq!(buffered.body().as_ref(), b"<h1>editor buffer</h1>");
     state.set_buffer("docs/index.html", "<h1>docs buffer</h1>");
@@ -241,16 +244,12 @@ fn protocol_response_maps_status_headers_and_location() {
 #[test]
 fn live_preview_link_messages_are_separate_from_html_preview() {
     assert_eq!(
-        live_preview_navigate_href(
-            r#"{"type":"code-live-preview-navigate","href":"next.html"}"#
-        )
-        .as_deref(),
+        live_preview_navigate_href(r#"{"type":"code-live-preview-navigate","href":"next.html"}"#)
+            .as_deref(),
         Some("next.html")
     );
     assert_eq!(
-        live_preview_navigate_href(
-            r#"{"type":"code-live-preview-navigate","href":"  "}"#
-        ),
+        live_preview_navigate_href(r#"{"type":"code-live-preview-navigate","href":"  "}"#),
         None
     );
     assert_eq!(

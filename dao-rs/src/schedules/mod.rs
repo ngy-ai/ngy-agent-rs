@@ -474,8 +474,7 @@ pub enum ManualRunPlan {
 }
 
 /// `fire_schedule`'s skip sentence, verbatim.
-pub const RUN_IN_FLIGHT_ERROR: &str =
-    "The previous run is still in flight; this one was skipped.";
+pub const RUN_IN_FLIGHT_ERROR: &str = "The previous run is still in flight; this one was skipped.";
 
 impl ManualRunPlan {
     /// The sentence a card should print, if any.

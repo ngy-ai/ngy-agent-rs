@@ -7,8 +7,7 @@ fn raw_editor_fit_height_follows_lines_and_caps_at_llm_height() {
     let line = 13. * 1.5;
     assert!((raw_editor_fitted_height("", 13., EVENT_RAW_LLM_HEIGHT) - (line + 18.)).abs() < 0.01);
     assert!(
-        (raw_editor_fitted_height("{\n\"a\": 1\n}", 13., EVENT_RAW_LLM_HEIGHT)
-            - (3. * line + 18.))
+        (raw_editor_fitted_height("{\n\"a\": 1\n}", 13., EVENT_RAW_LLM_HEIGHT) - (3. * line + 18.))
             .abs()
             < 0.01
     );
@@ -34,11 +33,7 @@ fn standalone_raw_window_fits_short_content_with_only_bottom_blank() {
     assert!(viewport < 250., "viewport height {viewport}");
 
     // 编辑框下方只留 `p_4` 的 16 与 1px 取整余量，不是一整块额外留白。
-    let above_editor = 16.
-        + 0.75 * 16. * std::f32::consts::GOLDEN_RATIO
-        + 8.
-        + 32.
-        + 8.;
+    let above_editor = 16. + 0.75 * 16. * std::f32::consts::GOLDEN_RATIO + 8. + 32. + 8.;
     let below_editor = EVENT_WINDOW_RAW_CHROME_HEIGHT - above_editor;
     assert!(
         (below_editor - 17.).abs() < 0.01,

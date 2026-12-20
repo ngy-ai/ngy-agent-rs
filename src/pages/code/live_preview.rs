@@ -42,11 +42,7 @@ pub(crate) fn is_live_preview_url(url: &str) -> bool {
 impl Shell {
     /// 资源管理器「⋯」菜单的 Live Preview：选定入口 HTML、启动监视器、打开页签
     /// 并切到实时预览。优先当前活动 HTML 页签，否则根目录 index.html / 第一个 HTML。
-    pub(crate) fn start_code_live_preview(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn start_code_live_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let lang = self.lang;
         let Some(root) = self.code.root.clone() else {
             return;
@@ -116,8 +112,7 @@ impl Shell {
                 return;
             };
             if let Err(error) = self.ensure_code_live_preview_watch(&root, cx) {
-                self.code.file_error =
-                    Some(trf(self.lang, "codeLivePreviewFailed", &[&error]));
+                self.code.file_error = Some(trf(self.lang, "codeLivePreviewFailed", &[&error]));
                 cx.notify();
                 return;
             }
@@ -154,7 +149,10 @@ impl Shell {
             self.stop_code_live_preview_if_unused();
             return;
         }
-        if !matches!(self.code.tabs[tab_index].content, CodeTabContent::Text { .. }) {
+        if !matches!(
+            self.code.tabs[tab_index].content,
+            CodeTabContent::Text { .. }
+        ) {
             self.code.explorer.error = Some(tr(lang, "codeLivePreviewNoHtml").to_string());
             self.stop_code_live_preview_if_unused();
             cx.notify();
@@ -187,9 +185,8 @@ impl Shell {
             return Ok(());
         }
         self.code.live_preview = None;
-        let watch =
-            code_rs::LivePreviewWatch::start(self.code.live_preview_shared.clone(), root)
-                .map_err(|error| error.detail)?;
+        let watch = code_rs::LivePreviewWatch::start(self.code.live_preview_shared.clone(), root)
+            .map_err(|error| error.detail)?;
         self.code.live_preview = Some(CodeLivePreview {
             root: root.to_path_buf(),
             _watch: watch,
@@ -207,10 +204,7 @@ impl Shell {
     pub(crate) fn sync_code_live_preview_dirty_buffers(&self, cx: &mut Context<Self>) {
         let state = &self.code.live_preview_shared;
         for tab in &self.code.tabs {
-            if code_tab_is_untitled(tab)
-                || tab.checkpoint_view
-                || code_path_is_outside(&tab.path)
-            {
+            if code_tab_is_untitled(tab) || tab.checkpoint_view || code_path_is_outside(&tab.path) {
                 continue;
             }
             let CodeTabContent::Text { editor } = &tab.content else {
@@ -245,10 +239,7 @@ impl Shell {
         }) else {
             return;
         };
-        if code_tab_is_untitled(tab)
-            || tab.checkpoint_view
-            || code_path_is_outside(&tab.path)
-        {
+        if code_tab_is_untitled(tab) || tab.checkpoint_view || code_path_is_outside(&tab.path) {
             return;
         }
         let text = editor.read(cx).value();
@@ -396,8 +387,7 @@ pub(crate) fn live_preview_protocol_response(
     path: &str,
 ) -> Response<Cow<'static, [u8]>> {
     let response = state.response(path);
-    let status =
-        StatusCode::from_u16(response.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    let status = StatusCode::from_u16(response.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
     let mut builder = Response::builder()
         .status(status)
         .header(CONTENT_TYPE, response.content_type)

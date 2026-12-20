@@ -6,10 +6,7 @@
 
 use crate::*;
 
-pub(crate) fn load_overview(
-    store: &dao_rs::Store,
-    lang: Lang,
-) -> Result<OverviewData, String> {
+pub(crate) fn load_overview(store: &dao_rs::Store, lang: Lang) -> Result<OverviewData, String> {
     let workspaces = store
         .list_workspaces()
         .map_err(|error| trf(lang, "guiLoadWorkspacesFailed", &[&error.to_string()]))?;
@@ -172,17 +169,34 @@ impl Shell {
         // list. They are readouts, not links, until the pages behind them exist.
         let stats = h_flex()
             .gap_3()
-            .child(stat_card(theme, tr(lang, "overviewStatSessions"), data.sessions.len()))
-            .child(stat_card(theme, tr(lang, "overviewStatAgents"), data.agents.len()))
+            .child(stat_card(
+                theme,
+                tr(lang, "overviewStatSessions"),
+                data.sessions.len(),
+            ))
+            .child(stat_card(
+                theme,
+                tr(lang, "overviewStatAgents"),
+                data.agents.len(),
+            ))
             .child(stat_card(theme, tr(lang, "overviewStatTools"), data.tools))
-            .child(stat_card(theme, tr(lang, "overviewStatModels"), data.models.len()))
-            .child(stat_card(theme, tr(lang, "overviewStatProviders"), data.providers.len()));
+            .child(stat_card(
+                theme,
+                tr(lang, "overviewStatModels"),
+                data.models.len(),
+            ))
+            .child(stat_card(
+                theme,
+                tr(lang, "overviewStatProviders"),
+                data.providers.len(),
+            ));
 
         let weak: WeakEntity<Self> = cx.weak_entity();
         // 同一行的卡片拉到一样高：一段多行预览会把邻居的下边框留在半空（走查所见）。
         let mut workspace_grid = h_flex().flex_wrap().items_stretch().gap_3();
         if data.workspaces.is_empty() {
-            workspace_grid = workspace_grid.child(empty_note(theme, tr(lang, "guiOverviewWorkspacesEmpty")));
+            workspace_grid =
+                workspace_grid.child(empty_note(theme, tr(lang, "guiOverviewWorkspacesEmpty")));
         } else {
             for workspace in &data.workspaces {
                 let workspace_id = workspace.workspace_id.clone();
@@ -214,7 +228,8 @@ impl Shell {
 
         let mut session_list = h_flex().flex_wrap().items_stretch().gap_3();
         if global.is_empty() {
-            session_list = session_list.child(empty_note(theme, tr(lang, "guiOverviewGlobalEmpty")));
+            session_list =
+                session_list.child(empty_note(theme, tr(lang, "guiOverviewGlobalEmpty")));
         } else {
             for session in &global {
                 session_list = session_list.child(session_card(

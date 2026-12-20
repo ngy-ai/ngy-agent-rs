@@ -55,8 +55,8 @@ impl Shell {
                 .providers
                 .iter()
                 .map(|provider| {
-                    let selected =
-                        self.model_provider_choice.as_deref() == Some(provider.provider_id.as_str());
+                    let selected = self.model_provider_choice.as_deref()
+                        == Some(provider.provider_id.as_str());
                     let target = weak.clone();
                     let provider_id = provider.provider_id.clone();
                     SelectOption {
@@ -92,7 +92,11 @@ impl Shell {
 
         let mut flag_chips = h_flex().flex_wrap().gap_1();
         for (label, on, key) in [
-            (tr(self.lang, "modelFormToolCalls"), self.model_tools, 0usize),
+            (
+                tr(self.lang, "modelFormToolCalls"),
+                self.model_tools,
+                0usize,
+            ),
             (tr(self.lang, "modelFormImageInput"), self.model_image, 1),
             (tr(self.lang, "modelFormThinking"), self.model_thinking, 2),
         ] {

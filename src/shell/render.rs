@@ -52,22 +52,15 @@ impl Render for Shell {
             self.page,
             self.workbench.session_pane_visible,
         );
-        let mut content = h_flex()
-            .flex_1()
-            .min_h(px(0.))
-            .w_full()
-            .items_stretch();
+        let mut content = h_flex().flex_1().min_h(px(0.)).w_full().items_stretch();
         if show_sidebar {
             content = content.child(self.sidebar(cx));
         }
         // 工作台列（ADR-125）：像右侧停靠面板一样独占窗口一列，画在页面正文之外，
         // 整列从窗口顶部延伸到底部状态栏上方；页面标题只覆盖中间的任务台区域。
         if show_session_column {
-            content = content.child(self.workbench_session_column(
-                cx,
-                viewport.width.as_f32(),
-                mins,
-            ));
+            content =
+                content.child(self.workbench_session_column(cx, viewport.width.as_f32(), mins));
         }
         // 中间任务台（「智能体」面板）的实际宽度：整窗扣掉左侧栏（管理页才有）、
         // 工作台会话列、文件列与停靠面板。任务行据此决定元信息内联还是收起（ADR-151）。
@@ -106,12 +99,8 @@ impl Render for Shell {
             } else {
                 0.
             };
-            let console_width = (viewport_width
-                - sidebar_width
-                - session_width
-                - file_width
-                - dock_width)
-                .max(0.);
+            let console_width =
+                (viewport_width - sidebar_width - session_width - file_width - dock_width).max(0.);
             let body = self.body(cx, console_width);
             let file_column = if file_visible {
                 Some(self.workbench_file_column(

@@ -93,10 +93,7 @@ fn retargeting_keeps_checkpoint_tab_keys_while_moving_the_real_path() {
         code.tabs[0].key, "diff:task-1:src/main.rs",
         "检查点页签的内部键不能当成路径改掉"
     );
-    assert_eq!(
-        code.active_tab.as_deref(),
-        Some("diff:task-1:src/main.rs")
-    );
+    assert_eq!(code.active_tab.as_deref(), Some("diff:task-1:src/main.rs"));
 }
 
 #[test]

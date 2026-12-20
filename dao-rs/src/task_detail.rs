@@ -14,8 +14,8 @@ use rusqlite::OptionalExtension;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::console::usage_from_event_data;
 use crate::Store;
+use crate::console::usage_from_event_data;
 
 /// Every number the result header prints for one task, from `task_usage_summary`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]

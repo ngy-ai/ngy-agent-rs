@@ -59,8 +59,7 @@ impl Shell {
         let tool = self.permission_tool_input.read(cx).value().to_string();
         let target = self.permission_target_input.read(cx).value().to_string();
         if tool.trim().is_empty() {
-            self.permission_write_error =
-                Some(tr(self.lang, "guiToolNameRequired").to_string());
+            self.permission_write_error = Some(tr(self.lang, "guiToolNameRequired").to_string());
             return;
         }
         if target.is_empty() {

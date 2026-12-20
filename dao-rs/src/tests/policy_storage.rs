@@ -347,5 +347,10 @@ fn runtime_queries_match_permission_and_deny_rules() {
         .as_object()
         .cloned()
         .expect("object");
-    assert!(store.match_deny_rule("exec_command", &safe).expect("match").is_none());
+    assert!(
+        store
+            .match_deny_rule("exec_command", &safe)
+            .expect("match")
+            .is_none()
+    );
 }

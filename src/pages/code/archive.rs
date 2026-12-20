@@ -76,9 +76,8 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> CodeArchiveTab {
         let lang = self.lang;
-        let filter = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(lang, "codeArchiveFilter"))
-        });
+        let filter =
+            cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "codeArchiveFilter")));
         let subscription = cx.subscribe(&filter, move |this, emitter, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
                 this.refilter_code_archive(&emitter, cx);
@@ -192,10 +191,12 @@ impl Shell {
                 };
                 match archive_rs::read_entry(&absolute, &listing, index, ARCHIVE_PREVIEW_BYTES) {
                     Ok(read) => {
-                        let binary = read.bytes.contains(&0)
-                            || std::str::from_utf8(&read.bytes).is_err();
+                        let binary =
+                            read.bytes.contains(&0) || std::str::from_utf8(&read.bytes).is_err();
                         let text = if binary {
-                            code_archive_hex_dump(&read.bytes[..read.bytes.len().min(ARCHIVE_HEX_BYTES)])
+                            code_archive_hex_dump(
+                                &read.bytes[..read.bytes.len().min(ARCHIVE_HEX_BYTES)],
+                            )
                         } else {
                             String::from_utf8_lossy(&read.bytes).into_owned()
                         };
@@ -241,11 +242,7 @@ impl Shell {
         cx.notify();
     }
 
-    pub(crate) fn clear_code_archive_preview(
-        &mut self,
-        key: &str,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn clear_code_archive_preview(&mut self, key: &str, cx: &mut Context<Self>) {
         for tab in &mut self.code.tabs {
             if tab.key != key {
                 continue;
@@ -419,20 +416,14 @@ impl Shell {
                         .right_0()
                         .bottom_0()
                         .w(Scrollbar::width())
-                        .child(
-                            Scrollbar::vertical(&view.scroll).mode(ScrollbarMode::Always),
-                        ),
+                        .child(Scrollbar::vertical(&view.scroll).mode(ScrollbarMode::Always)),
                 )
                 .into_any_element()
         };
 
         // 列表与预览包在同一个弹性列里：拖动分隔线时 `event.bounds` 就是这
         // 一列的实际高度，预览高度按它的下缘减指针位置算，列表由弹性吸收。
-        let mut split = v_flex()
-            .flex_1()
-            .min_h(px(0.))
-            .w_full()
-            .child(list_area);
+        let mut split = v_flex().flex_1().min_h(px(0.)).w_full().child(list_area);
         if view.preview.is_some() {
             split = split.child(self.code_archive_preview_pane(cx, theme, tab, view));
         }
@@ -479,19 +470,14 @@ impl Shell {
             .pr_3()
             .border_b_1()
             .border_color(theme.border)
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(px(0.))
-                    .child(caption(tr(
-                        lang,
-                        if pak {
-                            "codeArchiveColumnId"
-                        } else {
-                            "codeArchiveColumnPath"
-                        },
-                    ))),
-            )
+            .child(div().flex_1().min_w(px(0.)).child(caption(tr(
+                lang,
+                if pak {
+                    "codeArchiveColumnId"
+                } else {
+                    "codeArchiveColumnPath"
+                },
+            ))))
             .child(
                 div()
                     .w(px(72.))
@@ -499,19 +485,14 @@ impl Shell {
                     .text_right()
                     .child(caption(tr(lang, "codeArchiveColumnSize"))),
             )
-            .child(
-                div()
-                    .w(px(64.))
-                    .flex_shrink_0()
-                    .child(caption(tr(
-                        lang,
-                        if pak {
-                            "codeArchiveColumnStorage"
-                        } else {
-                            "codeArchiveColumnState"
-                        },
-                    ))),
-            )
+            .child(div().w(px(64.)).flex_shrink_0().child(caption(tr(
+                lang,
+                if pak {
+                    "codeArchiveColumnStorage"
+                } else {
+                    "codeArchiveColumnState"
+                },
+            ))))
             .when(pak, |el| {
                 el.child(
                     div()
@@ -523,5 +504,4 @@ impl Shell {
             })
             .into_any_element()
     }
-
 }

@@ -144,17 +144,15 @@ impl Shell {
         if self.composer_mention.is_some() {
             composer = composer.child(self.composer_mention_panel(theme, weak.clone()));
         }
-        composer = composer
-            .child(textarea)
-            .child(
-                h_flex()
-                    .items_center()
-                    .justify_between()
-                    .gap_2()
-                    .min_w(px(0.))
-                    .child(left)
-                    .child(right),
-            );
+        composer = composer.child(textarea).child(
+            h_flex()
+                .items_center()
+                .justify_between()
+                .gap_2()
+                .min_w(px(0.))
+                .child(left)
+                .child(right),
+        );
 
         if let Some(error) = &self.composer_error {
             composer = composer.child(div().text_xs().text_color(theme.red).child(error.clone()));
@@ -198,25 +196,22 @@ impl Shell {
                 let skills = skills.clone();
                 // `max_h` 要配 `scrollable(true)` 才生效（PopupMenu 渲染处按它
                 // 决定是否套 `overflow_y_scroll` 与滚动条），否则同样溢出窗口。
-                let mut menu = menu
-                    .min_w(px(240.))
-                    .max_h(px(320.))
-                    .scrollable(true);
+                let mut menu = menu.min_w(px(240.)).max_h(px(320.)).scrollable(true);
                 if skills.is_empty() {
                     menu = menu.item(PopupMenuItem::new(tr(lang, "skillPickerEmpty").to_string()));
                 }
                 for skill in skills.iter() {
                     let skill = skill.clone();
                     let weak = weak.clone();
-                    menu = menu.item(
-                        PopupMenuItem::new(skill_label(&skill)).on_click(move |_, window, cx| {
+                    menu = menu.item(PopupMenuItem::new(skill_label(&skill)).on_click(
+                        move |_, window, cx| {
                             let skill = skill.clone();
                             let _ = weak.update(cx, |this, cx| {
                                 this.apply_composer_skill(skill, window, cx);
                                 cx.notify();
                             });
-                        }),
-                    );
+                        },
+                    ));
                 }
                 menu
             })
@@ -379,10 +374,12 @@ impl Shell {
     /// The agent the picker shows: the selected one, or the first when nothing was
     /// picked (the source's `effectiveAgentId`).
     fn effective_agent_name(&self) -> Option<String> {
-        let id = self
-            .composer_agent
-            .as_deref()
-            .or_else(|| self.data.agents.first().map(|agent| agent.agent_id.as_str()))?;
+        let id = self.composer_agent.as_deref().or_else(|| {
+            self.data
+                .agents
+                .first()
+                .map(|agent| agent.agent_id.as_str())
+        })?;
         self.data
             .agents
             .iter()

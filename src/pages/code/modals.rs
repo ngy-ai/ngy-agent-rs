@@ -177,10 +177,12 @@ impl Shell {
                             .border_1()
                             .border_color(theme.border)
                             .bg(theme.background)
-                            .child(div().text_sm().child(format!(
-                                "{} ({name})",
-                                tr(lang, "codeMediaDeleteConfirm")
-                            )))
+                            .child(
+                                div().text_sm().child(format!(
+                                    "{} ({name})",
+                                    tr(lang, "codeMediaDeleteConfirm")
+                                )),
+                            )
                             .child(
                                 h_flex()
                                     .gap_2()

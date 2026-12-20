@@ -315,9 +315,7 @@ mod theme_tokens {
             .iter()
             .find(|(name, _)| *name == "pages/code/editor_tabs.rs")
             .expect("pages/code/editor_tabs.rs 在扫的清单里");
-        let function = text
-            .find("fn code_editor_tab")
-            .expect("页签绘制函数");
+        let function = text.find("fn code_editor_tab").expect("页签绘制函数");
         let styled = text[function..]
             .find("StyledTab::new()")
             .map(|offset| function + offset)
@@ -334,10 +332,7 @@ mod theme_tokens {
             !text[styled..title].contains("font_weight"),
             "{file}: 激活页签的字重不能挂在挂着 context_menu 的 StyledTab 上"
         );
-        assert!(
-            weight > title,
-            "{file}: 激活页签的字重要挂在文件名标题本身"
-        );
+        assert!(weight > title, "{file}: 激活页签的字重要挂在文件名标题本身");
     }
 }
 

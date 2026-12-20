@@ -6,10 +6,8 @@
 
 use std::path::PathBuf;
 
-use crate::assets::material_icons::{
-    self, ICONS, file_icon_id, folder_icon_id, icon_path,
-};
 use crate::assets::AppAssets;
+use crate::assets::material_icons::{self, ICONS, file_icon_id, folder_icon_id, icon_path};
 use gpui_kit::AssetSource as _;
 
 fn fixture() -> serde_json::Value {

@@ -264,7 +264,8 @@ impl Shell {
                 // The model list is the same one the schedule editor offers, plus
                 // "不翻译" first: an empty id is how the feature is turned off, and
                 // that is a state worth being able to click rather than type.
-                let mut options: Vec<(Option<String>, String)> = vec![(None, tr(self.lang, "translationModelOff").to_string())];
+                let mut options: Vec<(Option<String>, String)> =
+                    vec![(None, tr(self.lang, "translationModelOff").to_string())];
                 options.extend(self.data.models.iter().map(|model| {
                     (
                         Some(model.model_id.clone()),
@@ -287,8 +288,14 @@ impl Shell {
             }
             ConfigSection::AgentsMd => {
                 let options: Vec<(Option<String>, String)> = vec![
-                    (Some("on".to_string()), tr(self.lang, "guiReadOn").to_string()),
-                    (Some("off".to_string()), tr(self.lang, "guiReadOff").to_string()),
+                    (
+                        Some("on".to_string()),
+                        tr(self.lang, "guiReadOn").to_string(),
+                    ),
+                    (
+                        Some("off".to_string()),
+                        tr(self.lang, "guiReadOff").to_string(),
+                    ),
                 ];
                 let current = if self.config_agents_md_enabled {
                     Some("on")
@@ -319,9 +326,18 @@ impl Shell {
             }
             ConfigSection::Permission => {
                 let options: Vec<(Option<String>, String)> = vec![
-                    (Some("ask".to_string()), tr(self.lang, "permissionModeAsk").to_string()),
-                    (Some("auto_approve".to_string()), tr(self.lang, "permissionModeAuto").to_string()),
-                    (Some("deny_all".to_string()), tr(self.lang, "permissionModeDenyAll").to_string()),
+                    (
+                        Some("ask".to_string()),
+                        tr(self.lang, "permissionModeAsk").to_string(),
+                    ),
+                    (
+                        Some("auto_approve".to_string()),
+                        tr(self.lang, "permissionModeAuto").to_string(),
+                    ),
+                    (
+                        Some("deny_all".to_string()),
+                        tr(self.lang, "permissionModeDenyAll").to_string(),
+                    ),
                 ];
                 row = row.child(config_dropdown(
                     theme,
@@ -441,5 +457,4 @@ impl Shell {
             .child(cards)
             .into_any_element()
     }
-
 }

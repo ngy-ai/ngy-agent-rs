@@ -161,11 +161,7 @@ impl Shell {
                         .find(|schedule| schedule.schedule_id == schedule_id)
                 })
                 .map(|schedule| {
-                    format!(
-                        "{} — {}",
-                        schedule_name(schedule, self.lang),
-                        schedule.cron
-                    )
+                    format!("{} — {}", schedule_name(schedule, self.lang), schedule.cron)
                 })
                 .unwrap_or_default(),
             ScheduleTab::Definitions => tr(self.lang, "schedulesHint").to_string(),
@@ -176,10 +172,8 @@ impl Shell {
     fn schedule_running_panel(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
         let mut running_rows = v_flex();
         if self.data.running_runs.is_empty() {
-            running_rows = running_rows.child(empty_note(
-                theme,
-                tr(self.lang, "scheduleRunningEmpty"),
-            ));
+            running_rows =
+                running_rows.child(empty_note(theme, tr(self.lang, "scheduleRunningEmpty")));
         }
         for run in &self.data.running_runs {
             running_rows = running_rows.child(self.running_run_row(theme, run, weak.clone()));
@@ -286,15 +280,23 @@ impl Shell {
                             }),
                     )
                     .child(
-                        action_button(theme, if enabled { tr(self.lang, "schedulePause") } else { tr(self.lang, "scheduleResume") }, false)
-                            .id(SharedString::from(format!("toggle-{toggle_id}")))
-                            .click(theme, move |_, _, app| {
-                                let toggle_id = toggle_id.clone();
-                                let _ = toggle_target.update(app, |this, cx| {
-                                    this.set_schedule_enabled(toggle_id, !enabled);
-                                    cx.notify();
-                                });
-                            }),
+                        action_button(
+                            theme,
+                            if enabled {
+                                tr(self.lang, "schedulePause")
+                            } else {
+                                tr(self.lang, "scheduleResume")
+                            },
+                            false,
+                        )
+                        .id(SharedString::from(format!("toggle-{toggle_id}")))
+                        .click(theme, move |_, _, app| {
+                            let toggle_id = toggle_id.clone();
+                            let _ = toggle_target.update(app, |this, cx| {
+                                this.set_schedule_enabled(toggle_id, !enabled);
+                                cx.notify();
+                            });
+                        }),
                     )
                     .child(
                         action_button(theme, tr(self.lang, "taskDelete"), true)
@@ -426,12 +428,15 @@ impl Shell {
                                             false,
                                         )
                                         .id("cancel-schedule-delete")
-                                        .click(theme, move |_, _, app| {
-                                            let _ = cancel_target.update(app, |this, cx| {
-                                                this.cancel_schedule_delete();
-                                                cx.notify();
-                                            });
-                                        }),
+                                        .click(
+                                            theme,
+                                            move |_, _, app| {
+                                                let _ = cancel_target.update(app, |this, cx| {
+                                                    this.cancel_schedule_delete();
+                                                    cx.notify();
+                                                });
+                                            },
+                                        ),
                                     )
                                     .child(
                                         action_button(
@@ -440,12 +445,15 @@ impl Shell {
                                             true,
                                         )
                                         .id("confirm-schedule-delete")
-                                        .click(theme, move |_, _, app| {
-                                            let _ = confirm_target.update(app, |this, cx| {
-                                                this.confirm_schedule_delete();
-                                                cx.notify();
-                                            });
-                                        }),
+                                        .click(
+                                            theme,
+                                            move |_, _, app| {
+                                                let _ = confirm_target.update(app, |this, cx| {
+                                                    this.confirm_schedule_delete();
+                                                    cx.notify();
+                                                });
+                                            },
+                                        ),
                                     ),
                             ),
                     ),
@@ -458,10 +466,8 @@ impl Shell {
         let mut runs_body = v_flex();
         match self.selected_schedule.as_deref() {
             None => {
-                runs_body = runs_body.child(empty_note(
-                    theme,
-                    tr(self.lang, "scheduleRunsSelectHint"),
-                ))
+                runs_body =
+                    runs_body.child(empty_note(theme, tr(self.lang, "scheduleRunsSelectHint")))
             }
             Some(_) if self.schedule_runs.is_empty() => {
                 runs_body = runs_body.child(empty_note(theme, tr(self.lang, "scheduleRunsEmpty")))
@@ -662,9 +668,12 @@ impl Shell {
                 self.schedule_runs.clear();
             }
             Some(schedule_id) => {
-                self.schedule_runs = store
-                    .list_schedule_runs(&schedule_id, 50)
-                    .map_err(|error| trf(lang, "guiLoadScheduleRunsFailed", &[&error.to_string()]))?;
+                self.schedule_runs =
+                    store
+                        .list_schedule_runs(&schedule_id, 50)
+                        .map_err(|error| {
+                            trf(lang, "guiLoadScheduleRunsFailed", &[&error.to_string()])
+                        })?;
             }
         }
         Ok(())

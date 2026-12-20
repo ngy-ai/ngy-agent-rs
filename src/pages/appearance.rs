@@ -91,16 +91,12 @@ fn option_panel(
     pick: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
     let fixed_height = detail.is_some();
-    let mut body = v_flex()
-        .flex_1()
-        .min_w(px(0.))
-        .gap_1()
-        .child(
-            div()
-                .min_w(px(0.))
-                .when(selected, |this| this.font_weight(FontWeight::SEMIBOLD))
-                .child(label),
-        );
+    let mut body = v_flex().flex_1().min_w(px(0.)).gap_1().child(
+        div()
+            .min_w(px(0.))
+            .when(selected, |this| this.font_weight(FontWeight::SEMIBOLD))
+            .child(label),
+    );
     if let Some(detail) = detail {
         body = body.child(
             div()
@@ -120,7 +116,11 @@ fn option_panel(
         .py_3()
         .rounded_lg()
         .border_1()
-        .border_color(if selected { theme.primary } else { theme.border })
+        .border_color(if selected {
+            theme.primary
+        } else {
+            theme.border
+        })
         .text_sm()
         .child(body)
         .click(theme, pick);

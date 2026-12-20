@@ -1,8 +1,6 @@
 //! 资源管理器条目右键菜单的项、顺序与图标（ADR-212 / ADR-224）。
 
-use crate::pages::code::explorer::{
-    CodeExplorerMenuEntry as Entry, code_explorer_menu_entries,
-};
+use crate::pages::code::explorer::{CodeExplorerMenuEntry as Entry, code_explorer_menu_entries};
 use crate::pages::code::model::{CodePreviewKind, code_preview_kind_for_path};
 use gpui_kit::assets::IconName;
 

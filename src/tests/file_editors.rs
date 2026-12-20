@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use crate::i18n::{self, Lang};
+use crate::pages::code::model::CodePreviewKind;
 use crate::pages::code::open_with::{
     CodeOpenFamily, CodeOpenKind, CodeOpenMode, CodeOpenRule, CodeOpenSuffixError,
     code_default_open_mode_for, code_default_open_mode_for_path_with,
@@ -12,7 +13,6 @@ use crate::pages::code::open_with::{
     normalize_code_open_suffix, validate_code_open_suffix,
 };
 use crate::{NAV_GROUPS, Page, UiPrefs, ui_prefs_from_state, ui_prefs_state};
-use crate::pages::code::model::CodePreviewKind;
 
 #[test]
 fn file_editor_page_sits_in_the_system_group_after_appearance() {
@@ -29,7 +29,11 @@ fn file_editor_page_sits_in_the_system_group_after_appearance() {
         .position(|&page| page == Page::FileEditors)
         .expect("文件编辑器配置在系统分组里");
     assert_eq!(file_editors, appearance + 1, "入口要排在「外观与语言」后面");
-    assert_eq!(pages.len(), file_editors + 1, "新入口应是系统分组的最后一项");
+    assert_eq!(
+        pages.len(),
+        file_editors + 1,
+        "新入口应是系统分组的最后一项"
+    );
     assert_eq!(Page::FileEditors.label(Lang::ZhCn), "文件编辑器配置");
     assert_eq!(Page::FileEditors.id(), "page-file-editors");
 }
@@ -127,8 +131,7 @@ fn file_editor_page_uses_the_shared_defaults_and_persists_each_pick() {
         "默认值写入内存后必须同时写盘"
     );
     assert!(
-        editor.contains("self.default_code_open_mode(path)")
-            && editor.contains("open_mode,"),
+        editor.contains("self.default_code_open_mode(path)") && editor.contains("open_mode,"),
         "新打开的文本页签要按记住的默认值选初始方式"
     );
     assert!(
@@ -222,18 +225,12 @@ fn file_editor_labels_exist_in_every_language() {
 
 #[test]
 fn custom_suffixes_are_normalized_and_validated() {
-    assert_eq!(
-        normalize_code_open_suffix("*.Tpl"),
-        Some("tpl".to_string())
-    );
+    assert_eq!(normalize_code_open_suffix("*.Tpl"), Some("tpl".to_string()));
     assert_eq!(
         normalize_code_open_suffix(" .mdx "),
         Some("mdx".to_string())
     );
-    assert_eq!(
-        normalize_code_open_suffix("c++"),
-        Some("c++".to_string())
-    );
+    assert_eq!(normalize_code_open_suffix("c++"), Some("c++".to_string()));
     for invalid in ["", "   ", "*", "*.", "a b", "a.b", "a/b", "a\\b", "x*"] {
         assert_eq!(normalize_code_open_suffix(invalid), None, "{invalid:?}");
     }

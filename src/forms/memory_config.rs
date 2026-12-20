@@ -15,47 +15,47 @@ impl Shell {
     /// 两行都在：上面那行是 `reload_memories` 读回来的答案（`source` 说它是从哪来的），
     /// 下面那行是草稿。少了第一行，保存成功与否只能靠猜——`source` 会从 `database`
     /// 变成 `database`，而值那一格看得出变没变。
-    pub(crate) fn memory_config_form(
-        &self,
-        theme: &Theme,
-        weak: WeakEntity<Self>,
-    ) -> AnyElement {
+    pub(crate) fn memory_config_form(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
         let config = &self.data.memory_config;
-        let mut card = v_flex()
-            .gap_2()
-            .child(
-                h_flex()
-                    .flex_wrap()
-                    .gap_6()
-                    .child(fact(
-                        theme,
-                        tr(self.lang, "memoryEnabled"),
-                        yes_no(config.enabled, self.lang),
-                    ))
-                    .child(fact(
-                        theme,
-                        tr(self.lang, "guiMemoryAutoExtract"),
-                        yes_no(config.auto_extract, self.lang),
-                    ))
-                    .child(fact(
-                        theme,
-                        tr(self.lang, "guiMemoryIndexLimit"),
-                        trf(
-                            self.lang,
-                            "guiCharCount",
-                            &[&config.max_prompt_chars.to_string()],
-                        ),
-                    ))
-                    .child(fact(
-                        theme,
-                        tr(self.lang, "memoryConfigSource"),
-                        config.source.clone(),
-                    )),
-            );
+        let mut card = v_flex().gap_2().child(
+            h_flex()
+                .flex_wrap()
+                .gap_6()
+                .child(fact(
+                    theme,
+                    tr(self.lang, "memoryEnabled"),
+                    yes_no(config.enabled, self.lang),
+                ))
+                .child(fact(
+                    theme,
+                    tr(self.lang, "guiMemoryAutoExtract"),
+                    yes_no(config.auto_extract, self.lang),
+                ))
+                .child(fact(
+                    theme,
+                    tr(self.lang, "guiMemoryIndexLimit"),
+                    trf(
+                        self.lang,
+                        "guiCharCount",
+                        &[&config.max_prompt_chars.to_string()],
+                    ),
+                ))
+                .child(fact(
+                    theme,
+                    tr(self.lang, "memoryConfigSource"),
+                    config.source.clone(),
+                )),
+        );
 
         let on_off: Vec<(Option<String>, String)> = vec![
-            (Some("on".to_string()), tr(self.lang, "agentsMdEnabledOn").to_string()),
-            (Some("off".to_string()), tr(self.lang, "agentsMdEnabledOff").to_string()),
+            (
+                Some("on".to_string()),
+                tr(self.lang, "agentsMdEnabledOn").to_string(),
+            ),
+            (
+                Some("off".to_string()),
+                tr(self.lang, "agentsMdEnabledOff").to_string(),
+            ),
         ];
         let enabled_current = if self.memory_enabled {
             Some("on")

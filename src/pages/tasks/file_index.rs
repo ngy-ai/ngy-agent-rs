@@ -99,10 +99,7 @@ mod tests {
         fs::write(root.join(".git/objects/blob"), "").unwrap();
 
         let files = list_workspace_files(&root, MAX_INDEXED_FILES);
-        assert_eq!(
-            files,
-            vec!["README.md", "src/main.rs", "src/nested/mod.rs"]
-        );
+        assert_eq!(files, vec!["README.md", "src/main.rs", "src/nested/mod.rs"]);
         fs::remove_dir_all(&root).ok();
     }
 

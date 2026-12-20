@@ -79,15 +79,19 @@ impl Shell {
                 }
                 let (from, to) = range.unwrap_or((0, 0));
                 let root = root.unwrap_or_default();
-                filter_composer_files(&self.composer_mention_files, &path_query, MENTION_ITEM_LIMIT)
-                    .into_iter()
-                    .map(|display| ComposerMentionItem::File {
-                        path: root.join(&display),
-                        display,
-                        from,
-                        to,
-                    })
-                    .collect()
+                filter_composer_files(
+                    &self.composer_mention_files,
+                    &path_query,
+                    MENTION_ITEM_LIMIT,
+                )
+                .into_iter()
+                .map(|display| ComposerMentionItem::File {
+                    path: root.join(&display),
+                    display,
+                    from,
+                    to,
+                })
+                .collect()
             }
             ComposerMentionKind::Skill => {
                 filter_composer_skills(&self.data.skills, &trigger.query, MENTION_ITEM_LIMIT)
@@ -320,12 +324,7 @@ impl Shell {
         }
     }
 
-    fn pick_composer_mention(
-        &mut self,
-        index: usize,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    fn pick_composer_mention(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(mention) = self.composer_mention.as_ref() else {
             return;
         };
@@ -507,11 +506,7 @@ impl Shell {
         let text = item.token_text();
         let label = item.label();
         let (id, payload) = match &item {
-            ComposerMentionItem::File {
-                display,
-                path,
-                ..
-            } if is_image_path(path) => (
+            ComposerMentionItem::File { display, path, .. } if is_image_path(path) => (
                 format!("image:{}", path.to_string_lossy()),
                 ComposerToken::Image {
                     path: path.clone(),
@@ -546,7 +541,9 @@ impl Shell {
             let state = self.composer_query.read(cx);
             let text = state.value().to_string();
             let cursor = state.cursor();
-            let range = trigger.map(|start| start..cursor).unwrap_or_else(|| state.selected_range());
+            let range = trigger
+                .map(|start| start..cursor)
+                .unwrap_or_else(|| state.selected_range());
             let previous = text[..range.start.min(text.len())].chars().next_back();
             let after = text.get(range.end..).and_then(|tail| tail.chars().next());
             (range, previous, after)
@@ -625,12 +622,7 @@ impl Shell {
 
     pub(crate) fn composer_model_supports_images(&self) -> bool {
         effective_model_id(&self.data.models, self.composer_model.as_deref())
-            .and_then(|id| {
-                self.data
-                    .models
-                    .iter()
-                    .find(|model| model.model_id == id)
-            })
+            .and_then(|id| self.data.models.iter().find(|model| model.model_id == id))
             .is_some_and(|model| model.supports_image_input)
     }
 

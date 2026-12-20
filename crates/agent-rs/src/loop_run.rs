@@ -373,10 +373,7 @@ fn advance(
     if !images.is_empty() {
         let supports = spec.provider.config().supports_image_input
             && spec.provider.wire_compatible_with_openai();
-        let files: Vec<String> = images
-            .iter()
-            .map(|(_, image)| image.path.clone())
-            .collect();
+        let files: Vec<String> = images.iter().map(|(_, image)| image.path.clone()).collect();
         match crate::vision::build_tool_image_message(&images, supports) {
             Some(message) => {
                 messages.push(message);

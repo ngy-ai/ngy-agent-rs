@@ -93,13 +93,14 @@ impl Shell {
             );
             let _ = input;
         }
-        let mut panel = v_flex()
-            .size_full()
-            .min_h(px(0.))
-            .child(header);
+        let mut panel = v_flex().size_full().min_h(px(0.)).child(header);
         if let Some(input) = &self.code.search_input {
             panel = panel.child(
-                div().px_2().pb_2().flex_shrink_0().child(Input::new(input).w_full()),
+                div()
+                    .px_2()
+                    .pb_2()
+                    .flex_shrink_0()
+                    .child(Input::new(input).w_full()),
             );
         }
         let body: AnyElement = if self.code.search_busy {

@@ -61,10 +61,7 @@ impl ComposerMentionItem {
     pub(crate) fn key(&self) -> String {
         match self {
             Self::File {
-                display,
-                from,
-                to,
-                ..
+                display, from, to, ..
             } => format!("file:{display}#{from}-{to}"),
             Self::Skill(skill) => format!("skill:{}", skill.path),
         }
@@ -74,10 +71,7 @@ impl ComposerMentionItem {
     pub(crate) fn label(&self) -> String {
         match self {
             Self::File {
-                display,
-                from,
-                to,
-                ..
+                display, from, to, ..
             } => file_token_label(display, *from, *to),
             Self::Skill(skill) => skill_label(skill),
         }
@@ -161,7 +155,10 @@ pub(crate) fn composer_trigger_at(text: &str, cursor: usize) -> Option<ComposerT
     if !text.is_char_boundary(cursor) {
         return None;
     }
-    let line_start = text[..cursor].rfind('\n').map(|index| index + 1).unwrap_or(0);
+    let line_start = text[..cursor]
+        .rfind('\n')
+        .map(|index| index + 1)
+        .unwrap_or(0);
     let line = &text[line_start..cursor];
     if line.chars().count() > MENTION_QUERY_LIMIT + 2 {
         return None;
@@ -210,7 +207,11 @@ pub(crate) fn split_file_range(query: &str) -> (String, Option<(u32, u32)>) {
     if path.is_empty() {
         return (query.to_string(), None);
     }
-    let parse = |text: &str| text.parse::<u32>().ok().map(|value| value.clamp(1, 1_000_000));
+    let parse = |text: &str| {
+        text.parse::<u32>()
+            .ok()
+            .map(|value| value.clamp(1, 1_000_000))
+    };
     let range = match tail.split_once('-') {
         Some((from, to)) => match (parse(from), parse(to)) {
             (Some(from), Some(to)) => Some((from.min(to), from.max(to))),

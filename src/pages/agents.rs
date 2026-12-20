@@ -305,10 +305,12 @@ impl Shell {
                             .border_1()
                             .border_color(theme.border)
                             .bg(theme.background)
-                            .child(div().text_sm().child(format!(
-                                "{} ({name})",
-                                tr(self.lang, "agentDeleteConfirm")
-                            )))
+                            .child(
+                                div().text_sm().child(format!(
+                                    "{} ({name})",
+                                    tr(self.lang, "agentDeleteConfirm")
+                                )),
+                            )
                             .child(
                                 h_flex()
                                     .gap_2()
@@ -320,12 +322,15 @@ impl Shell {
                                             false,
                                         )
                                         .id("cancel-agent-delete")
-                                        .click(theme, move |_, _, app| {
-                                            let _ = cancel_target.update(app, |this, cx| {
-                                                this.cancel_agent_delete();
-                                                cx.notify();
-                                            });
-                                        }),
+                                        .click(
+                                            theme,
+                                            move |_, _, app| {
+                                                let _ = cancel_target.update(app, |this, cx| {
+                                                    this.cancel_agent_delete();
+                                                    cx.notify();
+                                                });
+                                            },
+                                        ),
                                     )
                                     .child(
                                         action_button(
@@ -334,12 +339,15 @@ impl Shell {
                                             true,
                                         )
                                         .id("confirm-agent-delete")
-                                        .click(theme, move |_, _, app| {
-                                            let _ = confirm_target.update(app, |this, cx| {
-                                                this.confirm_agent_delete();
-                                                cx.notify();
-                                            });
-                                        }),
+                                        .click(
+                                            theme,
+                                            move |_, _, app| {
+                                                let _ = confirm_target.update(app, |this, cx| {
+                                                    this.confirm_agent_delete();
+                                                    cx.notify();
+                                                });
+                                            },
+                                        ),
                                     ),
                             ),
                     ),

@@ -131,12 +131,15 @@ impl Shell {
                                             false,
                                         )
                                         .id("cancel-memory-delete")
-                                        .click(theme, move |_, _, app| {
-                                            let _ = cancel_target.update(app, |this, cx| {
-                                                this.cancel_memory_delete();
-                                                cx.notify();
-                                            });
-                                        }),
+                                        .click(
+                                            theme,
+                                            move |_, _, app| {
+                                                let _ = cancel_target.update(app, |this, cx| {
+                                                    this.cancel_memory_delete();
+                                                    cx.notify();
+                                                });
+                                            },
+                                        ),
                                     )
                                     .child(
                                         action_button(
@@ -145,17 +148,20 @@ impl Shell {
                                             true,
                                         )
                                         .id("confirm-memory-delete")
-                                        .click(theme, move |_, _, app| {
-                                            let _ = confirm_target.update(app, |this, cx| {
-                                                // 两个问句共用一层，按挂着的那一个落库。
-                                                if this.memory_delete_pending.is_some() {
-                                                    this.confirm_memory_delete();
-                                                } else {
-                                                    this.confirm_memory_batch_delete();
-                                                }
-                                                cx.notify();
-                                            });
-                                        }),
+                                        .click(
+                                            theme,
+                                            move |_, _, app| {
+                                                let _ = confirm_target.update(app, |this, cx| {
+                                                    // 两个问句共用一层，按挂着的那一个落库。
+                                                    if this.memory_delete_pending.is_some() {
+                                                        this.confirm_memory_delete();
+                                                    } else {
+                                                        this.confirm_memory_batch_delete();
+                                                    }
+                                                    cx.notify();
+                                                });
+                                            },
+                                        ),
                                     ),
                             ),
                     ),
@@ -211,18 +217,14 @@ impl Shell {
                             .child(self.memory_config_form(theme, weak))
                             .child(
                                 h_flex().justify_end().child(
-                                    action_button(
-                                        theme,
-                                        tr(self.lang, "modelFormCancel"),
-                                        false,
-                                    )
-                                    .id("close-memory-config")
-                                    .click(theme, move |_, _, app| {
-                                        let _ = close_target.update(app, |this, cx| {
-                                            this.cancel_memory_config();
-                                            cx.notify();
-                                        });
-                                    }),
+                                    action_button(theme, tr(self.lang, "modelFormCancel"), false)
+                                        .id("close-memory-config")
+                                        .click(theme, move |_, _, app| {
+                                            let _ = close_target.update(app, |this, cx| {
+                                                this.cancel_memory_config();
+                                                cx.notify();
+                                            });
+                                        }),
                                 ),
                             ),
                     ),

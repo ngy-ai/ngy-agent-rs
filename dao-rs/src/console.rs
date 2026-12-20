@@ -175,14 +175,7 @@ impl Store {
             .query_row(
                 "SELECT task_id, session_id, query, name FROM tasks WHERE task_id = ?1",
                 [task_id],
-                |row| {
-                    Ok((
-                        row.get(0)?,
-                        row.get(1)?,
-                        row.get(2)?,
-                        row.get(3)?,
-                    ))
-                },
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
             )
             .optional()?;
         let Some((source_task_id, Some(source_session_id), query, task_name)) = row else {
@@ -227,7 +220,10 @@ impl Store {
             return Ok(None);
         };
         let history = &all[..=target_index];
-        if history.iter().any(|row| IN_FLIGHT.contains(&row.4.as_str())) {
+        if history
+            .iter()
+            .any(|row| IN_FLIGHT.contains(&row.4.as_str()))
+        {
             return Ok(None);
         }
 
@@ -293,15 +289,10 @@ impl Store {
         };
         let used_tokens = input_tokens + output_tokens;
 
-        let reading_task = tasks
-            .iter()
-            .find(|task| task.task_id == reading_task_id);
+        let reading_task = tasks.iter().find(|task| task.task_id == reading_task_id);
         let target_model_id = model_id
             .map(str::to_string)
-            .or_else(|| {
-                reading_task
-                    .and_then(|task| task.model_id.clone())
-            })
+            .or_else(|| reading_task.and_then(|task| task.model_id.clone()))
             .or_else(|| tasks.last().and_then(|task| task.model_id.clone()));
         let model: Option<(String, i64)> = match target_model_id.as_deref() {
             Some(id) if !id.is_empty() => self
@@ -390,7 +381,19 @@ fn insert_history(
         "SELECT timestamp, category, title, source, data, collapsed
          FROM events WHERE task_id = ?1 ORDER BY id ASC",
     )?;
-    for (old_task_id, query, name, provider, status, created_at, updated_at, model_id, agent_id, result) in history {
+    for (
+        old_task_id,
+        query,
+        name,
+        provider,
+        status,
+        created_at,
+        updated_at,
+        model_id,
+        agent_id,
+        result,
+    ) in history
+    {
         let new_task_id = Uuid::new_v4().to_string();
         if old_task_id == source_task_id {
             *branched = new_task_id.clone();

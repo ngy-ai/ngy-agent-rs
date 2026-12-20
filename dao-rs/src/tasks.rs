@@ -242,7 +242,9 @@ impl Store {
                 category: row.get(3)?,
                 title: row.get(4)?,
                 source: row.get(5)?,
-                data: row.get::<_, Option<String>>(6)?.unwrap_or_else(|| "{}".to_string()),
+                data: row
+                    .get::<_, Option<String>>(6)?
+                    .unwrap_or_else(|| "{}".to_string()),
                 collapsed: row.get::<_, i64>(7)? != 0,
             })
         })?;

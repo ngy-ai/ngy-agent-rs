@@ -57,7 +57,11 @@ impl Shell {
                     .child(fact(
                         theme,
                         tr(self.lang, "overviewStatTools"),
-                        trf(self.lang, "guiToolCount", &[&view.options.len().to_string()]),
+                        trf(
+                            self.lang,
+                            "guiToolCount",
+                            &[&view.options.len().to_string()],
+                        ),
                     )),
             );
 
@@ -161,9 +165,12 @@ impl Shell {
                 self.lang,
             ));
         }
-        content = content.child(div().text_xs().text_color(theme.muted_foreground).child(
-            tr(self.lang, "guiPermissionRulesHintLong"),
-        ));
+        content = content.child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(tr(self.lang, "guiPermissionRulesHintLong")),
+        );
 
         v_flex()
             .id("permissions-scroll")
@@ -304,35 +311,47 @@ impl Shell {
                             .border_1()
                             .border_color(theme.border)
                             .bg(theme.background)
-                            .child(
-                                div().text_sm().child(format!(
-                                    "{} ({label})",
-                                    tr(self.lang, "guiPermissionDeleteConfirm")
-                                )),
-                            )
+                            .child(div().text_sm().child(format!(
+                                "{} ({label})",
+                                tr(self.lang, "guiPermissionDeleteConfirm")
+                            )))
                             .child(
                                 h_flex()
                                     .gap_2()
                                     .justify_end()
                                     .child(
-                                        action_button(theme, tr(self.lang, "modelFormCancel"), false)
-                                            .id("cancel-permission-delete")
-                                            .click(theme, move |_, _, app| {
+                                        action_button(
+                                            theme,
+                                            tr(self.lang, "modelFormCancel"),
+                                            false,
+                                        )
+                                        .id("cancel-permission-delete")
+                                        .click(
+                                            theme,
+                                            move |_, _, app| {
                                                 let _ = cancel_target.update(app, |this, cx| {
                                                     this.cancel_permission_delete();
                                                     cx.notify();
                                                 });
-                                            }),
+                                            },
+                                        ),
                                     )
                                     .child(
-                                        action_button(theme, tr(self.lang, "guiConfirmDelete"), true)
-                                            .id("confirm-permission-delete")
-                                            .click(theme, move |_, _, app| {
+                                        action_button(
+                                            theme,
+                                            tr(self.lang, "guiConfirmDelete"),
+                                            true,
+                                        )
+                                        .id("confirm-permission-delete")
+                                        .click(
+                                            theme,
+                                            move |_, _, app| {
                                                 let _ = confirm_target.update(app, |this, cx| {
                                                     this.confirm_permission_delete();
                                                     cx.notify();
                                                 });
-                                            }),
+                                            },
+                                        ),
                                     ),
                             ),
                     ),
@@ -429,17 +448,28 @@ impl Shell {
                         .child(fact(
                             theme,
                             tr(self.lang, "guiRules"),
-                            trf(self.lang, "guiItemCount", &[&data.deny_rules.len().to_string()]),
+                            trf(
+                                self.lang,
+                                "guiItemCount",
+                                &[&data.deny_rules.len().to_string()],
+                            ),
                         ))
                         .child(fact(
                             theme,
                             tr(self.lang, "guiUnparsable"),
-                            trf(self.lang, "guiItemCount", &[&data.deny_problems.len().to_string()]),
+                            trf(
+                                self.lang,
+                                "guiItemCount",
+                                &[&data.deny_problems.len().to_string()],
+                            ),
                         )),
                 )
-                .child(div().text_xs().text_color(theme.muted_foreground).child(
-                    tr(self.lang, "denyListHint"),
-                )),
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(tr(self.lang, "denyListHint")),
+                ),
         );
 
         if !data.deny_problems.is_empty() {
@@ -510,9 +540,12 @@ impl Shell {
             );
         }
 
-        content = content.child(div().text_xs().text_color(theme.muted_foreground).child(
-            tr(self.lang, "guiDenyListWriteHint"),
-        ));
+        content = content.child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(tr(self.lang, "guiDenyListWriteHint")),
+        );
 
         v_flex()
             .id("denylist-scroll")
@@ -629,34 +662,47 @@ impl Shell {
                             .border_1()
                             .border_color(theme.border)
                             .bg(theme.background)
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .child(format!("{} ({label})", tr(self.lang, "guiDenyDeleteConfirm"))),
-                            )
+                            .child(div().text_sm().child(format!(
+                                "{} ({label})",
+                                tr(self.lang, "guiDenyDeleteConfirm")
+                            )))
                             .child(
                                 h_flex()
                                     .gap_2()
                                     .justify_end()
                                     .child(
-                                        action_button(theme, tr(self.lang, "modelFormCancel"), false)
-                                            .id("cancel-deny-delete")
-                                            .click(theme, move |_, _, app| {
+                                        action_button(
+                                            theme,
+                                            tr(self.lang, "modelFormCancel"),
+                                            false,
+                                        )
+                                        .id("cancel-deny-delete")
+                                        .click(
+                                            theme,
+                                            move |_, _, app| {
                                                 let _ = cancel_target.update(app, |this, cx| {
                                                     this.cancel_deny_delete();
                                                     cx.notify();
                                                 });
-                                            }),
+                                            },
+                                        ),
                                     )
                                     .child(
-                                        action_button(theme, tr(self.lang, "guiConfirmDelete"), true)
-                                            .id("confirm-deny-delete")
-                                            .click(theme, move |_, _, app| {
+                                        action_button(
+                                            theme,
+                                            tr(self.lang, "guiConfirmDelete"),
+                                            true,
+                                        )
+                                        .id("confirm-deny-delete")
+                                        .click(
+                                            theme,
+                                            move |_, _, app| {
                                                 let _ = confirm_target.update(app, |this, cx| {
                                                     this.confirm_deny_delete();
                                                     cx.notify();
                                                 });
-                                            }),
+                                            },
+                                        ),
                                     ),
                             ),
                     ),

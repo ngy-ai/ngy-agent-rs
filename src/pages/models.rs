@@ -324,7 +324,11 @@ impl Shell {
                 Anchor::TopLeft,
             ))
             .child(flag_dropdowns)
-            .child(div().w(px(320.)).child(Input::new(&self.model_search).cleanable(true)))
+            .child(
+                div()
+                    .w(px(320.))
+                    .child(Input::new(&self.model_search).cleanable(true)),
+            )
             .child(
                 div()
                     .text_xs()
@@ -464,12 +468,15 @@ impl Shell {
                                             false,
                                         )
                                         .id("cancel-model-delete")
-                                        .click(theme, move |_, _, app| {
-                                            let _ = cancel_target.update(app, |this, cx| {
-                                                this.cancel_model_delete();
-                                                cx.notify();
-                                            });
-                                        }),
+                                        .click(
+                                            theme,
+                                            move |_, _, app| {
+                                                let _ = cancel_target.update(app, |this, cx| {
+                                                    this.cancel_model_delete();
+                                                    cx.notify();
+                                                });
+                                            },
+                                        ),
                                     )
                                     .child(
                                         action_button(
@@ -478,12 +485,15 @@ impl Shell {
                                             true,
                                         )
                                         .id("confirm-model-delete")
-                                        .click(theme, move |_, _, app| {
-                                            let _ = confirm_target.update(app, |this, cx| {
-                                                this.confirm_model_delete();
-                                                cx.notify();
-                                            });
-                                        }),
+                                        .click(
+                                            theme,
+                                            move |_, _, app| {
+                                                let _ = confirm_target.update(app, |this, cx| {
+                                                    this.confirm_model_delete();
+                                                    cx.notify();
+                                                });
+                                            },
+                                        ),
                                     ),
                             ),
                     ),

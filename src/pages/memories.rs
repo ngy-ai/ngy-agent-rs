@@ -348,11 +348,7 @@ impl Shell {
                                 .text_xs()
                                 .text_color(theme.primary)
                                 .cursor_pointer()
-                                .child(trf(
-                                    self.lang,
-                                    "guiOpenSourceTask",
-                                    &[&short_id(&task_id)],
-                                ))
+                                .child(trf(self.lang, "guiOpenSourceTask", &[&short_id(&task_id)]))
                                 .click(theme, move |_, window, app| {
                                     let session_id = session_id.clone();
                                     let task_id = task_id.clone();
@@ -365,16 +361,14 @@ impl Shell {
                         );
                     }
                     None => {
-                        meta = meta.child(
-                            div()
-                                .text_xs()
-                                .text_color(theme.muted_foreground)
-                                .child(trf(
+                        meta =
+                            meta.child(div().text_xs().text_color(theme.muted_foreground).child(
+                                trf(
                                     self.lang,
                                     "guiTaskLabel",
                                     &[&dash_if_empty(&memory.source_task_id)],
-                                )),
-                        );
+                                ),
+                            ));
                     }
                 }
                 entry = entry.child(

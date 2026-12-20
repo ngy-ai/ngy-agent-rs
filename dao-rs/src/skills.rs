@@ -315,4 +315,3 @@ fn split_prefix(text: &str) -> (String, String) {
     }
     (String::new(), text.to_string())
 }
-

@@ -9,10 +9,7 @@ use std::rc::Rc;
 
 use crate::*;
 
-pub(crate) fn load_skills(
-    store: &dao_rs::Store,
-    lang: Lang,
-) -> Result<SkillsLoad, String> {
+pub(crate) fn load_skills(store: &dao_rs::Store, lang: Lang) -> Result<SkillsLoad, String> {
     // `stored_skill_roots` returns `None` for "never configured" and `Some([])` for
     // "configured empty", and `resolve_roots` needs both cases to stay distinct —
     // the empty list still falls through to `SKILLS_ROOT`, as the source does.
@@ -585,10 +582,12 @@ impl Shell {
                             .border_1()
                             .border_color(theme.border)
                             .bg(theme.background)
-                            .child(div().text_sm().child(format!(
-                                "{} ({name})",
-                                tr(self.lang, "skillDeleteConfirm")
-                            )))
+                            .child(
+                                div().text_sm().child(format!(
+                                    "{} ({name})",
+                                    tr(self.lang, "skillDeleteConfirm")
+                                )),
+                            )
                             .child(
                                 h_flex()
                                     .gap_2()
@@ -600,12 +599,15 @@ impl Shell {
                                             false,
                                         )
                                         .id("cancel-skill-delete")
-                                        .click(theme, move |_, _, app| {
-                                            let _ = cancel_target.update(app, |this, cx| {
-                                                this.cancel_skill_delete();
-                                                cx.notify();
-                                            });
-                                        }),
+                                        .click(
+                                            theme,
+                                            move |_, _, app| {
+                                                let _ = cancel_target.update(app, |this, cx| {
+                                                    this.cancel_skill_delete();
+                                                    cx.notify();
+                                                });
+                                            },
+                                        ),
                                     )
                                     .child(
                                         action_button(
@@ -614,12 +616,15 @@ impl Shell {
                                             true,
                                         )
                                         .id("confirm-skill-delete")
-                                        .click(theme, move |_, _, app| {
-                                            let _ = confirm_target.update(app, |this, cx| {
-                                                this.confirm_skill_delete();
-                                                cx.notify();
-                                            });
-                                        }),
+                                        .click(
+                                            theme,
+                                            move |_, _, app| {
+                                                let _ = confirm_target.update(app, |this, cx| {
+                                                    this.confirm_skill_delete();
+                                                    cx.notify();
+                                                });
+                                            },
+                                        ),
                                     ),
                             ),
                     ),

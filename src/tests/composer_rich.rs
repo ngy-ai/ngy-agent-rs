@@ -1,8 +1,8 @@
 //! 富输入区的纯语义：触发词、行范围、候选排序、发送前展开与图片落盘。
 
 use crate::pages::tasks::composer_rich::{
-    ComposerMentionItem, ComposerMentionKind, ComposerSpan, ComposerToken, composer_file_item,
-    composer_token_opens_file, composer_trigger_at, compose_composer_prompt, file_token_label,
+    ComposerMentionItem, ComposerMentionKind, ComposerSpan, ComposerToken, compose_composer_prompt,
+    composer_file_item, composer_token_opens_file, composer_trigger_at, file_token_label,
     filter_composer_files, filter_composer_skills, is_image_path, save_pasted_image_in,
     split_file_range,
 };
@@ -185,7 +185,10 @@ fn a_pasted_image_is_written_under_the_attachments_folder() {
             .as_nanos()
     ));
     let path = save_pasted_image_in(&dir, b"\x89PNG\r\n\x1a\n", "PNG").expect("save image");
-    assert_eq!(path.extension().and_then(|value| value.to_str()), Some("png"));
+    assert_eq!(
+        path.extension().and_then(|value| value.to_str()),
+        Some("png")
+    );
     assert_eq!(std::fs::read(&path).unwrap(), b"\x89PNG\r\n\x1a\n");
     assert!(is_image_path(&path));
     std::fs::remove_dir_all(&dir).ok();

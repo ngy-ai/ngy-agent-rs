@@ -14,7 +14,8 @@ fn each_category_picks_the_same_key_the_source_does() {
     assert_eq!(event_payload("llm_request", request), "{\n  \"a\": 2\n}");
 
     // llm_response: response first, then raw_response, then response_payload.
-    let response = r#"{"response": {"a": 1}, "raw_response": {"a": 2}, "response_payload": {"a": 3}}"#;
+    let response =
+        r#"{"response": {"a": 1}, "raw_response": {"a": 2}, "response_payload": {"a": 3}}"#;
     assert_eq!(event_payload("llm_response", response), "{\n  \"a\": 1\n}");
     let response = r#"{"raw_response": {"a": 2}, "response_payload": {"a": 3}}"#;
     assert_eq!(event_payload("llm_response", response), "{\n  \"a\": 2\n}");
@@ -30,9 +31,15 @@ fn each_category_picks_the_same_key_the_source_does() {
 #[test]
 fn other_categories_keep_the_whole_object() {
     let tool = r#"{"name": "exec_command", "ok": true}"#;
-    assert_eq!(event_payload("tool_call", tool), "{\n  \"name\": \"exec_command\",\n  \"ok\": true\n}");
+    assert_eq!(
+        event_payload("tool_call", tool),
+        "{\n  \"name\": \"exec_command\",\n  \"ok\": true\n}"
+    );
     // The category comparison is case-insensitive and ignores casing of the key list.
-    assert_eq!(event_payload("LLM_REQUEST", r#"{"raw_request": {"x": 1}}"#), "{\n  \"x\": 1\n}");
+    assert_eq!(
+        event_payload("LLM_REQUEST", r#"{"raw_request": {"x": 1}}"#),
+        "{\n  \"x\": 1\n}"
+    );
 }
 
 /// Data that is not JSON is shown as it is, not pretty-printed (the source's
@@ -51,7 +58,10 @@ fn string_payloads_follow_safe_stringify() {
     let plain = r#"{"raw_request": "not json"}"#;
     assert_eq!(event_payload("llm_request", plain), "not json");
     // The whole `data` column can be a JSON string literal too.
-    assert_eq!(event_payload("tool_call", "\"{\\\"a\\\": 1}\""), "{\n  \"a\": 1\n}");
+    assert_eq!(
+        event_payload("tool_call", "\"{\\\"a\\\": 1}\""),
+        "{\n  \"a\": 1\n}"
+    );
     assert_eq!(event_payload("tool_call", "\"plain\""), "plain");
 }
 

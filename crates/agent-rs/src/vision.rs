@@ -192,9 +192,7 @@ pub fn redact_image_payload(value: &Value) -> Value {
                     .collect(),
             )
         }
-        Value::Array(items) => {
-            Value::Array(items.iter().map(redact_image_payload).collect())
-        }
+        Value::Array(items) => Value::Array(items.iter().map(redact_image_payload).collect()),
         other => other.clone(),
     }
 }
@@ -209,10 +207,8 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir = std::env::temp_dir().join(format!(
-            "ngy-vision-{name}-{}-{stamp}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("ngy-vision-{name}-{}-{stamp}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join(format!("image.{extension}"));
         fs::write(&path, bytes).unwrap();
@@ -279,15 +275,15 @@ mod tests {
     fn tool_image_message_attaches_or_explains_missing_files() {
         let path = scratch("tool", "png", b"\x89PNG\r\n\x1a\n");
         let image = ToolImage::new(path.to_string_lossy(), "image/png");
-        let message = build_tool_image_message(
-            &[("shot".to_string(), image.clone())],
-            true,
-        )
-        .expect("image message");
+        let message = build_tool_image_message(&[("shot".to_string(), image.clone())], true)
+            .expect("image message");
         assert_eq!(message["role"], "user");
         let parts = message["content"].as_array().unwrap();
         assert_eq!(parts[0]["text"], IMAGE_MESSAGE_TEXT);
-        assert_eq!(parts[1]["text"], format!("shot: {}", path.to_string_lossy()));
+        assert_eq!(
+            parts[1]["text"],
+            format!("shot: {}", path.to_string_lossy())
+        );
         assert_eq!(parts[2]["image_url"]["detail"], "auto");
         assert!(
             parts[2]["image_url"]["url"]

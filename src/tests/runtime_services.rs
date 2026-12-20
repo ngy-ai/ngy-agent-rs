@@ -18,7 +18,10 @@ fn startup_runs_recovery_and_retention_services() {
         .find("shell.watch_selected_task(window, cx);")
         .expect("selected-task watch is started");
     assert!(services < env_task);
-    assert!(env_task < watch, "a forced running selection must still start polls");
+    assert!(
+        env_task < watch,
+        "a forced running selection must still start polls"
+    );
 
     let runner = include_str!("../../crates/agent-rs/src/runner.rs");
     assert!(runner.contains("spawn_task_naming"));

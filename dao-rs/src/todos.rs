@@ -55,9 +55,10 @@ impl Store {
         if session_id.is_empty() {
             return Ok(false);
         }
-        let removed = self
-            .conn
-            .execute("DELETE FROM session_todos WHERE session_id = ?1", [session_id])?;
+        let removed = self.conn.execute(
+            "DELETE FROM session_todos WHERE session_id = ?1",
+            [session_id],
+        )?;
         Ok(removed > 0)
     }
 }

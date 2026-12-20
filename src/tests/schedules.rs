@@ -34,9 +34,18 @@ mod schedule_labels {
     /// timestamp is the live answer.
     #[test]
     fn next_run_tells_paused_from_never() {
-        assert_eq!(next_run_label(&schedule("0 9 * * *", false), Lang::ZhCn), "已暂停");
-        assert_eq!(next_run_label(&schedule("0 9 31 2 *", true), Lang::ZhCn), "从未");
-        assert_eq!(next_run_label(&schedule("不是 cron", true), Lang::ZhCn), "表达式无效");
+        assert_eq!(
+            next_run_label(&schedule("0 9 * * *", false), Lang::ZhCn),
+            "已暂停"
+        );
+        assert_eq!(
+            next_run_label(&schedule("0 9 31 2 *", true), Lang::ZhCn),
+            "从未"
+        );
+        assert_eq!(
+            next_run_label(&schedule("不是 cron", true), Lang::ZhCn),
+            "表达式无效"
+        );
         let next = next_run_label(&schedule("0 9 * * *", true), Lang::ZhCn);
         assert_eq!(next.len(), "2026-12-11 09:00:00".len(), "{next}");
         assert!(next.starts_with("20"), "{next}");
@@ -51,7 +60,10 @@ mod schedule_labels {
         assert_eq!(task_status_label("nonsense", Lang::ZhCn), "未知");
         assert_eq!(trigger_label("manual", Lang::ZhCn), "手动触发");
         assert_eq!(trigger_label("something", Lang::ZhCn), "定时触发");
-        assert_eq!(permission_mode_label("auto_approve", Lang::ZhCn), "自动批准");
+        assert_eq!(
+            permission_mode_label("auto_approve", Lang::ZhCn),
+            "自动批准"
+        );
         // Unknown values are shown as themselves, not blanked.
         assert_eq!(permission_mode_label("custom", Lang::ZhCn), "custom");
     }

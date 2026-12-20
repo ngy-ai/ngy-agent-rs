@@ -20,8 +20,7 @@ pub(super) fn build_llm_request(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
             fields.push(ctx.field(key, value));
         }
     }
-    let message_count = number_of(get(data, "message_count"))
-        .unwrap_or(messages.len() as i64);
+    let message_count = number_of(get(data, "message_count")).unwrap_or(messages.len() as i64);
     if message_count != 0 {
         fields.push(ctx.field("message_count", &Value::from(message_count)));
     }
@@ -82,9 +81,15 @@ pub(super) fn build_llm_request(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
     let headline = match number_of(get(data, "step")) {
         Some(step) => fill(
             &ctx.text("llmRequest"),
-            &[("step", step.to_string()), ("count", message_count.to_string())],
+            &[
+                ("step", step.to_string()),
+                ("count", message_count.to_string()),
+            ],
         ),
-        None => fill(&ctx.text("llmRequestNoStep"), &[("count", message_count.to_string())]),
+        None => fill(
+            &ctx.text("llmRequestNoStep"),
+            &[("count", message_count.to_string())],
+        ),
     };
     view(Tone::Info, headline, fields, sections)
 }
@@ -127,7 +132,7 @@ pub(super) fn build_llm_response(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
         let lines = thinking.split('\n').count().to_string();
         let meta = fill(&ctx.text("thinkingMeta"), &[("lines", lines)]);
         sections.push(Section {
-        mono: false,
+            mono: false,
             kind: SectionKind::Thinking,
             title: ctx.text("sectionThinking"),
             text: thinking,
@@ -136,11 +141,12 @@ pub(super) fn build_llm_response(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
             items: Vec::new(),
         });
     }
-    let content = get(data, "content").or_else(|| message.and_then(|message| message.get("content")));
+    let content =
+        get(data, "content").or_else(|| message.and_then(|message| message.get("content")));
     let content_text = message_content_text(ctx, content);
     if !content_text.is_empty() && content_text != ctx.text("emptyMessage") {
         sections.push(Section {
-        mono: false,
+            mono: false,
             kind: SectionKind::Text,
             title: ctx.text("sectionContent"),
             text: content_text,
@@ -170,7 +176,10 @@ pub(super) fn build_llm_response(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
         if let Some(step) = number_of(get(data, "step")) {
             fill(
                 &ctx.text("llmResponseTools"),
-                &[("step", step.to_string()), ("count", calls.len().to_string())],
+                &[
+                    ("step", step.to_string()),
+                    ("count", calls.len().to_string()),
+                ],
             )
         } else {
             fill(&ctx.text("llmResponseNoStep"), &[])

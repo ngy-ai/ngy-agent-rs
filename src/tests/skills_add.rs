@@ -28,10 +28,7 @@ fn adding_a_root_trims_and_refuses_a_case_insensitive_duplicate() {
     let next = added_skill_root(&current, "  E:/other  ")
         .expect("not duplicate")
         .expect("not blank");
-    assert_eq!(
-        next,
-        roots(&[("E:/skills", true), ("E:/other", false)])
-    );
+    assert_eq!(next, roots(&[("E:/skills", true), ("E:/other", false)]));
     // The very first root becomes the default.
     let first = added_skill_root(&[], "E:/skills")
         .expect("not duplicate")

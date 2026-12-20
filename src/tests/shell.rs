@@ -371,7 +371,11 @@ mod localized_shell {
         for (_, text) in crate::tests::source::FILES {
             keys.extend(keys_asked_of(printable(text)));
         }
-        assert!(keys.len() >= 200, "只扫到 {} 个键，扫描器写错了", keys.len());
+        assert!(
+            keys.len() >= 200,
+            "只扫到 {} 个键，扫描器写错了",
+            keys.len()
+        );
         for key in &keys {
             assert!(
                 i18n::has_key(Lang::En, key),
@@ -451,8 +455,7 @@ mod localized_shell {
             // 前面不能接着标识符字符，`attr(` 里的 `tr(` 才有这种前缀。
             let starts_call = chars[i] == 't'
                 && chars[i + 1] == 'r'
-                && (chars[i + 2] == '('
-                    || (chars[i + 2] == 'f' && chars.get(i + 3) == Some(&'(')))
+                && (chars[i + 2] == '(' || (chars[i + 2] == 'f' && chars.get(i + 3) == Some(&'(')))
                 && (i == 0 || !(chars[i - 1].is_alphanumeric() || chars[i - 1] == '_'));
             if !starts_call {
                 i += 1;
@@ -646,6 +649,9 @@ mod memory_selection {
             "已删除 0 条；其余 2 条已不存在。"
         );
         // 另一档也过一遍：占位符是按顺序换的，换错顺序这句话就会把两个数字对调。
-        assert_eq!(batch_delete_notice(1, 3, Lang::En), "Deleted 1; the other 2 no longer exist.");
+        assert_eq!(
+            batch_delete_notice(1, 3, Lang::En),
+            "Deleted 1; the other 2 no longer exist."
+        );
     }
 }

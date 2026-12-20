@@ -60,7 +60,10 @@ fn a_root_without_a_folder_name_changes_nothing() {
     assert_eq!(workspace_name_from_root(""), None);
     assert_eq!(workspace_name_from_root("   "), None);
     assert_eq!(workspace_name_from_root(r"E:\"), None);
-    assert_eq!(workspace_name_from_root(r"\\server\share\\"), Some("share".to_string()));
+    assert_eq!(
+        workspace_name_from_root(r"\\server\share\\"),
+        Some("share".to_string())
+    );
 }
 
 #[test]

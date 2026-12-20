@@ -62,7 +62,12 @@ impl Shell {
     /// composer and switch to the tasks page, like the source's
     /// `setComposerInsert({kind: "text"})` + `setActiveMenu("tasks")`.
     pub(crate) fn submit_skill_add_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let brief = self.skill_add_brief_input.read(cx).value().trim().to_string();
+        let brief = self
+            .skill_add_brief_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_string();
         if brief.is_empty() {
             return;
         }
@@ -148,7 +153,12 @@ impl Shell {
         if self.skill_add_busy {
             return;
         }
-        let url = self.skill_add_github_input.read(cx).value().trim().to_string();
+        let url = self
+            .skill_add_github_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_string();
         if url.is_empty() {
             return;
         }
@@ -203,7 +213,10 @@ impl Shell {
 
     /// A successful install rescans the roots and closes; a failed rescan leaves
     /// the dialog open with the error, like the source's `onInstallFiles`.
-    fn finish_skill_install(&mut self, result: Result<skill_rs::InstalledSkill, skill_rs::SourceError>) {
+    fn finish_skill_install(
+        &mut self,
+        result: Result<skill_rs::InstalledSkill, skill_rs::SourceError>,
+    ) {
         match result {
             Ok(_) => match self.reload_skills() {
                 Ok(()) => self.close_skill_add(),
@@ -381,7 +394,12 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let weak: WeakEntity<Self> = cx.weak_entity();
-        let ready = !self.skill_add_brief_input.read(cx).value().trim().is_empty()
+        let ready = !self
+            .skill_add_brief_input
+            .read(cx)
+            .value()
+            .trim()
+            .is_empty()
             && !self.skill_add_busy;
         let back_target = weak.clone();
         let submit_target = weak;
@@ -470,7 +488,8 @@ impl Shell {
                                 }
                                 // 与新建工作空间同一个原生 picker，带上 owner 才是
                                 // 模态的：对话框没关之前点不回主窗口（ADR-173）。
-                                let picked = crate::dialogs::pick_zip(crate::dialogs::owner_hwnd(window));
+                                let picked =
+                                    crate::dialogs::pick_zip(crate::dialogs::owner_hwnd(window));
                                 let _ = zip_target.update(app, |this, cx| {
                                     this.install_skill_zip(picked);
                                     cx.notify();
@@ -484,7 +503,8 @@ impl Shell {
                                 if busy {
                                     return;
                                 }
-                                let picked = crate::dialogs::pick_folder(crate::dialogs::owner_hwnd(window));
+                                let picked =
+                                    crate::dialogs::pick_folder(crate::dialogs::owner_hwnd(window));
                                 let _ = folder_target.update(app, |this, cx| {
                                     this.install_skill_folder(picked);
                                     cx.notify();
@@ -502,7 +522,12 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let weak: WeakEntity<Self> = cx.weak_entity();
-        let ready = !self.skill_add_github_input.read(cx).value().trim().is_empty()
+        let ready = !self
+            .skill_add_github_input
+            .read(cx)
+            .value()
+            .trim()
+            .is_empty()
             && !self.skill_add_busy;
         let back_target = weak.clone();
         let import_target = weak;

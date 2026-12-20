@@ -16,8 +16,7 @@ use crate::tools::memory_notes::{
 };
 use crate::tools::{ToolEnv, ToolOutcome};
 
-const DISABLED_TEXT: &str =
-    "Memory is disabled for this deployment: nothing is stored and nothing can be recalled. \
+const DISABLED_TEXT: &str = "Memory is disabled for this deployment: nothing is stored and nothing can be recalled. \
      Answer from this conversation instead.";
 const DISABLED_ERROR: &str = "memory is disabled for this deployment.";
 
@@ -244,9 +243,7 @@ pub fn save(env: &ToolEnv, arguments: &Map<String, Value>) -> ToolOutcome {
             }),
         );
     }
-    let replaced = existing
-        .iter()
-        .any(|item| item.name == normalized.name);
+    let replaced = existing.iter().any(|item| item.name == normalized.name);
 
     if !memory_enabled(env) {
         return disabled_save();

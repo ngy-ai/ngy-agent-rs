@@ -140,11 +140,7 @@ fn get_task(env: &ToolEnv, task_id: &str) -> Result<Option<BoardTask>, Failure> 
         .cloned())
 }
 
-fn create_task(
-    env: &ToolEnv,
-    subject: &str,
-    description: &str,
-) -> Result<BoardTask, Failure> {
+fn create_task(env: &ToolEnv, subject: &str, description: &str) -> Result<BoardTask, Failure> {
     let board_id = board_id(env)?;
     if let Some(store) = &env.store {
         let store = store
@@ -223,11 +219,7 @@ fn update_task(
     Ok(Some(task.clone()))
 }
 
-fn claim_task(
-    env: &ToolEnv,
-    task_id: &str,
-    owner: &str,
-) -> Result<Option<BoardTask>, Failure> {
+fn claim_task(env: &ToolEnv, task_id: &str, owner: &str) -> Result<Option<BoardTask>, Failure> {
     let board_id = board_id(env)?;
     if let Some(store) = &env.store {
         let store = store
@@ -247,11 +239,7 @@ fn claim_task(
     else {
         return Ok(None);
     };
-    let unowned = task
-        .owner
-        .as_deref()
-        .map(str::is_empty)
-        .unwrap_or(true);
+    let unowned = task.owner.as_deref().map(str::is_empty).unwrap_or(true);
     if task.status != "pending" || !unowned {
         return Ok(None);
     }
@@ -329,10 +317,7 @@ pub fn update(env: &ToolEnv, arguments: &Map<String, Value>) -> ToolOutcome {
             updated.blocked_by.join(", ")
         };
         Ok(outcome(
-            format!(
-                "Updated {} blocked by: {blocked}{note}",
-                updated.task_id
-            ),
+            format!("Updated {} blocked by: {blocked}{note}", updated.task_id),
             json!({"success": true, "task": task_value(&updated)}),
         ))
     })
@@ -410,10 +395,7 @@ pub fn complete(env: &ToolEnv, arguments: &Map<String, Value>) -> ToolOutcome {
             text.push_str("\nUnblocked: ");
             text.push_str(&listed.join(", "));
         }
-        let ids: Vec<String> = unblocked
-            .iter()
-            .map(|task| task.task_id.clone())
-            .collect();
+        let ids: Vec<String> = unblocked.iter().map(|task| task.task_id.clone()).collect();
         Ok(outcome(
             text,
             json!({

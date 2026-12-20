@@ -211,9 +211,7 @@ impl Shell {
                         })
                         .map(|session| session.session_id.clone());
                     match next {
-                        Some(session_id) => {
-                            self.select_console_session(session_id, window, cx)
-                        }
+                        Some(session_id) => self.select_console_session(session_id, window, cx),
                         None => {
                             self.selected_session = None;
                             clear_task_selection(self);
@@ -253,11 +251,7 @@ impl Shell {
             .border_1()
             .border_color(theme.border)
             .bg(theme.background)
-            .child(
-                div()
-                    .text_sm()
-                    .child(tr(lang, "sessionRename").to_string()),
-            );
+            .child(div().text_sm().child(tr(lang, "sessionRename").to_string()));
         if let Some(input) = &self.session_menu.rename_input {
             card = card.child(Input::new(input).w_full());
         }

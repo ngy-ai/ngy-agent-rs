@@ -127,7 +127,10 @@ fn display_math_and_trailing_heading_hashes_match_the_source() {
 #[test]
 fn inline_markers_compose_and_snake_case_does_not_become_italic() {
     let spans = parse_inline("**bold** *it* `code` [link](https://x) snake_case");
-    let joined: String = spans.iter().map(|span| span.text.as_str()).collect::<String>();
+    let joined: String = spans
+        .iter()
+        .map(|span| span.text.as_str())
+        .collect::<String>();
     assert_eq!(joined, "bold it code link snake_case");
 
     let bold = spans.iter().find(|span| span.text == "bold").unwrap();
@@ -138,7 +141,10 @@ fn inline_markers_compose_and_snake_case_does_not_become_italic() {
     assert!(code.style.code);
     let link = spans.iter().find(|span| span.text == "link").unwrap();
     assert!(link.style.link);
-    let plain = spans.iter().find(|span| span.text.contains("snake_case")).unwrap();
+    let plain = spans
+        .iter()
+        .find(|span| span.text.contains("snake_case"))
+        .unwrap();
     assert!(!plain.style.italic);
     assert!(!plain.style.bold);
 }
@@ -148,9 +154,19 @@ fn nested_bold_code_and_escaped_markers_keep_their_text() {
     let spans = parse_inline("**a `b` c** \\*literal\\* ~~gone~~");
     let text: String = spans.iter().map(|span| span.text.as_str()).collect();
     assert_eq!(text, "a b c *literal* gone");
-    assert!(spans.iter().any(|span| span.text == "a " && span.style.bold));
-    assert!(spans
-        .iter()
-        .any(|span| span.text == "b" && span.style.bold && span.style.code));
-    assert!(spans.iter().any(|span| span.text == "gone" && span.style.strike));
+    assert!(
+        spans
+            .iter()
+            .any(|span| span.text == "a " && span.style.bold)
+    );
+    assert!(
+        spans
+            .iter()
+            .any(|span| span.text == "b" && span.style.bold && span.style.code)
+    );
+    assert!(
+        spans
+            .iter()
+            .any(|span| span.text == "gone" && span.style.strike)
+    );
 }

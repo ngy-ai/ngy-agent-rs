@@ -108,12 +108,9 @@ impl Shell {
         let body = if self.code.git_busy {
             self.code_source_note(theme, tr(lang, "codeLoading"))
         } else if let Some(error) = &self.code.git_error {
-            v_flex().p_2().child(
-                div()
-                    .text_xs()
-                    .text_color(theme.red)
-                    .child(error.clone()),
-            )
+            v_flex()
+                .p_2()
+                .child(div().text_xs().text_color(theme.red).child(error.clone()))
         } else if let Some(git) = &self.code.git {
             if !git.is_repo {
                 let mut block = self.code_source_note(theme, tr(lang, "codeGitNoRepo"));
@@ -129,38 +126,27 @@ impl Shell {
                 block
             } else {
                 let branch = code_git_branch_label(git);
-                let mut block = v_flex()
-                    .p_2()
-                    .gap_2()
-                    .w_full()
-                    .child(
+                let mut block = v_flex().p_2().gap_2().w_full().child(
+                    h_flex().items_center().gap_2().child(
                         h_flex()
                             .items_center()
-                            .gap_2()
+                            .gap_1()
+                            .flex_1()
+                            .min_w(px(0.))
                             .child(
-                                h_flex()
-                                    .items_center()
-                                    .gap_1()
-                                    .flex_1()
-                                    .min_w(px(0.))
-                                    .child(
-                                        Icon::new(IconName::GitBranch)
-                                            .size(px(12.))
-                                            .text_color(theme.muted_foreground),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_xs()
-                                            .whitespace_nowrap()
-                                            .text_ellipsis()
-                                            .child(if branch.is_empty() {
-                                                tr(lang, "codeGitBranch").to_string()
-                                            } else {
-                                                branch.to_string()
-                                            }),
-                                    ),
-                            ),
-                    );
+                                Icon::new(IconName::GitBranch)
+                                    .size(px(12.))
+                                    .text_color(theme.muted_foreground),
+                            )
+                            .child(div().text_xs().whitespace_nowrap().text_ellipsis().child(
+                                if branch.is_empty() {
+                                    tr(lang, "codeGitBranch").to_string()
+                                } else {
+                                    branch.to_string()
+                                },
+                            )),
+                    ),
+                );
                 if !git.message.is_empty() {
                     block = block.child(
                         div()
@@ -267,11 +253,7 @@ impl Shell {
                                     .size(px(12.))
                                     .text_color(theme.muted_foreground),
                             )
-                            .child(
-                                gpui_kit::img(folder_icon)
-                                    .size(px(15.))
-                                    .into_any_element(),
-                            )
+                            .child(gpui_kit::img(folder_icon).size(px(15.)).into_any_element())
                             .child(
                                 div()
                                     .flex_1()
@@ -326,7 +308,10 @@ impl Shell {
             GitChangeTone::Added => theme.primary,
             GitChangeTone::Modified => theme.foreground,
         };
-        let badge = status.chars().find(|ch| ch.is_ascii_alphabetic()).unwrap_or('?');
+        let badge = status
+            .chars()
+            .find(|ch| ch.is_ascii_alphabetic())
+            .unwrap_or('?');
         let name = path.rsplit('/').next().unwrap_or(&path).to_string();
         h_flex()
             .id(SharedString::from(format!(

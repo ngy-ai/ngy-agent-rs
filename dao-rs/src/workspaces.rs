@@ -159,7 +159,8 @@ impl Store {
     pub fn get_workspace(&self, workspace_id: &str) -> rusqlite::Result<Option<Workspace>> {
         let sql = format!("{WORKSPACE_COLUMNS} WHERE w.workspace_id = ?1 {WORKSPACE_GROUP}");
         let mut stmt = self.conn.prepare(&sql)?;
-        stmt.query_row([workspace_id], workspace_from_row).optional()
+        stmt.query_row([workspace_id], workspace_from_row)
+            .optional()
     }
 
     /// `POST /api/workspaces`.
@@ -167,7 +168,10 @@ impl Store {
     /// The schema runs on the raw text and the route then strips both fields, so
     /// `"  "` passes the length check and stores `""` — the same row the source
     /// writes.
-    pub fn create_workspace(&self, input: WorkspaceInput) -> Result<Workspace, WorkspaceWriteError> {
+    pub fn create_workspace(
+        &self,
+        input: WorkspaceInput,
+    ) -> Result<Workspace, WorkspaceWriteError> {
         check_length("name", &input.name, MAX_WORKSPACE_NAME_CHARS)?;
         check_length("root_path", &input.root_path, MAX_WORKSPACE_ROOT_CHARS)?;
         if root_path_taken(&self.conn, &input.root_path, None)? {
@@ -214,8 +218,7 @@ impl Store {
             .as_deref()
             .map(str::trim)
             .unwrap_or(&current.root_path);
-        if patch.root_path.is_some()
-            && root_path_taken(&self.conn, root_path, Some(workspace_id))?
+        if patch.root_path.is_some() && root_path_taken(&self.conn, root_path, Some(workspace_id))?
         {
             return Err(WorkspaceWriteError::DuplicateRoot);
         }

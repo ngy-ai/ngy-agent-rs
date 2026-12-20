@@ -113,9 +113,7 @@ pub fn parse_record(
     }
 
     if require_scope {
-        let scope = py_text_or_empty(payload.get("scope"))
-            .trim()
-            .to_lowercase();
+        let scope = py_text_or_empty(payload.get("scope")).trim().to_lowercase();
         if !SCOPES.contains(&scope.as_str()) {
             return Err("scope must be 'persistent' or 'current_task'.".to_string());
         }
@@ -252,7 +250,10 @@ pub fn rank_memories(records: &[Memory], query: &str, limit: usize) -> Vec<Memor
 /// timestamps (the source's `InMemoryMemoryStore` has none either).
 pub fn memory_to_value(record: &Memory, include_timestamps: bool) -> Value {
     let mut map = Map::new();
-    map.insert("memory_id".to_string(), Value::String(record.memory_id.clone()));
+    map.insert(
+        "memory_id".to_string(),
+        Value::String(record.memory_id.clone()),
+    );
     map.insert("name".to_string(), Value::String(record.name.clone()));
     map.insert("type".to_string(), Value::String(record.kind.clone()));
     map.insert(

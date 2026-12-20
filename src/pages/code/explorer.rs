@@ -600,11 +600,7 @@ fn fill_code_explorer_menu(
                         cx.write_to_clipboard(ClipboardItem::new_string(full));
                     }
                     CodeExplorerMenuEntry::Rename => {
-                        this.open_code_prompt(
-                            CodePrompt::Rename { path: target_path },
-                            window,
-                            cx,
-                        );
+                        this.open_code_prompt(CodePrompt::Rename { path: target_path }, window, cx);
                     }
                     CodeExplorerMenuEntry::Delete => {
                         this.code.delete_pending = Some(target_path);

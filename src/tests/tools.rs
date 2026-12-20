@@ -416,16 +416,28 @@ mod tool_detail {
             empty_schema_json: None,
             agent_ids: &[],
         };
-        assert_eq!(shown_tool_description(&english_only, true, Lang::ZhCn), "English only");
-        assert_eq!(shown_tool_description(&english_only, false, Lang::ZhCn), "English only");
+        assert_eq!(
+            shown_tool_description(&english_only, true, Lang::ZhCn),
+            "English only"
+        );
+        assert_eq!(
+            shown_tool_description(&english_only, false, Lang::ZhCn),
+            "English only"
+        );
 
         let silent = ToolSpec {
             description: "",
             name: "silent",
             ..english_only
         };
-        assert_eq!(shown_tool_description(&silent, true, Lang::ZhCn), "暂无描述");
-        assert_eq!(shown_tool_description(&silent, false, Lang::ZhCn), "暂无描述");
+        assert_eq!(
+            shown_tool_description(&silent, true, Lang::ZhCn),
+            "暂无描述"
+        );
+        assert_eq!(
+            shown_tool_description(&silent, false, Lang::ZhCn),
+            "暂无描述"
+        );
         // 六档里只有简繁两档有中文描述，法德俄三档的「跟着界面语言」也是英文——
         // 所以工具页那颗图标开关在这三档下不画（`descriptions_follow_chinese`）。
         assert!(descriptions_follow_chinese(Lang::ZhCn));
@@ -435,7 +447,10 @@ mod tool_detail {
         assert!(!description_in_english(Lang::ZhCn, false));
         assert!(description_in_english(Lang::ZhCn, true));
         // 门禁那句话六档不同（不是六份都写同一句中文）。
-        assert_eq!(permission_label("read", Lang::En), "Confirms sensitive reads");
+        assert_eq!(
+            permission_label("read", Lang::En),
+            "Confirms sensitive reads"
+        );
     }
 
     /// 第四列与详情里的标签是同一份名单：`tool_names == None` 是全选，显式列表只算
@@ -483,7 +498,10 @@ mod tool_detail {
             .iter()
             .filter(|tool| tool.category == "computer")
             .count();
-        assert_eq!(computer, 2, "桌面操作两条（computer_observe / computer_control）");
+        assert_eq!(
+            computer, 2,
+            "桌面操作两条（computer_observe / computer_control）"
+        );
         assert_eq!(
             category_title("toolCategoryComputer", Lang::En, computer),
             "Desktop control (2)"

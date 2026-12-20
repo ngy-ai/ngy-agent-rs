@@ -444,15 +444,55 @@ mod manager_search {
         };
 
         // 同一个词，四档给出四个答案——这就是范围存在的理由。
-        assert!(!provider_matches("openai", ProviderScope::Name, Lang::En, &provider));
-        assert!(provider_matches("openai", ProviderScope::Protocol, Lang::En, &provider));
-        assert!(!provider_matches("openai", ProviderScope::Url, Lang::En, &provider));
-        assert!(!provider_matches("openai", ProviderScope::Rpm, Lang::En, &provider));
+        assert!(!provider_matches(
+            "openai",
+            ProviderScope::Name,
+            Lang::En,
+            &provider
+        ));
+        assert!(provider_matches(
+            "openai",
+            ProviderScope::Protocol,
+            Lang::En,
+            &provider
+        ));
+        assert!(!provider_matches(
+            "openai",
+            ProviderScope::Url,
+            Lang::En,
+            &provider
+        ));
+        assert!(!provider_matches(
+            "openai",
+            ProviderScope::Rpm,
+            Lang::En,
+            &provider
+        ));
 
-        assert!(provider_matches("agnes", ProviderScope::Name, Lang::En, &provider));
-        assert!(!provider_matches("agnes", ProviderScope::Rpm, Lang::En, &provider));
-        assert!(provider_matches("agnes", ProviderScope::Url, Lang::En, &provider));
-        assert!(provider_matches("10", ProviderScope::Rpm, Lang::En, &provider));
+        assert!(provider_matches(
+            "agnes",
+            ProviderScope::Name,
+            Lang::En,
+            &provider
+        ));
+        assert!(!provider_matches(
+            "agnes",
+            ProviderScope::Rpm,
+            Lang::En,
+            &provider
+        ));
+        assert!(provider_matches(
+            "agnes",
+            ProviderScope::Url,
+            Lang::En,
+            &provider
+        ));
+        assert!(provider_matches(
+            "10",
+            ProviderScope::Rpm,
+            Lang::En,
+            &provider
+        ));
 
         for needle in ["agnes", "openai", "apihub", "10"] {
             assert!(
@@ -460,13 +500,23 @@ mod manager_search {
                 "All should read every column: {needle}"
             );
         }
-        assert!(!provider_matches("anthropic", ProviderScope::All, Lang::En, &provider));
+        assert!(!provider_matches(
+            "anthropic",
+            ProviderScope::All,
+            Lang::En,
+            &provider
+        ));
 
         let unlimited = Provider {
             rpm_limit: 0,
             ..provider
         };
-        assert!(provider_matches("unlimited", ProviderScope::Rpm, Lang::En, &unlimited));
+        assert!(provider_matches(
+            "unlimited",
+            ProviderScope::Rpm,
+            Lang::En,
+            &unlimited
+        ));
         assert!(
             !provider_matches("0", ProviderScope::Rpm, Lang::En, &unlimited),
             "the page never prints 0, so 0 must not find the row"
@@ -498,11 +548,23 @@ mod manager_search {
         // 同一个词，四档给出四个答案——这就是范围存在的理由。
         assert!(mcp_scope_matches("rain", McpSearchScope::Name, &server));
         assert!(!mcp_scope_matches("rain", McpSearchScope::Target, &server));
-        assert!(!mcp_scope_matches("rain", McpSearchScope::Description, &server));
+        assert!(!mcp_scope_matches(
+            "rain",
+            McpSearchScope::Description,
+            &server
+        ));
         assert!(mcp_scope_matches("bucket", McpSearchScope::Target, &server));
         assert!(!mcp_scope_matches("bucket", McpSearchScope::Name, &server));
-        assert!(mcp_scope_matches("drizzle", McpSearchScope::Description, &server));
-        assert!(!mcp_scope_matches("drizzle", McpSearchScope::Target, &server));
+        assert!(mcp_scope_matches(
+            "drizzle",
+            McpSearchScope::Description,
+            &server
+        ));
+        assert!(!mcp_scope_matches(
+            "drizzle",
+            McpSearchScope::Target,
+            &server
+        ));
 
         for needle in ["rain", "bucket", "drizzle", "stdio"] {
             assert!(
@@ -544,7 +606,10 @@ mod manager_search {
         assert_eq!(first.matched, 23);
         assert_eq!(first.total, 23);
         assert_eq!(first.total_pages, 3);
-        assert_eq!(ids(first.rows), (0..10).map(|i| format!("p{i}")).collect::<Vec<_>>());
+        assert_eq!(
+            ids(first.rows),
+            (0..10).map(|i| format!("p{i}")).collect::<Vec<_>>()
+        );
 
         let third = provider_view(&providers, "", ProviderScope::All, Lang::En, 3);
         assert_eq!(third.page, 3);
@@ -619,17 +684,52 @@ mod manager_search {
         assert_eq!(ModelFlagFilter::OPTIONS.len(), 3, "any, yes, no");
 
         // Any 三档都放行：不过滤就是不筛。
-        assert!(hits(None, ModelFlagFilter::Any, ModelFlagFilter::Any, ModelFlagFilter::Any));
+        assert!(hits(
+            None,
+            ModelFlagFilter::Any,
+            ModelFlagFilter::Any,
+            ModelFlagFilter::Any
+        ));
 
         // 同一个模型，三态给出三个答案——第三档是「撤销」的回去之处。
-        assert!(hits(None, ModelFlagFilter::Yes, ModelFlagFilter::Any, ModelFlagFilter::Any));
-        assert!(!hits(None, ModelFlagFilter::No, ModelFlagFilter::Any, ModelFlagFilter::Any));
-        assert!(!hits(None, ModelFlagFilter::Any, ModelFlagFilter::Yes, ModelFlagFilter::Any));
-        assert!(hits(None, ModelFlagFilter::Any, ModelFlagFilter::No, ModelFlagFilter::Any));
+        assert!(hits(
+            None,
+            ModelFlagFilter::Yes,
+            ModelFlagFilter::Any,
+            ModelFlagFilter::Any
+        ));
+        assert!(!hits(
+            None,
+            ModelFlagFilter::No,
+            ModelFlagFilter::Any,
+            ModelFlagFilter::Any
+        ));
+        assert!(!hits(
+            None,
+            ModelFlagFilter::Any,
+            ModelFlagFilter::Yes,
+            ModelFlagFilter::Any
+        ));
+        assert!(hits(
+            None,
+            ModelFlagFilter::Any,
+            ModelFlagFilter::No,
+            ModelFlagFilter::Any
+        ));
 
         // Provider 按 id 比对：别的端点找不着它。
-        assert!(hits(Some("p1"), ModelFlagFilter::Any, ModelFlagFilter::Any, ModelFlagFilter::Any));
-        assert!(!hits(Some("p2"), ModelFlagFilter::Any, ModelFlagFilter::Any, ModelFlagFilter::Any));
+        assert!(hits(
+            Some("p1"),
+            ModelFlagFilter::Any,
+            ModelFlagFilter::Any,
+            ModelFlagFilter::Any
+        ));
+        assert!(!hits(
+            Some("p2"),
+            ModelFlagFilter::Any,
+            ModelFlagFilter::Any,
+            ModelFlagFilter::Any
+        ));
 
         // 全开是与：一档不合就不见。
         assert!(!hits(

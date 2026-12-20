@@ -123,9 +123,7 @@ impl Shell {
         let content = match self.event_tab {
             EventTab::Reasoning => match reasoning {
                 Some(section) => {
-                    let section = if show_translation
-                        && let Some(text) = translation
-                    {
+                    let section = if show_translation && let Some(text) = translation {
                         let mut translated = section;
                         translated.text = text;
                         translated.meta = String::new();
@@ -136,7 +134,9 @@ impl Shell {
                     render_sections(theme, std::slice::from_ref(&section), false, self.lang)
                         .into_any_element()
                 }
-                None => empty_note(theme, tr(self.lang, "eventReasoningOriginal")).into_any_element(),
+                None => {
+                    empty_note(theme, tr(self.lang, "eventReasoningOriginal")).into_any_element()
+                }
             },
             EventTab::Friendly => match self.friendly_view(event) {
                 Some(view) => render_friendly(theme, &view, self.lang).into_any_element(),
@@ -358,13 +358,11 @@ impl Shell {
                             .border_1()
                             .border_color(theme.border)
                             .bg(theme.background)
-                            .child(
-                                div().text_sm().child(trf(
-                                    self.lang,
-                                    "taskDeleteConfirm",
-                                    &[name],
-                                )),
-                            )
+                            .child(div().text_sm().child(trf(
+                                self.lang,
+                                "taskDeleteConfirm",
+                                &[name],
+                            )))
                             .child(
                                 h_flex()
                                     .gap_2()
@@ -405,8 +403,7 @@ impl Shell {
 /// `RawEventView` height: LLM payloads get the taller window
 /// (`LLM_EDITOR_HEIGHT`, 450), everything else `DEFAULT_EDITOR_HEIGHT` (150).
 pub(crate) fn raw_editor_height(category: &str) -> f32 {
-    if category.eq_ignore_ascii_case("llm_request")
-        || category.eq_ignore_ascii_case("llm_response")
+    if category.eq_ignore_ascii_case("llm_request") || category.eq_ignore_ascii_case("llm_response")
     {
         EVENT_RAW_LLM_HEIGHT
     } else {
@@ -521,12 +518,7 @@ fn render_rows(theme: &Theme, rows: &[crate::events::Field], lang: Lang) -> Div 
             ),
     );
     for (index, row) in rows.iter().enumerate() {
-        let mut line = h_flex()
-            .w_full()
-            .min_w(px(0.))
-            .px_3()
-            .py_1()
-            .gap_3();
+        let mut line = h_flex().w_full().min_w(px(0.)).px_3().py_1().gap_3();
         if index > 0 {
             line = line.border_t_1().border_color(theme.border);
         }

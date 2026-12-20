@@ -245,7 +245,9 @@ fn workspace_writes_match_the_routes() {
                     "{label}: unexpected success"
                 );
                 if let Some(workspace) = workspace {
-                    let generated = expected["workspace_id_generated"].as_bool().unwrap_or(false);
+                    let generated = expected["workspace_id_generated"]
+                        .as_bool()
+                        .unwrap_or(false);
                     assert_eq!(
                         response_json(&workspace, generated),
                         expected["value"],
@@ -272,7 +274,11 @@ fn workspace_writes_match_the_routes() {
                         );
                     }
                 } else {
-                    assert_eq!(expected["stored"], serde_json::Value::Null, "{label}: row gone");
+                    assert_eq!(
+                        expected["stored"],
+                        serde_json::Value::Null,
+                        "{label}: row gone"
+                    );
                     // The cascade, on both sides of the board: this workspace's
                     // rows are gone, the other board's row is not.
                     let (session, board, other) = cascade(&store, &seeded.workspace_id);

@@ -21,7 +21,10 @@ fn untitled_tab(key: &str) -> CodeTab {
 #[test]
 fn untitled_tabs_have_no_path_and_numbered_localized_titles() {
     let tab = untitled_tab(&code_untitled_key(1));
-    assert!(code_tab_is_untitled(&tab), "空路径 + untitled 前缀键是未命名页签");
+    assert!(
+        code_tab_is_untitled(&tab),
+        "空路径 + untitled 前缀键是未命名页签"
+    );
     assert!(tab.path.is_empty(), "未命名页签没有对应文件路径");
     assert_eq!(code_tab_file_name(&tab, Lang::En), "Untitled-1");
     assert_eq!(code_tab_file_name(&tab, Lang::ZhCn), "未命名-1");
@@ -77,7 +80,10 @@ fn retargeting_keeps_untitled_tabs_and_their_key() {
     code.retarget_tab_paths(root);
 
     assert_eq!(code.tabs[0].key, "untitled:1");
-    assert_eq!(code.tabs[0].path, "", "切工作区不能把未命名页签变成路径页签");
+    assert_eq!(
+        code.tabs[0].path, "",
+        "切工作区不能把未命名页签变成路径页签"
+    );
     assert_eq!(code.active_tab.as_deref(), Some("untitled:1"));
 }
 

@@ -91,11 +91,8 @@ pub fn compose_prompt(inputs: &PromptInputs<'_>, emitter: &EventEmitter) -> Comp
             prompt = format!("{prompt}{TODO_SECTION}\n{}", render_todos(&items));
         }
         if !inputs.recalled_memories.is_empty() {
-            prompt = append_memory_context(
-                &prompt,
-                inputs.recalled_memories,
-                inputs.memory_max_chars,
-            );
+            prompt =
+                append_memory_context(&prompt, inputs.recalled_memories, inputs.memory_max_chars);
         }
         if let Some(warning) = inputs.warning {
             if !warning.is_empty() {
@@ -154,11 +151,7 @@ pub fn append_todo_context(system_prompt: &str, todos: &[Value]) -> String {
 
 /// `append_memory_context`: put the index of remembered notes after the plan.
 /// The bodies never enter the prompt; `memory_search` reads them on demand.
-pub fn append_memory_context(
-    system_prompt: &str,
-    memories: &[Memory],
-    max_chars: usize,
-) -> String {
+pub fn append_memory_context(system_prompt: &str, memories: &[Memory], max_chars: usize) -> String {
     let named: Vec<&Memory> = memories
         .iter()
         .filter(|record| !record.name.trim().is_empty())

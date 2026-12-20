@@ -51,13 +51,7 @@ fn file_pane_button_toggles_the_file_column_and_open_reveals_it() {
     state.show_file_pane();
     assert!(state.file_pane_visible, "已展开时重复调用保持展开");
     assert!(
-        next_file_pane_visible(
-            false,
-            Some(WorkbenchPanel::Explorer),
-            None,
-            false,
-            true
-        ),
+        next_file_pane_visible(false, Some(WorkbenchPanel::Explorer), None, false, true),
         "没有活动页签时点按钮应当进入显示（随后打开未命名页签），不能把偏好翻成隐藏"
     );
     let mut dock_closed = WorkbenchState {

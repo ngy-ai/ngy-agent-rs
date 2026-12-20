@@ -60,11 +60,19 @@ impl Shell {
                         v_flex()
                             .gap_1()
                             .flex_1()
-                            .child(caption(tr(self.lang, "guiMemoryDescriptionShortPlaceholder")))
+                            .child(caption(tr(
+                                self.lang,
+                                "guiMemoryDescriptionShortPlaceholder",
+                            )))
                             .child(Input::new(&self.memory_description_input).cleanable(true)),
                     ),
             )
-            .child(memory_kind_row(theme, &self.memory_kind, weak.clone(), self.lang))
+            .child(memory_kind_row(
+                theme,
+                &self.memory_kind,
+                weak.clone(),
+                self.lang,
+            ))
             .child(
                 v_flex()
                     .gap_1()
@@ -285,7 +293,9 @@ impl Shell {
             .map(|store| store.delete_memory(&memory_id));
         match result {
             None => {}
-            Some(Err(error)) => self.memory_write_error = Some(trf(lang, "guiDeleteFailed", &[&error.to_string()])),
+            Some(Err(error)) => {
+                self.memory_write_error = Some(trf(lang, "guiDeleteFailed", &[&error.to_string()]))
+            }
             Some(Ok(false)) => self.memory_write_error = Some("Memory not found.".to_string()),
             Some(Ok(true)) => {
                 if self.open_memory.as_deref() == Some(memory_id.as_str()) {
@@ -359,7 +369,9 @@ impl Shell {
             .map(|store| store.delete_memories(&self.memory_selected));
         match result {
             None => {}
-            Some(Err(error)) => self.memory_write_error = Some(trf(lang, "guiDeleteFailed", &[&error.to_string()])),
+            Some(Err(error)) => {
+                self.memory_write_error = Some(trf(lang, "guiDeleteFailed", &[&error.to_string()]))
+            }
             Some(Ok(deleted)) => {
                 self.memory_selected.clear();
                 if let Err(error) = self.reload_memories() {

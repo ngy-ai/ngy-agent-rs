@@ -72,12 +72,7 @@ impl ContextCompactor {
             &self.emitter,
             step,
         );
-        inject_background_results(
-            messages,
-            self.background.as_deref(),
-            &self.emitter,
-            step,
-        );
+        inject_background_results(messages, self.background.as_deref(), &self.emitter, step);
         inject_team_events(messages, self.team.as_ref(), &self.emitter, step);
         let max_input_tokens = self.provider.config().max_input_tokens.max(0);
         let context = prepare_context(

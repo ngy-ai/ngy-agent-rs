@@ -127,12 +127,15 @@ impl Shell {
                                             false,
                                         )
                                         .id("cancel-mcp-delete")
-                                        .click(theme, move |_, _, app| {
-                                            let _ = cancel_target.update(app, |this, cx| {
-                                                this.cancel_mcp_delete();
-                                                cx.notify();
-                                            });
-                                        }),
+                                        .click(
+                                            theme,
+                                            move |_, _, app| {
+                                                let _ = cancel_target.update(app, |this, cx| {
+                                                    this.cancel_mcp_delete();
+                                                    cx.notify();
+                                                });
+                                            },
+                                        ),
                                     )
                                     .child(
                                         action_button(
@@ -141,12 +144,15 @@ impl Shell {
                                             true,
                                         )
                                         .id("confirm-mcp-delete")
-                                        .click(theme, move |_, _, app| {
-                                            let _ = confirm_target.update(app, |this, cx| {
-                                                this.confirm_mcp_delete();
-                                                cx.notify();
-                                            });
-                                        }),
+                                        .click(
+                                            theme,
+                                            move |_, _, app| {
+                                                let _ = confirm_target.update(app, |this, cx| {
+                                                    this.confirm_mcp_delete();
+                                                    cx.notify();
+                                                });
+                                            },
+                                        ),
                                     ),
                             ),
                     ),
@@ -237,12 +243,7 @@ impl Shell {
                         )),
                 );
             if let Some(error) = &result.error {
-                body = body.child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.red)
-                        .child(error.clone()),
-                );
+                body = body.child(div().text_xs().text_color(theme.red).child(error.clone()));
             }
             if result.ok {
                 let server = if result.server_version.is_empty() {
@@ -253,7 +254,11 @@ impl Shell {
                 body = body.child(section_line(
                     theme,
                     tr(self.lang, "mcpProbeServer"),
-                    if server.is_empty() { "-".to_string() } else { server },
+                    if server.is_empty() {
+                        "-".to_string()
+                    } else {
+                        server
+                    },
                     theme.foreground,
                 ));
                 body = body.child(section_line(
@@ -406,19 +411,16 @@ impl Shell {
         }
 
         body = body.child(
-            h_flex()
-                .gap_2()
-                .justify_end()
-                .child(
-                    action_button(theme, tr(self.lang, "modelFormCancel"), false)
-                        .id("close-mcp-probe")
-                        .click(theme, move |_, _, app| {
-                            let _ = close_target.update(app, |this, cx| {
-                                this.close_mcp_probe();
-                                cx.notify();
-                            });
-                        }),
-                ),
+            h_flex().gap_2().justify_end().child(
+                action_button(theme, tr(self.lang, "modelFormCancel"), false)
+                    .id("close-mcp-probe")
+                    .click(theme, move |_, _, app| {
+                        let _ = close_target.update(app, |this, cx| {
+                            this.close_mcp_probe();
+                            cx.notify();
+                        });
+                    }),
+            ),
         );
 
         div()
@@ -453,7 +455,12 @@ impl Shell {
 }
 
 /// One labelled fact: the key in muted text, the value in the given colour.
-fn section_line(theme: &Theme, label: &'static str, value: String, color: gpui_kit::Hsla) -> AnyElement {
+fn section_line(
+    theme: &Theme,
+    label: &'static str,
+    value: String,
+    color: gpui_kit::Hsla,
+) -> AnyElement {
     h_flex()
         .gap_2()
         .text_xs()
