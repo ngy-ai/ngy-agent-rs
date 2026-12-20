@@ -467,6 +467,10 @@ impl Shell {
                 }
             }
         }
+        // 走查用：`NGY_CODE=<workspace_id>` 直接打开代码模式（与 NGY_TASK 同形）。
+        if let Ok(workspace_id) = std::env::var("NGY_CODE") {
+            shell.open_code_mode(&workspace_id, window, cx);
+        }
         // After the optional `NGY_TASK` selection so a restored/forced selection of
         // a running (or recovered) task also starts the log and confirmation polls.
         shell.watch_selected_task(window, cx);

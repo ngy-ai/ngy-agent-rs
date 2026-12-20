@@ -12,6 +12,7 @@ mod code_ai_column;
 mod code_archive;
 mod code_binary;
 mod code_breadcrumbs;
+mod code_chrome;
 mod code_drop;
 mod code_editor_tabs;
 mod code_live_preview;

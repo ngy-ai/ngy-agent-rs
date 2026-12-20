@@ -38,7 +38,7 @@ impl Render for Shell {
                 .h(viewport.height)
                 .bg(background)
                 .text_color(foreground)
-                .child(self.code_page(viewport.width.as_f32(), cx));
+                .child(self.code_page(viewport.width.as_f32(), window, cx));
             if self.task_prompt_visible() {
                 frame = frame.child(self.task_prompt_modal(cx));
             }

@@ -9528,3 +9528,31 @@ Consequences:
 
 - 事件详情里的每个文本块可以格式化 / 压缩 JSON、中文与 Unicode 转义互转、加 / 去转义，长文本折叠；JSON 对象块可以打开清洗对话框按参数变换并复制结果，事件本身不被改写。
 - 验证：`cargo test --bin ngy-rust-agent --offline` 347 项通过（新增 5 项：`text_transforms`）；`cargo test --workspace --offline` 815 项全部通过。变红验证：`transform_text` 把 `eventTextToUnicode` 错接到 `escape_text` → `unicode_and_escape_pairs_match_the_source` 失败；复原后通过。`text_transforms.json` 连续两次生成 sha256 一致。实拍：`llm_request` 事件展开后显示工具条（非 JSON 时格式化 / 压缩置灰），点「中文转 Unicode」把文本变成 `\uXXXX`，长文本「展开全部 / 收起」正常。
+
+## ADR-275 — 代码模式顶栏：工作区切换、新建工作区、全屏与左侧面板拖动
+
+Status: Accepted (2026-12-20)
+
+Context:
+
+- Rust 代码模式顶栏只有返回、静态工作区名 / 路径、AI 面板与终端开关：不能切换工作区、不能新建工作区、没有全屏按钮；左侧面板宽度固定 `CODE_SIDE_WIDTH = 280`，不能拖动。
+- 源 `CodeModePage.jsx`：顶栏是「工作区」标签 + `WorkspacePicker` 下拉（列出全部工作区、当前带 ✓、选中调 `handleSwitchWorkspace`）+ `+`（打开新建工作区表单）+ 根路径；右侧「全屏」按钮（`codeFullscreenEnter` / `codeFullscreenExit`，切 `immersive`）；左侧面板默认 300、范围 200–480，拖右缘（`startSideResize` 的 ceiling 留 `MIN_EDITOR_WIDTH = 320` 与 AI 列宽度），宽度存 localStorage。
+
+Decision:
+
+1. `src/pages/code/chrome.rs::code_top_bar` 增加 `window` 参数：工作区名称改为 `dropdown_button`（`code-workspace-picker`，列出 `self.data.workspaces`，当前工作区 `active`，选中调 `open_code_mode(&id, window, cx)` 重新准备上下文并绑定该工作区会话）；旁边 `+` 按钮（`code-workspace-add`，调 `open_workspace_create`）与根路径；右侧新增全屏按钮（`code-fullscreen-toggle`，`window.toggle_fullscreen()`，文案按 `window.is_fullscreen()` 在 `codeFullscreenEnter` / `codeFullscreenExit` 间切换）。
+2. `src/pages/code/mod.rs`：`CODE_SIDE_WIDTH` 改为 300（源默认），新增 `CODE_SIDE_MIN_WIDTH = 200.`、`CODE_SIDE_MAX_WIDTH = 480.`；`CodeMode` 加 `side_width: f32`（`prepare_code_context` 初始化为 300）；`code_page` 增加 `window` 参数，侧栏宽度改用 `self.code.side_width`，侧栏右缘挂 `resize_handle::<CodeSideDrag, CodeSideDrag>("code-side-handle", Axis::Horizontal).inside(HandleEdge::Trailing)`，行容器增加 `on_drag_move::<CodeSideDrag>` 用 `clamp_code_side_width` 更新宽度；`code_agent_pane` 的 `side_width` 同步改用 `self.code.side_width`。
+3. `src/pages/code/agent_pane.rs`：新增 `CodeSideDrag`（与 `CodeAiDrag` 同形）与 `clamp_code_side_width(width, viewport_width, ai_open, ai_width)`：`reserved = (ai_open ? ai_width + 6 : 0) + 6 + CODE_ACTIVITY_WIDTH`，`ceiling = clamp(viewport - reserved - 320, 200, 480)`，返回 `width.clamp(200, ceiling)`。
+4. `src/shell/render.rs` 的代码模式分支挂 `workspace_modal`（当 `workspace_form_open`），`construct.rs` 增加 `NGY_CODE=<workspace_id>` 走查钩子（与 `NGY_TASK` 同形）。
+5. 测试 `src/tests/code_chrome.rs` 2 项：`clamp_code_side_width` 六个边界（默认、上限 480、下限 200、窄窗 293、AI 关闭 480 / 200）与顶栏 / 侧栏接线扫描。
+
+Deviations:
+
+- 全屏按钮映射为 `window.toggle_fullscreen()`（系统窗口全屏），而不是源的「隐藏 console 侧栏与顶栏的沉浸式」：Rust 代码模式本来就整页覆盖侧栏与任务台，源的沉浸式在桌面端已是常态，窗口全屏是等价的「让编辑区占满屏幕」。
+- 左侧面板宽度不写盘（源写 localStorage `web-admin.codeSideWidth`），每次进入代码模式回到默认 300；AI 列宽度原本也不写盘。
+- 源 `CodeSessionPicker`（代码模式智能体列任务标题旁的会话切换器）本轮未移植：进入代码模式仍绑定该工作区最近更新的会话，切换会话需回任务台。
+
+Consequences:
+
+- 代码模式顶栏可直接切换工作区、打开「新建工作空间」模态、切换窗口全屏；左侧面板可拖动调宽（200–480，窄窗按编辑器 320 与 AI 列宽度夹取）。
+- 验证：`cargo test --bin ngy-rust-agent --offline` 349 项通过（新增 2 项：`code_chrome`）；`cargo test --workspace --offline` 817 项全部通过；`cargo check --workspace --all-targets --offline` 与 `cargo build --offline` 通过（仅既有 `code_ai_column.rs` unused import 警告）。变红验证：把 `clamp_code_side_width` 的 `- CODE_EDITOR_MIN_WIDTH` 去掉 → `side_width_clamps_between_panel_bounds_and_editor_room` 失败（left 400 right 293）；复原后通过。实拍（临时库副本）：代码模式顶栏显示「工作区」+ 下拉 + `+` + 路径 + 全屏，下拉列出全部工作区并切到 `ngy-toy-tools`（资源管理器 / 终端 / 智能体列随之切换），`+` 打开「新建工作空间」模态。

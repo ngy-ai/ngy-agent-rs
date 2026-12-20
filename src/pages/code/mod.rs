@@ -43,13 +43,16 @@ pub(crate) mod terminal;
 pub(crate) mod untitled;
 pub(crate) mod web;
 
-use agent_pane::{CodeAiDrag, clamp_code_ai_width};
+use agent_pane::{CodeAiDrag, CodeSideDrag, clamp_code_ai_width, clamp_code_side_width};
 
 pub(crate) use model::*;
 pub(crate) use outside::*;
 pub(crate) use web::*;
 
-pub(crate) const CODE_SIDE_WIDTH: f32 = 280.;
+pub(crate) const CODE_SIDE_WIDTH: f32 = 300.;
+/// 左侧面板最窄 / 最宽（源 `SIDE_COLUMN_MIN_WIDTH` / `SIDE_COLUMN_MAX_WIDTH`）。
+pub(crate) const CODE_SIDE_MIN_WIDTH: f32 = 200.;
+pub(crate) const CODE_SIDE_MAX_WIDTH: f32 = 480.;
 /// 编程模式活动栏宽度（源 `CodeModePage.jsx` 的 `RAIL_WIDTH` 42，桌面沿用 44）。
 pub(crate) const CODE_ACTIVITY_WIDTH: f32 = 44.;
 /// 最右侧智能体列（源 `AI_COLUMN_DEFAULT_WIDTH`）。
@@ -259,6 +262,8 @@ pub(crate) struct CodeMode {
     pub(crate) root: Option<PathBuf>,
     pub(crate) view: CodeView,
     pub(crate) side_open: bool,
+    /// 左侧面板宽度（源 `sideWidth`，默认 300，拖动范围 200–480）。
+    pub(crate) side_width: f32,
     /// 最右侧「智能体」列是否展开（源 `aiOpen`，默认展开）。
     pub(crate) ai_open: bool,
     /// 智能体列宽度（源 `aiWidth`，默认 340，不写盘）。
@@ -393,6 +398,7 @@ impl Shell {
             root: Some(root.clone()),
             view: CodeView::Explorer,
             side_open: open,
+            side_width: CODE_SIDE_WIDTH,
             ai_open: open,
             ai_width: CODE_AI_WIDTH,
             terminal_open: with_terminal,
@@ -484,15 +490,24 @@ impl Shell {
     }
 
     /// 编程模式的整页：顶栏、活动栏 / 侧栏 / 编辑区（含终端）/ 智能体列、状态栏与模态层。
-    pub(crate) fn code_page(&self, viewport_width: f32, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn code_page(
+        &self,
+        viewport_width: f32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = cx.theme().clone();
         let key_target = cx.weak_entity();
-        let ai_side_width = if self.code.side_open {
-            CODE_SIDE_WIDTH
+        let side_width = if self.code.side_open {
+            self.code.side_width
         } else {
             0.
         };
+        let ai_side_width = side_width;
         let ai_drag_target: WeakEntity<Self> = cx.weak_entity();
+        let side_drag_target: WeakEntity<Self> = cx.weak_entity();
+        let side_ai_open = self.code.ai_open;
+        let side_ai_width = self.code.ai_width;
         let mut root = v_flex()
             .id("code-mode-root")
             .relative()
@@ -510,7 +525,7 @@ impl Shell {
                     let _ = target.update(app, |this, cx| this.save_active_code_tab(window, cx));
                 }
             })
-            .child(self.code_top_bar(cx, &theme))
+            .child(self.code_top_bar(window, cx, &theme))
             .child(
                 h_flex()
                     .flex_1()
@@ -534,16 +549,44 @@ impl Shell {
                         });
                         window.refresh();
                     })
+                    .on_drag_move::<CodeSideDrag>(move |event, window, cx| {
+                        // 左侧面板在最左：指针位置减行容器左缘就是新宽度。
+                        let width = clamp_code_side_width(
+                            (event.event.position.x - event.bounds.left()).as_f32(),
+                            viewport_width,
+                            side_ai_open,
+                            side_ai_width,
+                        );
+                        let target = side_drag_target.clone();
+                        let _ = target.update(cx, |this, cx| {
+                            if this.code.side_width != width {
+                                this.code.side_width = width;
+                                cx.notify();
+                            }
+                        });
+                        window.refresh();
+                    })
                     .child(self.code_activity_bar(cx, &theme))
                     .when(self.code.side_open, |el| {
                         el.child(
                             div()
-                                .w(px(CODE_SIDE_WIDTH))
+                                .relative()
+                                .w(px(self.code.side_width))
                                 .h_full()
                                 .flex_shrink_0()
                                 .border_r_1()
                                 .border_color(theme.border)
-                                .child(self.code_side_panel(cx, &theme)),
+                                .child(self.code_side_panel(cx, &theme))
+                                .child(
+                                    resize_handle::<CodeSideDrag, CodeSideDrag>(
+                                        "code-side-handle",
+                                        Axis::Horizontal,
+                                    )
+                                    .inside(HandleEdge::Trailing)
+                                    .on_drag(CodeSideDrag, |drag, _, _, cx| {
+                                        cx.new(|_| drag.clone())
+                                    }),
+                                ),
                         )
                     })
                     .child(self.code_work_area(cx, &theme))
@@ -560,6 +603,9 @@ impl Shell {
         }
         if self.code.confirm_leave {
             root = root.child(self.code_leave_modal(cx));
+        }
+        if self.workspace_form_open {
+            root = root.child(self.workspace_modal(cx));
         }
         if self.code.outside_prompt.is_some() {
             root = root.child(self.code_outside_modal(cx));

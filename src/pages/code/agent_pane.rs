@@ -5,7 +5,7 @@
 
 use super::{
     CODE_ACTIVITY_WIDTH, CODE_AI_MAX_WIDTH, CODE_AI_MIN_WIDTH, CODE_EDITOR_MIN_WIDTH,
-    CODE_SIDE_WIDTH,
+    CODE_SIDE_MAX_WIDTH, CODE_SIDE_MIN_WIDTH,
 };
 use crate::*;
 
@@ -19,12 +19,36 @@ pub(crate) fn clamp_code_ai_width(width: f32, viewport_width: f32, side_width: f
     width.clamp(CODE_AI_MIN_WIDTH, ceiling)
 }
 
+/// 把左侧面板拖动给出的宽度夹在 200–480 与「编辑器至少 320」之间；智能体列
+/// 展开时也要给它让出宽度（源 `startSideResize` 的 `ceiling`）。
+pub(crate) fn clamp_code_side_width(
+    width: f32,
+    viewport_width: f32,
+    ai_open: bool,
+    ai_width: f32,
+) -> f32 {
+    let reserved = if ai_open { ai_width + 6. } else { 0. } + 6. + CODE_ACTIVITY_WIDTH;
+    let ceiling = (viewport_width - reserved - CODE_EDITOR_MIN_WIDTH)
+        .clamp(CODE_SIDE_MIN_WIDTH, CODE_SIDE_MAX_WIDTH);
+    width.clamp(CODE_SIDE_MIN_WIDTH, ceiling)
+}
+
 /// 拖动智能体列左侧分隔线时的拖拽载荷（`ResizeHandle::on_drag` 要一个
 /// `T: Clone`），同时也是它生成的拖拽预览实体（`Render` 什么都不画）。
 #[derive(Clone)]
 pub(crate) struct CodeAiDrag;
 
 impl Render for CodeAiDrag {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+    }
+}
+
+/// 拖动左侧面板右缘时的拖拽载荷（与 `CodeAiDrag` 同形）。
+#[derive(Clone)]
+pub(crate) struct CodeSideDrag;
+
+impl Render for CodeSideDrag {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div()
     }
@@ -93,7 +117,7 @@ impl Shell {
     ) -> AnyElement {
         let lang = self.lang;
         let side_width = if self.code.side_open {
-            CODE_SIDE_WIDTH
+            self.code.side_width
         } else {
             0.
         };

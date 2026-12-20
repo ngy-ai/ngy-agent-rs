@@ -189,6 +189,7 @@
 
 | event log paging | 任务日志分页与过滤：每页 30 条（`list_events_paginated` 返回 items/total/next_offset/has_more），「加载更多」追加去重；类别多选与内容搜索只筛已加载页（搜索文本跳过 raw payload 键、UTF-16 截断 200000）；`defaultCollapsed` 让运行中 `llm_response` 默认展开，展开全部 / 折叠全部只作用于过滤后可见事件；切换任务清空过滤 | `dao_rs::events::{EventPage, list_events_paginated, event_count}` + `events::filter` + `pages::tasks::{event_log, events}`（ADR-273） |
 | event text tools | 事件文本工具的显示副本：格式化 / 压缩（仅 JSON）、中文转 Unicode / Unicode 转中文、加 / 去转义、长文本折叠（480 字符或 10 行）、JSON 对象按顶层参数清洗并复制；只改 `event_text_overrides` 与清洗模态状态，从不写回事件 | `events::text_transforms` + `pages::tasks::{event_text, event_detail}`（ADR-274） |
+| code mode chrome | 代码模式顶栏与左侧面板：工作区标签 + 下拉（切换工作区调 `open_code_mode`）+ `+` 新建工作区 + 根路径 + 全屏（`window.toggle_fullscreen()`）；左侧面板默认 300、拖动范围 200–480，`clamp_code_side_width` 按视口留编辑器 320 与 AI 列宽度；面板宽度不写盘 | `pages::code::chrome::code_top_bar` + `pages::code::agent_pane::clamp_code_side_width` + `pages::code::CodeMode::side_width`（ADR-275） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

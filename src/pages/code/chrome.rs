@@ -10,12 +10,44 @@ use super::{CODE_ACTIVITY_WIDTH, CodeView};
 use crate::*;
 
 impl Shell {
-    pub(crate) fn code_top_bar(&self, cx: &mut Context<Self>, theme: &Theme) -> AnyElement {
+    pub(crate) fn code_top_bar(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        theme: &Theme,
+    ) -> AnyElement {
         let lang = self.lang;
         let weak = cx.weak_entity();
         let ai_target = weak.clone();
         let back_target = weak.clone();
-        let terminal_target = weak;
+        let terminal_target = weak.clone();
+        let add_workspace_target = weak.clone();
+        let workspace_options: Vec<SelectOption> = self
+            .data
+            .workspaces
+            .iter()
+            .map(|workspace| {
+                let target = weak.clone();
+                let workspace_id = workspace.workspace_id.clone();
+                SelectOption {
+                    label: workspace.name.clone(),
+                    active: workspace.workspace_id == self.code.workspace_id,
+                    pick: std::rc::Rc::new(move |_, window, app| {
+                        let target = target.clone();
+                        let workspace_id = workspace_id.clone();
+                        let _ = target.update(app, |this, cx| {
+                            this.open_code_mode(&workspace_id, window, cx);
+                            cx.notify();
+                        });
+                    }),
+                }
+            })
+            .collect();
+        let fullscreen_label = if window.is_fullscreen() {
+            tr(lang, "codeFullscreenExit")
+        } else {
+            tr(lang, "codeFullscreenEnter")
+        };
         h_flex()
             .items_center()
             .gap_2()
@@ -41,33 +73,61 @@ impl Shell {
             )
             .child(div().w(px(1.)).h(px(18.)).bg(theme.border))
             .child(
-                v_flex()
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .flex_shrink_0()
+                    .child(tr(lang, "codeWorkspaceLabel")),
+            )
+            .child(dropdown_button(
+                "code-workspace-picker",
+                self.code.workspace_name.clone(),
+                workspace_options,
+                Anchor::BottomLeft,
+            ))
+            .child(
+                Button::new("code-workspace-add")
+                    .ghost()
+                    .compact()
+                    .icon(IconName::Plus)
+                    .tooltip(tr(lang, "codeWorkspaceAdd"))
+                    .on_click(move |_, window, cx| {
+                        let target = add_workspace_target.clone();
+                        let _ = target.update(cx, |this, cx| {
+                            this.open_workspace_create(window, cx);
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                div()
                     .flex_1()
                     .min_w(px(0.))
-                    .gap(px(1.))
-                    .child(
-                        div()
-                            .text_sm()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .child(self.code.workspace_name.clone()),
-                    )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .child(self.code.root_path.clone()),
-                    ),
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(self.code.root_path.clone()),
             )
-            // 顶栏右端按源 `CodeModePage.jsx`：「AI 面板」标签 + 关闭 / 展开开关，
-            // 分隔线之后是终端开关。
+            .child(div().w(px(1.)).h(px(16.)).bg(theme.border))
+            .child(
+                Button::new("code-fullscreen-toggle")
+                    .ghost()
+                    .compact()
+                    .text_xs()
+                    .label(fullscreen_label)
+                    .tooltip(fullscreen_label)
+                    .on_click(move |_, window, _cx| {
+                        window.toggle_fullscreen();
+                        window.refresh();
+                    }),
+            )
+            .child(div().w(px(1.)).h(px(16.)).bg(theme.border))
             .child(
                 div()
                     .text_xs()
                     .text_color(theme.muted_foreground)
+                    .flex_shrink_0()
                     .child(tr(lang, "codeAiPanelLabel")),
             )
             .child(
