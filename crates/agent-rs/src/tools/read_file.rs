@@ -1,23 +1,24 @@
 //! `read_file`: read a text file as numbered lines, from `agent/tools/read_file/`.
 //!
-//! Kept from the source: workspace confinement, UTF-8/BOM handling, 1-based
-//! `offset`/`limit` windows, original line endings with right-aligned `N\tline`
-//! rendering, the binary sniff and the full-read ledger entry that later lets
-//! `write_file` overwrite or `delete_file` remove the file.
-//! Not kept in this slice: encoding auto-detection and real tokenizer counting
-//! (the `token_budget` block is the byte-bound estimate).
+//! Kept from the source: workspace confinement, BOM / explicit-encoding
+//! decoding, 1-based `offset`/`limit` windows, original line endings with
+//! right-aligned `N\tline` rendering, the binary sniff and the full-read ledger
+//! entry that later lets `write_file` overwrite or `delete_file` remove the
+//! file. Not kept in this slice: real tokenizer counting (the `token_budget`
+//! block is the byte-bound estimate).
 
 use std::fs;
 
 use serde_json::{Value, json};
 
-use crate::tools::file_support::{
-    decode_utf8, display_for, error_payload, file_stamp, ledger_key, normalize_encoding,
+use crate::text_encoding::{
+    BINARY_SNIFF_BYTES, DEFAULT_ENCODING, canonical_encoding, decode_file_bytes, detect_bom,
+    encode_text, error_payload_with_path, looks_binary, suggest_encodings,
 };
+use crate::tools::file_support::{display_for, error_payload, file_stamp, ledger_key};
 use crate::tools::{ToolEnv, ToolOutcome};
 
 const MAX_FILE_BYTES: u64 = 256 * 1024;
-const BINARY_SNIFF_BYTES: usize = 8192;
 
 fn fail(payload: Value) -> ToolOutcome {
     ToolOutcome::from_payload(&payload)
@@ -121,36 +122,6 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
         Err(denied) => return fail(denied.to_json()),
     };
     let display = display_for(&env.access, &path);
-    let raw_encoding = match arguments.get("encoding") {
-        None | Some(Value::Null) => None,
-        Some(Value::String(text)) => Some(text.as_str()),
-        Some(_) => {
-            return fail(error_payload(
-                "'encoding' must be a string.",
-                "invalid_argument",
-                Some(&display),
-                vec![],
-            ));
-        }
-    };
-    let (encoding, _) = match normalize_encoding(raw_encoding) {
-        Ok(value) => value,
-        Err(error) => {
-            let reason = error.reason.as_deref().unwrap_or("invalid_argument");
-            let (message, reason): (String, String) = if reason == "unsupported_encoding" {
-                (
-                    format!(
-                        "Unknown encoding '{}'.",
-                        raw_encoding.unwrap_or_default().trim().to_lowercase()
-                    ),
-                    "unknown_encoding".to_string(),
-                )
-            } else {
-                (error.message, reason.to_string())
-            };
-            return fail(error_payload(&message, &reason, Some(&display), vec![]));
-        }
-    };
     let metadata = match fs::metadata(&path) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -201,8 +172,8 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
         }
     };
     let head = &bytes[..bytes.len().min(BINARY_SNIFF_BYTES)];
-    let has_bom = bytes.starts_with(&[0xEF, 0xBB, 0xBF]);
-    if !has_bom && head.contains(&0) {
+    let bom_hit = detect_bom(head);
+    if bom_hit.is_none() && looks_binary(head) {
         return fail(error_payload(
             "File looks binary; only text files can be read.",
             "binary_file",
@@ -210,17 +181,61 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
             vec![],
         ));
     }
-    let (text, bom) = match decode_utf8(&bytes) {
-        Ok(value) => value,
-        Err(message) => {
-            return fail(error_payload(
-                &message,
-                "decode_error",
-                Some(&display),
-                vec![("encoding", json!(encoding))],
-            ));
+    let raw_encoding = match arguments.get("encoding") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(text)) => Some(text.as_str()),
+        Some(_) => {
+            if bom_hit.is_some() {
+                None
+            } else {
+                return fail(error_payload(
+                    "'encoding' must be a string.",
+                    "invalid_argument",
+                    Some(&display),
+                    vec![],
+                ));
+            }
         }
     };
+    let requested = match bom_hit {
+        Some(_) => None,
+        None => {
+            let trimmed = raw_encoding.unwrap_or(DEFAULT_ENCODING).trim();
+            let requested = if trimmed.is_empty() {
+                DEFAULT_ENCODING
+            } else {
+                trimmed
+            };
+            if canonical_encoding(requested).is_none() {
+                return fail(json!({
+                    "error": format!(
+                        "Unknown encoding {}.",
+                        pycompat::repr(&Value::String(requested.to_string()))
+                    ),
+                    "reason": "unknown_encoding",
+                    "path": display,
+                    "suggested_encodings": suggest_encodings(head),
+                }));
+            }
+            Some(requested.to_string())
+        }
+    };
+    let decoded = match decode_file_bytes(&bytes, requested.as_deref()) {
+        Ok(decoded) => decoded,
+        Err(error) => {
+            let mut payload = error_payload_with_path(&error, &display);
+            if let Some(map) = payload.as_object_mut() {
+                map.insert(
+                    "suggested_encodings".to_string(),
+                    Value::Array(suggest_encodings(head)),
+                );
+            }
+            return fail(payload);
+        }
+    };
+    let bom = decoded.has_bom();
+    let encoding = decoded.encoding;
+    let text = decoded.text;
     let lines = split_lines_keepends(&text);
     let total_lines = lines.len() as i64;
     let start_index = (offset - 1).max(0) as usize;
@@ -257,7 +272,9 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
     for (position, raw_line) in selected.iter().enumerate() {
         let number = start_index + position + 1;
         let (body, ending) = split_ending(raw_line);
-        bytes_read += raw_line.len();
+        bytes_read += encode_text(raw_line, &encoding)
+            .map(|encoded| encoded.len())
+            .unwrap_or(raw_line.len());
         content.push_str(&format!("{number:>width$}\t{body}{ending}"));
     }
     let returned_lines = selected.len() as i64;

@@ -12,14 +12,12 @@ use std::path::PathBuf;
 
 use serde_json::{Map, Value, json};
 
+use crate::text_encoding::{TextEncodingError, decode_file_bytes, encode_text};
 use crate::tools::file_patch::{
     apply_line_ending, collapsed_groups, dominant_line_ending, edit_git_diff,
     edit_structured_patch, offsets_from_lines, split_lines,
 };
-use crate::tools::file_support::{
-    decode_utf8, display_for, encode_text, file_stamp, ledger_key, normalize_encoding,
-    write_atomically,
-};
+use crate::tools::file_support::{display_for, file_stamp, ledger_key, write_atomically};
 use crate::tools::{ReadStamp, ToolEnv, ToolOutcome};
 
 const FILE_CHANGED: &str =
@@ -39,6 +37,75 @@ fn failure(display: &str, message: &str, reason: &str, extra: Vec<(&str, Value)>
         format!("File edit failed: {display}"),
         Value::Object(details),
     )
+}
+
+fn encoding_failure(display: &str, error: &TextEncodingError) -> ToolOutcome {
+    let mut details = Map::new();
+    details.insert("success".to_string(), json!(false));
+    for (key, value) in error.to_dict() {
+        details.insert(key, value);
+    }
+    ToolOutcome::with_event(
+        format!("Error: {}", error.message),
+        "file_edit",
+        format!("File edit failed: {display}"),
+        Value::Object(details),
+    )
+}
+
+/// Replace only the matched byte ranges, copying every other byte verbatim
+/// (`agent/tools/edit_file/replace.py::splice_bytes`). Rewriting the whole
+/// file through decode/encode would alter untouched bytes on encodings whose
+/// pair is not a bijection (ADR 0002).
+fn splice_bytes(
+    raw: &[u8],
+    text: &str,
+    bom: &[u8],
+    encoding: &str,
+    spans: &[usize],
+    old_string: &str,
+    inserted: &str,
+    display: &str,
+) -> Result<Vec<u8>, ToolOutcome> {
+    let body = &raw[bom.len()..];
+    let old_bytes =
+        encode_text(old_string, encoding).map_err(|error| encoding_failure(display, &error))?;
+    let new_bytes =
+        encode_text(inserted, encoding).map_err(|error| encoding_failure(display, &error))?;
+    let mut parts: Vec<&[u8]> = Vec::new();
+    let mut byte_cursor = 0_usize;
+    let mut char_cursor = 0_usize;
+    for start in spans {
+        let prefix = encode_text(&text[char_cursor..*start], encoding)
+            .map_err(|error| encoding_failure(display, &error))?;
+        let byte_start = byte_cursor + prefix.len();
+        let byte_end = byte_start + old_bytes.len();
+        if body.get(byte_start..byte_end) != Some(old_bytes.as_slice()) {
+            return Err(failure(
+                display,
+                &format!(
+                    "The bytes behind 'old_string' do not match a canonical {encoding} sequence, \
+                     so this edit cannot be applied byte-for-byte. Rewrite the file as UTF-8 first."
+                ),
+                "encoding_mismatch",
+                vec![
+                    ("file_path", json!(display)),
+                    ("encoding", json!(encoding)),
+                ],
+            ));
+        }
+        parts.push(&body[byte_cursor..byte_start]);
+        parts.push(&new_bytes);
+        byte_cursor = byte_end;
+        char_cursor = start + old_string.len();
+    }
+    parts.push(&body[byte_cursor..]);
+    let mut out = Vec::with_capacity(bom.len() + body.len() + new_bytes.len());
+    out.extend_from_slice(bom);
+    for part in parts {
+        out.extend_from_slice(part);
+    }
+    Ok(out)
 }
 
 struct PreparedEdit {
@@ -156,17 +223,6 @@ fn prepare_edit(env: &ToolEnv, arguments: &Value) -> Result<PreparedEdit, ToolOu
             ));
         }
     };
-    let (encoding, _) = match normalize_encoding(raw_encoding) {
-        Ok(value) => value,
-        Err(error) => {
-            return Err(failure(
-                &raw_path,
-                &error.message,
-                error.reason.as_deref().unwrap_or("invalid_argument"),
-                vec![],
-            ));
-        }
-    };
 
     let (path, _) = match env.access.resolve_write_path(&raw_path) {
         Ok(resolved) => resolved,
@@ -234,17 +290,14 @@ fn prepare_edit(env: &ToolEnv, arguments: &Value) -> Result<PreparedEdit, ToolOu
             ));
         }
     };
-    let (text, bom) = match decode_utf8(&bytes) {
-        Ok(value) => value,
-        Err(message) => {
-            return Err(failure(
-                &display,
-                &message,
-                "decode_error",
-                vec![("file_path", json!(display))],
-            ));
-        }
+    let decoded = match decode_file_bytes(&bytes, raw_encoding) {
+        Ok(decoded) => decoded,
+        Err(error) => return Err(encoding_failure(&raw_path, &error)),
     };
+    let bom = decoded.has_bom();
+    let encoding = decoded.encoding;
+    let bom_bytes = decoded.bom;
+    let text = decoded.text;
 
     let all_spans: Vec<usize> = text
         .match_indices(&old_string)
@@ -295,7 +348,30 @@ fn prepare_edit(env: &ToolEnv, arguments: &Value) -> Result<PreparedEdit, ToolOu
         cursor = start + old_string.len();
     }
     updated_text.push_str(&text[cursor..]);
-    let updated_bytes = encode_text(&updated_text, bom);
+    let updated_bytes = splice_bytes(
+        &bytes,
+        &text,
+        &bom_bytes,
+        &encoding,
+        &spans,
+        &old_string,
+        &inserted,
+        &display,
+    )?;
+    match decode_file_bytes(&updated_bytes, Some(&encoding)) {
+        Ok(check) if check.text == updated_text => {}
+        _ => {
+            return Err(failure(
+                &display,
+                "The byte-level write does not reproduce the expected text; refusing to write.",
+                "encoding_mismatch",
+                vec![
+                    ("file_path", json!(display)),
+                    ("encoding", json!(encoding)),
+                ],
+            ));
+        }
+    }
 
     let old_lines = split_lines(&text);
     let new_lines = split_lines(&updated_text);

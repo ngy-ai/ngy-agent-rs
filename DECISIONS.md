@@ -9387,3 +9387,36 @@ Consequences:
 
 - 编辑 / 重跑截断后续运行中任务时会真正通知线程停止，而不是只改库里的状态；定时 / 恢复 / 窗口发起的任务都通过同一登记表可被 `task_id` 停止。
 - 验证：`cargo test -p agent-rs --offline` 227 项通过（新增 5 项：`task_stop_test` 4 项 + `recovery_test` 的 live-thread claim）；`cargo test --bin ngy-rust-agent --offline` 332 项通过（新增 1 项 source-scan）；`cargo test --workspace --offline` 789 项全部通过；`cargo check --workspace --all-targets --offline` 与 `cargo build --offline` 通过（仅既有 `code_ai_column.rs` unused import 警告）。变红验证：临时让 `stop_task` 不调用 `signal_task_stop` → `task_stop_test` 3 项失败；临时让已收尾判断恒假 → `stop_route_semantics_match_the_source` 的 `second_click_does_nothing` 失败；均复原后通过。`task_stop.json` 连续两次生成 sha256 一致（`0d77dae5…`）。
+
+## ADR-270 — 文本编码：BOM / 显式 encoding / 建议与字节级编辑
+
+Status: Accepted (2026-12-20)
+
+Context:
+
+- 旧版文件工具只认 UTF-8 + BOM：`file_support::normalize_encoding` 只接受 `utf-8` / `utf8` / `utf-8-sig`，其余报 `Unknown encoding`；`read_file` / `edit_file` / `write_file` 遇到非 UTF-8 直接 `decode_error`；`exec_command` 用 `String::from_utf8_lossy` 解码输出且 `output_encoding` 恒为 `"utf-8"`；`write_stdin` 只剥 UTF-8 BOM；`grep` 遇到非法 UTF-8 整文件跳过。ADR-100 的未移植清单明确记了 `read_file` 不做编码探测、编码报错不带候选项建议。
+- 源 `agent/tools/text_encoding.py` 提供：BOM 探测（UTF-32 LE/BE 优先于 UTF-16）、显式 `encoding` 归一（CPython `codecs.lookup(name).name`）、严格解码失败带 `suggested_encodings`、严格编码（不可编码字符报 `unencodable_text` 并带 `U+XXXX`）、`decode_capture`（命令输出先 UTF-8 严格，再按建议严格解码，最后 UTF-8 有损并标 replaced）与 grep 的 `decode_search_text`（BOM 选码、NUL 二进制、其余 UTF-8 有损）。源里 `charset-normalizer` 是可选检测器，缺失时退化为 BOM + 试解码，其 docstring 明确这是受支持的路径。
+
+Decision:
+
+1. 新增 `crates/agent-rs/src/text_encoding/{mod,codec}.rs`，导出 `DecodedText`、`TextEncodingError`（`to_dict` 保持 `error` / `reason` / details 的键序）、`canonical_encoding`、`detect_bom`、`looks_binary`、`decode_file_bytes`、`decode_search_text`、`suggest_encodings`、`encode_text`、`decode_capture`、`error_payload_with_path`；`DEFAULT_ENCODING` / `BINARY_SNIFF_BYTES` / 三个 reason 常量与源同名同值。
+2. `codec.rs` 支持 UTF-8 / UTF-8-SIG / UTF-16（LE/BE/无 BOM）/ UTF-32（LE/BE/无 BOM）/ ASCII / latin-1 / cp1252 / GB18030 / GBK / Big5 / Shift_JIS / CP932 / EUC-KR：UTF-16/32、ASCII、latin-1、cp1252 手写，严格解码的 `Err(byte_offset)` 对齐 CPython `UnicodeDecodeError.start`；东亚与 Windows 旧编码走 `encoding_rs`（WHATWG 映射）。BOM 优先于 `encoding` 参数；`looks_binary` 只看前 8 KiB 的 NUL；建议列表 = BOM 条目（`source: "bom"`, `confidence: 1.0`）+ 试解码 `gb18030` / `big5` / `shift_jis` / `euc-kr` / `cp1252` / `latin-1`（latin-1 永远最后、`confidence: 0.0`、带固定 note），去重后最多 5 条。
+3. 工具接线：
+   - `read_file`：BOM 存在时忽略 `encoding` 参数（含非字符串值），无 BOM 时空白编码回退 `utf-8`；未知编码 / 解码失败返回源格式 payload（`error` / `reason` / `path` / `encoding` / `byte_offset` / `suggested_encodings`）；`bytes_read` 按解码文本重编码回目标编码的字节数计算；BOM 仍剥离。
+   - `write_file`：显式 `encoding` 决定新文件编码；已有文件按 BOM 优先解码并沿用文件声明的编码与 BOM 写回，请求编码与写回编码不同时 details 补 `requested_encoding`；不可编码字符返回 `encoding_failure` 事件（`success: false` + 错误详情）。
+   - `edit_file`：`decode_file_bytes` 解码后按字节区间 `splice_bytes` 拼接，只替换命中的字节，其余字节原样拷贝（避免非双射编码往返改动未触及内容）；写前用同一编码回读校验文本一致，否则 `encoding_mismatch` 拒绝写入。
+   - `grep`：`decode_search_text` 解码（BOM 选码、NUL 二进制跳过、其余 UTF-8 有损），不再因非法 UTF-8 丢弃整文件；补上源的 8 MiB `MAX_FILE_BYTES` 上限。
+   - `exec_command`：`decode_capture` 决定输出编码与 `output_decoded_with_replacements`；删除本地有损解码与二进制嗅探。
+   - `write_stdin`：`decode_output` 走 `decode_file_bytes(Some("utf-8"))`，失败退回 UTF-8 有损（会话输出不是源文件，不因误码中止回复）。
+4. 夹具与测试：`crates/agent-rs/fixtures/gen_text_encoding.py`（禁用 `charset-normalizer` 层）→ `text_encoding.json`，由 `tests/text_encoding_test.rs` 6 项重放（canonical 名、BOM 与二进制嗅探、严格解码、严格编码、无检测器建议、`decode_capture`）；`gen_tools.py` 新增 `encoding_read` / `encoding_edit` / `encoding_write` / `encoding_grep` / `encoding_exec` 五组场景并重生成 `tools.json`（`tools_test.rs` 重放，`suggested_encodings` 按本 ADR 口径归一）；`write_stdin` 补 BOM 与有损回退单测。
+
+Deviations:
+
+- 无 `charset-normalizer` 检测器：Rust 只走源文档化的 BOM + 试解码路径；`suggest_encodings` 的 trial 尾部可能和 CPython codec 不同（`encoding_rs` 的 WHATWG Big5 / EUC-KR / Shift_JIS 接受更宽字节范围），测试只要求 BOM 条目逐字相同、源最佳候选仍在列表、latin-1 固定 note；`tools_test` 只比较 BOM 与双方一致的 `gb18030` / `cp1252` / `iso8859-1` 条目。
+- `cp932` 在 Rust 走 `encoding_rs::SHIFT_JIS`；`edit_file` 的字节拼接与写前回读保证不把未触及字节改写。
+- `grep` 补 8 MiB 上限是随本次对齐源 `scan.read_text` 一并补的（此前无大小上限）。
+
+Consequences:
+
+- 非 UTF-8 文件（GBK、UTF-16 等）可以被 `read_file` 显式读取、被 `edit_file` 按原编码改写、被 `write_file` 按原编码覆盖；`exec_command` 输出报告真实编码；`grep` 能搜到 BOM 编码的文件；`read_file` / `write_file` / `edit_file` 的解码错误带候选编码建议。
+- 验证：`cargo test -p agent-rs --offline` 234 项通过（新增 7 项：`text_encoding_test` 6 项 + `write_stdin` 的 BOM 解码 1 项）；`cargo test --bin ngy-rust-agent --offline` 332 项通过；`cargo test --workspace --offline` 796 项全部通过；`cargo check --workspace --all-targets --offline` 与 `cargo build --offline` 通过（仅既有 `code_ai_column.rs` unused import 警告）。变红验证：让 `decode_capture` 跳过候选编码 → `command_output_capture_matches_the_source` 失败（GBK 输出变成替换字符）；把 latin-1 建议的 confidence 从 0.0 改成 0.5 → `suggestions_match_the_no_detector_source_path` 失败；让 `edit_file` 用 UTF-8 编码新文本 → `tool_scenarios_match_the_source` 的 `encoding_edit` 失败；均复原后通过。`text_encoding.json`（`40070495…`）与 `tools.json`（`c9dc7d91…`）连续两次生成 sha256 一致。

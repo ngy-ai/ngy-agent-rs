@@ -3,9 +3,11 @@
 //! Ported modes: `files_with_matches` (default), `content` (ripgrep-like
 //! `path:line:text`, `path-line-text` for context and `--` between groups) and
 //! `count`. Kept from the source: `.git`-style trees and generated folders are
-//! skipped for content searches, binary/invalid-UTF-8 files are ignored, candidates
-//! are visited newest first, and a page that came up empty carries the source's
-//! "no matches" hint. Timeout budgets and the `type` alias table are simplified.
+//! skipped for content searches, binary files are ignored while a BOM picks
+//! the codec and everything else falls back to UTF-8 with replacement,
+//! candidates are visited newest first, and a page that came up empty carries
+//! the source's "no matches" hint. Timeout budgets and the `type` alias table
+//! are simplified.
 
 use std::path::{Path, PathBuf};
 use std::time::{Instant, UNIX_EPOCH};
@@ -16,10 +18,12 @@ use serde_json::{Value, json};
 use walkdir::WalkDir;
 
 use crate::file_access::display_path;
+use crate::text_encoding::decode_search_text;
 use crate::tools::file_support::error_payload;
 use crate::tools::{ToolEnv, ToolOutcome};
 
 const MAX_COLUMNS: usize = 500;
+const MAX_FILE_BYTES: u64 = 8 * 1024 * 1024;
 const DEFAULT_HEAD_LIMIT: i64 = 100;
 const SKIPPED_DIRS: [&str; 8] = [
     ".git",
@@ -262,12 +266,12 @@ fn collect_candidates(
 }
 
 fn load_lines(path: &Path) -> Option<(String, Vec<String>)> {
-    let bytes = std::fs::read(path).ok()?;
-    let probe_len = bytes.len().min(8192);
-    if bytes[..probe_len].contains(&0) {
+    let metadata = std::fs::metadata(path).ok()?;
+    if metadata.len() > MAX_FILE_BYTES {
         return None;
     }
-    let text = String::from_utf8(bytes).ok()?;
+    let bytes = std::fs::read(path).ok()?;
+    let text = decode_search_text(&bytes)?;
     let lines: Vec<String> = if text.is_empty() {
         Vec::new()
     } else {

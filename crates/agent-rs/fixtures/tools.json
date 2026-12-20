@@ -2388,6 +2388,878 @@
    ],
    "after_files": {},
    "factories": "exec"
+  },
+  {
+   "name": "encoding_read",
+   "initial_files": {
+    "gbk.txt": "tdrSu9DQo7rW0M7ECrXatv7Q0KO6xNrI3Qo=",
+    "u16.txt": "//5oAGUAbABsAG8ACgAWTkx1CgA=",
+    "bom8.txt": "77u/YWxwaGEK"
+   },
+   "calls": [
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "gbk.txt"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "error": "Cannot decode the file as utf-8; retry with the correct 'encoding'.",
+       "reason": "decode_failed",
+       "path": "gbk.txt",
+       "encoding": "utf-8",
+       "byte_offset": 0,
+       "suggested_encodings": [
+        {
+         "encoding": "gb18030",
+         "source": "trial",
+         "confidence": null
+        },
+        {
+         "encoding": "euc_kr",
+         "source": "trial",
+         "confidence": null
+        },
+        {
+         "encoding": "cp1252",
+         "source": "trial",
+         "confidence": null
+        },
+        {
+         "encoding": "iso8859-1",
+         "source": "trial",
+         "confidence": 0.0,
+         "note": "decodes any byte sequence, so it proves nothing"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "gbk.txt",
+      "encoding": "gbk"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "gbk.txt",
+       "encoding": "gbk",
+       "bom": false,
+       "start_line": 1,
+       "end_line": 2,
+       "returned_lines": 2,
+       "total_lines": 2,
+       "truncated": false,
+       "file_bytes_read": 26,
+       "token_budget": {
+        "ok": true,
+        "tokens": 14,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\t第一行：中文\n2\t第二行：内容\n"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "gbk.txt",
+      "encoding": "NOPE"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "error": "Unknown encoding 'NOPE'.",
+       "reason": "unknown_encoding",
+       "path": "gbk.txt",
+       "suggested_encodings": [
+        {
+         "encoding": "gb18030",
+         "source": "trial",
+         "confidence": null
+        },
+        {
+         "encoding": "euc_kr",
+         "source": "trial",
+         "confidence": null
+        },
+        {
+         "encoding": "cp1252",
+         "source": "trial",
+         "confidence": null
+        },
+        {
+         "encoding": "iso8859-1",
+         "source": "trial",
+         "confidence": 0.0,
+         "note": "decodes any byte sequence, so it proves nothing"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "gbk.txt",
+      "encoding": ""
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "error": "Cannot decode the file as utf-8; retry with the correct 'encoding'.",
+       "reason": "decode_failed",
+       "path": "gbk.txt",
+       "encoding": "utf-8",
+       "byte_offset": 0,
+       "suggested_encodings": [
+        {
+         "encoding": "gb18030",
+         "source": "trial",
+         "confidence": null
+        },
+        {
+         "encoding": "euc_kr",
+         "source": "trial",
+         "confidence": null
+        },
+        {
+         "encoding": "cp1252",
+         "source": "trial",
+         "confidence": null
+        },
+        {
+         "encoding": "iso8859-1",
+         "source": "trial",
+         "confidence": 0.0,
+         "note": "decodes any byte sequence, so it proves nothing"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "gbk.txt",
+      "offset": 2,
+      "limit": 1,
+      "encoding": "gbk"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "gbk.txt",
+       "encoding": "gbk",
+       "bom": false,
+       "start_line": 2,
+       "end_line": 2,
+       "returned_lines": 1,
+       "total_lines": 2,
+       "truncated": false,
+       "file_bytes_read": 13,
+       "token_budget": {
+        "ok": true,
+        "tokens": 7,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "2\t第二行：内容\n"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "u16.txt"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "u16.txt",
+       "encoding": "utf-16-le",
+       "bom": true,
+       "start_line": 1,
+       "end_line": 2,
+       "returned_lines": 2,
+       "total_lines": 2,
+       "truncated": false,
+       "file_bytes_read": 18,
+       "token_budget": {
+        "ok": true,
+        "tokens": 6,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\thello\n2\t世界\n"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "u16.txt",
+      "encoding": 5
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "u16.txt",
+       "encoding": "utf-16-le",
+       "bom": true,
+       "start_line": 1,
+       "end_line": 2,
+       "returned_lines": 2,
+       "total_lines": 2,
+       "truncated": false,
+       "file_bytes_read": 18,
+       "token_budget": {
+        "ok": true,
+        "tokens": 6,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\thello\n2\t世界\n"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "bom8.txt"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "bom8.txt",
+       "encoding": "utf-8",
+       "bom": true,
+       "start_line": 1,
+       "end_line": 1,
+       "returned_lines": 1,
+       "total_lines": 1,
+       "truncated": false,
+       "file_bytes_read": 6,
+       "token_budget": {
+        "ok": true,
+        "tokens": 3,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\talpha\n"
+      }
+     }
+    }
+   ],
+   "after_files": {
+    "bom8.txt": "77u/YWxwaGEK",
+    "gbk.txt": "tdrSu9DQo7rW0M7ECrXatv7Q0KO6xNrI3Qo=",
+    "u16.txt": "//5oAGUAbABsAG8ACgAWTkx1CgA="
+   },
+   "factories": "file"
+  },
+  {
+   "name": "encoding_edit",
+   "initial_files": {
+    "gbk.txt": "tdrSu9DQo7rW0M7ECrXatv7Q0KO6xNrI3Qo=",
+    "cp932.txt": "ir+OmoeQgsWCtw==",
+    "bom16.txt": "//5hAGwAcABoAGEACgA="
+   },
+   "calls": [
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "gbk.txt",
+      "old_string": "第二行",
+      "new_string": "第二行(改)",
+      "encoding": "gbk"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file gbk.txt has been updated successfully.",
+      "category": "file_edit",
+      "title": "File edit: gbk.txt",
+      "details": {
+       "success": true,
+       "file_path": "gbk.txt",
+       "encoding": "gbk",
+       "bom": false,
+       "old_string": "第二行",
+       "new_string": "第二行(改)",
+       "inserted_line_ending": "\n",
+       "replace_all": false,
+       "match_count": 1,
+       "original_file": "第一行：中文\n第二行：内容\n",
+       "structured_patch": [
+        {
+         "oldStart": 1,
+         "oldLines": 2,
+         "newStart": 1,
+         "newLines": 2,
+         "lines": [
+          " 第一行：中文",
+          "-第二行：内容",
+          "+第二行(改)：内容"
+         ]
+        }
+       ],
+       "gitDiff": "diff --git a/gbk.txt b/gbk.txt\n--- a/gbk.txt\n+++ b/gbk.txt\n@@ -1,2 +1,2 @@\n 第一行：中文\n-第二行：内容\n+第二行(改)：内容\n"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "gbk.txt",
+      "old_string": "不存在",
+      "new_string": "x",
+      "encoding": "gbk"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: 'old_string' was not found; read the file again and copy the exact text, including surrounding context.",
+      "category": "file_edit",
+      "title": "File edit failed: gbk.txt",
+      "details": {
+       "success": false,
+       "error": "'old_string' was not found; read the file again and copy the exact text, including surrounding context.",
+       "reason": "no_match",
+       "file_path": "gbk.txt",
+       "match_count": 0,
+       "encoding": "gbk"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "gbk.txt",
+      "old_string": "第一行",
+      "new_string": "第一行😀",
+      "encoding": "gbk"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: Character '😀' (U+1F600) cannot be encoded as gbk; rewrite it using characters that encoding supports.",
+      "category": "file_edit",
+      "title": "File edit failed: gbk.txt",
+      "details": {
+       "success": false,
+       "error": "Character '😀' (U+1F600) cannot be encoded as gbk; rewrite it using characters that encoding supports.",
+       "reason": "unencodable_text",
+       "encoding": "gbk",
+       "character": "😀"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "cp932.txt",
+      "old_string": "≒",
+      "new_string": "X",
+      "encoding": "cp932"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: The bytes behind 'old_string' do not match a canonical cp932 sequence, so this edit cannot be applied byte-for-byte. Rewrite the file as UTF-8 first.",
+      "category": "file_edit",
+      "title": "File edit failed: cp932.txt",
+      "details": {
+       "success": false,
+       "error": "The bytes behind 'old_string' do not match a canonical cp932 sequence, so this edit cannot be applied byte-for-byte. Rewrite the file as UTF-8 first.",
+       "reason": "encoding_mismatch",
+       "file_path": "cp932.txt",
+       "encoding": "cp932"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "cp932.txt",
+      "old_string": "漢字",
+      "new_string": "漢字X",
+      "encoding": "cp932"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file cp932.txt has been updated successfully.",
+      "category": "file_edit",
+      "title": "File edit: cp932.txt",
+      "details": {
+       "success": true,
+       "file_path": "cp932.txt",
+       "encoding": "cp932",
+       "bom": false,
+       "old_string": "漢字",
+       "new_string": "漢字X",
+       "inserted_line_ending": "\n",
+       "replace_all": false,
+       "match_count": 1,
+       "original_file": "漢字≒です",
+       "structured_patch": [
+        {
+         "oldStart": 1,
+         "oldLines": 1,
+         "newStart": 1,
+         "newLines": 1,
+         "lines": [
+          "-漢字≒です",
+          "+漢字X≒です"
+         ]
+        }
+       ],
+       "gitDiff": "diff --git a/cp932.txt b/cp932.txt\n--- a/cp932.txt\n+++ b/cp932.txt\n@@ -1,1 +1,1 @@\n-漢字≒です\n+漢字X≒です\n"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "cp932.txt",
+      "old_string": "です",
+      "new_string": "😀",
+      "encoding": "cp932"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: Character '😀' (U+1F600) cannot be encoded as cp932; rewrite it using characters that encoding supports.",
+      "category": "file_edit",
+      "title": "File edit failed: cp932.txt",
+      "details": {
+       "success": false,
+       "error": "Character '😀' (U+1F600) cannot be encoded as cp932; rewrite it using characters that encoding supports.",
+       "reason": "unencodable_text",
+       "encoding": "cp932",
+       "character": "😀"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "bom16.txt",
+      "old_string": "alpha",
+      "new_string": "beta"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file bom16.txt has been updated successfully.",
+      "category": "file_edit",
+      "title": "File edit: bom16.txt",
+      "details": {
+       "success": true,
+       "file_path": "bom16.txt",
+       "encoding": "utf-16-le",
+       "bom": true,
+       "old_string": "alpha",
+       "new_string": "beta",
+       "inserted_line_ending": "\n",
+       "replace_all": false,
+       "match_count": 1,
+       "original_file": "alpha\n",
+       "structured_patch": [
+        {
+         "oldStart": 1,
+         "oldLines": 1,
+         "newStart": 1,
+         "newLines": 1,
+         "lines": [
+          "-alpha",
+          "+beta"
+         ]
+        }
+       ],
+       "gitDiff": "diff --git a/bom16.txt b/bom16.txt\n--- a/bom16.txt\n+++ b/bom16.txt\n@@ -1,1 +1,1 @@\n-alpha\n+beta\n"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "gbk.txt",
+      "old_string": "第二行",
+      "new_string": "第二行",
+      "encoding": "nope"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: 'old_string' and 'new_string' are identical; there is nothing to change.",
+      "category": "file_edit",
+      "title": "File edit failed: gbk.txt",
+      "details": {
+       "success": false,
+       "error": "'old_string' and 'new_string' are identical; there is nothing to change.",
+       "reason": "identical_strings"
+      }
+     }
+    }
+   ],
+   "after_files": {
+    "bom16.txt": "//5iAGUAdABhAAoA",
+    "cp932.txt": "ir+OmliHkILFgrc=",
+    "gbk.txt": "tdrSu9DQo7rW0M7ECrXatv7Q0Ci4xCmjusTayN0K"
+   },
+   "factories": "file"
+  },
+  {
+   "name": "encoding_write",
+   "initial_files": {
+    "gbk.txt": "tdrSu9DQo7rE2sjdCg==",
+    "bom16.txt": "//5hAGwAcABoAGEACgA="
+   },
+   "calls": [
+    {
+     "tool": "write_file",
+     "args": {
+      "file_path": "new_gbk.txt",
+      "content": "第一行：内容\n",
+      "encoding": "gbk"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file new_gbk.txt has been created successfully.",
+      "category": "file_write",
+      "title": "File write: new_gbk.txt",
+      "details": {
+       "success": true,
+       "file_path": "new_gbk.txt",
+       "encoding": "gbk",
+       "bom": false,
+       "created": true,
+       "inserted_line_ending": "\n",
+       "bytes_written": 13
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "new_gbk.txt",
+      "encoding": "gbk"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "new_gbk.txt",
+       "encoding": "gbk",
+       "bom": false,
+       "start_line": 1,
+       "end_line": 1,
+       "returned_lines": 1,
+       "total_lines": 1,
+       "truncated": false,
+       "file_bytes_read": 13,
+       "token_budget": {
+        "ok": true,
+        "tokens": 7,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\t第一行：内容\n"
+      }
+     }
+    },
+    {
+     "tool": "write_file",
+     "args": {
+      "file_path": "new_gbk.txt",
+      "content": "第二行：新内容\n",
+      "encoding": "gbk"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file new_gbk.txt has been replaced successfully.",
+      "category": "file_write",
+      "title": "File write: new_gbk.txt",
+      "details": {
+       "success": true,
+       "file_path": "new_gbk.txt",
+       "encoding": "gbk",
+       "bom": false,
+       "created": false,
+       "inserted_line_ending": "\n",
+       "bytes_written": 15,
+       "content_changed": true,
+       "original_file": "第一行：内容\n",
+       "gitDiff": "diff --git a/new_gbk.txt b/new_gbk.txt\n--- a/new_gbk.txt\n+++ b/new_gbk.txt\n@@ -1,1 +1,1 @@\n-第一行：内容\n+第二行：新内容\n"
+      }
+     }
+    },
+    {
+     "tool": "write_file",
+     "args": {
+      "file_path": "new_gbk.txt",
+      "content": "内容😀\n",
+      "encoding": "gbk"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "Error: Character '😀' (U+1F600) cannot be encoded as gbk; rewrite it using characters that encoding supports.",
+      "category": "file_write",
+      "title": "File write failed: new_gbk.txt",
+      "details": {
+       "success": false,
+       "error": "Character '😀' (U+1F600) cannot be encoded as gbk; rewrite it using characters that encoding supports.",
+       "reason": "unencodable_text",
+       "encoding": "gbk",
+       "character": "😀"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "bom16.txt"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "bom16.txt",
+       "encoding": "utf-16-le",
+       "bom": true,
+       "start_line": 1,
+       "end_line": 1,
+       "returned_lines": 1,
+       "total_lines": 1,
+       "truncated": false,
+       "file_bytes_read": 12,
+       "token_budget": {
+        "ok": true,
+        "tokens": 3,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\talpha\n"
+      }
+     }
+    },
+    {
+     "tool": "write_file",
+     "args": {
+      "file_path": "bom16.txt",
+      "content": "beta\n",
+      "encoding": "utf-8"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file bom16.txt has been replaced successfully.",
+      "category": "file_write",
+      "title": "File write: bom16.txt",
+      "details": {
+       "success": true,
+       "file_path": "bom16.txt",
+       "encoding": "utf-16-le",
+       "bom": true,
+       "created": false,
+       "inserted_line_ending": "\n",
+       "bytes_written": 12,
+       "requested_encoding": "utf-8",
+       "content_changed": true,
+       "original_file": "alpha\n",
+       "gitDiff": "diff --git a/bom16.txt b/bom16.txt\n--- a/bom16.txt\n+++ b/bom16.txt\n@@ -1,1 +1,1 @@\n-alpha\n+beta\n"
+      }
+     }
+    },
+    {
+     "tool": "write_file",
+     "args": {
+      "file_path": "new_sig.txt",
+      "content": "hi\n",
+      "encoding": "utf-8-sig"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file new_sig.txt has been created successfully.",
+      "category": "file_write",
+      "title": "File write: new_sig.txt",
+      "details": {
+       "success": true,
+       "file_path": "new_sig.txt",
+       "encoding": "utf-8-sig",
+       "bom": false,
+       "created": true,
+       "inserted_line_ending": "\n",
+       "bytes_written": 6
+      }
+     }
+    },
+    {
+     "tool": "write_file",
+     "args": {
+      "file_path": "new_u16.txt",
+      "content": "hi\n",
+      "encoding": "utf-16"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file new_u16.txt has been created successfully.",
+      "category": "file_write",
+      "title": "File write: new_u16.txt",
+      "details": {
+       "success": true,
+       "file_path": "new_u16.txt",
+       "encoding": "utf-16",
+       "bom": false,
+       "created": true,
+       "inserted_line_ending": "\n",
+       "bytes_written": 8
+      }
+     }
+    }
+   ],
+   "after_files": {
+    "bom16.txt": "//5iAGUAdABhAAoA",
+    "gbk.txt": "tdrSu9DQo7rE2sjdCg==",
+    "new_gbk.txt": "tdq2/tDQo7rQwsTayN0K",
+    "new_sig.txt": "77u/aGkK",
+    "new_u16.txt": "//5oAGkACgA="
+   },
+   "factories": "file"
+  },
+  {
+   "name": "encoding_grep",
+   "initial_files": {
+    "u16.txt": "//5oAGUAbABsAG8AIAB3AG8AcgBsAGQACgAWTkx1CgA=",
+    "bad.txt": "aGVsbG8g/yB3b3JsZAo="
+   },
+   "calls": [
+    {
+     "tool": "grep",
+     "args": {
+      "pattern": "hello",
+      "output_mode": "content"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "mode": "content",
+       "content": "u16.txt:1:hello world\nbad.txt:1:hello � world",
+       "num_lines": 2,
+       "truncated": false,
+       "duration_ms": 0
+      }
+     }
+    },
+    {
+     "tool": "grep",
+     "args": {
+      "pattern": "世界",
+      "output_mode": "content"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "mode": "content",
+       "content": "u16.txt:2:世界",
+       "num_lines": 1,
+       "truncated": false,
+       "duration_ms": 0
+      }
+     }
+    },
+    {
+     "tool": "grep",
+     "args": {
+      "pattern": "world",
+      "output_mode": "content"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "mode": "content",
+       "content": "u16.txt:1:hello world\nbad.txt:1:hello � world",
+       "num_lines": 2,
+       "truncated": false,
+       "duration_ms": 0
+      }
+     }
+    }
+   ],
+   "after_files": {
+    "bad.txt": "aGVsbG8g/yB3b3JsZAo=",
+    "u16.txt": "//5oAGUAbABsAG8AIAB3AG8AcgBsAGQACgAWTkx1CgA="
+   },
+   "factories": "file"
+  },
+  {
+   "name": "encoding_exec",
+   "initial_files": {
+    "out.bin": "tdrSu9DQo7rW0M7ECg=="
+   },
+   "calls": [
+    {
+     "tool": "exec_command",
+     "args": {
+      "command": "python -c \"import sys;sys.stdout.buffer.write(open('out.bin','rb').read())\""
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "exit_code: 0\n--- stdout ---\n第一行：中文",
+      "category": "exec",
+      "title": "exec_command : python -c \"import sys;sys.stdout.buffer.write(open('out.bin'",
+      "details": {
+       "success": true,
+       "background": false,
+       "exit_code": 0,
+       "stdout": "第一行：中文\n",
+       "stderr": "",
+       "interrupted": false,
+       "interrupted_by": null,
+       "persistedOutputPath": null,
+       "output_truncated": false,
+       "output_encoding": "gb18030",
+       "output_decoded_with_replacements": false,
+       "output_binary": false,
+       "output_size": {
+        "characters": 7,
+        "bytes": 19
+       },
+       "duration_ms": 0,
+       "containment": {
+        "process_tree": "job-object",
+        "resource_limits": {
+         "active_process_limit": 64,
+         "job_memory_limit_mb": 2048
+        },
+        "integrity_level": "unchanged",
+        "disabled_by_caller": false,
+        "note": "Resource limits and process-tree termination only; commands are not confined to the workspace and this is not a security boundary."
+       },
+       "command": "python -c \"import sys;sys.stdout.buffer.write(open('out.bin','rb').read())\"",
+       "description": "",
+       "shell": "pwsh (PowerShell 7+) at C:\\Program Files\\PowerShell\\7\\pwsh.EXE (version 7.6.11)",
+       "shell_family": "powershell",
+       "cwd": "<ws>",
+       "withheld_env_vars": 7,
+       "tty": false
+      }
+     }
+    }
+   ],
+   "after_files": {
+    "out.bin": "tdrSu9DQo7rW0M7ECg=="
+   },
+   "factories": "exec"
   }
  ]
 }

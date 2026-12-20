@@ -18,6 +18,7 @@ Paths inside the workspace stay relative, so the fixture is portable.
 from __future__ import annotations
 
 import base64
+import codecs
 import json
 import os
 import sys
@@ -41,6 +42,11 @@ from agent.tools.read_file import make_read_file_tool  # noqa: E402
 from agent.tools.read_ledger import ReadLedger  # noqa: E402
 from agent.tools.todo_write import make_todo_write_tool  # noqa: E402
 from agent.tools.write_file import make_write_file_tool  # noqa: E402
+from agent.tools import text_encoding as _text_encoding  # noqa: E402
+
+# The Rust port has no charset-normalizer; capture the source's documented
+# no-detector path (BOM + trial decodes) so error suggestions are deterministic.
+_text_encoding._charset_normalizer_candidates = lambda raw: []  # noqa: E731
 
 
 def write_json(name: str, payload) -> None:
@@ -354,6 +360,90 @@ def gen_tools() -> None:
                 ("exec_command", {"command": ""}),
                 ("exec_command", {"command": "echo hi", "timeout": "fast"}),
                 ("exec_command", {"command": "echo hi", "run_in_background": "yes"}),
+            ],
+            "exec",
+        ),
+        run_scenario(
+            "encoding_read",
+            {
+                "gbk.txt": b64("第一行：中文\n第二行：内容\n".encode("gbk")),
+                "u16.txt": b64(codecs.BOM_UTF16_LE + "hello\n世界\n".encode("utf-16-le")),
+                "bom8.txt": b64(codecs.BOM_UTF8 + b"alpha\n"),
+            },
+            [
+                ("read_file", {"file_path": "gbk.txt"}),
+                ("read_file", {"file_path": "gbk.txt", "encoding": "gbk"}),
+                ("read_file", {"file_path": "gbk.txt", "encoding": "NOPE"}),
+                ("read_file", {"file_path": "gbk.txt", "encoding": ""}),
+                ("read_file", {"file_path": "gbk.txt", "offset": 2, "limit": 1, "encoding": "gbk"}),
+                ("read_file", {"file_path": "u16.txt"}),
+                ("read_file", {"file_path": "u16.txt", "encoding": 5}),
+                ("read_file", {"file_path": "bom8.txt"}),
+            ],
+            "file",
+        ),
+        run_scenario(
+            "encoding_edit",
+            {
+                "gbk.txt": b64("第一行：中文\n第二行：内容\n".encode("gbk")),
+                "cp932.txt": b64(
+                    "漢字".encode("cp932") + b"\x87\x90" + "です".encode("cp932")
+                ),
+                "bom16.txt": b64(codecs.BOM_UTF16_LE + "alpha\n".encode("utf-16-le")),
+            },
+            [
+                ("edit_file", {"file_path": "gbk.txt", "old_string": "第二行", "new_string": "第二行(改)", "encoding": "gbk"}),
+                ("edit_file", {"file_path": "gbk.txt", "old_string": "不存在", "new_string": "x", "encoding": "gbk"}),
+                ("edit_file", {"file_path": "gbk.txt", "old_string": "第一行", "new_string": "第一行😀", "encoding": "gbk"}),
+                ("edit_file", {"file_path": "cp932.txt", "old_string": "≒", "new_string": "X", "encoding": "cp932"}),
+                ("edit_file", {"file_path": "cp932.txt", "old_string": "漢字", "new_string": "漢字X", "encoding": "cp932"}),
+                ("edit_file", {"file_path": "cp932.txt", "old_string": "です", "new_string": "😀", "encoding": "cp932"}),
+                ("edit_file", {"file_path": "bom16.txt", "old_string": "alpha", "new_string": "beta"}),
+                ("edit_file", {"file_path": "gbk.txt", "old_string": "第二行", "new_string": "第二行", "encoding": "nope"}),
+            ],
+            "file",
+        ),
+        run_scenario(
+            "encoding_write",
+            {
+                "gbk.txt": b64("第一行：内容\n".encode("gbk")),
+                "bom16.txt": b64(codecs.BOM_UTF16_LE + "alpha\n".encode("utf-16-le")),
+            },
+            [
+                ("write_file", {"file_path": "new_gbk.txt", "content": "第一行：内容\n", "encoding": "gbk"}),
+                ("read_file", {"file_path": "new_gbk.txt", "encoding": "gbk"}),
+                ("write_file", {"file_path": "new_gbk.txt", "content": "第二行：新内容\n", "encoding": "gbk"}),
+                ("write_file", {"file_path": "new_gbk.txt", "content": "内容😀\n", "encoding": "gbk"}),
+                ("read_file", {"file_path": "bom16.txt"}),
+                ("write_file", {"file_path": "bom16.txt", "content": "beta\n", "encoding": "utf-8"}),
+                ("write_file", {"file_path": "new_sig.txt", "content": "hi\n", "encoding": "utf-8-sig"}),
+                ("write_file", {"file_path": "new_u16.txt", "content": "hi\n", "encoding": "utf-16"}),
+            ],
+            "file",
+        ),
+        run_scenario(
+            "encoding_grep",
+            {
+                "u16.txt": b64(codecs.BOM_UTF16_LE + "hello world\n世界\n".encode("utf-16-le")),
+                "bad.txt": b64(b"hello \xff world\n"),
+            },
+            [
+                ("grep", {"pattern": "hello", "output_mode": "content"}),
+                ("grep", {"pattern": "世界", "output_mode": "content"}),
+                ("grep", {"pattern": "world", "output_mode": "content"}),
+            ],
+            "file",
+        ),
+        run_scenario(
+            "encoding_exec",
+            {"out.bin": b64("第一行：中文\n".encode("gbk"))},
+            [
+                (
+                    "exec_command",
+                    {
+                        "command": "python -c \"import sys;sys.stdout.buffer.write(open('out.bin','rb').read())\""
+                    },
+                ),
             ],
             "exec",
         ),

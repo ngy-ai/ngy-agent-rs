@@ -35,6 +35,7 @@ pub mod streaming;
 pub mod subagent;
 pub mod team;
 pub mod task_stop;
+pub mod text_encoding;
 pub mod token_budget;
 pub mod tool_test;
 pub mod tools;

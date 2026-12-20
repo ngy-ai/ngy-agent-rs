@@ -129,8 +129,10 @@ fn decode_output(raw: &[u8]) -> String {
     if raw.is_empty() {
         return String::new();
     }
-    let text = String::from_utf8_lossy(raw);
-    text.strip_prefix('\u{feff}').unwrap_or(&text).to_string()
+    match crate::text_encoding::decode_file_bytes(raw, Some("utf-8")) {
+        Ok(decoded) => decoded.text,
+        Err(_) => String::from_utf8_lossy(raw).into_owned(),
+    }
 }
 
 fn collect_output(
@@ -409,5 +411,21 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
             ToolOutcome::with_event(model_text, "exec", format!("Session {session_id}"), details)
         }
         Err(error) => error_outcome(error),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::decode_output;
+
+    #[test]
+    fn session_output_decodes_bom_and_falls_back_lossily() {
+        // A BOM is definitive: UTF-16 text is decoded rather than replaced.
+        let utf16 = [0xFF, 0xFE, b'h', 0, b'i', 0];
+        assert_eq!(decode_output(&utf16), "hi");
+        // Invalid UTF-8 without a BOM keeps the source's replacement fallback
+        // (a session is not a source file; a mis-decode must not stop the reply).
+        let gbk = [0xB5, 0xDA];
+        assert_eq!(decode_output(&gbk), "\u{FFFD}\u{FFFD}");
     }
 }

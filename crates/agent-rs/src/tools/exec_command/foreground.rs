@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use super::render::{cap_chars, describe_command, failure, foreground_text};
 use super::shell::{full_argv, read_stream, shell_candidates, spawn_shell};
 use crate::output_store::{ensure_dir, new_stem, path_text, persist_text, preview};
+use crate::text_encoding::{decode_capture, looks_binary};
 use crate::token_budget::check_text;
 use crate::tools::process_group::ProcessTree;
 use crate::tools::pty::{PtyError, PtyProcess, PtySink, normalize_line_endings};
@@ -57,8 +58,8 @@ pub(super) fn execute(
         }
     };
 
-    let stdout_decoded = decode_capture(&run.stdout_raw);
-    let stderr_decoded = decode_capture(&run.stderr_raw);
+    let (stdout_decoded, stdout_encoding, stdout_replaced) = decode_capture(&run.stdout_raw);
+    let (stderr_decoded, stderr_encoding, stderr_replaced) = decode_capture(&run.stderr_raw);
     let display_stdout = if run.tty {
         normalize_line_endings(&stdout_decoded)
     } else {
@@ -176,8 +177,8 @@ pub(super) fn execute(
         "interrupted_by": run.interrupted_by,
         "persistedOutputPath": persisted_path,
         "output_truncated": output_truncated,
-        "output_encoding": "utf-8",
-        "output_decoded_with_replacements": false,
+        "output_encoding": if stdout_encoding != "utf-8" { stdout_encoding } else { stderr_encoding },
+        "output_decoded_with_replacements": stdout_replaced || stderr_replaced,
         "output_binary": binary,
         "output_size": {
             "characters": combined.chars().count(),
@@ -393,12 +394,4 @@ fn exit_code_of(status: ExitStatus) -> Option<i32> {
     {
         status.code()
     }
-}
-
-fn decode_capture(raw: &[u8]) -> String {
-    String::from_utf8_lossy(raw).into_owned()
-}
-
-fn looks_binary(raw: &[u8]) -> bool {
-    raw.iter().take(8192).any(|byte| *byte == 0)
 }

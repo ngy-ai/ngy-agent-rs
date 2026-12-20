@@ -12,13 +12,13 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
+use crate::text_encoding::{
+    DEFAULT_ENCODING, TextEncodingError, canonical_encoding, decode_file_bytes, encode_text,
+};
 use crate::tools::file_patch::{
     apply_line_ending, dominant_line_ending, split_lines, whole_file_diff,
 };
-use crate::tools::file_support::{
-    decode_utf8, display_for, encode_text, file_stamp, ledger_key, normalize_encoding,
-    write_atomically,
-};
+use crate::tools::file_support::{display_for, file_stamp, ledger_key, write_atomically};
 use crate::tools::{ToolEnv, ToolOutcome};
 
 const READ_REQUIRED: &str = "The file already exists and has not been read in full, so writing it \
@@ -38,6 +38,20 @@ fn failure(display: &str, message: &str, reason: &str, extra: Vec<(&str, Value)>
     let details = Value::Object(details);
     let title = format!("File write failed: {display}");
     ToolOutcome::with_event(format!("Error: {message}"), "file_write", title, details)
+}
+
+fn encoding_failure(display: &str, error: &TextEncodingError) -> ToolOutcome {
+    let mut details = serde_json::Map::new();
+    details.insert("success".to_string(), json!(false));
+    for (key, value) in error.to_dict() {
+        details.insert(key, value);
+    }
+    ToolOutcome::with_event(
+        format!("Error: {}", error.message),
+        "file_write",
+        format!("File write failed: {display}"),
+        Value::Object(details),
+    )
 }
 
 pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
@@ -93,15 +107,29 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
             );
         }
     };
-    let (encoding, _) = match normalize_encoding(raw_encoding) {
-        Ok(value) => value,
-        Err(error) => {
-            return failure(
-                &display,
-                &error.message,
-                error.reason.as_deref().unwrap_or("invalid_argument"),
-                vec![("path", json!(display))],
-            );
+    let requested_encoding = match raw_encoding {
+        None => DEFAULT_ENCODING.to_string(),
+        Some(text) => {
+            let trimmed = text.trim();
+            let requested = if trimmed.is_empty() {
+                DEFAULT_ENCODING
+            } else {
+                trimmed
+            };
+            match canonical_encoding(requested) {
+                Some(canonical) => canonical,
+                None => {
+                    return failure(
+                        &display,
+                        &format!(
+                            "Unknown encoding {}.",
+                            pycompat::repr(&Value::String(requested.to_string()))
+                        ),
+                        "unknown_encoding",
+                        vec![("path", json!(display))],
+                    );
+                }
+            }
         }
     };
     let existing = path.exists();
@@ -162,18 +190,11 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
             }
         }
     }
-    let (original_text, bom) = if existing {
+    let (original_text, bom_bytes, write_encoding) = if existing {
         match fs::read(&path) {
-            Ok(raw) => match decode_utf8(&raw) {
-                Ok((text, bom)) => (Some(text), bom),
-                Err(message) => {
-                    return failure(
-                        &display,
-                        &message,
-                        "decode_error",
-                        vec![("file_path", json!(display))],
-                    );
-                }
+            Ok(raw) => match decode_file_bytes(&raw, Some(&requested_encoding)) {
+                Ok(decoded) => (Some(decoded.text), decoded.bom, decoded.encoding),
+                Err(error) => return encoding_failure(&raw_path, &error),
             },
             Err(error) => {
                 return failure(
@@ -185,7 +206,7 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
             }
         }
     } else {
-        (None, false)
+        (None, Vec::new(), requested_encoding.clone())
     };
     let ending = if let Some(text) = &original_text {
         dominant_line_ending(text)
@@ -207,7 +228,11 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
             vec![("file_path", json!(display))],
         );
     }
-    let bytes = encode_text(&payload_text, bom);
+    let mut bytes = bom_bytes.clone();
+    match encode_text(&payload_text, &write_encoding) {
+        Ok(body) => bytes.extend_from_slice(&body),
+        Err(error) => return encoding_failure(&raw_path, &error),
+    }
     if let Err(error) = write_atomically(&path, &bytes) {
         return failure(
             &display,
@@ -223,11 +248,14 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
     let mut details = serde_json::Map::new();
     details.insert("success".to_string(), json!(true));
     details.insert("file_path".to_string(), json!(display));
-    details.insert("encoding".to_string(), json!(encoding));
-    details.insert("bom".to_string(), json!(bom));
+    details.insert("encoding".to_string(), json!(write_encoding));
+    details.insert("bom".to_string(), json!(!bom_bytes.is_empty()));
     details.insert("created".to_string(), json!(!existing));
     details.insert("inserted_line_ending".to_string(), json!(ending));
     details.insert("bytes_written".to_string(), json!(bytes.len()));
+    if requested_encoding != write_encoding {
+        details.insert("requested_encoding".to_string(), json!(requested_encoding));
+    }
     if let Some(original) = &original_text {
         details.insert(
             "content_changed".to_string(),
@@ -252,5 +280,5 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
 /// Kept for tests that check `write_file`'s view of an existing file.
 pub fn preview_existing(path: &Path) -> Option<String> {
     let bytes = fs::read(path).ok()?;
-    decode_utf8(&bytes).ok().map(|(text, _)| text)
+    decode_file_bytes(&bytes, None).ok().map(|decoded| decoded.text)
 }
