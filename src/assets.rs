@@ -11,6 +11,7 @@
 //! Lucide icons while making the ones the pages ask for load.
 
 use std::borrow::Cow;
+use std::sync::{Arc, OnceLock};
 
 use gpui_kit::assets::Assets;
 use gpui_kit::{AssetSource, Result, SharedString};
@@ -75,4 +76,17 @@ impl AssetSource for AppAssets {
         }
         Ok(names)
     }
+}
+
+/// 窗口图标：打包进二进制的 256×256 PNG（`tools/gen_icon.py` 生成），启动时
+/// 解码一次；窗口创建与测试共用（ADR-283）。
+pub(crate) fn app_icon() -> Arc<image::RgbaImage> {
+    static ICON: OnceLock<Arc<image::RgbaImage>> = OnceLock::new();
+    ICON.get_or_init(|| {
+        let image = image::load_from_memory(include_bytes!("../assets/icon.png"))
+            .expect("embedded app icon is a valid PNG")
+            .to_rgba8();
+        Arc::new(image)
+    })
+    .clone()
 }

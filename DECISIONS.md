@@ -9756,3 +9756,31 @@ Consequences:
 - 任务结果阅读器、全屏结果层与独立结果窗口里的行内 / 块级公式都按 KaTeX 排版显示；`$5-$10` 这类货币文本不再被误判为公式。
 - 解析与源 `parseMathBlock` / `matchMath` 对齐，未闭合公式不再吞掉后文。
 - 验证：`cargo test --workspace` 841 项通过，`cargo build` 通过；变红验证：临时去掉 `match_math` 的「闭 `$` 后跟数字不算公式」判断 → `inline_math_matches_the_source_rules` 失败（`"price $5-$10" must not become math`）；复原后通过。实拍（临时库副本 + `NGY_PAGE=tasks` + `NGY_TASK` + `NGY_FULLSCREEN=1`）：结果页正确显示 `E = mc^2`、带上下限的求和与分数、居中的定积分、列表里的根式、表格里的希腊字母与欧拉恒等式，`$5-$10` 保持原文；临时库 / UI / 截图已清理，真实库未写。
+
+## ADR-283 — 发布打包：应用图标、Windows 版本资源与 release 压缩包
+
+Status: Accepted (2026-12-20)
+
+Context:
+
+- 此前只有 debug 构建：`Cargo.toml` 没有 release profile，没有 `build.rs` / `.ico` / 版本资源，窗口也没有设置 `WindowOptions.icon`；用户拿到的是一个带默认图标、没有文件说明的 exe。
+- 源 `web-admin/public/favicon.svg` 是产品图标：32×32 圆角蓝色渐变方块 + 白色 N 形笔画。GPUI 的 `WindowOptions.icon` 接受 `Arc<image::RgbaImage>`，Windows 可执行文件的图标 / 版本信息由 `build.rs` + `winresource` 嵌入。
+
+Decision:
+
+1. 新增 `tools/gen_icon.py`：按 favicon 的几何（圆角 9、`#3c6ad0`→`#5d88ea` 对角渐变、白色圆头笔画与渐隐对角线）在 2048² 上重绘并下采样，生成 `assets/icon.png`（256×256）与 `assets/icon.ico`（16/32/48/64/128/256 多尺寸），两者提交进库；脚本保留以便复现。
+2. `src/assets.rs::app_icon()` 用 `OnceLock` 解码内嵌 PNG 一次；`src/main.rs` 在 `WindowOptions` 里设置 `icon: Some(assets::app_icon())`。
+3. 新增 `build.rs`（`winresource = "0.1"` 作为 build-dependency）：Windows 目标嵌入 `assets/icon.ico` 与 `ProductName` / `FileDescription` / `InternalName` / `OriginalFilename` / `ProductVersion` / `FileVersion`（`0.1.0.0`）/ `LegalCopyright`；非 Windows 跳过；release 构建嵌入失败直接报错，debug 只告警。
+4. `Cargo.toml` 新增 `[profile.release]`：`lto = "thin"`、`codegen-units = 1`、`strip = "symbols"`。
+5. 新增 `tools/package.ps1`：`cargo build --release` 后把 `target/release/ngy-rust-agent.exe` 拷到 `dist/ngy-agent-<version>-windows-x64/` 并压缩为 `dist/ngy-agent-<version>-windows-x64.zip`；`/dist/` 写入 `.gitignore`。
+6. 测试：`src/tests/package.rs` 2 项——`app_icon` 解码为 256×256 且 `main.rs` 把它交给窗口；`build.rs` / `Cargo.toml` / `tools/package.ps1` 的接线与 `assets/icon.ico` 存在。
+
+Deviations:
+
+- 图标是用 Pillow + numpy 按 favicon 几何重绘的 PNG/ICO，不是直接栅格化 SVG；视觉与源 favicon 一致（圆角、渐变、白色 N 与渐隐对角线）。`gen_icon.py` 只在重新生成图标时需要 Pillow + numpy，运行应用不需要。
+- 只做便携 exe + zip：没有 MSI/NSIS 安装器、代码签名或自动更新；`LegalCopyright` 固定为 `Copyright (c) 2026`（仓库没有公司名）。
+
+Consequences:
+
+- 发布 exe 在资源管理器里显示蓝色 N 图标与「ngy agent」文件说明，窗口标题栏也显示同一图标；`tools/package.ps1` 一条命令产出可分发压缩包。
+- 验证：`cargo test --workspace` 843 项通过，`cargo build` 通过；`tools/package.ps1` 跑通 release 构建（4m56s，exe 111MB，zip 28MB）；`VersionInfo` 读到 `FileDescription/ProductName = ngy agent`、`FileVersion/ProductVersion = 0.1.0.0`、`OriginalFilename = ngy-rust-agent.exe`；从 exe 提取的图标与 `assets/icon.png` 一致；release exe 用临时库副本启动实拍，标题栏显示蓝色 N 图标；临时库 / UI / 截图已清理，真实库未写。

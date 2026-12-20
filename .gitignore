@@ -13,3 +13,6 @@
 
 # Walkthrough screenshots (`tools/shot.py`) are working copies, not sources.
 /.workbuddy/
+
+# Release packages produced by `tools/package.ps1` (ADR-283).
+/dist/

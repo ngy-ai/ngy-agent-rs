@@ -70,6 +70,7 @@ fn main() {
                 // 800 再发现最右一列点不到要好——那种状态下没有任何一列是「被裁」的，
                 // 看起来只是表格少了一列（ADR-059 重新试过，仍没有可见滚动条可用）。
                 window_min_size: Some(size(px(NARROW_MIN_WIDTH), px(600.))),
+                icon: Some(assets::app_icon()),
                 ..Default::default()
             };
             gpui_kit::open_window(options, cx, |window, cx| {

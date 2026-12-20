@@ -87,6 +87,16 @@ dunce = "1"
 # KaTeX 字体栅格化（ADR-282）。
 katex-native = { version = "0.1.1", features = ["raster"] }
 
+[build-dependencies]
+# Windows 可执行文件的图标与版本信息（ADR-283）。只在 Windows 目标上调用 rc.exe。
+winresource = "0.1"
+
+[profile.release]
+# 发布构建：thin LTO + 单 codegen 单元 + 去符号，缩小单文件体积（ADR-283）。
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
 [dev-dependencies]
 # `serde_json` moved up to `[dependencies]`: the window writes its own theme choice
 # as one line of JSON (ADR-054), and the fixtures below read it the same way.

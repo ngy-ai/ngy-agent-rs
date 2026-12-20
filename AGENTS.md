@@ -30,6 +30,7 @@ junction，两边看到的是同一批文件（ADR-002）。
 | `crates/checkpoint-rs/` | 任务检查点：工作区外私有 git 仓库、任务基线 / 分支 / 快照、变更 / 差异 / 冲突 / 撤销与清理（ADR-222） |
 | `usage-rs/` | 移植单元 3 的 pyo3 扩展，不参与 GUI 构建，只作等价性证据；**不在 workspace 里** |
 | `tools/shot.py` | Windows 截图 / 点击 / 取色，ctypes 手写，不依赖 Pillow 或 `Add-Type` |
+| `tools/gen_icon.py` · `tools/package.ps1` | 按源 favicon 生成 `assets/icon.png` / `icon.ico` · 构建 release 并打包 `dist/ngy-agent-<version>-windows-x64.zip`（ADR-283） |
 | `MAP.md` · `DECISIONS.md` · `GLOSSARY.md` | 单元进度 · ADR · 术语与命名硬约束 |
 
 ## 规则
@@ -100,8 +101,8 @@ junction，两边看到的是同一批文件（ADR-002）。
   一页一个文件，`src/tests/` 与 `dao-rs/src/tests/` 里一件事一个文件。
 - 一个模块被拆成文件后，父模块用 `pub(crate) use 子模块::*;` 把它放回 `crate::*` 能够到的
   位置；只装 `impl` 块的子模块没有名字可导出，就只 `mod` 不 `use`。
-- 现状（2026-12）：全部在 700 行以内，最大的两个是 `dao-rs/src/settings.rs`（693）与
-  `dao-rs/src/agents.rs`（672）——已经在边界上，再往里加东西之前先拆。
+- 现状（2026-12-20）：全部在 700 行以内，最大的是 `src/pages/mcp.rs` 与
+  `crates/agent-rs/tests/compaction_test.rs`（各 697）——已经在边界上，再往里加东西之前先拆。
 
 ### 文档与提交
 
@@ -132,6 +133,7 @@ cargo test -p dao-rs             # 只跑某一层；dao-rs 有若干用例要�
 cargo test --manifest-path usage-rs/Cargo.toml   # pyo3 那一份证据，自带 workspace
 python tools/shot.py "ngy agent" shots/x.png --scale 0.62
 python tools/shot.py "ngy agent" shots/x.png --probe X,Y --pixel X,Y
+powershell -ExecutionPolicy Bypass -File tools/package.ps1   # release + dist zip（ADR-283）
 ```
 
 - 跑 `cargo build` / `cargo test` 前先关掉正在运行的窗口，否则目标 exe 被占用、链接失败。
