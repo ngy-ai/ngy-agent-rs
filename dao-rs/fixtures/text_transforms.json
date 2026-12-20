@@ -1,0 +1,263 @@
+{
+ "transforms": [
+  {
+   "label": "eventTextFormat",
+   "json_only": true
+  },
+  {
+   "label": "eventTextMinify",
+   "json_only": true
+  },
+  {
+   "label": "eventTextToUnicode",
+   "json_only": false
+  },
+  {
+   "label": "eventTextToChinese",
+   "json_only": false
+  },
+  {
+   "label": "eventTextEscape",
+   "json_only": false
+  },
+  {
+   "label": "eventTextUnescape",
+   "json_only": false
+  }
+ ],
+ "is_json": [
+  {
+   "text": "{\"a\":1,\"b\":[true,null,\"中文\"]}",
+   "expected": true
+  },
+  {
+   "text": "[1, 2, {\"x\": \"y\"}]",
+   "expected": true
+  },
+  {
+   "text": "hello",
+   "expected": false
+  },
+  {
+   "text": "{bad",
+   "expected": false
+  },
+  {
+   "text": "  {\"z\": 0}  ",
+   "expected": true
+  },
+  {
+   "text": "",
+   "expected": false
+  }
+ ],
+ "format": [
+  {
+   "text": "{\"a\":1,\"b\":[true,null,\"中文\"]}",
+   "expected": "{\n  \"a\": 1,\n  \"b\": [\n    true,\n    null,\n    \"中文\"\n  ]\n}"
+  },
+  {
+   "text": "[1, 2, {\"x\": \"y\"}]",
+   "expected": "[\n  1,\n  2,\n  {\n    \"x\": \"y\"\n  }\n]"
+  },
+  {
+   "text": "hello",
+   "expected": "hello"
+  },
+  {
+   "text": "{bad",
+   "expected": "{bad"
+  },
+  {
+   "text": "  {\"z\": 0}  ",
+   "expected": "{\n  \"z\": 0\n}"
+  },
+  {
+   "text": "",
+   "expected": ""
+  }
+ ],
+ "minify": [
+  {
+   "text": "{\"a\":1,\"b\":[true,null,\"中文\"]}",
+   "expected": "{\"a\":1,\"b\":[true,null,\"中文\"]}"
+  },
+  {
+   "text": "[1, 2, {\"x\": \"y\"}]",
+   "expected": "[1,2,{\"x\":\"y\"}]"
+  },
+  {
+   "text": "hello",
+   "expected": "hello"
+  },
+  {
+   "text": "{bad",
+   "expected": "{bad"
+  },
+  {
+   "text": "  {\"z\": 0}  ",
+   "expected": "{\"z\":0}"
+  },
+  {
+   "text": "",
+   "expected": ""
+  }
+ ],
+ "to_unicode": [
+  {
+   "text": "Hello 世界 😀",
+   "expected": "Hello \\u4e16\\u754c \\ud83d\\ude00"
+  },
+  {
+   "text": "\\u4e2d\\u6587",
+   "expected": "\\u4e2d\\u6587"
+  },
+  {
+   "text": "\\u{1F600}",
+   "expected": "\\u{1F600}"
+  },
+  {
+   "text": "",
+   "expected": ""
+  },
+  {
+   "text": "plain",
+   "expected": "plain"
+  }
+ ],
+ "from_unicode": [
+  {
+   "text": "Hello 世界 😀",
+   "expected": "Hello 世界 😀"
+  },
+  {
+   "text": "\\u4e2d\\u6587",
+   "expected": "中文"
+  },
+  {
+   "text": "\\u{1F600}",
+   "expected": "😀"
+  },
+  {
+   "text": "",
+   "expected": ""
+  },
+  {
+   "text": "plain",
+   "expected": "plain"
+  }
+ ],
+ "escape": [
+  {
+   "text": "a\nb\t\"c\"\\d",
+   "expected": "a\\nb\\t\\\"c\\\"\\\\d"
+  },
+  {
+   "text": "line\r\nnext",
+   "expected": "line\\r\\nnext"
+  },
+  {
+   "text": "",
+   "expected": ""
+  },
+  {
+   "text": "plain",
+   "expected": "plain"
+  }
+ ],
+ "unescape": [
+  {
+   "text": "a\\nb\\tc\\\"d\\\\e",
+   "expected": "a\nb\tc\"d\\e"
+  },
+  {
+   "text": "\\u4e2d",
+   "expected": "\\u4e2d"
+  },
+  {
+   "text": "\\x",
+   "expected": "\\x"
+  },
+  {
+   "text": "trailing\\",
+   "expected": "trailing\\"
+  },
+  {
+   "text": "\\b\\f\\r\\n\\t\\/",
+   "expected": "\b\f\r\n\t/"
+  },
+  {
+   "text": "",
+   "expected": ""
+  }
+ ],
+ "fields": [
+  {
+   "text": "{\"command\":\"echo hi\",\"count\":3,\"nested\":{\"a\":1},\"list\":[1,2],\"empty\":{},\"none\":null}",
+   "expected": [
+    {
+     "name": "command",
+     "value": "echo hi"
+    },
+    {
+     "name": "count",
+     "value": "3"
+    },
+    {
+     "name": "nested",
+     "value": "{\n  \"a\": 1\n}"
+    },
+    {
+     "name": "list",
+     "value": "[\n  1,\n  2\n]"
+    },
+    {
+     "name": "empty",
+     "value": "{}"
+    },
+    {
+     "name": "none",
+     "value": "null"
+    }
+   ]
+  },
+  {
+   "text": "[1,2]",
+   "expected": null
+  },
+  {
+   "text": "not json",
+   "expected": null
+  },
+  {
+   "text": "  {\"a\": \"b\"}  ",
+   "expected": [
+    {
+     "name": "a",
+     "value": "b"
+    }
+   ]
+  },
+  {
+   "text": "null",
+   "expected": null
+  },
+  {
+   "text": "",
+   "expected": null
+  }
+ ],
+ "fields_to_json": {
+  "fields": [
+   {
+    "name": "a",
+    "value": "x"
+   },
+   {
+    "name": "b",
+    "value": "line1\nline2"
+   }
+  ],
+  "expected": "{\n  \"a\": \"x\",\n  \"b\": \"line1\\nline2\"\n}"
+ }
+}

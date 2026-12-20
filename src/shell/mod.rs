@@ -16,6 +16,7 @@ pub(crate) mod workbench;
 use std::collections::BTreeMap;
 
 use crate::pages::tasks::composer_rich::{ComposerMention, ComposerToken};
+use crate::pages::tasks::event_text::EventCleanState;
 use crate::*;
 pub(crate) use task_pane::*;
 pub(crate) use workbench::*;
@@ -293,23 +294,41 @@ pub(crate) struct Shell {
     pub(crate) task_group_search: Entity<InputState>,
     pub(crate) _task_group_search_subscription: Subscription,
     pub(crate) task_group_search_state: SessionSearchState,
-    /// Which event's detail is expanded, and the payload read for it. Read on
-    /// click, not on load: a whole task log can be megabytes of `data`, and the
-    /// console shows one event at a time. `event_json` is the same payload
-    /// parsed, for the friendly view; a payload that is not JSON stays `None`
-    /// there and shows verbatim in the raw tab.
-    pub(crate) open_event: Option<String>,
-    pub(crate) event_data: Option<String>,
-    pub(crate) event_json: Option<serde_json::Value>,
+    /// 任务日志分页（ADR-273）：`events` 是已加载的前几页，这里记总条数、下一页
+    /// 起点与是否还有更多；每页 30 条（源 `EVENT_PAGE_SIZE`）。
+    pub(crate) events_total: usize,
+    pub(crate) events_next_offset: usize,
+    pub(crate) events_has_more: bool,
+    /// 事件类别多选过滤与搜索框（空集合 = 全部类别；空查询 = 不过滤文本）。
+    pub(crate) event_filter_categories: Vec<String>,
+    pub(crate) event_filter_query: String,
+    pub(crate) event_filter_search: Entity<InputState>,
+    pub(crate) _event_filter_search_subscription: Subscription,
+    pub(crate) event_filter_menu_open: bool,
+    /// 切换任务时把搜索框文本也清掉：`select_task` 没有窗口参数，所以留给下一帧
+    /// `render` 处理（`InputState::set_value` 要 `window`）。
+    pub(crate) event_filter_reset_pending: bool,
+    /// 每个事件的搜索文本（`build_event_search_text`），第一次搜索时按当前已加载的
+    /// 事件构建，之后随加载更多增量补齐。
+    pub(crate) event_search_index: HashMap<String, String>,
+    /// 每个事件的显式折叠状态（源 `collapsedMap`，`true` = 折叠）：没有条目时
+    /// 按 `defaultCollapsed` 判断，运行中的 `llm_response` 默认展开。
+    pub(crate) event_collapsed: HashMap<String, bool>,
+    /// 展开事件各自的 payload / JSON / 页签 / 原始文本编辑器（按事件 id 缓存）。
+    /// payload 仍按需读：一个任务的日志可能是几 MB 的 `data`。
+    pub(crate) event_data: HashMap<String, String>,
+    pub(crate) event_json: HashMap<String, serde_json::Value>,
+    pub(crate) event_tabs: HashMap<String, EventTab>,
     /// 原始文本页签的只读 JSON 编辑器。`EditorState::new` 要窗口，所以点页签时建、
-    /// 存在这里跨帧复用（折叠/滚动/选中不随重绘丢掉）；收起或换事件时清空。
-    pub(crate) event_raw_editor: Option<Entity<EditorState>>,
-    /// The detail tab in force (`EventDetail.jsx`'s three views): 深度思考 only
-    /// exists when the turn carries one, 友好展示 and 原始文本 always do.
-    pub(crate) event_tab: EventTab,
+    /// 存在这里跨帧复用（折叠/滚动/选中不随重绘丢掉）。
+    pub(crate) event_raw_editors: HashMap<String, Entity<EditorState>>,
     /// 全屏查看 is the overlay form of the same detail (ADR-084's shape):
     /// `render` hangs the overlay when this is set.
-    pub(crate) event_fullscreen: bool,
+    pub(crate) event_fullscreen: Option<String>,
+    /// 事件文本工具的显示副本与清洗模态（ADR-274）：只影响界面，不写回事件。
+    pub(crate) event_text_overrides: HashMap<String, String>,
+    pub(crate) event_text_expanded: HashSet<String>,
+    pub(crate) event_clean: Option<EventCleanState>,
     /// The session pane's sort (`sessionSortKey` in `SessionTabs.jsx`): newest
     /// first either way, only the field differs. Component memory in the source;
     /// shell memory here, for the same reason every other view state is.

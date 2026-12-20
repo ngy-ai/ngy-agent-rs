@@ -1,0 +1,291 @@
+{
+ "events": [
+  {
+   "event_id": "e1",
+   "title": "Final answer",
+   "category": "llm_response",
+   "data": {
+    "response": "Hello 世界",
+    "raw_response": {
+     "secret": "should-not-index"
+    },
+    "usage": {
+     "total_tokens": 42
+    }
+   }
+  },
+  {
+   "event_id": "e2",
+   "title": "Read file",
+   "category": "tool_call",
+   "data": {
+    "tool": "read_file",
+    "arguments": {
+     "path": "src/main.rs",
+     "line": 12,
+     "ok": true,
+     "items": [
+      "a",
+      "b"
+     ]
+    }
+   }
+  },
+  {
+   "event_id": "e3",
+   "title": "Output",
+   "category": "Tool_Result",
+   "data": {
+    "content": "第一行\n第二行",
+    "nested": {
+     "deep": [
+      1,
+      {
+       "flag": false
+      }
+     ]
+    }
+   }
+  },
+  {
+   "event_id": "e4",
+   "title": "Untitled",
+   "category": "",
+   "data": null
+  },
+  {
+   "event_id": "e5",
+   "title": "Z",
+   "category": "custom_z",
+   "data": "plain string"
+  },
+  {
+   "event_id": "e6",
+   "title": "A",
+   "category": "custom_a",
+   "data": []
+  },
+  {
+   "event_id": "e7",
+   "title": "Request",
+   "category": "llm_request",
+   "data": {
+    "request": {
+     "messages": [
+      "secret-request"
+     ]
+    },
+    "request_payload": "x",
+    "note": "visible"
+   }
+  },
+  {
+   "event_id": "e8",
+   "title": "Run",
+   "category": "exec",
+   "data": {
+    "command": "echo hi",
+    "exit_code": 0
+   }
+  }
+ ],
+ "normalize_category": [
+  {
+   "input": "llm_request",
+   "expected": "llm_request"
+  },
+  {
+   "input": "LLM_REQUEST",
+   "expected": "llm_request"
+  },
+  {
+   "input": "  Tool_Call  ",
+   "expected": "tool_call"
+  },
+  {
+   "input": "",
+   "expected": "unknown"
+  },
+  {
+   "input": null,
+   "expected": "unknown"
+  },
+  {
+   "input": "Custom",
+   "expected": "custom"
+  }
+ ],
+ "normalize_query": [
+  {
+   "input": "  Hello  ",
+   "expected": "hello"
+  },
+  {
+   "input": "",
+   "expected": ""
+  },
+  {
+   "input": "  ",
+   "expected": ""
+  },
+  {
+   "input": "中文",
+   "expected": "中文"
+  }
+ ],
+ "categories": [
+  {
+   "category": "llm_request",
+   "count": 1
+  },
+  {
+   "category": "llm_response",
+   "count": 1
+  },
+  {
+   "category": "tool_call",
+   "count": 1
+  },
+  {
+   "category": "tool_result",
+   "count": 1
+  },
+  {
+   "category": "exec",
+   "count": 1
+  },
+  {
+   "category": "custom_a",
+   "count": 1
+  },
+  {
+   "category": "custom_z",
+   "count": 1
+  },
+  {
+   "category": "unknown",
+   "count": 1
+  }
+ ],
+ "index": {
+  "e1": "final answer llm_response response hello 世界 usage total_tokens 42",
+  "e2": "read file tool_call tool read_file arguments path src/main.rs line 12 ok true items a b",
+  "e3": "output tool_result content 第一行\n第二行 nested deep 1 flag false",
+  "e4": "untitled unknown",
+  "e5": "z custom_z plain string",
+  "e6": "a custom_a",
+  "e7": "request llm_request note visible",
+  "e8": "run exec command echo hi exit_code 0"
+ },
+ "filter": [
+  {
+   "categories": [],
+   "query": "",
+   "ids": [
+    "e1",
+    "e2",
+    "e3",
+    "e4",
+    "e5",
+    "e6",
+    "e7",
+    "e8"
+   ]
+  },
+  {
+   "categories": [
+    "tool_call"
+   ],
+   "query": "",
+   "ids": [
+    "e2"
+   ]
+  },
+  {
+   "categories": [
+    "llm_response",
+    "exec"
+   ],
+   "query": "42",
+   "ids": [
+    "e1"
+   ]
+  },
+  {
+   "categories": [],
+   "query": "secret",
+   "ids": []
+  },
+  {
+   "categories": [],
+   "query": "visible",
+   "ids": [
+    "e7"
+   ]
+  },
+  {
+   "categories": [],
+   "query": "TOOL_CALL",
+   "ids": [
+    "e2"
+   ]
+  },
+  {
+   "categories": [
+    "unknown"
+   ],
+   "query": "",
+   "ids": [
+    "e4"
+   ]
+  },
+  {
+   "categories": [
+    "tool_result"
+   ],
+   "query": "第二行",
+   "ids": [
+    "e3"
+   ]
+  },
+  {
+   "categories": [],
+   "query": "  HELLO  ",
+   "ids": [
+    "e1"
+   ]
+  },
+  {
+   "categories": [],
+   "query": "  WORLD  ",
+   "ids": []
+  },
+  {
+   "categories": [
+    "custom_a",
+    "custom_z"
+   ],
+   "query": "",
+   "ids": [
+    "e5",
+    "e6"
+   ]
+  },
+  {
+   "categories": [
+    "exec"
+   ],
+   "query": "echo",
+   "ids": [
+    "e8"
+   ]
+  },
+  {
+   "categories": [
+    "llm_request"
+   ],
+   "query": "secret-request",
+   "ids": []
+  }
+ ]
+}

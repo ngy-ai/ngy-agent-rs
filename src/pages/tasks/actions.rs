@@ -564,14 +564,19 @@ impl Shell {
     /// 全屏查看: the same detail, as a window-level overlay. Opening reads the
     /// payload too, so a card can be blown up without expanding it first.
     pub(crate) fn open_event_fullscreen(&mut self, event_id: String) {
-        if self.open_event.as_deref() != Some(event_id.as_str()) {
-            self.toggle_event_detail(event_id);
+        let expanded = self
+            .events
+            .iter()
+            .find(|event| event.event_id == event_id)
+            .is_some_and(|event| self.event_is_expanded(event));
+        if !expanded {
+            self.toggle_event_detail(event_id.clone());
         }
-        self.event_fullscreen = true;
+        self.event_fullscreen = Some(event_id);
     }
 
     pub(crate) fn close_event_fullscreen(&mut self) {
-        self.event_fullscreen = false;
+        self.event_fullscreen = None;
     }
 
     /// 在新窗口打开: a second, chrome-less window rendering the same detail
@@ -587,7 +592,8 @@ impl Shell {
         else {
             return;
         };
-        let Some(data) = self.event_json.clone() else {
+        self.ensure_event_data(event_id);
+        let Some(data) = self.event_json.get(event_id).cloned() else {
             return;
         };
         let raw = self.raw_event_payload(&event);

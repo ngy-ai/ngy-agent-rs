@@ -292,6 +292,23 @@ pub(crate) fn task_group_search_input(
     (search, subscription)
 }
 
+/// 任务日志的搜索框（ADR-273）：只筛当前已加载的事件页（源 `EventFilterBar`
+/// 的文本查询），输入变化时同步更新过滤词，并在第一次非空时建搜索索引。
+pub(crate) fn event_filter_search_input(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+    lang: Lang,
+) -> (Entity<InputState>, Subscription) {
+    let search =
+        cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "eventFilterSearch")));
+    let subscription = cx.subscribe(&search, |this, _, event: &InputEvent, cx| {
+        if matches!(event, InputEvent::Change) {
+            this.on_event_filter_query_changed(cx);
+        }
+    });
+    (search, subscription)
+}
+
 /// The composer's query box. A `TextareaState` rather than an input: a task prompt
 /// is a paragraph, and a single-line field would hide everything past the first
 /// screenful (the schedule editor's prompt is a textarea for the same reason).

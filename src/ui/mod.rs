@@ -102,16 +102,10 @@ pub(crate) fn table_frame(theme: &Theme) -> Div {
 pub(crate) fn clear_task_selection(shell: &mut Shell) {
     shell.selected_task = None;
     shell.task_changes = None;
-    shell.events.clear();
+    shell.reset_event_log_state();
     shell.task_pane.clear();
     shell.events_scroll = ScrollHandle::default();
     shell.task_panel_scroll = ScrollHandle::default();
-    shell.open_event = None;
-    shell.event_data = None;
-    shell.event_json = None;
-    shell.event_raw_editor = None;
-    shell.event_tab = EventTab::default();
-    shell.event_fullscreen = false;
     shell.reasoning_translation = ReasoningTranslationState::default();
 }
 

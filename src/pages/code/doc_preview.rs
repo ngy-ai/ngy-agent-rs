@@ -93,7 +93,8 @@ impl Shell {
             || self.skill_add_open
             || self.skill_delete_pending.is_some()
             || self.task_delete_pending.is_some()
-            || self.event_fullscreen
+            || self.event_fullscreen.is_some()
+            || self.event_clean.is_some()
             || self.task_pane.result_fullscreen
             || self.task_pane.panel_fullscreen
             || self.schedule_form_open

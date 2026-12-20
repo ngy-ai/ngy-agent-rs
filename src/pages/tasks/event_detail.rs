@@ -8,6 +8,7 @@
 //! page's own scrolling containers cannot crop it.
 
 use super::payload_block;
+use super::event_text::{EventTextContext, event_text_block};
 use crate::events::{FriendlyEvent, SectionKind, Tone};
 use crate::*;
 use gpui_kit::assets::IconName;
@@ -50,7 +51,12 @@ impl Shell {
         fullscreen: bool,
     ) -> AnyElement {
         let tabs = event_tabs(self.has_reasoning(&event.event_id), self.lang);
-        let selected_index = selected_event_tab_index(&tabs, self.event_tab);
+        let tab = self
+            .event_tabs
+            .get(&event.event_id)
+            .copied()
+            .unwrap_or(EventTab::Friendly);
+        let selected_index = selected_event_tab_index(&tabs, tab);
         let translation = self
             .reasoning_translation_for(&event.event_id)
             .map(str::to_string);
@@ -59,6 +65,7 @@ impl Shell {
         let show_translation = self.reasoning_translation.show_translation;
         let clickable_tabs = tabs.clone();
         let tab_target = weak.clone();
+        let tab_event_id = event.event_id.clone();
         let tab_scope = if fullscreen { "fullscreen" } else { "inline" };
         let tab_bar = TabBar::new(SharedString::from(format!(
             "event-tabs-{tab_scope}-{}",
@@ -76,8 +83,9 @@ impl Shell {
             };
             let tab = *tab;
             let target = tab_target.clone();
+            let event_id = tab_event_id.clone();
             let _ = target.update(app, |this, cx| {
-                this.select_event_tab(tab, window, cx);
+                this.select_event_tab(&event_id, tab, window, cx);
             });
         });
         let mut row = h_flex()
@@ -120,7 +128,7 @@ impl Shell {
                 }),
             );
         }
-        let content = match self.event_tab {
+        let content = match tab {
             EventTab::Reasoning => match reasoning {
                 Some(section) => {
                     let section = if show_translation && let Some(text) = translation {
@@ -131,7 +139,13 @@ impl Shell {
                     } else {
                         section
                     };
-                    render_sections(theme, std::slice::from_ref(&section), false, self.lang)
+                    render_sections(
+                        theme,
+                        std::slice::from_ref(&section),
+                        false,
+                        self.lang,
+                        None,
+                    )
                         .into_any_element()
                 }
                 None => {
@@ -139,11 +153,26 @@ impl Shell {
                 }
             },
             EventTab::Friendly => match self.friendly_view(event) {
-                Some(view) => render_friendly(theme, &view, self.lang).into_any_element(),
-                None => payload_block(theme, &self.event_data.clone().unwrap_or_default())
-                    .into_any_element(),
+                Some(view) => {
+                    let context = EventTextContext {
+                        event_id: &event.event_id,
+                        overrides: &self.event_text_overrides,
+                        expanded: &self.event_text_expanded,
+                        weak: weak.clone(),
+                    };
+                    render_friendly_with(theme, &view, self.lang, Some(&context)).into_any_element()
+                }
+                None => payload_block(
+                    theme,
+                    &self
+                        .event_data
+                        .get(&event.event_id)
+                        .cloned()
+                        .unwrap_or_default(),
+                )
+                .into_any_element(),
             },
-            EventTab::Raw => match self.event_raw_editor.as_ref() {
+            EventTab::Raw => match self.event_raw_editors.get(&event.event_id) {
                 Some(editor) => {
                     if fullscreen {
                         // 全屏层的编辑器吃掉页签行以下的全部高度，随窗口缩放
@@ -174,13 +203,14 @@ impl Shell {
     /// scroll and selection across repaints.
     pub(crate) fn select_event_tab(
         &mut self,
+        event_id: &str,
         tab: EventTab,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.event_tab = tab;
+        self.event_tabs.insert(event_id.to_string(), tab);
         if tab == EventTab::Raw {
-            self.ensure_event_raw_editor(window, cx);
+            self.ensure_event_raw_editor(event_id, window, cx);
         }
         cx.notify();
     }
@@ -189,19 +219,25 @@ impl Shell {
     /// + `safeStringify`). Empty when the open event has no loaded data.
     pub(crate) fn raw_event_payload(&self, event: &EventMeta) -> String {
         self.event_data
-            .as_deref()
+            .get(&event.event_id)
+            .map(String::as_str)
             .map(|data| dao_rs::event_payload(&event.category, data))
             .unwrap_or_default()
     }
 
-    fn ensure_event_raw_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.event_raw_editor.is_some() {
+    fn ensure_event_raw_editor(
+        &mut self,
+        event_id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.event_raw_editors.contains_key(event_id) {
             return;
         }
         let Some(event) = self
-            .open_event
-            .as_deref()
-            .and_then(|id| self.events.iter().find(|event| event.event_id == id))
+            .events
+            .iter()
+            .find(|event| event.event_id == event_id)
             .cloned()
         else {
             return;
@@ -213,13 +249,13 @@ impl Shell {
                 .folding(true)
                 .default_value(raw)
         });
-        self.event_raw_editor = Some(editor);
+        self.event_raw_editors.insert(event_id.to_string(), editor);
     }
 
     /// The friendly view of the open event, or `None` when the payload is not
     /// JSON (the raw tab shows it verbatim instead — same split as the source).
     fn friendly_view(&self, event: &EventMeta) -> Option<FriendlyEvent> {
-        let data = self.event_json.as_ref()?;
+        let data = self.event_json.get(&event.event_id)?;
         Some(crate::events::build_friendly_event(
             &event.category,
             &event.title,
@@ -229,7 +265,7 @@ impl Shell {
     }
 
     fn reasoning_section(&self, event: &EventMeta) -> Option<crate::events::Section> {
-        let data = self.event_json.as_ref()?;
+        let data = self.event_json.get(&event.event_id)?;
         crate::events::build_reasoning_view(&event.category, &event.title, data, self.lang)
     }
 
@@ -242,7 +278,7 @@ impl Shell {
         let weak: WeakEntity<Self> = cx.weak_entity();
         let close_target = weak.clone();
         let Some(event) = self
-            .open_event
+            .event_fullscreen
             .as_deref()
             .and_then(|id| self.events.iter().find(|event| event.event_id == id))
             .cloned()
@@ -461,6 +497,17 @@ pub(crate) fn raw_json_editor_filling(
 /// sections. Plain text throughout — the source renders Markdown for prose,
 /// which this window's renderer does not carry yet; the words are the same.
 pub(crate) fn render_friendly(theme: &Theme, view: &FriendlyEvent, lang: Lang) -> Div {
+    render_friendly_with(theme, view, lang, None)
+}
+
+/// 带事件文本工具的友好展示（ADR-274）：事件详情传 `Some(context)`，独立窗口传
+/// `None` 保持只读渲染。
+pub(crate) fn render_friendly_with(
+    theme: &Theme,
+    view: &FriendlyEvent,
+    lang: Lang,
+    context: Option<&EventTextContext<'_>>,
+) -> Div {
     let mut block = v_flex().w_full().min_w(px(0.)).gap_2();
     if !view.headline.is_empty() {
         let color = match view.tone {
@@ -481,7 +528,7 @@ pub(crate) fn render_friendly(theme: &Theme, view: &FriendlyEvent, lang: Lang) -
     if !view.fields.is_empty() {
         block = block.child(render_rows(theme, &view.fields, lang));
     }
-    block.child(render_sections(theme, &view.sections, true, lang))
+    block.child(render_sections(theme, &view.sections, true, lang, context))
 }
 
 fn render_rows(theme: &Theme, rows: &[crate::events::Field], lang: Lang) -> Div {
@@ -566,7 +613,7 @@ pub(crate) fn render_friendly_sections(
     skip_thinking: bool,
     lang: Lang,
 ) -> Div {
-    render_sections(theme, sections, skip_thinking, lang)
+    render_sections(theme, sections, skip_thinking, lang, None)
 }
 
 fn render_sections(
@@ -574,9 +621,10 @@ fn render_sections(
     sections: &[crate::events::Section],
     skip_thinking: bool,
     lang: Lang,
+    context: Option<&EventTextContext<'_>>,
 ) -> Div {
     let mut block = v_flex().w_full().min_w(px(0.)).gap_2();
-    for section in sections {
+    for (section_index, section) in sections.iter().enumerate() {
         if skip_thinking && section.kind == SectionKind::Thinking {
             // The trace has its own tab; repeating it here is what the source
             // filters out (`EventFriendlyView.jsx` L69).
@@ -605,7 +653,7 @@ fn render_sections(
                 SectionKind::Entries => render_rows(theme, &section.rows, lang),
                 SectionKind::Blocks => {
                     let mut items = v_flex().w_full().min_w(px(0.)).gap_1();
-                    for item in &section.items {
+                    for (item_index, item) in section.items.iter().enumerate() {
                         items = items.child(
                             v_flex()
                                 .w_full()
@@ -637,26 +685,30 @@ fn render_sections(
                                                 .child(item.meta.clone()),
                                         ),
                                 )
-                                .child(payload_block(theme, &item.text)),
+                                .child(event_text_block(
+                                    theme,
+                                    &item.text,
+                                    &format!("s{section_index}-b{item_index}"),
+                                    lang,
+                                    context,
+                                    true,
+                                )),
                         );
                     }
                     items
                 }
                 SectionKind::Text | SectionKind::Thinking => {
-                    // `mono` marks raw-ish content (stdout, JSON dumps): keep
-                    // the bordered line-split block for those, and set prose
-                    // (a query, the model's answer) as a plain paragraph.
-                    if section.mono {
-                        payload_block(theme, &section.text)
-                    } else {
-                        div()
-                            .text_xs()
-                            .min_w(px(0.))
-                            .whitespace_normal()
-                            .child(section.text.clone())
-                    }
+                    event_text_block(
+                        theme,
+                        &section.text,
+                        &format!("s{section_index}"),
+                        lang,
+                        context,
+                        section.mono,
+                    )
                 }
             });
     }
     block
 }
+

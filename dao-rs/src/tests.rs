@@ -9,6 +9,7 @@ mod agent_write_fixture;
 mod backup;
 mod board_tasks;
 mod console_fixture;
+mod event_pagination;
 mod event_payload;
 mod llm_write_fixture;
 mod mcp_selection_fixture;

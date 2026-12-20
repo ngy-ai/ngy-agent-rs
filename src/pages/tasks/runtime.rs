@@ -413,7 +413,7 @@ impl Shell {
             .map(|task| task.status.as_str())
     }
 
-    fn selected_task_running(&self) -> bool {
+    pub(crate) fn selected_task_running(&self) -> bool {
         self.selected_task_status().is_some_and(task_running_status)
     }
 
@@ -473,8 +473,9 @@ impl Shell {
         }
     }
 
-    /// 运行中刷新只换数据，不重置滚动位置，也不收起已经展开的事件明细：展开的那条
-    /// 事件还在，它的载荷就仍然有效。
+    /// 运行中刷新只在事件总数增长时按 `events_next_offset` 增量读下一页并追加
+    /// （ADR-273，源 live 流到达时的 `loadEvents(taskId, false)`），不重置滚动位置，
+    /// 也不收起已经展开的事件明细；没有新事件时只更新总数，不替用户翻页。
     pub(crate) fn refresh_selected_events(&mut self) {
         let Some(task_id) = self.selected_task.clone() else {
             return;
@@ -482,8 +483,12 @@ impl Shell {
         let Some(store) = &self.store else {
             return;
         };
-        if let Ok(events) = store.list_events(&task_id) {
-            self.events = events;
+        let total = store.event_count(&task_id).unwrap_or(self.events_total);
+        if total > self.events_total {
+            self.append_events_page(&task_id);
+        } else {
+            self.events_total = total;
+            self.events_has_more = self.events_next_offset < total;
         }
         self.refresh_task_detail();
     }

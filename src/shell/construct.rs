@@ -146,6 +146,8 @@ impl Shell {
         let (session_search, session_search_sub) = session_search_input(window, cx, prefs.lang);
         let (task_group_search, task_group_search_sub) =
             task_group_search_input(window, cx, prefs.lang);
+        let (event_filter_search, event_filter_search_sub) =
+            event_filter_search_input(window, cx, prefs.lang);
         let composer_query = composer_inputs(window, cx, prefs.lang);
         let composer_query_subscription =
             cx.subscribe(&composer_query, |this, _, event: &InputEvent, cx| {
@@ -316,12 +318,25 @@ impl Shell {
             task_group_search,
             _task_group_search_subscription: task_group_search_sub,
             task_group_search_state: SessionSearchState::default(),
-            open_event: None,
-            event_data: None,
-            event_json: None,
-            event_raw_editor: None,
-            event_tab: EventTab::default(),
-            event_fullscreen: false,
+            events_total: 0,
+            events_next_offset: 0,
+            events_has_more: false,
+            event_filter_categories: Vec::new(),
+            event_filter_query: String::new(),
+            event_filter_search,
+            _event_filter_search_subscription: event_filter_search_sub,
+            event_filter_menu_open: false,
+            event_filter_reset_pending: false,
+            event_search_index: HashMap::new(),
+            event_collapsed: HashMap::new(),
+            event_data: HashMap::new(),
+            event_json: HashMap::new(),
+            event_tabs: HashMap::new(),
+            event_raw_editors: HashMap::new(),
+            event_fullscreen: None,
+            event_text_overrides: HashMap::new(),
+            event_text_expanded: HashSet::new(),
+            event_clean: None,
             session_sort: SessionSort::default(),
             collapsed_workspaces: Vec::new(),
             collapsed_orphans: false,
@@ -445,6 +460,10 @@ impl Shell {
                 shell.open_task(task.session_id.unwrap_or_default(), task_id);
                 if std::env::var("NGY_FULLSCREEN").is_ok() {
                     shell.task_pane.result_fullscreen = true;
+                }
+                // 走查用：`NGY_TAB=events` 直接落在任务日志页签（与 NGY_TASK 同形）。
+                if std::env::var("NGY_TAB").ok().as_deref() == Some("events") {
+                    shell.task_pane.tab = TaskTab::Events;
                 }
             }
         }

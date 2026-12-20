@@ -267,8 +267,13 @@ impl Shell {
                                 this.reasoning_translation
                                     .items
                                     .insert(row.event_id.clone(), row.text);
+                                let expanded = this
+                                    .events
+                                    .iter()
+                                    .find(|event| event.event_id == row.event_id)
+                                    .is_some_and(|event| this.event_is_expanded(event));
                                 if is_new
-                                    && this.open_event.as_deref() == Some(row.event_id.as_str())
+                                    && expanded
                                 {
                                     this.reasoning_translation.show_translation = true;
                                 }

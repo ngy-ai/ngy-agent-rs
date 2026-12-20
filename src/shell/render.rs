@@ -6,6 +6,8 @@ use crate::*;
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // 切换任务后把日志搜索框清空（`select_task` 没有窗口参数，留到这一帧）。
+        self.apply_event_filter_reset(window, cx);
         // HTML 预览是压在 GPUI 画布上的原生子窗口（ADR-147）：只要这一帧不画
         // 它（切回源码 / 别的页签 / 收起文件列 / 离开代码页），就显式藏起来。
         if !self.code_html_preview_shown() {
@@ -270,8 +272,11 @@ impl Render for Shell {
         if self.task_delete_pending.is_some() {
             frame = frame.child(self.task_delete_modal(cx));
         }
-        if self.event_fullscreen {
+        if self.event_fullscreen.is_some() {
             frame = frame.child(self.event_fullscreen_modal(cx));
+        }
+        if self.event_clean.is_some() {
+            frame = frame.child(self.event_clean_modal(cx));
         }
         // 任务结果的全屏阅读层（`TaskResultPanel` 的 `ResultOverlay`）：挂在
         // 窗口根上，盖住整条任务台；它的状态在切任务时复位，所以不会指向旧答案。

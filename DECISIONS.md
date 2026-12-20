@@ -9472,3 +9472,59 @@ Consequences:
 
 - `.env` 里的 `PERMISSION_MODE`、`WEB_SEARCH_*`、`WEB_FETCH_*`、`AGENTS_MD_*`、`NGY_LANG` 等配置现在对桌面端生效。
 - 验证：`cargo test --bin ngy-rust-agent --offline` 335 项通过（新增 3 项：`env_file`）；`cargo test --workspace --offline` 802 项全部通过。变红验证：去掉未加引号值的行尾注释截断 → `parse_env_handles_quotes_comments_and_exports` 失败（`value # trailing`）；复原后通过。实拍：临时空库旁 `.env` 写 `NGY_LANG=en`，重启窗口后界面全英文；无 `.env` 时为中文。
+
+## ADR-273 — 任务日志分页、类别过滤、内容搜索与展开 / 折叠全部
+
+Status: Accepted (2026-12-20)
+
+Context:
+
+- 旧版任务日志在 `select_task` 里用 `Store::list_events` 一次读全量元数据（真实库单个任务 1764 条），没有分页；运行中刷新又用 `list_events` 全量覆盖。没有类别过滤、内容搜索、展开全部 / 折叠全部；`open_event: Option<String>` 只允许同时展开一个事件。
+- 源 `EventTimeline.jsx` + `EventFilterBar.jsx` + `events/eventFilter.js`：每页 30 条（`EVENT_PAGE_SIZE`），`GET /api/tasks/{id}/events?offset=&limit=` 返回 `items/total/next_offset/has_more`；「加载更多」用 `nextOffsetRef` 追加并按 `event_id` 去重；类别多选（`CATEGORY_ORDER` 优先、未知按 `localeCompare`）与文本搜索（`buildEventSearchIndex` 读 title/category/data，跳过 `RAW_PAYLOAD_KEYS`，小写，UTF-16 截断 200000）；`defaultCollapsed` 让运行中的 `llm_response` 默认展开；展开全部 / 折叠全部只作用于过滤后可见事件；切换任务清空过滤与搜索；每个事件独立展开（`collapsedMap`）。
+
+Decision:
+
+1. `dao-rs/src/events.rs` 新增 `EventPage`、`list_events_paginated(task_id, offset, limit)`（`ORDER BY id ASC LIMIT ? OFFSET ?`，`next_offset = offset + len(items)`，`has_more = next_offset < total`，`offset >= total` 返回空 items 并保留请求 offset）与 `event_count(task_id)`；`EventPage` 从 `dao-rs` 导出。
+2. 新增 `src/events/filter.rs` 移植 `eventFilter.js`：`normalize_category`（trim + 小写，空 → `unknown`）、`normalize_query`、`build_event_search_text`（title + 归一类别 + 递归收集 data 的键与值，跳过 `raw_request` / `raw_response` / `request_payload` / `response_payload` / `request` / `tools`，小写，按 UTF-16 单元截断 200000）、`collect_event_categories`（`CATEGORY_ORDER` 18 项优先，未知按字典序）、`filter_events`（空过滤返回全部原序，类别按归一值比较）。
+3. 新增 `src/pages/tasks/event_log.rs`：`EVENT_PAGE_SIZE = 30`；`events_total` / `events_next_offset` / `events_has_more`；`event_filter_categories` / `event_filter_query` / `event_filter_search`（`InputState`）/ `event_filter_menu_open` / `event_search_index`（第一次搜索时按已加载事件懒构建，加载更多时增量补齐）；`event_collapsed: HashMap<String, bool>` 显式折叠状态与纯函数 `default_event_collapsed(event, running)`；`event_data` / `event_json` / `event_tabs` / `event_raw_editors` 改为按事件 id 的 map，`event_fullscreen: Option<String>`；`toggle_event_detail` 支持多事件同时展开；`load_more_events` / `append_events_page`；`set_all_events_collapsed` 只作用于 `visible_events()`；`refresh_selected_events` 只在 `event_count` 增长时追加一页（源 live 流 `loadEvents(false)`），不再全量覆盖；切换任务 `reset_event_log_state`，搜索框文本留到下一帧 `render` 里清空（`event_filter_reset_pending`，`InputState::set_value` 要 window）。
+4. 界面 `src/pages/tasks/events.rs`：工具栏 = 类别多选按钮（`eventFilterAllCategories` / 单个类别名 / `第一项 +N`，点开是内联面板：全选 / 清空 + checkbox + 计数，`max_h 220` 可滚动）+ 搜索框（`eventFilterSearch`，cleanable）+ `匹配 / 已加载` 计数 + 折叠全部（`ChevronsDownUp`）/ 展开全部（`ChevronsUpDown`）；列表画 `visible_events()`，过滤空给 `eventFilterNoMatch`；页脚按 `events_has_more` 给 `eventsLoadMore` 按钮或 `eventsNoMore`；`event_category_label` 移植 `getEventCategoryText`（`category_<name>`，未知 → `category_unknown`）。`NGY_TAB=events` 与 `NGY_TASK` 同形，供走查直接落在日志页签。
+5. 夹具与测试：`dao-rs/fixtures/gen_event_filter.mjs` 用 node 直接 import 真 `eventFilter.js` 生成 `event_filter.json`（8 条合成事件覆盖 raw 跳过、数组 / 数字 / 布尔、中文、大小写、未知类别、12 组过滤）；`src/tests/event_filter.rs` 4 项、`dao-rs/src/tests/event_pagination.rs` 1 项、`src/tests/event_log.rs` 2 项（默认折叠规则 + 接线扫描）；`tests/task_detail.rs` 的页签断言随 `select_event_tab(&event_id, …)` 更新。
+
+Deviations:
+
+- 类别菜单用工具栏下方的内联面板（源是 portal 浮层），限高 220 px 可滚动，不遮挡任务窗口。
+- 搜索索引按需构建（第一次输入搜索词时才读已加载事件的 `data`），源在每页加载时 `useMemo` 建；两者都只索引已加载页。
+- 运行中 live 刷新只在事件总数增长时追加一页（启动时的无条件刷新不会把 1764 条全拉完），源是每帧 `loadEvents(false)` 读下一页。
+- 默认展开规则与源一致（运行中 `llm_response`、`collapsed = false`），因此加载页时会为这些事件提前读 `data`；其余事件仍按需读。
+
+Consequences:
+
+- 任务日志按 30 条分页，「加载更多」追加并去重；类别多选与内容搜索只筛当前已加载页；展开全部 / 折叠全部作用于过滤后可见事件；多个事件可同时展开，各自记住页签与原始文本编辑器。
+- 验证：`cargo test -p dao-rs --offline` 107 项通过（新增 1 项：`event_pagination`）；`cargo test --bin ngy-rust-agent --offline` 347 项通过（新增 12 项：`event_filter` 4 + `event_log` 3 + `text_transforms` 5）；`cargo test --workspace --offline` 815 项全部通过；`cargo check --workspace --all-targets --offline` 与 `cargo build --offline` 通过。变红验证：让 `collect_text` 不再跳过 `RAW_PAYLOAD_KEYS` → `search_index_matches_the_source` 失败；让 `default_event_collapsed` 忽略 `running` → `default_collapse_opens_live_llm_responses_only` 失败；均复原后通过。`event_filter.json` 连续两次生成 sha256 一致。实拍（临时库副本，任务 1764 条事件）：分页 30 条、「加载更多」追加 Step 5/6、搜索 `openai` 显示 `12 / 30`、类别菜单计数与勾选、展开全部 / 折叠全部、长文本折叠预览与展开均正常。
+
+## ADR-274 — 事件文本工具：变换与按参数清洗
+
+Status: Accepted (2026-12-20)
+
+Context:
+
+- 源 `EventTextBlock.jsx` 的文本块带一排 display-only 工具（`textTransforms.js`）：格式化 / 压缩（仅 JSON 对象或数组）、中文转 Unicode / Unicode 转中文、添加 / 去除转义；超过 480 字符或 10 行折叠预览；JSON 对象块另有「清洗」入口打开 `EventTextCleanDialog`（按顶层参数勾选、应用同一批变换、全选 / 重置、复制选中参数拼回的 JSON）。
+- Rust 端事件详情目前只有只读展示与复制，没有这些工具。
+
+Decision:
+
+1. 新增 `src/events/text_transforms.rs` 移植 `textTransforms.js`：`TEXT_TRANSFORMS`（6 个 chip 的 message key 与 `json_only`）、`is_json_text`、`format_json_text`（2 空格 pretty）、`minify_json_text`、`to_unicode_escapes`（非 ASCII → 小写 `\uXXXX`，astral 拆代理对）、`from_unicode_escapes`（`\u{1-6 hex}` 与 `\uXXXX`，相邻代理对合并，孤立代理用 U+FFFD）、`escape_text` / `unescape_text`（`\b\f\n\r\t\"\\\/` 为可识别转义，其余原样）、`json_field_entries`（仅 JSON 对象，字符串值原样、其余 pretty JSON）、`fields_to_json_text`（值按字符串写回、pretty）。
+2. 新增 `src/pages/tasks/event_text.rs`：`EventCleanField` / `EventCleanState`（含打开时快照 `original` 供重置）、`transform_text(label, text)` 分发、`is_long_text`（UTF-16 480 字符或 10 行）与 `text_preview`（按字符 / 按行各截一次取较短 + 省略号）；`Shell` 方法 `apply_event_text_transform`、`open_event_clean`、`event_clean_toggle` / `toggle_all` / `apply` / `reset` / `copy` / `close`；`Shell` 新增 `event_text_overrides: HashMap<String, String>`（key `{event_id}:{block}`）、`event_text_expanded: HashSet<String>`、`event_clean: Option<EventCleanState>`，在 `reset_event_log_state` 清空。
+3. 渲染 `src/pages/tasks/event_detail.rs`：`render_friendly` / `render_friendly_sections` 保持只读（独立窗口传 `None`），新增 `render_friendly_with(..., Option<&EventTextContext>)`；`render_sections` 给每个 Text 块（`s{i}`）与 Blocks 项（`s{i}-b{j}`）调 `event_text_block`：有上下文时显示 6 个变换按钮（`json_only` 在非 JSON 上禁用）、JSON 对象显示「清洗」按钮、长文本折叠 + `eventShowMore` / `eventShowLess`，显示值为 `event_text_overrides` 的副本；`event_clean_modal` 挂窗口根（`render.rs` / `code/mod.rs`），含标题 / 提示 / 变换条（选中字段里有 JSON 才启用格式化与压缩）/ 全选 / 重置 / 字段 checkbox + 名称 + 复制 + 值 / 底部复制结果与回执。
+4. 夹具与测试：`dao-rs/fixtures/gen_text_transforms.mjs` 用 node import 真 `textTransforms.js` 生成 `text_transforms.json`（chip 顺序、isJson / format / minify、Unicode 双向、escape / unescape、jsonFieldEntries、fieldsToJsonText）；`src/tests/text_transforms.rs` 5 项；`src/tests/event_log.rs` 增加事件文本工具接线扫描。
+
+Deviations:
+
+- `from_unicode_escapes` 把相邻代理对合成一个标量（Rust `String` 不能持有孤立代理），孤立代理写成 U+FFFD；JS 会保留孤立代理。
+- 文本块工具条是每块独立的一行（源相同），清洗对话框是窗口级模态（源是 portal Modal），字段值用 `payload_block` 展示而不是 `<pre>`。
+- 独立事件窗口（`event_window.rs`）仍走只读渲染，不提供变换与清洗。
+
+Consequences:
+
+- 事件详情里的每个文本块可以格式化 / 压缩 JSON、中文与 Unicode 转义互转、加 / 去转义，长文本折叠；JSON 对象块可以打开清洗对话框按参数变换并复制结果，事件本身不被改写。
+- 验证：`cargo test --bin ngy-rust-agent --offline` 347 项通过（新增 5 项：`text_transforms`）；`cargo test --workspace --offline` 815 项全部通过。变红验证：`transform_text` 把 `eventTextToUnicode` 错接到 `escape_text` → `unicode_and_escape_pairs_match_the_source` 失败；复原后通过。`text_transforms.json` 连续两次生成 sha256 一致。实拍：`llm_request` 事件展开后显示工具条（非 JSON 时格式化 / 压缩置灰），点「中文转 Unicode」把文本变成 `\uXXXX`，长文本「展开全部 / 收起」正常。

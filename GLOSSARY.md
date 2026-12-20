@@ -187,6 +187,9 @@
 | schema bootstrap | 空库与旧库的启动自举：`Store::init_schema` 按源 `_init_schema` 顺序建表、补列（`tasks.mode → agent_id` 改名保留值）、建索引、把旧 `models` 按 `(protocol, base_url, api_key)` 三元组拆成 providers + models、建默认会话并把孤儿任务归入、seed build/ask/plan 内置智能体（icon 回填、tool_names 为 JSON 或 NULL）；`open_store` 在 `VACUUM INTO` 备份后调用，失败用 `guiSchemaInitFailed` | `dao_rs::schema::Store::init_schema` + `dao-rs/fixtures/gen_schema.py`（ADR-271） |
 | env file | 启动时读取数据库旁的 `.env`（默认原仓根，`NGY_DB` 指别处时读其所在目录）：支持 `KEY=VALUE`、`export `、单/双引号、`#` 注释、双引号转义与 `${NAME}` / `$NAME` 展开，不覆盖已有进程环境变量；`main` 在开窗前加载，早于语言与所有配置读取 | `src/env_file.rs::{parse_env, load_env_file}`（ADR-272） |
 
+| event log paging | 任务日志分页与过滤：每页 30 条（`list_events_paginated` 返回 items/total/next_offset/has_more），「加载更多」追加去重；类别多选与内容搜索只筛已加载页（搜索文本跳过 raw payload 键、UTF-16 截断 200000）；`defaultCollapsed` 让运行中 `llm_response` 默认展开，展开全部 / 折叠全部只作用于过滤后可见事件；切换任务清空过滤 | `dao_rs::events::{EventPage, list_events_paginated, event_count}` + `events::filter` + `pages::tasks::{event_log, events}`（ADR-273） |
+| event text tools | 事件文本工具的显示副本：格式化 / 压缩（仅 JSON）、中文转 Unicode / Unicode 转中文、加 / 去转义、长文本折叠（480 字符或 10 行）、JSON 对象按顶层参数清洗并复制；只改 `event_text_overrides` 与清洗模态状态，从不写回事件 | `events::text_transforms` + `pages::tasks::{event_text, event_detail}`（ADR-274） |
+
 ## 命名硬约束（来自原仓库 AGENTS.md）
 
 - `provider_protocol` 与 `provider_name` 不得互换；事件与 API 里既有的键名 `provider` 保持原样。

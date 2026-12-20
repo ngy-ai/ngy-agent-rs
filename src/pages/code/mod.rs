@@ -578,8 +578,11 @@ impl Shell {
         if self.task_delete_pending.is_some() {
             root = root.child(self.task_delete_modal(cx));
         }
-        if self.event_fullscreen {
+        if self.event_fullscreen.is_some() {
             root = root.child(self.event_fullscreen_modal(cx));
+        }
+        if self.event_clean.is_some() {
+            root = root.child(self.event_clean_modal(cx));
         }
         if self.task_pane.result_fullscreen {
             root = root.child(self.task_result_fullscreen_modal(cx));

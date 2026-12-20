@@ -56,7 +56,7 @@ pub use board::{
 };
 pub use catalog::{TOOLS, ToolParam, ToolSpec, tool_count};
 pub use console::{ContextUsage, ForkResult};
-pub use events::{EventMeta, EventPayload, event_payload};
+pub use events::{EventMeta, EventPage, EventPayload, event_payload};
 pub use llm::{
     DEFAULT_OPENAI_BASE_URL, LlmWriteError, MAX_MODEL_NAME_CHARS, MAX_PROVIDER_BASE_URL_CHARS,
     MAX_PROVIDER_NAME_CHARS, Model, ModelInput, ModelPatch, PROVIDER_PROTOCOL_OPTIONS, Provider,

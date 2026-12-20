@@ -20,16 +20,8 @@ impl Shell {
     pub(crate) fn select_task(&mut self, task_id: String) {
         self.task_pane.reset_for_task();
         self.task_changes = None;
-        self.events = match &self.store {
-            Some(store) => match store.list_events(&task_id) {
-                Ok(events) => events,
-                Err(error) => {
-                    self.error = Some(trf(self.lang, "guiLoadEventsFailed", &[&error.to_string()]));
-                    Vec::new()
-                }
-            },
-            None => Vec::new(),
-        };
+        self.reset_event_log_state();
+        self.load_events_first_page(&task_id);
         self.selected_task = Some(task_id.clone());
         self.reasoning_translation.show_translation = true;
         self.load_reasoning_translations();
@@ -38,57 +30,15 @@ impl Shell {
         self.task_pane.expand_task(&task_id);
         self.events_scroll = ScrollHandle::default();
         self.task_panel_scroll = ScrollHandle::default();
-        // The expanded detail belongs to the turn it was opened from: a stale
-        // payload under a different task would read as if it belonged to it.
-        self.open_event = None;
-        self.event_data = None;
-        self.event_raw_editor = None;
         self.refresh_task_detail();
         // 任务详情展开着这件事也要记住：下次启动时「如果是任务，就折叠所有工作区」。
         self.remember_open_session();
     }
 
-    /// Toggle one event's detail. Opening reads its payload through the store;
-    /// closing just forgets both, so the row collapses without a second read.
-    /// The parsed copy feeds the friendly view, and the tab that opens first is
-    /// 深度思考 when the event carries one, else 友好展示 (`EventDetail.jsx`).
-    pub(crate) fn toggle_event_detail(&mut self, event_id: String) {
-        if self.open_event.as_deref() == Some(event_id.as_str()) {
-            self.open_event = None;
-            self.event_data = None;
-            self.event_json = None;
-            self.event_raw_editor = None;
-            return;
-        }
-        self.event_data = match &self.store {
-            Some(store) => match store.get_event_data(&event_id) {
-                Ok(Some(data)) => Some(data),
-                Ok(None) => None,
-                Err(error) => {
-                    self.error = Some(trf(self.lang, "guiLoadEventsFailed", &[&error.to_string()]));
-                    None
-                }
-            },
-            None => None,
-        };
-        self.event_json = self
-            .event_data
-            .as_deref()
-            .and_then(|data| serde_json::from_str(data).ok());
-        self.event_raw_editor = None;
-        self.event_tab = if self.has_reasoning(&event_id) {
-            EventTab::Reasoning
-        } else {
-            EventTab::Friendly
-        };
-        self.open_event = Some(event_id);
-        self.reasoning_translation.show_translation = true;
-    }
-
     /// Does this event carry a reasoning trace? The tab is only offered when it
     /// does — the source hides it rather than opening onto an empty panel.
     pub(crate) fn has_reasoning(&self, event_id: &str) -> bool {
-        let Some(data) = self.event_json.as_ref() else {
+        let Some(data) = self.event_json.get(event_id) else {
             return false;
         };
         let Some(event) = self.events.iter().find(|event| event.event_id == event_id) else {

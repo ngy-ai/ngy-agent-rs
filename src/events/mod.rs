@@ -12,8 +12,12 @@
 mod builders;
 mod describe;
 mod dict;
+mod filter;
+mod text_transforms;
 
 pub(crate) use builders::{build_friendly_event, build_reasoning_view};
+pub(crate) use filter::*;
+pub(crate) use text_transforms::*;
 
 /// How the headline colors itself: the source's `info/success/danger/warning`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

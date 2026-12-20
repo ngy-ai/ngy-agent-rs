@@ -69,3 +69,30 @@ pub(crate) fn event_category_badge(theme: &Theme, category: &str) -> Div {
         .text_color(theme.foreground)
         .child(category.to_string())
 }
+
+/// `getEventCategoryText` from `web-admin/src/i18n.js`: a known category reads
+/// its `category_<name>` message, anything else reads `category_unknown`.
+pub(crate) fn event_category_label(lang: Lang, category: &str) -> String {
+    let key = match category.trim().to_ascii_lowercase().as_str() {
+        "llm_request" => "category_llm_request",
+        "llm_response" => "category_llm_response",
+        "tool_call" => "category_tool_call",
+        "tool_result" => "category_tool_result",
+        "file_edit" => "category_file_edit",
+        "file_write" => "category_file_write",
+        "file_delete" => "category_file_delete",
+        "exec" => "category_exec",
+        "computer" => "category_computer",
+        "debug" => "category_debug",
+        "error" => "category_error",
+        "permission_request" => "category_permission_request",
+        "permission_decision" => "category_permission_decision",
+        "user_question" => "category_user_question",
+        "user_answer" => "category_user_answer",
+        "workflow" => "category_workflow",
+        "subagent" => "category_subagent",
+        "team" => "category_team",
+        _ => "category_unknown",
+    };
+    tr(lang, key).to_string()
+}

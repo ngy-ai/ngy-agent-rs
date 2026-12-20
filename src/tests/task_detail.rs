@@ -323,7 +323,7 @@ fn event_detail_tabs_use_the_gpui_kit_underline_tabs() {
     assert!(source.contains(".small()"));
     assert!(source.contains(".selected_index(selected_index)"));
     assert!(source.contains(".children(tabs.iter().map(|(_, label)| Tab::new().label(*label)))"));
-    assert!(source.contains("this.select_event_tab(tab, window, cx);"));
+    assert!(source.contains("this.select_event_tab(&event_id, tab, window, cx);"));
     assert!(source.contains("event-translation-toggle-{event_id}"));
     assert!(
         !source.contains("\"event-tab-"),

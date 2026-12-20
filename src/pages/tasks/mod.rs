@@ -25,6 +25,8 @@ pub(crate) mod composer_rich;
 pub(crate) mod composer_rich_ui;
 pub(crate) mod detail;
 pub(crate) mod event_detail;
+pub(crate) mod event_log;
+pub(crate) mod event_text;
 mod events;
 pub(crate) mod file_index;
 pub(crate) mod live;

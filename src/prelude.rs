@@ -38,5 +38,5 @@ pub(crate) use gpui_kit::prelude::FluentBuilder as _;
 pub(crate) use policy_rs::deny::{DenyArgumentDraft, DenyRule, DenyRuleDraft};
 pub(crate) use policy_rs::permission::PermissionRule;
 pub(crate) use skill_rs::Skill;
-pub(crate) use std::collections::HashMap;
+pub(crate) use std::collections::{HashMap, HashSet};
 pub(crate) use std::path::{Path, PathBuf};
