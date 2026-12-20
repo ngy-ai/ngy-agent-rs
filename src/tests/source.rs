@@ -12,7 +12,7 @@
 //! assertions, and scanning them would find the needle in the haystack that looks
 //! for it.
 
-pub(crate) const FILES: [(&str, &str); 87] = [
+pub(crate) const FILES: [(&str, &str); 90] = [
     ("main.rs", include_str!("../main.rs")),
     ("assets.rs", include_str!("../assets.rs")),
     ("dialogs.rs", include_str!("../dialogs.rs")),
@@ -153,6 +153,10 @@ pub(crate) const FILES: [(&str, &str); 87] = [
         include_str!("../pages/tasks/event_detail.rs"),
     ),
     (
+        "pages/tasks/event_detail_render.rs",
+        include_str!("../pages/tasks/event_detail_render.rs"),
+    ),
+    (
         "pages/tasks/detail.rs",
         include_str!("../pages/tasks/detail.rs"),
     ),
@@ -184,6 +188,10 @@ pub(crate) const FILES: [(&str, &str); 87] = [
         include_str!("../pages/skills_add.rs"),
     ),
     ("pages/policies.rs", include_str!("../pages/policies.rs")),
+    (
+        "pages/policies_deny.rs",
+        include_str!("../pages/policies_deny.rs"),
+    ),
     ("pages/config.rs", include_str!("../pages/config.rs")),
     (
         "pages/file_editors.rs",
@@ -194,6 +202,10 @@ pub(crate) const FILES: [(&str, &str); 87] = [
     ("pages/agents.rs", include_str!("../pages/agents.rs")),
     ("pages/providers.rs", include_str!("../pages/providers.rs")),
     ("pages/models.rs", include_str!("../pages/models.rs")),
+    (
+        "pages/models_modal.rs",
+        include_str!("../pages/models_modal.rs"),
+    ),
     ("pages/mcp.rs", include_str!("../pages/mcp.rs")),
     ("pages/mcp_modal.rs", include_str!("../pages/mcp_modal.rs")),
     (

@@ -13,6 +13,8 @@ pub(crate) struct InlineStyle {
     pub code: bool,
     pub link: bool,
     pub strike: bool,
+    pub math: bool,
+    pub math_display: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,6 +36,7 @@ pub(crate) enum Block {
     Heading { level: usize, text: String },
     Paragraph { lines: Vec<String> },
     Code { lang: String, text: String },
+    Math { text: String },
     List { items: Vec<ListItem> },
     Quote { lines: Vec<String> },
     Table { headers: Vec<String>, rows: Vec<Vec<String>> },
@@ -90,6 +93,42 @@ fn is_fence_close(line: &str, marker: char, count: usize) -> bool {
 fn is_math_open(line: &str) -> bool {
     let indent = leading_indent(line);
     indent <= 3 && line[indent..].starts_with("$$")
+}
+
+/// `parseMathBlock`: `$$ ... $$` display math on one line (`$$x^2$$`) or with
+/// the body on its own lines. An unterminated opener, an empty body, or trailing
+/// prose after a one-line closer returns `None` so the line falls through to the
+/// paragraph parser instead of swallowing the answer.
+fn parse_math_block(lines: &[String], start: usize) -> Option<(String, usize)> {
+    let trimmed = lines[start].trim();
+    let opening = trimmed.strip_prefix("$$")?;
+    if let Some(close) = opening.find("$$") {
+        let text = opening[..close].trim();
+        if text.is_empty() || !opening[close + 2..].trim().is_empty() {
+            return None;
+        }
+        return Some((text.to_string(), start + 1));
+    }
+    let mut body: Vec<&str> = Vec::new();
+    if !opening.trim().is_empty() {
+        body.push(opening);
+    }
+    let mut index = start + 1;
+    while index < lines.len() {
+        let line = &lines[index];
+        if let Some(close) = line.find("$$") {
+            body.push(&line[..close]);
+            let text = body.join("\n");
+            let text = text.trim();
+            if text.is_empty() {
+                return None;
+            }
+            return Some((text.to_string(), index + 1));
+        }
+        body.push(line);
+        index += 1;
+    }
+    None
 }
 
 fn heading(line: &str) -> Option<(usize, String)> {
@@ -273,41 +312,11 @@ pub(crate) fn parse_blocks(text: &str) -> Vec<Block> {
         }
 
         if is_math_open(line) {
-            let indent = leading_indent(line);
-            let first = &line[indent + 2..];
-            if let Some(close) = first.find("$$") {
-                let body = first[..close].trim().to_string();
-                if !body.is_empty() {
-                    blocks.push(Block::Code {
-                        lang: "math".to_string(),
-                        text: body,
-                    });
-                }
-                index += 1;
+            if let Some((text, next)) = parse_math_block(&lines, index) {
+                blocks.push(Block::Math { text });
+                index = next;
                 continue;
             }
-            let mut body = Vec::new();
-            if !first.trim().is_empty() {
-                body.push(first.trim_end());
-            }
-            index += 1;
-            while index < lines.len() {
-                if let Some(close) = lines[index].find("$$") {
-                    let rest = lines[index][..close].trim_end();
-                    if !rest.is_empty() {
-                        body.push(rest);
-                    }
-                    index += 1;
-                    break;
-                }
-                body.push(lines[index].as_str());
-                index += 1;
-            }
-            blocks.push(Block::Code {
-                lang: "math".to_string(),
-                text: body.join("\n"),
-            });
-            continue;
         }
 
         if let Some((level, heading_text)) = heading(line) {
@@ -437,6 +446,18 @@ fn parse_inline_with(text: &str, base: InlineStyle, depth: usize) -> Vec<InlineS
             continue;
         }
 
+        if ch == '$'
+            && let Some((content, display, next)) = match_math(text, index)
+        {
+            flush_plain(&mut out, &mut plain, base);
+            let mut style = base;
+            style.math = true;
+            style.math_display = display;
+            push_span(&mut out, &content, style);
+            index = next;
+            continue;
+        }
+
         let bold_delim = if rest.starts_with("**") {
             Some("**")
         } else if rest.starts_with("__") {
@@ -544,6 +565,62 @@ fn push_span(out: &mut Vec<InlineSpan>, text: &str, style: InlineStyle) {
         text: text.to_string(),
         style,
     });
+}
+
+/// Index of the closing `$` (or `$$`) run, or `None`. Escaped dollars are literal.
+fn find_dollar_close(text: &str, from: usize, width: usize) -> Option<usize> {
+    let bytes = text.as_bytes();
+    let mut index = from;
+    while index < bytes.len() {
+        if bytes[index] == b'\\' {
+            index += 1;
+            if index < bytes.len() {
+                let ch = text[index..].chars().next()?;
+                index += ch.len_utf8();
+            }
+            continue;
+        }
+        if bytes[index] == b'$' {
+            if width == 1 || bytes.get(index + 1) == Some(&b'$') {
+                return Some(index);
+            }
+            index += 1;
+            continue;
+        }
+        let ch = text[index..].chars().next()?;
+        index += ch.len_utf8();
+    }
+    None
+}
+
+/// `matchMath`: `$...$` and `$$...$$` inside a line. Currency stays text: a
+/// single-`$` opener may not be followed by whitespace, its closer may not follow
+/// whitespace, and a closer followed by a digit (`$5-$10`) is not math either.
+fn match_math(text: &str, index: usize) -> Option<(String, bool, usize)> {
+    let display = text[index..].starts_with("$$");
+    let width = if display { 2 } else { 1 };
+    let open = index + width;
+    let first = text[open..].chars().next();
+    if !display && first.is_none_or(char::is_whitespace) {
+        return None;
+    }
+    let close = find_dollar_close(text, open, width)?;
+    let content = &text[open..close];
+    if content.trim().is_empty() {
+        return None;
+    }
+    if !display && content.chars().next_back().is_some_and(char::is_whitespace) {
+        return None;
+    }
+    if !display
+        && text[close + width..]
+            .chars()
+            .next()
+            .is_some_and(|ch| ch.is_ascii_digit())
+    {
+        return None;
+    }
+    Some((content.to_string(), display, close + width))
 }
 
 fn prev_is_alnum(text: &str, index: usize) -> bool {

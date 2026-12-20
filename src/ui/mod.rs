@@ -8,6 +8,7 @@
 pub(crate) mod cards;
 pub(crate) mod event_badges;
 pub(crate) mod markdown;
+pub(crate) mod markdown_math;
 pub(crate) mod pager;
 pub(crate) mod permissions;
 pub(crate) mod select;

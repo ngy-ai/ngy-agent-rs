@@ -83,6 +83,9 @@ flume = "0.12"
 # 拼出来的默认库路径带 `..` 会被 Win32 按字面归一化成不存在的目录。用
 # `dunce::canonicalize` 解析 junction 并去掉 `\\?\` 前缀（已在依赖树里）。
 dunce = "1"
+# Markdown 数学公式：katex-rs 的本地排版层，输出 display list 并用自带
+# KaTeX 字体栅格化（ADR-282）。
+katex-native = { version = "0.1.1", features = ["raster"] }
 
 [dev-dependencies]
 # `serde_json` moved up to `[dependencies]`: the window writes its own theme choice

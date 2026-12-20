@@ -9727,3 +9727,32 @@ Consequences:
 
 - 两个 Rust 窗口同开一个库时，另一个窗口写的事件、状态、会话、定时任务与记忆会在约 250–500ms 内出现在本窗口，不需要手动刷新；单进程内的 `LiveHub` 行为不变。
 - ADR-261 的跨进程限制关闭；`cargo test --workspace` 837 项通过，`cargo build` 通过。变红验证：把 `CrossProcessWatch::observe` 里的 `pending = true` 临时改成 `false` → `cross_process_watch_defers_local_echo_and_fires_for_external_commits` 失败；复原后通过。实拍（临时库副本 + `NGY_PAGE=tasks` + `NGY_TASK`）：窗口选中「生成 README.md」，用独立 Python 进程把临时库里的任务名改成「跨进程实时更新成功」，未点刷新，1 秒内窗口任务行自动变成新名称；临时库 / UI / 截图已清理，真实库未写。
+
+## ADR-282 — Markdown 数学公式：源语义解析 + katex-native 本地排版
+
+Status: Accepted (2026-12-20)
+
+Context:
+
+- 源 `MarkdownView.jsx` 用 `KatexMath.jsx`（KaTeX，`throwOnError: false`、`trust: false`）渲染 `utils/markdown.js` 的 `$$...$$` 块级公式与 `markdownInline.js` 的 `$...$` / `$$...$$` 行内公式；货币文本（如 `$5-$10`）保持原样。
+- ADR-109 的说明里写了行内 `$...$` 数学，但 Rust 实现只把 `$$` 行当作 `Block::Code { lang: "math" }` 画成普通代码块，行内 `$` 完全不解析；块级规则也与源有偏差（`$$x$$` 后有文字时源会退回段落，Rust 会吞掉尾部文字；未闭合的 `$$` 会被当成到文末的公式）。
+- GPUI 没有 HTML/CSS 渲染器，无法直接使用 KaTeX 的 HTML 输出；`katex-rs` 的 Rust 本地排版层 `katex-native` 提供 `layout`（display list）与 `raster::rasterize`（带 KaTeX 字体经 resvg 栅格化为 RGBA）。
+
+Decision:
+
+1. `src/markdown.rs`：新增 `Block::Math { text }`；`parse_math_block` 对齐源 `parseMathBlock`——单行 `$$x$$` 仅在闭括号后无其它文字时成立，多行直到闭合 `$$`，空公式 / 未闭合 / 闭括号后有文字返回 `None` 并回退到段落解析；`InlineStyle` 增 `math` / `math_display`，`match_math` + `find_dollar_close` 对齐源 `matchMath` 的货币规则（`$` 后不能是空白、闭 `$` 前不能是空白、闭 `$` 后跟数字不算公式、`\$` 转义、`$$...$$` 行内展示公式）。
+2. 新增 `src/ui/markdown_math.rs`：`katex-native = { version = "0.1.1", features = ["raster"] }`；`math_image(color, tex, display, px_per_em)` 用线程本地 `KatexContext` 排版并栅格化，RGBA 交换为 GPUI 的 BGRA `RenderImage`，按 `(tex, display, color, px_per_em)` 缓存；排版失败返回 `None`。
+3. `src/ui/markdown.rs`：`Block::Math` 画成居中公式图（普通 16px/em、全屏 20px/em）；段落、标题、列表项、表格单元格统一走 `inline_view`——不含数学 span 时仍是单个 `StyledText`（保留原软换行），含数学 span 时把文字拆成词 / CJK 单字与公式图，放进可换行的横排（行内 14px/em、全屏 16px/em）；公式排版失败时按源 `throwOnError: false` 的视觉退路用 `theme.red` 显示 TeX 原文。
+4. 测试：`src/tests/markdown.rs` 新增 4 项——块级规则、行内规则与货币例外、UI 接线扫描、`math_image` 实际排版栅格化与坏 TeX 返回 `None`；`src/tests/source.rs` 的 `FILES` 同步登记拆分出来的绘制文件（`pages/models_modal.rs` / `pages/policies_deny.rs` / `pages/tasks/event_detail_render.rs`）。
+
+Deviations:
+
+- 不构建 KaTeX 的 HTML/MathML DOM：公式是栅格化位图，不可选中 / 复制，也没有 MathML 无障碍树；KaTeX 字体（约 0.5 MB）随二进制分发（OFL 1.1）。
+- 含行内公式的段落改为 flex-wrap 的 token 横排（普通段落仍走单 `StyledText`），跨 token 的字距与换行位置与单个文本排版略有差异；中文按字换行。
+- 依赖 `katex-rs 0.3` 支持的 KaTeX 子集；`katex-native` 文档列出的缺口（CD 环境、自动换行、`\includegraphics` 等）同样存在；错误时显示原文而非 KaTeX 的错误标记。
+
+Consequences:
+
+- 任务结果阅读器、全屏结果层与独立结果窗口里的行内 / 块级公式都按 KaTeX 排版显示；`$5-$10` 这类货币文本不再被误判为公式。
+- 解析与源 `parseMathBlock` / `matchMath` 对齐，未闭合公式不再吞掉后文。
+- 验证：`cargo test --workspace` 841 项通过，`cargo build` 通过；变红验证：临时去掉 `match_math` 的「闭 `$` 后跟数字不算公式」判断 → `inline_math_matches_the_source_rules` 失败（`"price $5-$10" must not become math`）；复原后通过。实拍（临时库副本 + `NGY_PAGE=tasks` + `NGY_TASK` + `NGY_FULLSCREEN=1`）：结果页正确显示 `E = mc^2`、带上下限的求和与分数、居中的定积分、列表里的根式、表格里的希腊字母与欧拉恒等式，`$5-$10` 保持原文；临时库 / UI / 截图已清理，真实库未写。
