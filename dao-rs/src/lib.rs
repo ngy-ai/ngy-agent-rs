@@ -37,6 +37,7 @@ mod task_detail;
 mod tasks;
 mod todos;
 mod translations;
+mod web_settings;
 mod workspaces;
 
 pub use tasks::{NewEvent, StoredEvent, TaskCreate, TaskFinish, UnfinishedTask};
@@ -81,11 +82,13 @@ pub use schedules::{
 };
 pub use session_write::{MAX_SESSION_NAME_CHARS, SessionWriteError};
 pub use settings::{
-    AgentsMdConfig, ConfigWriteError, DEFAULT_AGENTS_MD_MAX_BYTES, DEFAULT_FETCH_PROVIDER,
-    DEFAULT_MAX_STEPS, DEFAULT_PERMISSION_MODE, DEFAULT_RETENTION_DAYS, DEFAULT_SEARCH_PROVIDER,
-    FETCH_PROVIDERS, MaxStepsConfig, PermissionModeConfig, ProviderSpec, RetentionConfig,
-    SEARCH_PROVIDERS, TranslationConfig, WebBackendConfig, WebEnv, canonical_provider,
-    normalize_mode, parse_int_input, provider_spec,
+    AgentsMdConfig, ConfigWriteError, DEFAULT_AGENTS_MD_MAX_BYTES, DEFAULT_MAX_STEPS,
+    DEFAULT_PERMISSION_MODE, DEFAULT_RETENTION_DAYS, MaxStepsConfig, PermissionModeConfig,
+    RetentionConfig, TranslationConfig, normalize_mode, parse_int_input,
+};
+pub use web_settings::{
+    DEFAULT_FETCH_PROVIDER, DEFAULT_SEARCH_PROVIDER, FETCH_PROVIDERS, ProviderSpec, SEARCH_PROVIDERS,
+    WebBackendConfig, WebEnv, canonical_provider, provider_spec,
 };
 pub use skills::{
     MAX_SKILL_ROOT_CHARS, SkillRoot, SkillRootsError, normalize_roots as normalize_skill_roots,

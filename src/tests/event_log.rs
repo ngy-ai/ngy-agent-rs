@@ -76,7 +76,11 @@ fn event_log_wiring_keeps_paging_filter_and_bulk_controls() {
 
 #[test]
 fn event_text_tools_are_wired_to_the_friendly_view_and_modal() {
-    let detail = include_str!("../pages/tasks/event_detail.rs");
+    let detail = format!(
+        "{}{}",
+        include_str!("../pages/tasks/event_detail.rs"),
+        include_str!("../pages/tasks/event_detail_render.rs")
+    );
     for needle in [
         "EventTextContext",
         "render_friendly_with",

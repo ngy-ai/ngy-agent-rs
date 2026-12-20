@@ -25,6 +25,7 @@ pub(crate) mod editor;
 pub(crate) mod editor_tabs;
 pub(crate) mod explorer;
 pub(crate) mod file_kind;
+pub(crate) mod language;
 pub(crate) mod image_view;
 pub(crate) mod live_preview;
 pub(crate) mod media_control;
