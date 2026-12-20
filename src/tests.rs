@@ -34,6 +34,7 @@ mod event_window;
 mod explorer_menu;
 mod file_editors;
 mod icons;
+mod image_view;
 mod layout;
 mod markdown;
 mod material_icons;

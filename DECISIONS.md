@@ -9611,3 +9611,32 @@ Consequences:
 
 - 编程模式智能体列标题显示当前会话名，时钟按钮可切换同一工作区的其他会话或新建会话；切换后任务列表与输入区草稿 / 模型随之更新（ADR-276）。
 - 验证：`cargo test --bin ngy-rust-agent --offline` 358 项通过（新增 3 项：`code_session_picker`）；`cargo test --workspace --offline` 826 项全部通过；`cargo check --workspace --all-targets --offline` 与 `cargo build --offline` 通过。变红验证：把 `sort_session_refs` 的降序比较改成升序 → `workspace_filter_and_ordering_match_the_source` 失败；复原后通过。实拍（临时库副本 + `NGY_CODE`）：智能体列标题显示「Rust Cargo 项目」，时钟按钮打开菜单（当前会话带勾 + 任务数 4、新建会话）；点「新建会话」创建并选中新会话（标题变为新会话名、任务列表空）；再次打开菜单显示两条（新会话在前、带勾），点「Rust Cargo 项目 4」切回且 4 条任务恢复。真实库未写，临时库 / UI / 截图已清理。
+
+## ADR-278 — 图片查看器工具栏：适应 / 1:1、旋转、翻转、详细信息与删除
+
+Status: Accepted (2026-12-20)
+
+Context:
+
+- 源 `ImagePreview.jsx`：图片页签顶部工具栏有「适应窗口 / 1:1」切换、左转 90° / 右转 90°、水平 / 垂直翻转、详细信息（路径 / 尺寸 / 大小）与删除；变换是 CSS `transform: rotate(θdeg) scale(sx, sy)`，不改文件。音视频则由 `useMediaSource` 在浏览器不能解码时先调服务转码（`/api/code/media/*`）。
+- Rust 的图片页签此前只有 `ObjectFit::Contain` 一张图 + 底部文件事实条，没有工具栏；音视频已在 ADR-184 改为 ffmpeg 原生解码播放，不再有「浏览器不能解码」的转码前提。
+
+Decision:
+
+1. 新增 `src/pages/code/image_view.rs`：`CodeImageView { path, fit, rotation, flip_x, flip_y, info_open, generation, transform_serial, busy, original, image, natural, display_size, error }`；纯函数 `transformed_dimensions(width, height, rotation)`（90° / 270° 宽高互换）、`transform_code_image(&RgbaImage, rotation, flip_x, flip_y)`（按 CSS 矩阵顺序：先翻转、再顺时针旋转）、`rgba_to_bgra` / `code_image_render_image`（`RenderImage` 按 BGRA 上传，与 gpui-pre 解码静态图片一致）、`code_image_dimensions(path)`（读图片头 + EXIF 方向校正，不整张解码）。`Shell::{start_code_image_session, stop_code_image_session, set_code_image_fit, toggle_code_image_info, rotate_code_image, flip_code_image, delete_code_image, refresh_code_image_transform}`：旋转 / 翻转在后台解码一次原图并缓存 `original`，之后每次变换复用原图；回到恒等变换时丢弃 `RenderImage`，重新交给 `img(path)`。
+2. `CodeMode` 增 `image: Option<CodeImageView>` 与 `image_generation`；`sync_code_media_for_active_tab` 把图片页签交给 `start_code_image_session`（切走 / 换页签即丢弃状态，源组件卸载后状态重置），音视频照旧走 `start_code_media_session`。
+3. `preview.rs::code_image_view`：工具栏（`code-image-toolbar`：适应窗口 / 1:1 二选一高亮、左转 / 右转、水平 / 垂直翻转、详细信息、删除）+ 可折叠信息行（路径 / 尺寸 / 大小）+ 舞台（恒等变换走 `img(path)`，保留 GIF 动画与 EXIF 方向；有旋转 / 翻转时绘制 `RenderImage`；1:1 用 `overflow_scroll` 按变换后的像素尺寸布局）+ 底部事实条。删除按钮设 `code.delete_pending` 打开现有删除确认模态（确认后 `confirm_code_delete` 删文件并关页签）。
+4. 根 `Cargo.toml` 的 `image` 打开 `bmp / gif / ico / jpeg / png / tiff / webp` 特性（gpui-pre 已启用同一组，不新增依赖版本）。
+5. 证据：`dao-rs/fixtures/gen_image_transform.mjs` 用 CSS Transforms 矩阵（`rotate(θ) scale(sx, sy)`，屏幕坐标顺时针）对 2×2 标记图求值，生成 `image_transform.json`（11 组旋转 / 翻转组合的像素落点 + 4 组尺寸互换）；`src/tests/image_view.rs` 3 项（按夹具比对 `transform_code_image` 与 `transformed_dimensions`、RGBA→BGRA 通道交换、工具栏与生命周期接线扫描）。
+
+Deviations:
+
+- 不移植「转码准备」：ADR-184 的原生 ffmpeg 播放器直接解码 mkv / avi / wmv / ape 等浏览器不支持的格式，没有转码缓存、进度条与「已转换」徽标。
+- 旋转 / 翻转按像素重排（90° 时宽高互换），不是 CSS transform 的布局盒不变；1:1 按变换后的尺寸布局，源是原布局盒 + 视觉变换。
+- 详细信息里的尺寸取页签打开后异步读到的原图宽高（EXIF 方向已校正）；大小用页签打开时的 `stat` 字节数，源用 HEAD 请求的 `Content-Length`。保留 Rust 既有的底部文件事实条（路径 · MIME · 字节），源 ImagePreview 没有这条。
+- 删除走现有删除确认模态（`code.delete_pending`），与资源管理器删除共用同一套；源 `onDelete` 在 App 里同样先弹确认。
+
+Consequences:
+
+- 图片页签可切换适应窗口 / 1:1、左转 / 右转 90°、水平 / 垂直翻转、查看路径 / 尺寸 / 大小、删除；变换不改写磁盘文件，切走页签后状态重置；未变换时仍由 GPUI 的 `img()` 解码（GIF 动画保留）。
+- 验证：`cargo test --bin ngy-rust-agent --offline` 361 项通过（新增 3 项：`image_view`）；`cargo test --workspace --offline` 829 项全部通过；`cargo check --workspace --all-targets --offline` 与 `cargo build --offline` 通过。变红验证：把 `transform_code_image` 改成先旋转后翻转 → `rotate_and_flip_land_pixels_where_css_puts_them` 失败（`[["A","C"],["B","D"]]` vs `[["D","B"],["C","A"]]`）；复原后通过。实拍（临时库副本 + `NGY_CODE` 打开 ngy-py-agent 工作区）：打开 `data/default_workspace/softmax_temp.png` 显示工具栏；点「右转 90°」图片转成竖排；点「详细信息」显示路径 / 尺寸 700 × 400 / 大小 19.1 KB；点「1:1」按钮高亮且图片按 700 × 400 逻辑像素裁切可滚动；点「水平翻转」后再点「适应窗口」图片呈旋转 + 镜像；点「删除」弹出「删除该文件？此操作不可撤销。(softmax_temp.png)」确认层，点「取消」关闭。真实库未写，临时库 / UI / 截图已清理。

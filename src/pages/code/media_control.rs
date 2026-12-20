@@ -30,15 +30,23 @@ impl Shell {
                 .iter()
                 .find(|tab| tab.key == active)
                 .and_then(|tab| match &tab.content {
-                    CodeTabContent::Media(kind @ (CodeMediaKind::Audio | CodeMediaKind::Video)) => {
-                        Some((tab.path.clone(), *kind))
-                    }
+                    CodeTabContent::Media(kind) => Some((tab.path.clone(), *kind)),
                     _ => None,
                 })
         });
         match target {
-            Some((path, kind)) => self.start_code_media_session(&path, kind, cx),
-            None => self.stop_code_media_session(),
+            Some((path, CodeMediaKind::Image)) => {
+                self.stop_code_media_session();
+                self.start_code_image_session(&path, cx);
+            }
+            Some((path, kind)) => {
+                self.stop_code_image_session();
+                self.start_code_media_session(&path, kind, cx);
+            }
+            None => {
+                self.stop_code_media_session();
+                self.stop_code_image_session();
+            }
         }
     }
 

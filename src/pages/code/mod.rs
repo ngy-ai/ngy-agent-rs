@@ -25,6 +25,7 @@ pub(crate) mod editor;
 pub(crate) mod editor_tabs;
 pub(crate) mod explorer;
 pub(crate) mod file_kind;
+pub(crate) mod image_view;
 pub(crate) mod live_preview;
 pub(crate) mod media_control;
 pub(crate) mod media_player;
@@ -313,6 +314,9 @@ pub(crate) struct CodeMode {
     pub(crate) media: Option<CodeMediaSession>,
     /// 迟到回调的代号：切工作区 / 换文件时丢弃旧一轮的探测与转码结果。
     pub(crate) media_generation: u64,
+    /// 当前图片页签的查看器状态（ADR-278）：适应 / 1:1、旋转、翻转、详细信息。
+    pub(crate) image: Option<image_view::CodeImageView>,
+    pub(crate) image_generation: u64,
     pub(crate) active_tab: Option<String>,
     /// 编辑器页签条的横向滚动位置；切到视口外的页签时由
     /// `reveal_active_code_tab` 把当前页签滚进可见区域。

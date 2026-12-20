@@ -1,0 +1,217 @@
+{
+ "source": [
+  [
+   "A",
+   "B"
+  ],
+  [
+   "C",
+   "D"
+  ]
+ ],
+ "transforms": [
+  {
+   "rotation": 0,
+   "flipX": false,
+   "flipY": false,
+   "grid": [
+    [
+     "A",
+     "B"
+    ],
+    [
+     "C",
+     "D"
+    ]
+   ]
+  },
+  {
+   "rotation": 90,
+   "flipX": false,
+   "flipY": false,
+   "grid": [
+    [
+     "C",
+     "A"
+    ],
+    [
+     "D",
+     "B"
+    ]
+   ]
+  },
+  {
+   "rotation": 180,
+   "flipX": false,
+   "flipY": false,
+   "grid": [
+    [
+     "D",
+     "C"
+    ],
+    [
+     "B",
+     "A"
+    ]
+   ]
+  },
+  {
+   "rotation": 270,
+   "flipX": false,
+   "flipY": false,
+   "grid": [
+    [
+     "B",
+     "D"
+    ],
+    [
+     "A",
+     "C"
+    ]
+   ]
+  },
+  {
+   "rotation": 0,
+   "flipX": true,
+   "flipY": false,
+   "grid": [
+    [
+     "B",
+     "A"
+    ],
+    [
+     "D",
+     "C"
+    ]
+   ]
+  },
+  {
+   "rotation": 0,
+   "flipX": false,
+   "flipY": true,
+   "grid": [
+    [
+     "C",
+     "D"
+    ],
+    [
+     "A",
+     "B"
+    ]
+   ]
+  },
+  {
+   "rotation": 0,
+   "flipX": true,
+   "flipY": true,
+   "grid": [
+    [
+     "D",
+     "C"
+    ],
+    [
+     "B",
+     "A"
+    ]
+   ]
+  },
+  {
+   "rotation": 90,
+   "flipX": true,
+   "flipY": false,
+   "grid": [
+    [
+     "D",
+     "B"
+    ],
+    [
+     "C",
+     "A"
+    ]
+   ]
+  },
+  {
+   "rotation": 90,
+   "flipX": false,
+   "flipY": true,
+   "grid": [
+    [
+     "A",
+     "C"
+    ],
+    [
+     "B",
+     "D"
+    ]
+   ]
+  },
+  {
+   "rotation": 180,
+   "flipX": true,
+   "flipY": false,
+   "grid": [
+    [
+     "C",
+     "D"
+    ],
+    [
+     "A",
+     "B"
+    ]
+   ]
+  },
+  {
+   "rotation": 270,
+   "flipX": true,
+   "flipY": true,
+   "grid": [
+    [
+     "C",
+     "A"
+    ],
+    [
+     "D",
+     "B"
+    ]
+   ]
+  }
+ ],
+ "dimensions": [
+  {
+   "width": 2,
+   "height": 3,
+   "rotation": 0,
+   "expected": [
+    2,
+    3
+   ]
+  },
+  {
+   "width": 2,
+   "height": 3,
+   "rotation": 90,
+   "expected": [
+    3,
+    2
+   ]
+  },
+  {
+   "width": 2,
+   "height": 3,
+   "rotation": 180,
+   "expected": [
+    2,
+    3
+   ]
+  },
+  {
+   "width": 2,
+   "height": 3,
+   "rotation": 270,
+   "expected": [
+    3,
+    2
+   ]
+  }
+ ]
+}

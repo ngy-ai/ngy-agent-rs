@@ -44,7 +44,15 @@ archive-rs = { path = "crates/archive-rs" }
 media-rs = { path = "crates/media-rs" }
 # 视频帧以 BGRA 字节送入 GPUI 的 `RenderImage`；`image` 0.25 已在 gpui-pre
 # 的依赖树里，这里只借用它的 `Frame` / `RgbaImage` 容器，不新增版本。
-image = { version = "0.25.10", default-features = false }
+image = { version = "0.25.10", default-features = false, features = [
+    "bmp",
+    "gif",
+    "ico",
+    "jpeg",
+    "png",
+    "tiff",
+    "webp",
+] }
 terminal-rs = { path = "crates/terminal-rs" }
 chrono = "0.4"
 # 任务 diff 页签把检查点的完整前后文本合成为全文件统一 diff（ADR-226）。
