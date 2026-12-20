@@ -40,6 +40,7 @@ impl Shell {
         needle: &str,
         page_padding: f32,
         layout: TaskRowLayout,
+        code_mode: bool,
     ) -> Stateful<Div> {
         let mut tasks: Vec<&Task> = self
             .session_tasks()
@@ -68,7 +69,7 @@ impl Shell {
             .pr(side)
             .overflow_y_scroll()
             .track_scroll(&self.tasks_scroll)
-            .child(self.task_list_title(theme, weak.clone(), tasks.len()))
+            .child(self.task_list_title(theme, weak.clone(), tasks.len(), code_mode))
             .child(
                 div()
                     .w_full()

@@ -20,6 +20,7 @@
 
 mod actions;
 pub(crate) mod changes;
+pub(crate) mod code_session_picker;
 pub(crate) mod composer;
 pub(crate) mod composer_draft;
 pub(crate) mod composer_rich;
@@ -425,7 +426,8 @@ impl Shell {
             TaskRowLayout::Narrow
         };
         let task_needle = self.task_search.read(cx).value().to_string();
-        let task_column = self.task_column(theme, weak.clone(), &task_needle, page_padding, layout);
+        let task_column =
+            self.task_column(theme, weak.clone(), &task_needle, page_padding, layout, false);
         // 常显的竖直滚动条叠在任务列表自己的视口上（同工具页那条）：`Scrollbar` 读的是
         // handle 的 bounds，所以只要它是这个盒子的兄弟节点，位置就自动对。gpui 的
         // `overflow_y_scroll` 只裁不画，一页十二行在 800 高的窗口里本来就放不下，没有

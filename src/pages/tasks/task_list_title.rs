@@ -12,8 +12,26 @@ impl Shell {
         theme: &Theme,
         weak: WeakEntity<Self>,
         total: usize,
+        code_mode: bool,
     ) -> AnyElement {
         let lang = self.lang;
+        // 编程模式标题是当前会话名（源 `TaskList` 的 `title={codeSessionName}`），
+        // 任务台仍是「任务列表」；空名会话用 `sessionUntitled` 兜底。
+        let heading = if code_mode {
+            self.selected_session
+                .as_deref()
+                .and_then(|id| {
+                    self.data
+                        .sessions
+                        .iter()
+                        .find(|session| session.session_id == id)
+                })
+                .map(|session| session_title(session, lang))
+                .unwrap_or_else(|| tr(lang, "taskListTitle").to_string())
+        } else {
+            tr(lang, "taskListTitle").to_string()
+        };
+        let picker = code_mode.then(|| self.code_session_picker(weak.clone()));
         let collapse_target = weak.clone();
         let refresh_target = weak.clone();
         let delete_target = weak;
@@ -31,19 +49,20 @@ impl Shell {
                         div()
                             .text_xs()
                             .text_color(theme.muted_foreground)
-                            .child(tr(lang, "taskListTitle")),
+                            .child(heading),
                     )
-                    .child(
+                    .children((!code_mode).then(|| {
                         div()
                             .text_xs()
                             .text_color(theme.muted_foreground)
-                            .child(total.to_string()),
-                    ),
+                            .child(total.to_string())
+                    })),
             )
             .child(
                 h_flex()
                     .items_center()
                     .gap_1()
+                    .children(picker)
                     .child(
                         Button::new("task-collapse-all")
                             .ghost()

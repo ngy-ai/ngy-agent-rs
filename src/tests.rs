@@ -17,6 +17,7 @@ mod code_drop;
 mod code_editor_tabs;
 mod code_live_preview;
 mod code_open_with;
+mod code_session_picker;
 mod code_shortcuts;
 mod code_untitled;
 mod code_web;

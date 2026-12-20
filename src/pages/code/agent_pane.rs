@@ -125,7 +125,7 @@ impl Shell {
         let width = clamp_code_ai_width(self.code.ai_width, viewport_width, side_width);
         let weak = cx.weak_entity();
         let needle = self.task_search.read(cx).value().to_string();
-        let task_column = self.task_column(theme, weak, &needle, 0., TaskRowLayout::Compact);
+        let task_column = self.task_column(theme, weak, &needle, 0., TaskRowLayout::Compact, true);
         let task_pane = v_flex()
             .relative()
             .flex_1()

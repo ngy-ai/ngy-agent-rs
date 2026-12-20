@@ -9583,3 +9583,31 @@ Consequences:
 
 - 切换会话 / 重启后输入框恢复该会话的草稿（含文件 / 图片 / 技能 chip）；取消编辑恢复进入编辑前的草稿；发送成功后该会话草稿被删除；模型选择按会话与工作区两档记住，被删掉的模型自动退回第一个。
 - 验证：`cargo test --bin ngy-rust-agent --offline` 355 项通过（新增 6 项：`composer_draft`）；`cargo test --workspace --offline` 823 项全部通过；`cargo check --workspace --all-targets --offline` 与 `cargo build --offline` 通过。变红验证：把 `remembered_model` 的会话 / 工作区优先级对调 → `model_memory_matches_the_source_fixture` 失败（left "m-workspace" right "m-session"）；复原后通过。实拍（临时库副本 + 隔离 `NGY_UI`）：在任务台输入 `draft-hello-123` 后 `composer.json` 出现该会话草稿；切到另一会话输入框为空，切回恢复；模型选 `deepseek-v4-pro` 后写会话 + 工作区两档，切到别的工作区会话显示默认 `agnes-3.0-flash`，切回恢复 `deepseek-v4-pro`；行菜单「编辑任务」把任务原文填入并写回草稿，点取消恢复 `draft-hello-123`；重启后草稿与模型仍在。真实库未写，临时库 / UI / 截图已清理。
+
+## ADR-277 — 编程模式智能体列的会话切换器
+
+Status: Accepted (2026-12-20)
+
+Context:
+
+- ADR-275 记下的遗留：源 `CodeSessionPicker.jsx`（代码模式任务列表标题旁的会话切换器）未移植；Rust 代码模式的智能体列任务列表标题固定显示「任务列表」+ 数量，进入代码模式只能看绑定的最近更新会话，切换会话要回任务台。
+- 源：`TaskList` 的 `title={codeSessionName}`（当前会话名，空名回退 `taskListTitle`），`titleActions` 是 `CodeSessionPicker`（时钟按钮；菜单列出同一工作区的会话，按 `updated_at || created_at` 最新在前，当前会话带勾，任务数 > 0 的带计数；空列表显示 `codeSessionEmpty`；分隔线后「新建会话」调 `createNewSession(codeWorkspaceId)`；选中会话调 `selectSession` 并回到任务列表）。
+
+Decision:
+
+1. `src/pages/tasks/code_session_picker.rs`：`code_sessions_for_workspace` 按工作区过滤（`workspace_id.unwrap_or("") == workspace_id`）并按 `updated_at`（空则 `created_at`）降序、稳定排序（`chrono::DateTime::parse_from_rfc3339` 比较瞬间，解析失败退回字符串）；`order_code_sessions`（仅测试）给全量排序夹具用；`code_session_menu_items` 产出 `{session_id, label（空名用 sessionUntitled）, task_count, active}`。
+2. `Shell::code_session_picker`：`Button::new("code-session-picker")`（ghost / compact / `IconName::Clock` / tooltip `codeSessionPick`）挂 `dropdown_menu_with_anchor(Anchor::TopRight)`：逐项 `PopupMenuItem::new(label)`（任务数 > 0 追加 `  N`）+ `.checked(active)`，点击调 `select_console_session` 并把 `task_pane.tab = TaskTab::Detail`；空列表显示禁用的 `codeSessionEmpty`；末尾 `separator` + `sessionAdd` 项调 `add_session_to_group(Some(&workspace_id))`（复用空会话或新建，与源 `createNewSession` 同规则）。
+3. `src/pages/tasks/task_list_title.rs`（从 `task_list.rs` 拆出，提交 `3dc2153`）：`task_list_title` 与 `task_column` 增加 `code_mode: bool`；编程模式标题显示当前会话名（`session_title`），右侧按钮组最前插入会话切换器；任务台保持「任务列表」+ 数量。`src/pages/code/agent_pane.rs` 传 `true`，`pages/tasks/mod.rs` 传 `false`。
+4. `src/assets.rs` 的 `ExtraIcons` 补 `Clock`（默认图标集不含它，`tests/icons.rs` 会检查每个 `IconName::*` 可加载）。
+5. 证据：`dao-rs/fixtures/gen_code_session_picker.mjs` 从 `App.jsx` 取工作区过滤表达式、从 `CodeSessionPicker.jsx` 取 `sessionTime` 与 `ordered` 排序表达式，在 node 里对含「只有 created_at」「同时间并列」「无工作区」的语料求值，生成 `code_session_picker.json`；`src/tests/code_session_picker.rs` 3 项（过滤 / 排序夹具、菜单项名称与计数与 active、接线扫描）。
+
+Deviations:
+
+- 菜单项把任务数拼进标签（`名字  N`），源是名字与计数两个 `<span>`；`PopupMenuItem` 的 `checked` 在左侧画勾，源是整行 `active` 高亮。
+- 空名字会话用 `sessionUntitled`（未命名会话）兜底，源 picker 直接渲染空串（任务台的会话标题本来就有同样的兜底）。
+- 「新建会话」走 `add_session_to_group`（按 `created_at` 取最新空会话复用，否则新建），源 `createNewSession` 用 `scoped[scoped.length - 1]` 取空会话；两者都复用空会话或新建，极端情况下复用的可能是不同的空会话。
+
+Consequences:
+
+- 编程模式智能体列标题显示当前会话名，时钟按钮可切换同一工作区的其他会话或新建会话；切换后任务列表与输入区草稿 / 模型随之更新（ADR-276）。
+- 验证：`cargo test --bin ngy-rust-agent --offline` 358 项通过（新增 3 项：`code_session_picker`）；`cargo test --workspace --offline` 826 项全部通过；`cargo check --workspace --all-targets --offline` 与 `cargo build --offline` 通过。变红验证：把 `sort_session_refs` 的降序比较改成升序 → `workspace_filter_and_ordering_match_the_source` 失败；复原后通过。实拍（临时库副本 + `NGY_CODE`）：智能体列标题显示「Rust Cargo 项目」，时钟按钮打开菜单（当前会话带勾 + 任务数 4、新建会话）；点「新建会话」创建并选中新会话（标题变为新会话名、任务列表空）；再次打开菜单显示两条（新会话在前、带勾），点「Rust Cargo 项目 4」切回且 4 条任务恢复。真实库未写，临时库 / UI / 截图已清理。
