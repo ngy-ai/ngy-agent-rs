@@ -9784,3 +9784,34 @@ Consequences:
 
 - 发布 exe 在资源管理器里显示蓝色 N 图标与「ngy agent」文件说明，窗口标题栏也显示同一图标；`tools/package.ps1` 一条命令产出可分发压缩包。
 - 验证：`cargo test --workspace` 843 项通过，`cargo build` 通过；`tools/package.ps1` 跑通 release 构建（4m56s，exe 111MB，zip 28MB）；`VersionInfo` 读到 `FileDescription/ProductName = ngy agent`、`FileVersion/ProductVersion = 0.1.0.0`、`OriginalFilename = ngy-rust-agent.exe`；从 exe 提取的图标与 `assets/icon.png` 一致；release exe 用临时库副本启动实拍，标题栏显示蓝色 N 图标；临时库 / UI / 截图已清理，真实库未写。
+
+## ADR-284 — `read_file` 流式读取、受限读取字节预算与收尾清理
+
+Status: Accepted (2026-12-20)
+
+Context:
+
+- ADR-279 留了一条差异：`read_file` 的 `limit` 读取仍先按整文件 256 KiB 截断（源 `_read_slice` 的 `byte_limit = min(MAX_FULL_READ_BYTES, budget * MAX_BYTES_PER_TOKEN)`，按选中行累计编码字节，超过才报 `Requested line range is too large to return in one call...` 并带 `byte_limit`）；且 `ToolEnv::read_max_tokens()` 固定返回 25 000，没有使用 `env.max_tokens`（源 `registry.py` 把 `provider_config.max_input_tokens` 交给所有工具，`read_file` 的 `budget` 与字节上限都取它）。
+- 源 `read_file` 的顺序是：读 8 KiB 头 → BOM / 二进制嗅探 → 解析编码（未知编码报错）→ 仅整文件读取检查 256 KiB 上限 → 逐行流式解码（`TextIOWrapper` 8 KiB 缓冲）→ 超过 token 预算再报错。所以 >256 KiB 的文本文件带 `limit` 可读；>256 KiB 的二进制 / 未知编码文件报对应错误而非 `file_too_large`；空文件带 `limit` 也报 `offset` 越界（`start > scanned`，`scanned == 0`）。
+- ADR-270 记录过无 `charset-normalizer` 检测器的降级；评估 crates.io 上的 `charset-normalizer-rs` 1.1.0（宣称 Python 版移植）：对 `text_encoding.json` 的样本输出与源安装的 `charset-normalizer` 3.4.9 不一致（UTF-16 BOM 样本返回 `ascii` 0.8 而非 `utf_16_le`；空样本返回 `ascii` 而非 `utf_8`；GBK 样本的顺序与候选名也不同），接入会制造新的偏差。
+- `src/tests/code_ai_column.rs` 的 `use super::*;` 是唯一的构建警告；`src/shell/construct.rs` 的 `NGY_PAGE` 注释仍写着 “TEMP screenshot hook”。
+
+Decision:
+
+1. `crates/agent-rs/src/text_encoding/codec.rs` 新增 `IncrementalDecoder`（`mod.rs` 包装为公开的 `IncrementalDecoder::new(canonical)` / `decode(chunk, out)` / `finish(out)`）：UTF-8 / UTF-16 / UTF-32 / ASCII / latin-1 / cp1252 手工携带不完整尾序列，东亚与 Windows 旧编码用 `encoding_rs::Decoder` 增量解码；错误返回绝对字节偏移。`text_encoding::decode_error_payload(encoding, offset, head, display)` 按 `_decode_failure` 用 8 KiB 头生成建议列表。
+2. `tools/read_file.rs` 改为源的分步流程：8 KiB 头 → BOM / 二进制 → 编码解析 → 仅整文件读取检查 256 KiB（payload 为 `{error, file_bytes, byte_limit}`，不再多 `reason`）→ `read_lines` 以 8 KiB 块流式解码、按 `\r\n` / `\n` / `\r` 切行（跨块 `\r` 等下一块）；`limit` 读取的字节上限为 `min(256 KiB, resolve_max_tokens(max_tokens) * 4)`，按选中行累计，超过返回 `{error, byte_limit}`；选满 `limit` 行后再读一行决定 `has_more`，随即停止；空文件带 `limit` 与越界 `offset` 返回 `offset` 越界错误。`byte_offset` 复刻 CPython `TextIOWrapper`：相对 8 KiB 缓冲（BOM 之后起算）的偏移，EOF 不完整序列报 0。
+3. `ToolEnv::read_max_tokens()` 返回 `self.max_tokens`（0 时由 `resolve_max_tokens` 回退环境变量 / 25 000 默认），与源 registry 传参一致；`read_file` 的 token 预算与字节上限都用它。
+4. 夹具：新增 `crates/agent-rs/fixtures/gen_read_limits.py` → `read_limits.json`（真实 `make_read_file_tool`，禁用 charset-normalizer 层；文件按配方在测试里重建，不存大文件），覆盖整文件 256 KiB 拒绝、大文件 + `limit`、中等文件整读超 token 预算、`max_tokens=10` 的 40 字节上限、空文件整读 / 带 `limit`、大二进制与未知编码的优先级、同一 8 KiB 块内 / 之后解码错误、GBK 与 UTF-16 跨块切片、越界 `offset`；`tests/read_limits_test.rs` 重放。
+5. 清理：`src/tests/code_ai_column.rs` 去掉未使用的 `use super::*;`；`src/shell/construct.rs` 的 `NGY_PAGE` 注释改为走查钩子说明。
+
+Deviations:
+
+- 不引入 `charset-normalizer` 检测器（同 ADR-270）：`charset-normalizer-rs` 1.1.0 与 Python 3.4.9 的输出不一致，宁可保留源文档化的 BOM + 试解码降级，也不接一个给出不同建议的替代品。
+- `read_lines` 用 8 KiB 块与 `TextIOWrapper` 对齐，`byte_offset` 的“相对缓冲”语义是 CPython 实现细节；Rust 按上述规则复刻（含 EOF 不完整序列报 0），以真实 Python 输出为夹具钉住。
+- `web_network_test::runtime_dispatch_uses_the_stored_backends_and_reads_persisted_output` 原先用同一个 `max_tokens = 200` 的 registry 读回落盘的大文件；`read_max_tokens` 对齐源后这会超预算，测试改为用第二个默认预算 registry 读回（搜索仍用 200 强制落盘）。
+
+Consequences:
+
+- 大文件可以带 `limit` / `offset` 读取，读多少解码多少；受限读取超预算按源文案与 `byte_limit` 拒绝；二进制 / 未知编码 / 尺寸错误的优先级与源一致。
+- `read_file` 的 token 预算与字节上限跟随模型的 `max_input_tokens`（未配置时 25 000）；`cargo check --workspace --all-targets` 零警告。
+- 验证：`cargo test -p agent-rs` 241 项通过（新增 `read_limits_test` 1 项 16 个用例）；`cargo test --workspace` 844 项通过；`cargo check --workspace --all-targets` 与 `cargo build` 通过。变红验证：把 `ToolEnv::read_max_tokens` 临时改回固定 25 000 → `read_limits_test` 的 `small_budget_range` 失败；复原后通过。

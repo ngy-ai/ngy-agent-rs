@@ -226,6 +226,183 @@ fn decode_legacy(codec: Codec, body: &[u8]) -> Result<String, usize> {
     }
 }
 
+/// Incremental strict decoder for `read_file`'s streaming line reader.
+///
+/// Same codecs and error offsets as [`decode_body`], but keeps an incomplete
+/// trailing sequence (and, for legacy codecs, `encoding_rs`'s decoder state)
+/// between chunks so a large file can be read line by line without loading it
+/// whole. `Err(offset)` is the absolute byte offset of the first invalid byte.
+pub struct IncrementalDecoder {
+    codec: Codec,
+    pending: Vec<u8>,
+    legacy: Option<encoding_rs::Decoder>,
+    fed: usize,
+}
+
+impl IncrementalDecoder {
+    pub(super) fn new(codec: Codec) -> Self {
+        Self {
+            codec,
+            pending: Vec::new(),
+            legacy: codec
+                .encoding_rs()
+                .map(|encoding| encoding.new_decoder_without_bom_handling()),
+            fed: 0,
+        }
+    }
+
+    /// Decode `chunk` and append the text to `out`.
+    pub(super) fn decode(&mut self, chunk: &[u8], out: &mut String) -> Result<(), usize> {
+        let base = self.fed - self.pending.len();
+        self.fed += chunk.len();
+        match self.codec {
+            Codec::Utf8 | Codec::Utf8Sig => {
+                let mut combined = std::mem::take(&mut self.pending);
+                combined.extend_from_slice(chunk);
+                match std::str::from_utf8(&combined) {
+                    Ok(text) => out.push_str(text),
+                    Err(error) => {
+                        let valid = error.valid_up_to();
+                        out.push_str(
+                            std::str::from_utf8(&combined[..valid]).expect("valid UTF-8 prefix"),
+                        );
+                        if error.error_len().is_some() {
+                            return Err(base + valid);
+                        }
+                        self.pending = combined[valid..].to_vec();
+                    }
+                }
+            }
+            Codec::Utf16Le | Codec::Utf16 | Codec::Utf16Be => {
+                let big_endian = self.codec == Codec::Utf16Be;
+                let mut combined = std::mem::take(&mut self.pending);
+                combined.extend_from_slice(chunk);
+                match decode_utf16(&combined, big_endian) {
+                    Ok(text) => out.push_str(&text),
+                    Err(offset) => {
+                        if offset > 0
+                            && let Ok(prefix) = decode_utf16(&combined[..offset], big_endian)
+                        {
+                            out.push_str(&prefix);
+                        }
+                        let remainder = &combined[offset..];
+                        let high_surrogate = remainder.len() >= 2 && {
+                            let unit = if big_endian {
+                                u16::from_be_bytes([remainder[0], remainder[1]])
+                            } else {
+                                u16::from_le_bytes([remainder[0], remainder[1]])
+                            };
+                            (0xD800..=0xDBFF).contains(&unit)
+                        };
+                        let incomplete =
+                            remainder.len() == 1 || (remainder.len() <= 3 && high_surrogate);
+                        if incomplete {
+                            self.pending = remainder.to_vec();
+                        } else {
+                            return Err(base + offset);
+                        }
+                    }
+                }
+            }
+            Codec::Utf32Le | Codec::Utf32 | Codec::Utf32Be => {
+                let big_endian = self.codec == Codec::Utf32Be;
+                let mut combined = std::mem::take(&mut self.pending);
+                combined.extend_from_slice(chunk);
+                let full = combined.len() / 4 * 4;
+                match decode_utf32(&combined[..full], big_endian) {
+                    Ok(text) => {
+                        out.push_str(&text);
+                        self.pending = combined[full..].to_vec();
+                    }
+                    Err(offset) => return Err(base + offset),
+                }
+            }
+            Codec::Latin1 => out.extend(chunk.iter().map(|byte| char::from(*byte))),
+            Codec::Ascii => {
+                if let Some(index) = chunk.iter().position(|byte| *byte >= 0x80) {
+                    return Err(base + index);
+                }
+                out.extend(chunk.iter().map(|byte| char::from(*byte)));
+            }
+            Codec::Cp1252 => match decode_cp1252(chunk) {
+                Ok(text) => out.push_str(&text),
+                Err(index) => return Err(base + index),
+            },
+            _ => {
+                let decoder = self.legacy.as_mut().expect("legacy decoder");
+                decode_legacy_chunk(decoder, chunk, base, out, false)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Flush at end of file; an incomplete trailing sequence is an error.
+    pub(super) fn finish(&mut self, out: &mut String) -> Result<(), usize> {
+        let base = self.fed - self.pending.len();
+        match self.codec {
+            Codec::Utf8 | Codec::Utf8Sig | Codec::Utf32Le | Codec::Utf32 | Codec::Utf32Be => {
+                if self.pending.is_empty() {
+                    Ok(())
+                } else {
+                    Err(base)
+                }
+            }
+            Codec::Utf16Le | Codec::Utf16 | Codec::Utf16Be => {
+                if self.pending.is_empty() {
+                    return Ok(());
+                }
+                let big_endian = self.codec == Codec::Utf16Be;
+                match decode_utf16(&self.pending, big_endian) {
+                    Ok(text) => {
+                        out.push_str(&text);
+                        self.pending.clear();
+                        Ok(())
+                    }
+                    Err(_) => Err(base),
+                }
+            }
+            Codec::Latin1 | Codec::Ascii | Codec::Cp1252 => Ok(()),
+            _ => {
+                let decoder = self.legacy.as_mut().expect("legacy decoder");
+                decode_legacy_chunk(decoder, &[], self.fed, out, true)
+            }
+        }
+    }
+}
+
+fn decode_legacy_chunk(
+    decoder: &mut encoding_rs::Decoder,
+    chunk: &[u8],
+    chunk_offset: usize,
+    out: &mut String,
+    last: bool,
+) -> Result<(), usize> {
+    let mut read = 0_usize;
+    loop {
+        out.reserve(
+            chunk
+                .len()
+                .saturating_sub(read)
+                .saturating_mul(3)
+                .saturating_add(16),
+        );
+        let (result, consumed) =
+            decoder.decode_to_string_without_replacement(&chunk[read..], out, last);
+        read += consumed;
+        match result {
+            encoding_rs::DecoderResult::InputEmpty => return Ok(()),
+            encoding_rs::DecoderResult::OutputFull => continue,
+            encoding_rs::DecoderResult::Malformed(malformed, consumed_after) => {
+                let malformed = usize::from(malformed);
+                let consumed_after = usize::from(consumed_after);
+                return Err((chunk_offset + read)
+                    .saturating_sub(malformed)
+                    .saturating_sub(consumed_after));
+            }
+        }
+    }
+}
+
 /// Decode `body` replacing malformed sequences with U+FFFD (used by grep, where
 /// one odd byte must not make a file unsearchable).
 pub(super) fn decode_lossy_body(codec: Codec, body: &[u8]) -> String {

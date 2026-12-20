@@ -176,7 +176,7 @@ impl Shell {
         let appearance_subscription = follow_appearance(theme_choice, window, cx);
         let narrow = is_narrow(f32::from(window.viewport_size().width));
         let bounds_subscription = follow_window_width(window, cx);
-        // TEMP screenshot hook: NGY_PAGE=tasks opens the console directly.
+        // 走查钩子：NGY_PAGE 固定首屏页面（截图与端到端走查用），未设置时进任务台。
         let initial_page = std::env::var("NGY_PAGE")
             .ok()
             .map(|value| match value.as_str() {

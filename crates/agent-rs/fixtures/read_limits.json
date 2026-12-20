@@ -1,0 +1,390 @@
+{
+ "_source": "agent.tools.read_file.make_read_file_tool (real handler)",
+ "recipe": {
+  "row": "x*100 + newline",
+  "big_rows": 2600,
+  "medium_rows": 1500,
+  "gbk_pair": "第一行：中文\n第二行：内容\n",
+  "gbk_repeats": 400,
+  "utf16_lines": 2000
+ },
+ "default_budget": [
+  {
+   "name": "big_full",
+   "arguments": {
+    "file_path": "big.txt"
+   },
+   "result": {
+    "error": "File is too large to read as a whole; request an explicit 'limit' or a narrower 'offset'.",
+    "file_bytes": 262600,
+    "byte_limit": 262144
+   }
+  },
+  {
+   "name": "big_limit",
+   "arguments": {
+    "file_path": "big.txt",
+    "offset": 1,
+    "limit": 3
+   },
+   "result": {
+    "path": "big.txt",
+    "encoding": "utf-8",
+    "bom": false,
+    "start_line": 1,
+    "end_line": 3,
+    "returned_lines": 3,
+    "total_lines": null,
+    "truncated": true,
+    "file_bytes_read": 303,
+    "token_budget": {
+     "ok": true,
+     "tokens": 103,
+     "max_tokens": 25000,
+     "exact": false,
+     "backend": "byte-bound",
+     "reason": "within_byte_bound"
+    },
+    "content": "1\txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n2\txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n3\txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n"
+   }
+  },
+  {
+   "name": "medium_full",
+   "arguments": {
+    "file_path": "medium.txt"
+   },
+   "result": {
+    "error": "Requested line range exceeds the output token budget; narrow 'offset'/'limit'.",
+    "path": "medium.txt",
+    "ok": false,
+    "tokens": 39750,
+    "max_tokens": 25000,
+    "exact": false,
+    "backend": "byte-bound",
+    "reason": "too_large"
+   }
+  },
+  {
+   "name": "medium_limit",
+   "arguments": {
+    "file_path": "medium.txt",
+    "offset": 100,
+    "limit": 5
+   },
+   "result": {
+    "path": "medium.txt",
+    "encoding": "utf-8",
+    "bom": false,
+    "start_line": 100,
+    "end_line": 104,
+    "returned_lines": 5,
+    "total_lines": null,
+    "truncated": true,
+    "file_bytes_read": 505,
+    "token_budget": {
+     "ok": true,
+     "tokens": 175,
+     "max_tokens": 25000,
+     "exact": false,
+     "backend": "byte-bound",
+     "reason": "within_byte_bound"
+    },
+    "content": "100\txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n101\txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n102\txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n103\txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n104\txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n"
+   }
+  },
+  {
+   "name": "empty_full",
+   "arguments": {
+    "file_path": "empty.txt"
+   },
+   "result": {
+    "path": "empty.txt",
+    "encoding": "utf-8",
+    "bom": false,
+    "start_line": 1,
+    "end_line": 1,
+    "returned_lines": 0,
+    "total_lines": 0,
+    "truncated": false,
+    "file_bytes_read": 0,
+    "token_budget": {
+     "ok": true,
+     "tokens": 0,
+     "max_tokens": 25000,
+     "exact": false,
+     "backend": "byte-bound",
+     "reason": "within_byte_bound"
+    },
+    "content": ""
+   }
+  },
+  {
+   "name": "empty_limit",
+   "arguments": {
+    "file_path": "empty.txt",
+    "limit": 5
+   },
+   "result": {
+    "error": "Requested 'offset' is past the end of the file.",
+    "offset": 1,
+    "total_lines": 0,
+    "path": "empty.txt"
+   }
+  },
+  {
+   "name": "binary_big",
+   "arguments": {
+    "file_path": "binbig.bin"
+   },
+   "result": {
+    "error": "File looks binary; only text files can be read.",
+    "reason": "binary_file",
+    "path": "binbig.bin"
+   }
+  },
+  {
+   "name": "unknown_big",
+   "arguments": {
+    "file_path": "big.txt",
+    "encoding": "NOPE"
+   },
+   "result": {
+    "error": "Unknown encoding 'NOPE'.",
+    "reason": "unknown_encoding",
+    "path": "big.txt",
+    "suggested_encodings": [
+     {
+      "encoding": "gb18030",
+      "source": "trial",
+      "confidence": null
+     },
+     {
+      "encoding": "big5",
+      "source": "trial",
+      "confidence": null
+     },
+     {
+      "encoding": "shift_jis",
+      "source": "trial",
+      "confidence": null
+     },
+     {
+      "encoding": "euc_kr",
+      "source": "trial",
+      "confidence": null
+     },
+     {
+      "encoding": "cp1252",
+      "source": "trial",
+      "confidence": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "bad_limit",
+   "arguments": {
+    "file_path": "bad.txt",
+    "limit": 3
+   },
+   "result": {
+    "error": "Cannot decode the file as utf-8; retry with the correct 'encoding'.",
+    "reason": "decode_failed",
+    "path": "bad.txt",
+    "encoding": "utf-8",
+    "byte_offset": 12,
+    "suggested_encodings": [
+     {
+      "encoding": "cp1252",
+      "source": "trial",
+      "confidence": null
+     },
+     {
+      "encoding": "iso8859-1",
+      "source": "trial",
+      "confidence": 0.0,
+      "note": "decodes any byte sequence, so it proves nothing"
+     }
+    ]
+   }
+  },
+  {
+   "name": "bad_full",
+   "arguments": {
+    "file_path": "bad.txt"
+   },
+   "result": {
+    "error": "Cannot decode the file as utf-8; retry with the correct 'encoding'.",
+    "reason": "decode_failed",
+    "path": "bad.txt",
+    "encoding": "utf-8",
+    "byte_offset": 12,
+    "suggested_encodings": [
+     {
+      "encoding": "cp1252",
+      "source": "trial",
+      "confidence": null
+     },
+     {
+      "encoding": "iso8859-1",
+      "source": "trial",
+      "confidence": 0.0,
+      "note": "decodes any byte sequence, so it proves nothing"
+     }
+    ]
+   }
+  },
+  {
+   "name": "bad_far_limit",
+   "arguments": {
+    "file_path": "bad_far.txt",
+    "limit": 3
+   },
+   "result": {
+    "path": "bad_far.txt",
+    "encoding": "utf-8",
+    "bom": false,
+    "start_line": 1,
+    "end_line": 3,
+    "returned_lines": 3,
+    "total_lines": null,
+    "truncated": true,
+    "file_bytes_read": 9,
+    "token_budget": {
+     "ok": true,
+     "tokens": 5,
+     "max_tokens": 25000,
+     "exact": false,
+     "backend": "byte-bound",
+     "reason": "within_byte_bound"
+    },
+    "content": "1\tok\n2\tok\n3\tok\n"
+   }
+  },
+  {
+   "name": "bad_far_full",
+   "arguments": {
+    "file_path": "bad_far.txt"
+   },
+   "result": {
+    "error": "Cannot decode the file as utf-8; retry with the correct 'encoding'.",
+    "reason": "decode_failed",
+    "path": "bad_far.txt",
+    "encoding": "utf-8",
+    "byte_offset": 808,
+    "suggested_encodings": [
+     {
+      "encoding": "gb18030",
+      "source": "trial",
+      "confidence": null
+     },
+     {
+      "encoding": "big5",
+      "source": "trial",
+      "confidence": null
+     },
+     {
+      "encoding": "shift_jis",
+      "source": "trial",
+      "confidence": null
+     },
+     {
+      "encoding": "euc_kr",
+      "source": "trial",
+      "confidence": null
+     },
+     {
+      "encoding": "cp1252",
+      "source": "trial",
+      "confidence": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "gbk_slice",
+   "arguments": {
+    "file_path": "gbk.txt",
+    "offset": 700,
+    "limit": 3,
+    "encoding": "gbk"
+   },
+   "result": {
+    "path": "gbk.txt",
+    "encoding": "gbk",
+    "bom": false,
+    "start_line": 700,
+    "end_line": 702,
+    "returned_lines": 3,
+    "total_lines": null,
+    "truncated": true,
+    "file_bytes_read": 39,
+    "token_budget": {
+     "ok": true,
+     "tokens": 23,
+     "max_tokens": 25000,
+     "exact": false,
+     "backend": "byte-bound",
+     "reason": "within_byte_bound"
+    },
+    "content": "700\t第二行：内容\n701\t第一行：中文\n702\t第二行：内容\n"
+   }
+  },
+  {
+   "name": "utf16_slice",
+   "arguments": {
+    "file_path": "utf16.txt",
+    "offset": 500,
+    "limit": 3
+   },
+   "result": {
+    "path": "utf16.txt",
+    "encoding": "utf-16-le",
+    "bom": true,
+    "start_line": 500,
+    "end_line": 502,
+    "returned_lines": 3,
+    "total_lines": null,
+    "truncated": true,
+    "file_bytes_read": 54,
+    "token_budget": {
+     "ok": true,
+     "tokens": 13,
+     "max_tokens": 25000,
+     "exact": false,
+     "backend": "byte-bound",
+     "reason": "within_byte_bound"
+    },
+    "content": "500\tline 500\n501\tline 501\n502\tline 502\n"
+   }
+  },
+  {
+   "name": "offset_past_limit",
+   "arguments": {
+    "file_path": "small.txt",
+    "offset": 9,
+    "limit": 2
+   },
+   "result": {
+    "error": "Requested 'offset' is past the end of the file.",
+    "offset": 9,
+    "total_lines": 3,
+    "path": "small.txt"
+   }
+  }
+ ],
+ "small_budget": [
+  {
+   "name": "small_budget_range",
+   "arguments": {
+    "file_path": "medium.txt",
+    "offset": 1,
+    "limit": 3
+   },
+   "result": {
+    "error": "Requested line range is too large to return in one call; narrow 'offset'/'limit' and try again.",
+    "byte_limit": 40
+   }
+  }
+ ]
+}

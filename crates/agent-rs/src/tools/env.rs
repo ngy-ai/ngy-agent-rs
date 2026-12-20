@@ -268,9 +268,12 @@ impl ToolEnv {
         }
     }
 
-    /// `max_tokens` for read_file's budget: the setting's read limit or the default.
+    /// `max_tokens` for the tools' output budget: the run's configured
+    /// `max_input_tokens`, or 0 so `resolve_max_tokens` falls back to the
+    /// environment override / default (source `registry.py` passes the same
+    /// value to every tool).
     pub fn read_max_tokens(&self) -> i64 {
-        25_000
+        self.max_tokens
     }
 
     /// Where large tool output goes: the bound scratch tree, or the source layout

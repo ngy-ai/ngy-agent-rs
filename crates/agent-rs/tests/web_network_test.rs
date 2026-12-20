@@ -598,10 +598,14 @@ fn runtime_dispatch_uses_the_stored_backends_and_reads_persisted_output() {
     });
     let fetch = json!({"provider": "builtin", "api_key": "", "base_url": ""});
     let tmp = tempfile::tempdir().expect("tempdir");
+    let store = settings_store(&search, &fetch);
     let mut env = ToolEnv::new(None, PermissionMode::AutoApprove);
-    env.store = Some(settings_store(&search, &fetch));
+    env.store = Some(store.clone());
     env.scratch_dir = Some(tmp.path().to_path_buf());
     env.access.extra_read_roots.push(tmp.path().to_path_buf());
+    // A tight budget forces web_search to persist its output; read_file shares
+    // that budget in the source too, so reading the large persisted file back
+    // uses a second registry with the default budget.
     env.max_tokens = 200;
     env.session_id = "runtime-web".to_string();
     let registry = ToolRegistry::new(
@@ -628,7 +632,16 @@ fn runtime_dispatch_uses_the_stored_backends_and_reads_persisted_output() {
         .expect("persisted search path");
     assert!(persisted.starts_with(&tmp.path().to_string_lossy().replace('\\', "/")));
 
-    let read = registry
+    let mut read_env = ToolEnv::new(None, PermissionMode::AutoApprove);
+    read_env.store = Some(store);
+    read_env.scratch_dir = Some(tmp.path().to_path_buf());
+    read_env
+        .access
+        .extra_read_roots
+        .push(tmp.path().to_path_buf());
+    read_env.session_id = "runtime-web".to_string();
+    let read_registry = ToolRegistry::new(Arc::new(read_env), vec!["read_file".to_string()]);
+    let read = read_registry
         .execute_tool(
             "read_file",
             &object(&json!({"file_path": persisted})),

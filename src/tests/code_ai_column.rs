@@ -1,7 +1,5 @@
 //! 编程模式最右侧智能体列的纯逻辑测试：宽度夹取与语言键（ADR-149）。
 
-use super::*;
-
 use crate::pages::code::agent_pane::clamp_code_ai_width;
 use crate::pages::code::{
     CODE_AI_MAX_WIDTH, CODE_AI_MIN_WIDTH, CODE_AI_WIDTH, CODE_EDITOR_MIN_WIDTH, CODE_SIDE_WIDTH,

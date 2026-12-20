@@ -17,6 +17,32 @@ mod codec;
 use codec::{Codec, codec_for_canonical, decode_body, decode_lossy_body, encode_body};
 use serde_json::{Map, Value, json};
 
+/// Incremental strict decoder (`read_file`'s streaming reader, ADR-284).
+///
+/// Feed byte chunks in file order, then [`Self::finish`]. An error carries the
+/// absolute byte offset of the first invalid sequence, like
+/// [`decode_file_bytes`] does for a whole buffer.
+pub struct IncrementalDecoder {
+    inner: codec::IncrementalDecoder,
+}
+
+impl IncrementalDecoder {
+    pub fn new(canonical: &str) -> Self {
+        let codec = codec_for_canonical(canonical).expect("canonical codec is supported");
+        Self {
+            inner: codec::IncrementalDecoder::new(codec),
+        }
+    }
+
+    pub fn decode(&mut self, chunk: &[u8], out: &mut String) -> Result<(), usize> {
+        self.inner.decode(chunk, out)
+    }
+
+    pub fn finish(&mut self, out: &mut String) -> Result<(), usize> {
+        self.inner.finish(out)
+    }
+}
+
 pub const DEFAULT_ENCODING: &str = "utf-8";
 pub const BINARY_SNIFF_BYTES: usize = 8192;
 pub const REASON_DECODE_FAILED: &str = "decode_failed";
@@ -375,5 +401,27 @@ pub fn error_payload_with_path(error: &TextEncodingError, path: &str) -> Value {
     for (key, value) in &error.details {
         map.insert(key.clone(), value.clone());
     }
+    Value::Object(map)
+}
+
+/// `read_file`'s decode failure payload: `_decode_failure` builds the candidate
+/// list from the file's 8 KiB head rather than from the whole payload, so the
+/// streaming reader passes the head it already read.
+pub fn decode_error_payload(encoding: &str, offset: usize, head: &[u8], display: &str) -> Value {
+    let mut map = Map::new();
+    map.insert(
+        "error".to_string(),
+        json!(format!(
+            "Cannot decode the file as {encoding}; retry with the correct 'encoding'."
+        )),
+    );
+    map.insert("reason".to_string(), json!(REASON_DECODE_FAILED));
+    map.insert("path".to_string(), json!(display));
+    map.insert("encoding".to_string(), json!(encoding));
+    map.insert("byte_offset".to_string(), json!(offset));
+    map.insert(
+        "suggested_encodings".to_string(),
+        Value::Array(suggest_encodings(head)),
+    );
     Value::Object(map)
 }
