@@ -227,10 +227,9 @@ pub fn permission_request_details(
         } else {
             raw_method.trim().to_uppercase()
         };
-        let where_text = crate::web_urls::https_authority_of(
-            arguments.get("url").unwrap_or(&Value::Null),
-        )
-        .unwrap_or_else(|| "an unparsed URL".to_string());
+        let where_text =
+            crate::web_urls::https_authority_of(arguments.get("url").unwrap_or(&Value::Null))
+                .unwrap_or_else(|| "an unparsed URL".to_string());
         summary = format!("Send {method} to {where_text} with vault key {key}");
     } else if kind == "computer" {
         let raw_action = py_text_or_empty(arguments.get("action"));
@@ -253,7 +252,7 @@ pub fn permission_request_details(
     } else if kind == "write" && arguments.contains_key("content") {
         let content = py_text_or_empty(arguments.get("content"));
         details.insert("content".to_string(), json!(truncate_preview(&content)));
-        details.insert("content_bytes".to_string(), json!(content.as_bytes().len()));
+        details.insert("content_bytes".to_string(), json!(content.len()));
         summary = format!("Write {target}");
     } else if kind == "write" {
         let old = py_text_or_empty(arguments.get("old_string"));

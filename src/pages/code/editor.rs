@@ -227,7 +227,7 @@ impl Shell {
         };
         let files: Vec<PathBuf> = paths
             .paths()
-            .into_iter()
+            .iter()
             .filter(|dropped| !dropped.is_dir())
             .map(|dropped| dropped.to_path_buf())
             .collect();

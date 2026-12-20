@@ -152,10 +152,9 @@ impl StreamableHttpSession {
             .headers()
             .get(SESSION_HEADER)
             .and_then(|value| value.to_str().ok())
+            && !session_id.is_empty()
         {
-            if !session_id.is_empty() {
-                self.session_id = session_id.to_string();
-            }
+            self.session_id = session_id.to_string();
         }
         let status = response.status();
         if status.as_u16() >= 400 {
@@ -443,10 +442,8 @@ fn read_sse_stream(
             }
         }
     }
-    if keep_going {
-        if let Some(event) = parser.finish() {
-            let _ = handle_sse_event(&event.event, &event.data, &sender, &endpoint, &base_url);
-        }
+    if keep_going && let Some(event) = parser.finish() {
+        let _ = handle_sse_event(&event.event, &event.data, &sender, &endpoint, &base_url);
     }
     let _ = sender.send(None);
 }

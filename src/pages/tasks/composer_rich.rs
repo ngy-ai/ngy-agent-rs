@@ -235,9 +235,7 @@ pub(crate) fn filter_composer_files(files: &[String], query: &str, limit: usize)
     for path in files {
         let lower = path.to_lowercase();
         let name = lower.rsplit('/').next().unwrap_or(&lower);
-        let score = if needle.is_empty() {
-            0
-        } else if name == needle {
+        let score = if needle.is_empty() || name == needle {
             0
         } else if name.starts_with(&needle) {
             1

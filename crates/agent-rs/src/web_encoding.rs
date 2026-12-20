@@ -87,12 +87,11 @@ pub fn decode_body(body: &[u8], hint: Option<&str>) -> (String, String) {
             encoding.to_string(),
         );
     }
-    if let Some(hint) = hint {
-        if let Some(encoding) = canonical_encoding(hint) {
-            if let Some(text) = decode_with(body.to_vec(), &encoding, false) {
-                return (text, encoding);
-            }
-        }
+    if let Some(hint) = hint
+        && let Some(encoding) = canonical_encoding(hint)
+        && let Some(text) = decode_with(body.to_vec(), &encoding, false)
+    {
+        return (text, encoding);
     }
     if let Ok(text) = String::from_utf8(body.to_vec()) {
         return (text, "utf-8".to_string());
@@ -164,7 +163,7 @@ fn decode_with(bytes: Vec<u8>, encoding: &str, replace: bool) -> Option<String> 
 
 fn decode_utf16(bytes: &[u8], little_endian: bool, replace: bool) -> Option<String> {
     let mut units = Vec::with_capacity(bytes.len() / 2);
-    for pair in bytes.chunks_exact(2) {
+    for pair in bytes.as_chunks::<2>().0 {
         let value = if little_endian {
             u16::from_le_bytes([pair[0], pair[1]])
         } else {
@@ -189,7 +188,7 @@ fn decode_utf16(bytes: &[u8], little_endian: bool, replace: bool) -> Option<Stri
 
 fn decode_utf32(bytes: &[u8], little_endian: bool, replace: bool) -> Option<String> {
     let mut text = String::new();
-    for chunk in bytes.chunks_exact(4) {
+    for chunk in bytes.as_chunks::<4>().0 {
         let value = if little_endian {
             u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]])
         } else {
@@ -201,9 +200,9 @@ fn decode_utf32(bytes: &[u8], little_endian: bool, replace: bool) -> Option<Stri
             None => return None,
         }
     }
-    if replace && bytes.len() % 4 != 0 {
+    if replace && !bytes.len().is_multiple_of(4) {
         text.push('\u{FFFD}');
-    } else if bytes.len() % 4 != 0 {
+    } else if !bytes.len().is_multiple_of(4) {
         return None;
     }
     Some(text)

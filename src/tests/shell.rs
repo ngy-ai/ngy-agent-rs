@@ -481,12 +481,12 @@ mod localized_shell {
                 i += 1;
                 while i < chars.len() {
                     out.push(chars[i]);
-                    if chars[i] == '\\' {
-                        if let Some(next) = chars.get(i + 1) {
-                            out.push(*next);
-                            i += 2;
-                            continue;
-                        }
+                    if chars[i] == '\\'
+                        && let Some(next) = chars.get(i + 1)
+                    {
+                        out.push(*next);
+                        i += 2;
+                        continue;
                     }
                     if chars[i] == '"' {
                         i += 1;

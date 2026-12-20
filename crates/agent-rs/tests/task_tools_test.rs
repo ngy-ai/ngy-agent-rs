@@ -52,7 +52,7 @@ fn args(value: &Value) -> Map<String, Value> {
 /// `task_2f...` cannot be rewritten again by the `task_2` entry.
 fn replace_once_sorted(text: &str, pairs: &HashMap<String, String>) -> String {
     let mut ordered: Vec<(&String, &String)> = pairs.iter().collect();
-    ordered.sort_by(|left, right| right.0.len().cmp(&left.0.len()));
+    ordered.sort_by_key(|entry| std::cmp::Reverse(entry.0.len()));
     let mut out = String::new();
     let mut index = 0;
     while index < text.len() {
@@ -105,9 +105,12 @@ fn normalize(value: &Value, real_to_placeholder: &HashMap<String, String>) -> Va
             }
             Value::Object(out)
         }
-        Value::Array(items) => {
-            Value::Array(items.iter().map(|item| normalize(item, real_to_placeholder)).collect())
-        }
+        Value::Array(items) => Value::Array(
+            items
+                .iter()
+                .map(|item| normalize(item, real_to_placeholder))
+                .collect(),
+        ),
         Value::String(text) => Value::String(replace_once_sorted(text, real_to_placeholder)),
         other => other.clone(),
     }
@@ -147,9 +150,7 @@ fn task_tool_scenarios_match_the_source() {
             let real_args = substitute(&step["args"], &placeholder_to_real);
             let outcome = execute(&env, tool, &args(&real_args));
 
-            if tool == "task_create"
-                && outcome.details["success"].as_bool() == Some(true)
-            {
+            if tool == "task_create" && outcome.details["success"].as_bool() == Some(true) {
                 let real_id = outcome.details["task"]["task_id"]
                     .as_str()
                     .expect("created task id")
@@ -166,10 +167,7 @@ fn task_tool_scenarios_match_the_source() {
                 }),
                 &real_to_placeholder,
             );
-            assert_eq!(
-                step["outcome"], actual,
-                "{label}: step {index} ({tool})"
-            );
+            assert_eq!(step["outcome"], actual, "{label}: step {index} ({tool})");
         }
     }
 }
@@ -184,10 +182,7 @@ fn an_unbound_board_keeps_its_tasks_in_memory() {
         .as_str()
         .expect("task id")
         .to_string();
-    assert_eq!(
-        created.details["task"]["board_id"],
-        "session:session-local"
-    );
+    assert_eq!(created.details["task"]["board_id"], "session:session-local");
     let listed = task_tools::list(&env);
     assert!(listed.model_text.contains("local work"));
     let claimed = task_tools::claim(&env, &args(&json!({"task_id": task_id})));
@@ -217,9 +212,7 @@ fn a_database_board_is_shared_by_the_workspace() {
 #[test]
 fn database_board_rows_keep_their_order_and_three_state_owner() {
     let store = Store::from_dump(SCHEMA).expect("board schema");
-    let board_id = store
-        .resolve_board_id("session-1")
-        .expect("resolve board");
+    let board_id = store.resolve_board_id("session-1").expect("resolve board");
     assert_eq!(board_id, "workspace:ws1");
     assert_eq!(
         store.resolve_board_id("missing").unwrap(),
@@ -252,7 +245,10 @@ fn database_board_rows_keep_their_order_and_three_state_owner() {
         )
         .unwrap()
         .expect("updated");
-    assert_eq!(updated.blocked_by, vec![first.task_id.clone(), "task_x".to_string()]);
+    assert_eq!(
+        updated.blocked_by,
+        vec![first.task_id.clone(), "task_x".to_string()]
+    );
     let claimed = store
         .claim_board_task(&board_id, &first.task_id, "session-1")
         .unwrap()

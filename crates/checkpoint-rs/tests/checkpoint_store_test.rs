@@ -231,7 +231,7 @@ fn pathspec_rules_match_the_source() {
                             "<workspace>",
                             &workspace.to_string_lossy().replace('\\', "/"),
                         )
-                        .replace("<workspace>", &workspace.to_string_lossy().into_owned()),
+                        .replace("<workspace>", &workspace.to_string_lossy()),
                     ),
                     other => other,
                 };

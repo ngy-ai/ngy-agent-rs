@@ -87,28 +87,27 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
         ("tty", "tty"),
         ("dangerouslyDisableSandbox", "dangerouslyDisableSandbox"),
     ] {
-        if let Some(value) = arguments.get(flag) {
-            if !value.is_null() && !value.is_boolean() {
-                return failure(
-                    &command,
-                    &format!("'{name}' must be a boolean."),
-                    "invalid_argument",
-                    vec![("argument", json!(name))],
-                );
-            }
+        if let Some(value) = arguments.get(flag)
+            && !value.is_null()
+            && !value.is_boolean()
+        {
+            return failure(
+                &command,
+                &format!("'{name}' must be a boolean."),
+                "invalid_argument",
+                vec![("argument", json!(name))],
+            );
         }
     }
     let use_tty = arguments.get("tty").and_then(Value::as_bool) == Some(true);
-    if use_tty {
-        if let Err(error) = crate::tools::pty::availability() {
-            let platform = if cfg!(windows) { "nt" } else { "posix" };
-            return failure(
-                &command,
-                &error.message,
-                error.reason,
-                vec![("platform", json!(platform))],
-            );
-        }
+    if use_tty && let Err(error) = crate::tools::pty::availability() {
+        let platform = if cfg!(windows) { "nt" } else { "posix" };
+        return failure(
+            &command,
+            &error.message,
+            error.reason,
+            vec![("platform", json!(platform))],
+        );
     }
     let run_in_background =
         arguments.get("run_in_background").and_then(Value::as_bool) == Some(true);
@@ -165,6 +164,7 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn execute_background(
     env: &ToolEnv,
     command: &str,

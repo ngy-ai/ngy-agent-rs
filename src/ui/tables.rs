@@ -94,31 +94,43 @@ pub(crate) fn provider_header(theme: &Theme, lang: Lang) -> Div {
             .text_color(theme.muted_foreground)
             .child(text)
     };
-    let head = h_flex()
+
+    h_flex()
         .flex_shrink_0()
         .px_4()
         .py_2()
         .border_b_1()
         .border_color(theme.border)
-        .child(div().w(px(PROVIDER_NAME_WIDTH)).child(caption(tr(lang, "modelListName"))))
+        .child(
+            div()
+                .w(px(PROVIDER_NAME_WIDTH))
+                .child(caption(tr(lang, "modelListName"))),
+        )
         .child(
             div()
                 .w(px(PROVIDER_PROTOCOL_WIDTH))
                 .child(caption(tr(lang, "providerListProtocol"))),
         )
-        .child(div().flex_1().child(caption(tr(lang, "providerListBaseUrl"))))
+        .child(
+            div()
+                .flex_1()
+                .child(caption(tr(lang, "providerListBaseUrl"))),
+        )
         .child(
             div()
                 .w(px(PROVIDER_RPM_WIDTH))
                 .child(caption(tr(lang, "providerListRpm"))),
         )
-        .child(div().w(px(PROVIDER_MODELS_WIDTH)).child(caption(tr(lang, "providerListModels"))))
+        .child(
+            div()
+                .w(px(PROVIDER_MODELS_WIDTH))
+                .child(caption(tr(lang, "providerListModels"))),
+        )
         .child(
             div()
                 .w(px(PROVIDER_ACTIONS_WIDTH))
                 .child(caption(tr(lang, "modelListActions"))),
-        );
-    head
+        )
 }
 
 /// 模型表头。操作列始终在，照提供商页的样子（ADR-065）。
@@ -129,13 +141,18 @@ pub(crate) fn model_header(theme: &Theme, lang: Lang) -> Div {
             .text_color(theme.muted_foreground)
             .child(text)
     };
-    let head = h_flex()
+
+    h_flex()
         .flex_shrink_0()
         .px_4()
         .py_2()
         .border_b_1()
         .border_color(theme.border)
-        .child(div().w(px(MODEL_NAME_WIDTH)).child(caption(tr(lang, "modelListName"))))
+        .child(
+            div()
+                .w(px(MODEL_NAME_WIDTH))
+                .child(caption(tr(lang, "modelListName"))),
+        )
         .child(div().flex_1().child(caption(tr(lang, "menuProviders"))))
         .child(
             div()
@@ -161,8 +178,7 @@ pub(crate) fn model_header(theme: &Theme, lang: Lang) -> Div {
             div()
                 .w(px(MODEL_ACTIONS_WIDTH))
                 .child(caption(tr(lang, "modelListActions"))),
-        );
-    head
+        )
 }
 
 pub(crate) fn mcp_header(theme: &Theme, lang: Lang) -> Div {
@@ -172,26 +188,34 @@ pub(crate) fn mcp_header(theme: &Theme, lang: Lang) -> Div {
             .text_color(theme.muted_foreground)
             .child(text)
     };
-    let head = h_flex()
+
+    h_flex()
         .flex_shrink_0()
         .px_4()
         .py_2()
         .border_b_1()
         .border_color(theme.border)
-        .child(div().w(px(MCP_NAME_WIDTH)).child(caption(tr(lang, "modelListName"))))
+        .child(
+            div()
+                .w(px(MCP_NAME_WIDTH))
+                .child(caption(tr(lang, "modelListName"))),
+        )
         .child(
             div()
                 .w(px(MCP_TRANSPORT_WIDTH))
                 .child(caption(tr(lang, "mcpListTransport"))),
         )
         .child(div().flex_1().child(caption(tr(lang, "mcpListTarget"))))
-        .child(div().flex_1().child(caption(tr(lang, "mcpListDescription"))))
+        .child(
+            div()
+                .flex_1()
+                .child(caption(tr(lang, "mcpListDescription"))),
+        )
         .child(
             div()
                 .w(px(MCP_ACTIONS_WIDTH))
                 .child(caption(tr(lang, "modelListActions"))),
-        );
-    head
+        )
 }
 
 /// Tick or untick one row in a list of ids.
@@ -201,7 +225,7 @@ pub(crate) fn mcp_header(theme: &Theme, lang: Lang) -> Div {
 /// loses both copies at once. On the memory table the same rule is what keeps the
 /// toolbar's count equal to the number of boxes drawn.
 pub(crate) fn toggle_selection_id(selection: &mut Vec<String>, id: String) {
-    if selection.iter().any(|item| *item == id) {
+    if selection.contains(&id) {
         selection.retain(|item| *item != id);
     } else {
         selection.push(id);
@@ -255,7 +279,11 @@ pub(crate) fn agent_header(theme: &Theme, lang: Lang) -> Div {
         .py_2()
         .border_b_1()
         .border_color(theme.border)
-        .child(div().w(px(AGENT_NAME_WIDTH)).child(caption(tr(lang, "agentListName"))))
+        .child(
+            div()
+                .w(px(AGENT_NAME_WIDTH))
+                .child(caption(tr(lang, "agentListName"))),
+        )
         .child(div().flex_1().child(caption(tr(lang, "agentListTools"))))
         .child(div().flex_1().child(caption(tr(lang, "agentListSkills"))))
         .child(
@@ -288,7 +316,11 @@ pub(crate) fn skill_header(theme: &Theme, lang: Lang) -> Div {
                 .w(px(SKILL_NAME_WIDTH))
                 .child(caption(tr(lang, "skillListName"))),
         )
-        .child(div().flex_1().child(caption(tr(lang, "skillListDescription"))))
+        .child(
+            div()
+                .flex_1()
+                .child(caption(tr(lang, "skillListDescription"))),
+        )
         .child(
             div()
                 .w(px(SKILL_PATH_WIDTH))

@@ -165,17 +165,17 @@ fn core_argument(name: &str, arguments: &Map<String, Value>) -> String {
         "code",
     ];
     for key in core_keys.iter().chain(COMMON_KEYS.iter()) {
-        if let Some(text) = arguments.get(*key).and_then(inline) {
-            if !text.is_empty() {
-                return text;
-            }
+        if let Some(text) = arguments.get(*key).and_then(inline)
+            && !text.is_empty()
+        {
+            return text;
         }
     }
     for value in arguments.values() {
-        if let Some(text) = inline(value) {
-            if !text.is_empty() {
-                return text;
-            }
+        if let Some(text) = inline(value)
+            && !text.is_empty()
+        {
+            return text;
         }
     }
     String::new()

@@ -254,9 +254,7 @@ pub const BUILTIN_AGENTS: [BuiltinAgent; 3] = [
 ];
 
 fn column_names(store: &Store, table: &str) -> rusqlite::Result<HashSet<String>> {
-    let mut stmt = store
-        .conn
-        .prepare(&format!("PRAGMA table_info({table})"))?;
+    let mut stmt = store.conn.prepare(&format!("PRAGMA table_info({table})"))?;
     let rows = stmt.query_map([], |row| row.get::<_, String>(1))?;
     let mut names = HashSet::new();
     for name in rows {
@@ -266,10 +264,7 @@ fn column_names(store: &Store, table: &str) -> rusqlite::Result<HashSet<String>>
 }
 
 fn string_list_json(items: &[&str]) -> String {
-    let encoded: Vec<String> = items
-        .iter()
-        .map(|item| python_json_string(item))
-        .collect();
+    let encoded: Vec<String> = items.iter().map(|item| python_json_string(item)).collect();
     format!("[{}]", encoded.join(", "))
 }
 
@@ -332,9 +327,8 @@ impl Store {
                 .execute_batch("ALTER TABLE tasks ADD COLUMN result TEXT;")?;
         }
         if !existing.contains("name") {
-            self.conn.execute_batch(
-                "ALTER TABLE tasks ADD COLUMN name TEXT NOT NULL DEFAULT '';",
-            )?;
+            self.conn
+                .execute_batch("ALTER TABLE tasks ADD COLUMN name TEXT NOT NULL DEFAULT '';")?;
         }
         if !existing.contains("resume_count") {
             self.conn.execute_batch(
@@ -354,9 +348,8 @@ impl Store {
 
     fn ensure_agent_columns(&self) -> rusqlite::Result<()> {
         if !column_names(self, "agents")?.contains("icon") {
-            self.conn.execute_batch(
-                "ALTER TABLE agents ADD COLUMN icon TEXT NOT NULL DEFAULT '';",
-            )?;
+            self.conn
+                .execute_batch("ALTER TABLE agents ADD COLUMN icon TEXT NOT NULL DEFAULT '';")?;
         }
         Ok(())
     }
@@ -430,14 +423,7 @@ impl Store {
                     provider_id, name, protocol, base_url, api_key, rpm_limit,
                     created_at, updated_at
                  ) VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?6)",
-                params![
-                    provider_id,
-                    name,
-                    triple.0,
-                    triple.1,
-                    triple.2,
-                    now
-                ],
+                params![provider_id, name, triple.0, triple.1, triple.2, now],
             )?;
             provider_ids.insert(triple, provider_id);
         }
@@ -464,9 +450,21 @@ impl Store {
                     model.model_id,
                     model.name,
                     provider_id,
-                    if model.supports_tool_calls.unwrap_or(0) != 0 { 1 } else { 0 },
-                    if model.supports_image_input.unwrap_or(0) != 0 { 1 } else { 0 },
-                    if model.thinking_mode.unwrap_or(0) != 0 { 1 } else { 0 },
+                    if model.supports_tool_calls.unwrap_or(0) != 0 {
+                        1
+                    } else {
+                        0
+                    },
+                    if model.supports_image_input.unwrap_or(0) != 0 {
+                        1
+                    } else {
+                        0
+                    },
+                    if model.thinking_mode.unwrap_or(0) != 0 {
+                        1
+                    } else {
+                        0
+                    },
                     model.max_input_tokens.unwrap_or(0),
                     model.max_output_tokens.unwrap_or(0),
                     model.created_at,
@@ -510,9 +508,7 @@ impl Store {
                 }
                 continue;
             }
-            let tool_names = agent
-                .tool_names
-                .map(|names| string_list_json(names));
+            let tool_names = agent.tool_names.map(string_list_json);
             self.conn.execute(
                 "INSERT INTO agents (
                     agent_id, name, icon, description, system_prompt,

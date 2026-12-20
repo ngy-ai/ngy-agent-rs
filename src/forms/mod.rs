@@ -556,6 +556,7 @@ pub(crate) fn config_dropdown(
 /// control — so that stays `Unset`. `Unset` and `Null` are different instructions here,
 /// not two spellings: `Null` on `enabled` is an error, and leaving it `Unset` is the
 /// only way to say "the button owns this, not the form".
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn schedule_form_patch(
     name: String,
     cron: String,

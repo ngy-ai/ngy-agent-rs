@@ -171,20 +171,18 @@ pub fn user_content(query: &str, images: &[String], supports_images: bool) -> Va
 pub fn redact_image_payload(value: &Value) -> Value {
     match value {
         Value::Object(map) => {
-            if map.get("type").and_then(Value::as_str) == Some("image_url") {
-                if let Some(Value::Object(image)) = map.get("image_url") {
-                    if let Some(Value::String(url)) = image.get("url") {
-                        if url.starts_with("data:") {
-                            let header = url.split(',').next().unwrap_or("data:");
-                            let mut copy = map.clone();
-                            copy.insert(
-                                "image_url".to_string(),
-                                json!({"url": format!("{header},<image data omitted>")}),
-                            );
-                            return Value::Object(copy);
-                        }
-                    }
-                }
+            if map.get("type").and_then(Value::as_str) == Some("image_url")
+                && let Some(Value::Object(image)) = map.get("image_url")
+                && let Some(Value::String(url)) = image.get("url")
+                && url.starts_with("data:")
+            {
+                let header = url.split(',').next().unwrap_or("data:");
+                let mut copy = map.clone();
+                copy.insert(
+                    "image_url".to_string(),
+                    json!({"url": format!("{header},<image data omitted>")}),
+                );
+                return Value::Object(copy);
             }
             Value::Object(
                 map.iter()

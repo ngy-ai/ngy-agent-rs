@@ -117,9 +117,7 @@ fn parse_url_text(raw: &str) -> Result<FetchUrl, UrlError> {
         return Err(UrlError::new("The URL has no host.", "invalid_url"));
     };
 
-    let authority_end = rest
-        .find(|character| matches!(character, '/' | '?' | '#'))
-        .unwrap_or(rest.len());
+    let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     let raw_authority = &rest[..authority_end];
     let tail = &rest[authority_end..];
 
@@ -318,9 +316,7 @@ pub fn resolve_http_url(base: &str, reference: &str) -> Option<String> {
 pub fn loose_host(text: &str) -> Option<String> {
     let (_, after) = split_scheme(text)?;
     let rest = after.strip_prefix("//")?;
-    let end = rest
-        .find(|character| matches!(character, '/' | '?' | '#'))
-        .unwrap_or(rest.len());
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     let authority = &rest[..end];
     let host_port = authority
         .rsplit_once('@')

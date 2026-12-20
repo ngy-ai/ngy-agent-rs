@@ -135,12 +135,10 @@ pub fn parse_sse_body(body: &str) -> Vec<StreamDelta> {
         && !body
             .lines()
             .any(|line| line.trim_start().starts_with("data:"))
+        && let Ok(parsed) = serde_json::from_str::<Value>(trimmed)
+        && let Some(delta) = delta_from_response_body(&parsed)
     {
-        if let Ok(parsed) = serde_json::from_str::<Value>(trimmed) {
-            if let Some(delta) = delta_from_response_body(&parsed) {
-                return vec![delta];
-            }
-        }
+        return vec![delta];
     }
     let mut deltas = Vec::new();
     for raw_line in body.lines() {
@@ -166,10 +164,10 @@ pub fn parse_sse_body(body: &str) -> Vec<StreamDelta> {
 /// `agent.provider.openai.chunk_delta` for a raw JSON chunk.
 pub fn chunk_delta(chunk: &Value) -> StreamDelta {
     let mut delta = StreamDelta::default();
-    if let Some(Value::Object(usage)) = chunk.get("usage") {
-        if !usage.is_empty() {
-            delta.usage = Some(usage.clone());
-        }
+    if let Some(Value::Object(usage)) = chunk.get("usage")
+        && !usage.is_empty()
+    {
+        delta.usage = Some(usage.clone());
     }
     let Some(choice) = chunk
         .get("choices")
@@ -178,10 +176,10 @@ pub fn chunk_delta(chunk: &Value) -> StreamDelta {
     else {
         return delta;
     };
-    if let Some(reason) = choice.get("finish_reason").and_then(Value::as_str) {
-        if !reason.is_empty() {
-            delta.finish_reason = Some(reason.to_string());
-        }
+    if let Some(reason) = choice.get("finish_reason").and_then(Value::as_str)
+        && !reason.is_empty()
+    {
+        delta.finish_reason = Some(reason.to_string());
     }
     let Some(piece) = choice.get("delta").filter(|value| value.is_object()) else {
         return delta;
@@ -283,10 +281,10 @@ fn delta_from_message(
             });
         }
     }
-    if let Some(Value::Object(usage)) = usage {
-        if !usage.is_empty() {
-            delta.usage = Some(usage.clone());
-        }
+    if let Some(Value::Object(usage)) = usage
+        && !usage.is_empty()
+    {
+        delta.usage = Some(usage.clone());
     }
     delta
 }
@@ -337,11 +335,11 @@ pub fn message_from_payload(raw: &Value) -> Value {
         out.insert("tool_calls".to_string(), Value::Array(tool_calls));
     }
     for key in ["reasoning_content", "reasoning", "thinking"] {
-        if let Some(Value::String(text)) = raw.get(key) {
-            if !text.trim().is_empty() {
-                out.insert("reasoning_content".to_string(), json!(text));
-                break;
-            }
+        if let Some(Value::String(text)) = raw.get(key)
+            && !text.trim().is_empty()
+        {
+            out.insert("reasoning_content".to_string(), json!(text));
+            break;
         }
     }
     Value::Object(out)

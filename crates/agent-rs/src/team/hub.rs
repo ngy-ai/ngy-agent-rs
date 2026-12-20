@@ -130,10 +130,10 @@ impl TeamHub {
     }
 
     fn publish_message_event(&self, message: &Value) {
-        let sender = message_string(&message, "from", "");
-        let recipient = message_string(&message, "to", "");
-        let msg_type = message_string(&message, "type", TYPE_MESSAGE);
-        let content = message_string(&message, "content", "");
+        let sender = message_string(message, "from", "");
+        let recipient = message_string(message, "to", "");
+        let msg_type = message_string(message, "type", TYPE_MESSAGE);
+        let content = message_string(message, "content", "");
         let mut data = Map::new();
         data.insert("from".to_string(), json!(sender));
         data.insert("to".to_string(), json!(recipient));
@@ -564,10 +564,10 @@ impl TeamHub {
         };
         if let Ok(mut handles) = self.inner.handles.lock() {
             for name in &names {
-                if !still_running.contains(name) {
-                    if let Some(handle) = handles.remove(name) {
-                        let _ = handle.join();
-                    }
+                if !still_running.contains(name)
+                    && let Some(handle) = handles.remove(name)
+                {
+                    let _ = handle.join();
                 }
             }
         }

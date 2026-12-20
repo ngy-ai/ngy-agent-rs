@@ -138,7 +138,7 @@ impl Store {
                 source: "default".to_string(),
             });
         };
-        let enabled = payload.get("enabled").map_or(true, truthy);
+        let enabled = payload.get("enabled").is_none_or(truthy);
         // `_as_int(payload.get("max_bytes")) or 0`, then `stored.max_bytes or
         // DEFAULT` in the loader: 0 means "the key was missing or unreadable", and it
         // becomes the code default rather than a zero-byte cap. Any other number is
@@ -432,14 +432,12 @@ pub fn parse_int_input(text: &str) -> Result<i64, ConfigWriteError> {
 
 /// `_clamp_max_steps`.
 pub fn clamp_max_steps(value: i64) -> i64 {
-    value.max(1).min(MAX_STEPS_LIMIT)
+    value.clamp(1, MAX_STEPS_LIMIT)
 }
 
 /// `_clamp_agents_md_bytes`.
 pub fn clamp_agents_md_bytes(value: i64) -> i64 {
-    value
-        .max(MIN_AGENTS_MD_MAX_BYTES)
-        .min(MAX_AGENTS_MD_MAX_BYTES)
+    value.clamp(MIN_AGENTS_MD_MAX_BYTES, MAX_AGENTS_MD_MAX_BYTES)
 }
 
 /// `normalize_mode`: trim, lower-case, turn dashes into underscores, then accept only

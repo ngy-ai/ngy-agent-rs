@@ -270,6 +270,7 @@ pub fn new_process_id() -> String {
 /// Start one background command. Pipes append stdout/stderr straight to the log
 /// and keep stdin open; terminals pump the ConPTY/pty stream into the same log
 /// and accept input through the terminal handle.
+#[allow(clippy::too_many_arguments)]
 pub fn spawn_background(
     argv: &[String],
     cwd: &Path,
@@ -499,8 +500,8 @@ fn sweep_scope(owner: Option<&str>) -> usize {
             .filter(|session| {
                 let expired =
                     now.duration_since(session.created_at).as_secs() > SESSION_TTL_SECONDS;
-                let finished_and_owned = !session.running()
-                    && owner.is_none_or(|task_id| session.task_id == task_id);
+                let finished_and_owned =
+                    !session.running() && owner.is_none_or(|task_id| session.task_id == task_id);
                 expired || finished_and_owned
             })
             .map(|session| session.process_id.clone())

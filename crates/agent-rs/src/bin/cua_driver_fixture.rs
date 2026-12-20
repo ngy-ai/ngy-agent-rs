@@ -16,13 +16,12 @@ fn main() {
     let _ = std::io::stdin().read_to_string(&mut input);
     let request: Value = serde_json::from_str(input.trim()).unwrap_or(Value::Null);
 
-    if let Ok(log_path) = std::env::var("CUA_FIXTURE_LOG") {
-        if !log_path.trim().is_empty() {
-            if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&log_path) {
-                let line = json!({"tool": tool, "request": request}).to_string();
-                let _ = writeln!(file, "{line}");
-            }
-        }
+    if let Ok(log_path) = std::env::var("CUA_FIXTURE_LOG")
+        && !log_path.trim().is_empty()
+        && let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&log_path)
+    {
+        let line = json!({"tool": tool, "request": request}).to_string();
+        let _ = writeln!(file, "{line}");
     }
 
     let mode = request

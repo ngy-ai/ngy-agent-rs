@@ -75,7 +75,7 @@ fn token_is_valid(text: &str, token: &ComposerDraftToken) -> bool {
         || token.end > text.len()
         || !text.is_char_boundary(token.start)
         || !text.is_char_boundary(token.end)
-        || &text[token.start..token.end] != token.text
+        || text[token.start..token.end] != token.text
     {
         return false;
     }
@@ -477,8 +477,8 @@ impl Shell {
         let mut content = InputContent::new(draft.text.clone());
         let mut refs = HashMap::new();
         for token in &draft.tokens {
-            let inline =
-                InlineToken::new(token.id.clone(), token.text.clone()).with_label(token.label.clone());
+            let inline = InlineToken::new(token.id.clone(), token.text.clone())
+                .with_label(token.label.clone());
             if let Ok(next) = content.clone().with_token(token.start..token.end, inline) {
                 content = next;
                 refs.insert(token.id.clone(), token.token.clone());

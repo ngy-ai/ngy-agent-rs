@@ -52,19 +52,19 @@ pub fn str_or_empty(value: Option<&Value>) -> String {
 /// `Path(text).expanduser()`: only the `~` form can be expanded from here, and
 /// only when the home directory is known. Anything else is the path as written.
 pub fn expand_user(text: &str) -> PathBuf {
-    if let Some(rest) = text.strip_prefix('~') {
-        if rest.is_empty() || rest.starts_with(['/', '\\']) {
-            let home = std::env::var("HOME")
-                .or_else(|_| std::env::var("USERPROFILE"))
-                .unwrap_or_default();
-            if !home.is_empty() {
-                let rest = rest.trim_start_matches(['/', '\\']);
-                return if rest.is_empty() {
-                    PathBuf::from(home)
-                } else {
-                    PathBuf::from(home).join(rest)
-                };
-            }
+    if let Some(rest) = text.strip_prefix('~')
+        && (rest.is_empty() || rest.starts_with(['/', '\\']))
+    {
+        let home = std::env::var("HOME")
+            .or_else(|_| std::env::var("USERPROFILE"))
+            .unwrap_or_default();
+        if !home.is_empty() {
+            let rest = rest.trim_start_matches(['/', '\\']);
+            return if rest.is_empty() {
+                PathBuf::from(home)
+            } else {
+                PathBuf::from(home).join(rest)
+            };
         }
     }
     PathBuf::from(text)

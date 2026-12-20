@@ -36,7 +36,7 @@ pub(crate) fn workbench_mins(scale_factor: f32) -> WorkbenchMins {
     }
 }
 /// 拖动停靠 / 文件列分隔线时，左侧已占用的逻辑宽度：会话列当前宽度（收起时为 0）
-/// + 中间任务台最小宽度。会话列收起时不能再按默认 240 预留，否则三个面板
+/// 加上中间任务台最小宽度。会话列收起时不能再按默认 240 预留，否则三个面板
 /// （智能体 / 文件编辑 / 资源管理）下智能体栏会被抬到 540 才停住，拖不到
 /// 用户要求的 300 物理像素下限（ADR-188）。
 pub(crate) fn workbench_left_reserved(session_width: f32, console_min: f32) -> f32 {

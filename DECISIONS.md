@@ -9844,3 +9844,31 @@ Consequences:
 - 发布 zip 解压到任意机器可直接启动：首次运行在 `%LOCALAPPDATA%\ngy-rust-agent\` 创建库、备份与 schema；有原 Python 仓的机器继续使用原库，数据不搬家。
 - README 随 zip 分发，用户无需读源码即可知道数据位置与环境变量；开发文档仍在 AGENTS / DECISIONS / MAP / GLOSSARY。
 - 验证：`cargo test --workspace` 846 项通过（新增 2 项）；`cargo build` 与 `tools/package.ps1` 通过（zip 含 exe + README.md）；实拍（临时空目录 + `NGY_DB` 指向不存在的嵌套路径 + `NGY_PAGE=tasks`）：窗口无错误页，显示 `Default Session` 与 `Build`，磁盘上生成 `monitor_tasks.db` 与 `backups/monitor_tasks-<时间戳>.db`，库内 `agents` 为 `build / ask / plan`。变红验证：临时让 `choose_database_path` 始终返回同级路径、并去掉 `open_store` 的建目录 → 两条新测试分别失败（“应落到用户数据目录”与 `unable to open database file`）；复原后通过。
+
+## ADR-286 — 本地检查脚本与 clippy 清零
+
+Status: Accepted (2026-12-20)
+
+Context:
+
+- 仓库没有 CI（无 `.github`），也没有一条本地命令串起静态检查、测试与构建；快速校验只散在 `AGENTS.md` 的命令列表里。
+- `cargo clippy --workspace --all-targets` 有 224 处独立警告（249 条含各 target 汇总）：83 处 `collapsible_if`、39 处 `result_large_err`、10 处 `type_complexity`、8 处 `too_many_arguments`，以及 `needless_borrow`、`manual_is_multiple_of`、`chunks_exact_to_as_chunks` 等零散风格项。
+
+Decision:
+
+1. 新增 `tools/check.ps1`：依次跑 `cargo check --workspace --all-targets`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace`、`cargo build`，任一步非零退出即停止；`src/tests/check.rs` 校验四步接线，README 记录用法。
+2. 清零 clippy：多 span 的 `collapsible_if` 按 clippy JSON 的机器建议折成 let-chain；`needless_borrow` / `unnecessary_cast` / `manual_is_multiple_of` / `chunks_exact_to_as_chunks` / `manual_ok_err` / `manual_find` / `bool_assert_comparison` / `manual_pattern_char_comparison` 等按建议机械修复；`manual_clamp` 换 `clamp`、`while_let_loop` 换 `while let`、`question_mark` 换 `?`、`needless_range_loop` 换迭代器、`suspicious_open_options` 补 `.truncate(false)`、循环里的正则提出去、`sort_by_key`、`doc_lazy_continuation` 改文案。
+3. 无法机械修复的按类型处理：
+   - `result_large_err`：`LlmFailure`（144 字节）、`ComputerDriverError`（144）、`ToolOutcome`（168）、`(usize, SessionCommand)`（168）都是源错误 payload 的直译字段；在 `agent-rs` 根与两个测试 crate 加 `#![allow(clippy::result_large_err)]` 并写明原因，不把错误包 Box。
+   - `too_many_arguments`：8 个函数（`splice_bytes`、exec_command 的 `execute` / `execute_background`、`spawn_background`、`filled_receipt`、`schedule_form_patch`、`file_editor_row`）参数 8–10 个且对齐源签名，沿用仓库既有 `#[allow(clippy::too_many_arguments)]`。
+   - `type_complexity`：抽别名（`ProviderBuilder`、`CounterCache`、`ModePicker`、`SelectPick`、`ParsedRequest`）与 `ReplayOutcome` 结构体。
+
+Deviations:
+
+- `result_large_err` 与 `too_many_arguments` 以带注释的 `allow` 收口而不是重构错误类型 / 参数结构；错误类型与工具函数是源的逐字段移植，错误路径也不在热循环。
+- 只加本地检查脚本，不引入 CI 配置（仓库当前没有托管 / 流水线约定）。
+
+Consequences:
+
+- `cargo clippy --workspace --all-targets` 零警告；`tools/check.ps1` 一条命令跑完检查、测试与构建。
+- 验证：修复前 clippy 224 处独立警告 → 修复后 0；`tools/check.ps1` 通过（check / clippy `-D warnings` / test 847 项 / build）。变红验证：临时从 `tools/check.ps1` 去掉 clippy 步骤 → `local_check_script_runs_every_gate` 失败；复原后通过。

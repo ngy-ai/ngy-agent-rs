@@ -392,12 +392,12 @@ impl Store {
                 }
                 // Renaming onto another note's slug is refused rather than merged:
                 // "save" merges by name, an edit must not silently absorb a neighbour.
-                if let Some(clash) = self.get_memory_by_name(&slug)? {
-                    if clash.memory_id != current.memory_id {
-                        return Err(MemoryWriteError::Conflict(format!(
-                            "Memory '{slug}' already exists."
-                        )));
-                    }
+                if let Some(clash) = self.get_memory_by_name(&slug)?
+                    && clash.memory_id != current.memory_id
+                {
+                    return Err(MemoryWriteError::Conflict(format!(
+                        "Memory '{slug}' already exists."
+                    )));
                 }
                 slug
             }

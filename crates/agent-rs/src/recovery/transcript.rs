@@ -193,12 +193,20 @@ fn baseline(
     None
 }
 
+struct ReplayOutcome {
+    messages: Vec<Value>,
+    consumed_step: usize,
+    reused: usize,
+    unresolved: usize,
+    answered: Option<String>,
+}
+
 fn replay_events(
     events: &[StoredEvent],
     mut messages: Vec<Value>,
     baseline_step: usize,
     recorded_results: &HashMap<String, Map<String, Value>>,
-) -> Option<(Vec<Value>, usize, usize, usize, Option<String>)> {
+) -> Option<ReplayOutcome> {
     let mut reused = 0_usize;
     let mut unresolved = 0_usize;
     let mut consumed_step = baseline_step.saturating_sub(1);
@@ -217,13 +225,13 @@ fn replay_events(
         consumed_step = step as usize;
 
         if calls.is_empty() {
-            return Some((
+            return Some(ReplayOutcome {
                 messages,
                 consumed_step,
                 reused,
                 unresolved,
-                Some(content_of(event)),
-            ));
+                answered: Some(content_of(event)),
+            });
         }
         for (call_id, name) in calls {
             if let Some(recorded) = recorded_results.get(&call_id) {
@@ -243,7 +251,13 @@ fn replay_events(
             }
         }
     }
-    Some((messages, consumed_step, reused, unresolved, None))
+    Some(ReplayOutcome {
+        messages,
+        consumed_step,
+        reused,
+        unresolved,
+        answered: None,
+    })
 }
 
 /// Decide how to continue a task from its event log.
@@ -279,8 +293,13 @@ pub fn build_resume_plan(
     let last_request = requests[requests.len() - 1];
     let (messages, baseline_step) = baseline(events, last_request, provider)?;
     let recorded = tool_results(events);
-    let (messages, consumed_step, reused, unresolved, answered) =
-        replay_events(events, messages, baseline_step, &recorded)?;
+    let ReplayOutcome {
+        messages,
+        consumed_step,
+        reused,
+        unresolved,
+        answered,
+    } = replay_events(events, messages, baseline_step, &recorded)?;
 
     if let Some(answered) = answered {
         return Some(ResumePlan {

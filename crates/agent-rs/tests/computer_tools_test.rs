@@ -3,6 +3,8 @@
 //! state/listing rendering, output persistence, driver errors, confirmation
 //! previews and the permission gate's `computer` kind.
 
+#![allow(clippy::result_large_err)]
+
 use std::fs;
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
@@ -112,7 +114,7 @@ fn observe_cases_match_the_source() {
         let directory = tempfile::tempdir().unwrap();
         let root = directory.path();
         let mut env = ToolEnv::new(
-            Some(&root.to_string_lossy().to_string()),
+            Some(root.to_string_lossy().as_ref()),
             PermissionMode::DenyAll,
         );
         env.task_id = "task-1".to_string();
@@ -134,10 +136,10 @@ fn observe_cases_match_the_source() {
                 "session": session,
                 "timeout": timeout,
             }));
-            if write_shot {
-                if let Some(path) = payload.get("screenshot_out_file").and_then(Value::as_str) {
-                    fs::write(path, b"\x89PNG\r\n\x1a\nfake").unwrap();
-                }
+            if write_shot
+                && let Some(path) = payload.get("screenshot_out_file").and_then(Value::as_str)
+            {
+                fs::write(path, b"\x89PNG\r\n\x1a\nfake").unwrap();
             }
             if let Some(error) = &error {
                 return Err(error.clone());

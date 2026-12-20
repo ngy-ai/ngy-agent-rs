@@ -156,10 +156,10 @@ impl TeammateRuntime {
             let assistant_content = message.get("content").map(content_text).unwrap_or_default();
             self.messages.push(strip_reasoning(&message));
             let mut calls = parse_tool_calls(&message);
-            if calls.is_empty() {
-                if let Some(fallback) = tool_fallback_parse(&assistant_content) {
-                    calls.push(fallback);
-                }
+            if calls.is_empty()
+                && let Some(fallback) = tool_fallback_parse(&assistant_content)
+            {
+                calls.push(fallback);
             }
             if calls.is_empty() {
                 let report = assistant_content.trim();

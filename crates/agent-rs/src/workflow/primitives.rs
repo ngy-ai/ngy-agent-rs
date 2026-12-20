@@ -378,10 +378,7 @@ impl ExecutionState {
             return Ok(Vec::new());
         }
         let results: Vec<Result<Value, WorkflowError>> = std::thread::scope(|scope| {
-            let handles: Vec<_> = thunks
-                .into_iter()
-                .map(|thunk| scope.spawn(move || thunk()))
-                .collect();
+            let handles: Vec<_> = thunks.into_iter().map(|thunk| scope.spawn(thunk)).collect();
             handles
                 .into_iter()
                 .map(|handle| match handle.join() {

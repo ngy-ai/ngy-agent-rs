@@ -204,7 +204,7 @@ mod tests {
             got.details,
             unicode["expected"]["details"].as_str().unwrap()
         );
-        assert_eq!(got.ok, true);
+        assert!(got.ok);
 
         let quiet = cases
             .iter()
@@ -213,7 +213,7 @@ mod tests {
         let got = from_outcome(outcome_fixture("", json!({})), 0);
         assert_eq!(got.result, quiet["expected"]["result"].as_str().unwrap());
         assert_eq!(got.details, quiet["expected"]["details"].as_str().unwrap());
-        assert_eq!(got.ok, true);
+        assert!(got.ok);
         assert!(!got.truncated);
 
         let long_result = cases
@@ -228,7 +228,7 @@ mod tests {
             got.result,
             long_result["expected"]["result"].as_str().unwrap()
         );
-        assert_eq!(got.truncated, true);
+        assert!(got.truncated);
         assert_eq!(got.details, "{}");
 
         let long_details = cases
@@ -247,7 +247,7 @@ mod tests {
             got.details,
             long_details["expected"]["details"].as_str().unwrap()
         );
-        assert_eq!(got.truncated, true);
+        assert!(got.truncated);
     }
 
     #[test]

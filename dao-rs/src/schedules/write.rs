@@ -18,16 +18,12 @@ use super::*;
 /// Two modules need it: a schedule's `PATCH` (nine optional fields) and an agent's
 /// `PUT` (three list fields). `Null` is a real value in both — "unbind the model" for
 /// a schedule, "every tool" for `tool_names` — which is why `Option<T>` will not do.
+#[derive(Default)]
 pub enum Patch<T> {
+    #[default]
     Unset,
     Null,
     Value(T),
-}
-
-impl<T> Default for Patch<T> {
-    fn default() -> Self {
-        Self::Unset
-    }
 }
 
 /// What the new-schedule form collects, before checking (`ScheduleCreate`).

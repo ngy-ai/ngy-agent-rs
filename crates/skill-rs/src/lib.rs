@@ -133,26 +133,26 @@ pub fn resolve_roots(
     skills_root_env: Option<&str>,
     default_dir: &str,
 ) -> Vec<SkillRoot> {
-    if let Some(stored) = stored {
-        if !stored.is_empty() {
-            return normalize_roots(stored);
-        }
+    if let Some(stored) = stored
+        && !stored.is_empty()
+    {
+        return normalize_roots(stored);
     }
-    if let Some(value) = skills_root_env {
-        if !value.trim().is_empty() {
-            // The first *entry* is marked before normalization, matching the
-            // generator expression in the source — a blank first path therefore
-            // loses its flag, and normalization then promotes the first remaining.
-            let entries: Vec<SkillRoot> = value
-                .split(PATH_SEP)
-                .enumerate()
-                .map(|(index, part)| SkillRoot {
-                    path: part.trim().to_string(),
-                    is_default: index == 0,
-                })
-                .collect();
-            return normalize_roots(&entries);
-        }
+    if let Some(value) = skills_root_env
+        && !value.trim().is_empty()
+    {
+        // The first *entry* is marked before normalization, matching the
+        // generator expression in the source — a blank first path therefore
+        // loses its flag, and normalization then promotes the first remaining.
+        let entries: Vec<SkillRoot> = value
+            .split(PATH_SEP)
+            .enumerate()
+            .map(|(index, part)| SkillRoot {
+                path: part.trim().to_string(),
+                is_default: index == 0,
+            })
+            .collect();
+        return normalize_roots(&entries);
     }
     vec![SkillRoot {
         path: default_dir.to_string(),
@@ -379,11 +379,10 @@ pub fn import_skill(root: &str, source: &str) -> Result<ImportedSkill, ImportErr
     let name = file_name(&source_path);
     let target = root_path.join(&name);
     if target.exists() {
-        return Err(ImportError::Conflict(format!(
-            "已存在同名技能「{name}」。"
-        )));
+        return Err(ImportError::Conflict(format!("已存在同名技能「{name}」。")));
     }
-    copy_tree(&source_path, &target).map_err(|error| ImportError::Store(format!("复制技能失败：{error}")))?;
+    copy_tree(&source_path, &target)
+        .map_err(|error| ImportError::Store(format!("复制技能失败：{error}")))?;
     Ok(ImportedSkill {
         name,
         path: display_path(&target),
@@ -528,7 +527,11 @@ fn split_frontmatter(text: &str) -> (HashMap<String, String>, String) {
         if let Some((key, value)) = line.split_once(':') {
             meta.insert(
                 key.trim().to_lowercase(),
-                value.trim().trim_matches('"').trim_matches('\'').to_string(),
+                value
+                    .trim()
+                    .trim_matches('"')
+                    .trim_matches('\'')
+                    .to_string(),
             );
         }
     }

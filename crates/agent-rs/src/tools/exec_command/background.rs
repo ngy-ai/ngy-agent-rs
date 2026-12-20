@@ -16,6 +16,7 @@ use crate::tools::ToolOutcome;
 use crate::tools::background::BackgroundCommand;
 use crate::tools::process_sessions::{self, BackgroundStartError, SessionMeta};
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn execute(
     env: &ToolEnv,
     command: &str,

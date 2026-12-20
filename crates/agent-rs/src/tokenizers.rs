@@ -43,7 +43,9 @@ pub fn estimate_tokens(text: &str) -> i64 {
 }
 
 pub fn is_deepseek(provider: &str, model: &str) -> bool {
-    format!("{provider} {model}").to_lowercase().contains("deepseek")
+    format!("{provider} {model}")
+        .to_lowercase()
+        .contains("deepseek")
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -202,13 +204,11 @@ pub fn default_deepseek_dir(manifest: &Path) -> PathBuf {
 }
 
 fn expand_home(raw: &str) -> PathBuf {
-    let rest = raw
-        .strip_prefix("~/")
-        .or_else(|| raw.strip_prefix("~\\"));
-    if let Some(rest) = rest {
-        if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
-            return PathBuf::from(home).join(rest);
-        }
+    let rest = raw.strip_prefix("~/").or_else(|| raw.strip_prefix("~\\"));
+    if let Some(rest) = rest
+        && let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))
+    {
+        return PathBuf::from(home).join(rest);
     }
     PathBuf::from(raw)
 }
@@ -290,7 +290,9 @@ fn download_deepseek_tokenizer(directory: &Path) -> Result<(), String> {
     Ok(())
 }
 
-static COUNTERS: OnceLock<Mutex<HashMap<(String, String), Arc<TokenCounter>>>> = OnceLock::new();
+type CounterCache = Mutex<HashMap<(String, String), Arc<TokenCounter>>>;
+
+static COUNTERS: OnceLock<CounterCache> = OnceLock::new();
 
 /// Return a cached counter so each tokenizer is loaded at most once.
 pub fn get_token_counter(provider: &str, model: &str) -> Arc<TokenCounter> {
@@ -339,10 +341,8 @@ mod tests {
 
     #[test]
     fn deepseek_tokenizer_loads_from_a_local_directory_and_honors_offline() {
-        let directory = std::env::temp_dir().join(format!(
-            "ngy-deepseek-tokenizer-{}",
-            std::process::id()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("ngy-deepseek-tokenizer-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).unwrap();
         assert!(

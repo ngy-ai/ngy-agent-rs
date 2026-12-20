@@ -126,11 +126,11 @@ fn turn_messages(store: &Store, task: &Task) -> Vec<Value> {
     })];
     messages.extend(exchanged_messages(&events));
     for message in &mut messages {
-        if let Some(object) = message.as_object_mut() {
-            if let Some(Value::String(content)) = object.get("content") {
-                let clipped = clip(content);
-                object.insert("content".to_string(), json!(clipped));
-            }
+        if let Some(object) = message.as_object_mut()
+            && let Some(Value::String(content)) = object.get("content")
+        {
+            let clipped = clip(content);
+            object.insert("content".to_string(), json!(clipped));
         }
     }
     let answer = clip(task.result.trim());

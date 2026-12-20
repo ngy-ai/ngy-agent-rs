@@ -432,9 +432,7 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
             "error": "Requested line range exceeds the output token budget; narrow 'offset'/'limit'.",
             "path": display,
         });
-        if let (Some(map), Some(fields)) =
-            (payload.as_object_mut(), report.to_json().as_object())
-        {
+        if let (Some(map), Some(fields)) = (payload.as_object_mut(), report.to_json().as_object()) {
             for (key, value) in fields {
                 map.insert(key.clone(), value.clone());
             }
@@ -442,10 +440,11 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
         return fail(payload);
     }
     let budget = report.to_json();
-    if limit.is_none() && offset == 1 {
-        if let Some(stamp) = file_stamp(&path) {
-            env.record_read(&ledger_key(&path), stamp);
-        }
+    if limit.is_none()
+        && offset == 1
+        && let Some(stamp) = file_stamp(&path)
+    {
+        env.record_read(&ledger_key(&path), stamp);
     }
     let payload = json!({
         "path": display,

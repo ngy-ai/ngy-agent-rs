@@ -259,9 +259,7 @@ impl PtyProcess {
                 .terminal
                 .lock()
                 .unwrap_or_else(|error| error.into_inner());
-            let Some(terminal) = guard.as_ref() else {
-                return None;
-            };
+            let terminal = guard.as_ref()?;
             if let Some(code) = terminal.exit_code() {
                 *self
                     .exit_code

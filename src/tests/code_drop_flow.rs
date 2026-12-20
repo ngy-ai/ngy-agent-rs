@@ -72,7 +72,7 @@ fn dropped_files_split_into_workspace_and_outside_paths() {
     assert_eq!(outside_paths, vec![expected]);
     assert!(!outside_paths[0].contains('\\'), "{:?}", outside_paths);
     // 根目录自身不是工作区文件，也拿不到可打开的绝对页签。
-    let (relative, outside_paths) = code_drop_plan(&root, &[root.clone()]);
+    let (relative, outside_paths) = code_drop_plan(&root, std::slice::from_ref(&root));
     assert!(relative.is_empty());
     assert_eq!(
         outside_paths,

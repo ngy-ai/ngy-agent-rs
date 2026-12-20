@@ -159,10 +159,10 @@ pub fn from_os() -> Lang {
         return lang;
     }
     for name in ["LC_ALL", "LANG"] {
-        if let Ok(value) = std::env::var(name) {
-            if let Some(lang) = Lang::resolve(&value) {
-                return lang;
-            }
+        if let Ok(value) = std::env::var(name)
+            && let Some(lang) = Lang::resolve(&value)
+        {
+            return lang;
         }
     }
     Lang::ZhCn
@@ -432,30 +432,27 @@ mod tests {
                 Lang::ZhTw,
                 "繁体中文 · Traditional Chinese · chinois traditionnel · Traditionelles Chinesisch · традиционный китайский",
             ),
-            (
-                Lang::En,
-                "英语 · 英語 · anglais · Englisch · английский",
-            ),
-            (
-                Lang::Fr,
-                "法语 · 法語 · French · Französisch · французский",
-            ),
-            (
-                Lang::De,
-                "德语 · 德語 · German · allemand · немецкий",
-            ),
-            (
-                Lang::Ru,
-                "俄语 · 俄語 · Russian · russe · Russisch",
-            ),
+            (Lang::En, "英语 · 英語 · anglais · Englisch · английский"),
+            (Lang::Fr, "法语 · 法語 · French · Französisch · французский"),
+            (Lang::De, "德语 · 德語 · German · allemand · немецкий"),
+            (Lang::Ru, "俄语 · 俄語 · Russian · russe · Russisch"),
         ];
         for (lang, expected) in cases {
             assert_eq!(lang.other_language_notes(), expected, "{}", lang.code());
         }
         for lang in LOCALES {
             let note = lang.other_language_notes();
-            assert_eq!(note.split(" · ").count(), 5, "{} 应当列其它五种", lang.code());
-            assert!(!note.starts_with(lang.native()), "{} 不该重复标题", lang.code());
+            assert_eq!(
+                note.split(" · ").count(),
+                5,
+                "{} 应当列其它五种",
+                lang.code()
+            );
+            assert!(
+                !note.starts_with(lang.native()),
+                "{} 不该重复标题",
+                lang.code()
+            );
         }
     }
 

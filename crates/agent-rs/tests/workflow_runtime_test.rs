@@ -413,14 +413,13 @@ fn runtime_scenarios_match_the_source() {
                     let snapshot: Value =
                         serde_json::from_str(&fs::read_to_string(&snapshot_path).unwrap()).unwrap();
                     let mut snapshot = normalize_value(&snapshot, &roots, Some(&id));
-                    if scenario["sort_events"].as_bool().unwrap_or(false) {
-                        if let Some(progress) = snapshot
+                    if scenario["sort_events"].as_bool().unwrap_or(false)
+                        && let Some(progress) = snapshot
                             .get_mut("task")
                             .and_then(|task| task.get_mut("progress"))
                             .and_then(Value::as_array_mut)
-                        {
-                            progress.sort_by_key(|item| dumps_sorted_unicode(item));
-                        }
+                    {
+                        progress.sort_by_key(dumps_sorted_unicode);
                     }
                     assert_eq!(snapshot, run["snapshot"], "{name} run {index}: snapshot");
                 }
@@ -446,7 +445,7 @@ fn runtime_scenarios_match_the_source() {
                 })
                 .collect();
             if scenario["sort_events"].as_bool().unwrap_or(false) {
-                events.sort_by_key(|event| dumps_sorted_unicode(event));
+                events.sort_by_key(dumps_sorted_unicode);
             }
             assert_eq!(
                 Value::Array(events),

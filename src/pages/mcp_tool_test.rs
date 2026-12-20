@@ -240,12 +240,12 @@ impl Shell {
                 .await;
             if let Some(shell) = this.upgrade() {
                 shell.update(cx, |this, cx| {
-                    if let Some(probe) = this.mcp_probe.as_mut() {
-                        if probe.test.epoch == epoch {
-                            probe.test.running = false;
-                            probe.test.result = Some(result);
-                            cx.notify();
-                        }
+                    if let Some(probe) = this.mcp_probe.as_mut()
+                        && probe.test.epoch == epoch
+                    {
+                        probe.test.running = false;
+                        probe.test.result = Some(result);
+                        cx.notify();
                     }
                 });
             }

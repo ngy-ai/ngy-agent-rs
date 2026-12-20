@@ -57,6 +57,7 @@ fn encoding_failure(display: &str, error: &TextEncodingError) -> ToolOutcome {
 /// (`agent/tools/edit_file/replace.py::splice_bytes`). Rewriting the whole
 /// file through decode/encode would alter untouched bytes on encodings whose
 /// pair is not a bijection (ADR 0002).
+#[allow(clippy::too_many_arguments)]
 fn splice_bytes(
     raw: &[u8],
     text: &str,
@@ -88,10 +89,7 @@ fn splice_bytes(
                      so this edit cannot be applied byte-for-byte. Rewrite the file as UTF-8 first."
                 ),
                 "encoding_mismatch",
-                vec![
-                    ("file_path", json!(display)),
-                    ("encoding", json!(encoding)),
-                ],
+                vec![("file_path", json!(display)), ("encoding", json!(encoding))],
             ));
         }
         parts.push(&body[byte_cursor..byte_start]);
@@ -365,10 +363,7 @@ fn prepare_edit(env: &ToolEnv, arguments: &Value) -> Result<PreparedEdit, ToolOu
                 &display,
                 "The byte-level write does not reproduce the expected text; refusing to write.",
                 "encoding_mismatch",
-                vec![
-                    ("file_path", json!(display)),
-                    ("encoding", json!(encoding)),
-                ],
+                vec![("file_path", json!(display)), ("encoding", json!(encoding))],
             ));
         }
     }

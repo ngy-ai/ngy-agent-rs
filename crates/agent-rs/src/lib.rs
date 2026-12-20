@@ -6,6 +6,11 @@
 //! evidence captured from the Python implementation; see `DECISIONS.md` (ADR-100)
 //! for the scope of this slice and every deliberate difference.
 
+// `LlmFailure` / `ComputerDriverError` / `ToolOutcome` 是源错误 payload 的直译（字段被逐项
+// 读取来构造事件与工具结果），错误路径不在热循环里；保持按值返回比包一层 `Box` 更贴近
+// 源签名（ADR-286）。
+#![allow(clippy::result_large_err)]
+
 pub mod agents_md;
 pub mod checkpoints;
 pub mod context;
@@ -33,8 +38,8 @@ pub mod runner;
 pub mod scheduling;
 pub mod streaming;
 pub mod subagent;
-pub mod team;
 pub mod task_stop;
+pub mod team;
 pub mod text_encoding;
 pub mod token_budget;
 pub mod tokenizers;

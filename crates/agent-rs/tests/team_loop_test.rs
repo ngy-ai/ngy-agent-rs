@@ -191,9 +191,7 @@ fn attach_team_requires_team_tools_and_shares_the_right_environment() {
 
     let registry = &data["registry"];
     assert_eq!(
-        json!(sender_of(
-            &registry["team_sender"].as_str().unwrap().to_string()
-        )),
+        json!(sender_of(registry["team_sender"].as_str().unwrap())),
         registry["team_sender"]
     );
     assert_eq!(

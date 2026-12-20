@@ -82,10 +82,10 @@ fn build_payload(arguments: &Map<String, Value>) -> Map<String, Value> {
         if value.is_null() || value == &Value::String(String::new()) {
             continue;
         }
-        if let Value::String(text) = value {
-            if text.trim().is_empty() {
-                continue;
-            }
+        if let Value::String(text) = value
+            && text.trim().is_empty()
+        {
+            continue;
         }
         payload.insert(key.clone(), value.clone());
     }
@@ -107,17 +107,17 @@ fn normalize(payload: &mut Map<String, Value>) -> Result<(), ComputerDriverError
         payload.insert("window_id".to_string(), value);
     }
 
-    if let Some(mode) = payload.get("delivery_mode").cloned() {
-        if !mode.is_null() {
-            let text = pycompat::str_of(&mode).trim().to_lowercase();
-            if text != "background" && text != "foreground" {
-                return Err(ComputerDriverError::input(format!(
-                    "'delivery_mode' must be 'background' or 'foreground', got '{}'.",
-                    pycompat::str_of(&mode)
-                )));
-            }
-            payload.insert("delivery_mode".to_string(), json!(text));
+    if let Some(mode) = payload.get("delivery_mode").cloned()
+        && !mode.is_null()
+    {
+        let text = pycompat::str_of(&mode).trim().to_lowercase();
+        if text != "background" && text != "foreground" {
+            return Err(ComputerDriverError::input(format!(
+                "'delivery_mode' must be 'background' or 'foreground', got '{}'.",
+                pycompat::str_of(&mode)
+            )));
         }
+        payload.insert("delivery_mode".to_string(), json!(text));
     }
 
     if let Some(Value::String(text)) = payload.get("keys").cloned() {
@@ -433,23 +433,23 @@ pub fn build_preview(arguments: &Map<String, Value>) -> Map<String, Value> {
         details.insert(key.to_string(), value.clone());
     }
 
-    if let Some(Value::String(text)) = arguments.get("text") {
-        if !text.is_empty() {
-            details.insert(
-                "text".to_string(),
-                json!(truncate(text, TEXT_PREVIEW_CHARS)),
-            );
-        }
+    if let Some(Value::String(text)) = arguments.get("text")
+        && !text.is_empty()
+    {
+        details.insert(
+            "text".to_string(),
+            json!(truncate(text, TEXT_PREVIEW_CHARS)),
+        );
     }
 
-    if let Some(Value::Object(params)) = arguments.get("params") {
-        if !params.is_empty() {
-            let compact = dumps(&Value::Object(params.clone()));
-            details.insert(
-                "params".to_string(),
-                json!(truncate(&compact, PARAMS_PREVIEW_CHARS)),
-            );
-        }
+    if let Some(Value::Object(params)) = arguments.get("params")
+        && !params.is_empty()
+    {
+        let compact = dumps(&Value::Object(params.clone()));
+        details.insert(
+            "params".to_string(),
+            json!(truncate(&compact, PARAMS_PREVIEW_CHARS)),
+        );
     }
     details
 }

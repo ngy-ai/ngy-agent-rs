@@ -172,13 +172,12 @@ pub fn content_text(result: &Value) -> String {
             }
         }
     }
-    if !parts.iter().any(|part| !part.trim().is_empty()) {
-        if let Some(structured) = result
+    if !parts.iter().any(|part| !part.trim().is_empty())
+        && let Some(structured) = result
             .get("structuredContent")
             .filter(|value| !value.is_null())
-        {
-            parts.push(pretty_json(structured));
-        }
+    {
+        parts.push(pretty_json(structured));
     }
     let text = parts
         .iter()

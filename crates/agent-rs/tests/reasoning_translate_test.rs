@@ -2,6 +2,8 @@
 //! locale table, chunk splitters, trace extraction and full passes with scripted
 //! providers and endpoint budgets.
 
+#![allow(clippy::result_large_err)]
+
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 

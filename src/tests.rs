@@ -7,6 +7,7 @@
 mod source;
 
 mod agents_workspaces;
+mod check;
 mod code_ai_column;
 mod code_archive;
 mod code_archive_preview;

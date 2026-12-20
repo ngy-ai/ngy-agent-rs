@@ -71,8 +71,6 @@ pub fn server_of(name: &str) -> Option<String> {
 
 pub fn remote_of(name: &str) -> Option<String> {
     let rest = name.strip_prefix(MCP_TOOL_PREFIX)?;
-    match rest.split_once(SEPARATOR) {
-        Some((_server, tool)) => Some(tool.to_string()),
-        None => None,
-    }
+    rest.split_once(SEPARATOR)
+        .map(|(_server, tool)| tool.to_string())
 }

@@ -375,10 +375,10 @@ impl Shell {
         );
 
         let mut editor = v_flex().gap_2().child(row);
-        if let Some((failed, message)) = &self.config_write_error {
-            if *failed == section {
-                editor = editor.child(div().text_xs().text_color(theme.red).child(message.clone()));
-            }
+        if let Some((failed, message)) = &self.config_write_error
+            && *failed == section
+        {
+            editor = editor.child(div().text_xs().text_color(theme.red).child(message.clone()));
         }
         editor.into_any_element()
     }

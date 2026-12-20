@@ -12,6 +12,9 @@ use std::rc::Rc;
 
 use crate::*;
 
+/// 下拉项被点中时调用的回调；`SelectOption` 各处共用这一种形状。
+pub(crate) type SelectPick = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
 /// 下拉里的一项：写什么、当前是不是它、点了做什么。
 ///
 /// `pick` 用 `Rc<dyn Fn>` 而不是泛型，是因为两个调用点带的选择集不同（外观三档、
@@ -19,7 +22,7 @@ use crate::*;
 pub(crate) struct SelectOption {
     pub(crate) label: String,
     pub(crate) active: bool,
-    pub(crate) pick: Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>,
+    pub(crate) pick: SelectPick,
 }
 
 /// 页面上的一枚下拉按钮：收起时写着当前值，右边一个 ▾，点开是选项列表。

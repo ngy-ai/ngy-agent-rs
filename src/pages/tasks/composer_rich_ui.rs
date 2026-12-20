@@ -562,7 +562,7 @@ impl Shell {
                 eprintln!("[composer-rich] token insert failed: {error}");
                 return;
             }
-            if after.map_or(true, |ch| !ch.is_whitespace()) {
+            if after.is_none_or(|ch| !ch.is_whitespace()) {
                 state.insert(" ", window, cx);
             }
             inserted = true;
@@ -648,9 +648,9 @@ pub(crate) fn composer_spans(state: &TextareaState) -> Vec<ComposerSpan> {
         .collect()
 }
 
-fn composer_tokens<'a>(
-    state: &'a TextareaState,
-) -> impl Iterator<Item = &'a gpui_kit::base::input::InlineTokenSpan> {
+fn composer_tokens(
+    state: &TextareaState,
+) -> impl Iterator<Item = &gpui_kit::base::input::InlineTokenSpan> {
     state.tokens().iter()
 }
 

@@ -122,12 +122,8 @@ pub fn normalized(path: &Path) -> PathBuf {
     }
     let mut existing = cleaned.clone();
     let mut tail: Vec<std::ffi::OsString> = Vec::new();
-    loop {
-        if let Some(name) = existing.file_name() {
-            tail.push(name.to_os_string());
-        } else {
-            break;
-        }
+    while let Some(name) = existing.file_name() {
+        tail.push(name.to_os_string());
         if !existing.pop() {
             break;
         }
@@ -160,28 +156,28 @@ fn lexical_clean(path: &Path) -> PathBuf {
 
 fn strip_verbatim(path: PathBuf) -> PathBuf {
     let text = path.to_string_lossy();
-    if let Some(rest) = text.strip_prefix(r"\\?\") {
-        if !rest.starts_with("UNC\\") && !rest.starts_with("unc\\") {
-            return PathBuf::from(rest);
-        }
+    if let Some(rest) = text.strip_prefix(r"\\?\")
+        && !rest.starts_with("UNC\\")
+        && !rest.starts_with("unc\\")
+    {
+        return PathBuf::from(rest);
     }
     path
 }
 
 pub fn expand_user(text: &str) -> PathBuf {
     let trimmed = text.trim();
-    if trimmed == "~" {
-        if let Some(home) = env::var_os("USERPROFILE").or_else(|| env::var_os("HOME")) {
-            return PathBuf::from(home);
-        }
+    if trimmed == "~"
+        && let Some(home) = env::var_os("USERPROFILE").or_else(|| env::var_os("HOME"))
+    {
+        return PathBuf::from(home);
     }
     if let Some(rest) = trimmed
         .strip_prefix("~/")
         .or_else(|| trimmed.strip_prefix("~\\"))
+        && let Some(home) = env::var_os("USERPROFILE").or_else(|| env::var_os("HOME"))
     {
-        if let Some(home) = env::var_os("USERPROFILE").or_else(|| env::var_os("HOME")) {
-            return PathBuf::from(home).join(rest);
-        }
+        return PathBuf::from(home).join(rest);
     }
     PathBuf::from(trimmed)
 }

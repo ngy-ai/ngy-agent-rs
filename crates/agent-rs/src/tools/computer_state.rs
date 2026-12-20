@@ -58,10 +58,10 @@ fn first<'a>(node: &'a Value, keys: &[&str]) -> Option<&'a Value> {
         return None;
     };
     for key in keys {
-        if let Some(value) = map.get(*key) {
-            if !value.is_null() {
-                return Some(value);
-            }
+        if let Some(value) = map.get(*key)
+            && !value.is_null()
+        {
+            return Some(value);
         }
     }
     None
@@ -106,7 +106,7 @@ fn format_g(value: f64) -> String {
     }
     let abs = value.abs();
     let exponent = abs.log10().floor() as i32;
-    if exponent < -4 || exponent >= 6 {
+    if !(-4..6).contains(&exponent) {
         let formatted = format!("{value:.5e}");
         let (mantissa, power) = formatted.split_once('e').unwrap_or((&formatted, "0"));
         let mantissa = mantissa.trim_end_matches('0').trim_end_matches('.');
@@ -284,13 +284,13 @@ fn walk_node(node: &Value, depth: usize, lines: &mut Vec<String>, counter: &mut 
     lines.push(parts.join(" "));
 
     if depth >= MAX_DEPTH {
-        if let Some(children) = first(node, &CHILDREN_KEYS) {
-            if crate::jsonutil::truthy(children) {
-                lines.push(format!(
-                    "{}- ... deeper nodes omitted",
-                    "  ".repeat(depth + 1)
-                ));
-            }
+        if let Some(children) = first(node, &CHILDREN_KEYS)
+            && crate::jsonutil::truthy(children)
+        {
+            lines.push(format!(
+                "{}- ... deeper nodes omitted",
+                "  ".repeat(depth + 1)
+            ));
         }
         return;
     }
@@ -378,16 +378,15 @@ pub fn render_state(
         text = preview(&full_text, PREVIEW_CHARS);
     }
 
-    if (over_budget || stats.truncated) && output_directory.is_some() {
-        let directory = output_directory.expect("checked above");
+    if (over_budget || stats.truncated)
+        && let Some(directory) = output_directory
+    {
         let stamp = new_stem("computer-state-");
         if let Some(path) = persist(directory, &format!("{stamp}.json"), &dumps_pretty(payload)) {
             details.insert("state_json".to_string(), json!(path));
         }
-        if over_budget {
-            if let Some(path) = persist(directory, &format!("{stamp}.txt"), &full_text) {
-                details.insert("state_file".to_string(), json!(path));
-            }
+        if over_budget && let Some(path) = persist(directory, &format!("{stamp}.txt"), &full_text) {
+            details.insert("state_file".to_string(), json!(path));
         }
     }
     (text, details)

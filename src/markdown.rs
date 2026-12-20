@@ -33,13 +33,30 @@ pub(crate) struct ListItem {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Block {
-    Heading { level: usize, text: String },
-    Paragraph { lines: Vec<String> },
-    Code { lang: String, text: String },
-    Math { text: String },
-    List { items: Vec<ListItem> },
-    Quote { lines: Vec<String> },
-    Table { headers: Vec<String>, rows: Vec<Vec<String>> },
+    Heading {
+        level: usize,
+        text: String,
+    },
+    Paragraph {
+        lines: Vec<String>,
+    },
+    Code {
+        lang: String,
+        text: String,
+    },
+    Math {
+        text: String,
+    },
+    List {
+        items: Vec<ListItem>,
+    },
+    Quote {
+        lines: Vec<String>,
+    },
+    Table {
+        headers: Vec<String>,
+        rows: Vec<Vec<String>>,
+    },
     Rule,
 }
 
@@ -277,7 +294,9 @@ fn starts_block(lines: &[String], index: usize) -> bool {
         || strip_quote(line).is_some()
         || list_marker(line).is_some()
         || (line.contains('|')
-            && lines.get(index + 1).is_some_and(|next| is_table_divider(next)))
+            && lines
+                .get(index + 1)
+                .is_some_and(|next| is_table_divider(next)))
 }
 
 /// Parse the block structure of a Markdown document.
@@ -311,12 +330,12 @@ pub(crate) fn parse_blocks(text: &str) -> Vec<Block> {
             continue;
         }
 
-        if is_math_open(line) {
-            if let Some((text, next)) = parse_math_block(&lines, index) {
-                blocks.push(Block::Math { text });
-                index = next;
-                continue;
-            }
+        if is_math_open(line)
+            && let Some((text, next)) = parse_math_block(&lines, index)
+        {
+            blocks.push(Block::Math { text });
+            index = next;
+            continue;
         }
 
         if let Some((level, heading_text)) = heading(line) {
@@ -474,19 +493,15 @@ fn parse_inline_with(text: &str, base: InlineStyle, depth: usize) -> Vec<InlineS
                 flush_plain(&mut out, &mut plain, base);
                 let mut style = base;
                 style.bold = true;
-                out.extend(parse_inline_with(
-                    &rest[2..2 + close],
-                    style,
-                    depth + 1,
-                ));
+                out.extend(parse_inline_with(&rest[2..2 + close], style, depth + 1));
                 index += close + 4;
                 continue;
             }
         }
 
         if ch == '*' || ch == '_' {
-            let boundary_ok = ch == '*'
-                || (!prev_is_alnum(text, index) && !next_is_alnum(text, index + 1));
+            let boundary_ok =
+                ch == '*' || (!prev_is_alnum(text, index) && !next_is_alnum(text, index + 1));
             if boundary_ok
                 && let Some(close) = rest[1..].find(ch)
                 && close > 0
@@ -494,11 +509,7 @@ fn parse_inline_with(text: &str, base: InlineStyle, depth: usize) -> Vec<InlineS
                 flush_plain(&mut out, &mut plain, base);
                 let mut style = base;
                 style.italic = true;
-                out.extend(parse_inline_with(
-                    &rest[1..1 + close],
-                    style,
-                    depth + 1,
-                ));
+                out.extend(parse_inline_with(&rest[1..1 + close], style, depth + 1));
                 index += close + 2;
                 continue;
             }
@@ -511,11 +522,7 @@ fn parse_inline_with(text: &str, base: InlineStyle, depth: usize) -> Vec<InlineS
             flush_plain(&mut out, &mut plain, base);
             let mut style = base;
             style.strike = true;
-            out.extend(parse_inline_with(
-                &rest[2..2 + close],
-                style,
-                depth + 1,
-            ));
+            out.extend(parse_inline_with(&rest[2..2 + close], style, depth + 1));
             index += close + 4;
             continue;
         }

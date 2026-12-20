@@ -89,12 +89,12 @@ pub fn apply_result_budget(
 
     let start = batch_start.min(messages.len());
     let mut blocks: Vec<usize> = Vec::new();
-    for index in start..messages.len() {
-        if role(&messages[index]) != "tool" {
+    for (index, message) in messages.iter_mut().enumerate().skip(start) {
+        if role(message) != "tool" {
             continue;
         }
-        let normalized = content_field(&messages[index]);
-        if let Some(object) = messages[index].as_object_mut() {
+        let normalized = content_field(message);
+        if let Some(object) = message.as_object_mut() {
             object.insert("content".to_string(), Value::String(normalized));
         }
         blocks.push(index);

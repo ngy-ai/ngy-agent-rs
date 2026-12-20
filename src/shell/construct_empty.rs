@@ -1,7 +1,7 @@
 //! `Shell::empty`: the no-data shell used by the failed state and tests.
 
-use crate::shell::chrome::system_time_text;
 use crate::pages::tasks::composer_draft::ComposerStore;
+use crate::shell::chrome::system_time_text;
 use crate::*;
 
 impl Shell {
@@ -87,12 +87,12 @@ impl Shell {
             &workspace_root_input,
             cx,
             move |_, event: &InputEvent, window, app| {
-                if matches!(event, InputEvent::Change) {
-                    if let Some(shell) = workspace_weak.upgrade() {
-                        shell.update(app, |this, cx| {
-                            this.fill_workspace_name_from_root(window, cx)
-                        });
-                    }
+                if matches!(event, InputEvent::Change)
+                    && let Some(shell) = workspace_weak.upgrade()
+                {
+                    shell.update(app, |this, cx| {
+                        this.fill_workspace_name_from_root(window, cx)
+                    });
                 }
             },
         );

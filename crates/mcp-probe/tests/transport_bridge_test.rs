@@ -93,7 +93,9 @@ fn start_server() -> (String, Arc<Shared>) {
     (format!("http://{address}"), shared)
 }
 
-fn read_request(stream: &TcpStream) -> Option<(String, String, HashMap<String, String>, Vec<u8>)> {
+type ParsedRequest = (String, String, HashMap<String, String>, Vec<u8>);
+
+fn read_request(stream: &TcpStream) -> Option<ParsedRequest> {
     let mut reader = BufReader::new(stream.try_clone().ok()?);
     let mut line = String::new();
     reader.read_line(&mut line).ok()?;

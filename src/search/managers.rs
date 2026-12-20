@@ -128,7 +128,7 @@ pub(crate) fn mcp_transport_matches(filter: Option<&str>, server: &McpServer) ->
     filter.is_none_or(|transport| server.transport == transport)
 }
 
-pub(crate) fn model_fields<'a>(model: &'a Model) -> Vec<&'a str> {
+pub(crate) fn model_fields(model: &Model) -> Vec<&str> {
     MODEL_SEARCH_FIELDS
         .iter()
         .map(|field| match *field {
@@ -191,13 +191,13 @@ pub(crate) fn model_filter_matches(
     thinking: ModelFlagFilter,
     model: &Model,
 ) -> bool {
-    provider.map_or(true, |id| model.provider_id == id)
+    provider.is_none_or(|id| model.provider_id == id)
         && tools.matches(model.supports_tool_calls)
         && image.matches(model.supports_image_input)
         && thinking.matches(model.thinking_mode)
 }
 
-pub(crate) fn mcp_fields<'a>(server: &'a McpServer) -> Vec<&'a str> {
+pub(crate) fn mcp_fields(server: &McpServer) -> Vec<&str> {
     MCP_SEARCH_FIELDS
         .iter()
         .map(|field| match *field {

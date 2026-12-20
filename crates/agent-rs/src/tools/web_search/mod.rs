@@ -76,6 +76,7 @@ fn empty_receipt(
     Value::Object(receipt)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn filled_receipt(
     request: &SearchRequest,
     provider_name: &str,

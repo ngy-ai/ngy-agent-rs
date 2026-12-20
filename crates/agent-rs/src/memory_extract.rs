@@ -70,7 +70,7 @@ pub fn parse_candidates(text: &str) -> Vec<ParsedMemory> {
 }
 
 fn build_user_message(query: &str, result: &str, existing: &[Memory]) -> String {
-    let known: Vec<&Memory> = existing.iter().take(MAX_MEMORIES as usize).collect();
+    let known: Vec<&Memory> = existing.iter().take(MAX_MEMORIES).collect();
     let index: String = known
         .iter()
         .map(|record| render_memory_line(record))
@@ -128,7 +128,7 @@ pub fn save_candidates(store: &Store, candidates: &[ParsedMemory], task_id: &str
             continue;
         }
         let known = existing.iter().any(|item| item.name == record.name);
-        if existing.len() >= MAX_MEMORIES as usize && !known {
+        if existing.len() >= MAX_MEMORIES && !known {
             break;
         }
         match store.upsert_memory(MemoryUpsert {

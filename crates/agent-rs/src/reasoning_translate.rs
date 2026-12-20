@@ -291,6 +291,11 @@ pub fn translate_missing_reasoning(
     )
 }
 
+/// The provider-construction hook the translation pass accepts (tests replay
+/// scripted providers through it; production builds from the stored config).
+pub type ProviderBuilder<'a> =
+    &'a mut dyn FnMut(&str, ProviderConfig) -> Result<Arc<dyn ChatProvider>, LlmFailure>;
+
 /// Same pass with the endpoint budget and provider construction supplied by the
 /// caller; the tests replay the source's scripted-provider cases through it.
 pub fn translate_missing_reasoning_with(
@@ -299,7 +304,7 @@ pub fn translate_missing_reasoning_with(
     locale: &str,
     force: bool,
     budget: Option<i64>,
-    build: &mut dyn FnMut(&str, ProviderConfig) -> Result<Arc<dyn ChatProvider>, LlmFailure>,
+    build: ProviderBuilder<'_>,
 ) -> Result<TranslateResult, TranslationError> {
     let entry = translation_model(store).ok_or_else(TranslationError::not_configured)?;
     let language = match language_for(locale) {
@@ -320,7 +325,7 @@ fn translate_with_model(
     entry: &TranslationModel,
     language: &str,
     mut budget: Option<i64>,
-    build: &mut dyn FnMut(&str, ProviderConfig) -> Result<Arc<dyn ChatProvider>, LlmFailure>,
+    build: ProviderBuilder<'_>,
 ) -> Result<TranslateResult, TranslationError> {
     let stored: HashMap<String, String> = store
         .list_reasoning_translations(task_id, locale)
@@ -403,25 +408,13 @@ fn translate_with_model(
     })
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct TranslationStatus {
     pub running: bool,
     pub translated: usize,
     pub skipped: usize,
     pub failed: usize,
     pub deferred: usize,
-}
-
-impl Default for TranslationStatus {
-    fn default() -> Self {
-        Self {
-            running: false,
-            translated: 0,
-            skipped: 0,
-            failed: 0,
-            deferred: 0,
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

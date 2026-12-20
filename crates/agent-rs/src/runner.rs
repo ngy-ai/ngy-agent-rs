@@ -86,10 +86,10 @@ pub fn run_prepared_task_with_broker(
     // The source repoints the process-wide limiter on every provider write; the
     // desktop window has no such hook for a task started elsewhere, so the task
     // start re-reads the stored endpoints before the first request.
-    if let Ok(store) = store.lock() {
-        if let Ok(providers) = store.list_providers() {
-            crate::rate_limit::provider_throttle().configure_endpoints(&providers);
-        }
+    if let Ok(store) = store.lock()
+        && let Ok(providers) = store.list_providers()
+    {
+        crate::rate_limit::provider_throttle().configure_endpoints(&providers);
     }
 
     let enable_tools = prepared.model.supports_tool_calls;
@@ -177,11 +177,7 @@ pub fn run_prepared_task_with_broker(
             };
             (records, max_chars, config.enabled)
         }
-        Err(_) => (
-            Vec::new(),
-            dao_rs::DEFAULT_MAX_PROMPT_CHARS as usize,
-            true,
-        ),
+        Err(_) => (Vec::new(), dao_rs::DEFAULT_MAX_PROMPT_CHARS as usize, true),
     };
     let mut env = ToolEnv::new(prepared.base_dir.as_deref(), prepared.permission_mode);
     env.access.set_policy(access_policy);

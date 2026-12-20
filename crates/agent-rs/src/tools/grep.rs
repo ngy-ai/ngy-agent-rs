@@ -75,10 +75,7 @@ fn parse_options(arguments: &Value) -> Result<SearchOptions, ToolOutcome> {
         .unwrap_or(".")
         .to_string();
     let glob = match arguments.get("glob").and_then(Value::as_str) {
-        Some(text) if !text.trim().is_empty() => match Pattern::new(text) {
-            Ok(pattern) => Some(pattern),
-            Err(_) => None,
-        },
+        Some(text) if !text.trim().is_empty() => Pattern::new(text).ok(),
         _ => None,
     };
     let extension = arguments
@@ -243,17 +240,16 @@ fn collect_candidates(
         };
         let relative_text = relative.to_string_lossy().replace('\\', "/");
         let name = entry.file_name().to_string_lossy().to_string();
-        if let Some(glob) = &options.glob {
-            if !(glob.matches_with(&relative_text, match_options)
+        if let Some(glob) = &options.glob
+            && !(glob.matches_with(&relative_text, match_options)
                 || glob.matches_with(&name, match_options))
-            {
-                continue;
-            }
+        {
+            continue;
         }
-        if let Some(extension) = &options.extension {
-            if !type_matches(extension, path) {
-                continue;
-            }
+        if let Some(extension) = &options.extension
+            && !type_matches(extension, path)
+        {
+            continue;
         }
         let display = display_path(path, relative_root.or(Some(root)));
         candidates.push((mtime_ns(path), display, path.to_path_buf()));
@@ -323,9 +319,8 @@ fn render_content(
             out.push("--".to_string());
         }
         let from = (start as isize).max(last_printed + 1) as usize;
-        for cursor in from..=end {
+        for (cursor, line) in lines.iter().enumerate().take(end + 1).skip(from) {
             let is_match = matched.binary_search(&cursor).is_ok();
-            let line = &lines[cursor];
             if !options.line_numbers {
                 out.push(format!("{display}:{}", clip(line)));
             } else {

@@ -51,21 +51,21 @@ fn transport_failure(error: ureq::Error, url: &str, timeout: f64) -> WebError {
 
 fn error_message(body: &[u8]) -> String {
     let mut text = String::from_utf8_lossy(body).into_owned();
-    if let Ok(Value::Object(payload)) = serde_json::from_str::<Value>(&text) {
-        if let Some(error) = payload.get("error") {
-            match error {
-                Value::Object(detail) => {
-                    if let Some(message) = detail.get("message").and_then(Value::as_str)
-                        && !message.trim().is_empty()
-                    {
-                        text = message.to_string();
-                    }
+    if let Ok(Value::Object(payload)) = serde_json::from_str::<Value>(&text)
+        && let Some(error) = payload.get("error")
+    {
+        match error {
+            Value::Object(detail) => {
+                if let Some(message) = detail.get("message").and_then(Value::as_str)
+                    && !message.trim().is_empty()
+                {
+                    text = message.to_string();
                 }
-                Value::String(message) if !message.trim().is_empty() => {
-                    text = message.clone();
-                }
-                _ => {}
             }
+            Value::String(message) if !message.trim().is_empty() => {
+                text = message.clone();
+            }
+            _ => {}
         }
     }
     collapse_whitespace(&text)

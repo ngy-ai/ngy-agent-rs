@@ -24,6 +24,13 @@ cargo test --workspace
 cargo check --workspace --all-targets
 ```
 
+一条命令跑完 `cargo check --workspace --all-targets`、`cargo clippy --workspace
+--all-targets -- -D warnings`、`cargo test --workspace` 与 `cargo build`：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\check.ps1
+```
+
 ## 数据与配置
 
 - **数据库**：`NGY_DB` 指定路径时优先使用。未指定时，如果仓库同级的

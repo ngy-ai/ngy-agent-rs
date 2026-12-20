@@ -25,9 +25,7 @@ impl SseParser {
         if line.starts_with(':') {
             return None;
         }
-        let Some((field, raw_value)) = line.split_once(':') else {
-            return None;
-        };
+        let (field, raw_value) = line.split_once(':')?;
         let value = raw_value.strip_prefix(' ').unwrap_or(raw_value);
         if field == "event" {
             self.name = value.to_string();

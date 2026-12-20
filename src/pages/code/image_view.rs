@@ -57,7 +57,7 @@ impl CodeImageView {
     }
 
     pub(crate) fn needs_transform(&self) -> bool {
-        self.rotation % 360 != 0 || self.flip_x || self.flip_y
+        !self.rotation.is_multiple_of(360) || self.flip_x || self.flip_y
     }
 }
 
@@ -95,7 +95,7 @@ pub(crate) fn transform_code_image(
 
 /// `RenderImage` 按 BGRA 上传（与 gpui-pre 解码静态图片后的格式一致）。
 pub(crate) fn rgba_to_bgra(image: &mut RgbaImage) {
-    for pixel in image.chunks_exact_mut(4) {
+    for pixel in image.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
     }
 }
@@ -111,9 +111,7 @@ fn decode_code_image(path: &Path) -> Result<RgbaImage, String> {
         .with_guessed_format()
         .map_err(|error| error.to_string())?;
     let mut decoder = reader.into_decoder().map_err(|error| error.to_string())?;
-    let orientation = decoder
-        .orientation()
-        .map_err(|error| error.to_string())?;
+    let orientation = decoder.orientation().map_err(|error| error.to_string())?;
     let mut decoded = DynamicImage::from_decoder(decoder).map_err(|error| error.to_string())?;
     decoded.apply_orientation(orientation);
     Ok(decoded.to_rgba8())
@@ -127,9 +125,7 @@ pub(crate) fn code_image_dimensions(path: &Path) -> Result<(u32, u32), String> {
         .map_err(|error| error.to_string())?;
     let mut decoder = reader.into_decoder().map_err(|error| error.to_string())?;
     let (width, height) = decoder.dimensions();
-    let orientation = decoder
-        .orientation()
-        .map_err(|error| error.to_string())?;
+    let orientation = decoder.orientation().map_err(|error| error.to_string())?;
     let swapped = matches!(
         orientation,
         Orientation::Rotate90
@@ -251,9 +247,7 @@ impl Shell {
         if !view.needs_transform() {
             view.image = None;
             view.busy = false;
-            if let (Some((width, height)), Some(rotation)) =
-                (view.natural, Some(view.rotation))
-            {
+            if let (Some((width, height)), Some(rotation)) = (view.natural, Some(view.rotation)) {
                 view.display_size = Some(transformed_dimensions(width, height, rotation));
             }
             cx.notify();
@@ -267,9 +261,7 @@ impl Shell {
             cx.spawn(async move |this, cx| {
                 let transformed = cx
                     .background_executor()
-                    .spawn(async move {
-                        transform_code_image(&original, rotation, flip_x, flip_y)
-                    })
+                    .spawn(async move { transform_code_image(&original, rotation, flip_x, flip_y) })
                     .await;
                 let _ = this.update(cx, |this, cx| {
                     let Some(view) = this.code.image.as_mut() else {

@@ -92,7 +92,7 @@ impl Shell {
                     })
             };
             groups.push(
-                SidebarGroup::new(tr(lang, *group))
+                SidebarGroup::new(tr(lang, group))
                     .suffix(toggle)
                     .children(items),
             );

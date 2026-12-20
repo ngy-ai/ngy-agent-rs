@@ -7,6 +7,9 @@ use std::rc::Rc;
 
 use crate::*;
 
+/// 文件编辑页“选默认打开方式”的回调形状（默认项与后缀项、表单里的下拉共用）。
+type ModePicker = Rc<dyn Fn(&mut Shell, CodeOpenMode, &mut Context<Shell>)>;
+
 /// 添加模态层里的草稿：后缀输入框、文件类型、默认编辑器与校验错误。
 pub(crate) struct FileEditorForm {
     pub(crate) suffix_input: Entity<InputState>,
@@ -66,10 +69,9 @@ impl Shell {
         let mut rows = v_flex();
         for family in CodeOpenFamily::ALL {
             let current = code_default_open_mode_for_family(family, &self.open_with_defaults);
-            let pick: Rc<dyn Fn(&mut Shell, CodeOpenMode, &mut Context<Shell>)> =
-                Rc::new(move |this, mode, cx| {
-                    this.remember_code_default_open_mode(family, mode, cx);
-                });
+            let pick: ModePicker = Rc::new(move |this, mode, cx| {
+                this.remember_code_default_open_mode(family, mode, cx);
+            });
             let options =
                 file_editor_mode_options(lang, family.modes(), current, weak.clone(), pick);
             rows = rows.child(file_editor_row(
@@ -90,10 +92,9 @@ impl Shell {
                 CodeOpenMode::Text
             };
             let suffix_for_pick = suffix.clone();
-            let pick: Rc<dyn Fn(&mut Shell, CodeOpenMode, &mut Context<Shell>)> =
-                Rc::new(move |this, mode, cx| {
-                    this.set_code_open_suffix_mode(&suffix_for_pick, mode, cx);
-                });
+            let pick: ModePicker = Rc::new(move |this, mode, cx| {
+                this.set_code_open_suffix_mode(&suffix_for_pick, mode, cx);
+            });
             let options =
                 file_editor_mode_options(lang, rule.kind.modes(), current, weak.clone(), pick);
             rows = rows.child(file_editor_row(
@@ -226,16 +227,15 @@ impl Shell {
             );
         }
 
-        let pick_mode: Rc<dyn Fn(&mut Shell, CodeOpenMode, &mut Context<Shell>)> =
-            Rc::new(move |this, picked, cx| {
-                if let Some(form) = &mut this.file_editor_form {
-                    if form.kind.modes().contains(&picked) {
-                        form.mode = picked;
-                        form.error = None;
-                        cx.notify();
-                    }
-                }
-            });
+        let pick_mode: ModePicker = Rc::new(move |this, picked, cx| {
+            if let Some(form) = &mut this.file_editor_form
+                && form.kind.modes().contains(&picked)
+            {
+                form.mode = picked;
+                form.error = None;
+                cx.notify();
+            }
+        });
         let mode_options =
             file_editor_mode_options(lang, kind.modes(), mode, weak.clone(), pick_mode);
 
@@ -353,7 +353,7 @@ fn file_editor_mode_options(
     modes: &'static [CodeOpenMode],
     current: CodeOpenMode,
     weak: WeakEntity<Shell>,
-    pick: Rc<dyn Fn(&mut Shell, CodeOpenMode, &mut Context<Shell>)>,
+    pick: ModePicker,
 ) -> Vec<SelectOption> {
     modes
         .iter()
@@ -376,6 +376,7 @@ fn file_editor_mode_options(
         .collect()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn file_editor_row(
     theme: &Theme,
     lang: Lang,

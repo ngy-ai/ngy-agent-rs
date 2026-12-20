@@ -79,8 +79,7 @@ impl Shell {
             .collect();
         for tool in dao_rs::TOOLS.iter() {
             let name = tool.name.to_string();
-            let selected =
-                self.agent_all_tools || self.agent_tools.iter().any(|item| *item == name);
+            let selected = self.agent_all_tools || self.agent_tools.contains(&name);
             let target = weak.clone();
             let clicked = name.clone();
             // One copy per chip: the handler is `'static` and moves what it captures,
@@ -142,7 +141,7 @@ impl Shell {
             }
         }
         for (name, label) in skill_names {
-            let selected = self.agent_skills.iter().any(|item| *item == name);
+            let selected = self.agent_skills.contains(&name);
             let target = weak.clone();
             let clicked = name.clone();
             skill_chips = skill_chips.child(
@@ -196,7 +195,7 @@ impl Shell {
         }
         for server in &self.data.mcp_servers {
             let id = server.mcp_id.clone();
-            let selected = self.agent_mcp_selection.iter().any(|item| *item == id);
+            let selected = self.agent_mcp_selection.contains(&id);
             let target = weak.clone();
             let clicked = id.clone();
             mcp_chips = mcp_chips.child(
@@ -230,7 +229,7 @@ impl Shell {
         }
         for entry in &self.agent_mcp_legacy {
             let id = dao_rs::legacy_mcp_id(&entry.name);
-            let selected = self.agent_mcp_selection.iter().any(|item| *item == id);
+            let selected = self.agent_mcp_selection.contains(&id);
             let label = trf(self.lang, "guiMissingEntry", &[&entry.name]);
             let target = weak.clone();
             let clicked = id.clone();

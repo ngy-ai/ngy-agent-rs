@@ -4,8 +4,8 @@
 //! is missing, because a database that is absent is a state the source also
 //! ran in.
 
-use crate::shell::chrome::system_time_text;
 use crate::pages::tasks::composer_draft::ComposerStore;
+use crate::shell::chrome::system_time_text;
 use crate::*;
 
 impl Shell {
@@ -124,12 +124,12 @@ impl Shell {
             &workspace_root_input,
             cx,
             move |_, event: &InputEvent, window, app| {
-                if matches!(event, InputEvent::Change) {
-                    if let Some(shell) = workspace_weak.upgrade() {
-                        shell.update(app, |this, cx| {
-                            this.fill_workspace_name_from_root(window, cx)
-                        });
-                    }
+                if matches!(event, InputEvent::Change)
+                    && let Some(shell) = workspace_weak.upgrade()
+                {
+                    shell.update(app, |this, cx| {
+                        this.fill_workspace_name_from_root(window, cx)
+                    });
                 }
             },
         );
@@ -179,7 +179,7 @@ impl Shell {
         // 走查钩子：NGY_PAGE 固定首屏页面（截图与端到端走查用），未设置时进任务台。
         let initial_page = std::env::var("NGY_PAGE")
             .ok()
-            .map(|value| match value.as_str() {
+            .and_then(|value| match value.as_str() {
                 "tasks" => Some(Page::Tasks),
                 "workspaces" => Some(Page::Workspaces),
                 "schedules" => Some(Page::Schedules),
@@ -187,7 +187,6 @@ impl Shell {
                 "appearance" => Some(Page::Appearance),
                 _ => None,
             })
-            .flatten()
             .unwrap_or(Page::Tasks);
         let management_view = initial_page != Page::Tasks;
         let mut shell = Self {
@@ -457,22 +456,21 @@ impl Shell {
         shell.start_scheduler(cx);
         shell.start_live_updates(cx);
         shell.start_cross_process_updates(cx);
-        if let Ok(task_id) = std::env::var("NGY_TASK") {
-            if let Some(task) = shell
+        if let Ok(task_id) = std::env::var("NGY_TASK")
+            && let Some(task) = shell
                 .data
                 .tasks
                 .iter()
                 .find(|task| task.task_id == task_id)
                 .cloned()
-            {
-                shell.open_task(task.session_id.unwrap_or_default(), task_id, window, cx);
-                if std::env::var("NGY_FULLSCREEN").is_ok() {
-                    shell.task_pane.result_fullscreen = true;
-                }
-                // 走查用：`NGY_TAB=events` 直接落在任务日志页签（与 NGY_TASK 同形）。
-                if std::env::var("NGY_TAB").ok().as_deref() == Some("events") {
-                    shell.task_pane.tab = TaskTab::Events;
-                }
+        {
+            shell.open_task(task.session_id.unwrap_or_default(), task_id, window, cx);
+            if std::env::var("NGY_FULLSCREEN").is_ok() {
+                shell.task_pane.result_fullscreen = true;
+            }
+            // 走查用：`NGY_TAB=events` 直接落在任务日志页签（与 NGY_TASK 同形）。
+            if std::env::var("NGY_TAB").ok().as_deref() == Some("events") {
+                shell.task_pane.tab = TaskTab::Events;
             }
         }
         // 走查用：`NGY_CODE=<workspace_id>` 直接打开代码模式（与 NGY_TASK 同形）。

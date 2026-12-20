@@ -156,10 +156,10 @@ pub(crate) fn delta_from_completion(turn: &CompletionTurn) -> StreamDelta {
             });
         }
     }
-    if let Some(Value::Object(usage)) = turn.raw_response.get("usage") {
-        if !usage.is_empty() {
-            delta.usage = Some(usage.clone());
-        }
+    if let Some(Value::Object(usage)) = turn.raw_response.get("usage")
+        && !usage.is_empty()
+    {
+        delta.usage = Some(usage.clone());
     }
     delta
 }

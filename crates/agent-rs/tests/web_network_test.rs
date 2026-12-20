@@ -490,7 +490,6 @@ fn search_backend_cases_match_the_source() {
         let persisted_ref = persisted
             .as_deref()
             .map(|path| (path, suffix_of(path)))
-            .map(|(path, suffix)| (path, suffix))
             .map(|(path, suffix)| (path.to_string(), suffix));
         normalize_result(
             &mut got,

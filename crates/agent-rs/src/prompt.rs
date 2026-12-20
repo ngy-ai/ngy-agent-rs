@@ -94,17 +94,17 @@ pub fn compose_prompt(inputs: &PromptInputs<'_>, emitter: &EventEmitter) -> Comp
             prompt =
                 append_memory_context(&prompt, inputs.recalled_memories, inputs.memory_max_chars);
         }
-        if let Some(warning) = inputs.warning {
-            if !warning.is_empty() {
-                prompt = format!("{prompt}\n\n## Model settings\n{warning}");
-            }
+        if let Some(warning) = inputs.warning
+            && !warning.is_empty()
+        {
+            prompt = format!("{prompt}\n\n## Model settings\n{warning}");
         }
         messages = vec![json!({"role": "system", "content": prompt})];
     }
-    if let Some(history) = inputs.history_messages {
-        if !history.is_empty() {
-            messages = with_history(&messages, history);
-        }
+    if let Some(history) = inputs.history_messages
+        && !history.is_empty()
+    {
+        messages = with_history(&messages, history);
     }
     if inputs.append_user_query {
         messages.push(json!({

@@ -91,7 +91,7 @@ impl MemoryScope {
     }
 
     /// The fields this scope reads, borrowed so a match does not clone the library.
-    pub(crate) fn fields<'a>(self, memory: &'a Memory) -> Vec<&'a str> {
+    pub(crate) fn fields(self, memory: &Memory) -> Vec<&str> {
         self.field_names()
             .iter()
             .map(|field| match *field {
@@ -195,7 +195,7 @@ impl SkillScope {
         }
     }
 
-    pub(crate) fn fields<'a>(self, skill: &'a Skill) -> Vec<&'a str> {
+    pub(crate) fn fields(self, skill: &Skill) -> Vec<&str> {
         self.field_names()
             .iter()
             .map(|field| match *field {

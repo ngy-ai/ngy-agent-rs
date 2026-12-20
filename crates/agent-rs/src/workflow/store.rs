@@ -177,6 +177,7 @@ pub fn run_lock(run_id: &str, directory: &Path) -> Result<RunLock, WorkflowError
         .read(true)
         .write(true)
         .create(true)
+        .truncate(false)
         .open(&path)
     {
         Ok(file) => file,

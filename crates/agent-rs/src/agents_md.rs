@@ -97,10 +97,10 @@ pub fn load_instructions(
 }
 
 fn expand_user(text: &str) -> PathBuf {
-    if let Some(rest) = text.strip_prefix("~/").or_else(|| text.strip_prefix("~\\")) {
-        if let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")) {
-            return PathBuf::from(home).join(rest);
-        }
+    if let Some(rest) = text.strip_prefix("~/").or_else(|| text.strip_prefix("~\\"))
+        && let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))
+    {
+        return PathBuf::from(home).join(rest);
     }
     PathBuf::from(text)
 }
@@ -225,12 +225,10 @@ fn skipped(dirname: &str) -> bool {
 }
 
 fn instruction_name(dirnames: &std::collections::BTreeSet<String>) -> Option<&'static str> {
-    for name in [AGENTS_FILENAME, LEGACY_FILENAME] {
-        if dirnames.contains(name) {
-            return Some(name);
-        }
-    }
-    None
+    [AGENTS_FILENAME, LEGACY_FILENAME]
+        .into_iter()
+        .find(|&name| dirnames.contains(name))
+        .map(|v| v as _)
 }
 
 /// `_nested_paths`: breadth-first walk up to `SCAN_DEPTH`, sorted by depth then path.
@@ -254,19 +252,19 @@ fn nested_paths(root: &Path) -> (Vec<String>, usize) {
                 files.insert(name);
             }
         }
-        if let Some(name) = instruction_name(&files) {
-            if depth > 0 {
-                let relative = current
-                    .strip_prefix(root)
-                    .map(|relative| relative.to_string_lossy().replace('\\', "/"))
-                    .unwrap_or_default();
-                let path = if relative.is_empty() {
-                    name.to_string()
-                } else {
-                    format!("{relative}/{name}")
-                };
-                found.push((depth, path));
-            }
+        if let Some(name) = instruction_name(&files)
+            && depth > 0
+        {
+            let relative = current
+                .strip_prefix(root)
+                .map(|relative| relative.to_string_lossy().replace('\\', "/"))
+                .unwrap_or_default();
+            let path = if relative.is_empty() {
+                name.to_string()
+            } else {
+                format!("{relative}/{name}")
+            };
+            found.push((depth, path));
         }
         if depth < SCAN_DEPTH {
             dirs.sort();

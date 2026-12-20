@@ -183,10 +183,10 @@ pub(crate) fn fill_group_menu(
             ),
         };
         let mut item = PopupMenuItem::new(label.to_string()).icon(Icon::new(icon));
-        if let GroupMenuEntry::Workspace(workspace_entry) = entry {
-            if workspace_entry.is_danger() {
-                item = item.danger();
-            }
+        if let GroupMenuEntry::Workspace(workspace_entry) = entry
+            && workspace_entry.is_danger()
+        {
+            item = item.danger();
         }
         let target = weak.clone();
         let owned = workspace_id.clone();

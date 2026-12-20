@@ -55,10 +55,7 @@ impl CodeArchiveWindowPayload {
 }
 
 fn archive_file_name(path: &str) -> String {
-    path.rsplit(|c| c == '/' || c == '\\')
-        .next()
-        .unwrap_or(path)
-        .to_string()
+    path.rsplit(['/', '\\']).next().unwrap_or(path).to_string()
 }
 
 /// 一扇独立窗口里的只读条目预览。

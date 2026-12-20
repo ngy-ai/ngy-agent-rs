@@ -109,7 +109,7 @@ fn copy_files_into_copies_into_workspace_folder_without_overwriting() {
     // 同名已存在是 409，且在写任何文件前就被拒绝：源目录不会覆盖目标。
     fs::write(root.join("docs").join("notes.txt"), b"keep").unwrap();
     assert_eq!(
-        copy_files_into(&root, "docs", &[dropped.clone()]).unwrap_err(),
+        copy_files_into(&root, "docs", std::slice::from_ref(&dropped)).unwrap_err(),
         CodeError::conflict("notes.txt already exists.")
     );
     assert_eq!(
@@ -132,11 +132,11 @@ fn copy_files_into_copies_into_workspace_folder_without_overwriting() {
 
     // 目标目录必须存在且在工作区内（沙箱照旧）；源必须存在。
     assert_eq!(
-        copy_files_into(&root, "missing", &[dropped.clone()]).unwrap_err(),
+        copy_files_into(&root, "missing", std::slice::from_ref(&dropped)).unwrap_err(),
         CodeError::not_found("Folder not found.")
     );
     assert_eq!(
-        copy_files_into(&root, "../outside", &[dropped.clone()]).unwrap_err(),
+        copy_files_into(&root, "../outside", std::slice::from_ref(&dropped)).unwrap_err(),
         CodeError::forbidden()
     );
     assert_eq!(
@@ -221,7 +221,10 @@ fn absolute_code_path_normalises_and_rejects_relative() {
     assert!(absolute.ends_with("/notes.txt"), "{absolute}");
     assert!(!absolute.contains('\\'), "{absolute}");
     // Relative strings stay workspace paths: no absolute form, not outside.
-    assert_eq!(absolute_code_path(std::path::Path::new("relative/notes.txt")), None);
+    assert_eq!(
+        absolute_code_path(std::path::Path::new("relative/notes.txt")),
+        None
+    );
     assert!(!is_absolute_code_path("relative/notes.txt"));
     assert!(!is_absolute_code_path(""));
     let _ = fs::remove_dir_all(&base);
@@ -369,10 +372,7 @@ fn stat_file_reports_size_and_refuses_missing_or_folders() {
         stat_file(&root, "dir"),
         Err(CodeError::not_found("File not found."))
     );
-    assert_eq!(
-        stat_file(&root, "../outside"),
-        Err(CodeError::forbidden())
-    );
+    assert_eq!(stat_file(&root, "../outside"), Err(CodeError::forbidden()));
     let _ = fs::remove_dir_all(&base);
 }
 
@@ -388,18 +388,12 @@ fn open_command_matches_platform() {
     } else if cfg!(target_os = "macos") {
         assert_eq!(
             command,
-            OpenCommand::Argv(vec![
-                "open".to_string(),
-                "C:/work/clip.mp4".to_string()
-            ])
+            OpenCommand::Argv(vec!["open".to_string(), "C:/work/clip.mp4".to_string()])
         );
     } else {
         assert_eq!(
             command,
-            OpenCommand::Argv(vec![
-                "xdg-open".to_string(),
-                "C:/work/clip.mp4".to_string()
-            ])
+            OpenCommand::Argv(vec!["xdg-open".to_string(), "C:/work/clip.mp4".to_string()])
         );
     }
 }

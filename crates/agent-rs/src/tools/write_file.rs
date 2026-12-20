@@ -174,21 +174,21 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
         None
     };
     let parent = path.parent();
-    if !existing {
-        if let Some(parent) = parent {
-            if !parent.as_os_str().is_empty() && !parent.is_dir() {
-                return failure(
-                    &display,
-                    "The parent directory does not exist; create it first (for example with \
+    if !existing
+        && let Some(parent) = parent
+        && !parent.as_os_str().is_empty()
+        && !parent.is_dir()
+    {
+        return failure(
+            &display,
+            "The parent directory does not exist; create it first (for example with \
                      code_interpreter: os.makedirs(path, exist_ok=True)).",
-                    "parent_missing",
-                    vec![
-                        ("file_path", json!(display)),
-                        ("parent", json!(parent.to_string_lossy().replace('\\', "/"))),
-                    ],
-                );
-            }
-        }
+            "parent_missing",
+            vec![
+                ("file_path", json!(display)),
+                ("parent", json!(parent.to_string_lossy().replace('\\', "/"))),
+            ],
+        );
     }
     let (original_text, bom_bytes, write_encoding) = if existing {
         match fs::read(&path) {
@@ -280,5 +280,7 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
 /// Kept for tests that check `write_file`'s view of an existing file.
 pub fn preview_existing(path: &Path) -> Option<String> {
     let bytes = fs::read(path).ok()?;
-    decode_file_bytes(&bytes, None).ok().map(|decoded| decoded.text)
+    decode_file_bytes(&bytes, None)
+        .ok()
+        .map(|decoded| decoded.text)
 }

@@ -134,6 +134,7 @@ cargo test --manifest-path usage-rs/Cargo.toml   # pyo3 那一份证据，自带
 python tools/shot.py "ngy agent" shots/x.png --scale 0.62
 python tools/shot.py "ngy agent" shots/x.png --probe X,Y --pixel X,Y
 powershell -ExecutionPolicy Bypass -File tools/package.ps1   # release + dist zip（ADR-283）
+powershell -ExecutionPolicy Bypass -File tools/check.ps1     # 本地质量门：check + clippy -D warnings + test + build（ADR-286）
 ```
 
 - 跑 `cargo build` / `cargo test` 前先关掉正在运行的窗口，否则目标 exe 被占用、链接失败。

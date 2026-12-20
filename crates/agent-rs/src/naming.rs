@@ -151,10 +151,8 @@ pub fn update_session_title(
         query,
         fallback_session_title,
     );
-    if !title.is_empty() {
-        if matches!(store.update_session_name(session_id, &title), Ok(true)) {
-            crate::live::publish_topics(&[crate::live::TOPIC_SESSIONS]);
-        }
+    if !title.is_empty() && matches!(store.update_session_name(session_id, &title), Ok(true)) {
+        crate::live::publish_topics(&[crate::live::TOPIC_SESSIONS]);
     }
 }
 

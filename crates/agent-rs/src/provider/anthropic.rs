@@ -290,17 +290,17 @@ pub fn parse_anthropic_response(payload: &Value, translate_usage: bool) -> Compl
                 tool_calls.push(openai_tool_call(call_id, &name, &args));
             }
             "thinking" => {
-                if let Some(Value::String(text)) = block.get("thinking") {
-                    if !text.is_empty() {
-                        reasoning_chunks.push(text.clone());
-                    }
+                if let Some(Value::String(text)) = block.get("thinking")
+                    && !text.is_empty()
+                {
+                    reasoning_chunks.push(text.clone());
                 }
             }
             "text" => {
-                if let Some(Value::String(text)) = block.get("text") {
-                    if !text.is_empty() {
-                        content_chunks.push(text.clone());
-                    }
+                if let Some(Value::String(text)) = block.get("text")
+                    && !text.is_empty()
+                {
+                    content_chunks.push(text.clone());
                 }
             }
             _ => {}

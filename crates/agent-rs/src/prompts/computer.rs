@@ -116,10 +116,10 @@ pub fn computer_details(arguments: &Map<String, Value>) -> Map<String, Value> {
         details.insert(key.to_string(), value.clone());
     }
 
-    if let Some(Value::String(text)) = arguments.get("text") {
-        if !text.is_empty() {
-            details.insert("text".to_string(), Value::String(truncate_preview(text)));
-        }
+    if let Some(Value::String(text)) = arguments.get("text")
+        && !text.is_empty()
+    {
+        details.insert("text".to_string(), Value::String(truncate_preview(text)));
     }
 
     for key in ["key", "keys", "path", "name", "aumid", "urls"] {

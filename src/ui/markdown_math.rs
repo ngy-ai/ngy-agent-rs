@@ -85,7 +85,7 @@ fn render_math(tex: &str, display: bool, color: u32, px_per_em: f32) -> Option<M
     }
     let mut image = RgbaImage::from_raw(raster.width, raster.height, raster.rgba)?;
     // GPUI 的 RenderImage 按 BGRA 上传（与 gpui-pre 解码静态图片后的格式一致）。
-    for pixel in image.chunks_exact_mut(4) {
+    for pixel in image.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
     }
     let width = raster.width as f32;

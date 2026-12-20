@@ -71,10 +71,10 @@ impl StreamedCompletion {
             if !provider.is_empty() {
                 map.insert("provider".to_string(), Value::String(provider.to_string()));
             }
-            if let Some(usage) = &self.usage {
-                if truthy(usage) {
-                    map.insert("usage".to_string(), usage.clone());
-                }
+            if let Some(usage) = &self.usage
+                && truthy(usage)
+            {
+                map.insert("usage".to_string(), usage.clone());
             }
         }
         payload
@@ -129,12 +129,13 @@ impl<F: FnMut() -> f64> StreamAccumulator<F> {
         if fragment.id.is_empty() {
             return index;
         }
-        if let Some(existing) = self.tool_calls.get(&index) {
-            if !existing.id.is_empty() && existing.id != fragment.id {
-                // A server that restarts the index for the next call: keep the calls
-                // apart instead of gluing two into one malformed entry.
-                return self.tool_calls.keys().next_back().copied().unwrap_or(0) + 1;
-            }
+        if let Some(existing) = self.tool_calls.get(&index)
+            && !existing.id.is_empty()
+            && existing.id != fragment.id
+        {
+            // A server that restarts the index for the next call: keep the calls
+            // apart instead of gluing two into one malformed entry.
+            return self.tool_calls.keys().next_back().copied().unwrap_or(0) + 1;
         }
         index
     }
@@ -170,15 +171,15 @@ impl<F: FnMut() -> f64> StreamAccumulator<F> {
                 slot.arguments.push_str(&fragment.arguments);
             }
         }
-        if let Some(reason) = delta.finish_reason {
-            if !reason.is_empty() {
-                self.finish_reason = Some(reason);
-            }
+        if let Some(reason) = delta.finish_reason
+            && !reason.is_empty()
+        {
+            self.finish_reason = Some(reason);
         }
-        if let Some(usage) = delta.usage {
-            if !usage.is_empty() {
-                self.merge_usage(usage);
-            }
+        if let Some(usage) = delta.usage
+            && !usage.is_empty()
+        {
+            self.merge_usage(usage);
         }
     }
 

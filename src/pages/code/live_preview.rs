@@ -286,10 +286,11 @@ impl Shell {
                             && !code_path_is_outside(&tab.path)
                     }) && this.code_html_preview_shown();
                     let current = state.revision();
-                    if active_live && let Some(preview) = &this.code.html_preview {
-                        if preview.live_revision() != current {
-                            preview.reload(current);
-                        }
+                    if active_live
+                        && let Some(preview) = &this.code.html_preview
+                        && preview.live_revision() != current
+                    {
+                        preview.reload(current);
                     }
                     true
                 });

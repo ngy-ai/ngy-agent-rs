@@ -542,15 +542,15 @@ fn task_agent_label(shell: &Shell, task: &Task) -> String {
         .iter()
         .find(|agent| agent.agent_id == task.agent_id)
     {
-        if agent.is_builtin {
-            if let Some(key) = match agent.agent_id.as_str() {
+        if agent.is_builtin
+            && let Some(key) = match agent.agent_id.as_str() {
                 "build" => Some("modeBuild"),
                 "ask" => Some("modeAsk"),
                 "plan" => Some("modePlan"),
                 _ => None,
-            } {
-                return tr(shell.lang, key).to_string();
             }
+        {
+            return tr(shell.lang, key).to_string();
         }
         if !agent.name.is_empty() {
             return agent.name.clone();

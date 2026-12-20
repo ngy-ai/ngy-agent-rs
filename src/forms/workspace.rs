@@ -24,8 +24,7 @@ pub(crate) fn workspace_name_from_root(root: &str) -> Option<String> {
     let part = root
         .trim()
         .split(['\\', '/'])
-        .filter(|part| !part.trim().is_empty())
-        .next_back()?
+        .rfind(|part| !part.trim().is_empty())?
         .trim();
     if part.is_empty() || part.ends_with(':') {
         return None;

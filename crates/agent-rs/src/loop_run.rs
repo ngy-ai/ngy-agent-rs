@@ -255,10 +255,8 @@ fn advance(
     let use_stream = spec.stream && spec.provider.supports_streaming();
 
     let mut logged_request = crate::vision::redact_image_payload(&raw_request_payload);
-    if use_stream {
-        if let Value::Object(map) = &mut logged_request {
-            map.insert("stream".to_string(), json!(true));
-        }
+    if use_stream && let Value::Object(map) = &mut logged_request {
+        map.insert("stream".to_string(), json!(true));
     }
     let request_data = json!({
         "step": step,
@@ -306,10 +304,10 @@ fn advance(
         .unwrap_or("")
         .to_string();
     let mut tool_calls = parse_tool_calls(&turn.message);
-    if tool_calls.is_empty() {
-        if let Some(fallback) = tool_fallback_parse(&assistant_content) {
-            tool_calls.push(fallback);
-        }
+    if tool_calls.is_empty()
+        && let Some(fallback) = tool_fallback_parse(&assistant_content)
+    {
+        tool_calls.push(fallback);
     }
     let response_data = json!({
         "step": step,

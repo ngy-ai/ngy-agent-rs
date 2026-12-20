@@ -403,7 +403,7 @@ fn nested_loop_scenarios_match_the_source() {
         let canonical = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
 
         let mut env = ToolEnv::new(
-            Some(&root.to_string_lossy().to_string()),
+            Some(root.to_string_lossy().as_ref()),
             PermissionMode::AutoApprove,
         );
         env.task_id = "task-subagent".to_string();
@@ -560,7 +560,7 @@ fn attach_subagent_requires_the_tool_and_runs_in_the_parent_loop() {
     let root = directory.path();
     fs::write(root.join("notes.txt"), b"hello subagent\n").unwrap();
     let mut env = ToolEnv::new(
-        Some(&root.to_string_lossy().to_string()),
+        Some(root.to_string_lossy().as_ref()),
         PermissionMode::AutoApprove,
     );
     env.task_id = "task-parent".to_string();

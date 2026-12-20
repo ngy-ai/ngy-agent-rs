@@ -148,13 +148,13 @@ fn write_stdin_rules_match_the_source() {
 #[test]
 fn fit_output_matches_the_source() {
     let data = fixture();
+    let stem_pattern = regex::Regex::new(r"\d{8}-\d{6}-[0-9a-f]{6}-stdin\.txt").unwrap();
     for case in data["fit_output"].as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
         let text = case["text"].as_str().unwrap();
         let budget = case["budget"].as_i64().unwrap();
         let directory = TempDir::new().unwrap();
         let directory_text = directory.path().to_string_lossy().replace('\\', "/");
-        let stem_pattern = regex::Regex::new(r"\d{8}-\d{6}-[0-9a-f]{6}-stdin\.txt").unwrap();
         let use_directory = name != "over_budget_without_directory";
         let (rendered, tokens, truncated, persisted) = fit_output(
             text,
@@ -601,11 +601,12 @@ fn another_tasks_start_does_not_sweep_a_finished_session_before_its_poll() {
     let hold = "Start-Sleep -Milliseconds 1500";
     #[cfg(not(windows))]
     let hold = "sleep 1.5";
-    let started_b = exec_command::execute(
-        &env_b,
-        &json!({"command": hold, "run_in_background": true}),
-    );
-    let session_b = started_b.details["session_id"].as_str().unwrap().to_string();
+    let started_b =
+        exec_command::execute(&env_b, &json!({"command": hold, "run_in_background": true}));
+    let session_b = started_b.details["session_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
     assert!(
         process_sessions::get(&session_a, Some(&task_a), None).is_some(),
         "task B's registration swept task A's finished session"

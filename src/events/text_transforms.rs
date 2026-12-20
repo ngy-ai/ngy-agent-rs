@@ -143,14 +143,14 @@ pub(crate) fn from_unicode_escapes(text: &str) -> String {
                             break;
                         }
                     }
-                    if closed && !digits.is_empty() {
-                        if let Ok(code) = u32::from_str_radix(&digits, 16)
-                            && let Some(decoded) = char::from_u32(code)
-                        {
-                            flush(&mut pending_utf16, &mut out);
-                            out.push(decoded);
-                            continue;
-                        }
+                    if closed
+                        && !digits.is_empty()
+                        && let Ok(code) = u32::from_str_radix(&digits, 16)
+                        && let Some(decoded) = char::from_u32(code)
+                    {
+                        flush(&mut pending_utf16, &mut out);
+                        out.push(decoded);
+                        continue;
                     }
                     flush(&mut pending_utf16, &mut out);
                     out.push_str("\\u{");

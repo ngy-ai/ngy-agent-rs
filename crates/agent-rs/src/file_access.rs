@@ -127,10 +127,10 @@ impl FileAccess {
             self.enforce_policy(&resolved, "read")?;
             return Ok((resolved, self.workspace.clone()));
         }
-        if let Some(root) = &self.workspace {
-            if !is_within(&resolved, root) {
-                return Err(self.escape_error("read", raw, &resolved, root));
-            }
+        if let Some(root) = &self.workspace
+            && !is_within(&resolved, root)
+        {
+            return Err(self.escape_error("read", raw, &resolved, root));
         }
         self.enforce_policy(&resolved, "read")?;
         Ok((resolved, self.workspace.clone()))
@@ -153,10 +153,10 @@ impl FileAccess {
                 reason: "read_only_root",
             });
         }
-        if let Some(root) = &self.workspace {
-            if !is_within(&resolved, root) {
-                return Err(self.escape_error("modified", raw, &resolved, root));
-            }
+        if let Some(root) = &self.workspace
+            && !is_within(&resolved, root)
+        {
+            return Err(self.escape_error("modified", raw, &resolved, root));
         }
         self.enforce_policy(&resolved, "modified")?;
         Ok((resolved, self.workspace.clone()))
@@ -247,10 +247,9 @@ pub fn expand_user(text: &str) -> PathBuf {
     if let Some(rest) = trimmed
         .strip_prefix("~/")
         .or_else(|| trimmed.strip_prefix("~\\"))
+        && let Some(home) = env::var_os("USERPROFILE").or_else(|| env::var_os("HOME"))
     {
-        if let Some(home) = env::var_os("USERPROFILE").or_else(|| env::var_os("HOME")) {
-            return PathBuf::from(home).join(rest);
-        }
+        return PathBuf::from(home).join(rest);
     }
     PathBuf::from(trimmed)
 }
@@ -271,12 +270,8 @@ pub fn normalize(path: &Path) -> PathBuf {
     }
     let mut existing = cleaned.clone();
     let mut tail: Vec<std::ffi::OsString> = Vec::new();
-    loop {
-        if let Some(name) = existing.file_name() {
-            tail.push(name.to_os_string());
-        } else {
-            break;
-        }
+    while let Some(name) = existing.file_name() {
+        tail.push(name.to_os_string());
         if !existing.pop() {
             break;
         }
@@ -310,10 +305,11 @@ fn lexical_clean(path: &Path) -> PathBuf {
 
 fn strip_verbatim(path: PathBuf) -> PathBuf {
     let text = path.to_string_lossy();
-    if let Some(rest) = text.strip_prefix(r"\\?\") {
-        if !rest.starts_with("UNC\\") && !rest.starts_with("unc\\") {
-            return PathBuf::from(rest);
-        }
+    if let Some(rest) = text.strip_prefix(r"\\?\")
+        && !rest.starts_with("UNC\\")
+        && !rest.starts_with("unc\\")
+    {
+        return PathBuf::from(rest);
     }
     path
 }
@@ -349,16 +345,16 @@ pub fn is_within(path: &Path, root: &Path) -> bool {
 
 /// `display_path`: relative to the workspace when inside it, else as-is, posix-slashed.
 pub fn display_path(path: &Path, root: Option<&Path>) -> String {
-    if let Some(root) = root {
-        if is_within(path, root) {
-            if let Ok(relative) = path.strip_prefix(root) {
-                return relative.to_string_lossy().replace('\\', "/");
-            }
-            let base = fold(root);
-            let candidate = fold(path);
-            if let Some(rest) = candidate.strip_prefix(&base) {
-                return rest.trim_start_matches('/').to_string();
-            }
+    if let Some(root) = root
+        && is_within(path, root)
+    {
+        if let Ok(relative) = path.strip_prefix(root) {
+            return relative.to_string_lossy().replace('\\', "/");
+        }
+        let base = fold(root);
+        let candidate = fold(path);
+        if let Some(rest) = candidate.strip_prefix(&base) {
+            return rest.trim_start_matches('/').to_string();
         }
     }
     path.to_string_lossy().replace('\\', "/")
