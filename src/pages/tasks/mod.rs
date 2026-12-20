@@ -40,6 +40,7 @@ pub(crate) mod session_menu;
 pub(crate) mod session_search;
 mod sessions;
 mod task_list;
+mod task_list_title;
 pub(crate) mod translation;
 pub(crate) use actions::workspace_header_child_index;
 #[cfg(test)]
