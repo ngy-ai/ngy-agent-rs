@@ -28,6 +28,7 @@ mod llm;
 mod mcp;
 mod memories;
 mod policies;
+mod schema;
 mod schedules;
 mod session_write;
 mod settings;
@@ -41,6 +42,7 @@ mod workspaces;
 pub use tasks::{NewEvent, StoredEvent, TaskCreate, TaskFinish, UnfinishedTask};
 
 pub use policies::DenyMatch;
+pub use schema::{BUILTIN_AGENTS, BuiltinAgent};
 pub use policy_rs::file_access::FileAccessConfig;
 
 pub use agents::{

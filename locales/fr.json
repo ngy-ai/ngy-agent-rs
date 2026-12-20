@@ -1232,6 +1232,7 @@
   "guiMemoryBodyLongPlaceholder": "Corps (obligatoire, 4000 caractères au plus ; conservé tel quel, sans trim)",
   "guiDbOpenWritableFailed": "Impossible d'ouvrir {} en écriture : {}",
   "guiPolicyInitFailed": "Impossible de préparer les tables de règles : {}",
+  "guiSchemaInitFailed": "Impossible de préparer le schéma de la base de données : {}",
   "guiDbBackupFailed": "La sauvegarde a échoué (les modifications vont quand même dans la base) : {}",
   "guiDirCreateFailed": "Impossible de créer {} : {}",
   "guiFileWriteFailed": "Impossible d'écrire {} : {}",

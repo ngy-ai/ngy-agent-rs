@@ -1232,6 +1232,7 @@
   "guiMemoryBodyLongPlaceholder": "Текст (обязательно, до 4000 символов; сохраняется как есть, без trim)",
   "guiDbOpenWritableFailed": "Не удалось открыть {} для записи: {}",
   "guiPolicyInitFailed": "Не удалось подготовить таблицы правил: {}",
+  "guiSchemaInitFailed": "Не удалось подготовить схему базы данных: {}",
   "guiDbBackupFailed": "Резервная копия не удалась (изменения всё равно пишутся в базу): {}",
   "guiDirCreateFailed": "Не удалось создать {}: {}",
   "guiFileWriteFailed": "Не удалось записать {}: {}",

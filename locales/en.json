@@ -1232,6 +1232,7 @@
   "guiMemoryBodyLongPlaceholder": "Body (required, up to 4000 characters; stored as written, not trimmed)",
   "guiDbOpenWritableFailed": "Could not open {} for writing: {}",
   "guiPolicyInitFailed": "Could not prepare the policy tables: {}",
+  "guiSchemaInitFailed": "Could not prepare the database schema: {}",
   "guiDbBackupFailed": "The backup failed (changes still go straight to the database): {}",
   "guiDirCreateFailed": "Could not create {}: {}",
   "guiFileWriteFailed": "Could not write {}: {}",

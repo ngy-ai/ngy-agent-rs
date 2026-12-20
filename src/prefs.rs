@@ -400,8 +400,8 @@ pub(crate) struct OpenedStore {
     pub(crate) backup_error: Option<String>,
 }
 
-/// Open the database read-write, taking a copy first, then ensure the policy
-/// tables exist (ADR-205 / ADR-263).
+/// Open the database read-write, taking a copy first, then ensure the whole
+/// schema exists and any older database is migrated (ADR-271).
 ///
 /// There is no read-only mode: the window exists to edit this store, and a viewer
 /// that silently refused every save read as broken (ADR-069). The backup is still
@@ -420,13 +420,13 @@ pub(crate) fn open_store(path: &Path, lang: Lang) -> Result<OpenedStore, String>
             Some(trf(lang, "guiDbBackupFailed", &[&error.to_string()])),
         ),
     };
-    // The backup is taken before this write on purpose: on the first launch after
-    // ADR-205 it is a copy of the database *before* the policy tables exist. A
-    // failure here stops the window instead of opening pages whose tables are
-    // missing.
+    // The backup is taken before this write on purpose: on the first launch of a
+    // new or old database it is a copy of the file *before* the schema is
+    // created or migrated. A failure here stops the window instead of opening
+    // pages whose tables are missing.
     store
-        .ensure_policy_tables()
-        .map_err(|error| trf(lang, "guiPolicyInitFailed", &[&error.to_string()]))?;
+        .init_schema()
+        .map_err(|error| trf(lang, "guiSchemaInitFailed", &[&error.to_string()]))?;
     Ok(OpenedStore {
         store,
         backup,

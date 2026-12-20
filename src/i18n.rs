@@ -344,7 +344,7 @@ mod tests {
     /// 窗口自己加的那批键，每一档都得有，而且不能是「抄了隔壁语言」的同义词。
     #[test]
     fn the_gui_only_keys_are_translated_everywhere() {
-        const GUI_KEYS: [&str; 31] = [
+        const GUI_KEYS: [&str; 32] = [
             "guiLanguageNameZhCn",
             "guiLanguageNameZhTw",
             "guiLanguageNameEn",
@@ -376,6 +376,7 @@ mod tests {
             "guiEventField",
             "guiEventValue",
             "guiEventNoResult",
+            "guiSchemaInitFailed",
         ];
         for key in GUI_KEYS {
             for lang in LOCALES {

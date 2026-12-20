@@ -17,6 +17,7 @@ mod i18n;
 mod tests;
 
 mod dialogs;
+mod env_file;
 mod event_window;
 mod forms;
 mod layout;
@@ -48,6 +49,12 @@ use types::*;
 use ui::*;
 
 fn main() {
+    // `load_env_file` in the Python server: read the `.env` beside the
+    // database before anything asks for configuration (`PERMISSION_MODE`,
+    // `WEB_SEARCH_*`, `AGENTS_MD_*`, `NGY_LANG`, ...).
+    if let Some(directory) = database_path().parent() {
+        env_file::load_env_file(&directory.join(".env"));
+    }
     gpui_kit::application()
         .with_assets(assets::AppAssets)
         .run(|cx| {

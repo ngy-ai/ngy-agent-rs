@@ -1232,6 +1232,7 @@
   "guiMemoryBodyLongPlaceholder": "Inhalt (Pflicht, höchstens 4000 Zeichen; wird unverändert gespeichert, kein Trim)",
   "guiDbOpenWritableFailed": "{} konnte nicht zum Schreiben geöffnet werden: {}",
   "guiPolicyInitFailed": "Die Regel-Tabellen konnten nicht vorbereitet werden: {}",
+  "guiSchemaInitFailed": "Das Datenbankschema konnte nicht vorbereitet werden: {}",
   "guiDbBackupFailed": "Die Sicherung schlug fehl (Änderungen gehen trotzdem in die Datenbank): {}",
   "guiDirCreateFailed": "{} konnte nicht angelegt werden: {}",
   "guiFileWriteFailed": "{} konnte nicht geschrieben werden: {}",

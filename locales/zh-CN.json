@@ -1232,6 +1232,7 @@
   "guiMemoryBodyLongPlaceholder": "正文（必填，4000 字内；原样保存，不 trim）",
   "guiDbOpenWritableFailed": "无法以可写方式打开 {}：{}",
   "guiPolicyInitFailed": "初始化策略数据表失败：{}",
+  "guiSchemaInitFailed": "初始化数据库结构失败：{}",
   "guiDbBackupFailed": "备份失败（修改仍会直接写入数据库）：{}",
   "guiDirCreateFailed": "创建 {} 失败：{}",
   "guiFileWriteFailed": "写入 {} 失败：{}",

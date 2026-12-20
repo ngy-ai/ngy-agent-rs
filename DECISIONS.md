@@ -9420,3 +9420,55 @@ Consequences:
 
 - 非 UTF-8 文件（GBK、UTF-16 等）可以被 `read_file` 显式读取、被 `edit_file` 按原编码改写、被 `write_file` 按原编码覆盖；`exec_command` 输出报告真实编码；`grep` 能搜到 BOM 编码的文件；`read_file` / `write_file` / `edit_file` 的解码错误带候选编码建议。
 - 验证：`cargo test -p agent-rs --offline` 234 项通过（新增 7 项：`text_encoding_test` 6 项 + `write_stdin` 的 BOM 解码 1 项）；`cargo test --bin ngy-rust-agent --offline` 332 项通过；`cargo test --workspace --offline` 796 项全部通过；`cargo check --workspace --all-targets --offline` 与 `cargo build --offline` 通过（仅既有 `code_ai_column.rs` unused import 警告）。变红验证：让 `decode_capture` 跳过候选编码 → `command_output_capture_matches_the_source` 失败（GBK 输出变成替换字符）；把 latin-1 建议的 confidence 从 0.0 改成 0.5 → `suggestions_match_the_no_detector_source_path` 失败；让 `edit_file` 用 UTF-8 编码新文本 → `tool_scenarios_match_the_source` 的 `encoding_edit` 失败；均复原后通过。`text_encoding.json`（`40070495…`）与 `tools.json`（`c9dc7d91…`）连续两次生成 sha256 一致。
+
+## ADR-271 — 数据库 schema 自举与旧库迁移
+
+Status: Accepted (2026-12-20)
+
+Context:
+
+- `dao-rs::Store::open` 只打开连接，不建表；启动时只额外调用了 `ensure_policy_tables` 与 `ensure_translation_table`。拿一个空库启动窗口，`load_overview` 会因缺表失败；旧库缺列（`tasks.mode` 时代、无 `sessions.workspace_id` / `agents.icon` / `schedules.permission_mode`）或带旧 `models` 表（`provider` / `base_url` / `api_key` 直接存在模型行上）时，窗口同样会报错。
+- 源 `dao/schema.py::_init_schema` 在 `_SqliteTaskStore` 连接时完成：建 sessions / workspaces / agents / tasks / events / event_translations / settings / session_todos / board_tasks / memories / schedules / schedule_runs，补列与 `mode → agent_id` 重命名，建 6 个索引，调 `llm.ensure_schema()`（providers 表 + 旧 models 按 `(protocol, base_url, api_key)` 三元组拆成 providers + models），建默认会话并把无会话任务归进去，最后 seed 内置 build / ask / plan 智能体（`agent/modes.py::MODE_CONFIGS`）。`dao/mcp.py::_init_schema` 另建 `mcp_servers`。
+
+Decision:
+
+1. 新增 `dao-rs/src/schema.rs`：`Store::init_schema()` 按源顺序执行 `PRAGMA foreign_keys = ON`、建全部基础表、`ensure_task_columns`（`session_id` / `model_id` / `agent_id`（有 `mode` 时 `RENAME COLUMN`，否则 ADD）/ `result` / `name` / `resume_count`）、`ensure_session_columns`（`workspace_id`）、`ensure_agent_columns`（`icon`）、建 schedules / schedule_runs 与 `ensure_schedule_columns`（`permission_mode`）、6 个索引、`ensure_llm_schema`（providers 表 + 旧 models 拆分迁移）、`mcp_servers` 表、`ensure_policy_tables`（Rust 独有）、`ensure_default_session`、`assign_orphan_tasks`、`seed_default_agents`。
+2. `BUILTIN_AGENTS` 照搬 `MODE_CONFIGS` 的三条记录（`system_prompt` 全文、`tool_names`：build 为 `None` → SQL NULL、plan 为 `[]` → `"[]"`、ask 为 9 个工具名；`skills`；`icon`）；`string_list_json` 按 Python `json.dumps` 的 `", "` 格式写库；已有内置智能体行的 `icon` 为空时回填默认值，已有自定义行不动。
+3. `src/prefs.rs::open_store` 在 `backup_database` 之后调用 `store.init_schema()` 取代 `ensure_policy_tables()`：备份仍是迁移前的原样（ADR-069），失败用新 i18n 键 `guiSchemaInitFailed`（六语补齐，`i18n.rs::GUI_KEYS` 32 项）。
+4. 夹具 `dao-rs/fixtures/gen_schema.py` → `schema.json`：用真 `_SqliteTaskStore` + `_SqliteMcpServerStore` 跑空库（表 / 列 / 索引 / 默认会话 / 3 个内置智能体 / 二次调用幂等）与旧库（旧 `tasks` 带 `mode`、旧 `sessions` 无 `workspace_id`、旧 `agents` 无 `icon`、旧 `schedules` 无 `permission_mode`、旧 `models` 4 行三元组去重拆出 3 个 provider）；随机 id 与时间戳归一为 `<default>` / `<provider:N>`。`dao-rs/src/tests/schema_fixture.rs` 3 项重放（fresh / legacy / 幂等）。
+
+Deviations:
+
+- `permission_rules` / `deny_rules` 是 Rust 独有表（源把规则存在 JSON 文件，ADR-205 / ADR-263），fixture 的 `tables` 不包含它们，Rust 测试单独断言两表存在。
+- `mcp_servers` 在源由独立 `_SqliteMcpServerStore` 建表；Rust 并入 `init_schema`，夹具在读取结构前实例化真 mcp store 使两边一致。
+- `Store::open` 不自动 `init_schema`（与源 `__init__` 不同）：桌面端必须先 `VACUUM INTO` 备份再迁移，由 `open_store` 显式调用，避免备份前写库。
+
+Consequences:
+
+- 空库首次启动自动建表、创建 `Default Session`、seed 三个内置智能体；旧库自动补列、`mode` 改名保留值、孤儿任务归默认会话、旧 `models` 拆成 providers + models；窗口不再依赖 Python 端预先准备数据库。
+- 验证：`cargo test -p dao-rs --offline` 106 项通过（新增 3 项：`schema_fixture`）；`cargo test --bin ngy-rust-agent --offline` 335 项通过；`cargo test --workspace --offline` 802 项全部通过；`cargo check --workspace --all-targets --offline` 与 `cargo build --offline` 通过（仅既有 `code_ai_column.rs` unused import 警告）。变红验证：把 `legacy_provider_name` 的 ` · ` 改成 ` - ` → `legacy_database_migrates_like_the_source` 失败；复原后通过。`schema.json` 连续两次生成 sha256 一致（`86cb7bdb…`）。实拍：临时空库启动窗口显示 `Default Session` 与 `Build`，`backups/` 下有迁移前副本。
+
+## ADR-272 — 启动时加载数据库旁的 `.env`
+
+Status: Accepted (2026-12-20)
+
+Context:
+
+- 源 `main.py` 在 lifespan 一开始调用 `admin_api.load_env_file()`，用 python-dotenv 的 `load_dotenv(ROOT_DIR / ".env")` 把 `.env` 写进进程环境，然后才跑 `load_startup_config()` 与所有 `os.getenv`（`PERMISSION_MODE`、`WEB_SEARCH_*`、`WEB_FETCH_*`、`AGENTS_MD_*`、`TASK_RETENTION_DAYS` 等）。
+- Rust 端各模块直接用 `std::env::var` 读取同一批变量，但启动时没有任何 `.env` 加载步骤：放在 `.env` 里的配置对桌面端不生效。
+
+Decision:
+
+1. 新增 `src/env_file.rs`：`parse_env(text)` 按 python-dotenv 的常用子集解析（`KEY=VALUE`、可选 `export ` 前缀、单引号原样值、双引号转义、未加引号值的 ` #` 行尾注释、`${NAME}` / `$NAME` 展开，未知变量保留原文）；`load_env_file(path)` 读 UTF-8 文件，不覆盖已存在的进程环境变量（`override=False`），返回新增数量；`std::env::set_var` 放在启动单线程阶段的 `unsafe` 块中并注明理由。
+2. `src/main.rs::main` 在 `gpui_kit::application()` 之前，按 `database_path().parent()/.env` 加载（默认即原仓根 `.env`；`NGY_DB` 指向别处时读数据库所在目录的 `.env`），早于 `UiPrefs::load` 与所有页面配置读取。
+3. 测试 `src/tests/env_file.rs` 3 项：解析规则、不覆盖已有变量、文件缺失返回 0。
+
+Deviations:
+
+- 不引入 dotenv crate，手写 python-dotenv 的常用子集；多行引号值、`export` 后无空白等边角不实现。
+- `.env` 不改变 `NGY_DB` 自身：数据库路径先解析，与源 `TASK_DB_PATH` 在模块导入时固定的行为一致。
+
+Consequences:
+
+- `.env` 里的 `PERMISSION_MODE`、`WEB_SEARCH_*`、`WEB_FETCH_*`、`AGENTS_MD_*`、`NGY_LANG` 等配置现在对桌面端生效。
+- 验证：`cargo test --bin ngy-rust-agent --offline` 335 项通过（新增 3 项：`env_file`）；`cargo test --workspace --offline` 802 项全部通过。变红验证：去掉未加引号值的行尾注释截断 → `parse_env_handles_quotes_comments_and_exports` 失败（`value # trailing`）；复原后通过。实拍：临时空库旁 `.env` 写 `NGY_LANG=en`，重启窗口后界面全英文；无 `.env` 时为中文。

@@ -22,6 +22,7 @@ mod code_web;
 mod code_workspace_switch;
 mod composer_context;
 mod deny_and_paging;
+mod env_file;
 mod event_badges;
 mod event_friendly;
 mod event_window;

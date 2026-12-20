@@ -184,6 +184,9 @@
 | task stop registry | 进程级协作式停止登记表：`PreparedTask` 构造时把 `Arc<AtomicBool>` 按 task_id 登记、`Drop` 时注销；`stop_task(store, id)` 复刻源 `POST /api/tasks/{id}/stop`（未知任务报错、已收尾不动、否则置标志 + 落 stopped + 发状态帧），截断后续运行中轮次与窗口停止按钮共用它 | `agent_rs::task_stop::{register_task_stop, signal_task_stop, is_task_active, stop_task}` + `launch.rs::PreparedTask::drop`（ADR-269） |
 | text encoding | 文件与命令输出的文本编码：BOM（UTF-32 优先于 UTF-16）高于显式 `encoding` 参数，`canonical_encoding` 按 CPython `codecs.lookup(name).name` 归一；严格解码失败返回 `decode_failed` / `byte_offset` / `suggested_encodings`（BOM + 试解码，latin-1 永远最后并带固定 note，无 `charset-normalizer`），严格编码失败返回 `unencodable_text` + `U+XXXX`；`edit_file` 按字节区间拼接并写前回读，`exec_command` 用 `decode_capture` 报告真实输出编码，`grep` 用 `decode_search_text`（BOM 选码 / NUL 二进制 / UTF-8 有损） | `agent_rs::text_encoding::{mod,codec}` + `tools::{read_file,write_file,edit_file,grep,exec_command,write_stdin}`（ADR-270） |
 
+| schema bootstrap | 空库与旧库的启动自举：`Store::init_schema` 按源 `_init_schema` 顺序建表、补列（`tasks.mode → agent_id` 改名保留值）、建索引、把旧 `models` 按 `(protocol, base_url, api_key)` 三元组拆成 providers + models、建默认会话并把孤儿任务归入、seed build/ask/plan 内置智能体（icon 回填、tool_names 为 JSON 或 NULL）；`open_store` 在 `VACUUM INTO` 备份后调用，失败用 `guiSchemaInitFailed` | `dao_rs::schema::Store::init_schema` + `dao-rs/fixtures/gen_schema.py`（ADR-271） |
+| env file | 启动时读取数据库旁的 `.env`（默认原仓根，`NGY_DB` 指别处时读其所在目录）：支持 `KEY=VALUE`、`export `、单/双引号、`#` 注释、双引号转义与 `${NAME}` / `$NAME` 展开，不覆盖已有进程环境变量；`main` 在开窗前加载，早于语言与所有配置读取 | `src/env_file.rs::{parse_env, load_env_file}`（ADR-272） |
+
 ## 命名硬约束（来自原仓库 AGENTS.md）
 
 - `provider_protocol` 与 `provider_name` 不得互换；事件与 API 里既有的键名 `provider` 保持原样。
