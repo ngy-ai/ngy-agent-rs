@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::tools::process_group::ProcessTree;
+use crate::tools::process_group::{ProcessTree, spawn_with_tree};
 
 use super::cdp::{CdpConnection, CdpError};
 use super::errors::{WebBrowserError, browser_unavailable, overall_timeout};
@@ -245,13 +245,8 @@ pub fn launch(timeout: f64, overall_deadline: Instant) -> Result<LaunchedBrowser
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x0800_0000);
-    }
-    let mut child = match command.spawn() {
-        Ok(child) => child,
+    let (mut child, tree) = match spawn_with_tree(&mut command) {
+        Ok(spawned) => spawned,
         Err(error) => {
             let _ = fs::remove_dir_all(&profile);
             return Err(browser_unavailable(
@@ -260,7 +255,6 @@ pub fn launch(timeout: f64, overall_deadline: Instant) -> Result<LaunchedBrowser
             ));
         }
     };
-    let tree = ProcessTree::attach(child.id());
     let stderr = Arc::new(Mutex::new(Vec::new()));
     if let Some(mut pipe) = child.stderr.take() {
         let sink = stderr.clone();

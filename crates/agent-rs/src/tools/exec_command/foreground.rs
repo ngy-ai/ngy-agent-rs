@@ -12,7 +12,6 @@ use super::shell::{full_argv, read_stream, shell_candidates, spawn_shell};
 use crate::output_store::{ensure_dir, new_stem, path_text, persist_text, preview};
 use crate::text_encoding::{decode_capture, looks_binary};
 use crate::token_budget::check_text_for;
-use crate::tools::process_group::ProcessTree;
 use crate::tools::pty::{PtyError, PtyProcess, PtySink, normalize_line_endings};
 use crate::tools::{ToolEnv, ToolOutcome};
 
@@ -207,14 +206,13 @@ fn run_pipe(
     disabled_by_caller: bool,
     tool_env: &ToolEnv,
 ) -> Result<RunOutput, (String, &'static str)> {
-    let (mut child, stdout_handle, stderr_handle, shell_family, shell_description) =
+    let (mut child, stdout_handle, stderr_handle, shell_family, shell_description, mut tree) =
         spawn_shell(command, &PathBuf::from(cwd), env).map_err(|error| {
             (
                 format!("Failed to start the command: {error}"),
                 "spawn_failed",
             )
         })?;
-    let mut tree = ProcessTree::attach(child.id());
     let stdout_thread = std::thread::spawn(move || read_stream(stdout_handle));
     let stderr_thread = std::thread::spawn(move || read_stream(stderr_handle));
     let deadline = Instant::now() + Duration::from_millis(timeout_ms as u64);

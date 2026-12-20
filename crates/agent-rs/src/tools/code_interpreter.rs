@@ -13,7 +13,7 @@ use std::process::{Command, Stdio};
 
 use serde_json::{Map, Value, json};
 
-use crate::tools::process_group::ProcessTree;
+use crate::tools::process_group::spawn_with_tree;
 use crate::tools::{ToolError, ToolOutcome};
 
 pub const CODE_INTERPRETER_TOOL_NAME: &str = "code_interpreter";
@@ -103,14 +103,9 @@ pub fn execute(arguments: &Map<String, Value>) -> Result<ToolOutcome, ToolError>
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            command.creation_flags(0x0800_0000);
-        }
-        match command.spawn() {
-            Ok(child) => {
-                spawned = Some((program, child));
+        match spawn_with_tree(&mut command) {
+            Ok((child, tree)) => {
+                spawned = Some((program, child, tree));
                 break;
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -123,13 +118,9 @@ pub fn execute(arguments: &Map<String, Value>) -> Result<ToolOutcome, ToolError>
             }
         }
     }
-    let Some((_program, mut child)) = spawned else {
+    let Some((_program, mut child, _tree)) = spawned else {
         return Err(no_interpreter_error(&missing));
     };
-
-    // The same job caps as exec_command: an interpreter stuck in user code must
-    // not outlive the app (KILL_ON_JOB_CLOSE) or fan out without bound.
-    let _tree = ProcessTree::attach(child.id());
     if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(&payload);
     }

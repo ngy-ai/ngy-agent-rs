@@ -5,6 +5,8 @@ use std::io::Read;
 use std::path::PathBuf;
 use std::process::{Child, ChildStderr, ChildStdout, Command, Stdio};
 
+use crate::tools::process_group::{ProcessTree, spawn_with_tree};
+
 pub(super) fn shell_candidates(command: &str) -> Vec<(&'static str, &'static str, Vec<String>)> {
     let mut candidates: Vec<(&'static str, &'static str, Vec<String>)> = Vec::new();
     #[cfg(windows)]
@@ -58,7 +60,14 @@ pub(super) fn spawn_shell(
     command: &str,
     cwd: &PathBuf,
     env: &HashMap<String, String>,
-) -> std::io::Result<(Child, ChildStdout, ChildStderr, &'static str, String)> {
+) -> std::io::Result<(
+    Child,
+    ChildStdout,
+    ChildStderr,
+    &'static str,
+    String,
+    ProcessTree,
+)> {
     let mut last_error = None;
     for (family, program, args) in shell_candidates(command) {
         let mut builder = Command::new(program);
@@ -70,18 +79,8 @@ pub(super) fn spawn_shell(
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            builder.creation_flags(0x0800_0000);
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            builder.process_group(0);
-        }
-        match builder.spawn() {
-            Ok(mut child) => {
+        match spawn_with_tree(&mut builder) {
+            Ok((mut child, tree)) => {
                 let stdout = child
                     .stdout
                     .take()
@@ -91,7 +90,7 @@ pub(super) fn spawn_shell(
                     .take()
                     .ok_or_else(|| std::io::Error::other("stderr pipe was not created"))?;
                 let description = format!("{program} ({family})");
-                return Ok((child, stdout, stderr, family, description));
+                return Ok((child, stdout, stderr, family, description, tree));
             }
             Err(error) => last_error = Some(error),
         }

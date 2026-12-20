@@ -572,3 +572,59 @@ fn a_task_may_hold_at_most_eight_background_sessions() {
     assert_eq!(process_sessions::stop_task(&task_id), 8);
     assert!(process_sessions::for_task(&task_id).is_empty());
 }
+
+#[test]
+fn another_tasks_start_does_not_sweep_a_finished_session_before_its_poll() {
+    let directory = TempDir::new().unwrap();
+    let task_a = format!("task-keep-a-{}", uuid::Uuid::new_v4());
+    let task_b = format!("task-keep-b-{}", uuid::Uuid::new_v4());
+    let (env_a, _ledger_a) = background_env(&directory, &task_a);
+    let (env_b, _ledger_b) = background_env(&directory, &task_b);
+    #[cfg(windows)]
+    let quick = "Write-Output done; exit 0";
+    #[cfg(not(windows))]
+    let quick = "echo done; exit 0";
+    let started = exec_command::execute(
+        &env_a,
+        &json!({"command": quick, "run_in_background": true}),
+    );
+    let session_a = started.details["session_id"].as_str().unwrap().to_string();
+    wait_for(
+        || {
+            process_sessions::get(&session_a, Some(&task_a), None)
+                .is_some_and(|session| !session.running())
+        },
+        "task A session exit",
+    );
+
+    #[cfg(windows)]
+    let hold = "Start-Sleep -Milliseconds 1500";
+    #[cfg(not(windows))]
+    let hold = "sleep 1.5";
+    let started_b = exec_command::execute(
+        &env_b,
+        &json!({"command": hold, "run_in_background": true}),
+    );
+    let session_b = started_b.details["session_id"].as_str().unwrap().to_string();
+    assert!(
+        process_sessions::get(&session_a, Some(&task_a), None).is_some(),
+        "task B's registration swept task A's finished session"
+    );
+
+    let polled = write_stdin::execute(
+        &env_a,
+        &json!({"session_id": session_a, "chars": "", "yield_time_ms": 100}),
+    );
+    assert_eq!(polled.details["success"], true, "{}", polled.details);
+    assert_eq!(polled.details["running"], false, "{}", polled.details);
+    assert!(
+        polled.details["output"]
+            .as_str()
+            .unwrap_or("")
+            .contains("done"),
+        "{}",
+        polled.details
+    );
+    process_sessions::stop_task(&task_b);
+    assert!(process_sessions::get(&session_b, Some(&task_b), None).is_none());
+}

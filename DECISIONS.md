@@ -9671,3 +9671,31 @@ Consequences:
 - 工具输出预算在中间区间按真实分词器计数：OpenAI 系模型用 tiktoken（+15% 外模型惩罚），DeepSeek 模型在本地 / 可下载到 HuggingFace tokenizer 时用其真实计数，加载失败或离线缺文件时退回 `ceil(bytes/3)`；`TokenReport` 带 `backend` / `exact` / `reason`，与源输出字段一致。
 - `read_file` 超过 token 预算时按源文案拒绝并返回完整检查字段，不再给出固定的 `byte-bound` 假报告。
 - 验证：`cargo test -p agent-rs --test token_budget_test` 1 项通过、`cargo test -p agent-rs --lib tokenizers` 2 项通过；`cargo test -p agent-rs` 237 项全部通过；`cargo test --bin ngy-rust-agent` 361 项通过；`cargo test --workspace` 832 项通过；`cargo build` 通过。变红验证：把 `TokenCounter::count` 的惩罚分支临时短路 → `token_budget_test` 失败（left 1 right 2）；复原后通过。首次 `cargo test --workspace` 遇到既有的 `tty_job_test` 并发偶发失败（`task_stop_terminates_descendants` / `background_tty_pumps_into_log_and_answers_write_stdin`），单独运行 6 项两次均通过，再次全量运行 832 项通过。
+
+## ADR-280 — 进程树挂接消除启动竞态，后台会话清扫按任务隔离
+
+Status: Accepted (2026-12-20)
+
+Context:
+
+- ADR-279 的全量测试两次遇到 `tty_job_test` 偶发失败：一次是 `task_stop_terminates_descendants` 的孙进程在 `TerminateJobObject` 后仍写完了标记文件；一次是 `background_tty_pumps_into_log_and_answers_write_stdin` 在第二次轮询时得到 `unknown_session`。两项单跑都通过。
+- 根因一是 Windows 上先 `Command::spawn()` / `Terminal::spawn()`、后 `AssignProcessToJobObject`：子进程在挂进 Job 之前已经可以再启动孙进程，孙进程不在作业里，任务停止时不会被 `TerminateJobObject` 杀掉。ConPTY 路径同样存在这个窗口。
+- 根因二是 `process_sessions::register` 调用全局 `sweep()`，而 `sweep()` 会删除所有任务已结束的会话。任务 B 启动后台命令时，会把任务 A 刚结束、但模型还没轮询到最后一页输出的会话删掉，任务 A 的下一次 `write_stdin` 只能得到 `unknown_session`。源 `process_store.py` 也是全局清扫，属于同一竞态。
+
+Decision:
+
+1. `crates/agent-rs/src/tools/process_group.rs` 新增 `spawn_with_tree(&mut Command)`：Windows 用 `CREATE_NO_WINDOW | CREATE_SUSPENDED` 启动，挂上 Job Object 后调用 `NtResumeProcess` 恢复主线程；恢复失败则杀掉子进程并返回错误。POSIX 在 spawn 前设置 `process_group(0)`，语义不变。`exec_command`（shell 与后台管道）、`code_interpreter`、`web_browser` 统一改走该入口，不再各自拼 creation flags 再 `ProcessTree::attach`。
+2. `crates/terminal-rs/src/terminal.rs` 新增 `Terminal::spawn_suspended` 与 `Terminal::resume`：Windows 的 ConPTY 进程以 `CREATE_SUSPENDED` 创建并保留主线程句柄，`resume` 调 `ResumeThread` 后关闭句柄；既有 `Terminal::spawn` 行为不变（代码模式终端仍立即启动）。`agent-rs::tools::pty::PtyProcess::spawn` 改用 `spawn_suspended` → `ProcessTree::attach` → `resume`，再启动输出泵线程。
+3. `process_sessions::register` 改为 `sweep_for_task(task_id)`：已结束会话只清扫本任务的，保证别的任务仍能轮询到最后一页输出；超过 TTL 的会话仍全局回收，任务 8 个会话的上限不变。公开的 `sweep()` 保留全局语义，供测试与停机清理使用。
+4. 回归用例：`crates/terminal-rs/tests/behaviour_test.rs` 的 `suspended_conpty_waits_for_resume` 断言挂起期间不执行命令、`resume` 后才落盘；`crates/agent-rs/tests/shell_tools_test.rs` 的 `another_tasks_start_does_not_sweep_a_finished_session_before_its_poll` 断言任务 B 启动不会删掉任务 A 已结束的会话，任务 A 仍能取到 `done` 输出；`tty_job_test` 原有 6 项继续覆盖任务停止杀后代与后台终端轮询。
+
+Deviations:
+
+- 源 `process_store.py::sweep()` 在每次注册前全局删除已结束会话；这里改为只删本任务的已结束会话（TTL 过期仍全局删），是对上述竞态的主动修正，不改变 8 个会话上限与 `stop_task` 语义。
+- 源 Windows 进程与 ConPTY 都是启动后再 `AssignProcessToJobObject`；这里改为挂起启动、入 Job 后再恢复，外部可观察到的进程行为不变，只是消除了孙进程逃逸窗口。
+
+Consequences:
+
+- `tty_job_test` 不再因测试并发或快速退出而抖动：连续 6 次运行均 6/6 通过；`cargo test -p agent-rs -p terminal-rs` 253 项通过；`cargo test --workspace` 834 项通过；`cargo build` 通过。
+- 任务停止能可靠覆盖启动瞬间派生出的孙进程；多任务并发时，一个任务启动后台命令不会让另一个任务刚结束的会话变成 `unknown_session`。
+- 代码模式终端与其它直接使用 `terminal_rs::Terminal::spawn` 的调用方保持原行为，不受 `spawn_suspended` 影响。

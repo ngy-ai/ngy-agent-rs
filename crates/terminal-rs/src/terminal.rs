@@ -68,7 +68,7 @@ impl Terminal {
         }
         #[cfg(windows)]
         {
-            let (inner, receiver) = windows_impl::spawn(argv, cwd, env, rows, cols)?;
+            let (inner, receiver) = windows_impl::spawn(argv, cwd, env, rows, cols, false)?;
             Ok(Self { inner, receiver })
         }
         #[cfg(not(windows))]
@@ -78,6 +78,51 @@ impl Terminal {
                 "This platform has no pseudo terminal in this port.",
                 "tty_unavailable",
             ))
+        }
+    }
+
+    /// Start `argv` attached to a fresh pseudo terminal with its main thread
+    /// suspended, so the caller can put the process in a Job Object before it
+    /// runs and then call [`Terminal::resume`]. On non-Windows this is the same
+    /// as [`Terminal::spawn`].
+    pub fn spawn_suspended(
+        argv: &[String],
+        cwd: &Path,
+        env: &HashMap<String, String>,
+        rows: u16,
+        cols: u16,
+    ) -> Result<Self, TerminalError> {
+        if argv.is_empty() {
+            return Err(TerminalError::new(
+                "The command could not be attached to a ConPTY: empty argv",
+                "tty_spawn_failed",
+            ));
+        }
+        #[cfg(windows)]
+        {
+            let (inner, receiver) = windows_impl::spawn(argv, cwd, env, rows, cols, true)?;
+            Ok(Self { inner, receiver })
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = (cwd, env, rows, cols);
+            Err(TerminalError::new(
+                "This platform has no pseudo terminal in this port.",
+                "tty_unavailable",
+            ))
+        }
+    }
+
+    /// Resume a process created by [`Terminal::spawn_suspended`]. Calling this
+    /// on a terminal that is already running is a no-op.
+    pub fn resume(&mut self) -> Result<(), TerminalError> {
+        #[cfg(windows)]
+        {
+            self.inner.resume()
+        }
+        #[cfg(not(windows))]
+        {
+            Ok(())
         }
     }
 
@@ -193,10 +238,11 @@ mod windows_impl {
     };
     use windows::Win32::System::Pipes::CreatePipe;
     use windows::Win32::System::Threading::{
-        CREATE_UNICODE_ENVIRONMENT, CreateProcessW, DeleteProcThreadAttributeList,
+        CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT, CreateProcessW, DeleteProcThreadAttributeList,
         EXTENDED_STARTUPINFO_PRESENT, GetExitCodeProcess, InitializeProcThreadAttributeList,
         LPPROC_THREAD_ATTRIBUTE_LIST, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, PROCESS_INFORMATION,
-        STARTUPINFOEXW, TerminateProcess, UpdateProcThreadAttribute, WaitForSingleObject,
+        ResumeThread, STARTUPINFOEXW, TerminateProcess, UpdateProcThreadAttribute,
+        WaitForSingleObject,
     };
     use windows::core::{PCWSTR, PWSTR};
 
@@ -213,6 +259,7 @@ mod windows_impl {
         input_write: HANDLE,
         hpc: HPCON,
         process: HANDLE,
+        main_thread: Option<HANDLE>,
         pub(super) pid: u32,
         closed: bool,
     }
@@ -292,11 +339,33 @@ mod windows_impl {
                 return;
             }
             self.closed = true;
+            if let Some(thread) = self.main_thread.take() {
+                unsafe {
+                    let _ = CloseHandle(thread);
+                }
+            }
             unsafe {
                 ClosePseudoConsole(self.hpc);
                 let _ = CloseHandle(self.input_write);
                 let _ = CloseHandle(self.process);
             }
+        }
+
+        pub(super) fn resume(&mut self) -> Result<(), TerminalError> {
+            let Some(thread) = self.main_thread.take() else {
+                return Ok(());
+            };
+            let resumed = unsafe { ResumeThread(thread) };
+            unsafe {
+                let _ = CloseHandle(thread);
+            }
+            if resumed == u32::MAX {
+                return Err(TerminalError::new(
+                    "The command could not be resumed after attaching it to a job object.",
+                    "tty_spawn_failed",
+                ));
+            }
+            Ok(())
         }
     }
 
@@ -322,6 +391,7 @@ mod windows_impl {
         env: &HashMap<String, String>,
         rows: u16,
         cols: u16,
+        suspended: bool,
     ) -> Result<(Inner, Receiver<PtyEvent>), TerminalError> {
         let mut input_read = HANDLE::default();
         let mut input_write = HANDLE::default();
@@ -370,6 +440,10 @@ mod windows_impl {
             }
         };
         let mut process_info = PROCESS_INFORMATION::default();
+        let mut flags = EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT;
+        if suspended {
+            flags |= CREATE_SUSPENDED;
+        }
         let created = unsafe {
             CreateProcessW(
                 PCWSTR::null(),
@@ -377,7 +451,7 @@ mod windows_impl {
                 None,
                 None,
                 false,
-                EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT,
+                flags,
                 Some(env_block.as_ptr().cast::<c_void>()),
                 PCWSTR::from_raw(prepared.cwd.as_ptr()),
                 (&prepared.info as *const STARTUPINFOEXW).cast(),
@@ -392,9 +466,6 @@ mod windows_impl {
                 let _ = CloseHandle(output_read);
             }
             return Err(spawn_error(&error));
-        }
-        unsafe {
-            let _ = CloseHandle(process_info.hThread);
         }
 
         let (sender, receiver) = mpsc::channel();
@@ -426,6 +497,7 @@ mod windows_impl {
         if let Err(error) = reader {
             unsafe {
                 let _ = TerminateProcess(process_info.hProcess, 1);
+                let _ = CloseHandle(process_info.hThread);
                 ClosePseudoConsole(hpc);
                 let _ = CloseHandle(input_write);
                 let _ = CloseHandle(process_info.hProcess);
@@ -441,6 +513,7 @@ mod windows_impl {
             input_write,
             hpc,
             process: process_info.hProcess,
+            main_thread: Some(process_info.hThread),
             pid: process_info.dwProcessId,
             closed: false,
         };

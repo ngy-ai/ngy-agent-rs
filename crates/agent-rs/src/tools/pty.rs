@@ -144,14 +144,20 @@ impl PtyProcess {
     ) -> Result<Self, PtyError> {
         #[cfg(windows)]
         {
-            let terminal = terminal_rs::Terminal::spawn(argv, cwd, env, DEFAULT_ROWS, DEFAULT_COLS)
-                .map_err(|error| PtyError::new(error.message, "tty_spawn_failed"))?;
+            let mut terminal =
+                terminal_rs::Terminal::spawn_suspended(argv, cwd, env, DEFAULT_ROWS, DEFAULT_COLS)
+                    .map_err(|error| PtyError::new(error.message, "tty_spawn_failed"))?;
             let pid = terminal.pid().ok_or_else(|| {
                 PtyError::new(
                     "The command could not be attached to a ConPTY: no process id",
                     "tty_spawn_failed",
                 )
             })?;
+            let tree = ProcessTree::attach(pid);
+            if let Err(error) = terminal.resume() {
+                terminal.terminate();
+                return Err(PtyError::new(error.message, "tty_spawn_failed"));
+            }
             let terminal = Arc::new(Mutex::new(Some(terminal)));
             let output_size = Arc::new(AtomicUsize::new(0));
             let pump_done = Arc::new(AtomicBool::new(false));
@@ -206,7 +212,7 @@ impl PtyProcess {
                 released: AtomicBool::new(false),
                 pump: Mutex::new(Some(pump)),
                 exit_code: Mutex::new(None),
-                tree: Mutex::new(ProcessTree::attach(pid)),
+                tree: Mutex::new(tree),
                 terminal,
             })
         }

@@ -8,6 +8,7 @@
 //! words.
 
 use std::collections::HashMap;
+use std::process::{Child, Command};
 use std::sync::OnceLock;
 
 use regex::Regex;
@@ -21,6 +22,11 @@ pub const PASS_SECRET_ENV_FLAG: &str = "EXEC_PASS_SECRET_ENV";
 pub const SECRET_ENV_PATTERN: &str = r"(?i)(API_?KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|PASSWD)";
 pub const INTEGRITY_UNCHANGED: &str = "unchanged";
 pub const CONTAINMENT_NOTE: &str = "Resource limits and process-tree termination only; commands are not confined to the workspace and this is not a security boundary.";
+
+#[cfg(windows)]
+pub const WINDOWS_CREATE_NO_WINDOW: u32 = 0x0800_0000;
+#[cfg(windows)]
+const WINDOWS_CREATE_SUSPENDED: u32 = 0x0000_0004;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JobLimits {
@@ -206,6 +212,37 @@ impl ProcessTree {
     }
 }
 
+/// Spawn a `std::process::Command` with the OS process tree already attached.
+///
+/// Windows starts the process suspended, assigns it to the Job Object, and only
+/// then resumes its main thread. Starting it first leaves a window in which the
+/// child can launch grandchildren before `AssignProcessToJobObject` runs; those
+/// grandchildren would escape `TerminateJobObject` and survive a task stop.
+/// POSIX does the same job with `process_group(0)` before the exec.
+pub fn spawn_with_tree(command: &mut Command) -> std::io::Result<(Child, ProcessTree)> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(WINDOWS_CREATE_NO_WINDOW | WINDOWS_CREATE_SUSPENDED);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+    let mut child = command.spawn()?;
+    let tree = ProcessTree::attach(child.id());
+    #[cfg(windows)]
+    if !windows_job::resume_process(child.id()) {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(std::io::Error::other(
+            "could not resume the command after attaching it to a job object",
+        ));
+    }
+    Ok((child, tree))
+}
+
 fn env_positive(name: &str, default: u64) -> u64 {
     std::env::var(name)
         .ok()
@@ -350,6 +387,25 @@ mod windows_job {
             return false;
         };
         unsafe { TerminateJobObject(job, 1).is_ok() }
+    }
+
+    #[link(name = "ntdll")]
+    unsafe extern "system" {
+        fn NtResumeProcess(process_handle: *mut c_void) -> i32;
+    }
+
+    pub(super) fn resume_process(pid: u32) -> bool {
+        let Ok(process) = (unsafe {
+            OpenProcess(
+                windows::Win32::System::Threading::PROCESS_SUSPEND_RESUME,
+                false,
+                pid,
+            )
+        }) else {
+            return false;
+        };
+        let process = OwnedProcess(process);
+        unsafe { NtResumeProcess(process.0.0) >= 0 }
     }
 
     fn close(handle: HANDLE) {

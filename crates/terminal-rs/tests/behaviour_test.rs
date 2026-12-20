@@ -306,3 +306,43 @@ fn conpty_runs_a_real_shell() {
     }
     let _ = std::fs::remove_dir_all(&base);
 }
+
+#[cfg(windows)]
+#[test]
+fn suspended_conpty_waits_for_resume() {
+    let Some(shell) = detect_shell() else {
+        return;
+    };
+    let base = std::env::temp_dir().join(format!(
+        "terminal-rs-suspended-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&base).unwrap();
+    let marker = base.join("NGY_SUSPENDED.txt");
+    let env: HashMap<String, String> = std::env::vars().collect();
+    let env = terminal_env(env, true);
+    let mut terminal =
+        Terminal::spawn_suspended(&shell.interactive_argv(), &base, &env, 30, 100)
+            .expect("suspended ConPTY spawn should succeed");
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(
+        !marker.exists(),
+        "the process ran before resume was called"
+    );
+    terminal.resume().expect("resume should succeed");
+    terminal
+        .write(b"echo ok > NGY_SUSPENDED.txt\n")
+        .expect("write should succeed");
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while Instant::now() < deadline && !marker.exists() {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(marker.exists(), "the resumed process did not run");
+    terminal.terminate();
+    terminal.close();
+    let _ = std::fs::remove_dir_all(&base);
+}

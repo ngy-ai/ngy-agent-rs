@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 
 use uuid::Uuid;
 
-use crate::tools::process_group::ProcessTree;
+use crate::tools::process_group::{ProcessTree, spawn_with_tree};
 use crate::tools::pty::{PtyError, PtyProcess, PtySink};
 
 /// 4 bytes -> 8 hex characters, short enough to read in a prompt.
@@ -309,24 +309,14 @@ pub fn spawn_background(
             .stdin(Stdio::piped())
             .stdout(Stdio::from(stdout))
             .stderr(Stdio::from(stderr));
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            command.creation_flags(0x0800_0000);
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            command.process_group(0);
-        }
-        let mut child = command.spawn()?;
+        let (mut child, tree) = spawn_with_tree(&mut command)?;
         let stdin = child.stdin.take();
         let pid = child.id();
         (
             SessionCommand::Pipe {
                 child: Mutex::new(child),
                 stdin: Mutex::new(stdin),
-                tree: Mutex::new(ProcessTree::attach(pid)),
+                tree: Mutex::new(tree),
             },
             pid,
         )
@@ -370,7 +360,11 @@ fn register(
     workspace: &str,
     meta: SessionMeta,
 ) -> Result<Arc<BackgroundSession>, (usize, SessionCommand)> {
-    sweep();
+    // Only the registering task's finished sessions are swept here. A global
+    // sweep would let task B's new command erase task A's just-finished session
+    // before task A's model polls the last output, turning a normal exit into
+    // `unknown_session`. Expired sessions are still reaped for every task.
+    sweep_for_task(task_id);
     let mut sessions = sessions().lock().unwrap_or_else(|error| error.into_inner());
     let owned = sessions
         .values()
@@ -487,6 +481,14 @@ pub fn stop_task(task_id: &str) -> usize {
 /// Forget finished sessions and stop ones past their TTL; runs before every
 /// registration so a model that forgets to poll cannot consume the store.
 pub fn sweep() -> usize {
+    sweep_scope(None)
+}
+
+fn sweep_for_task(task_id: &str) -> usize {
+    sweep_scope(Some(task_id))
+}
+
+fn sweep_scope(owner: Option<&str>) -> usize {
     let now = Instant::now();
     let stale: Vec<Arc<BackgroundSession>> = {
         let Ok(mut sessions) = sessions().lock() else {
@@ -495,8 +497,11 @@ pub fn sweep() -> usize {
         let ids: Vec<String> = sessions
             .values()
             .filter(|session| {
-                !session.running()
-                    || now.duration_since(session.created_at).as_secs() > SESSION_TTL_SECONDS
+                let expired =
+                    now.duration_since(session.created_at).as_secs() > SESSION_TTL_SECONDS;
+                let finished_and_owned = !session.running()
+                    && owner.is_none_or(|task_id| session.task_id == task_id);
+                expired || finished_and_owned
             })
             .map(|session| session.process_id.clone())
             .collect();
