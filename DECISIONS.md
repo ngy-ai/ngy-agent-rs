@@ -9815,3 +9815,32 @@ Consequences:
 - 大文件可以带 `limit` / `offset` 读取，读多少解码多少；受限读取超预算按源文案与 `byte_limit` 拒绝；二进制 / 未知编码 / 尺寸错误的优先级与源一致。
 - `read_file` 的 token 预算与字节上限跟随模型的 `max_input_tokens`（未配置时 25 000）；`cargo check --workspace --all-targets` 零警告。
 - 验证：`cargo test -p agent-rs` 241 项通过（新增 `read_limits_test` 1 项 16 个用例）；`cargo test --workspace` 844 项通过；`cargo check --workspace --all-targets` 与 `cargo build` 通过。变红验证：把 `ToolEnv::read_max_tokens` 临时改回固定 25 000 → `read_limits_test` 的 `small_budget_range` 失败；复原后通过。
+
+## ADR-285 — 独立运行：默认库路径回退到用户数据目录，首次启动建目录与 README
+
+Status: Accepted (2026-12-20)
+
+Context:
+
+- ADR-283 产出了便携 zip，但默认库路径仍由编译期 `CARGO_MANIFEST_DIR` 推出同级 `ngy-py-agent/monitor_tasks.db`。换到没有原 Python 仓的机器上，父目录不存在，`Store::open` 报 `unable to open database file`，窗口停在错误页——发布包实际不可用。
+- `open_store` 在库所在目录不存在时不会创建它（SQLite 只建文件、不建目录）；ADR-271 的空库自举只有在目录已存在时才生效。
+- 仓库此前没有 README：用户拿到 zip 后不知道数据放哪、怎么改库路径、`.env` 与 `NGY_*` 环境变量是什么。
+- 既有用户的库在 `E:\projects\ngy-py-agent\monitor_tasks.db`；默认行为必须继续命中它，不能把已有数据留在原地而悄悄新建空库。
+
+Decision:
+
+1. `src/prefs.rs` 新增 `user_data_dir()`（`%LOCALAPPDATA%\ngy-rust-agent`，回退 `%APPDATA%`、`$XDG_DATA_HOME`、`~/.local/share`）与 `choose_database_path(sibling, user_dir)`：同级 `ngy-py-agent` 目录存在就继续用它的 `monitor_tasks.db`；否则用用户数据目录下的 `monitor_tasks.db`；没有用户目录可推时保留旧路径。`NGY_DB` 仍最高优先。
+2. `open_store` 在打开前 `create_dir_all` 库的父目录（空路径跳过），失败用 `guiDirCreateFailed` 文案；随后照旧备份、`init_schema` 自举。
+3. 新增 `README.md`：快速开始、数据与配置（默认库优先级、备份、`.env`、`NGY_*`）、环境变量表、打包发布、开发文档索引。`tools/package.ps1` 把 README.md 一起放进 `dist/<name>/` 并压缩；`src/tests/package.rs` 校验接线。
+4. 测试：`src/tests/shell.rs` 的 `ui_state` 新增 2 项——无同级仓库时默认库落到用户目录、有原仓库时保持原路径；`open_store` 在嵌套目录不存在时能建目录、备份并自举出内置 `build` 智能体。
+
+Deviations:
+
+- 源 Python 端的库固定在仓库根 `monitor_tasks.db`；Rust 版在找不到同级原仓库时改落用户数据目录（`%LOCALAPPDATA%`），这是为发布包独立运行做的必要偏离；同级原仓库目录还在时，路径与源一致。
+- `.env`、默认技能根与保险柜默认路径都跟着数据库目录走（沿用既有推导），因此在回退路径下它们也一起落在用户数据目录。
+
+Consequences:
+
+- 发布 zip 解压到任意机器可直接启动：首次运行在 `%LOCALAPPDATA%\ngy-rust-agent\` 创建库、备份与 schema；有原 Python 仓的机器继续使用原库，数据不搬家。
+- README 随 zip 分发，用户无需读源码即可知道数据位置与环境变量；开发文档仍在 AGENTS / DECISIONS / MAP / GLOSSARY。
+- 验证：`cargo test --workspace` 846 项通过（新增 2 项）；`cargo build` 与 `tools/package.ps1` 通过（zip 含 exe + README.md）；实拍（临时空目录 + `NGY_DB` 指向不存在的嵌套路径 + `NGY_PAGE=tasks`）：窗口无错误页，显示 `Default Session` 与 `Build`，磁盘上生成 `monitor_tasks.db` 与 `backups/monitor_tasks-<时间戳>.db`，库内 `agents` 为 `build / ask / plan`。变红验证：临时让 `choose_database_path` 始终返回同级路径、并去掉 `open_store` 的建目录 → 两条新测试分别失败（“应落到用户数据目录”与 `unable to open database file`）；复原后通过。

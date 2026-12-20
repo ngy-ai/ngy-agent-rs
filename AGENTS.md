@@ -147,6 +147,7 @@ powershell -ExecutionPolicy Bypass -File tools/package.ps1   # release + dist zi
   `.cargo/config.toml`（ADR-013）——镜像只在命令行或环境变量里用，别把镜像偏好固化进项目。
 - 原 Python 仓 `E:\projects\ngy-py-agent`，解释器 `./.venv/Scripts/python.exe`；只有生成器需要它。
 - JS 证据链用 node，fnm 管理：`fnm use v26.8.1`（部分生成器还要 esbuild 打包 `.jsx`）。
-- 应用数据：库在 `<原repo>/monitor_tasks.db`（`NGY_DB` 覆盖，**别直接写**）；窗口自己的偏好
+- 应用数据：库默认在同级 `<原repo>/monitor_tasks.db`（同级 `ngy-py-agent` 目录存在时），否则落到
+  `%LOCALAPPDATA%\ngy-rust-agent\monitor_tasks.db`；`NGY_DB` 覆盖，**别直接写**；窗口自己的偏好
   （外观）在 `%APPDATA%\ngy-rust-agent\ui.json`（`NGY_UI` 覆盖，ADR-054）。
 - 窗口 1280×800，标题 `ngy agent`，最小 1009×600（977 + 两侧窄留白）。

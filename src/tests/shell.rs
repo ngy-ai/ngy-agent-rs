@@ -299,6 +299,62 @@ mod ui_state {
         );
         std::fs::remove_dir_all(&base).unwrap();
     }
+
+    /// 发布包换到没有原 Python 仓的机器：同级目录不存在时，默认库落到用户数据
+    /// 目录，而不是编译期那台机器上的 `E:\projects\ngy-py-agent`（ADR-285）。
+    #[test]
+    fn the_default_database_falls_back_to_user_data_without_the_python_repo() {
+        let base = std::env::temp_dir().join(format!("ngy-db-fallback-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let sibling = base
+            .join("projects")
+            .join("ngy-py-agent")
+            .join("monitor_tasks.db");
+        let user_dir = base.join("local").join("ngy-rust-agent");
+
+        assert_eq!(
+            choose_database_path(&sibling, Some(&user_dir)),
+            user_dir.join("monitor_tasks.db"),
+            "没有原仓库时应落到用户数据目录"
+        );
+
+        std::fs::create_dir_all(sibling.parent().unwrap()).unwrap();
+        assert_eq!(
+            choose_database_path(&sibling, Some(&user_dir)),
+            sibling,
+            "原仓库目录存在时继续用原库，数据不搬家"
+        );
+
+        let orphan = base.join("elsewhere").join("monitor_tasks.db");
+        assert_eq!(
+            choose_database_path(&orphan, None),
+            orphan,
+            "没有用户目录可推时保留旧路径"
+        );
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    /// 第一次启动时库所在目录还不存在：`open_store` 先建目录再开库，空库由
+    /// `init_schema` 自举出内置智能体与默认会话（ADR-285）。
+    #[test]
+    fn open_store_creates_the_database_directory_on_first_launch() {
+        let base = std::env::temp_dir().join(format!("ngy-db-create-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let path = base
+            .join("nested")
+            .join("ngy-rust-agent")
+            .join("monitor_tasks.db");
+        let opened = open_store(&path, Lang::ZhCn).expect("first launch opens a new database");
+        assert!(path.is_file(), "库文件应被创建");
+        assert!(opened.backup.is_some(), "首次启动仍先做备份");
+        let agents = opened.store.list_agents().unwrap();
+        assert!(
+            agents.iter().any(|agent| agent.agent_id == "build"),
+            "空库自举应包含内置 build 智能体"
+        );
+        drop(opened);
+        std::fs::remove_dir_all(&base).unwrap();
+    }
 }
 
 #[cfg(test)]

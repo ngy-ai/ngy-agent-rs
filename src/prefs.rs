@@ -318,7 +318,8 @@ pub(crate) fn database_path() -> PathBuf {
     if let Ok(path) = std::env::var("NGY_DB") {
         return PathBuf::from(path);
     }
-    default_database_path(Path::new(env!("CARGO_MANIFEST_DIR")))
+    let sibling = default_database_path(Path::new(env!("CARGO_MANIFEST_DIR")));
+    choose_database_path(&sibling, user_data_dir().as_deref())
 }
 
 /// `manifest` 所在仓库的上一级里，原 Python 仓的数据库文件。
@@ -329,6 +330,33 @@ pub(crate) fn default_database_path(manifest: &Path) -> PathBuf {
         .unwrap_or_else(|| Path::new("."))
         .join("ngy-py-agent")
         .join("monitor_tasks.db")
+}
+
+/// 这一份用户的程序数据目录：`%LOCALAPPDATA%\ngy-rust-agent`（Windows），
+/// `$XDG_DATA_HOME/ngy-rust-agent` 或 `~/.local/share/ngy-rust-agent`。
+///
+/// 发布包换到一台没有原 Python 仓的机器上时，默认库落到这里（ADR-285）。
+pub(crate) fn user_data_dir() -> Option<PathBuf> {
+    let base = std::env::var_os("LOCALAPPDATA")
+        .or_else(|| std::env::var_os("APPDATA"))
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("XDG_DATA_HOME").map(PathBuf::from))
+        .or_else(|| {
+            std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local").join("share"))
+        })?;
+    Some(base.join("ngy-rust-agent"))
+}
+
+/// 默认库的选择：同级原仓库目录存在就继续用它的库（已有数据不搬家），
+/// 否则落到用户数据目录；没有用户目录可推时保留旧路径，让报错指出真实位置。
+pub(crate) fn choose_database_path(sibling: &Path, user_dir: Option<&Path>) -> PathBuf {
+    if sibling.parent().is_some_and(Path::is_dir) {
+        return sibling.to_path_buf();
+    }
+    match user_dir {
+        Some(dir) => dir.join("monitor_tasks.db"),
+        None => sibling.to_path_buf(),
+    }
 }
 
 /// 窗口自己的偏好存在这里，而不是数据库里。
@@ -408,6 +436,20 @@ pub(crate) struct OpenedStore {
 /// taken on every launch; when it fails the window opens anyway and says so — the
 /// alternative, falling back to read-only, was the very mode being removed.
 pub(crate) fn open_store(path: &Path, lang: Lang) -> Result<OpenedStore, String> {
+    // 第一次在干净机器上启动时，默认库所在目录还不存在；先建目录再开库，
+    // 空库由下面的 init_schema 自举（ADR-271 / ADR-285）。
+    if let Some(parent) = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+    {
+        std::fs::create_dir_all(parent).map_err(|error| {
+            trf(
+                lang,
+                "guiDirCreateFailed",
+                &[&parent.display().to_string(), &error.to_string()],
+            )
+        })?;
+    }
     let store = dao_rs::Store::open(path).map_err(|error| trf(
         lang,
         "guiDbOpenWritableFailed",

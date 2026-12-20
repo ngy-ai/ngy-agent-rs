@@ -1,0 +1,83 @@
+# NGY Agent（Rust 原生桌面版）
+
+纯 Rust + `gpui-kit` 的 NGY Agent 桌面应用，替代原 `ngy-py-agent` 的 FastAPI Web Admin：
+同一份 SQLite 数据库、同样的工具与运行期能力，但不监听 HTTP、不启动 Python 服务。
+原 Python 仓只作行为参照；除 `code_interpreter` 工具会按需启动系统 Python 子进程外，
+应用本身不依赖 Python 运行时。
+
+## 快速开始
+
+需要 Windows + MSVC 与 Rust stable（1.100.1）。
+
+```powershell
+cargo build
+.\target\debug\ngy-rust-agent.exe
+```
+
+第一次启动会打开（或新建）数据库、先做一次 `VACUUM INTO` 备份，再建表 / 迁移旧库；
+空库会自动写入默认会话与内置 `build` / `ask` / `plan` 智能体，不需要先跑 Python 端。
+
+测试与静态检查：
+
+```powershell
+cargo test --workspace
+cargo check --workspace --all-targets
+```
+
+## 数据与配置
+
+- **数据库**：`NGY_DB` 指定路径时优先使用。未指定时，如果仓库同级的
+  `..\ngy-py-agent\` 目录存在，继续用它下面的 `monitor_tasks.db`（兼容原 Python 端
+  已有数据）；否则落到当前用户的数据目录：
+  `%LOCALAPPDATA%\ngy-rust-agent\monitor_tasks.db`（其他平台为
+  `$XDG_DATA_HOME/ngy-rust-agent` 或 `~/.local/share/ngy-rust-agent`）。
+- **备份**：每次启动先 `VACUUM INTO` 到库文件同目录的 `backups/`，文件名带时间戳；
+  备份失败不拦写，只在界面提示。
+- **`.env`**：与数据库同目录的 `.env` 在启动时加载（不覆盖已有环境变量）。
+- **界面偏好**：`%APPDATA%\ngy-rust-agent\ui.json`（主题、语言、版本控制默认视图等），
+  `NGY_UI` 可覆盖路径。
+- **语言**：`NGY_LANG`（`zh-CN` / `zh-TW` / `en` / `fr` / `de` / `ru`）盖过界面里的选择。
+
+常用环境变量：
+
+| 变量 | 作用 |
+|---|---|
+| `NGY_DB` | 数据库路径 |
+| `NGY_UI` | 界面偏好文件路径 |
+| `NGY_LANG` | 界面语言 |
+| `PERMISSION_MODE` | 权限模式：`ask` / `auto_approve` / `deny_all` |
+| `WEB_SEARCH_PROVIDER` / `WEB_SEARCH_API_KEY` / `WEB_SEARCH_BASE_URL` | 搜索后端 |
+| `WEB_FETCH_PROVIDER` / `WEB_FETCH_API_KEY` / `WEB_FETCH_BASE_URL` | 网页抓取后端 |
+| `SKILLS_ROOT` | 技能根目录 |
+| `VAULT_SECRETS_PATH` | 保险柜文件路径 |
+| `DEEPSEEK_TOKENIZER_PATH` / `DEEPSEEK_TOKENIZER_OFFLINE` | DeepSeek 分词器位置 / 离线模式 |
+| `CODE_INTERPRETER_PYTHON` | `code_interpreter` 使用的 Python 解释器 |
+| `CUA_DRIVER_BIN` | 桌面控制工具 `cua-driver` 可执行文件 |
+
+## 打包发布
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\package.ps1
+```
+
+产出 `dist\ngy-agent-<version>-windows-x64.zip`（`ngy-rust-agent.exe` + 本 README）。
+release 构建嵌入了应用图标（`assets/icon.ico`）、Windows 版本资源与精简 profile
+（`Cargo.toml` 的 `[profile.release]`）。图标由 `tools/gen_icon.py` 从原
+`web-admin/public/favicon.svg` 的几何重绘生成，只有重新生成图标时才需要 Pillow + numpy。
+
+## 开发文档
+
+| 文件 | 内容 |
+|---|---|
+| `AGENTS.md` | 怎么做：目录职责、证据与移植规则、界面与提交约定 |
+| `DECISIONS.md` | 为什么：从 ADR-001 起的全部架构与行为决定（只追加） |
+| `MAP.md` | 单元进度与验证证据 |
+| `GLOSSARY.md` | 术语与命名硬约束 |
+
+界面走查用 `tools/shot.py`（Windows 截图 / 点击 / 取色，不依赖 Pillow）：
+
+```powershell
+python tools/shot.py "ngy agent" shots\x.png --scale 0.62
+```
+
+走查与生成器一律在数据库**副本**上做（`NGY_DB` 指过去），不要直接写真实库。
