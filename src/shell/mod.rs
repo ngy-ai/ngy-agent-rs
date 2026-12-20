@@ -16,6 +16,7 @@ pub(crate) mod workbench;
 use std::collections::BTreeMap;
 
 use crate::pages::tasks::composer_rich::{ComposerMention, ComposerToken};
+use crate::pages::tasks::composer_draft::{ComposerDraft, ComposerStore};
 use crate::pages::tasks::event_text::EventCleanState;
 use crate::*;
 pub(crate) use task_pane::*;
@@ -369,6 +370,13 @@ pub(crate) struct Shell {
     /// 文本与范围归 `TextareaState`，这里只存「它是什么」，删掉 chip 后由订阅
     /// 顺手剪枝（ADR-190）。
     pub(crate) composer_refs: HashMap<String, ComposerToken>,
+    /// 草稿与模型记忆（ADR-276）：`composer.json` 里按会话存的草稿、按会话 /
+    /// 工作区两档记住的模型；`composer_pre_edit_draft` 是进入编辑前的草稿，
+    /// 取消编辑时放回输入框。
+    pub(crate) composer_store: ComposerStore,
+    pub(crate) composer_draft_session: Option<Option<String>>,
+    pub(crate) composer_model_scope: Option<(Option<String>, Option<String>)>,
+    pub(crate) composer_pre_edit_draft: Option<ComposerDraft>,
     /// 光标前正在输入的 `@` / `/` 面板；`None` 就是没有面板。
     pub(crate) composer_mention: Option<ComposerMention>,
     /// `@` 候选的工作区文件索引缓存：同一根目录只走一次盘。

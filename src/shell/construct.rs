@@ -5,6 +5,7 @@
 //! ran in.
 
 use crate::shell::chrome::system_time_text;
+use crate::pages::tasks::composer_draft::ComposerStore;
 use crate::*;
 
 impl Shell {
@@ -153,6 +154,7 @@ impl Shell {
             cx.subscribe(&composer_query, |this, _, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change) {
                     this.sync_composer_mention(cx);
+                    this.save_composer_draft(cx);
                     cx.notify();
                 }
             });
@@ -351,6 +353,10 @@ impl Shell {
             composer_editing: None,
             composer_error: None,
             composer_refs: HashMap::new(),
+            composer_store: ComposerStore::load(),
+            composer_draft_session: None,
+            composer_model_scope: None,
+            composer_pre_edit_draft: None,
             composer_mention: None,
             composer_mention_root: None,
             composer_mention_files: Vec::new(),
@@ -444,6 +450,7 @@ impl Shell {
         // 该展开哪一组工作区（ADR-170）。放在构造之后是为了让这条恢复路径和点击会话
         // 走同一批字段，不会多出第二套只启动时生效的逻辑。
         shell.restore_open_session(prefs.open_session.as_deref(), prefs.open_task.as_deref());
+        shell.sync_composer_for_selection(window, cx);
         shell.refresh_context_usage();
         Self::start_clock(cx);
         shell.start_runtime_services(cx);
@@ -457,7 +464,7 @@ impl Shell {
                 .find(|task| task.task_id == task_id)
                 .cloned()
             {
-                shell.open_task(task.session_id.unwrap_or_default(), task_id);
+                shell.open_task(task.session_id.unwrap_or_default(), task_id, window, cx);
                 if std::env::var("NGY_FULLSCREEN").is_ok() {
                     shell.task_pane.result_fullscreen = true;
                 }

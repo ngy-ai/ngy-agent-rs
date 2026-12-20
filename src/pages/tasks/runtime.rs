@@ -133,6 +133,10 @@ impl Shell {
                 .update(cx, |state, cx| state.set_value("", window, cx));
             self.composer_refs.clear();
             self.composer_mention = None;
+            self.composer_pre_edit_draft = None;
+            // 发送成功等于清空草稿：源 `writeDraft(emptyComposerDraft())` 会删掉
+            // 这个会话的草稿键。
+            self.save_composer_draft(cx);
         }
         self.composer_error = None;
         let prompts = std::sync::Arc::new(agent_rs::prompts::PromptBroker::new());

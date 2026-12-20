@@ -533,7 +533,7 @@ impl Shell {
                 let session_id = session_id.clone();
                 let task_id = task_id.clone();
                 let _ = target.update(app, |this, cx| {
-                    this.open_task(session_id, task_id);
+                    this.open_task(session_id, task_id, window, cx);
                     this.watch_selected_task(window, cx);
                     cx.notify();
                 });
@@ -611,7 +611,7 @@ impl Shell {
                 let session_id = session_id.clone();
                 let task_id = task_id.clone();
                 let _ = weak.update(app, |this, cx| {
-                    this.open_task(session_id, task_id);
+                    this.open_task(session_id, task_id, window, cx);
                     this.watch_selected_task(window, cx);
                     cx.notify();
                 });

@@ -1,0 +1,281 @@
+{
+ "keys": {
+  "draft": "web-admin.composerDraft.s-1",
+  "sessionModel": "web-admin.composerModel.session.s-1",
+  "workspaceModel": "web-admin.composerModel.workspace.w-1"
+ },
+ "hasContent": [
+  {
+   "draft": {
+    "text": "hi",
+    "blocks": []
+   },
+   "expected": true
+  },
+  {
+   "draft": {
+    "text": "  \n ",
+    "blocks": []
+   },
+   "expected": false
+  },
+  {
+   "draft": {
+    "text": "",
+    "blocks": [
+     {
+      "path": "a.rs",
+      "from": 1,
+      "to": 2,
+      "text": "x"
+     }
+    ]
+   },
+   "expected": true
+  },
+  {
+   "draft": null,
+   "expected": false
+  }
+ ],
+ "save": [
+  {
+   "name": "text",
+   "draft": {
+    "text": "hello",
+    "blocks": []
+   },
+   "stored": "{\"text\":\"hello\",\"blocks\":[]}"
+  },
+  {
+   "name": "blank",
+   "draft": {
+    "text": "  \n ",
+    "blocks": []
+   },
+   "stored": null
+  },
+  {
+   "name": "text and block",
+   "draft": {
+    "text": "q",
+    "blocks": [
+     {
+      "id": "ignored",
+      "path": "src/a.rs",
+      "from": 2,
+      "to": 5,
+      "text": "code"
+     }
+    ]
+   },
+   "stored": "{\"text\":\"q\",\"blocks\":[{\"path\":\"src/a.rs\",\"from\":2,\"to\":5,\"text\":\"code\"}]}"
+  },
+  {
+   "name": "block only",
+   "draft": {
+    "text": "",
+    "blocks": [
+     {
+      "path": "b.rs",
+      "from": 0,
+      "to": 0,
+      "text": ""
+     }
+    ]
+   },
+   "stored": "{\"text\":\"\",\"blocks\":[{\"path\":\"b.rs\",\"from\":0,\"to\":0,\"text\":\"\"}]}"
+  }
+ ],
+ "load": [
+  {
+   "name": "shaped",
+   "stored": "{\"text\":\"hi\",\"blocks\":[{\"id\":\"b\",\"path\":\"src/a.rs\",\"from\":2,\"to\":5,\"text\":\"code\"},{\"path\":\"\"},{\"path\":\"b.rs\",\"from\":\"7\",\"to\":\"3\",\"text\":5}]}",
+   "expected": {
+    "text": "hi",
+    "blocks": [
+     {
+      "id": "draft-0",
+      "path": "src/a.rs",
+      "from": 2,
+      "to": 5,
+      "text": "code"
+     },
+     {
+      "id": "draft-1",
+      "path": "b.rs",
+      "from": 7,
+      "to": 7,
+      "text": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "legacy text",
+   "stored": "legacy prompt",
+   "expected": {
+    "text": "legacy prompt",
+    "blocks": []
+   }
+  },
+  {
+   "name": "json string",
+   "stored": "\"quoted legacy\"",
+   "expected": {
+    "text": "\"quoted legacy\"",
+    "blocks": []
+   }
+  },
+  {
+   "name": "json array",
+   "stored": "[1,2]",
+   "expected": {
+    "text": "[1,2]",
+    "blocks": []
+   }
+  },
+  {
+   "name": "corrupt json",
+   "stored": "{bad json",
+   "expected": {
+    "text": "{bad json",
+    "blocks": []
+   }
+  },
+  {
+   "name": "empty",
+   "stored": null,
+   "expected": {
+    "text": "",
+    "blocks": []
+   }
+  },
+  {
+   "name": "legacy reference block",
+   "stored": "src/a.rs:2-4\n```\nlet x = 1;\n```\n\nplease explain",
+   "expected": {
+    "text": "please explain",
+    "blocks": [
+     {
+      "id": "reference-1",
+      "path": "src/a.rs",
+      "from": 2,
+      "to": 4,
+      "text": "let x = 1;"
+     }
+    ]
+   }
+  }
+ ],
+ "modelMemory": [
+  {
+   "name": "nothing",
+   "stored": {},
+   "session": "s-1",
+   "workspace": "w-1",
+   "expected": ""
+  },
+  {
+   "name": "session wins",
+   "stored": {
+    "web-admin.composerModel.session.s-1": "m-session",
+    "web-admin.composerModel.workspace.w-1": "m-workspace"
+   },
+   "session": "s-1",
+   "workspace": "w-1",
+   "expected": "m-session"
+  },
+  {
+   "name": "workspace fallback",
+   "stored": {
+    "web-admin.composerModel.workspace.w-1": "m-workspace"
+   },
+   "session": "s-2",
+   "workspace": "w-1",
+   "expected": "m-workspace"
+  },
+  {
+   "name": "session only",
+   "stored": {
+    "web-admin.composerModel.session.s-1": "m-session"
+   },
+   "session": "s-1",
+   "workspace": "w-2",
+   "expected": "m-session"
+  },
+  {
+   "name": "empty session",
+   "stored": {},
+   "session": "",
+   "workspace": "w-1",
+   "expected": ""
+  }
+ ],
+ "saveModel": [
+  {
+   "name": "pick",
+   "stored": {},
+   "session": "s-1",
+   "workspace": "w-1",
+   "model": "m-1",
+   "expectedStored": {
+    "web-admin.composerModel.session.s-1": "m-1",
+    "web-admin.composerModel.workspace.w-1": "m-1"
+   }
+  },
+  {
+   "name": "clear",
+   "stored": {
+    "web-admin.composerModel.session.s-1": "m-1",
+    "web-admin.composerModel.workspace.w-1": "m-1"
+   },
+   "session": "s-1",
+   "workspace": "w-1",
+   "model": "",
+   "expectedStored": {}
+  },
+  {
+   "name": "workspace only",
+   "stored": {
+    "web-admin.composerModel.workspace.w-1": "m-1"
+   },
+   "session": "",
+   "workspace": "w-1",
+   "model": "m-2",
+   "expectedStored": {
+    "web-admin.composerModel.workspace.w-1": "m-2"
+   }
+  }
+ ],
+ "resolveModel": [
+  {
+   "models": [],
+   "remembered": "m-1",
+   "expected": ""
+  },
+  {
+   "models": [
+    "m-1",
+    "m-2"
+   ],
+   "remembered": "m-2",
+   "expected": "m-2"
+  },
+  {
+   "models": [
+    "m-1",
+    "m-2"
+   ],
+   "remembered": "gone",
+   "expected": "m-1"
+  },
+  {
+   "models": [
+    "m-1"
+   ],
+   "remembered": "",
+   "expected": "m-1"
+  }
+ ]
+}

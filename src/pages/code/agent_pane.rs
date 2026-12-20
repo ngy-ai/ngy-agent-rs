@@ -96,6 +96,7 @@ impl Shell {
                 clear_task_selection(self);
                 self.refresh_context_usage();
                 self.remember_open_session();
+                self.sync_composer_for_selection(window, cx);
             }
         }
         self.workspace_scope = Some(workspace_id.to_string());

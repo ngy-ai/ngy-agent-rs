@@ -246,6 +246,7 @@ impl Shell {
         // 右侧停靠面板（资源管理等）跟着会话所属的工作区走。
         self.sync_workbench_workspace(window, cx);
         self.remember_open_session();
+        self.sync_composer_for_selection(window, cx);
         cx.notify();
     }
 
@@ -432,7 +433,12 @@ impl Shell {
 
     /// 从此处创建新的分支会话: the pure-database copy (`dao/forks.py`), the one
     /// menu entry the web needed a server for and the window can do itself.
-    pub(crate) fn fork_task(&mut self, task_id: String) {
+    pub(crate) fn fork_task(
+        &mut self,
+        task_id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(store) = &self.store else {
             return;
         };
@@ -449,6 +455,7 @@ impl Shell {
                 if self.reload_console().is_ok() {
                     self.selected_session = Some(new_session);
                     self.task_page = 1;
+                    self.sync_composer_for_selection(window, cx);
                     self.select_task(new_task);
                     self.refresh_context_usage();
                     self.remember_open_session();

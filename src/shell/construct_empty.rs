@@ -1,6 +1,7 @@
 //! `Shell::empty`: the no-data shell used by the failed state and tests.
 
 use crate::shell::chrome::system_time_text;
+use crate::pages::tasks::composer_draft::ComposerStore;
 use crate::*;
 
 impl Shell {
@@ -116,6 +117,7 @@ impl Shell {
             cx.subscribe(&composer_query, |this, _, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change) {
                     this.sync_composer_mention(cx);
+                    this.save_composer_draft(cx);
                     cx.notify();
                 }
             });
@@ -206,6 +208,10 @@ impl Shell {
             composer_editing: None,
             composer_error: None,
             composer_refs: HashMap::new(),
+            composer_store: ComposerStore::load(),
+            composer_draft_session: None,
+            composer_model_scope: None,
+            composer_pre_edit_draft: None,
             composer_mention: None,
             composer_mention_root: None,
             composer_mention_files: Vec::new(),

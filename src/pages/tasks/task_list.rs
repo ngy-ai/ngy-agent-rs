@@ -487,13 +487,13 @@ impl Shell {
                     .item(
                         PopupMenuItem::new(tr(lang, "taskFork").to_string())
                             .disabled(frozen)
-                            .on_click(move |_, _, cx| {
+                            .on_click(move |_, window, cx| {
                                 let (target, task_id, frozen) = fork.as_ref().clone();
                                 let _ = target.update(cx, |this, cx| {
                                     if frozen {
                                         this.frozen_task_refused();
                                     } else {
-                                        this.fork_task(task_id);
+                                        this.fork_task(task_id, window, cx);
                                     }
                                     cx.notify();
                                 });

@@ -1,6 +1,7 @@
 //! 任务、事件、定时任务与工作区的选中动作：切换 `Shell` 的选中态，并读对应的
 //! 事件日志或运行记录。
 
+use crate::pages::tasks::composer_draft::ComposerDraft;
 use crate::*;
 
 impl Shell {
@@ -72,31 +73,42 @@ impl Shell {
             .agents
             .iter()
             .any(|agent| agent.agent_id == task.agent_id);
-        let model_known = task
-            .model_id
+        let task_model = task.model_id.clone();
+        let model_known = task_model
             .as_deref()
             .is_some_and(|id| self.data.models.iter().any(|model| model.model_id == id));
-        self.composer_query
-            .update(cx, |state, cx| state.set_value(task.query, window, cx));
+        // 编辑前的草稿先收起来（源 `preEditDraftRef`），取消编辑时放回输入框。
+        self.composer_pre_edit_draft = Some(self.composer_draft(cx));
+        let edit_draft = ComposerDraft {
+            text: task.query,
+            tokens: Vec::new(),
+        };
+        self.apply_composer_draft(&edit_draft, window, cx);
+        self.save_composer_draft(cx);
         self.composer_agent = if agent_known {
             Some(task.agent_id)
         } else {
             None
         };
-        self.composer_model = if model_known { task.model_id } else { None };
+        // 源只在任务模型仍存在时调用 `selectModel`：模型已被删掉就保留当前
+        // 选择，而不是把记忆清空。
+        if model_known && let Some(model_id) = task_model.as_deref() {
+            self.remember_composer_model(model_id);
+        }
         self.composer_permission = None;
         self.composer_editing = Some(task_id);
         self.composer_error = None;
         self.refresh_context_usage();
     }
 
-    /// Leave edit mode and empty the query, so the next draft does not start from a
-    /// turn it is not editing.
+    /// Leave edit mode and put the pre-edit draft back (source `cancelEdit`):
+    /// the draft that was in the box before the edit replaces the edit query.
     pub(crate) fn cancel_composer_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let restore = self.composer_pre_edit_draft.take().unwrap_or_default();
         self.composer_editing = None;
         self.composer_error = None;
-        self.composer_query
-            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.apply_composer_draft(&restore, window, cx);
+        self.save_composer_draft(cx);
     }
 
     /// Selecting a schedule reads its history. `None` closes it: the source keeps
@@ -126,10 +138,17 @@ impl Shell {
     /// A scheduled run's "打开": the console on the conversation and turn that run
     /// created (`onOpenRun` does the same). The workspace scope is cleared, because
     /// the console would otherwise filter the session out and land on nothing.
-    pub(crate) fn open_task(&mut self, session_id: String, task_id: String) {
+    pub(crate) fn open_task(
+        &mut self,
+        session_id: String,
+        task_id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.enter_task_workbench();
         self.workspace_scope = None;
         self.selected_session = Some(session_id);
+        self.sync_composer_for_selection(window, cx);
         self.select_task(task_id);
         self.refresh_context_usage();
         self.remember_open_session();
@@ -157,6 +176,7 @@ impl Shell {
         self.workspace_scope = Some(workspace_id);
         self.enter_task_workbench();
         clear_task_selection(self);
+        self.sync_composer_for_selection(window, cx);
         // 右侧停靠面板（资源管理等）跟着打开的工作区走。
         self.sync_workbench_workspace(window, cx);
         self.remember_open_session();

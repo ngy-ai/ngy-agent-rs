@@ -317,8 +317,7 @@ impl Shell {
                     pick: Rc::new(move |_, _, cx| {
                         let id = id.clone();
                         let _ = target.update(cx, |this, cx| {
-                            this.composer_model = Some(id);
-                            this.refresh_context_usage();
+                            this.remember_composer_model(&id);
                             cx.notify();
                         });
                     }),
@@ -558,10 +557,7 @@ pub(crate) fn context_meter_tip(usage: &dao_rs::ContextUsage, lang: Lang) -> Con
 /// `resolveModelId` from `composerModelMemory.js`: keep the picked model when it
 /// still exists, otherwise fall back to the first model the picker shows.
 pub(crate) fn effective_model_id(models: &[Model], picked: Option<&str>) -> Option<String> {
-    picked
-        .filter(|id| models.iter().any(|model| model.model_id == *id))
-        .or_else(|| models.first().map(|model| model.model_id.as_str()))
-        .map(str::to_string)
+    super::composer_draft::resolve_remembered_model(models, picked)
 }
 
 /// `formatContextPercent` from `utils/contextUsage.js`: always one decimal, and
