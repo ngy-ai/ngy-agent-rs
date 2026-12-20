@@ -4,8 +4,7 @@
 //! decoding, 1-based `offset`/`limit` windows, original line endings with
 //! right-aligned `N\tline` rendering, the binary sniff and the full-read ledger
 //! entry that later lets `write_file` overwrite or `delete_file` remove the
-//! file. Not kept in this slice: real tokenizer counting (the `token_budget`
-//! block is the byte-bound estimate).
+//! file, and the three-stage token budget check (`token_budget::check_text_for`).
 
 use std::fs;
 
@@ -288,15 +287,27 @@ pub fn execute(env: &ToolEnv, arguments: &Value) -> ToolOutcome {
     } else {
         start_index as i64 + returned_lines
     };
-    let token_estimate = ((content.len() as f64) / 3.0).ceil() as i64;
-    let budget = json!({
-        "ok": true,
-        "tokens": token_estimate,
-        "max_tokens": env.read_max_tokens(),
-        "exact": false,
-        "backend": "byte-bound",
-        "reason": "within_byte_bound",
-    });
+    let report = crate::token_budget::check_text_for(
+        &content,
+        env.read_max_tokens(),
+        &env.provider,
+        &env.model,
+    );
+    if !report.ok {
+        let mut payload = json!({
+            "error": "Requested line range exceeds the output token budget; narrow 'offset'/'limit'.",
+            "path": display,
+        });
+        if let (Some(map), Some(fields)) =
+            (payload.as_object_mut(), report.to_json().as_object())
+        {
+            for (key, value) in fields {
+                map.insert(key.clone(), value.clone());
+            }
+        }
+        return fail(payload);
+    }
+    let budget = report.to_json();
     if limit.is_none() && offset == 1 {
         if let Some(stamp) = file_stamp(&path) {
             env.record_read(&ledger_key(&path), stamp);

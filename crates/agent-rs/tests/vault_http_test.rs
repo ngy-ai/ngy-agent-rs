@@ -296,6 +296,8 @@ fn vault_tool_cases_match_the_source() {
             output_directory: make_output.then_some(output_directory.as_path()),
             timeout: case["timeout"].as_f64(),
             transport: Some(&transport),
+            provider: "",
+            model: "",
         };
         let arguments = case["arguments"].as_object().expect("arguments");
         let store = VaultStore::new(&vault_path);
@@ -568,6 +570,8 @@ fn live_transport_reports_connection_failure_without_leaking_the_secret() {
         output_directory: None,
         timeout: Some(3.0),
         transport: None,
+        provider: "",
+        model: "",
     };
     let error = run(&arguments, &VaultStore::new(&vault_path), &options)
         .expect_err("connection to port 1 must fail");

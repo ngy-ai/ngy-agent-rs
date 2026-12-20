@@ -86,6 +86,8 @@ fn text_result(
     extracted: &Extracted,
     max_tokens: i64,
     directory: Option<&Path>,
+    provider: &str,
+    model: &str,
 ) -> Value {
     let mut text = extracted.text.clone();
     if page.body_truncated {
@@ -103,7 +105,7 @@ fn text_result(
         out.insert("encoding".to_string(), json!(extracted.encoding));
         return Value::Object(out);
     }
-    let fitted = render::fit_content(&text, max_tokens, directory);
+    let fitted = render::fit_content(&text, max_tokens, directory, provider, model);
     let mut out = receipt(page);
     out.insert("title".to_string(), json!(extracted.title));
     out.insert("media_type".to_string(), json!(extracted.media_type));
@@ -162,5 +164,7 @@ fn run(
         &extracted,
         env.max_tokens,
         Some(directory.as_path()),
+        &env.provider,
+        &env.model,
     ))
 }

@@ -72,6 +72,8 @@ pub struct RunOptions<'a> {
     pub output_directory: Option<&'a Path>,
     pub timeout: Option<f64>,
     pub transport: Option<&'a TransportFn<'a>>,
+    pub provider: &'a str,
+    pub model: &'a str,
 }
 
 /// Validate, fetch the key, send, scrub, report.
@@ -122,7 +124,13 @@ pub fn run(
         text.push_str(&note);
     }
 
-    let fitted = fit_body(&text, options.max_tokens, options.output_directory);
+    let fitted = fit_body(
+        &text,
+        options.max_tokens,
+        options.output_directory,
+        options.provider,
+        options.model,
+    );
     let status_text = if response.status_text.is_empty() {
         status_text(response.status).to_string()
     } else {
@@ -166,6 +174,8 @@ pub fn execute(env: &ToolEnv, arguments: &Map<String, Value>) -> ToolOutcome {
         output_directory: Some(&output_directory),
         timeout: None,
         transport: None,
+        provider: &env.provider,
+        model: &env.model,
     };
     let value = match run(arguments, &store, &options) {
         Ok(value) => value,

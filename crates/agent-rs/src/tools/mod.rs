@@ -214,6 +214,11 @@ pub struct ToolEnv {
     pub memory_enabled: bool,
     /// Output token budget for one tool result; 0 resolves to the default.
     pub max_tokens: i64,
+    /// The run's provider protocol and model name, for the tokenizer backends
+    /// (`agent/tools/tokenizers.py`): DeepSeek models use the HuggingFace
+    /// tokenizer, everything else tiktoken with the foreign-model penalty.
+    pub provider: String,
+    pub model: String,
     /// Scratch directory for large tool output; `None` derives the default tree.
     pub scratch_dir: Option<PathBuf>,
     /// Where `skill_create` installs a skill. `None` keeps the tool but answers
@@ -250,6 +255,8 @@ impl ToolEnv {
             board_tasks: Arc::new(Mutex::new(Vec::new())),
             memory_enabled: true,
             max_tokens: 0,
+            provider: String::new(),
+            model: String::new(),
             scratch_dir: None,
             skills_root: None,
             prompts: None,
@@ -277,6 +284,8 @@ impl ToolEnv {
             board_tasks: self.board_tasks.clone(),
             memory_enabled: self.memory_enabled,
             max_tokens: self.max_tokens,
+            provider: self.provider.clone(),
+            model: self.model.clone(),
             scratch_dir: self.scratch_dir.clone(),
             skills_root: self.skills_root.clone(),
             prompts: self.prompts.clone(),

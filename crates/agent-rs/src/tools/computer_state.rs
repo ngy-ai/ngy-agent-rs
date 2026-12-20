@@ -12,7 +12,7 @@ use serde_json::{Map, Value, json};
 
 use crate::jsonutil::{dumps, dumps_pretty};
 use crate::output_store::{PREVIEW_CHARS, ensure_dir, new_stem, persist_text, preview};
-use crate::token_budget::check_text;
+use crate::token_budget::check_text_for;
 
 pub const MAX_STATE_NODES: usize = 400;
 pub const MAX_DEPTH: usize = 12;
@@ -356,6 +356,8 @@ pub fn render_state(
     header: &str,
     max_tokens: i64,
     output_directory: Option<&Path>,
+    provider: &str,
+    model: &str,
 ) -> (String, Map<String, Value>) {
     let (tree_text, stats) = compact_window_state(payload);
     let full_text = if header.is_empty() {
@@ -363,7 +365,7 @@ pub fn render_state(
     } else {
         format!("{header}\n{tree_text}")
     };
-    let check = check_text(&full_text, max_tokens);
+    let check = check_text_for(&full_text, max_tokens, provider, model);
     let mut details = Map::new();
     details.insert("state_nodes".to_string(), json!(stats.nodes));
     details.insert("state_tokens".to_string(), json!(check.tokens));
@@ -421,6 +423,8 @@ pub fn render_listing(
     payload: &Value,
     header: &str,
     max_tokens: i64,
+    provider: &str,
+    model: &str,
 ) -> (String, Map<String, Value>) {
     let items = find_items(payload);
     let mut details = Map::new();
@@ -446,7 +450,7 @@ pub fn render_listing(
     } else {
         format!("{header}\n{body}")
     };
-    let check = check_text(&text, max_tokens);
+    let check = check_text_for(&text, max_tokens, provider, model);
     details.insert("listing_tokens".to_string(), json!(check.tokens));
     if !check.ok {
         details.insert("listing_truncated".to_string(), json!(true));

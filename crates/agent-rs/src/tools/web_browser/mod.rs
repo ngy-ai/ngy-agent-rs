@@ -99,12 +99,14 @@ pub fn page_payload(
     action: &str,
     max_tokens: i64,
     directory: Option<&Path>,
+    provider: &str,
+    model: &str,
 ) -> Map<String, Value> {
     let mut payload = Map::new();
     payload.insert("title".to_string(), json!(rendered.title));
     payload.insert("url".to_string(), json!(rendered.url));
     payload.insert("action".to_string(), json!(action));
-    for (key, value) in text_fields(&rendered.text, max_tokens, directory) {
+    for (key, value) in text_fields(&rendered.text, max_tokens, directory, provider, model) {
         payload.insert(key, value);
     }
     if action == ACTION_SCREENSHOT {
@@ -188,6 +190,8 @@ fn browse(
         &chosen,
         env.max_tokens,
         Some(directory.as_path()),
+        &env.provider,
+        &env.model,
     );
     let image = payload
         .get("screenshot_path")

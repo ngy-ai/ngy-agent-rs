@@ -1,18 +1,44 @@
 //! Output-token budget for large tool results, from `agent/tools/token_budget.py`.
 //!
-//! The source checks in three stages: an impossible byte lower bound, a guaranteed
-//! byte upper bound, and only then an exact tokenizer. This slice keeps the first
-//! two bounds and the documented UTF-8 byte estimate (`ceil(bytes / 3)`) in the
-//! middle band instead of loading `tiktoken` or a HuggingFace tokenizer (ADR-100's
-//! existing deviation for `read_file`).
+//! Three stages, in the source's order: an impossible byte lower bound, a
+//! guaranteed byte upper bound, and only then an exact tokenizer (see
+//! `crate::tokenizers` for the tiktoken / DeepSeek / heuristic backends).
+
+use serde_json::{Value, json};
+
+use crate::tokenizers::{self, TokenCounter};
+pub use crate::tokenizers::{MAX_BYTES_PER_TOKEN, MAX_TOKENS_PER_BYTE, estimate_tokens};
 
 pub const DEFAULT_MAX_TOKENS: i64 = 25_000;
 pub const MAX_TOKENS_ENV: &str = "TOOL_OUTPUT_MAX_TOKENS";
+
+pub const REASON_TOO_LARGE: &str = "too_large";
+pub const REASON_EXACT_EXCEEDED: &str = "exact_exceeded";
+pub const REASON_WITHIN_BOUNDS: &str = "within_bounds";
+pub const REASON_WITHIN_BYTE_BOUND: &str = "within_byte_bound";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TokenReport {
     pub ok: bool,
     pub tokens: i64,
+    pub max_tokens: i64,
+    pub exact: bool,
+    pub backend: &'static str,
+    pub reason: &'static str,
+}
+
+impl TokenReport {
+    /// `TokenCheck.to_dict`: field order matches the source dict.
+    pub fn to_json(&self) -> Value {
+        json!({
+            "ok": self.ok,
+            "tokens": self.tokens,
+            "max_tokens": self.max_tokens,
+            "exact": self.exact,
+            "backend": self.backend,
+            "reason": self.reason,
+        })
+    }
 }
 
 pub fn resolve_max_tokens(configured: i64) -> i64 {
@@ -26,28 +52,64 @@ pub fn resolve_max_tokens(configured: i64) -> i64 {
         .unwrap_or(DEFAULT_MAX_TOKENS)
 }
 
-pub fn estimate_tokens(text: &str) -> i64 {
-    if text.is_empty() {
-        return 0;
-    }
-    text.len().div_ceil(3) as i64
+/// Check `text` against the budget without provider/model context (the
+/// heuristic / tiktoken default). Prefer [`check_text_for`] when the run knows
+/// its provider protocol and model name.
+pub fn check_text(text: &str, max_tokens: i64) -> TokenReport {
+    check_text_for(text, max_tokens, "", "")
 }
 
-pub fn check_text(text: &str, max_tokens: i64) -> TokenReport {
+pub fn check_text_for(
+    text: &str,
+    max_tokens: i64,
+    provider: &str,
+    model: &str,
+) -> TokenReport {
+    let counter = tokenizers::get_token_counter(provider, model);
+    check_text_with_counter(text, max_tokens, &counter)
+}
+
+pub fn check_text_with_counter(
+    text: &str,
+    max_tokens: i64,
+    counter: &TokenCounter,
+) -> TokenReport {
     let budget = resolve_max_tokens(max_tokens);
     let size = text.len() as i64;
-    if size > budget * 4 {
+    // Step 1: even the most compact tokenization exceeds the budget.
+    if size > budget.saturating_mul(MAX_BYTES_PER_TOKEN) {
         return TokenReport {
             ok: false,
-            tokens: (size / 4).max(1),
+            tokens: (size / MAX_BYTES_PER_TOKEN).max(1),
+            max_tokens: budget,
+            exact: false,
+            backend: "byte-bound",
+            reason: REASON_TOO_LARGE,
         };
     }
-    let tokens = estimate_tokens(text);
-    if size * 4 <= budget {
-        return TokenReport { ok: true, tokens };
+    // Step 2: even the most pessimistic tokenization stays inside the budget.
+    if size.saturating_mul(MAX_TOKENS_PER_BYTE) <= budget {
+        return TokenReport {
+            ok: true,
+            tokens: estimate_tokens(text),
+            max_tokens: budget,
+            exact: false,
+            backend: "byte-bound",
+            reason: REASON_WITHIN_BYTE_BOUND,
+        };
     }
+    // Step 3: ambiguous middle band, count for real.
+    let tokens = counter.count(text);
     TokenReport {
         ok: tokens <= budget,
         tokens,
+        max_tokens: budget,
+        exact: true,
+        backend: counter.backend(),
+        reason: if tokens <= budget {
+            REASON_WITHIN_BOUNDS
+        } else {
+            REASON_EXACT_EXCEEDED
+        },
     }
 }

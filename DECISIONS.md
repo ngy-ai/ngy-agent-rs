@@ -9640,3 +9640,34 @@ Consequences:
 
 - 图片页签可切换适应窗口 / 1:1、左转 / 右转 90°、水平 / 垂直翻转、查看路径 / 尺寸 / 大小、删除；变换不改写磁盘文件，切走页签后状态重置；未变换时仍由 GPUI 的 `img()` 解码（GIF 动画保留）。
 - 验证：`cargo test --bin ngy-rust-agent --offline` 361 项通过（新增 3 项：`image_view`）；`cargo test --workspace --offline` 829 项全部通过；`cargo check --workspace --all-targets --offline` 与 `cargo build --offline` 通过。变红验证：把 `transform_code_image` 改成先旋转后翻转 → `rotate_and_flip_land_pixels_where_css_puts_them` 失败（`[["A","C"],["B","D"]]` vs `[["D","B"],["C","A"]]`）；复原后通过。实拍（临时库副本 + `NGY_CODE` 打开 ngy-py-agent 工作区）：打开 `data/default_workspace/softmax_temp.png` 显示工具栏；点「右转 90°」图片转成竖排；点「详细信息」显示路径 / 尺寸 700 × 400 / 大小 19.1 KB；点「1:1」按钮高亮且图片按 700 × 400 逻辑像素裁切可滚动；点「水平翻转」后再点「适应窗口」图片呈旋转 + 镜像；点「删除」弹出「删除该文件？此操作不可撤销。(softmax_temp.png)」确认层，点「取消」关闭。真实库未写，临时库 / UI / 截图已清理。
+
+## ADR-279 — 真实 tokenizer：tiktoken / DeepSeek HuggingFace / 字节估算三级回退
+
+Status: Accepted (2026-12-20)
+
+Context:
+
+- ADR-100 / ADR-215 记录过 `token_budget` 的差异：中间区间只用 `ceil(bytes / 3)` 字节估算，没有移植源 `agent/tools/tokenizers.py` 的 `TokenCounter`（OpenAI 走 tiktoken、DeepSeek 走 HuggingFace tokenizer、其它模型给 tiktoken 计数乘 1.15 外模型惩罚），`read_file` 也不做 token 预算检查、只给固定的 `byte-bound` 报告。
+- 源 `token_budget.check_text` 三段式：字节下界（`bytes > max*4` 直接 `too_large`）、字节上界（`bytes*4 <= max` 直接 `within_byte_bound`）、中间区间用 `TokenCounter` 精确计数并返回 `{ok, tokens, max_tokens, exact, backend, reason}`；`read_file` 超预算时抛错并带上这组字段。
+
+Decision:
+
+1. 新增 `crates/agent-rs/src/tokenizers.rs`：常量（`MAX_BYTES_PER_TOKEN = 4`、`MAX_TOKENS_PER_BYTE = 4`、`FOREIGN_MODEL_PENALTY = 1.15`、`HEURISTIC_BYTES_PER_TOKEN = 3`、DeepSeek 环境变量与默认目录）、`estimate_tokens`、`is_deepseek`、`TokenBackend { Tiktoken, Transformers, Heuristic }`、`TokenCounter::{new, backend, applies_penalty, count}`、`get_token_counter`（进程级 `OnceLock<Mutex<HashMap>>` 缓存，对应源 `lru_cache`）。OpenAI 路径用 `tiktoken-rs`：`get_tokenizer(model)`（未知模型回退 `o200k_base`）+ `CoreBPE::encode_ordinary`（等价源 `encode(..., disallowed_special=())`）；非 DeepSeek 的 tiktoken 计数乘 1.15 后向上取整；DeepSeek 路径从 `DEEPSEEK_TOKENIZER_PATH`（`~` 展开）或默认 `<python repo>/data/ds-tokenizer` 找 `tokenizer.json`（含 transformers 缓存目录的递归查找），缺失且非 `DEEPSEEK_TOKENIZER_OFFLINE=1` 时用 `ureq` 从 `deepseek-ai/DeepSeek-V3` 下载到该目录（先写 `.tmp` 再改名，64 MiB 上限），用 `tokenizers` crate 加载并以 `add_special_tokens=false` 计数、加载后先自测 `self-test`；任何失败退回 heuristic。
+2. `crates/agent-rs/src/token_budget.rs`：`TokenReport` 扩展为 `{ok, tokens, max_tokens, exact, backend, reason}` 并加 `to_json()`（字段顺序同源 `to_dict`）；`check_text_for(text, max_tokens, provider, model)` 走 `get_token_counter`，`check_text_with_counter` 供测试与显式计数器使用，`check_text` 保留为无上下文的包装；三段阈值与 reason 常量同源。
+3. `ToolEnv` 增 `provider` / `model`：`runner` 用 `prepared.provider_protocol` 与 `prepared.model.name` 填（对应源 `ProviderConfig.provider_protocol` / `ProviderConfig.model`），`for_teammate` 原样复制；`exec_command` / `write_stdin` / `computer_state`（`render_state` / `render_listing`）/ `vault_http`（`RunOptions` 增 `provider` / `model`）/ `web_fetch` / `web_search` / `web_browser` 的预算检查全部改调 `check_text_for` 并带上这两个字段。
+4. `read_file` 改用 `check_text_for(&content, env.read_max_tokens(), &env.provider, &env.model)`：`token_budget` 字段用 `to_json()`，`!ok` 时按源错误形状返回 `{error: "Requested line range exceeds the output token budget; narrow 'offset'/'limit'.", path, ok, tokens, max_tokens, exact, backend, reason}`；此前固定的 `byte-bound` 假报告删除。`read_file` 的 `limit` 读取字节上限仍沿用现有的整文件 256 KiB 读取（源为 `min(256 KiB, budget*4)`），不在本条范围。
+5. 依赖：`crates/agent-rs/Cargo.toml` 增 `tiktoken-rs = "0.12"`（内置 o200k / cl100k 等词表）与 `tokenizers = "1.0.0"`（关闭默认特性，启用 `bpe / convert / normalizers / regex / serialize / unicode-scripts`，不启用 `http`——下载由自己的 `ureq` 完成以遵守源缓存目录）。
+6. 证据：`crates/agent-rs/fixtures/gen_token_budget.py` 在 Python 仓里运行真实 `TokenCounter` / `check_text`（DeepSeek 指向空目录 + `DEEPSEEK_TOKENIZER_OFFLINE=1`，记录源文档化的 heuristic 回退），生成 `token_budget.json`（10 组 provider/model 的后端 / 惩罚 / 9 段文本计数、7 组三段检查、`is_deepseek` / `estimate_tokens` / `resolve_max_tokens`）；`tests/token_budget_test.rs` 重放；`tokenizers.rs` 单测用合成 `tokenizer.json` 验证离线加载、自测与计数，以及默认目录推导。
+
+Deviations:
+
+- DeepSeek tokenizer 的缓存布局：源用 `transformers.AutoTokenizer.from_pretrained(cache_dir=...)`（HF 缓存目录结构）；Rust 直接把 `tokenizer.json` 写到目录根（仍会递归识别既有 HF 缓存里的 `tokenizer.json`），不下载 `tokenizer_config.json` 等编码用不到的文件。
+- `tiktoken-rs` 的模型映射表与 Python `tiktoken` 0.14 的 `encoding_for_model` 由各自版本维护；本夹具覆盖 gpt-4o / gpt-4 / gpt-3.5-turbo / gpt-4.1 / o3-mini / 未知模型 / 空模型，计数与 Python 完全一致。
+- 未启用 `tokenizers` 的 `http` 特性：下载走 `ureq` 直连 HF `resolve/main/tokenizer.json`（最多 5 次重定向、15 秒连接 / 120 秒总超时），不引入 `hf-hub` 的缓存与环境变量体系。
+- `read_file` 的 `limit` 字节上限差异（见 Decision 4）保持现状。
+
+Consequences:
+
+- 工具输出预算在中间区间按真实分词器计数：OpenAI 系模型用 tiktoken（+15% 外模型惩罚），DeepSeek 模型在本地 / 可下载到 HuggingFace tokenizer 时用其真实计数，加载失败或离线缺文件时退回 `ceil(bytes/3)`；`TokenReport` 带 `backend` / `exact` / `reason`，与源输出字段一致。
+- `read_file` 超过 token 预算时按源文案拒绝并返回完整检查字段，不再给出固定的 `byte-bound` 假报告。
+- 验证：`cargo test -p agent-rs --test token_budget_test` 1 项通过、`cargo test -p agent-rs --lib tokenizers` 2 项通过；`cargo test -p agent-rs` 237 项全部通过；`cargo test --bin ngy-rust-agent` 361 项通过；`cargo test --workspace` 832 项通过；`cargo build` 通过。变红验证：把 `TokenCounter::count` 的惩罚分支临时短路 → `token_budget_test` 失败（left 1 right 2）；复原后通过。首次 `cargo test --workspace` 遇到既有的 `tty_job_test` 并发偶发失败（`task_stop_terminates_descendants` / `background_tty_pumps_into_log_and_answers_write_stdin`），单独运行 6 项两次均通过，再次全量运行 832 项通过。

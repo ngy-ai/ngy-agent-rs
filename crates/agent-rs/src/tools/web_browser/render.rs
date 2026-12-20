@@ -12,7 +12,7 @@ use serde_json::{Map, Value, json};
 use crate::output_store::{
     format_count, new_stem, path_text, persist_text, preview, preview_chars,
 };
-use crate::token_budget::check_text;
+use crate::token_budget::check_text_for;
 
 use super::EMPTY_PAGE_TEXT;
 use super::limits::{MAX_CONTENT_CHARS, PERSIST_PREFIX, TRUNCATION_MARKER};
@@ -41,8 +41,14 @@ fn persist_text_file(text: &str, directory: Option<&Path>) -> (Option<String>, O
 }
 
 /// The `content` fields of the tool result for `text`.
-pub fn fit_content(text: &str, max_tokens: i64, directory: Option<&Path>) -> Map<String, Value> {
-    let report = check_text(text, max_tokens);
+pub fn fit_content(
+    text: &str,
+    max_tokens: i64,
+    directory: Option<&Path>,
+    provider: &str,
+    model: &str,
+) -> Map<String, Value> {
+    let report = check_text_for(text, max_tokens, provider, model);
     let mut out = Map::new();
     if report.ok {
         out.insert("content".to_string(), json!(text));
@@ -83,7 +89,13 @@ open a narrower page, or use web_fetch for the same text in slices.",
 }
 
 /// The `content` half of the result: the character cap, then the token budget.
-pub fn text_fields(text: &str, max_tokens: i64, directory: Option<&Path>) -> Map<String, Value> {
+pub fn text_fields(
+    text: &str,
+    max_tokens: i64,
+    directory: Option<&Path>,
+    provider: &str,
+    model: &str,
+) -> Map<String, Value> {
     let mut out = Map::new();
     if text.trim().is_empty() {
         out.insert("content".to_string(), json!(EMPTY_PAGE_TEXT));
@@ -94,7 +106,7 @@ pub fn text_fields(text: &str, max_tokens: i64, directory: Option<&Path>) -> Map
     }
     let (capped_text, capped) = clamp(text);
     out.insert("truncated".to_string(), json!(capped));
-    for (key, value) in fit_content(&capped_text, max_tokens, directory) {
+    for (key, value) in fit_content(&capped_text, max_tokens, directory, provider, model) {
         out.insert(key, value);
     }
     out

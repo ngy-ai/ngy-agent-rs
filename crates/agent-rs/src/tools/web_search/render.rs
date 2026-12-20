@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 use crate::output_store::{
     format_count, new_stem, path_text, persist_text, preview, preview_chars,
 };
-use crate::token_budget::check_text;
+use crate::token_budget::check_text_for;
 use crate::tools::web_search::hits::SearchHit;
 use crate::tools::web_search::limits::PERSIST_PREFIX;
 
@@ -104,8 +104,14 @@ fn persist(text: &str, directory: Option<&Path>) -> (Option<String>, Option<Stri
     }
 }
 
-pub fn fit_content(text: &str, max_tokens: i64, directory: Option<&Path>) -> Map<String, Value> {
-    let report = check_text(text, max_tokens);
+pub fn fit_content(
+    text: &str,
+    max_tokens: i64,
+    directory: Option<&Path>,
+    provider: &str,
+    model: &str,
+) -> Map<String, Value> {
+    let report = check_text_for(text, max_tokens, provider, model);
     let mut out = Map::new();
     if report.ok {
         out.insert("content".to_string(), json!(text));

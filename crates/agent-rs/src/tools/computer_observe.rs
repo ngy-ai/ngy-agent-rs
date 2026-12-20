@@ -267,9 +267,16 @@ pub fn execute_with(
 
     let header = header_for(&name, &request);
     let (mut text, rendered) = if is_state_action(&name) {
-        render_state(&result, &header, env.max_tokens, directory)
+        render_state(
+            &result,
+            &header,
+            env.max_tokens,
+            directory,
+            &env.provider,
+            &env.model,
+        )
     } else {
-        render_listing(&result, &header, env.max_tokens)
+        render_listing(&result, &header, env.max_tokens, &env.provider, &env.model)
     };
 
     if let Some(shot) = &shot {

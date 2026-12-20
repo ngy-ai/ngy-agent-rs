@@ -162,6 +162,8 @@ fn fit_output_matches_the_source() {
             use_directory
                 .then(|| directory.path().to_path_buf())
                 .as_ref(),
+            "",
+            "",
         );
         let expected = &case["expected"];
         let rendered = stem_pattern

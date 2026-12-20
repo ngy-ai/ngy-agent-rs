@@ -85,8 +85,10 @@ fn filled_receipt(
     search_type_applied: bool,
     max_tokens: i64,
     directory: Option<&std::path::Path>,
+    provider: &str,
+    model: &str,
 ) -> Value {
-    let fitted = render::fit_content(&rendered.content, max_tokens, directory);
+    let fitted = render::fit_content(&rendered.content, max_tokens, directory, provider, model);
     let mut receipt = base_receipt(
         request,
         provider_name,
@@ -161,5 +163,7 @@ fn run(
         provider.supports_depth(),
         env.max_tokens,
         Some(directory.as_path()),
+        &env.provider,
+        &env.model,
     ))
 }

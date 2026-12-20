@@ -219,7 +219,8 @@ fn state_rendering_matches_the_source() {
         let name = case["name"].as_str().unwrap();
         let header = case["header"].as_str().unwrap();
         let max_tokens = case["max_tokens"].as_i64().unwrap();
-        let (text, details) = computer_state::render_listing(&case["payload"], header, max_tokens);
+        let (text, details) =
+            computer_state::render_listing(&case["payload"], header, max_tokens, "", "");
         assert_eq!(normalize_string(&text, None), case["text"], "{name}: text");
         assert_eq!(Value::Object(details), case["details"], "{name}: details");
     }
@@ -232,6 +233,8 @@ fn state_rendering_matches_the_source() {
             case["header"].as_str().unwrap(),
             case["max_tokens"].as_i64().unwrap(),
             Some(output),
+            "",
+            "",
         );
         assert_eq!(
             normalize_string(&text, Some(output)),

@@ -14,7 +14,7 @@ use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
 use crate::output_store::{ensure_dir, new_stem, path_text, persist_text, preview};
-use crate::token_budget::{check_text, resolve_max_tokens};
+use crate::token_budget::{check_text_for, resolve_max_tokens};
 use crate::tools::process_sessions;
 use crate::tools::{ToolEnv, ToolOutcome};
 
@@ -187,8 +187,10 @@ pub fn fit_output(
     text: &str,
     budget: i64,
     directory: Option<&PathBuf>,
+    provider: &str,
+    model: &str,
 ) -> (String, i64, bool, Option<String>) {
-    let report = check_text(text, budget);
+    let report = check_text_for(text, budget, provider, model);
     if report.ok {
         return (text.to_string(), report.tokens, false, None);
     }
@@ -291,7 +293,13 @@ fn write_stdin_impl(env: &ToolEnv, arguments: &Value) -> Result<(String, Value),
     let running = exit_code.is_none();
     let budget = output_budget(arguments.get("max_output_tokens"), env.max_tokens)?;
     let directory = env.output_directory();
-    let (rendered, tokens, truncated, persisted) = fit_output(&output, budget, Some(&directory));
+    let (rendered, tokens, truncated, persisted) = fit_output(
+        &output,
+        budget,
+        Some(&directory),
+        &env.provider,
+        &env.model,
+    );
     if !running {
         process_sessions::retire(&session);
     }

@@ -200,7 +200,7 @@ fn text_fields_and_persistence_match_the_source() {
             (case["directory"].as_str() == Some("out")).then(|| directory.path().to_path_buf());
         let text = case["text"].as_str().unwrap();
         let max_tokens = case["max_tokens"].as_i64().unwrap();
-        let fields = render::text_fields(text, max_tokens, target.as_deref());
+        let fields = render::text_fields(text, max_tokens, target.as_deref(), "", "");
         let actual = normalize_value(&Value::Object(fields.clone()), directory.path());
         assert_eq!(actual, case["fields"], "{name}: fields");
         assert_eq!(

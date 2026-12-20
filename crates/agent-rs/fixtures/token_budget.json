@@ -1,0 +1,371 @@
+{
+ "texts": [
+  "",
+  "hello",
+  "hello world",
+  "The quick brown fox jumps over the lazy dog.",
+  "第一行：中文\n第二行：测试，标点！",
+  "{\"tool\": \"read_file\", \"arguments\": {\"path\": \"src/main.rs\", \"line\": 12}}",
+  "def add(a, b):\n    return a + b\n\nprint(add(1, 2))\n",
+  "😀🚀 mixed emoji and 中文 and ASCII",
+  "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+ ],
+ "isDeepseek": [
+  {
+   "provider": "openai",
+   "model": "gpt-4o",
+   "expected": false
+  },
+  {
+   "provider": "deepseek",
+   "model": "deepseek-chat",
+   "expected": true
+  },
+  {
+   "provider": "openai",
+   "model": "deepseek-v4-pro",
+   "expected": true
+  },
+  {
+   "provider": "DeepSeek",
+   "model": "chat",
+   "expected": true
+  },
+  {
+   "provider": "anthropic",
+   "model": "claude",
+   "expected": false
+  }
+ ],
+ "estimate": [
+  {
+   "text": "",
+   "expected": 0
+  },
+  {
+   "text": "hello",
+   "expected": 2
+  },
+  {
+   "text": "hello world",
+   "expected": 4
+  },
+  {
+   "text": "The quick brown fox jumps over the lazy dog.",
+   "expected": 15
+  },
+  {
+   "text": "第一行：中文\n第二行：测试，标点！",
+   "expected": 17
+  },
+  {
+   "text": "{\"tool\": \"read_file\", \"arguments\": {\"path\": \"src/main.rs\", \"line\": 12}}",
+   "expected": 24
+  },
+  {
+   "text": "def add(a, b):\n    return a + b\n\nprint(add(1, 2))\n",
+   "expected": 17
+  },
+  {
+   "text": "😀🚀 mixed emoji and 中文 and ASCII",
+   "expected": 14
+  },
+  {
+   "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ",
+   "expected": 100
+  }
+ ],
+ "counters": [
+  {
+   "provider": "openai",
+   "model": "gpt-4o",
+   "backend": "tiktoken",
+   "appliesPenalty": true,
+   "counts": [
+    0,
+    2,
+    3,
+    12,
+    15,
+    28,
+    23,
+    11,
+    71
+   ]
+  },
+  {
+   "provider": "openai",
+   "model": "gpt-4",
+   "backend": "tiktoken",
+   "appliesPenalty": true,
+   "counts": [
+    0,
+    2,
+    3,
+    12,
+    19,
+    28,
+    23,
+    14,
+    71
+   ]
+  },
+  {
+   "provider": "openai",
+   "model": "gpt-3.5-turbo",
+   "backend": "tiktoken",
+   "appliesPenalty": true,
+   "counts": [
+    0,
+    2,
+    3,
+    12,
+    19,
+    28,
+    23,
+    14,
+    71
+   ]
+  },
+  {
+   "provider": "openai",
+   "model": "gpt-4.1",
+   "backend": "tiktoken",
+   "appliesPenalty": true,
+   "counts": [
+    0,
+    2,
+    3,
+    12,
+    15,
+    28,
+    23,
+    11,
+    71
+   ]
+  },
+  {
+   "provider": "openai",
+   "model": "o3-mini",
+   "backend": "tiktoken",
+   "appliesPenalty": true,
+   "counts": [
+    0,
+    2,
+    3,
+    12,
+    15,
+    28,
+    23,
+    11,
+    71
+   ]
+  },
+  {
+   "provider": "openai",
+   "model": "unknown-model",
+   "backend": "tiktoken",
+   "appliesPenalty": true,
+   "counts": [
+    0,
+    2,
+    3,
+    12,
+    15,
+    28,
+    23,
+    11,
+    71
+   ]
+  },
+  {
+   "provider": "openai",
+   "model": "",
+   "backend": "tiktoken",
+   "appliesPenalty": true,
+   "counts": [
+    0,
+    2,
+    3,
+    12,
+    15,
+    28,
+    23,
+    11,
+    71
+   ]
+  },
+  {
+   "provider": "anthropic",
+   "model": "claude-sonnet-4",
+   "backend": "tiktoken",
+   "appliesPenalty": true,
+   "counts": [
+    0,
+    2,
+    3,
+    12,
+    15,
+    28,
+    23,
+    11,
+    71
+   ]
+  },
+  {
+   "provider": "deepseek",
+   "model": "deepseek-chat",
+   "backend": "heuristic",
+   "appliesPenalty": false,
+   "counts": [
+    0,
+    2,
+    4,
+    15,
+    17,
+    24,
+    17,
+    14,
+    100
+   ]
+  },
+  {
+   "provider": "openai",
+   "model": "deepseek-v4-pro",
+   "backend": "heuristic",
+   "appliesPenalty": false,
+   "counts": [
+    0,
+    2,
+    4,
+    15,
+    17,
+    24,
+    17,
+    14,
+    100
+   ]
+  }
+ ],
+ "checks": [
+  {
+   "name": "too_large",
+   "text": "hello world",
+   "maxTokens": 1,
+   "provider": "openai",
+   "model": "gpt-4o",
+   "expected": {
+    "ok": false,
+    "tokens": 2,
+    "max_tokens": 1,
+    "exact": false,
+    "backend": "byte-bound",
+    "reason": "too_large"
+   }
+  },
+  {
+   "name": "within_byte_bound",
+   "text": "hello",
+   "maxTokens": 100,
+   "provider": "openai",
+   "model": "gpt-4o",
+   "expected": {
+    "ok": true,
+    "tokens": 2,
+    "max_tokens": 100,
+    "exact": false,
+    "backend": "byte-bound",
+    "reason": "within_byte_bound"
+   }
+  },
+  {
+   "name": "exact_tiktoken_within",
+   "text": "第一行：中文\n第二行：测试，标点！",
+   "maxTokens": 20,
+   "provider": "openai",
+   "model": "gpt-4o",
+   "expected": {
+    "ok": true,
+    "tokens": 15,
+    "max_tokens": 20,
+    "exact": true,
+    "backend": "tiktoken",
+    "reason": "within_bounds"
+   }
+  },
+  {
+   "name": "exact_tiktoken_exceeded",
+   "text": "第一行：中文\n第二行：测试，标点！",
+   "maxTokens": 13,
+   "provider": "openai",
+   "model": "gpt-4o",
+   "expected": {
+    "ok": false,
+    "tokens": 15,
+    "max_tokens": 13,
+    "exact": true,
+    "backend": "tiktoken",
+    "reason": "exact_exceeded"
+   }
+  },
+  {
+   "name": "exact_heuristic_deepseek",
+   "text": "第一行：中文\n第二行：测试，标点！",
+   "maxTokens": 17,
+   "provider": "deepseek",
+   "model": "deepseek-chat",
+   "expected": {
+    "ok": true,
+    "tokens": 17,
+    "max_tokens": 17,
+    "exact": true,
+    "backend": "heuristic",
+    "reason": "within_bounds"
+   }
+  },
+  {
+   "name": "empty_text",
+   "text": "",
+   "maxTokens": 10,
+   "provider": "openai",
+   "model": "gpt-4o",
+   "expected": {
+    "ok": true,
+    "tokens": 0,
+    "max_tokens": 10,
+    "exact": false,
+    "backend": "byte-bound",
+    "reason": "within_byte_bound"
+   }
+  },
+  {
+   "name": "default_budget",
+   "text": "hello",
+   "maxTokens": 0,
+   "provider": "openai",
+   "model": "gpt-4o",
+   "expected": {
+    "ok": true,
+    "tokens": 2,
+    "max_tokens": 25000,
+    "exact": false,
+    "backend": "byte-bound",
+    "reason": "within_byte_bound"
+   }
+  }
+ ],
+ "resolveMaxTokens": [
+  {
+   "configured": 0,
+   "expected": 25000
+  },
+  {
+   "configured": 100,
+   "expected": 100
+  },
+  {
+   "configured": -5,
+   "expected": 25000
+  }
+ ]
+}

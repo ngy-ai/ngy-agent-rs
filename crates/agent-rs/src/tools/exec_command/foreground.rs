@@ -11,7 +11,7 @@ use super::render::{cap_chars, describe_command, failure, foreground_text};
 use super::shell::{full_argv, read_stream, shell_candidates, spawn_shell};
 use crate::output_store::{ensure_dir, new_stem, path_text, persist_text, preview};
 use crate::text_encoding::{decode_capture, looks_binary};
-use crate::token_budget::check_text;
+use crate::token_budget::check_text_for;
 use crate::tools::process_group::ProcessTree;
 use crate::tools::pty::{PtyError, PtyProcess, PtySink, normalize_line_endings};
 use crate::tools::{ToolEnv, ToolOutcome};
@@ -131,7 +131,7 @@ pub(super) fn execute(
         output_truncated = true;
         text
     } else {
-        let report = check_text(&combined, env.max_tokens);
+        let report = check_text_for(&combined, env.max_tokens, &env.provider, &env.model);
         if report.ok {
             display_text
         } else {

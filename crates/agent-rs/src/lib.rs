@@ -37,6 +37,7 @@ pub mod team;
 pub mod task_stop;
 pub mod text_encoding;
 pub mod token_budget;
+pub mod tokenizers;
 pub mod tool_test;
 pub mod tools;
 pub mod transcript;

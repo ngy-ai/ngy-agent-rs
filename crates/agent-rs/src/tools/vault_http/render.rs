@@ -10,7 +10,7 @@ use serde_json::{Map, Value, json};
 use crate::output_store::{
     format_count, new_stem, path_text, persist_text, preview, preview_chars,
 };
-use crate::token_budget::check_text;
+use crate::token_budget::check_text_for;
 
 pub const PERSIST_PREFIX: &str = "vault-";
 pub const PREVIEW_CHARS: usize = 2000;
@@ -160,8 +160,14 @@ fn persist_file(text: &str, directory: Option<&Path>) -> (Option<String>, Option
 }
 
 /// The `body` fields of the tool result for `text`.
-pub fn fit_body(text: &str, max_tokens: i64, directory: Option<&Path>) -> Map<String, Value> {
-    let report = check_text(text, max_tokens);
+pub fn fit_body(
+    text: &str,
+    max_tokens: i64,
+    directory: Option<&Path>,
+    provider: &str,
+    model: &str,
+) -> Map<String, Value> {
+    let report = check_text_for(text, max_tokens, provider, model);
     let mut out = Map::new();
     if report.ok {
         out.insert("body".to_string(), json!(text));

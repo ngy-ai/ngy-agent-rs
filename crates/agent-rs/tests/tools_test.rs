@@ -224,6 +224,8 @@ fn tool_scenarios_match_the_source() {
             board_tasks: Arc::new(std::sync::Mutex::new(Vec::new())),
             memory_enabled: true,
             max_tokens: 0,
+            provider: String::new(),
+            model: String::new(),
             scratch_dir: None,
             skills_root: None,
             prompts: None,

@@ -202,6 +202,8 @@ pub fn run_prepared_task_with_broker(
     env.access.extra_read_roots.push(scratch_dir.clone());
     env.scratch_dir = Some(scratch_dir);
     env.max_tokens = prepared.model.max_input_tokens;
+    env.provider = prepared.provider_protocol.clone();
+    env.model = prepared.model.name.clone();
     env.store = Some(store.clone());
     env.skills_root = Some({
         let guard = store.lock().unwrap_or_else(|error| error.into_inner());
