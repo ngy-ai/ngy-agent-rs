@@ -194,6 +194,15 @@ impl Store {
         self.path.as_deref()
     }
 
+    /// SQLite's per-connection change counter (`PRAGMA data_version`): it moves
+    /// when another connection commits, and stays put for this connection's own
+    /// writes. The window uses it to notice a second process writing the same
+    /// database without polling the event table row by row.
+    pub fn data_version(&self) -> rusqlite::Result<i64> {
+        self.conn
+            .query_row("PRAGMA data_version", [], |row| row.get(0))
+    }
+
     /// Write a consistent copy of the database to `target`, which must not exist.
     ///
     /// `VACUUM INTO` rather than a file copy: it goes through SQLite, so pages still

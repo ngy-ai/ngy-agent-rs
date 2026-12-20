@@ -4,10 +4,12 @@
 //! `commons.live_updates.UpdateHub`.
 
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use agent_rs::events::{EventSink, StoreSink};
 use agent_rs::live::{
-    APP_TOPIC, IN_FLIGHT_STATUSES, LiveHub, LiveMessage, TaskUpdate, status_for_event,
+    APP_TOPIC, CrossProcessWatch, IN_FLIGHT_STATUSES, LOCAL_ECHO_QUIET, LiveHub, LiveMessage,
+    TaskUpdate, cross_process_topics, status_for_event,
 };
 use dao_rs::{NewEvent, Store};
 use serde_json::Value;
@@ -265,4 +267,42 @@ fn publish_topics_dedupes_and_skips_empty() {
             "context".to_string()
         ])]
     );
+}
+
+#[test]
+fn cross_process_watch_defers_local_echo_and_fires_for_external_commits() {
+    let mut watch = CrossProcessWatch::new();
+    assert!(
+        !watch.observe(10, None),
+        "first observation is the baseline"
+    );
+    assert!(!watch.observe(10, None));
+    assert!(!watch.pending());
+
+    // A bump right after a local publish is treated as our own runner echo.
+    assert!(!watch.observe(11, Some(Duration::from_millis(50))));
+    assert!(watch.pending());
+    assert!(!watch.observe(11, Some(LOCAL_ECHO_QUIET / 2)));
+    assert!(watch.pending());
+
+    // Once the process has been quiet, the deferred refresh fires exactly once.
+    assert!(watch.observe(11, Some(LOCAL_ECHO_QUIET)));
+    assert!(!watch.pending());
+    assert!(!watch.observe(11, Some(LOCAL_ECHO_QUIET)));
+
+    // Another process's commit with no local publish is immediate.
+    assert!(watch.observe(12, None));
+    assert!(!watch.observe(12, None));
+
+    // A commit between window construction and the first tick is not lost.
+    let mut seeded = CrossProcessWatch::starting_at(Some(20));
+    assert!(seeded.observe(21, None));
+}
+
+#[test]
+fn cross_process_topics_cover_the_resource_groups_the_window_renders() {
+    let topics = cross_process_topics();
+    for wanted in ["tasks", "sessions", "schedules", "memories", "context"] {
+        assert!(topics.iter().any(|topic| topic == wanted), "{wanted}");
+    }
 }

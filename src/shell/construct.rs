@@ -456,6 +456,7 @@ impl Shell {
         shell.start_runtime_services(cx);
         shell.start_scheduler(cx);
         shell.start_live_updates(cx);
+        shell.start_cross_process_updates(cx);
         if let Ok(task_id) = std::env::var("NGY_TASK") {
             if let Some(task) = shell
                 .data

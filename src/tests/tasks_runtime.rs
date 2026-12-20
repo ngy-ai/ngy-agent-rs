@@ -118,10 +118,14 @@ fn live_messages_plan_the_refresh_they_invalidate() {
 fn the_window_subscribes_to_the_live_bus_instead_of_repolling_every_second() {
     let construct = include_str!("../shell/construct.rs");
     assert!(construct.contains("shell.start_live_updates(cx);"));
+    assert!(construct.contains("shell.start_cross_process_updates(cx);"));
 
     let live = include_str!("../pages/tasks/live.rs");
     assert!(live.contains("agent_rs::live::subscribe_all()"));
     assert!(live.contains("apply_live_updates"));
+    assert!(live.contains("store.data_version()"));
+    assert!(live.contains("CrossProcessWatch::starting_at(baseline)"));
+    assert!(live.contains("cross_process_topics()"));
 
     let runtime = include_str!("../pages/tasks/runtime.rs");
     let poll = runtime

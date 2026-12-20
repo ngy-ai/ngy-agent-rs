@@ -6,7 +6,10 @@
 //! 重读 SQLite——库始终是唯一真相，总线只负责说「现在变了」。没有订阅者时消息
 //! 直接丢弃，不缓存，也不会把一次错过的帧变成一份过期数据。
 
-use agent_rs::live::{LiveMessage, TaskUpdate};
+use agent_rs::live::{
+    CROSS_PROCESS_POLL_INTERVAL, CrossProcessWatch, LiveMessage, TaskUpdate, cross_process_topics,
+    local_publish_age,
+};
 
 use crate::*;
 
@@ -74,6 +77,48 @@ impl Shell {
                 };
                 let keep_going = shell.update(cx, |this, cx| {
                     this.apply_live_updates(&batch, cx);
+                    true
+                });
+                if !keep_going {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// 第二个窗口写同一个库时，本进程的 LiveHub 收不到对方的发布。窗口自己的
+    /// SQLite 连接每 250ms 读一次 `PRAGMA data_version`；别的连接提交后该值变化，
+    /// 这里把它折成一次普通的 live 刷新计划。本进程 runner 用独立连接写库也会
+    /// 推高该值，所以 `CrossProcessWatch` 在本地刚发布过的 500ms 内先压住，
+    /// 等安静后再补一次刷新，避免与进程内帧重复刷屏。
+    pub(crate) fn start_cross_process_updates(&self, cx: &mut Context<Self>) {
+        if self.store.is_none() {
+            return;
+        }
+        let baseline = self
+            .store
+            .as_ref()
+            .and_then(|store| store.data_version().ok());
+        cx.spawn(async move |this, cx| {
+            let mut watch = CrossProcessWatch::starting_at(baseline);
+            loop {
+                cx.background_executor()
+                    .timer(CROSS_PROCESS_POLL_INTERVAL)
+                    .await;
+                let Some(shell) = this.upgrade() else {
+                    break;
+                };
+                let keep_going = shell.update(cx, |this, cx| {
+                    let Some(store) = &this.store else {
+                        return false;
+                    };
+                    let Ok(version) = store.data_version() else {
+                        return true;
+                    };
+                    if watch.observe(version, local_publish_age()) {
+                        this.apply_live_updates(&[LiveMessage::Topics(cross_process_topics())], cx);
+                    }
                     true
                 });
                 if !keep_going {

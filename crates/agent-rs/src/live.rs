@@ -8,7 +8,9 @@
 //! "this changed now" and the window re-reads what it renders. Nothing is
 //! buffered — a message published with no subscriber is dropped on purpose.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use flume::{Receiver, Sender};
 
@@ -20,6 +22,12 @@ pub const TOPIC_SCHEDULES: &str = "schedules";
 pub const TOPIC_MEMORIES: &str = "memories";
 /// The one topic `app_events.publish` fans out to (`app_events.TOPIC`).
 pub const APP_TOPIC: &str = "app";
+
+/// How often the window asks SQLite whether another connection committed.
+pub const CROSS_PROCESS_POLL_INTERVAL: Duration = Duration::from_millis(250);
+/// A local publish inside this window is assumed to explain the next
+/// `data_version` bump; the external refresh waits until the process goes quiet.
+pub const LOCAL_ECHO_QUIET: Duration = Duration::from_millis(500);
 
 /// Statuses that still count as in flight (`state._IN_FLIGHT_STATUSES`).
 pub const IN_FLIGHT_STATUSES: [&str; 2] = ["running", "waiting"];
@@ -67,6 +75,8 @@ struct Subscriber {
 #[derive(Default)]
 pub struct LiveHub {
     subscribers: Mutex<Vec<Subscriber>>,
+    /// Monotonic milliseconds of the last local publish; 0 means none yet.
+    last_publish_ms: AtomicU64,
 }
 
 impl LiveHub {
@@ -98,6 +108,7 @@ impl LiveHub {
     }
 
     pub fn publish(&self, topic: &str, message: LiveMessage) {
+        self.mark_publish();
         let mut subscribers = self.lock();
         subscribers.retain_mut(|subscriber| {
             let interested = subscriber
@@ -115,6 +126,21 @@ impl LiveHub {
             .iter()
             .filter(|subscriber| subscriber.topic.as_deref() == Some(topic))
             .count()
+    }
+
+    fn mark_publish(&self) {
+        let now = monotonic_ms();
+        self.last_publish_ms.store(now, Ordering::Relaxed);
+    }
+
+    /// How long ago this process last published a frame, or `None` if it has
+    /// not published anything yet.
+    pub fn local_publish_age(&self) -> Option<Duration> {
+        let stored = self.last_publish_ms.load(Ordering::Relaxed);
+        if stored == 0 {
+            return None;
+        }
+        Some(Duration::from_millis(monotonic_ms().saturating_sub(stored)))
     }
 
     /// `publish_task_event`: the event row was written; tell the task's topic.
@@ -164,6 +190,80 @@ impl LiveHub {
     }
 }
 
+fn monotonic_ms() -> u64 {
+    static START: OnceLock<Instant> = OnceLock::new();
+    let elapsed = START.get_or_init(Instant::now).elapsed();
+    u64::try_from(elapsed.as_millis())
+        .unwrap_or(u64::MAX)
+        .max(1)
+}
+
+/// Cross-process change detector for the window's SQLite connection.
+///
+/// `PRAGMA data_version` also moves for this process's own runner threads,
+/// because they use their own connections. A bump within [`LOCAL_ECHO_QUIET`]
+/// of a local publish is therefore treated as our own echo and deferred; once
+/// the process goes quiet the pending refresh is released. A bump with no
+/// recent local publish (the normal second-window case) fires immediately.
+#[derive(Debug, Default)]
+pub struct CrossProcessWatch {
+    last_version: Option<i64>,
+    pending: bool,
+}
+
+impl CrossProcessWatch {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Seed the detector with the version read at startup so a commit made
+    /// before the first timer tick is not mistaken for the baseline.
+    pub fn starting_at(version: Option<i64>) -> Self {
+        Self {
+            last_version: version,
+            pending: false,
+        }
+    }
+
+    pub fn pending(&self) -> bool {
+        self.pending
+    }
+
+    /// Feed the current `PRAGMA data_version` and the age of the last local
+    /// publish. Returns `true` once when the window should refresh from disk.
+    pub fn observe(&mut self, version: i64, local_publish_age: Option<Duration>) -> bool {
+        if self
+            .last_version
+            .replace(version)
+            .is_some_and(|previous| previous != version)
+        {
+            self.pending = true;
+        }
+        if !self.pending {
+            return false;
+        }
+        if local_publish_age.is_some_and(|age| age < LOCAL_ECHO_QUIET) {
+            return false;
+        }
+        self.pending = false;
+        true
+    }
+}
+
+/// The resource groups a change committed by another process can invalidate.
+pub fn cross_process_topics() -> Vec<String> {
+    [
+        TOPIC_TASKS,
+        TOPIC_SESSIONS,
+        TOPIC_SCHEDULES,
+        TOPIC_MEMORIES,
+        TOPIC_CONTEXT,
+    ]
+    .into_iter()
+    .map(str::to_string)
+    .collect()
+}
+
 static HUB: OnceLock<LiveHub> = OnceLock::new();
 
 /// The process-wide bus: the runner threads and the window must agree on it.
@@ -177,6 +277,10 @@ pub fn subscribe(topic: &str) -> Receiver<LiveMessage> {
 
 pub fn subscribe_all() -> Receiver<LiveMessage> {
     hub().subscribe_all()
+}
+
+pub fn local_publish_age() -> Option<Duration> {
+    hub().local_publish_age()
 }
 
 pub fn publish_task_event(task_id: &str, event_id: &str) {
