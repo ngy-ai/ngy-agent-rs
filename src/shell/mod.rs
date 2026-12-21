@@ -19,6 +19,7 @@ use crate::pages::tasks::composer_draft::{ComposerDraft, ComposerStore};
 use crate::pages::tasks::composer_rich::{ComposerMention, ComposerToken};
 use crate::pages::tasks::event_text::EventCleanState;
 use crate::*;
+use gpui_kit::FocusHandle;
 pub(crate) use task_pane::*;
 pub(crate) use workbench::*;
 
@@ -249,6 +250,10 @@ pub(crate) struct Shell {
     /// (four workspace cards, then the session list), so it scrolls instead of
     /// being clipped at the last panel.
     pub(crate) overview_scroll: ScrollHandle,
+    /// 结果阅读面（Markdown）的键盘焦点句柄（ADR-295）：拖选公式后按 Ctrl+C 时，
+    /// 按键沿焦点链冒泡到窗口根（`Root` 上下文）才会触发「复制」绑定，所以
+    /// 在阅读面上按下鼠标要先把焦点放到这里。
+    pub(crate) markdown_focus: FocusHandle,
     /// The console's selection: a session, then one of its tasks, then that
     /// task's log. `events` is loaded on selection rather than up front — 7,681
     /// rows is 2 MB of metadata for a page that shows one task at a time.

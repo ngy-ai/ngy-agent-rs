@@ -297,6 +297,7 @@ impl Shell {
             llm_form_inputs,
             agents_scroll: ScrollHandle::default(),
             overview_scroll: ScrollHandle::default(),
+            markdown_focus: cx.focus_handle(),
             selected_session,
             selected_task: None,
             events: Vec::new(),

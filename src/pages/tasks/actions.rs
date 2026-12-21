@@ -566,7 +566,9 @@ impl Shell {
             ..Default::default()
         };
         gpui_kit::open_window(options, cx, move |_window, cx| {
-            cx.new(move |_| crate::task_window::TaskWindow::new(payload))
+            cx.new(move |cx| {
+                crate::task_window::TaskWindow::new(payload).with_focus(cx.focus_handle())
+            })
         })
         .detach_and_log_err(cx);
     }

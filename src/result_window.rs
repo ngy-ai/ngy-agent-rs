@@ -6,6 +6,7 @@
 
 use crate::pages::tasks::result::{task_result_body, task_result_view_tabs};
 use crate::*;
+use gpui_kit::FocusHandle;
 
 const RESULT_WINDOW_WIDTH: f32 = 900.;
 const RESULT_WINDOW_HEIGHT: f32 = 660.;
@@ -53,12 +54,23 @@ impl TaskResultWindowPayload {
 pub(crate) struct TaskResultWindow {
     payload: TaskResultWindowPayload,
     view: TaskResultView,
+    /// 阅读面的焦点句柄（ADR-295）：选中公式后 Ctrl+C 需要焦点链回到 `Root`。
+    focus: Option<FocusHandle>,
 }
 
 impl TaskResultWindow {
     pub(crate) fn new(payload: TaskResultWindowPayload) -> Self {
         let view = payload.view;
-        Self { payload, view }
+        Self {
+            payload,
+            view,
+            focus: None,
+        }
+    }
+
+    pub(crate) fn with_focus(mut self, focus: FocusHandle) -> Self {
+        self.focus = Some(focus);
+        self
     }
 
     pub(crate) fn view(&self) -> TaskResultView {
@@ -108,7 +120,7 @@ impl Shell {
             ..Default::default()
         };
         gpui_kit::open_window(options, cx, move |_window, cx| {
-            cx.new(move |_| TaskResultWindow::new(payload))
+            cx.new(move |cx| TaskResultWindow::new(payload).with_focus(cx.focus_handle()))
         })
         .detach_and_log_err(cx);
     }
@@ -161,7 +173,14 @@ impl Render for TaskResultWindow {
                     .w_full()
                     .overflow_y_scroll()
                     .p_4()
-                    .child(task_result_body(&theme, &self.payload.text, view, true)),
+                    .child(task_result_body(
+                        &theme,
+                        &self.payload.text,
+                        view,
+                        true,
+                        "window",
+                        self.focus.as_ref(),
+                    )),
             )
     }
 }

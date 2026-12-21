@@ -1,31 +1,54 @@
 //! GPUI rendering of parsed Markdown blocks for the task result pane.
 
+use gpui_kit::base::SelectableText;
+use gpui_kit::{FocusHandle, Role, TextStyleRefinement, transparent_black};
 use gpui_kit::{FontStyle, FontWeight, HighlightStyle, Hsla, StyledText, img, relative};
 
-use super::markdown_math::math_image;
+use super::markdown_math::{math_image, math_reading};
 use crate::markdown::{Block, InlineSpan, InlineStyle, ListItem, parse_blocks, parse_inline};
 use crate::*;
 
 /// Render Markdown text as a column of blocks (paragraphs, headings, lists,
 /// code, quotes, tables). `fullscreen` uses the reader's larger prose size.
-pub(crate) fn markdown_view(theme: &Theme, text: &str, fullscreen: bool) -> Div {
+/// `scope` 区分同一窗口里同时存在的阅读面（结果面板、全屏层、独立窗口），
+/// 公式的无障碍节点与可选中文本层靠它生成不重复的稳定 id（ADR-295）。
+/// 根节点带 `track_focus(focus)`：点击阅读面时 GPUI 的 focus-on-mouse-down 把
+/// 焦点放进焦点链，选中公式后 Ctrl+C 的按键才能冒泡到窗口根（`Root` 上下文）
+/// 触发复制绑定，没有焦点时按键到不了那里。
+pub(crate) fn markdown_view(
+    theme: &Theme,
+    text: &str,
+    fullscreen: bool,
+    scope: &'static str,
+    focus: Option<&FocusHandle>,
+) -> Div {
     let mut root = v_flex()
         .w_full()
         .min_w(px(0.))
         .gap_2()
         .text_color(theme.foreground);
+    if let Some(focus) = focus {
+        root = root.track_focus(focus);
+    }
     if fullscreen {
         root = root.text_base();
     } else {
         root = root.text_sm();
     }
-    for block in parse_blocks(text) {
-        root = root.child(block_view(theme, &block, fullscreen));
+    for (block_index, block) in parse_blocks(text).into_iter().enumerate() {
+        root = root.child(block_view(theme, &block, fullscreen, scope, block_index));
     }
     root
 }
 
-fn block_view(theme: &Theme, block: &Block, fullscreen: bool) -> AnyElement {
+fn block_view(
+    theme: &Theme,
+    block: &Block,
+    fullscreen: bool,
+    scope: &'static str,
+    block_index: usize,
+) -> AnyElement {
+    let id_base = format!("md-{scope}-b{block_index}");
     match block {
         Block::Heading { level, text } => {
             let spans = parse_inline(text);
@@ -41,10 +64,10 @@ fn block_view(theme: &Theme, block: &Block, fullscreen: bool) -> AnyElement {
                 _ => heading.text_sm(),
             };
             heading
-                .child(inline_view(theme, &spans, None, fullscreen))
+                .child(inline_view(theme, &spans, None, fullscreen, &id_base))
                 .into_any_element()
         }
-        Block::Paragraph { lines } => paragraph_view(theme, lines, None, fullscreen),
+        Block::Paragraph { lines } => paragraph_view(theme, lines, None, fullscreen, &id_base),
         Block::Code { lang, text } => {
             let mut wrapper = v_flex().w_full().min_w(px(0.)).gap_1();
             if !lang.is_empty() {
@@ -59,10 +82,10 @@ fn block_view(theme: &Theme, block: &Block, fullscreen: bool) -> AnyElement {
                 .child(code_block(theme, text, !fullscreen))
                 .into_any_element()
         }
-        Block::Math { text } => math_block_view(theme, text, fullscreen),
-        Block::List { items } => list_view(theme, items, fullscreen),
-        Block::Quote { lines } => quote_view(theme, lines, fullscreen),
-        Block::Table { headers, rows } => table_view(theme, headers, rows, fullscreen),
+        Block::Math { text } => math_block_view(theme, text, fullscreen, &id_base),
+        Block::List { items } => list_view(theme, items, fullscreen, &id_base),
+        Block::Quote { lines } => quote_view(theme, lines, fullscreen, &id_base),
+        Block::Table { headers, rows } => table_view(theme, headers, rows, fullscreen, &id_base),
         Block::Rule => div()
             .w_full()
             .h(px(1.))
@@ -77,6 +100,7 @@ fn paragraph_view(
     lines: &[String],
     color: Option<Hsla>,
     fullscreen: bool,
+    id_base: &str,
 ) -> AnyElement {
     let spans = joined_spans(lines);
     let mut paragraph = div()
@@ -88,13 +112,13 @@ fn paragraph_view(
         paragraph = paragraph.text_color(color);
     }
     paragraph
-        .child(inline_view(theme, &spans, color, fullscreen))
+        .child(inline_view(theme, &spans, color, fullscreen, id_base))
         .into_any_element()
 }
 
-fn list_view(theme: &Theme, items: &[ListItem], fullscreen: bool) -> AnyElement {
+fn list_view(theme: &Theme, items: &[ListItem], fullscreen: bool, id_base: &str) -> AnyElement {
     let mut list = v_flex().w_full().min_w(px(0.)).gap_1();
-    for item in items {
+    for (item_index, item) in items.iter().enumerate() {
         let spans = parse_inline(&item.text);
         let marker = if item.ordered {
             format!("{}.", item.number)
@@ -120,14 +144,20 @@ fn list_view(theme: &Theme, items: &[ListItem], fullscreen: bool) -> AnyElement 
                     .min_w(px(0.))
                     .whitespace_normal()
                     .line_height(relative(1.55))
-                    .child(inline_view(theme, &spans, None, fullscreen)),
+                    .child(inline_view(
+                        theme,
+                        &spans,
+                        None,
+                        fullscreen,
+                        &format!("{id_base}-l{item_index}"),
+                    )),
             );
         list = list.child(row);
     }
     list.into_any_element()
 }
 
-fn quote_view(theme: &Theme, lines: &[String], fullscreen: bool) -> AnyElement {
+fn quote_view(theme: &Theme, lines: &[String], fullscreen: bool, id_base: &str) -> AnyElement {
     let mut quote = v_flex()
         .w_full()
         .min_w(px(0.))
@@ -138,6 +168,7 @@ fn quote_view(theme: &Theme, lines: &[String], fullscreen: bool) -> AnyElement {
         .text_color(theme.muted_foreground);
     // Blank quoted lines separate paragraphs; runs of non-blank lines soft-wrap.
     let mut chunk: Vec<String> = Vec::new();
+    let mut chunk_index = 0usize;
     for line in lines {
         if line.trim().is_empty() {
             if !chunk.is_empty() {
@@ -146,7 +177,9 @@ fn quote_view(theme: &Theme, lines: &[String], fullscreen: bool) -> AnyElement {
                     &chunk,
                     Some(theme.muted_foreground),
                     fullscreen,
+                    &format!("{id_base}-q{chunk_index}"),
                 ));
+                chunk_index += 1;
                 chunk.clear();
             }
         } else {
@@ -159,6 +192,7 @@ fn quote_view(theme: &Theme, lines: &[String], fullscreen: bool) -> AnyElement {
             &chunk,
             Some(theme.muted_foreground),
             fullscreen,
+            &format!("{id_base}-q{chunk_index}"),
         ));
     }
     quote.into_any_element()
@@ -169,6 +203,7 @@ fn table_view(
     headers: &[String],
     rows: &[Vec<String>],
     fullscreen: bool,
+    id_base: &str,
 ) -> AnyElement {
     let columns = headers
         .len()
@@ -194,7 +229,13 @@ fn table_view(
                 .py_1()
                 .whitespace_normal()
                 .text_xs()
-                .child(inline_view(theme, &parse_inline(&text), None, fullscreen));
+                .child(inline_view(
+                    theme,
+                    &parse_inline(&text),
+                    None,
+                    fullscreen,
+                    &format!("{id_base}-t{row_index}-{column}"),
+                ));
             line = line.child(if row_index == 0 {
                 cell.bg(theme.muted).font_weight(FontWeight::SEMIBOLD)
             } else if row_index % 2 == 1 {
@@ -213,24 +254,93 @@ fn table_view(
 
 /// 块级公式：居中显示一张栅格化后的 KaTeX 公式；排版失败时按源
 /// `KatexMath` 的 `throwOnError: false` 退路，用错误色显示 TeX 原文。
-fn math_block_view(theme: &Theme, text: &str, fullscreen: bool) -> AnyElement {
+fn math_block_view(theme: &Theme, text: &str, fullscreen: bool, id_base: &str) -> AnyElement {
     let px_per_em = if fullscreen { 20. } else { 16. };
-    match math_image(theme.foreground, text, true, px_per_em) {
-        Some(image) => div()
-            .w_full()
-            .min_w(px(0.))
-            .flex()
-            .justify_center()
-            .py_1()
-            .child(img(image.image).w(px(image.width)).h(px(image.height)))
-            .into_any_element(),
+    div()
+        .w_full()
+        .min_w(px(0.))
+        .flex()
+        .justify_center()
+        .py_1()
+        .child(math_element(
+            theme,
+            text,
+            true,
+            px_per_em,
+            theme.foreground,
+            id_base,
+        ))
+        .into_any_element()
+}
+
+/// 一张公式：栅格化图片 + 叠在上面的透明可选中文本层 + 无障碍节点（ADR-295）。
+///
+/// 文本层用透明字色画同一份线性化读法：拖选时 `SelectableText` 画出选区，
+/// Ctrl+C 复制到的是「a / b」这样的语义文本；外层 `div` 带 `Role::Math` 与
+/// `aria_label`，屏幕阅读器读到的也是它，`aria_description` 保留 TeX 原文。
+/// 排版失败时退回用错误色显示 TeX 原文，同样可选中、带无障碍标签。
+fn math_element(
+    theme: &Theme,
+    tex: &str,
+    display: bool,
+    px_per_em: f32,
+    color: Hsla,
+    id: &str,
+) -> AnyElement {
+    let source = tex.trim();
+    let reading = math_reading(tex, display).unwrap_or_else(|| source.to_string());
+    match math_image(color, tex, display, px_per_em) {
+        Some(image) => {
+            let label: SharedString = reading.into();
+            let description: SharedString = source.to_string().into();
+            let text_id: SharedString = format!("{id}-text").into();
+            let font_size = math_overlay_font_size(image.width, &label);
+            div()
+                .id(SharedString::from(id.to_string()))
+                .role(Role::Math)
+                .aria_label(label.clone())
+                .aria_description(description)
+                .relative()
+                .flex_shrink_0()
+                .w(px(image.width))
+                .h(px(image.height))
+                .child(img(image.image).w(px(image.width)).h(px(image.height)))
+                .child(div().absolute().inset_0().overflow_hidden().child(
+                    SelectableText::new(text_id, label).text_style(TextStyleRefinement {
+                        color: Some(transparent_black()),
+                        // 透明文字排成一行、缩到公式宽度以内：拖一次就能选完整个公式，
+                        // 换行会把后半段裁掉。
+                        font_size: Some(px(font_size).into()),
+                        // 行高撑满公式图：命中区与选区盖住整张公式，而不是只盖住
+                        // 第一行透明文字。
+                        line_height: Some(px(image.height).into()),
+                        ..Default::default()
+                    }),
+                ))
+                .into_any_element()
+        }
         None => div()
-            .w_full()
-            .min_w(px(0.))
+            .id(SharedString::from(id.to_string()))
+            .role(Role::Math)
+            .aria_label(SharedString::from(source.to_string()))
             .text_color(theme.red)
-            .child(text.to_string())
+            .child(SelectableText::new(
+                SharedString::from(format!("{id}-raw")),
+                SharedString::from(source.to_string()),
+            ))
             .into_any_element(),
     }
+}
+
+/// 透明可选中文字的字号：按公式图宽度缩到一行内（ASCII 约 0.6em，非 ASCII 1em），
+/// 限制在 4–16px。
+pub(crate) fn math_overlay_font_size(width: f32, reading: &str) -> f32 {
+    let em_width: f32 = reading
+        .chars()
+        .map(|ch| if ch.is_ascii() { 0.6 } else { 1.0 })
+        .sum::<f32>()
+        .max(1.0);
+    (width / em_width).clamp(4., 16.)
 }
 
 /// 行内内容：没有数学 span 时仍是单个 `StyledText`（保持原来的软换行）；
@@ -240,6 +350,7 @@ fn inline_view(
     spans: &[InlineSpan],
     color_override: Option<Hsla>,
     fullscreen: bool,
+    id_base: &str,
 ) -> AnyElement {
     if !spans.iter().any(|span| span.style.math) {
         return styled_spans(theme, spans, color_override).into_any_element();
@@ -252,16 +363,16 @@ fn inline_view(
         .flex_wrap()
         .items_center()
         .line_height(relative(1.55));
-    for span in spans {
+    for (span_index, span) in spans.iter().enumerate() {
         if span.style.math {
-            match math_image(color, &span.text, span.style.math_display, px_per_em) {
-                Some(image) => {
-                    row = row.child(img(image.image).w(px(image.width)).h(px(image.height)));
-                }
-                None => {
-                    row = row.child(div().text_color(theme.red).child(span.text.clone()));
-                }
-            }
+            row = row.child(math_element(
+                theme,
+                &span.text,
+                span.style.math_display,
+                px_per_em,
+                color,
+                &format!("{id_base}-m{span_index}"),
+            ));
             continue;
         }
         for token in text_tokens(&span.text) {

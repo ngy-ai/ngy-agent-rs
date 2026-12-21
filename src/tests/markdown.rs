@@ -280,3 +280,101 @@ fn math_image_rasterizes_a_formula_with_katex_native() {
         "an unclosed group is a parse error, not a blank image"
     );
 }
+
+#[test]
+fn math_reading_linearizes_formulas_in_semantic_order() {
+    use crate::ui::markdown_math::math_reading;
+    assert_eq!(
+        math_reading(r"E = mc^2", true).as_deref(),
+        Some("E = m c^2")
+    );
+    assert_eq!(math_reading(r"\frac{a}{b}", true).as_deref(), Some("a / b"));
+    assert_eq!(
+        math_reading(r"\sum_{i=1}^{n} i", true).as_deref(),
+        Some("∑_{i = 1}^n i")
+    );
+    assert_eq!(
+        math_reading(r"\sqrt{x^2 + y^2}", true).as_deref(),
+        Some("√(x^2 + y^2)")
+    );
+    assert_eq!(
+        math_reading(r"\alpha + \beta = \gamma", false).as_deref(),
+        Some("α + β = γ")
+    );
+    assert_eq!(
+        math_reading(r"\frac{n(n+1)}{2}", true).as_deref(),
+        Some("n(n + 1) / 2")
+    );
+    let reading = math_reading(r"\frac{a}{b}", true).expect("reading");
+    assert!(
+        !reading.contains("frac"),
+        "the TeX annotation must not leak into the reading"
+    );
+    assert!(
+        math_reading(r"\frac{a", true).is_none(),
+        "an unclosed group has no reading, callers fall back to the TeX source"
+    );
+    assert!(math_reading("   ", true).is_none());
+}
+
+#[test]
+fn math_formulas_carry_accessible_text_and_a_selectable_layer() {
+    let ui = include_str!("../ui/markdown.rs");
+    for needle in [
+        "use gpui_kit::base::SelectableText;",
+        "Role::Math",
+        ".aria_label(label.clone())",
+        ".aria_description(description)",
+        "SelectableText::new(text_id, label)",
+        "color: Some(transparent_black())",
+        "math_reading(tex, display)",
+        "fn math_element(",
+        "fn math_block_view(theme: &Theme, text: &str, fullscreen: bool, id_base: &str)",
+    ] {
+        assert!(ui.contains(needle), "ui/markdown.rs missing {needle}");
+    }
+    let math = include_str!("../ui/markdown_math.rs");
+    for needle in [
+        "OutputFormat::Mathml",
+        "MathNodeType::Mfrac",
+        "MathNodeType::Msqrt",
+        "MathNodeType::Annotation => String::new()",
+        "pub(crate) fn math_reading(",
+    ] {
+        assert!(
+            math.contains(needle),
+            "ui/markdown_math.rs missing {needle}"
+        );
+    }
+    // 结果面板、全屏层与独立窗口同时存在时，公式 id 靠 scope 区分。
+    let result = include_str!("../pages/tasks/result.rs");
+    assert!(result.contains("\"panel\"") && result.contains("\"fullscreen\""));
+    assert!(include_str!("../result_window.rs").contains("\"window\""));
+    assert!(include_str!("../task_window.rs").contains("\"task-window\""));
+    // 选中公式后 Ctrl+C 需要焦点链回到窗口根（ADR-295）：阅读面带 track_focus，
+    // 主窗 / 独立结果窗 / 独立任务窗各自提供句柄。
+    assert!(ui.contains("root = root.track_focus(focus);"));
+    assert!(include_str!("../shell/construct.rs").contains("markdown_focus: cx.focus_handle()"));
+    assert!(include_str!("../result_window.rs").contains(".with_focus(cx.focus_handle())"));
+    assert!(include_str!("../pages/tasks/actions.rs").contains(".with_focus(cx.focus_handle())"));
+}
+
+#[test]
+fn math_overlay_text_is_scaled_to_fit_one_line() {
+    use crate::ui::markdown::math_overlay_font_size;
+    let fitted = math_overlay_font_size(192., "∑_{i = 1}^n i = n (n + 1) / 2");
+    assert!(
+        (4. ..=16.).contains(&fitted) && fitted < 14.,
+        "long reading shrinks to fit the formula width, got {fitted}"
+    );
+    assert_eq!(
+        math_overlay_font_size(8., "∑_{i = 1}^n i = n (n + 1) / 2"),
+        4.,
+        "tiny formulas clamp at 4px"
+    );
+    assert_eq!(
+        math_overlay_font_size(200., "E = m c^2"),
+        16.,
+        "short readings clamp at the body size"
+    );
+}

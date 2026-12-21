@@ -153,6 +153,7 @@ impl Shell {
             error: None,
             code: CodeMode::default(),
             overview_scroll: ScrollHandle::default(),
+            markdown_focus: cx.focus_handle(),
             selected_session: None,
             selected_task: None,
             events: Vec::new(),

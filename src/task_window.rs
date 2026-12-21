@@ -8,6 +8,7 @@ use crate::pages::tasks::detail::{
     detail_duration_ms, detail_row, detail_section, format_duration_ms, format_token_total,
 };
 use crate::*;
+use gpui_kit::FocusHandle;
 
 /// 打开时从 `Shell` 抄下的一份任务快照。
 pub(crate) struct TaskWindowPayload {
@@ -23,12 +24,23 @@ pub(crate) struct TaskWindowPayload {
 pub(crate) struct TaskWindow {
     payload: TaskWindowPayload,
     tab: TaskTab,
+    /// 阅读面的焦点句柄（ADR-295）：选中公式后 Ctrl+C 需要焦点链回到 `Root`。
+    focus: Option<FocusHandle>,
 }
 
 impl TaskWindow {
     pub(crate) fn new(payload: TaskWindowPayload) -> Self {
         let tab = payload.tab;
-        Self { payload, tab }
+        Self {
+            payload,
+            tab,
+            focus: None,
+        }
+    }
+
+    pub(crate) fn with_focus(mut self, focus: FocusHandle) -> Self {
+        self.focus = Some(focus);
+        self
     }
 
     fn detail_body(&self, theme: &Theme) -> AnyElement {
@@ -171,7 +183,8 @@ impl TaskWindow {
             .map(str::trim)
             .filter(|text| !text.is_empty());
         let result_body = match result {
-            Some(text) => markdown_view(theme, text, false).into_any_element(),
+            Some(text) => markdown_view(theme, text, false, "task-window", self.focus.as_ref())
+                .into_any_element(),
             None => div()
                 .text_xs()
                 .text_color(theme.muted_foreground)

@@ -11,6 +11,7 @@ use super::detail::{
     collapsible_title, detail_duration_ms, format_duration_ms, format_token_total,
 };
 use crate::*;
+use gpui_kit::FocusHandle;
 use gpui_kit::component::Selectable as _;
 use gpui_kit::component::button::ButtonGroup;
 use gpui_kit::component::collapsible::Collapsible;
@@ -194,7 +195,14 @@ impl Shell {
         // 耗时 / 查看变更元信息行始终留在 Collapsible 的可见子节点里。
         if open {
             let body = if let Some(text) = result {
-                task_result_body(theme, &text, self.task_pane.result_view, false)
+                task_result_body(
+                    theme,
+                    &text,
+                    self.task_pane.result_view,
+                    false,
+                    "panel",
+                    Some(&self.markdown_focus),
+                )
             } else {
                 div()
                     .text_xs()
@@ -377,6 +385,8 @@ impl Shell {
                                 &text,
                                 self.task_pane.result_view,
                                 true,
+                                "fullscreen",
+                                Some(&self.markdown_focus),
                             )),
                     ),
             )
@@ -431,12 +441,14 @@ pub(crate) fn task_result_body(
     text: &str,
     view: TaskResultView,
     fullscreen: bool,
+    scope: &'static str,
+    focus: Option<&FocusHandle>,
 ) -> AnyElement {
     match view {
         TaskResultView::Rendered => div()
             .w_full()
             .min_w(px(0.))
-            .child(markdown_view(theme, text, fullscreen))
+            .child(markdown_view(theme, text, fullscreen, scope, focus))
             .into_any_element(),
         TaskResultView::Source => div()
             .w_full()
