@@ -242,7 +242,7 @@ rules → bridge --end-state replace → record → port.rs → refresh/build �
 | `torch` / `transformers` / `accelerate` / `torchvision` | **丢弃** | 声明了但无任何单元 import |
 | `matplotlib` | `plotters` | 声明了但无单元 import |
 | `python-dotenv` / `dotenv` | `dotenvy` | — |
-| `charset-normalizer` | `charset-normalizer-core` + `encoding_rs` | 检测层按 3.4.9 语义复刻；显式 codec 仍用 `encoding_rs`（ADR-296） |
+| `charset-normalizer` | `charset-normalizer-core` + `encoding_rs` | 检测层按 3.4.9 语义复刻；显式 codec 解码 / 编码用 `charset-normalizer-core` 的 CPython 表 + `legacy/overrides/`（ADR-297），`encoding_rs` 仅剩 UTF-16 有损与 web / vault 解码 |
 
 ## 开放问题
 
@@ -558,3 +558,5 @@ aw_json_editor_filling（lex_1 + h_full，编辑器自身滚动长内容），b
 **数学公式的语义文本、可选中复制与无障碍节点 2026-12-21（ADR-295）**：`ui::markdown_math::math_reading` 用 katex-rs 的 MathML 输出线性化读法（跳过 TeX annotation，分式 / 上下标 / 根式 / 表格按语义顺序，按 `(tex, display)` 缓存）；`ui::markdown::math_element` 给公式外层加 `Role::Math` + `aria_label` / `aria_description`，图片上叠透明字色 `SelectableText`（字号按宽度缩到一行、行高撑满公式图）供拖选与 Ctrl+C；`markdown_view` / `task_result_body` 带 `scope`（panel / fullscreen / window / task-window）与 `track_focus`，`Shell` / 独立结果窗 / 任务窗提供焦点句柄；`tests/markdown.rs` 新增 3 项，全工作区 866 项通过；实拍拖选块级与行内公式并 Ctrl+C 得到线性化读法。
 
 **编码探测补齐 charset-normalizer 3.4.9 语义 2026-12-21（ADR-296）**：`agent-rs` 增加 `charset-normalizer-core` 3.5.1，新增 `text_encoding/detector.rs`（复刻 `from_bytes` 3.4.9 的预声明 / BOM / IANA 顺序、chaos / coherence、早停与 fallback，取前 3 个候选）与 `text_encoding/mess.rs`（3.4.9 的 CJK / Unprintable / SuperWeirdWord 公式与分块循环）；`suggest_encodings` 改为 BOM → 检测器前 3 候选（`1 - chaos` 置信度）→ CPython 兼容试解码，`canonical_hint_encoding` 归一 99 个 IANA 名，`decode_capture` 用同一解码器；三个生成器去掉禁用检测器的 monkeypatch，重生成 `text_encoding.json`（suggest 17 / capture 10 例）、`read_limits.json`、`tools.json`，测试逐字比较建议列表；全工作区 866 项通过，三次变红验证通过。
+
+**显式文件编码覆盖检测器全部 codec 2026-12-21（ADR-297）**：`text_encoding` 拆出 `legacy/{mod,encode,stateful,incremental,tests}.rs` 与生成目录 `overrides/`；`canonical_encoding` 改用 `charset-normalizer-core::utils::iana_lookup`（CPython 3.12 别名快照），支持检测器可命名的 98 个唯一 codec + `utf-8-sig`；解码走 `decode_strict` + 单调二分 `error_offset`，编码按解码表反查 + `overrides/`（cp932 6 / cp950 11 / shift_jis 2 / euc_jp 2 / euc_jis_2004 1138 / euc_jisx0213 1140），`gb18030` 4 字节用 `GB4_SEGS`，`euc_kr` 复刻 8 字节谚文分解，`utf-7` / `hz` / `iso2022_*` 为显式状态机，`IncrementalDecoder` 支持全部 codec 的跨块缓冲与状态前缀；新增 `gen_codec_overrides.py` / `gen_codec_hashes.py` → `codec_hashes.json` 全量映射哈希、`text_encoding_test.rs` 两项，`gen_text_encoding.py` / `gen_tools.py`（`encoding_cp1251` 场景）重生成；全工作区 870 项通过，三项变红验证通过。

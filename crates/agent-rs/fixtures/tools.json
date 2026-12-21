@@ -3272,6 +3272,212 @@
     "out.bin": "tdrSu9DQo7rW0M7ECg=="
    },
    "factories": "exec"
+  },
+  {
+   "name": "encoding_cp1251",
+   "initial_files": {
+    "cp1251.txt": "z/Do4uXyLCDs6PAhCsLy7vDg/yDx8vDu6uAuCg=="
+   },
+   "calls": [
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "cp1251.txt"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "error": "Cannot decode the file as utf-8; retry with the correct 'encoding'.",
+       "reason": "decode_failed",
+       "path": "cp1251.txt",
+       "encoding": "utf-8",
+       "byte_offset": 0,
+       "suggested_encodings": [
+        {
+         "encoding": "cp1251",
+         "source": "charset-normalizer",
+         "confidence": 1.0
+        },
+        {
+         "encoding": "mac-cyrillic",
+         "source": "charset-normalizer",
+         "confidence": 0.846
+        },
+        {
+         "encoding": "cp1252",
+         "source": "trial",
+         "confidence": null
+        },
+        {
+         "encoding": "iso8859-1",
+         "source": "trial",
+         "confidence": 0.0,
+         "note": "decodes any byte sequence, so it proves nothing"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "cp1251.txt",
+      "encoding": "cp1251"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "cp1251.txt",
+       "encoding": "cp1251",
+       "bom": false,
+       "start_line": 1,
+       "end_line": 2,
+       "returned_lines": 2,
+       "total_lines": 2,
+       "truncated": false,
+       "file_bytes_read": 28,
+       "token_budget": {
+        "ok": true,
+        "tokens": 18,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\tПривет, мир!\n2\tВторая строка.\n"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "cp1251.txt",
+      "old_string": "Привет",
+      "new_string": "Здравствуй",
+      "encoding": "cp1251"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file cp1251.txt has been updated successfully.",
+      "category": "file_edit",
+      "title": "File edit: cp1251.txt",
+      "details": {
+       "success": true,
+       "file_path": "cp1251.txt",
+       "encoding": "cp1251",
+       "bom": false,
+       "old_string": "Привет",
+       "new_string": "Здравствуй",
+       "inserted_line_ending": "\n",
+       "replace_all": false,
+       "match_count": 1,
+       "original_file": "Привет, мир!\nВторая строка.\n",
+       "structured_patch": [
+        {
+         "oldStart": 1,
+         "oldLines": 2,
+         "newStart": 1,
+         "newLines": 2,
+         "lines": [
+          "-Привет, мир!",
+          "+Здравствуй, мир!",
+          " Вторая строка."
+         ]
+        }
+       ],
+       "gitDiff": "diff --git a/cp1251.txt b/cp1251.txt\n--- a/cp1251.txt\n+++ b/cp1251.txt\n@@ -1,2 +1,2 @@\n-Привет, мир!\n+Здравствуй, мир!\n Вторая строка.\n"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "cp1251.txt",
+      "encoding": "windows-1251"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "cp1251.txt",
+       "encoding": "cp1251",
+       "bom": false,
+       "start_line": 1,
+       "end_line": 2,
+       "returned_lines": 2,
+       "total_lines": 2,
+       "truncated": false,
+       "file_bytes_read": 32,
+       "token_budget": {
+        "ok": true,
+        "tokens": 21,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\tЗдравствуй, мир!\n2\tВторая строка.\n"
+      }
+     }
+    },
+    {
+     "tool": "write_file",
+     "args": {
+      "file_path": "new_cp1251.txt",
+      "content": "Новый файл\n",
+      "encoding": "windows-1251"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file new_cp1251.txt has been created successfully.",
+      "category": "file_write",
+      "title": "File write: new_cp1251.txt",
+      "details": {
+       "success": true,
+       "file_path": "new_cp1251.txt",
+       "encoding": "cp1251",
+       "bom": false,
+       "created": true,
+       "inserted_line_ending": "\n",
+       "bytes_written": 11
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "new_cp1251.txt",
+      "encoding": "cp1251"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "new_cp1251.txt",
+       "encoding": "cp1251",
+       "bom": false,
+       "start_line": 1,
+       "end_line": 1,
+       "returned_lines": 1,
+       "total_lines": 1,
+       "truncated": false,
+       "file_bytes_read": 11,
+       "token_budget": {
+        "ok": true,
+        "tokens": 8,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\tНовый файл\n"
+      }
+     }
+    }
+   ],
+   "after_files": {
+    "cp1251.txt": "x+Tw4OLx8uLz6Swg7OjwIQrC8u7w4P8g8fLw7urgLgo=",
+    "new_cp1251.txt": "ze7i++kg9ODp6wo="
+   },
+   "factories": "file"
   }
  ]
 }

@@ -1,7 +1,10 @@
 //! Codec mechanics behind `text_encoding`: strict and lossy decoding plus
 //! strict encoding. UTF-16/32, ASCII, latin-1 and cp1252 are implemented
 //! directly so strict errors and byte offsets stay close to CPython's codecs;
-//! the legacy East-Asian and Windows codecs use `encoding_rs`.
+//! every other codec the detector can name goes through `legacy/`
+//! (CPython-compatible tables from `charset-normalizer-core`).
+
+use super::legacy;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Codec {
@@ -13,31 +16,10 @@ pub(super) enum Codec {
     Utf32Le,
     Utf32Be,
     Utf32,
-    Gb18030,
-    Gbk,
-    Big5,
-    ShiftJis,
-    Cp932,
-    EucKr,
     Cp1252,
     Latin1,
     Ascii,
-}
-
-impl Codec {
-    fn encoding_rs(self) -> Option<&'static encoding_rs::Encoding> {
-        Some(match self {
-            Codec::Utf8 | Codec::Utf8Sig => encoding_rs::UTF_8,
-            Codec::Utf16Le | Codec::Utf16 => encoding_rs::UTF_16LE,
-            Codec::Utf16Be => encoding_rs::UTF_16BE,
-            Codec::Gb18030 => encoding_rs::GB18030,
-            Codec::Gbk => encoding_rs::GBK,
-            Codec::Big5 => encoding_rs::BIG5,
-            Codec::ShiftJis | Codec::Cp932 => encoding_rs::SHIFT_JIS,
-            Codec::EucKr => encoding_rs::EUC_KR,
-            _ => return None,
-        })
-    }
+    Legacy(&'static str),
 }
 
 pub(super) fn codec_for_canonical(name: &str) -> Option<Codec> {
@@ -50,16 +32,15 @@ pub(super) fn codec_for_canonical(name: &str) -> Option<Codec> {
         "utf-32" => Codec::Utf32,
         "utf-32-le" => Codec::Utf32Le,
         "utf-32-be" => Codec::Utf32Be,
-        "gb18030" => Codec::Gb18030,
-        "gbk" => Codec::Gbk,
-        "big5" => Codec::Big5,
-        "shift_jis" => Codec::ShiftJis,
-        "cp932" => Codec::Cp932,
-        "euc_kr" => Codec::EucKr,
         "cp1252" => Codec::Cp1252,
         "iso8859-1" => Codec::Latin1,
         "ascii" => Codec::Ascii,
-        _ => return None,
+        other => Codec::Legacy(
+            legacy::LEGACY_CANONICALS
+                .binary_search(&other)
+                .ok()
+                .map(|index| legacy::LEGACY_CANONICALS[index])?,
+        ),
     })
 }
 
@@ -81,7 +62,7 @@ pub(super) fn decode_body(codec: Codec, body: &[u8]) -> Result<String, usize> {
             None => Ok(body.iter().map(|byte| char::from(*byte)).collect()),
         },
         Codec::Cp1252 => decode_cp1252(body),
-        _ => decode_legacy(codec, body),
+        Codec::Legacy(canonical) => legacy::decode(canonical, body),
     }
 }
 
@@ -204,38 +185,16 @@ fn decode_cp1252(body: &[u8]) -> Result<String, usize> {
     Ok(out)
 }
 
-fn decode_legacy(codec: Codec, body: &[u8]) -> Result<String, usize> {
-    let encoding = codec.encoding_rs().expect("legacy codec");
-    let mut decoder = encoding.new_decoder_without_bom_handling();
-    let capacity = decoder
-        .max_utf8_buffer_length_without_replacement(body.len())
-        .unwrap_or_else(|| body.len().saturating_mul(3).saturating_add(16));
-    let mut out = String::with_capacity(capacity);
-    let (result, read) = decoder.decode_to_string_without_replacement(body, &mut out, true);
-    match result {
-        encoding_rs::DecoderResult::InputEmpty => Ok(out),
-        encoding_rs::DecoderResult::Malformed(malformed, consumed_after) => {
-            let malformed = usize::from(malformed);
-            let consumed_after = usize::from(consumed_after);
-            let offset = read
-                .saturating_sub(malformed)
-                .saturating_sub(consumed_after);
-            Err(offset)
-        }
-        encoding_rs::DecoderResult::OutputFull => Err(0),
-    }
-}
-
 /// Incremental strict decoder for `read_file`'s streaming line reader.
 ///
 /// Same codecs and error offsets as [`decode_body`], but keeps an incomplete
-/// trailing sequence (and, for legacy codecs, `encoding_rs`'s decoder state)
+/// trailing sequence (and, for stateful legacy codecs, the designation prefix)
 /// between chunks so a large file can be read line by line without loading it
 /// whole. `Err(offset)` is the absolute byte offset of the first invalid byte.
 pub struct IncrementalDecoder {
     codec: Codec,
     pending: Vec<u8>,
-    legacy: Option<encoding_rs::Decoder>,
+    legacy_prefix: Vec<u8>,
     fed: usize,
 }
 
@@ -244,9 +203,7 @@ impl IncrementalDecoder {
         Self {
             codec,
             pending: Vec::new(),
-            legacy: codec
-                .encoding_rs()
-                .map(|encoding| encoding.new_decoder_without_bom_handling()),
+            legacy_prefix: Vec::new(),
             fed: 0,
         }
     }
@@ -255,6 +212,10 @@ impl IncrementalDecoder {
     pub(super) fn decode(&mut self, chunk: &[u8], out: &mut String) -> Result<(), usize> {
         let base = self.fed - self.pending.len();
         self.fed += chunk.len();
+        if let Codec::Legacy(canonical) = self.codec {
+            self.pending.extend_from_slice(chunk);
+            return self.decode_legacy_chunk(canonical, base, out);
+        }
         match self.codec {
             Codec::Utf8 | Codec::Utf8Sig => {
                 let mut combined = std::mem::take(&mut self.pending);
@@ -328,10 +289,7 @@ impl IncrementalDecoder {
                 Ok(text) => out.push_str(&text),
                 Err(index) => return Err(base + index),
             },
-            _ => {
-                let decoder = self.legacy.as_mut().expect("legacy decoder");
-                decode_legacy_chunk(decoder, chunk, base, out, false)?;
-            }
+            Codec::Legacy(_) => unreachable!("handled above"),
         }
         Ok(())
     }
@@ -339,6 +297,20 @@ impl IncrementalDecoder {
     /// Flush at end of file; an incomplete trailing sequence is an error.
     pub(super) fn finish(&mut self, out: &mut String) -> Result<(), usize> {
         let base = self.fed - self.pending.len();
+        if let Codec::Legacy(canonical) = self.codec {
+            let mut combined = std::mem::take(&mut self.legacy_prefix);
+            combined.extend_from_slice(&self.pending);
+            return match legacy::decode(canonical, &combined) {
+                Ok(text) => {
+                    out.push_str(&text);
+                    self.pending.clear();
+                    Ok(())
+                }
+                Err(offset) => {
+                    Err(base + offset.saturating_sub(combined.len() - self.pending.len()))
+                }
+            };
+        }
         match self.codec {
             Codec::Utf8 | Codec::Utf8Sig | Codec::Utf32Le | Codec::Utf32 | Codec::Utf32Be => {
                 if self.pending.is_empty() {
@@ -362,42 +334,60 @@ impl IncrementalDecoder {
                 }
             }
             Codec::Latin1 | Codec::Ascii | Codec::Cp1252 => Ok(()),
-            _ => {
-                let decoder = self.legacy.as_mut().expect("legacy decoder");
-                decode_legacy_chunk(decoder, &[], self.fed, out, true)
-            }
+            Codec::Legacy(_) => unreachable!("handled above"),
         }
     }
-}
 
-fn decode_legacy_chunk(
-    decoder: &mut encoding_rs::Decoder,
-    chunk: &[u8],
-    chunk_offset: usize,
-    out: &mut String,
-    last: bool,
-) -> Result<(), usize> {
-    let mut read = 0_usize;
-    loop {
-        out.reserve(
-            chunk
-                .len()
-                .saturating_sub(read)
-                .saturating_mul(3)
-                .saturating_add(16),
-        );
-        let (result, consumed) =
-            decoder.decode_to_string_without_replacement(&chunk[read..], out, last);
-        read += consumed;
-        match result {
-            encoding_rs::DecoderResult::InputEmpty => return Ok(()),
-            encoding_rs::DecoderResult::OutputFull => continue,
-            encoding_rs::DecoderResult::Malformed(malformed, consumed_after) => {
-                let malformed = usize::from(malformed);
-                let consumed_after = usize::from(consumed_after);
-                return Err((chunk_offset + read)
-                    .saturating_sub(malformed)
-                    .saturating_sub(consumed_after));
+    fn decode_legacy_chunk(
+        &mut self,
+        canonical: &str,
+        base: usize,
+        out: &mut String,
+    ) -> Result<(), usize> {
+        if canonical == "utf-7" {
+            // A trailing `+base64` shift has no terminator yet; CPython would
+            // accept it at EOF (zero padding) or reject it, but the next chunk
+            // may still extend it, so hold it back until it is closed.
+            if let Some(open) = legacy::utf7_open_shift(&self.pending) {
+                if open > 0 {
+                    match legacy::decode(canonical, &self.pending[..open]) {
+                        Ok(text) => out.push_str(&text),
+                        Err(offset) => return Err(base + offset),
+                    }
+                    self.pending = self.pending[open..].to_vec();
+                }
+                return Ok(());
+            }
+        }
+        let prefix = self.legacy_prefix.clone();
+        let mut combined = prefix.clone();
+        combined.extend_from_slice(&self.pending);
+        match legacy::decode(canonical, &combined) {
+            Ok(text) => {
+                out.push_str(&text);
+                if legacy::is_stateful(canonical) {
+                    self.legacy_prefix = legacy::state_prefix(canonical, &combined);
+                }
+                self.pending.clear();
+                Ok(())
+            }
+            Err(offset) => {
+                let index = offset.saturating_sub(prefix.len());
+                if index < self.pending.len() {
+                    let mut consumed = prefix;
+                    consumed.extend_from_slice(&self.pending[..index]);
+                    if legacy::incomplete_tail(canonical, &consumed, &self.pending[index..]) {
+                        if let Ok(text) = legacy::decode(canonical, &consumed) {
+                            out.push_str(&text);
+                        }
+                        if legacy::is_stateful(canonical) {
+                            self.legacy_prefix = legacy::state_prefix(canonical, &consumed);
+                        }
+                        self.pending = self.pending[index..].to_vec();
+                        return Ok(());
+                    }
+                }
+                Err(base + index)
             }
         }
     }
@@ -439,10 +429,7 @@ pub(super) fn decode_lossy_body(codec: Codec, body: &[u8]) -> String {
                 }
             })
             .collect(),
-        _ => {
-            let encoding = codec.encoding_rs().expect("legacy codec");
-            encoding.decode_without_bom_handling(body).0.into_owned()
-        }
+        Codec::Legacy(canonical) => legacy::decode_lossy(canonical, body),
     }
 }
 
@@ -545,22 +532,7 @@ pub(super) fn encode_body(codec: Codec, text: &str) -> Result<Vec<u8>, usize> {
             }
             Ok(bytes)
         }
-        _ => {
-            let encoding = codec.encoding_rs().expect("legacy codec");
-            let (bytes, _, had_errors) = encoding.encode(text);
-            if !had_errors {
-                return Ok(bytes.into_owned());
-            }
-            for (index, character) in text.char_indices() {
-                let mut buffer = [0_u8; 4];
-                let single = character.encode_utf8(&mut buffer);
-                let (_, _, failed) = encoding.encode(single);
-                if failed {
-                    return Err(index);
-                }
-            }
-            Ok(bytes.into_owned())
-        }
+        Codec::Legacy(canonical) => legacy::encode(canonical, text),
     }
 }
 

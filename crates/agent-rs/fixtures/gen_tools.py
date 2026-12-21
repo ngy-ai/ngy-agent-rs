@@ -442,6 +442,36 @@ def gen_tools() -> None:
             ],
             "exec",
         ),
+        run_scenario(
+            "encoding_cp1251",
+            {
+                "cp1251.txt": b64("Привет, мир!\nВторая строка.\n".encode("cp1251")),
+            },
+            [
+                ("read_file", {"file_path": "cp1251.txt"}),
+                ("read_file", {"file_path": "cp1251.txt", "encoding": "cp1251"}),
+                (
+                    "edit_file",
+                    {
+                        "file_path": "cp1251.txt",
+                        "old_string": "Привет",
+                        "new_string": "Здравствуй",
+                        "encoding": "cp1251",
+                    },
+                ),
+                ("read_file", {"file_path": "cp1251.txt", "encoding": "windows-1251"}),
+                (
+                    "write_file",
+                    {
+                        "file_path": "new_cp1251.txt",
+                        "content": "Новый файл\n",
+                        "encoding": "windows-1251",
+                    },
+                ),
+                ("read_file", {"file_path": "new_cp1251.txt", "encoding": "cp1251"}),
+            ],
+            "file",
+        ),
     ]
     write_json("tools.json", {"scenarios": scenarios})
 

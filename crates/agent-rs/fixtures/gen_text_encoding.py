@@ -38,6 +38,12 @@ def canonical_cases():
         "utf8",
         "UTF-8",
         "utf_8",
+        "utf_8_sig",
+        "utf_8_sig ",
+        "windows.1252",
+        "iso.8859.2",
+        "utf.8",
+        "cp.1252",
         "utf-8-sig",
         "utf_16",
         "UTF-16LE",
@@ -45,18 +51,54 @@ def canonical_cases():
         "utf-32",
         "utf-32-le",
         "utf-32-be",
+        "utf7",
+        "utf-7",
         "gb18030",
         "GBK",
         "cp936",
+        "gb2312",
         "big5",
+        "big5hkscs",
+        "big5-hkscs",
+        "cp950",
+        "cp949",
         "shift_jis",
         "shift-jis",
         "sjis",
         "cp932",
+        "shift_jis_2004",
+        "shift_jisx0213",
+        "euc_jp",
+        "euc-jis",
+        "euc_jis_2004",
+        "euc_jisx0213",
         "euc-kr",
         "euckr",
+        "johab",
+        "hz",
+        "iso2022_jp",
+        "iso2022_jp_2",
+        "iso2022_kr",
         "cp1252",
         "windows-1252",
+        "cp1250",
+        "windows-1250",
+        "cp1251",
+        "windows-1251",
+        "koi8-r",
+        "koi8_u",
+        "iso-8859-2",
+        "iso8859_2",
+        "macintosh",
+        "mac-roman",
+        "hp-roman8",
+        "tis-620",
+        "mac-cyrillic",
+        "cp437",
+        "cp850",
+        "cp866",
+        "ptcp154",
+        "kz1048",
         "latin-1",
         "latin1",
         "iso-8859-1",
@@ -130,6 +172,33 @@ def decode_case(raw: bytes, encoding=None):
 
 def decode_cases():
     gbk_text = "第一行：中文\n第二行：内容\n".encode("gbk")
+    cp1251_text = "Всеки човек има право на образование.\n".encode("cp1251")
+    cp1250_text = "Příliš žluťoučký kůň úpěl ďábelské ódy.\n".encode("cp1250")
+    iso8859_2_text = "Zażółć gęślą jaźń\n".encode("iso8859-2")
+    koi8_r_text = "Привет, мир!\n".encode("koi8-r")
+    mac_roman_text = "Café déjà vu, garçon.\n".encode("mac_roman")
+    cp437_text = "Café £ ¥\n".encode("cp437")
+    cp850_text = "Café £ ¥\n".encode("cp850")
+    tis620_text = "สวัสดีครับ\n".encode("tis-620")
+    big5hkscs_text = "香港嘅嘢\n".encode("big5hkscs")
+    cp949_text = "똠방각하\n".encode("cp949")
+    cp950_text = "繁體中文\n".encode("cp950")
+    gb2312_text = "中文简体\n".encode("gb2312")
+    euc_jp_text = "日本語と丂\n".encode("euc_jp")
+    euc_jis_2004_text = "日本語殛\n".encode("euc_jis_2004")
+    euc_jisx0213_text = "日本語鬝\n".encode("euc_jisx0213")
+    sjis_2004_text = "日本語俱\n".encode("shift_jis_2004")
+    sjis_x0213_text = "日本語殛\n".encode("shift_jisx0213")
+    johab_text = "한글\n".encode("johab")
+    hz_text = "中文~abc\n".encode("hz")
+    iso_jp_text = "a日¥b本\x1b\u3000\n".encode("iso2022_jp")
+    iso_jp1_text = "丂é\n".encode("iso2022_jp_1")
+    iso_jp2_text = "①한中文丂\n".encode("iso2022_jp_2")
+    iso_jp2004_text = "①丂𠀋\n".encode("iso2022_jp_2004")
+    iso_jp3_text = "①丂𠀋\n".encode("iso2022_jp_3")
+    iso_jpext_text = "ｱｲｳ¥丂\n".encode("iso2022_jp_ext")
+    iso_kr_text = "a한글b\n".encode("iso2022_kr")
+    utf7_text = "a+日b+～\n".encode("utf-7")
     cases = [
         (b"hello\n", None),
         (codecs.BOM_UTF8 + b"hello\n", None),
@@ -162,6 +231,55 @@ def decode_cases():
         (b"plain", "ascii"),
         (b"\x80", "ascii"),
         (b"hi", "utf-8-sig"),
+        (cp1251_text, "cp1251"),
+        (cp1251_text, "windows-1251"),
+        (cp1250_text, "cp1250"),
+        (iso8859_2_text, "iso-8859-2"),
+        (koi8_r_text, "koi8-r"),
+        (mac_roman_text, "mac-roman"),
+        (cp437_text, "cp437"),
+        (cp850_text, "cp850"),
+        (tis620_text, "tis-620"),
+        (big5hkscs_text, "big5hkscs"),
+        (cp949_text, "cp949"),
+        (cp950_text, "cp950"),
+        (gb2312_text, "gb2312"),
+        (euc_jp_text, "euc_jp"),
+        (euc_jis_2004_text, "euc_jis_2004"),
+        (euc_jisx0213_text, "euc_jisx0213"),
+        (sjis_2004_text, "shift_jis_2004"),
+        (sjis_x0213_text, "shift_jisx0213"),
+        (johab_text, "johab"),
+        (hz_text, "hz"),
+        (iso_jp_text, "iso2022_jp"),
+        (iso_jp1_text, "iso2022_jp_1"),
+        (iso_jp2_text, "iso2022_jp_2"),
+        (iso_jp2004_text, "iso2022_jp_2004"),
+        (iso_jp3_text, "iso2022_jp_3"),
+        (iso_jpext_text, "iso2022_jp_ext"),
+        (iso_kr_text, "iso2022_kr"),
+        (utf7_text, "utf-7"),
+        # invalid bytes and truncated sequences: byte_offset must match
+        (b"abc\x98def", "cp1251"),
+        (b"abc\x81", "cp1250"),
+        (b"ab\xffcd", "koi8-r"),
+        (b"\xa1\x40\xa1", "big5"),
+        (b"abc\x81", "big5hkscs"),
+        (b"abc\x8f\xa1", "euc_jp"),
+        (b"abc\x8f\xa1\xa1\xff", "euc_jp"),
+        (b"abc\x81\x30\x81", "gb18030"),
+        (b"abc\x81\x30\x81\x30\xff", "gb18030"),
+        (b"abc~", "hz"),
+        (b"abc~{AB", "hz"),
+        (b"abc\x1b$", "iso2022_jp"),
+        (b"abc\x1b$B!", "iso2022_jp"),
+        (b"abc\x1b(Jx\x80", "iso2022_jp"),
+        (b"abc\x1b$)C\x0e\x80", "iso2022_kr"),
+        (b"abc+xyz", "utf-7"),
+        (b"abc+AG!", "utf-7"),
+        (b"abc\x80def", "utf-7"),
+        (b"\xa4\xd4", "euc_kr"),
+        (b"abc\x87\x40", "cp932"),
     ]
     return [decode_case(raw, encoding) for raw, encoding in cases]
 
@@ -199,6 +317,58 @@ def encode_cases():
         ("é", "latin-1"),
         ("hi", "nope"),
         ("hi", ""),
+        ("Всеки човек\n", "cp1251"),
+        ("Příliš žluťoučký kůň\n", "cp1250"),
+        ("Zażółć gęślą jaźń\n", "iso8859-2"),
+        ("Привет, мир!\n", "koi8-r"),
+        ("Café déjà vu\n", "mac-roman"),
+        ("Café £ ¥\n", "cp437"),
+        ("Café £ ¥\n", "cp850"),
+        ("สวัสดีครับ\n", "tis-620"),
+        ("€", "cp1250"),
+        ("한", "cp1251"),
+        ("香港嘅嘢\n", "big5hkscs"),
+        ("똠방각하\n", "cp949"),
+        ("繁體中文\n", "cp950"),
+        ("中文简体\n", "gb2312"),
+        ("日本語と丂\n", "euc_jp"),
+        ("日本語殛\n", "euc_jis_2004"),
+        ("日本語鬝\n", "euc_jisx0213"),
+        ("日本語俱\n", "shift_jis_2004"),
+        ("日本語俱\n", "shift_jisx0213"),
+        ("한글\n", "johab"),
+        ("😀", "big5"),
+        ("😀", "cp949"),
+        ("😀", "gb2312"),
+        # duplicate mappings: CPython's choice, not a plain reverse lookup
+        ("≪", "cp932"),
+        ("∑", "cp932"),
+        ("十", "big5"),
+        ("═", "cp950"),
+        ("¥", "shift_jis"),
+        ("‾", "euc_jp"),
+        ("¢", "cp932"),
+        ("殛", "euc_jis_2004"),
+        ("鬝", "euc_jisx0213"),
+        # euc_kr decomposes UHC syllables into jamo
+        ("갂", "euc_kr"),
+        ("ㅤ", "euc_kr"),
+        ("갂", "cp949"),
+        # stateful encoders
+        ("a+日b+～\n", "utf-7"),
+        ("日+", "utf-7"),
+        ("a~b中文~", "hz"),
+        ("a日¥b本\x1b\u3000\n", "iso2022_jp"),
+        ("丂é", "iso2022_jp_1"),
+        ("①한中文丂", "iso2022_jp_2"),
+        ("①丂𠀋", "iso2022_jp_2004"),
+        ("①丂𠀋", "iso2022_jp_3"),
+        ("ｱｲｳ¥丂", "iso2022_jp_ext"),
+        ("a한글b", "iso2022_kr"),
+        ("한", "iso2022_jp"),
+        ("～", "iso2022_jp_2004"),
+        ("～", "iso2022_jp_3"),
+        ("¥", "iso2022_jp_2004"),
     ]
     return [encode_case(text, encoding) for text, encoding in cases]
 

@@ -10,14 +10,18 @@
 //! falls back to trial decodes when it is unavailable. Rust ports the
 //! detector's 3.4.9 ranking and uses CPython-compatible trial decoding
 //! (`detector.rs`), so the suggestion list follows the source with the
-//! package installed. Explicit file decoding still uses the codecs in
-//! `codec.rs` (WHATWG mappings for legacy encodings); UTF-16/32, ASCII,
-//! latin-1 and cp1252 are implemented directly.
+//! package installed. Explicit file decoding covers every codec the detector
+//! can name: UTF-16/32, ASCII, latin-1 and cp1252 are implemented directly in
+//! `codec.rs`, and the rest use CPython's own codec tables via
+//! `charset-normalizer-core` (`legacy/`).
 
 mod codec;
 mod detector;
+mod legacy;
 mod mess;
+mod overrides;
 
+use charset_normalizer_core::utils::iana_lookup;
 use codec::{Codec, codec_for_canonical, decode_body, decode_lossy_body, encode_body};
 use serde_json::{Map, Value, json};
 
@@ -120,6 +124,12 @@ impl TextEncodingError {
 }
 
 /// Python's `codecs.lookup(name).name` for the codecs this port supports.
+///
+/// CPython normalizes the name (`encodings.normalize_encoding`, lowercased),
+/// resolves it through the alias table (`charset-normalizer-core` carries the
+/// CPython 3.12 alias snapshot), then imports `encodings.<name>`; a dotted
+/// name only survives when the underscored form is an alias (not a module),
+/// which is why `windows.1252` works but `utf.8` does not.
 pub fn canonical_encoding(name: &str) -> Option<String> {
     let trimmed = name.trim();
     let cleaned = if trimmed.is_empty() {
@@ -127,36 +137,71 @@ pub fn canonical_encoding(name: &str) -> Option<String> {
     } else {
         trimmed
     };
-    let mut key = String::with_capacity(cleaned.len());
-    for character in cleaned.chars() {
-        key.push(match character {
-            ' ' | '\t' | '\n' | '\r' | '-' | '.' => '_',
-            other => other.to_ascii_lowercase(),
-        });
-    }
-    let canonical = match key.as_str() {
-        "utf_8" | "utf8" | "u8" | "utf" | "cp65001" => "utf-8",
-        "utf_8_sig" | "utf8_sig" => "utf-8-sig",
-        "utf_16" | "utf16" | "u16" => "utf-16",
-        "utf_16_le" | "utf16le" | "utf_16le" => "utf-16-le",
-        "utf_16_be" | "utf16be" | "utf_16be" => "utf-16-be",
-        "utf_32" | "utf32" | "u32" => "utf-32",
-        "utf_32_le" | "utf32le" | "utf_32le" => "utf-32-le",
-        "utf_32_be" | "utf32be" | "utf_32be" => "utf-32-be",
-        "gb18030" | "gb_18030" => "gb18030",
-        "gbk" | "cp936" | "ms936" | "936" | "windows_936" => "gbk",
-        "big5" | "big5_tw" | "csbig5" => "big5",
-        "shift_jis" | "shiftjis" | "sjis" | "csshiftjis" => "shift_jis",
-        "cp932" | "ms932" | "windows_31j" | "sjis_open" => "cp932",
-        "euc_kr" | "euckr" | "korean" | "ksc5601" | "ks_c_5601" | "ksc_5601" => "euc_kr",
-        "cp1252" | "windows_1252" | "1252" => "cp1252",
-        "latin_1" | "latin1" | "latin" | "iso_8859_1" | "iso8859_1" | "iso8859" | "l1"
-        | "cp819" | "8859" => "iso8859-1",
-        "ascii" | "us_ascii" | "646" | "cp367" | "csascii" | "ibm367" | "iso646_us"
-        | "iso_ir_6" | "us" => "ascii",
-        _ => return None,
+    let normalized = normalize_codec_name(cleaned);
+    let iana = if normalized == "utf_8_sig" {
+        "utf_8_sig"
+    } else if normalized.contains('.') {
+        let underscored = normalized.replace('.', "_");
+        iana_lookup(&underscored).filter(|iana| *iana != underscored)?
+    } else {
+        iana_lookup(&normalized)?
     };
-    Some(canonical.to_string())
+    canonical_from_iana(iana)
+}
+
+/// `encodings.normalize_encoding` (ASCII alphanumerics and `.` survive, other
+/// runs collapse to one `_`) with CPython's lowercase lookup.
+fn normalize_codec_name(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    let mut punct = false;
+    for character in name.chars() {
+        if character.is_alphanumeric() || character == '.' {
+            if punct && !out.is_empty() {
+                out.push('_');
+            }
+            if character.is_ascii() {
+                out.push(character.to_ascii_lowercase());
+            }
+            punct = false;
+        } else {
+            punct = true;
+        }
+    }
+    out
+}
+
+/// Map an IANA codec name (as `charset-normalizer-core` spells it) to CPython's
+/// `codecs.lookup().name` spelling, when the codec is one this port supports.
+fn canonical_from_iana(iana: &str) -> Option<String> {
+    let canonical = if let Some(suffix) = iana.strip_prefix("iso8859_") {
+        format!("iso8859-{suffix}")
+    } else {
+        match iana {
+            "latin_1" => "iso8859-1".to_string(),
+            "utf_8" => "utf-8".to_string(),
+            "utf_8_sig" => "utf-8-sig".to_string(),
+            "utf_16" => "utf-16".to_string(),
+            "utf_16_le" => "utf-16-le".to_string(),
+            "utf_16_be" => "utf-16-be".to_string(),
+            "utf_32" => "utf-32".to_string(),
+            "utf_32_le" => "utf-32-le".to_string(),
+            "utf_32_be" => "utf-32-be".to_string(),
+            "utf_7" => "utf-7".to_string(),
+            "hp_roman8" => "hp-roman8".to_string(),
+            "koi8_r" => "koi8-r".to_string(),
+            "koi8_t" => "koi8-t".to_string(),
+            "koi8_u" => "koi8-u".to_string(),
+            "mac_cyrillic" => "mac-cyrillic".to_string(),
+            "mac_greek" => "mac-greek".to_string(),
+            "mac_iceland" => "mac-iceland".to_string(),
+            "mac_latin2" => "mac-latin2".to_string(),
+            "mac_roman" => "mac-roman".to_string(),
+            "mac_turkish" => "mac-turkish".to_string(),
+            "tis_620" => "tis-620".to_string(),
+            other => other.to_string(),
+        }
+    };
+    codec_for_canonical(&canonical).map(|_| canonical)
 }
 
 /// Return `(bom_bytes, encoding)` when `raw` starts with a known BOM.
@@ -334,61 +379,8 @@ pub fn suggest_encodings(raw: &[u8]) -> Vec<Value> {
 }
 
 /// `codecs.lookup(name).name` for the names `charset-normalizer` can return.
-///
-/// `canonical_encoding` intentionally stays limited to the codecs this crate
-/// decodes explicitly; detector hints also name encodings such as `cp1251` or
-/// `mac-iceland`, whose CPython canonical spelling still belongs in the hint.
 fn canonical_hint_encoding(name: &str) -> Option<String> {
-    if let Some(canonical) = canonical_encoding(name) {
-        return Some(canonical);
-    }
-    let normalized: String = name
-        .trim()
-        .chars()
-        .map(|character| match character {
-            ' ' | '\t' | '\n' | '\r' | '-' | '.' => '_',
-            other => other.to_ascii_lowercase(),
-        })
-        .collect();
-    let iana = charset_normalizer_core::utils::iana_lookup(&normalized)?;
-    let canonical = match iana {
-        "hp_roman8" => "hp-roman8",
-        "iso8859_10" => "iso8859-10",
-        "iso8859_11" => "iso8859-11",
-        "iso8859_13" => "iso8859-13",
-        "iso8859_14" => "iso8859-14",
-        "iso8859_15" => "iso8859-15",
-        "iso8859_16" => "iso8859-16",
-        "iso8859_2" => "iso8859-2",
-        "iso8859_3" => "iso8859-3",
-        "iso8859_4" => "iso8859-4",
-        "iso8859_5" => "iso8859-5",
-        "iso8859_6" => "iso8859-6",
-        "iso8859_7" => "iso8859-7",
-        "iso8859_8" => "iso8859-8",
-        "iso8859_9" => "iso8859-9",
-        "koi8_r" => "koi8-r",
-        "koi8_t" => "koi8-t",
-        "koi8_u" => "koi8-u",
-        "latin_1" => "iso8859-1",
-        "mac_cyrillic" => "mac-cyrillic",
-        "mac_greek" => "mac-greek",
-        "mac_iceland" => "mac-iceland",
-        "mac_latin2" => "mac-latin2",
-        "mac_roman" => "mac-roman",
-        "mac_turkish" => "mac-turkish",
-        "tis_620" => "tis-620",
-        "utf_7" => "utf-7",
-        "utf_8" => "utf-8",
-        "utf_16" => "utf-16",
-        "utf_16_be" => "utf-16-be",
-        "utf_16_le" => "utf-16-le",
-        "utf_32" => "utf-32",
-        "utf_32_be" => "utf-32-be",
-        "utf_32_le" => "utf-32-le",
-        other => other,
-    };
-    Some(canonical.to_string())
+    canonical_encoding(name)
 }
 
 /// Encode text strictly, returning an `EncodeError` on unencodable characters.

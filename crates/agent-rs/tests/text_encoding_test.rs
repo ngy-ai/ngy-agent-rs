@@ -6,8 +6,8 @@
 //! `charset-normalizer`, so every suggestion and confidence is pinned.
 
 use agent_rs::text_encoding::{
-    canonical_encoding, decode_capture, decode_file_bytes, detect_bom, encode_text, looks_binary,
-    suggest_encodings,
+    IncrementalDecoder, canonical_encoding, decode_capture, decode_file_bytes, detect_bom,
+    encode_text, looks_binary, suggest_encodings,
 };
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -131,4 +131,53 @@ fn command_output_capture_matches_the_source() {
         assert_eq!(encoding, expected["encoding"].as_str().expect("encoding"));
         assert_eq!(replaced, expected["replaced"].as_bool().expect("replaced"));
     }
+}
+
+#[test]
+fn incremental_decoder_matches_whole_buffer_across_chunk_boundaries() {
+    let documents: [(&str, &str); 12] = [
+        ("gbk", "第一行：中文\n第二行：内容\n第三行：结束\n"),
+        ("big5hkscs", "香港嘅嘢：繁體中文\n第二行\n"),
+        ("euc_jp", "日本語と丂と漢字\n二行目\n"),
+        ("euc_jis_2004", "日本語殛と俱\n"),
+        ("gb18030", "中文😀混合\n第二行😀\n"),
+        ("shift_jis_2004", "日本語俱と漢字\n"),
+        ("cp949", "똠방각하 한글\n"),
+        ("utf-7", "a+日b+～\n第二行 日本語\n"),
+        ("hz", "中文~abc\n第二行 中文\n"),
+        ("iso2022_jp", "a日¥b本\u{3000}\n二行目\n"),
+        ("iso2022_jp_2", "①한中文丂\n二行目\n"),
+        ("iso2022_kr", "a한글b\n二行目 한글\n"),
+    ];
+    for (encoding, text) in documents {
+        let raw = encode_text(text, encoding).expect("fixture text encodes");
+        let canonical = canonical_encoding(encoding).expect("known encoding");
+        let whole = decode_file_bytes(&raw, Some(encoding)).expect("whole decode");
+        assert_eq!(whole.text, text, "{encoding} round trip");
+        for chunk_size in [1_usize, 2, 3, 5, 7, 13, 64] {
+            let mut decoder = IncrementalDecoder::new(&canonical);
+            let mut out = String::new();
+            for chunk in raw.chunks(chunk_size) {
+                decoder
+                    .decode(chunk, &mut out)
+                    .unwrap_or_else(|offset| panic!("{encoding} chunk {chunk_size} at {offset}"));
+            }
+            decoder.finish(&mut out).expect("finish");
+            assert_eq!(out, text, "{encoding} chunk {chunk_size}");
+        }
+    }
+}
+
+#[test]
+fn incremental_decoder_reports_the_absolute_bad_offset() {
+    let raw = b"abc\x81\x30\x81";
+    let canonical = canonical_encoding("gb18030").expect("known encoding");
+    let mut decoder = IncrementalDecoder::new(&canonical);
+    let mut out = String::new();
+    decoder.decode(&raw[..2], &mut out).expect("valid prefix");
+    // The trailing quad is incomplete, so it waits for more bytes; EOF settles it.
+    decoder
+        .decode(&raw[2..], &mut out)
+        .expect("incomplete tail buffers");
+    assert_eq!(decoder.finish(&mut out), Err(3));
 }
