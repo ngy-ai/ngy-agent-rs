@@ -2,10 +2,17 @@
 #
 # Usage (from anywhere):
 #   powershell -ExecutionPolicy Bypass -File tools/package.ps1
+#   powershell -ExecutionPolicy Bypass -File tools/package.ps1 -NoInstaller
 #
 # Output: dist/ngy-agent-<version>-windows-x64/ngy-rust-agent.exe + README.md +
-# portable.txt and the matching zip beside it. dist/ is ignored by git; release
-# builds embed the icon and version resource from build.rs.
+# portable.txt, the matching zip, and — when Inno Setup's ISCC.exe is available
+# (NGY_ISCC, PATH, or the usual install folders) — the installer
+# dist/ngy-agent-<version>-windows-x64-setup.exe (ADR-298). dist/ is ignored by
+# git; release builds embed the icon and version resource from build.rs.
+param(
+    [switch]$NoInstaller
+)
+
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
@@ -34,6 +41,40 @@ try {
     }
     Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip
     Write-Host "packaged $zip"
+
+    if (-not $NoInstaller) {
+        # Inno Setup is not a build dependency of the app: probe for its
+        # compiler and skip the installer (with a note) when it is missing.
+        $iscc = $env:NGY_ISCC
+        if (-not $iscc) {
+            $command = Get-Command "ISCC.exe" -ErrorAction SilentlyContinue
+            if ($command) {
+                $iscc = $command.Source
+            }
+        }
+        if (-not $iscc) {
+            $probes = @(
+                (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 7\ISCC.exe"),
+                (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6\ISCC.exe")
+            )
+            foreach ($base in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) {
+                if ($base) {
+                    $probes += (Join-Path $base "Inno Setup 7\ISCC.exe")
+                    $probes += (Join-Path $base "Inno Setup 6\ISCC.exe")
+                }
+            }
+            $iscc = $probes | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+        }
+        if ($iscc) {
+            & $iscc "/DAppVersion=$version" (Join-Path $root "tools\installer.iss")
+            if ($LASTEXITCODE -ne 0) {
+                throw "ISCC failed with exit code $LASTEXITCODE"
+            }
+            Write-Host "installer $(Join-Path $root "dist\$name-setup.exe")"
+        } else {
+            Write-Host "Inno Setup (ISCC.exe) not found; skipped installer (set NGY_ISCC to build it)"
+        }
+    }
 } finally {
     Pop-Location
 }

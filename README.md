@@ -84,6 +84,17 @@ exe 同目录）。release 构建嵌入了应用图标（`assets/icon.ico`）、
 （`Cargo.toml` 的 `[profile.release]`）。图标由 `tools/gen_icon.py` 从原
 `web-admin/public/favicon.svg` 的几何重绘生成，只有重新生成图标时才需要 Pillow + numpy。
 
+装了 [Inno Setup](https://jrsoftware.org/isinfo.php) 7 时，同一条命令还会用
+`tools\installer.iss` 编出 `dist\ngy-agent-<version>-windows-x64-setup.exe`：
+
+- 默认按当前用户装到 `%LOCALAPPDATA%\Programs\ngy agent`（向导里可改「所有用户」），
+  带开始菜单快捷方式、可选桌面快捷方式与卸载项；覆盖安装同一 `AppId` 即升级。
+- 安装版**不带** `portable.txt`：数据库、备份、`.env`、界面偏好、附件、技能与分词器缓存
+  落在 `%LOCALAPPDATA%\ngy-rust-agent` / `%APPDATA%\ngy-rust-agent`；卸载只删程序文件与
+  快捷方式，不删这些用户数据。
+- `ISCC.exe` 不在 PATH 时，设 `NGY_ISCC` 指向它；找不到就只跳过安装器并打印提示，
+  也可以加 `-NoInstaller` 显式跳过。安装器目前未签名（没有代码签名证书）。
+
 ## 开发文档
 
 | 文件 | 内容 |

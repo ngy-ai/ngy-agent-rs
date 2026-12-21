@@ -56,3 +56,55 @@ fn windows_resources_and_packaging_script_are_wired() {
         assert!(readme.contains(needle), "README.md missing {needle}");
     }
 }
+
+// ADR-298: Inno Setup 安装器。脚本钉住升级身份（AppId）、默认按当前用户安装、
+// 只装 exe + README（不带 portable.txt），打包脚本在找得到 ISCC 时编译它。
+#[test]
+fn windows_installer_is_wired() {
+    let iss = include_str!("../../tools/installer.iss");
+    for needle in [
+        "AppId={{276E09DD-B428-4393-8800-57880E1D6372}",
+        "DefaultDirName={autopf}\\ngy agent",
+        "PrivilegesRequired=lowest",
+        "PrivilegesRequiredOverridesAllowed=dialog commandline",
+        "ArchitecturesAllowed=x64compatible",
+        "ArchitecturesInstallIn64BitMode=x64compatible",
+        "OutputBaseFilename=ngy-agent-{#AppVersion}-windows-x64-setup",
+        "SetupIconFile=..\\assets\\icon.ico",
+        "UninstallDisplayIcon={app}\\{#AppExe}",
+        "Source: \"{#StageDir}\\{#AppExe}\"",
+        "Source: \"{#StageDir}\\README.md\"",
+        "Name: \"{autoprograms}\\{#AppName}\"",
+        "Name: \"{autodesktop}\\{#AppName}\"",
+        "Tasks: desktopicon",
+        "Flags: unchecked",
+        "Flags: nowait postinstall skipifsilent",
+    ] {
+        assert!(iss.contains(needle), "tools/installer.iss missing {needle}");
+    }
+    // 安装版不携带 portable.txt：数据落在用户数据目录（ADR-285/290）。
+    let files = iss.split("[Files]").nth(1).expect("[Files] section");
+    let files = files.split("[Icons]").next().expect("[Icons] section");
+    assert!(
+        !files.contains("portable"),
+        "[Files] must not ship portable.txt"
+    );
+    let package = include_str!("../../tools/package.ps1");
+    for needle in [
+        "installer.iss",
+        "NGY_ISCC",
+        "ISCC.exe",
+        "NoInstaller",
+        "dist\\$name-setup.exe",
+        "/DAppVersion=$version",
+    ] {
+        assert!(
+            package.contains(needle),
+            "tools/package.ps1 missing {needle}"
+        );
+    }
+    let readme = include_str!("../../README.md");
+    for needle in ["setup.exe", "Inno Setup", "NGY_ISCC"] {
+        assert!(readme.contains(needle), "README.md missing {needle}");
+    }
+}
