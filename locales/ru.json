@@ -1392,5 +1392,20 @@
   "guiSessionSearchScanning": "Поиск по журналам событий…",
   "guiSessionSearchEventError": "Не удалось выполнить поиск по журналам событий: {}",
   "guiSessionSearchHitTask": "Задача: {}",
-  "guiSessionSearchHitEvent": "Из журнала событий"
+  "guiSessionSearchHitEvent": "Из журнала событий",
+  "guiCheckUpdate": "Проверить обновления",
+  "guiUpdateChecking": "Проверка обновлений…",
+  "guiUpdateUpToDate": "Установлена последняя версия ({})",
+  "guiUpdateNoSource": "Источник обновлений не настроен: задайте NGY_UPDATE_URL в .env или переменных среды",
+  "guiUpdateAvailable": "Доступна новая версия {}",
+  "guiUpdateDownloading": "Загрузка версии {}…",
+  "guiUpdateReady": "Версия {} загружена и проверена (SHA-256)",
+  "guiUpdateInstalling": "Установка версии {}; приложение закроется…",
+  "guiUpdateFailed": "Не удалось обновить: {}",
+  "guiUpdateDownload": "Загрузить и установить",
+  "guiUpdateInstallNow": "Перезапустить и установить",
+  "guiUpdateLater": "Позже",
+  "guiUpdateRetry": "Повторить",
+  "guiUpdateNoArtifact": "В этом манифесте нет файла для текущего способа установки",
+  "guiUpdateNoStaging": "Не удалось определить папку загрузки обновления"
 }

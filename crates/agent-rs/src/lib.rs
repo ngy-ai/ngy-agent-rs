@@ -47,6 +47,7 @@ pub mod tokenizers;
 pub mod tool_test;
 pub mod tools;
 pub mod transcript;
+pub mod update;
 pub mod vault_store;
 pub mod vision;
 pub mod web_config;

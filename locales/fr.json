@@ -1392,5 +1392,20 @@
   "guiSessionSearchScanning": "Recherche dans les journaux d’événements…",
   "guiSessionSearchEventError": "Échec de la recherche dans les journaux d’événements : {}",
   "guiSessionSearchHitTask": "Tâche : {}",
-  "guiSessionSearchHitEvent": "Dans le journal d’événements"
+  "guiSessionSearchHitEvent": "Dans le journal d’événements",
+  "guiCheckUpdate": "Rechercher des mises à jour",
+  "guiUpdateChecking": "Recherche de mises à jour…",
+  "guiUpdateUpToDate": "À jour ({})",
+  "guiUpdateNoSource": "Aucune source de mise à jour : définissez NGY_UPDATE_URL dans .env ou l’environnement",
+  "guiUpdateAvailable": "Nouvelle version {} disponible",
+  "guiUpdateDownloading": "Téléchargement de la version {}…",
+  "guiUpdateReady": "Version {} téléchargée et vérifiée (SHA-256)",
+  "guiUpdateInstalling": "Installation de la version {} ; l’application va se fermer…",
+  "guiUpdateFailed": "Échec de la mise à jour : {}",
+  "guiUpdateDownload": "Télécharger et installer",
+  "guiUpdateInstallNow": "Redémarrer et installer",
+  "guiUpdateLater": "Plus tard",
+  "guiUpdateRetry": "Réessayer",
+  "guiUpdateNoArtifact": "Ce manifeste n’a pas de fichier pour le mode d’installation actuel",
+  "guiUpdateNoStaging": "Impossible de déterminer le dossier de téléchargement"
 }

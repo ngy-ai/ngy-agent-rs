@@ -1392,5 +1392,20 @@
   "guiSessionSearchScanning": "Searching event logs…",
   "guiSessionSearchEventError": "Event log search failed: {}",
   "guiSessionSearchHitTask": "Task: {}",
-  "guiSessionSearchHitEvent": "From event logs"
+  "guiSessionSearchHitEvent": "From event logs",
+  "guiCheckUpdate": "Check for updates",
+  "guiUpdateChecking": "Checking for updates…",
+  "guiUpdateUpToDate": "Up to date ({})",
+  "guiUpdateNoSource": "No update source configured: set NGY_UPDATE_URL in .env or the environment",
+  "guiUpdateAvailable": "New version {} is available",
+  "guiUpdateDownloading": "Downloading version {}…",
+  "guiUpdateReady": "Version {} downloaded and verified (SHA-256)",
+  "guiUpdateInstalling": "Installing version {}; the app will exit…",
+  "guiUpdateFailed": "Update failed: {}",
+  "guiUpdateDownload": "Download and install",
+  "guiUpdateInstallNow": "Restart and install",
+  "guiUpdateLater": "Later",
+  "guiUpdateRetry": "Retry",
+  "guiUpdateNoArtifact": "This manifest has no file for the current install mode",
+  "guiUpdateNoStaging": "Could not determine the update download folder"
 }

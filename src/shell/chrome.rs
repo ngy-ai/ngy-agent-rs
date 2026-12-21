@@ -163,6 +163,9 @@ impl Shell {
             Health::Ok => theme.success,
             Health::Unavailable => theme.danger,
         });
+        // 自动更新（ADR-299）：版本号常驻脚部，「检查更新」是手动入口；结果在
+        // 正文顶部的更新条里说，脚部不再复制一份状态。
+        let check_update_target: WeakEntity<Self> = cx.weak_entity();
         let footer = if icon_collapsed {
             h_flex()
                 .w_full()
@@ -200,6 +203,28 @@ impl Shell {
                             tr(lang, "sidebarSystemTime"),
                             self.now_text
                         )),
+                )
+                .child(
+                    h_flex()
+                        .items_center()
+                        .justify_between()
+                        .gap_2()
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.muted_foreground)
+                                .child(format!("v{}", env!("CARGO_PKG_VERSION"))),
+                        )
+                        .child(
+                            action_button(theme, tr(lang, "guiCheckUpdate"), false)
+                                .id("sidebar-check-update")
+                                .click(theme, move |_, _, app| {
+                                    let target = check_update_target.clone();
+                                    let _ = target.update(app, |this, cx| {
+                                        this.start_update_check(true, cx);
+                                    });
+                                }),
+                        ),
                 )
                 .into_any_element()
         };
@@ -341,6 +366,7 @@ impl Shell {
         // 标题行先建：它要 `cx` 的可变借用（按钮的回调），而 `theme` 拿的是不可变借用，
         // 两者不能同时活着。
         let title = self.page_title(cx);
+        let update_banner = self.update_banner(cx);
         let theme = cx.theme();
         // A failed load is a banner over an otherwise empty page, not a different
         // page: the web admin keeps rendering the overview with zeroed counters
@@ -408,6 +434,13 @@ impl Shell {
                 .border_color(theme.danger)
                 .text_sm()
                 .child(error.clone());
+            if tasks {
+                page = page.child(div().px(px(padding)).child(banner));
+            } else {
+                page = page.child(banner);
+            }
+        }
+        if let Some(banner) = update_banner {
             if tasks {
                 page = page.child(div().px(px(padding)).child(banner));
             } else {

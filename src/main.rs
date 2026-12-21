@@ -32,6 +32,7 @@ mod task_window;
 mod tool_test;
 mod types;
 mod ui;
+mod update;
 
 /// The friendly task-log view, `friendlyEvent.js` ported.
 pub(crate) mod events;
@@ -47,6 +48,7 @@ use search::*;
 use shell::*;
 use types::*;
 use ui::*;
+use update::*;
 
 fn main() {
     // `load_env_file` in the Python server: read the `.env` beside the
@@ -54,6 +56,11 @@ fn main() {
     // `WEB_SEARCH_*`, `AGENTS_MD_*`, `NGY_LANG`, ...).
     if let Some(directory) = database_path().parent() {
         env_file::load_env_file(&directory.join(".env"));
+    }
+    // 便携版自更新换下来的旧 exe（`ngy-rust-agent.exe.old`）留到新实例启动时删：
+    // 退出前它还占着名字，删不掉（ADR-299）。
+    if let Ok(exe) = std::env::current_exe() {
+        agent_rs::update::cleanup_old_exe(&exe);
     }
     gpui_kit::application()
         .with_assets(assets::AppAssets)

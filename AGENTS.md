@@ -30,7 +30,7 @@ junction，两边看到的是同一批文件（ADR-002）。
 | `crates/checkpoint-rs/` | 任务检查点：工作区外私有 git 仓库、任务基线 / 分支 / 快照、变更 / 差异 / 冲突 / 撤销与清理（ADR-222） |
 | `usage-rs/` | 移植单元 3 的 pyo3 扩展，不参与 GUI 构建，只作等价性证据；**不在 workspace 里** |
 | `tools/shot.py` | Windows 截图 / 点击 / 取色，ctypes 手写，不依赖 Pillow 或 `Add-Type` |
-| `tools/gen_icon.py` · `tools/package.ps1` · `tools/installer.iss` | 按源 favicon 生成 `assets/icon.png` / `icon.ico` · 构建 release 并打包 `dist/ngy-agent-<version>-windows-x64.zip`；有 Inno Setup 时顺带编 `dist/ngy-agent-<version>-windows-x64-setup.exe`（ADR-283 / ADR-298） |
+| `tools/gen_icon.py` · `tools/package.ps1` · `tools/installer.iss` | 按源 favicon 生成 `assets/icon.png` / `icon.ico` · 构建 release 并打包 `dist/ngy-agent-<version>-windows-x64.zip`；有 Inno Setup 时顺带编 `dist/ngy-agent-<version>-windows-x64-setup.exe`；两者之后写更新清单 `dist/latest.json`（ADR-283 / ADR-298 / ADR-299） |
 | `MAP.md` · `DECISIONS.md` · `GLOSSARY.md` | 单元进度 · ADR · 术语与命名硬约束 |
 
 ## 规则

@@ -1392,5 +1392,20 @@
   "guiSessionSearchScanning": "Ereignisprotokolle werden durchsucht…",
   "guiSessionSearchEventError": "Suche in den Ereignisprotokollen fehlgeschlagen: {}",
   "guiSessionSearchHitTask": "Aufgabe: {}",
-  "guiSessionSearchHitEvent": "Aus dem Ereignisprotokoll"
+  "guiSessionSearchHitEvent": "Aus dem Ereignisprotokoll",
+  "guiCheckUpdate": "Nach Updates suchen",
+  "guiUpdateChecking": "Suche nach Updates…",
+  "guiUpdateUpToDate": "Auf dem neuesten Stand ({})",
+  "guiUpdateNoSource": "Keine Update-Quelle konfiguriert: NGY_UPDATE_URL in .env oder der Umgebung setzen",
+  "guiUpdateAvailable": "Neue Version {} verfügbar",
+  "guiUpdateDownloading": "Version {} wird heruntergeladen…",
+  "guiUpdateReady": "Version {} heruntergeladen und geprüft (SHA-256)",
+  "guiUpdateInstalling": "Version {} wird installiert; die App wird beendet…",
+  "guiUpdateFailed": "Update fehlgeschlagen: {}",
+  "guiUpdateDownload": "Herunterladen und installieren",
+  "guiUpdateInstallNow": "Neu starten und installieren",
+  "guiUpdateLater": "Später",
+  "guiUpdateRetry": "Erneut versuchen",
+  "guiUpdateNoArtifact": "Dieses Manifest enthält keine Datei für die aktuelle Installationsart",
+  "guiUpdateNoStaging": "Download-Ordner für das Update konnte nicht bestimmt werden"
 }

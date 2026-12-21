@@ -1392,5 +1392,20 @@
   "guiSessionSearchScanning": "正在搜尋事件日誌…",
   "guiSessionSearchEventError": "搜尋事件日誌失敗：{}",
   "guiSessionSearchHitTask": "任務：{}",
-  "guiSessionSearchHitEvent": "來自事件日誌"
+  "guiSessionSearchHitEvent": "來自事件日誌",
+  "guiCheckUpdate": "檢查更新",
+  "guiUpdateChecking": "正在檢查更新…",
+  "guiUpdateUpToDate": "已是最新版本（{}）",
+  "guiUpdateNoSource": "未設定更新來源：在 .env 或環境變數裡設定 NGY_UPDATE_URL",
+  "guiUpdateAvailable": "發現新版本 {}",
+  "guiUpdateDownloading": "正在下載新版本 {}…",
+  "guiUpdateReady": "新版本 {} 已下載並通過 SHA-256 驗證",
+  "guiUpdateInstalling": "正在安裝新版本 {}，應用程式即將結束…",
+  "guiUpdateFailed": "更新失敗：{}",
+  "guiUpdateDownload": "下載並安裝",
+  "guiUpdateInstallNow": "重新啟動並安裝",
+  "guiUpdateLater": "稍後",
+  "guiUpdateRetry": "重試",
+  "guiUpdateNoArtifact": "這個版本的清單沒有適用於目前安裝方式的檔案",
+  "guiUpdateNoStaging": "無法確定更新下載目錄"
 }

@@ -1,0 +1,404 @@
+//! Self-update core (ADR-299): version ordering, manifest parsing and URL
+//! resolution, verified downloads from a local release folder, the portable
+//! zip swap, and the helper scripts that wait for this process to exit.
+
+use std::cmp::Ordering;
+use std::fs;
+use std::io::Write;
+use std::path::Path;
+
+use agent_rs::update::{
+    CheckOutcome, UpdateArtifact, UpdateManifest, apply, artifact_file_name, artifact_for, check,
+    cleanup_old_exe, compare_versions, download_and_verify, extract_portable_exe, fetch_manifest,
+    installer_helper_script, old_exe_path, parse_manifest, parse_version, relaunch_helper_script,
+    sha256_file, swap_portable_exe,
+};
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+fn write_portable_zip(path: &Path, exe_bytes: &[u8]) {
+    let file = fs::File::create(path).expect("create zip");
+    let mut writer = zip::ZipWriter::new(file);
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    writer
+        .start_file("ngy-rust-agent.exe", options)
+        .expect("start entry");
+    writer.write_all(exe_bytes).expect("write entry");
+    writer.finish().expect("finish zip");
+}
+
+#[test]
+fn versions_order_by_number_then_prerelease() {
+    let ordered = [
+        "0.1.0-alpha",
+        "0.1.0-alpha.1",
+        "0.1.0-alpha.2",
+        "0.1.0-beta",
+        "0.1.0-beta.2",
+        "0.1.0-beta.10",
+        "0.1.0",
+        "0.2.0",
+        "0.10.0",
+        "1.0.0",
+        "v1.2.3",
+    ];
+    for pair in ordered.windows(2) {
+        assert_eq!(
+            compare_versions(pair[1], pair[0]).expect("valid versions"),
+            Ordering::Greater,
+            "{} should be newer than {}",
+            pair[1],
+            pair[0]
+        );
+    }
+    assert_eq!(compare_versions("0.1.0", "0.1.0").unwrap(), Ordering::Equal);
+    assert_eq!(
+        compare_versions("0.1.0", "v0.1.0").unwrap(),
+        Ordering::Equal
+    );
+    assert_eq!(compare_versions("0.1.0", "0.2.0").unwrap(), Ordering::Less);
+    // Build metadata is ignored; three numeric parts are required.
+    assert_eq!(
+        compare_versions("1.2.3+abc", "1.2.3").unwrap(),
+        Ordering::Equal
+    );
+    for bad in ["", "1", "1.2", "1.2.3.4", "1.2.x", "1.2.3-"] {
+        assert!(parse_version(bad).is_none(), "{bad:?} should be rejected");
+    }
+    assert!(compare_versions("1.2.x", "0.1.0").is_err());
+}
+
+#[test]
+fn manifest_parses_and_resolves_relative_artifacts() {
+    let hash_a = "a".repeat(64);
+    let hash_b = "b".repeat(64);
+    let text = format!(
+        r#"{{
+        "version": "0.2.0",
+        "notes": "修复若干问题",
+        "installer": {{"url": "ngy-agent-0.2.0-windows-x64-setup.exe", "sha256": "{}", "size": 12}},
+        "portable": {{"url": "https://cdn.example/ngy-agent-0.2.0-windows-x64.zip", "sha256": "{}"}}
+    }}"#,
+        hash_a.to_uppercase(),
+        hash_b
+    );
+    let manifest = parse_manifest(&text, "https://example.test/releases/latest.json").unwrap();
+    assert_eq!(manifest.version, "0.2.0");
+    assert_eq!(manifest.notes.as_deref(), Some("修复若干问题"));
+    let installer = manifest.installer.as_ref().unwrap();
+    assert_eq!(
+        installer.url,
+        "https://example.test/releases/ngy-agent-0.2.0-windows-x64-setup.exe"
+    );
+    // Hashes are normalised to lowercase hex.
+    assert_eq!(installer.sha256, hash_a);
+    assert_eq!(installer.size, Some(12));
+    let portable = manifest.portable.as_ref().unwrap();
+    assert_eq!(
+        portable.url,
+        "https://cdn.example/ngy-agent-0.2.0-windows-x64.zip"
+    );
+    assert_eq!(portable.size, None);
+}
+
+#[test]
+fn manifest_resolves_relative_artifacts_beside_a_local_file() {
+    let text = format!(
+        r#"{{"version": "0.2.0", "portable": {{"url": "dist/ngy.zip", "sha256": "{}"}}}}"#,
+        "c".repeat(64)
+    );
+    let base = Path::new("E:/releases/latest.json");
+    let manifest = parse_manifest(&text, &base.to_string_lossy()).unwrap();
+    let portable = manifest.portable.as_ref().unwrap();
+    assert_eq!(
+        Path::new(&portable.url),
+        Path::new("E:/releases").join("dist").join("ngy.zip")
+    );
+}
+
+#[test]
+fn manifest_rejects_broken_shapes() {
+    let hash = "a".repeat(64);
+    let ok = format!(r#"{{"version":"1.0.0","installer":{{"url":"a.exe","sha256":"{hash}"}}}}"#);
+    assert!(parse_manifest(&ok, "https://x.test/latest.json").is_ok());
+
+    let cases = [
+        ("not json".to_string(), "not valid JSON"),
+        ("[]".to_string(), "JSON object"),
+        (
+            r#"{"installer":{"url":"a.exe","sha256":"aa"}}"#.to_string(),
+            "version",
+        ),
+        (
+            r#"{"version":"banana","installer":{"url":"a.exe","sha256":"aa"}}"#.to_string(),
+            "MAJOR.MINOR.PATCH",
+        ),
+        (r#"{"version":"1.0.0"}"#.to_string(), "neither"),
+        (
+            r#"{"version":"1.0.0","installer":{"sha256":"aa"}}"#.to_string(),
+            "url",
+        ),
+        (
+            r#"{"version":"1.0.0","installer":{"url":"a.exe"}}"#.to_string(),
+            "sha256",
+        ),
+        (
+            r#"{"version":"1.0.0","installer":{"url":"a.exe","sha256":"xyz"}}"#.to_string(),
+            "64 hex",
+        ),
+        (
+            format!(
+                r#"{{"version":"1.0.0","installer":{{"url":"a.exe","sha256":"{hash}","size":0}}}}"#
+            ),
+            "positive",
+        ),
+        (
+            r#"{"version":"1.0.0","notes":5,"portable":{"url":"a.zip","sha256":"aa"}}"#.to_string(),
+            "notes",
+        ),
+    ];
+    for (text, needle) in cases {
+        let error = parse_manifest(&text, "https://x.test/latest.json")
+            .expect_err(&format!("{text} should be rejected"));
+        assert!(
+            error.contains(needle),
+            "{text}: error {error:?} should mention {needle:?}"
+        );
+    }
+}
+
+#[test]
+fn local_release_folder_checks_downloads_and_verifies() {
+    let dir = tempfile::tempdir().unwrap();
+    let artifact_bytes = b"new installer bytes";
+    let zip_bytes = b"new portable zip bytes";
+    fs::write(dir.path().join("setup.exe"), artifact_bytes).unwrap();
+    fs::write(dir.path().join("portable.zip"), zip_bytes).unwrap();
+    let manifest = format!(
+        r#"{{
+            "version": "0.2.0",
+            "notes": "notes",
+            "installer": {{"url": "setup.exe", "sha256": "{}", "size": {}}},
+            "portable": {{"url": "portable.zip", "sha256": "{}"}}
+        }}"#,
+        sha256_hex(artifact_bytes),
+        artifact_bytes.len(),
+        sha256_hex(zip_bytes)
+    );
+    let manifest_path = dir.path().join("latest.json");
+    fs::write(&manifest_path, &manifest).unwrap();
+    let source = manifest_path.to_string_lossy().into_owned();
+
+    let parsed = fetch_manifest(&source).unwrap();
+    assert_eq!(parsed.version, "0.2.0");
+    assert!(artifact_for(&parsed, false).is_some());
+    assert!(artifact_for(&parsed, true).is_some());
+
+    assert!(matches!(
+        check(&source, "0.1.0").unwrap(),
+        CheckOutcome::Available(manifest) if manifest.version == "0.2.0"
+    ));
+    assert_eq!(
+        check(&source, "0.2.0").unwrap(),
+        CheckOutcome::UpToDate {
+            latest: "0.2.0".to_string()
+        }
+    );
+    assert!(matches!(
+        check(&source, "0.3.0").unwrap(),
+        CheckOutcome::UpToDate { .. }
+    ));
+
+    // A file:// URL for the same manifest works too.
+    let file_url = url::Url::from_file_path(&manifest_path)
+        .unwrap()
+        .to_string();
+    assert_eq!(fetch_manifest(&file_url).unwrap().version, "0.2.0");
+
+    let installer = artifact_for(&parsed, false).unwrap();
+    assert_eq!(artifact_file_name(installer, "fallback.exe"), "setup.exe");
+    let downloads = dir.path().join("downloads");
+    let saved = download_and_verify(installer, &downloads, "setup.exe").unwrap();
+    assert_eq!(fs::read(&saved).unwrap(), artifact_bytes);
+    assert_eq!(sha256_file(&saved).unwrap(), sha256_hex(artifact_bytes));
+    assert!(!downloads.join("setup.exe.part").exists());
+    // Second call reuses the verified file instead of writing it again.
+    assert_eq!(
+        download_and_verify(installer, &downloads, "setup.exe").unwrap(),
+        saved
+    );
+
+    // Tampered artifact: SHA-256 refuses it and no `.part` survives.
+    fs::write(dir.path().join("portable.zip"), b"tampered").unwrap();
+    let portable = artifact_for(&parsed, true).unwrap();
+    let error = download_and_verify(portable, &downloads, "portable.zip").unwrap_err();
+    assert!(error.contains("sha256 mismatch"), "{error}");
+    assert!(!downloads.join("portable.zip").exists());
+    assert!(!downloads.join("portable.zip.part").exists());
+
+    // Wrong size: refused before the hash is even compared.
+    let too_big = UpdateArtifact {
+        url: dir.path().join("setup.exe").to_string_lossy().into_owned(),
+        sha256: sha256_hex(artifact_bytes),
+        size: Some(3),
+    };
+    let error = download_and_verify(&too_big, &downloads, "big.exe").unwrap_err();
+    assert!(error.contains("larger than the manifest size"), "{error}");
+    let too_small = UpdateArtifact {
+        size: Some(999),
+        ..too_big
+    };
+    let error = download_and_verify(&too_small, &downloads, "small.exe").unwrap_err();
+    assert!(error.contains("size mismatch"), "{error}");
+    assert!(!downloads.join("small.exe.part").exists());
+}
+
+#[test]
+fn artifact_file_name_never_escapes_the_download_folder() {
+    let http = UpdateArtifact {
+        url: "https://example.test/releases/ngy-agent-0.2.0.zip?token=1".to_string(),
+        sha256: String::new(),
+        size: None,
+    };
+    assert_eq!(
+        artifact_file_name(&http, "fallback.zip"),
+        "ngy-agent-0.2.0.zip"
+    );
+    let traversal = UpdateArtifact {
+        url: "https://example.test/releases/..".to_string(),
+        sha256: String::new(),
+        size: None,
+    };
+    assert_eq!(
+        artifact_file_name(&traversal, "fallback.zip"),
+        "fallback.zip"
+    );
+    let local = UpdateArtifact {
+        url: r"E:\releases\ngy.zip".to_string(),
+        sha256: String::new(),
+        size: None,
+    };
+    assert_eq!(artifact_file_name(&local, "fallback.zip"), "ngy.zip");
+}
+
+#[test]
+fn portable_zip_extracts_swaps_and_cleans_up() {
+    let dir = tempfile::tempdir().unwrap();
+    let zip_path = dir.path().join("ngy-agent-0.2.0-windows-x64.zip");
+    let new_exe = b"new exe bytes";
+    write_portable_zip(&zip_path, new_exe);
+
+    let current = dir.path().join("ngy-rust-agent.exe");
+    fs::write(&current, b"old exe bytes").unwrap();
+    let staged = dir.path().join("ngy-rust-agent.exe.0.2.0.new");
+    extract_portable_exe(&zip_path, &staged).unwrap();
+    assert_eq!(fs::read(&staged).unwrap(), new_exe);
+
+    let old = swap_portable_exe(&current, &staged).unwrap();
+    assert_eq!(old, old_exe_path(&current));
+    assert_eq!(fs::read(&current).unwrap(), new_exe);
+    assert_eq!(fs::read(&old).unwrap(), b"old exe bytes");
+    assert!(!staged.exists());
+
+    // The next instance removes the parked copy once; a second call is a no-op.
+    assert!(cleanup_old_exe(&current));
+    assert!(!old.exists());
+    assert!(!cleanup_old_exe(&current));
+
+    // A zip without the exe is refused instead of producing an empty file.
+    let bad_zip = dir.path().join("bad.zip");
+    {
+        let file = fs::File::create(&bad_zip).unwrap();
+        let mut writer = zip::ZipWriter::new(file);
+        let options = zip::write::SimpleFileOptions::default();
+        writer.start_file("README.md", options).unwrap();
+        writer.write_all(b"readme").unwrap();
+        writer.finish().unwrap();
+    }
+    let error = extract_portable_exe(&bad_zip, &dir.path().join("x.exe")).unwrap_err();
+    assert!(
+        error.contains("does not contain ngy-rust-agent.exe"),
+        "{error}"
+    );
+}
+
+#[test]
+fn helper_scripts_wait_for_the_pid_and_quote_paths() {
+    let exe = Path::new(r"C:\Users\o'brien\AppData\Local\Programs\ngy agent\ngy-rust-agent.exe");
+    let setup = Path::new(
+        r"C:\Users\o'brien\AppData\Local\ngy-rust-agent\updates\ngy-agent-0.2.0-setup.exe",
+    );
+    let relaunch = relaunch_helper_script(4242, exe);
+    assert!(relaunch.contains("Wait-Process -Id 4242"), "{relaunch}");
+    assert!(
+        relaunch
+            .contains(r"'C:\Users\o''brien\AppData\Local\Programs\ngy agent\ngy-rust-agent.exe'"),
+        "{relaunch}"
+    );
+    assert!(relaunch.contains("Start-Process -FilePath"), "{relaunch}");
+
+    let installer = installer_helper_script(4242, setup, exe);
+    assert!(installer.contains("Wait-Process -Id 4242"), "{installer}");
+    assert!(installer.contains("Start-Process -FilePath"), "{installer}");
+    assert!(
+        installer.contains(r"'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'"),
+        "{installer}"
+    );
+    // The elevated relaunch of the installer is waited out by process name.
+    assert!(
+        installer.contains(r"Get-Process -Name 'ngy-agent-0.2.0-setup'"),
+        "{installer}"
+    );
+    assert!(
+        installer.contains(r"Start-Process -FilePath 'C:\Users\o''brien\AppData\Local\Programs\ngy agent\ngy-rust-agent.exe'"),
+        "{installer}"
+    );
+}
+
+#[test]
+fn apply_picks_installer_or_portable_swap() {
+    let dir = tempfile::tempdir().unwrap();
+    let current = dir.path().join("ngy-rust-agent.exe");
+    fs::write(&current, b"old exe").unwrap();
+
+    // Installed copy: the helper runs the downloaded setup silently and the exe
+    // stays untouched until that installer replaces it.
+    let setup = dir.path().join("ngy-agent-0.2.0-setup.exe");
+    fs::write(&setup, b"setup").unwrap();
+    let script = apply(false, &current, &setup, "0.2.0").unwrap();
+    assert!(script.contains("Wait-Process -Id"), "{script}");
+    assert!(script.contains("ngy-agent-0.2.0-setup.exe"), "{script}");
+    assert_eq!(fs::read(&current).unwrap(), b"old exe");
+
+    // Portable copy: the exe is swapped in place and the helper only relaunches.
+    let zip = dir.path().join("ngy-agent-0.2.0-windows-x64.zip");
+    write_portable_zip(&zip, b"new exe");
+    let script = apply(true, &current, &zip, "0.2.0").unwrap();
+    assert!(script.contains("Wait-Process -Id"), "{script}");
+    assert!(!script.contains("VERYSILENT"), "{script}");
+    assert_eq!(fs::read(&current).unwrap(), b"new exe");
+    assert_eq!(fs::read(old_exe_path(&current)).unwrap(), b"old exe");
+}
+
+#[test]
+fn manifest_with_only_one_artifact_serves_that_mode() {
+    let manifest = UpdateManifest {
+        version: "1.0.0".to_string(),
+        notes: None,
+        installer: None,
+        portable: Some(UpdateArtifact {
+            url: "portable.zip".to_string(),
+            sha256: "0".repeat(64),
+            size: None,
+        }),
+    };
+    assert!(artifact_for(&manifest, true).is_some());
+    assert!(artifact_for(&manifest, false).is_none());
+}

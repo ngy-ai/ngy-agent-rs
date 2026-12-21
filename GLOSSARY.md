@@ -208,6 +208,7 @@
 | math reading / formula accessibility | 公式的线性化读法：从 katex-rs 的 MathML 语义树按顺序拼出可读文本（`a / b`、`c^2`、`∑_{i = 1}^n`、`√(...)`），跳过 `<annotation>` 的 TeX 原文；同时用作 `Role::Math` 节点的 `aria_label` 与透明 `SelectableText` 的复制文本，TeX 原文放在 `aria_description` | `ui::markdown_math::math_reading` + `ui::markdown::math_element` + `Shell::markdown_focus`（ADR-295） |
 | charset-normalizer detector | `charset_normalizer.from_bytes` 3.4.9 的 Rust 复刻：`detector.rs` 走预声明 / BOM / IANA 顺序、chaos 与 coherence、早停与 fallback，`mess.rs` 用 3.4.9 的 CJK / Unprintable / SuperWeirdWord 噪声公式；样本 64 KiB，取前 3 个候选，`confidence = round(max(0, 1 - chaos), 3)` | `agent_rs::text_encoding::{detector,mess}`（ADR-296） |
 | windows installer | Inno Setup 7 安装器：`tools/installer.iss` 以固定 AppId 作升级身份，默认按当前用户装到 `%LOCALAPPDATA%\Programs\ngy agent`（可改所有用户），只装 exe + README（不带 `portable.txt`），建开始菜单快捷方式 / 可选桌面快捷方式 / 卸载项；`tools/package.ps1` 找到 `ISCC.exe`（`NGY_ISCC` / PATH / 常见目录）时编出 `dist\ngy-agent-<version>-windows-x64-setup.exe`，`-NoInstaller` 跳过；未签名、无自动更新 | `tools/installer.iss` + `tools/package.ps1` + `src/tests/package.rs`（ADR-298） |
+| self-update | 自动更新：`NGY_UPDATE_URL` 指向 `dist\latest.json`（版本、说明、`installer` / `portable` 的相对 `url` + `sha256` + `size`）；`check` 比较版本，`download_and_verify` 流式下载并校验 SHA-256 / 大小（`.part` 成功后改名），`apply` 在安装版用 PowerShell 助手静默跑 `setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART` 并在退出后重启、在便携版把运行中的 exe 改名 `.old` 再换入 zip 里的新 exe；窗口用 `UpdatePhase` + 更新条（下载并安装 / 稍后 / 重启并安装 / 重试）和侧栏「检查更新」呈现 | `agent_rs::update` + `src/update.rs` + `tools/package.ps1`（ADR-299） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

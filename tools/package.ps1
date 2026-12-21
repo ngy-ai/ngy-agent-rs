@@ -7,10 +7,13 @@
 # Output: dist/ngy-agent-<version>-windows-x64/ngy-rust-agent.exe + README.md +
 # portable.txt, the matching zip, and — when Inno Setup's ISCC.exe is available
 # (NGY_ISCC, PATH, or the usual install folders) — the installer
-# dist/ngy-agent-<version>-windows-x64-setup.exe (ADR-298). dist/ is ignored by
-# git; release builds embed the icon and version resource from build.rs.
+# dist/ngy-agent-<version>-windows-x64-setup.exe (ADR-298), plus the update
+# manifest dist/latest.json (ADR-299) that the app reads through NGY_UPDATE_URL.
+# dist/ is ignored by git; release builds embed the icon and version resource
+# from build.rs.
 param(
-    [switch]$NoInstaller
+    [switch]$NoInstaller,
+    [string]$Notes = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -42,6 +45,7 @@ try {
     Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip
     Write-Host "packaged $zip"
 
+    $builtInstaller = $false
     if (-not $NoInstaller) {
         # Inno Setup is not a build dependency of the app: probe for its
         # compiler and skip the installer (with a note) when it is missing.
@@ -70,11 +74,37 @@ try {
             if ($LASTEXITCODE -ne 0) {
                 throw "ISCC failed with exit code $LASTEXITCODE"
             }
+            $builtInstaller = $true
             Write-Host "installer $(Join-Path $root "dist\$name-setup.exe")"
         } else {
             Write-Host "Inno Setup (ISCC.exe) not found; skipped installer (set NGY_ISCC to build it)"
         }
     }
+
+    # Update manifest (ADR-299): `NGY_UPDATE_URL` points the app at this file.
+    # Artifact URLs are relative to it, so the whole dist folder can be copied
+    # to any static host or opened as a local directory.
+    $manifest = [ordered]@{
+        version  = $version
+        notes    = $Notes
+        portable = [ordered]@{
+            url    = (Split-Path -Leaf $zip)
+            sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+            size   = (Get-Item -LiteralPath $zip).Length
+        }
+    }
+    if ($builtInstaller) {
+        $setupPath = Join-Path $root "dist\$name-setup.exe"
+        $manifest.installer = [ordered]@{
+            url    = (Split-Path -Leaf $setupPath)
+            sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $setupPath).Hash.ToLowerInvariant()
+            size   = (Get-Item -LiteralPath $setupPath).Length
+        }
+    }
+    $manifestPath = Join-Path $root "dist\latest.json"
+    $manifestJson = $manifest | ConvertTo-Json -Depth 4
+    [System.IO.File]::WriteAllText($manifestPath, $manifestJson, (New-Object System.Text.UTF8Encoding($false)))
+    Write-Host "manifest $manifestPath"
 } finally {
     Pop-Location
 }

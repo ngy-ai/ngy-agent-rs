@@ -20,6 +20,8 @@ walkdir = "2"
 base64 = "0.22"
 sha1 = "0.10"
 sha2 = "0.10"
+# 便携版自更新要把 zip 里的新 exe 取出来（ADR-299）；skill-rs 已用同版本同特性。
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
 url = "2"
 html5ever = "0.27"
 encoding_rs = "0.8"

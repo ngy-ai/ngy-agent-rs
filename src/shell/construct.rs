@@ -444,6 +444,8 @@ impl Shell {
             nav_collapsed: false,
             closed_nav_groups: Vec::new(),
             now_text: system_time_text(),
+            update: UpdatePhase::Idle,
+            update_epoch: 0,
             _bounds_subscription: bounds_subscription,
         };
         // 记住的会话压过默认的「最近更新的一条」：它带的不只是选中态，还有会话列里
@@ -457,6 +459,7 @@ impl Shell {
         shell.start_scheduler(cx);
         shell.start_live_updates(cx);
         shell.start_cross_process_updates(cx);
+        shell.start_update_check(false, cx);
         if let Ok(task_id) = std::env::var("NGY_TASK")
             && let Some(task) = shell
                 .data

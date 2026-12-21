@@ -394,6 +394,8 @@ impl Shell {
             nav_collapsed: false,
             closed_nav_groups: Vec::new(),
             now_text: system_time_text(),
+            update: UpdatePhase::Idle,
+            update_epoch: 0,
             _bounds_subscription: bounds_subscription,
         }
     }

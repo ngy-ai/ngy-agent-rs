@@ -71,6 +71,7 @@ powershell -ExecutionPolicy Bypass -File tools\check.ps1
 | `DEEPSEEK_TOKENIZER_PATH` / `DEEPSEEK_TOKENIZER_OFFLINE` | DeepSeek 分词器位置 / 离线模式 |
 | `CODE_INTERPRETER_PYTHON` | `code_interpreter` 使用的 Python 解释器 |
 | `CUA_DRIVER_BIN` | 桌面控制工具 `cua-driver` 可执行文件 |
+| `NGY_UPDATE_URL` | 更新清单 `latest.json` 的地址（http(s) 或本地路径）；不设则不检查更新 |
 
 ## 打包发布
 
@@ -94,6 +95,23 @@ exe 同目录）。release 构建嵌入了应用图标（`assets/icon.ico`）、
   快捷方式，不删这些用户数据。
 - `ISCC.exe` 不在 PATH 时，设 `NGY_ISCC` 指向它；找不到就只跳过安装器并打印提示，
   也可以加 `-NoInstaller` 显式跳过。安装器目前未签名（没有代码签名证书）。
+
+## 自动更新
+
+打包脚本会在 `dist\latest.json` 写出更新清单（版本、说明，以及 zip / setup.exe 的
+相对地址、SHA-256 与大小；`-Notes "..."` 可带一句更新说明）。把整个 `dist\` 放到
+任意静态文件服务或共享目录，再把 `NGY_UPDATE_URL` 指向 `latest.json`（环境变量，或
+与数据库同目录的 `.env`）即可：
+
+- 启动时自动检查一次；侧栏脚部的版本号旁有「检查更新」可手动重查。
+- 发现新版本后正文顶部出现更新条：**下载并安装** → 后台下载并按清单校验 SHA-256 →
+  **重启并安装**。
+- 安装版（没有 `portable.txt`）把下载好的 `setup.exe` 交给等待本进程退出的助手脚本，
+  用 `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART` 静默升级（沿用上次的安装目录与权限模式），
+  装完自动重新启动应用。
+- 便携版下载 zip，取出其中的 `ngy-rust-agent.exe` 与正在运行的 exe 换位（旧文件先改名
+  为 `ngy-rust-agent.exe.old`，新实例启动时清理），再重新启动应用。
+- 校验失败或清单不合法时不安装，更新条显示原因并可重试；应用与安装器仍未签名。
 
 ## 开发文档
 

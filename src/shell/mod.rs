@@ -597,6 +597,10 @@ pub(crate) struct Shell {
     pub(crate) closed_nav_groups: Vec<usize>,
     /// 侧栏脚部的系统时间文字，每秒刷新一次（源 `systemTime`）。
     pub(crate) now_text: String,
+    /// 自动更新（ADR-299）：`NGY_UPDATE_URL` 指向的清单，见 `update.rs`。
+    pub(crate) update: UpdatePhase,
+    /// 每次检查 / 下载递增：迟到的后台结果发现代数不对就丢掉。
+    pub(crate) update_epoch: u64,
     /// 尺寸订阅。拖窗口不会重跑 `render`，没有它这个标志会永远停在启动时那一档。
     pub(crate) _bounds_subscription: Subscription,
 }

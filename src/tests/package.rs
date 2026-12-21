@@ -108,3 +108,29 @@ fn windows_installer_is_wired() {
         assert!(readme.contains(needle), "README.md missing {needle}");
     }
 }
+
+// ADR-299: 打包脚本顺带写出更新清单 latest.json（版本 + 各产物相对地址、SHA-256、
+// 大小），README 说明 NGY_UPDATE_URL 的用法；没有安装器时清单里只列 zip。
+#[test]
+fn update_manifest_is_published_with_the_release() {
+    let package = include_str!("../../tools/package.ps1");
+    for needle in [
+        "dist\\latest.json",
+        "Get-FileHash",
+        "sha256",
+        "portable",
+        "installer",
+        "$builtInstaller",
+        "notes",
+        "UTF8Encoding($false)",
+    ] {
+        assert!(
+            package.contains(needle),
+            "tools/package.ps1 missing {needle}"
+        );
+    }
+    let readme = include_str!("../../README.md");
+    for needle in ["NGY_UPDATE_URL", "latest.json", "自动更新", "SHA-256"] {
+        assert!(readme.contains(needle), "README.md missing {needle}");
+    }
+}

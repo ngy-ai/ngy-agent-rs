@@ -68,6 +68,7 @@ mod tasks_runtime;
 mod text_transforms;
 mod tool_test;
 mod tools;
+mod update;
 mod workbench;
 mod workbench_file_pane;
 mod workbench_layout;
