@@ -10066,3 +10066,34 @@ Consequences:
 - 两个窗口同开一个库时，另一个窗口改模型 / Provider / 策略 / MCP / 技能 / 工具 / 工作区 / 智能体 / 全局配置，本窗口对应页面在 250–500ms 内自动重读；任务台和概览页预览也跟着更新。
 - 验证：`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace -- --skip real_driver_list_apps_renders_when_installed` 858 项通过（新增 1 项）。变红验证：临时删掉 `plan_live_refresh` 的 `"mcp"` 分支 → `live_messages_plan_the_refresh_they_invalidate` 与 `every_cross_process_topic_maps_to_a_refresh` 失败；复原后全绿。
 - 实拍（临时库副本 + `NGY_DB` / `NGY_UI` + `NGY_PAGE=workspaces`）：窗口停在工作区页，用独立 Python 进程把临时库里的 `ngy-lab-python` 改名为「跨进程刷新验证」，约 1 秒内列表第一行自动变成新名称，未点刷新；临时目录已清理，真实库与真实 `ui.json` 未写。
+
+## ADR-294 — 终端绘制 SGR 背景色并保留样式滚动历史
+
+Status: Accepted (2026-12-21)
+
+Context:
+
+- ADR-126 让 `CellStyle` 带前景色与属性，SGR 40–47 / 48 只解析参数不落样式、不绘制；终端里设置背景色的输出（彩色块、状态条、反显擦除）看不到底色。
+- `styled_row` 无条件裁掉行尾空格，即使空格带背景色；`history` 只存纯文本，滚入历史的行丢掉全部样式。
+- 擦除 / 开新行（EL / ED / ICH / DCH / IL / DL / 滚动）用 `Cell::blank()` 默认样式，不遵循 BCE（background color erase）。
+
+Decision:
+
+1. `CellStyle` 增加 `bg: AnsiColor`；`apply_sgr` 支持 40–47、48;5;n / 48;2;r;g;b（含冒号写法）、49、100–107。
+2. `styled_row` 只裁掉不带可见背景的尾随空格（`bg != Default || reverse`），带背景色的行尾空格保留，彩色块能铺到整段宽度。
+3. `history` 由 `Vec<String>` 改为 `Vec<StyledLine>`，`render_lines` 取 `.text`，`render_styled_lines` 直接复用；滚动历史保留前景 / 背景 / 属性。`render_styled_lines` 判断末行时改看 `StyledLine.text`，只有背景色的空行也会输出。
+4. BCE：`TerminalScreen::blank_cell()` 生成带当前 `bg` 的空格；`erase_line` / `erase_display` / `erase_chars` / `clear_all` / `insert_lines` / `delete_lines` / `insert_chars` / `delete_chars` / `scroll_up` / `scroll_down` 都用它。
+5. `pages/code/terminal.rs::style_highlight`：`bg` 映射为 `HighlightStyle.background_color`（Default → None）；`reverse` 时前景取背景色（无则 `theme.background`）、背景取前景色，维持原反显语义。`dim` 仍只作用于非反显前景。
+6. 测试：`behaviour_test.rs` 新增 4 项（背景色 SGR / 保留着色尾随空格 / 样式滚动历史 / BCE 擦除）；`src/tests/code_media.rs` 新增 `terminal_display_paints_backgrounds_and_swaps_them_under_reverse`（用真实浅色主题 token，覆盖 44 / 48;2 / 49 / 反显交换）。
+
+Deviations:
+
+- 历史行按 `StyledLine` 保存，超过 `HISTORY_LIMIT`（2000 行）时仍整体丢弃最旧行；滚动上限不变。
+- BCE 只带当前 `bg`，不把 `reverse` / 粗体等属性写进擦除格；反显下的擦除仍按默认背景处理。
+- `render_lines()`（纯文本视图 / 行数统计）对带背景的尾随空格仍按 `row_to_string` 裁掉，与 `render_styled_lines` 的文本可能相差尾随空格；GUI 只用后者。
+
+Consequences:
+
+- 终端能看到 SGR 背景色：40–47 / 100–107、256 色、真彩色、反显交换；`\e[44m\e[K`、`\e[2J` 等擦除也按当前背景填色；滚入历史的彩色行不再掉色。
+- 验证：`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace -- --skip real_driver_list_apps_renders_when_installed` 863 项通过（新增 5 项）。变红验证：临时去掉 `40..=47` 分支 → `sgr_background_colours_paint_and_reset` 失败；临时让 `style_highlight` 忽略 `bg` → `terminal_display_paints_backgrounds_and_swaps_them_under_reverse` 失败；复原后全绿。
+- 实拍（临时库副本 + `NGY_DB` / `NGY_UI` + `NGY_CODE` 打开代码模式终端）：在 PowerShell 里用 `[char]27` 输出 44 / 48;2;200;60;60 / 7 / 104 四段色块，截图确认蓝、红、反显、亮蓝底色均出现且带背景的尾部空格铺满色块；临时目录与进程已清理，真实库与 `ui.json` 未写。

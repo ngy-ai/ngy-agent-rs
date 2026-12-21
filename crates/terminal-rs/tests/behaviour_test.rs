@@ -217,6 +217,101 @@ fn sgr_resets_and_extended_colours_apply_to_following_cells() {
 }
 
 #[test]
+fn sgr_background_colours_paint_and_reset() {
+    let mut screen = TerminalScreen::new(1, 40);
+    screen.feed("\x1b[41mR\x1b[104mB\x1b[48;5;196mI\x1b[48;2;1;2;3mT\x1b[49;1mD\x1b[0mN");
+    let spans = &screen.render_styled_lines()[0].spans;
+    assert_eq!(spans.len(), 6);
+    assert_eq!(spans[0].text, "R");
+    assert_eq!(spans[0].style.bg, AnsiColor::Indexed(1));
+    assert_eq!(spans[0].style.fg, AnsiColor::Default);
+    assert_eq!(spans[1].text, "B");
+    assert_eq!(spans[1].style.bg, AnsiColor::Indexed(12));
+    assert_eq!(spans[2].text, "I");
+    assert_eq!(spans[2].style.bg, AnsiColor::Indexed(196));
+    assert_eq!(spans[3].text, "T");
+    assert_eq!(spans[3].style.bg, AnsiColor::Rgb(1, 2, 3));
+    assert_eq!(spans[4].text, "D");
+    assert_eq!(spans[4].style.bg, AnsiColor::Default);
+    assert!(spans[4].style.bold);
+    assert_eq!(spans[5].text, "N");
+    assert_eq!(spans[5].style.bg, AnsiColor::Default);
+    assert!(!spans[5].style.bold);
+
+    // Colon form (`48:5:196`) is flattened like the foreground's.
+    let mut colon = TerminalScreen::new(1, 20);
+    colon.feed("\x1b[48:5:196m!\x1b[48:2:1:2:3m?");
+    let spans = &colon.render_styled_lines()[0].spans;
+    assert_eq!(spans[0].style.bg, AnsiColor::Indexed(196));
+    assert_eq!(spans[1].style.bg, AnsiColor::Rgb(1, 2, 3));
+}
+
+#[test]
+fn painted_trailing_spaces_survive_row_trimming() {
+    let mut painted = TerminalScreen::new(1, 12);
+    painted.feed("\x1b[44mab  \x1b[0m");
+    let line = &painted.render_styled_lines()[0];
+    assert_eq!(line.text, "ab  ");
+    assert_eq!(line.spans.len(), 1);
+    assert_eq!(line.spans[0].style.bg, AnsiColor::Indexed(4));
+
+    // Reverse video fills the cell with the foreground colour, so its trailing
+    // spaces are painted too.
+    let mut reversed = TerminalScreen::new(1, 12);
+    reversed.feed("\x1b[7mab  \x1b[0m");
+    assert_eq!(reversed.render_styled_lines()[0].text, "ab  ");
+
+    // Default blank cells at the end are still trimmed.
+    let mut plain = TerminalScreen::new(1, 12);
+    plain.feed("ab  ");
+    assert_eq!(plain.render_styled_lines()[0].text, "ab");
+    assert_eq!(plain.render_lines(), vec!["ab"]);
+}
+
+#[test]
+fn scrollback_keeps_styles() {
+    let mut screen = TerminalScreen::new(1, 10);
+    screen.feed("\x1b[44;97mfirst\x1b[0m\r\nsecond");
+    let lines = screen.render_styled_lines();
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[0].text, "first");
+    assert_eq!(lines[0].spans.len(), 1);
+    assert_eq!(lines[0].spans[0].style.bg, AnsiColor::Indexed(4));
+    assert_eq!(lines[0].spans[0].style.fg, AnsiColor::Indexed(15));
+    assert_eq!(lines[1].text, "second");
+    assert_eq!(lines[1].spans[0].style.bg, AnsiColor::Default);
+    assert_eq!(screen.render_lines(), vec!["first", "second"]);
+}
+
+#[test]
+fn erase_uses_the_current_background_colour() {
+    let mut screen = TerminalScreen::new(2, 8);
+    screen.feed("\x1b[44mab\x1b[K");
+    let line = &screen.render_styled_lines()[0];
+    assert_eq!(line.text, "ab      ");
+    assert_eq!(line.spans.len(), 1);
+    assert_eq!(line.spans[0].style.bg, AnsiColor::Indexed(4));
+
+    let mut cleared = TerminalScreen::new(2, 4);
+    cleared.feed("xy\x1b[42m\x1b[2J");
+    let lines = cleared.render_styled_lines();
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[0].text, "    ");
+    assert_eq!(lines[1].text, "    ");
+    assert_eq!(lines[1].spans[0].style.bg, AnsiColor::Indexed(2));
+
+    let mut erased = TerminalScreen::new(1, 6);
+    erased.feed("abcdef\r\x1b[41m\x1b[2C\x1b[K");
+    let line = &erased.render_styled_lines()[0];
+    assert_eq!(line.text, "ab    ");
+    assert_eq!(line.spans.len(), 2);
+    assert_eq!(line.spans[0].text, "ab");
+    assert_eq!(line.spans[0].style.bg, AnsiColor::Default);
+    assert_eq!(line.spans[1].text, "    ");
+    assert_eq!(line.spans[1].style.bg, AnsiColor::Indexed(1));
+}
+
+#[test]
 fn cursor_render_position_counts_scrollback_and_trimmed_tail() {
     let mut screen = TerminalScreen::new(1, 10);
     screen.feed("abc\r\ndef");

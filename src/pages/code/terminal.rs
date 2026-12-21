@@ -442,11 +442,15 @@ pub(crate) fn terminal_display(
 
 fn style_highlight(style: terminal_rs::CellStyle, theme: &Theme) -> HighlightStyle {
     let fg = ansi_color(style.fg, theme);
-    let color = if style.dim { fg.opacity(0.55) } else { fg };
+    let bg = match style.bg {
+        terminal_rs::AnsiColor::Default => None,
+        color => Some(ansi_color(color, theme)),
+    };
     let (foreground, background) = if style.reverse {
-        (theme.background, Some(fg))
+        (bg.unwrap_or(theme.background), Some(fg))
     } else {
-        (color, None)
+        let color = if style.dim { fg.opacity(0.55) } else { fg };
+        (color, bg)
     };
     HighlightStyle {
         color: Some(foreground),

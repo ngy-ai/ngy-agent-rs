@@ -15,11 +15,21 @@ pub enum AnsiColor {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct CellStyle {
     pub fg: AnsiColor,
+    pub bg: AnsiColor,
     pub bold: bool,
     pub dim: bool,
     pub italic: bool,
     pub underline: bool,
     pub reverse: bool,
+}
+
+impl CellStyle {
+    /// A blank cell still shows something when it has a background colour or
+    /// reverse video (which fills the cell with the foreground colour), so
+    /// such cells must not be trimmed off the end of a row.
+    pub(super) fn paints_background(&self) -> bool {
+        self.bg != AnsiColor::Default || self.reverse
+    }
 }
 
 /// A run of neighbouring cells that share one style.
@@ -49,6 +59,7 @@ impl Cell {
             ch: ' ',
             style: CellStyle {
                 fg: AnsiColor::Default,
+                bg: AnsiColor::Default,
                 bold: false,
                 dim: false,
                 italic: false,
@@ -96,12 +107,16 @@ pub(super) fn apply_sgr(style: &mut CellStyle, body: &str) {
                 }
             }
             39 => style.fg = AnsiColor::Default,
+            40..=47 => style.bg = AnsiColor::Indexed((code - 40) as u8),
             48 => {
-                if let Some((_, consumed)) = extended_color(&codes[index + 1..]) {
+                if let Some((color, consumed)) = extended_color(&codes[index + 1..]) {
+                    style.bg = color;
                     index += consumed;
                 }
             }
+            49 => style.bg = AnsiColor::Default,
             90..=97 => style.fg = AnsiColor::Indexed((code - 90 + 8) as u8),
+            100..=107 => style.bg = AnsiColor::Indexed((code - 100 + 8) as u8),
             _ => {}
         }
         index += 1;
@@ -126,7 +141,7 @@ fn extended_color(rest: &[usize]) -> Option<(AnsiColor, usize)> {
 
 pub(super) fn styled_row(row: &[Cell]) -> StyledLine {
     let mut end = row.len();
-    while end > 0 && row[end - 1].ch == ' ' {
+    while end > 0 && row[end - 1].ch == ' ' && !row[end - 1].style.paints_background() {
         end -= 1;
     }
     let mut text = String::new();

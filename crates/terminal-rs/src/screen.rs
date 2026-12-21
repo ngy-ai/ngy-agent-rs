@@ -32,7 +32,7 @@ pub struct TerminalScreen {
     cols: usize,
     rows: usize,
     grid: Vec<Vec<Cell>>,
-    history: Vec<String>,
+    history: Vec<StyledLine>,
     cursor_row: usize,
     cursor_col: usize,
     wrap_pending: bool,
@@ -144,7 +144,7 @@ impl TerminalScreen {
     pub fn render_lines(&self) -> Vec<String> {
         let mut lines = Vec::new();
         if !self.alt_screen {
-            lines.extend(self.history.iter().cloned());
+            lines.extend(self.history.iter().map(|line| line.text.clone()));
         }
         let mut last = self.cursor_row;
         for (index, row) in self.grid.iter().enumerate() {
@@ -167,29 +167,16 @@ impl TerminalScreen {
     pub fn render_styled_lines(&self) -> Vec<StyledLine> {
         let mut lines = Vec::new();
         if !self.alt_screen {
-            for line in &self.history {
-                lines.push(StyledLine {
-                    text: line.clone(),
-                    spans: if line.is_empty() {
-                        Vec::new()
-                    } else {
-                        vec![StyledSpan {
-                            text: line.clone(),
-                            style: CellStyle::default(),
-                        }]
-                    },
-                });
-            }
+            lines.extend(self.history.iter().cloned());
         }
+        let styled_rows: Vec<StyledLine> = self.grid.iter().map(|row| styled_row(row)).collect();
         let mut last = self.cursor_row;
-        for (index, row) in self.grid.iter().enumerate() {
-            if !row_to_string(row).is_empty() {
+        for (index, row) in styled_rows.iter().enumerate() {
+            if !row.text.is_empty() {
                 last = last.max(index);
             }
         }
-        for row in self.grid.iter().take(last + 1) {
-            lines.push(styled_row(row));
-        }
+        lines.extend(styled_rows.into_iter().take(last + 1));
         if lines.is_empty() {
             lines.push(StyledLine::default());
         }
@@ -463,15 +450,15 @@ impl TerminalScreen {
         for _ in 0..count {
             let top = self.grid.remove(0);
             if !self.alt_screen {
-                let line = row_to_string(&top);
-                if !line.is_empty() || !self.history.is_empty() {
+                let line = styled_row(&top);
+                if !line.text.is_empty() || !self.history.is_empty() {
                     self.history.push(line);
                     if self.history.len() > HISTORY_LIMIT {
                         self.history.remove(0);
                     }
                 }
             }
-            self.grid.push(vec![Cell::blank(); self.cols]);
+            self.grid.push(vec![self.blank_cell(); self.cols]);
         }
     }
 
@@ -479,28 +466,38 @@ impl TerminalScreen {
         let count = count.min(self.rows);
         for _ in 0..count {
             self.grid.pop();
-            self.grid.insert(0, vec![Cell::blank(); self.cols]);
+            self.grid.insert(0, vec![self.blank_cell(); self.cols]);
         }
     }
 
+    /// A blank cell carrying the current background colour (BCE): erasing or
+    /// opening space while an SGR background is active paints the new cells.
+    fn blank_cell(&self) -> Cell {
+        let mut cell = Cell::blank();
+        cell.style.bg = self.style.bg;
+        cell
+    }
+
     fn clear_all(&mut self) {
+        let blank = self.blank_cell();
         for row in &mut self.grid {
-            row.fill(Cell::blank());
+            row.fill(blank);
         }
     }
 
     fn erase_display(&mut self, mode: usize) {
+        let blank = self.blank_cell();
         match mode {
             0 => {
                 self.erase_line(0);
                 for row in self.grid.iter_mut().skip(self.cursor_row + 1) {
-                    row.fill(Cell::blank());
+                    row.fill(blank);
                 }
             }
             1 => {
                 self.erase_line(1);
                 for row in self.grid.iter_mut().take(self.cursor_row) {
-                    row.fill(Cell::blank());
+                    row.fill(blank);
                 }
             }
             _ => self.clear_all(),
@@ -508,68 +505,73 @@ impl TerminalScreen {
     }
 
     fn erase_line(&mut self, mode: usize) {
+        let blank = self.blank_cell();
         let row = &mut self.grid[self.cursor_row];
         let col = self.cursor_col.min(self.cols.saturating_sub(1));
         match mode {
             0 => {
                 for cell in row.iter_mut().skip(col) {
-                    *cell = Cell::blank();
+                    *cell = blank;
                 }
             }
             1 => {
                 for cell in row.iter_mut().take(col + 1) {
-                    *cell = Cell::blank();
+                    *cell = blank;
                 }
             }
-            _ => row.fill(Cell::blank()),
+            _ => row.fill(blank),
         }
     }
 
     fn insert_lines(&mut self, count: usize) {
+        let blank = self.blank_cell();
         let count = count.min(self.rows - self.cursor_row);
         for _ in 0..count {
             if self.cursor_row < self.grid.len() {
                 self.grid.remove(self.rows - 1);
-                self.grid
-                    .insert(self.cursor_row, vec![Cell::blank(); self.cols]);
+                self.grid.insert(self.cursor_row, vec![blank; self.cols]);
             }
         }
     }
 
     fn delete_lines(&mut self, count: usize) {
+        let blank = self.blank_cell();
         let count = count.min(self.rows - self.cursor_row);
         for _ in 0..count {
             let index = self.cursor_row.min(self.grid.len() - 1);
             self.grid.remove(index);
-            self.grid.push(vec![Cell::blank(); self.cols]);
+            self.grid.push(vec![blank; self.cols]);
         }
     }
 
     fn delete_chars(&mut self, count: usize) {
+        let blank = self.blank_cell();
         let col = self.cursor_col.min(self.cols.saturating_sub(1));
         let row = &mut self.grid[self.cursor_row];
         let count = count.min(self.cols - col);
         for _ in 0..count {
             row.remove(col);
-            row.push(Cell::blank());
+            row.push(blank);
         }
     }
 
     fn insert_chars(&mut self, count: usize) {
+        let blank = self.blank_cell();
         let col = self.cursor_col.min(self.cols.saturating_sub(1));
         let row = &mut self.grid[self.cursor_row];
         let count = count.min(self.cols - col);
         for _ in 0..count {
-            row.insert(col, Cell::blank());
+            row.insert(col, blank);
             row.pop();
         }
     }
 
     fn erase_chars(&mut self, count: usize) {
+        let blank = self.blank_cell();
         let col = self.cursor_col.min(self.cols.saturating_sub(1));
         let row = &mut self.grid[self.cursor_row];
         for cell in row.iter_mut().skip(col).take(count) {
-            *cell = Cell::blank();
+            *cell = blank;
         }
     }
 
