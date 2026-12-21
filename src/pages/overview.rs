@@ -55,35 +55,7 @@ pub(crate) fn load_overview(store: &dao_rs::Store, lang: Lang) -> Result<Overvie
             .retention_config()
             .map_err(|error| trf(lang, "guiLoadRetentionFailed", &[&error.to_string()]))?,
     };
-    // The tools page's two network backends. Each loader reads one `settings` row and
-    // falls back to `WEB_SEARCH_*` / `WEB_FETCH_*`, so the six variables are read here
-    // and handed in — that keeps "row, then variable, then keyless default" in one
-    // place instead of split across the shell and the store.
-    let (search_provider, search_key, search_base) = env_triplet([
-        "WEB_SEARCH_PROVIDER",
-        "WEB_SEARCH_API_KEY",
-        "WEB_SEARCH_BASE_URL",
-    ]);
-    let search = store
-        .web_search_config(&WebEnv {
-            provider: search_provider.as_deref(),
-            api_key: search_key.as_deref(),
-            base_url: search_base.as_deref(),
-        })
-        .map_err(|error| trf(lang, "guiLoadWebSearchFailed", &[&error.to_string()]))?;
-    let (fetch_provider, fetch_key, fetch_base) = env_triplet([
-        "WEB_FETCH_PROVIDER",
-        "WEB_FETCH_API_KEY",
-        "WEB_FETCH_BASE_URL",
-    ]);
-    let fetch = store
-        .web_fetch_config(&WebEnv {
-            provider: fetch_provider.as_deref(),
-            api_key: fetch_key.as_deref(),
-            base_url: fetch_base.as_deref(),
-        })
-        .map_err(|error| trf(lang, "guiLoadWebFetchFailed", &[&error.to_string()]))?;
-    let network = NetworkBackends { search, fetch };
+    let network = load_network(store, lang)?;
 
     let schedules = store
         .list_schedules()
@@ -118,17 +90,7 @@ pub(crate) fn load_overview(store: &dao_rs::Store, lang: Lang) -> Result<Overvie
         .list_deny_rules()
         .map_err(|error| trf(lang, "guiLoadPoliciesFailed", &[&error.to_string()]))?;
 
-    let mut previews: HashMap<String, Previews> = HashMap::new();
-    for task in &tasks {
-        let Some(session_id) = task.session_id.as_ref() else {
-            continue;
-        };
-        let entry = previews.entry(session_id.clone()).or_default();
-        entry.queries.push(task.query.clone());
-        if !task.result.is_empty() {
-            entry.results.push(task.result.clone());
-        }
-    }
+    let previews = previews_from_tasks(&tasks);
 
     Ok(OverviewData {
         workspaces,
@@ -159,7 +121,66 @@ pub(crate) fn load_overview(store: &dao_rs::Store, lang: Lang) -> Result<Overvie
     })
 }
 
+/// The tools page's two network backends. Each loader reads one `settings` row and
+/// falls back to `WEB_SEARCH_*` / `WEB_FETCH_*`, so the six variables are read here
+/// and handed in — that keeps "row, then variable, then keyless default" in one
+/// place instead of split across the shell and the store.
+pub(crate) fn load_network(store: &dao_rs::Store, lang: Lang) -> Result<NetworkBackends, String> {
+    let (search_provider, search_key, search_base) = env_triplet([
+        "WEB_SEARCH_PROVIDER",
+        "WEB_SEARCH_API_KEY",
+        "WEB_SEARCH_BASE_URL",
+    ]);
+    let search = store
+        .web_search_config(&WebEnv {
+            provider: search_provider.as_deref(),
+            api_key: search_key.as_deref(),
+            base_url: search_base.as_deref(),
+        })
+        .map_err(|error| trf(lang, "guiLoadWebSearchFailed", &[&error.to_string()]))?;
+    let (fetch_provider, fetch_key, fetch_base) = env_triplet([
+        "WEB_FETCH_PROVIDER",
+        "WEB_FETCH_API_KEY",
+        "WEB_FETCH_BASE_URL",
+    ]);
+    let fetch = store
+        .web_fetch_config(&WebEnv {
+            provider: fetch_provider.as_deref(),
+            api_key: fetch_key.as_deref(),
+            base_url: fetch_base.as_deref(),
+        })
+        .map_err(|error| trf(lang, "guiLoadWebFetchFailed", &[&error.to_string()]))?;
+    Ok(NetworkBackends { search, fetch })
+}
+
+/// The overview's per-session previews, derived from the task rows so a live
+/// refresh of `tasks` updates them too (ADR-293).
+pub(crate) fn previews_from_tasks(tasks: &[Task]) -> HashMap<String, Previews> {
+    let mut previews: HashMap<String, Previews> = HashMap::new();
+    for task in tasks {
+        let Some(session_id) = task.session_id.as_ref() else {
+            continue;
+        };
+        let entry = previews.entry(session_id.clone()).or_default();
+        entry.queries.push(task.query.clone());
+        if !task.result.is_empty() {
+            entry.results.push(task.result.clone());
+        }
+    }
+    previews
+}
+
 impl Shell {
+    /// Re-read the two network backends after a `config` topic (ADR-293).
+    pub(crate) fn reload_network(&mut self) -> Result<(), String> {
+        let lang = self.lang;
+        let Some(store) = &self.store else {
+            return Ok(());
+        };
+        self.data.network = load_network(store, lang)?;
+        Ok(())
+    }
+
     pub(crate) fn overview(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let lang = self.lang;

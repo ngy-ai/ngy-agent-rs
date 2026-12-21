@@ -20,6 +20,16 @@ pub const TOPIC_CONTEXT: &str = "context";
 pub const TOPIC_SESSIONS: &str = "sessions";
 pub const TOPIC_SCHEDULES: &str = "schedules";
 pub const TOPIC_MEMORIES: &str = "memories";
+pub const TOPIC_WORKSPACES: &str = "workspaces";
+pub const TOPIC_AGENTS: &str = "agents";
+pub const TOPIC_SKILLS: &str = "skills";
+pub const TOPIC_TOOLS: &str = "tools";
+pub const TOPIC_MODELS: &str = "models";
+pub const TOPIC_PROVIDERS: &str = "providers";
+pub const TOPIC_MCP: &str = "mcp";
+pub const TOPIC_CONFIG: &str = "config";
+pub const TOPIC_PERMISSIONS: &str = "permissions";
+pub const TOPIC_DENYLIST: &str = "denylist";
 /// The one topic `app_events.publish` fans out to (`app_events.TOPIC`).
 pub const APP_TOPIC: &str = "app";
 
@@ -248,6 +258,11 @@ impl CrossProcessWatch {
 }
 
 /// The resource groups a change committed by another process can invalidate.
+///
+/// `PRAGMA data_version` only says "some other connection committed"; it does
+/// not name a path the way the Python write middleware does, so one external
+/// commit invalidates every group the window renders. The list mirrors
+/// `commons/app_events.py`'s vocabulary.
 pub fn cross_process_topics() -> Vec<String> {
     [
         TOPIC_TASKS,
@@ -255,6 +270,16 @@ pub fn cross_process_topics() -> Vec<String> {
         TOPIC_SCHEDULES,
         TOPIC_MEMORIES,
         TOPIC_CONTEXT,
+        TOPIC_WORKSPACES,
+        TOPIC_AGENTS,
+        TOPIC_SKILLS,
+        TOPIC_TOOLS,
+        TOPIC_MODELS,
+        TOPIC_PROVIDERS,
+        TOPIC_MCP,
+        TOPIC_CONFIG,
+        TOPIC_PERMISSIONS,
+        TOPIC_DENYLIST,
     ]
     .into_iter()
     .map(str::to_string)

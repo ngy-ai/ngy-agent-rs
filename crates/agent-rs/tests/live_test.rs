@@ -310,7 +310,23 @@ fn cross_process_watch_defers_local_echo_and_fires_for_external_commits() {
 #[test]
 fn cross_process_topics_cover_the_resource_groups_the_window_renders() {
     let topics = cross_process_topics();
-    for wanted in ["tasks", "sessions", "schedules", "memories", "context"] {
+    for wanted in [
+        "tasks",
+        "sessions",
+        "schedules",
+        "memories",
+        "context",
+        "workspaces",
+        "agents",
+        "skills",
+        "tools",
+        "models",
+        "providers",
+        "mcp",
+        "config",
+        "permissions",
+        "denylist",
+    ] {
         assert!(topics.iter().any(|topic| topic == wanted), "{wanted}");
     }
 }

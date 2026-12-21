@@ -267,6 +267,9 @@ impl Shell {
             .list_tasks(None)
             .map_err(|error| error.to_string())
             .map_err(|error| trf(lang, "guiLoadTasksFailed", &[&error]))?;
+        // 概览页的会话预览是从任务行派生的；源在 App.jsx 用 useMemo 跟着 tasks
+        // 重算，这里重读任务后一并重建（ADR-293）。
+        self.data.previews = previews_from_tasks(&self.data.tasks);
         // The selected turn may be the one just deleted.
         // 源的 effect 在任务列表刷新后把不存在的 id 剔出批量选择（App.jsx:795）。
         let known: std::collections::HashSet<&str> = self

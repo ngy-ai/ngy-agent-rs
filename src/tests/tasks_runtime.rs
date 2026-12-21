@@ -106,11 +106,76 @@ fn live_messages_plan_the_refresh_they_invalidate() {
             context: true,
             schedules: true,
             memories: true,
+            ..LiveRefresh::default()
+        }
+    );
+    // 其余资源组各自落到对应的刷新位（ADR-293）；`workspaces` 与源
+    // `/api/workspaces` 一样连带 tasks（工作区被删会解绑会话）。
+    assert_eq!(
+        plan_live_refresh(
+            None,
+            &[topics(&[
+                "workspaces",
+                "agents",
+                "skills",
+                "tools",
+                "models",
+                "providers",
+                "mcp",
+                "config",
+                "permissions",
+                "denylist",
+            ])]
+        ),
+        LiveRefresh {
+            tasks: true,
+            events: true,
+            workspaces: true,
+            agents: true,
+            skills: true,
+            tools: true,
+            models: true,
+            providers: true,
+            mcp: true,
+            config: true,
+            permissions: true,
+            denylist: true,
+            ..LiveRefresh::default()
         }
     );
     assert_eq!(
         plan_live_refresh(None, &[topics(&["unknown"])]),
         LiveRefresh::default()
+    );
+}
+
+#[test]
+fn every_cross_process_topic_maps_to_a_refresh() {
+    // `data_version` 不区分资源组，跨进程一次会带上全部主题；每个主题都必须
+    // 落到一个刷新位，否则某个页面在另一个窗口改动后仍是旧数据（ADR-293）。
+    let plan = plan_live_refresh(
+        None,
+        &[LiveMessage::Topics(agent_rs::live::cross_process_topics())],
+    );
+    assert_eq!(
+        plan,
+        LiveRefresh {
+            tasks: true,
+            events: true,
+            context: true,
+            schedules: true,
+            memories: true,
+            workspaces: true,
+            agents: true,
+            skills: true,
+            tools: true,
+            models: true,
+            providers: true,
+            mcp: true,
+            config: true,
+            permissions: true,
+            denylist: true,
+        }
     );
 }
 
@@ -126,6 +191,18 @@ fn the_window_subscribes_to_the_live_bus_instead_of_repolling_every_second() {
     assert!(live.contains("store.data_version()"));
     assert!(live.contains("CrossProcessWatch::starting_at(baseline)"));
     assert!(live.contains("cross_process_topics()"));
+    for reload in [
+        "self.reload_workspaces()",
+        "self.reload_agents()",
+        "self.reload_skills()",
+        "self.reload_llm()",
+        "self.reload_mcp()",
+        "self.reload_config()",
+        "self.reload_network()",
+        "self.reload_policies()",
+    ] {
+        assert!(live.contains(reload), "apply_live_updates missing {reload}");
+    }
 
     let runtime = include_str!("../pages/tasks/runtime.rs");
     let poll = runtime

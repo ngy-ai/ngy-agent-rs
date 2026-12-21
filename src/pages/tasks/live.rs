@@ -16,6 +16,7 @@ use crate::*;
 /// 一批 live 帧要重读哪些东西：源 app 资源组（ADR 0037）加上选中任务主题
 /// （ADR 0036）。`tasks` 是任务台（会话 + 任务行），`events` 是选中任务的日志与
 /// 详情；状态帧归入 `tasks` 并连带刷新 `events`，纯事件帧只刷 `events`。
+/// 其余字段一一对应源 `App.jsx::refreshTopics` 的页面数据组（ADR-293）。
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct LiveRefresh {
     pub(crate) tasks: bool,
@@ -23,6 +24,16 @@ pub(crate) struct LiveRefresh {
     pub(crate) context: bool,
     pub(crate) schedules: bool,
     pub(crate) memories: bool,
+    pub(crate) workspaces: bool,
+    pub(crate) agents: bool,
+    pub(crate) skills: bool,
+    pub(crate) tools: bool,
+    pub(crate) models: bool,
+    pub(crate) providers: bool,
+    pub(crate) mcp: bool,
+    pub(crate) config: bool,
+    pub(crate) permissions: bool,
+    pub(crate) denylist: bool,
 }
 
 /// 把一批消息折成一次刷新计划：只有选中任务的帧才刷新日志，其余任务的帧靠
@@ -35,9 +46,24 @@ pub(crate) fn plan_live_refresh(selected: Option<&str>, messages: &[LiveMessage]
                 for topic in list {
                     match topic.as_str() {
                         "tasks" | "sessions" => plan.tasks = true,
+                        // 源 `/api/workspaces` 同时发布 workspaces / sessions / tasks；
+                        // 工作区被删会解绑会话，任务行也要跟着重读。
+                        "workspaces" => {
+                            plan.workspaces = true;
+                            plan.tasks = true;
+                        }
                         "context" => plan.context = true,
                         "schedules" => plan.schedules = true,
                         "memories" => plan.memories = true,
+                        "agents" => plan.agents = true,
+                        "skills" => plan.skills = true,
+                        "tools" => plan.tools = true,
+                        "models" => plan.models = true,
+                        "providers" => plan.providers = true,
+                        "mcp" => plan.mcp = true,
+                        "config" => plan.config = true,
+                        "permissions" => plan.permissions = true,
+                        "denylist" => plan.denylist = true,
                         _ => {}
                     }
                 }
@@ -152,6 +178,44 @@ impl Shell {
         }
         if plan.memories {
             let _ = self.reload_memories();
+            changed = true;
+        }
+        if plan.workspaces {
+            let _ = self.reload_workspaces();
+            changed = true;
+        }
+        if plan.agents {
+            let _ = self.reload_agents();
+            changed = true;
+        }
+        if plan.skills {
+            let _ = self.reload_skills();
+            changed = true;
+        }
+        if plan.tools {
+            self.data.tools = dao_rs::tool_count();
+            changed = true;
+        }
+        // Provider 改动会连带模型行的 provider_name / protocol，源也把两个
+        // topic 一起发布；`reload_llm` 本来就是一次重读两张表。
+        if plan.models || plan.providers {
+            let _ = self.reload_llm();
+            changed = true;
+        }
+        if plan.mcp {
+            let _ = self.reload_mcp();
+            changed = true;
+        }
+        if plan.config {
+            let _ = self.reload_config();
+            let _ = self.reload_network();
+            // 源的 config 分支还会刷新模型：翻译面板的模型下拉来自这里。
+            let _ = self.reload_llm();
+            changed = true;
+        }
+        // 白名单与黑名单是同一页对，`reload_policies` 一次重读两张表。
+        if plan.permissions || plan.denylist {
+            let _ = self.reload_policies();
             changed = true;
         }
         if plan.tasks && self.has_live_task_work() {
