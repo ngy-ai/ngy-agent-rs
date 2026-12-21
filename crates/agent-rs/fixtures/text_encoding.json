@@ -1,6 +1,6 @@
 {
  "_source": "agent/tools/text_encoding.py; agent/tools/exec_command/containment.py::decode_capture",
- "_detector": "charset-normalizer disabled (Rust port has no detector; source degrades to BOM + trials)",
+ "_detector": "charset-normalizer enabled (source venv; Rust ports the 3.4.9 ranking)",
  "canonical": [
   {
    "input": "utf-8",
@@ -259,6 +259,21 @@
      "byte_offset": 2,
      "suggested_encodings": [
       {
+       "encoding": "cp1006",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "cp1125",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "cp1251",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
        "encoding": "cp1252",
        "source": "trial",
        "confidence": null
@@ -285,27 +300,27 @@
      "byte_offset": 2,
      "suggested_encodings": [
       {
+       "encoding": "utf-16-le",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "big5",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "cp932",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
        "encoding": "gb18030",
        "source": "trial",
        "confidence": null
       },
       {
-       "encoding": "big5",
-       "source": "trial",
-       "confidence": null
-      },
-      {
        "encoding": "shift_jis",
-       "source": "trial",
-       "confidence": null
-      },
-      {
-       "encoding": "euc_kr",
-       "source": "trial",
-       "confidence": null
-      },
-      {
-       "encoding": "cp1252",
        "source": "trial",
        "confidence": null
       }
@@ -336,9 +351,19 @@
      "byte_offset": 0,
      "suggested_encodings": [
       {
+       "encoding": "cp949",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
        "encoding": "gb18030",
-       "source": "trial",
-       "confidence": null
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "big5hkscs",
+       "source": "charset-normalizer",
+       "confidence": 0.9
       },
       {
        "encoding": "euc_kr",
@@ -349,12 +374,6 @@
        "encoding": "cp1252",
        "source": "trial",
        "confidence": null
-      },
-      {
-       "encoding": "iso8859-1",
-       "source": "trial",
-       "confidence": 0.0,
-       "note": "decodes any byte sequence, so it proves nothing"
       }
      ]
     }
@@ -393,9 +412,19 @@
      "encoding": "NOPE",
      "suggested_encodings": [
       {
+       "encoding": "cp949",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
        "encoding": "gb18030",
-       "source": "trial",
-       "confidence": null
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "big5hkscs",
+       "source": "charset-normalizer",
+       "confidence": 0.9
       },
       {
        "encoding": "euc_kr",
@@ -406,12 +435,6 @@
        "encoding": "cp1252",
        "source": "trial",
        "confidence": null
-      },
-      {
-       "encoding": "iso8859-1",
-       "source": "trial",
-       "confidence": 0.0,
-       "note": "decodes any byte sequence, so it proves nothing"
       }
      ]
     }
@@ -462,6 +485,11 @@
      "byte_offset": 2,
      "suggested_encodings": [
       {
+       "encoding": "utf-8",
+       "source": "charset-normalizer",
+       "confidence": 0.8
+      },
+      {
        "encoding": "gb18030",
        "source": "trial",
        "confidence": null
@@ -478,11 +506,6 @@
       },
       {
        "encoding": "euc_kr",
-       "source": "trial",
-       "confidence": null
-      },
-      {
-       "encoding": "cp1252",
        "source": "trial",
        "confidence": null
       }
@@ -502,6 +525,11 @@
      "byte_offset": 0,
      "suggested_encodings": [
       {
+       "encoding": "utf-16-be",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
        "encoding": "gb18030",
        "source": "trial",
        "confidence": null
@@ -520,12 +548,6 @@
        "encoding": "cp1252",
        "source": "trial",
        "confidence": null
-      },
-      {
-       "encoding": "iso8859-1",
-       "source": "trial",
-       "confidence": 0.0,
-       "note": "decodes any byte sequence, so it proves nothing"
       }
      ]
     }
@@ -565,6 +587,11 @@
      "byte_offset": 0,
      "suggested_encodings": [
       {
+       "encoding": "utf-32-be",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
        "encoding": "gb18030",
        "source": "trial",
        "confidence": null
@@ -581,11 +608,6 @@
       },
       {
        "encoding": "euc_kr",
-       "source": "trial",
-       "confidence": null
-      },
-      {
-       "encoding": "cp1252",
        "source": "trial",
        "confidence": null
       }
@@ -616,6 +638,21 @@
      "byte_offset": 2,
      "suggested_encodings": [
       {
+       "encoding": "cp932",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "cp1006",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "cp1250",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
        "encoding": "shift_jis",
        "source": "trial",
        "confidence": null
@@ -624,12 +661,6 @@
        "encoding": "cp1252",
        "source": "trial",
        "confidence": null
-      },
-      {
-       "encoding": "iso8859-1",
-       "source": "trial",
-       "confidence": 0.0,
-       "note": "decodes any byte sequence, so it proves nothing"
       }
      ]
     }
@@ -646,6 +677,21 @@
      "encoding": "gbk",
      "byte_offset": 3,
      "suggested_encodings": [
+      {
+       "encoding": "utf-16-be",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "cp1006",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "cp1125",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
       {
        "encoding": "cp1252",
        "source": "trial",
@@ -728,6 +774,21 @@
      "byte_offset": 0,
      "suggested_encodings": [
       {
+       "encoding": "cp037",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "cp1125",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "cp1251",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
        "encoding": "iso8859-1",
        "source": "trial",
        "confidence": 0.0,
@@ -770,6 +831,21 @@
      "encoding": "ascii",
      "byte_offset": 0,
      "suggested_encodings": [
+      {
+       "encoding": "cp037",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "cp1125",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "cp1251",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
       {
        "encoding": "cp1252",
        "source": "trial",
@@ -998,14 +1074,19 @@
    "raw": "tdrSu9DQo7rW0M7ECg==",
    "expected": [
     {
-     "encoding": "gb18030",
-     "source": "trial",
-     "confidence": null
+     "encoding": "big5",
+     "source": "charset-normalizer",
+     "confidence": 1.0
     },
     {
-     "encoding": "big5",
-     "source": "trial",
-     "confidence": null
+     "encoding": "cp949",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "gb18030",
+     "source": "charset-normalizer",
+     "confidence": 1.0
     },
     {
      "encoding": "shift_jis",
@@ -1014,11 +1095,6 @@
     },
     {
      "encoding": "euc_kr",
-     "source": "trial",
-     "confidence": null
-    },
-    {
-     "encoding": "cp1252",
      "source": "trial",
      "confidence": null
     }
@@ -1028,6 +1104,11 @@
    "raw": "aABlAGwAbABvAAoA",
    "expected": [
     {
+     "encoding": "utf-16-le",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
      "encoding": "gb18030",
      "source": "trial",
      "confidence": null
@@ -1046,17 +1127,27 @@
      "encoding": "euc_kr",
      "source": "trial",
      "confidence": null
-    },
-    {
-     "encoding": "cp1252",
-     "source": "trial",
-     "confidence": null
     }
    ]
   },
   {
    "raw": "gP/9",
    "expected": [
+    {
+     "encoding": "cp1251",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "cp437",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "cp737",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
     {
      "encoding": "cp1252",
      "source": "trial",
@@ -1074,6 +1165,11 @@
    "raw": "",
    "expected": [
     {
+     "encoding": "utf-8",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
      "encoding": "gb18030",
      "source": "trial",
      "confidence": null
@@ -1090,11 +1186,6 @@
     },
     {
      "encoding": "euc_kr",
-     "source": "trial",
-     "confidence": null
-    },
-    {
-     "encoding": "cp1252",
      "source": "trial",
      "confidence": null
     }
@@ -1104,6 +1195,11 @@
    "raw": "cGxhaW4gYXNjaWkK",
    "expected": [
     {
+     "encoding": "ascii",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
      "encoding": "gb18030",
      "source": "trial",
      "confidence": null
@@ -1120,11 +1216,6 @@
     },
     {
      "encoding": "euc_kr",
-     "source": "trial",
-     "confidence": null
-    },
-    {
-     "encoding": "cp1252",
      "source": "trial",
      "confidence": null
     }
@@ -1136,6 +1227,11 @@
     {
      "encoding": "utf-16-le",
      "source": "bom",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "utf-16",
+     "source": "charset-normalizer",
      "confidence": 1.0
     },
     {
@@ -1181,6 +1277,300 @@
      "note": "decodes any byte sequence, so it proves nothing"
     }
    ]
+  },
+  {
+   "raw": "//4AAGgAAABpAAAA",
+   "expected": [
+    {
+     "encoding": "utf-32-le",
+     "source": "bom",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "utf-32",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "cp1252",
+     "source": "trial",
+     "confidence": null
+    },
+    {
+     "encoding": "iso8859-1",
+     "source": "trial",
+     "confidence": 0.0,
+     "note": "decodes any byte sequence, so it proves nothing"
+    }
+   ]
+  },
+  {
+   "raw": "pKSk5Q==",
+   "expected": [
+    {
+     "encoding": "big5",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "cp949",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "euc_jis_2004",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "gb18030",
+     "source": "trial",
+     "confidence": null
+    },
+    {
+     "encoding": "euc_kr",
+     "source": "trial",
+     "confidence": null
+    }
+   ]
+  },
+  {
+   "raw": "k/qWe4zq",
+   "expected": [
+    {
+     "encoding": "big5hkscs",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "cp932",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "gb18030",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "shift_jis",
+     "source": "trial",
+     "confidence": null
+    },
+    {
+     "encoding": "cp1252",
+     "source": "trial",
+     "confidence": null
+    }
+   ]
+  },
+  {
+   "raw": "x9Gx2w==",
+   "expected": [
+    {
+     "encoding": "big5",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "big5hkscs",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "cp949",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "gb18030",
+     "source": "trial",
+     "confidence": null
+    },
+    {
+     "encoding": "shift_jis",
+     "source": "trial",
+     "confidence": null
+    }
+   ]
+  },
+  {
+   "raw": "Q2Fm6SBk6WrgIHZ1LCBnYXLnb24uIFRy6HMgYmllbiwgbWVyY2kuCg==",
+   "expected": [
+    {
+     "encoding": "cp1250",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "cp1252",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "cp1257",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "iso8859-1",
+     "source": "trial",
+     "confidence": 0.0,
+     "note": "decodes any byte sequence, so it proves nothing"
+    }
+   ]
+  },
+  {
+   "raw": "wvHl6ugg9+7i5eog6OzgIO/w4OLuIO3gIO7h8ODn7uLg7ejlLgo=",
+   "expected": [
+    {
+     "encoding": "cp1251",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "cp1253",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "cp1255",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "cp1252",
+     "source": "trial",
+     "confidence": null
+    },
+    {
+     "encoding": "iso8859-1",
+     "source": "trial",
+     "confidence": 0.0,
+     "note": "decodes any byte sequence, so it proves nothing"
+    }
+   ]
+  },
+  {
+   "raw": "AGgAZQBsAGwAbwAKAHcAbwByAGwAZAAK",
+   "expected": [
+    {
+     "encoding": "utf-16-be",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "gb18030",
+     "source": "trial",
+     "confidence": null
+    },
+    {
+     "encoding": "big5",
+     "source": "trial",
+     "confidence": null
+    },
+    {
+     "encoding": "shift_jis",
+     "source": "trial",
+     "confidence": null
+    },
+    {
+     "encoding": "euc_kr",
+     "source": "trial",
+     "confidence": null
+    }
+   ]
+  },
+  {
+   "raw": "tdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowq12tK70NCjutbQzsTE2sjdsuLK1KGjCrXatv7Q0KO6uPy24NbQzsTE2sjd08PT2rHgwuvMvbLioaMKtdrSu9DQo7rW0M7ExNrI3bLiytShowq12rb+0NCjurj8tuDW0M7ExNrI3dPD09qx4MLrzL2y4qGjCrXa0rvQ0KO61tDOxMTayN2y4srUoaMKtdq2/tDQo7q4/Lbg1tDOxMTayN3Tw9PaseDC68y9suKhowo=",
+   "expected": [
+    {
+     "encoding": "gb18030",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "cp949",
+     "source": "charset-normalizer",
+     "confidence": 0.9
+    },
+    {
+     "encoding": "euc_kr",
+     "source": "trial",
+     "confidence": null
+    },
+    {
+     "encoding": "cp1252",
+     "source": "trial",
+     "confidence": null
+    },
+    {
+     "encoding": "iso8859-1",
+     "source": "trial",
+     "confidence": 0.0,
+     "note": "decodes any byte sequence, so it proves nothing"
+    }
+   ]
+  },
+  {
+   "raw": "PG1ldGEgY2hhcnNldD0iZ2JrIj612tK70NCjutbQzsQK",
+   "expected": [
+    {
+     "encoding": "gbk",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "gb18030",
+     "source": "trial",
+     "confidence": null
+    },
+    {
+     "encoding": "big5",
+     "source": "trial",
+     "confidence": null
+    },
+    {
+     "encoding": "shift_jis",
+     "source": "trial",
+     "confidence": null
+    },
+    {
+     "encoding": "euc_kr",
+     "source": "trial",
+     "confidence": null
+    }
+   ]
+  },
+  {
+   "raw": "AAECAwQF",
+   "expected": [
+    {
+     "encoding": "utf-16-le",
+     "source": "charset-normalizer",
+     "confidence": 1.0
+    },
+    {
+     "encoding": "gb18030",
+     "source": "trial",
+     "confidence": null
+    },
+    {
+     "encoding": "big5",
+     "source": "trial",
+     "confidence": null
+    },
+    {
+     "encoding": "shift_jis",
+     "source": "trial",
+     "confidence": null
+    },
+    {
+     "encoding": "euc_kr",
+     "source": "trial",
+     "confidence": null
+    }
+   ]
   }
  ],
  "capture": [
@@ -1203,8 +1593,8 @@
   {
    "raw": "tdrSu9DQo7rW0M7ECg==",
    "expected": {
-    "text": "第一行：中文\n",
-    "encoding": "gb18030",
+    "text": "菴珨俴ㄩ笢恅\n",
+    "encoding": "big5",
     "replaced": false
    }
   },
@@ -1219,24 +1609,24 @@
   {
    "raw": "YWJj/2RlZg==",
    "expected": {
-    "text": "abcÿdef",
-    "encoding": "cp1252",
+    "text": "abcﹽdef",
+    "encoding": "cp1006",
     "replaced": false
    }
   },
   {
    "raw": "gJk=",
    "expected": {
-    "text": "€™",
-    "encoding": "cp1252",
+    "text": "肙",
+    "encoding": "utf-16-be",
     "replaced": false
    }
   },
   {
    "raw": "gf4=",
    "expected": {
-    "text": "侢",
-    "encoding": "gb18030",
+    "text": "괓",
+    "encoding": "cp949",
     "replaced": false
    }
   },
@@ -1245,6 +1635,22 @@
    "expected": {
     "text": "ascii only",
     "encoding": "utf-8",
+    "replaced": false
+   }
+  },
+  {
+   "raw": "Q2Fm6SBk6WrgIHZ1LCBnYXLnb24uCg==",
+   "expected": {
+    "text": "Café déjŕ vu, garçon.\n",
+    "encoding": "cp1250",
+    "replaced": false
+   }
+  },
+  {
+   "raw": "wvHl6ugg9+7i5eog6OzgIO/w4OLuLgo=",
+   "expected": {
+    "text": "Всеки човек има право.\n",
+    "encoding": "cp1251",
     "replaced": false
    }
   }

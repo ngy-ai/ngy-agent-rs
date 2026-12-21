@@ -26,12 +26,7 @@ PYROOT = Path(r"E:\projects\ngy-py-agent")
 sys.path.insert(0, str(PYROOT))
 os.chdir(PYROOT)
 
-from agent.tools import text_encoding as _text_encoding  # noqa: E402
 from agent.tools.read_file import make_read_file_tool  # noqa: E402
-
-# Rust has no charset-normalizer; capture the source's documented no-detector
-# path (BOM + trial decodes), as `gen_tools.py` does.
-_text_encoding._charset_normalizer_candidates = lambda raw: []  # noqa: E731
 
 ROW = "x" * 100 + "\n"
 GBK_PAIR = "第一行：中文\n第二行：内容\n"

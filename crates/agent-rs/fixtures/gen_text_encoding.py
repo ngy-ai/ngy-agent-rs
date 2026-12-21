@@ -4,12 +4,10 @@ Run from anywhere::
 
     E:\\projects\\ngy-py-agent\\.venv\\Scripts\\python.exe rust/crates/agent-rs/fixtures/gen_text_encoding.py
 
-Why the real module: every error sentence, detail key order, byte offset and
-canonical codec name is the source's behavior. `charset-normalizer` is an
-optional detector in the source; this port has no detector, and the source's
-own docstring says a missing library simply yields the BOM + trial-decode list.
-The generator therefore disables that optional layer so both sides describe the
-same documented degraded path.
+Why the real module: every error sentence, detail key order, byte offset,
+canonical codec name and suggestion ranking is the source's behavior. The
+source venv has `charset-normalizer` installed, so the fixture pins that real
+detector path (BOM + top three ranked candidates + trial decodes).
 """
 
 from __future__ import annotations
@@ -28,10 +26,6 @@ os.chdir(PYROOT)
 
 from agent.tools import text_encoding as te  # noqa: E402
 from agent.tools.exec_command import containment  # noqa: E402
-
-# The Rust port has no charset-normalizer dependency; capture the source's
-# documented no-detector behavior instead of a machine-specific ranking.
-te._charset_normalizer_candidates = lambda raw: []  # noqa: E731
 
 
 def b64(raw: bytes) -> str:
@@ -211,6 +205,9 @@ def encode_cases():
 
 def suggest_cases():
     gbk_text = "第一行：中文\n".encode("gbk")
+    long_gbk = (
+        "第一行：中文内容测试。\n第二行：更多中文内容用于编码探测。\n" * 80
+    ).encode("gbk")
     cases = [
         gbk_text,
         "hello\n".encode("utf-16-le"),
@@ -219,6 +216,16 @@ def suggest_cases():
         b"plain ascii\n",
         codecs.BOM_UTF16_LE + b"h\x00",
         codecs.BOM_UTF8 + b"hello",
+        codecs.BOM_UTF32_LE + "hi".encode("utf-32-le"),
+        "中文".encode("big5"),
+        "日本語".encode("shift_jis"),
+        "한글".encode("euc-kr"),
+        "Café déjà vu, garçon. Très bien, merci.\n".encode("cp1252"),
+        "Всеки човек има право на образование.\n".encode("cp1251"),
+        "hello\nworld\n".encode("utf-16-be"),
+        long_gbk,
+        b'<meta charset="gbk">' + gbk_text,
+        b"\x00\x01\x02\x03\x04\x05",
     ]
     return [{"raw": b64(raw), "expected": te.suggest_encodings(raw)} for raw in cases]
 
@@ -234,6 +241,8 @@ def capture_cases():
         b"\x80\x99",
         b"\x81\xfe",
         b"ascii only",
+        "Café déjà vu, garçon.\n".encode("cp1252"),
+        "Всеки човек има право.\n".encode("cp1251"),
     ]
     out = []
     for raw in cases:
@@ -250,7 +259,7 @@ def capture_cases():
 def main():
     payload = {
         "_source": "agent/tools/text_encoding.py; agent/tools/exec_command/containment.py::decode_capture",
-        "_detector": "charset-normalizer disabled (Rust port has no detector; source degrades to BOM + trials)",
+        "_detector": "charset-normalizer enabled (source venv; Rust ports the 3.4.9 ranking)",
         "canonical": canonical_cases(),
         "boms": bom_cases(),
         "binary": binary_cases(),

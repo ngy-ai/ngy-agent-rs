@@ -2412,9 +2412,19 @@
        "byte_offset": 0,
        "suggested_encodings": [
         {
+         "encoding": "cp949",
+         "source": "charset-normalizer",
+         "confidence": 1.0
+        },
+        {
          "encoding": "gb18030",
-         "source": "trial",
-         "confidence": null
+         "source": "charset-normalizer",
+         "confidence": 1.0
+        },
+        {
+         "encoding": "big5hkscs",
+         "source": "charset-normalizer",
+         "confidence": 0.9
         },
         {
          "encoding": "euc_kr",
@@ -2425,12 +2435,6 @@
          "encoding": "cp1252",
          "source": "trial",
          "confidence": null
-        },
-        {
-         "encoding": "iso8859-1",
-         "source": "trial",
-         "confidence": 0.0,
-         "note": "decodes any byte sequence, so it proves nothing"
         }
        ]
       }
@@ -2480,9 +2484,19 @@
        "path": "gbk.txt",
        "suggested_encodings": [
         {
+         "encoding": "cp949",
+         "source": "charset-normalizer",
+         "confidence": 1.0
+        },
+        {
          "encoding": "gb18030",
-         "source": "trial",
-         "confidence": null
+         "source": "charset-normalizer",
+         "confidence": 1.0
+        },
+        {
+         "encoding": "big5hkscs",
+         "source": "charset-normalizer",
+         "confidence": 0.9
         },
         {
          "encoding": "euc_kr",
@@ -2493,12 +2507,6 @@
          "encoding": "cp1252",
          "source": "trial",
          "confidence": null
-        },
-        {
-         "encoding": "iso8859-1",
-         "source": "trial",
-         "confidence": 0.0,
-         "note": "decodes any byte sequence, so it proves nothing"
         }
        ]
       }
@@ -2520,9 +2528,19 @@
        "byte_offset": 0,
        "suggested_encodings": [
         {
+         "encoding": "cp949",
+         "source": "charset-normalizer",
+         "confidence": 1.0
+        },
+        {
          "encoding": "gb18030",
-         "source": "trial",
-         "confidence": null
+         "source": "charset-normalizer",
+         "confidence": 1.0
+        },
+        {
+         "encoding": "big5hkscs",
+         "source": "charset-normalizer",
+         "confidence": 0.9
         },
         {
          "encoding": "euc_kr",
@@ -2533,12 +2551,6 @@
          "encoding": "cp1252",
          "source": "trial",
          "confidence": null
-        },
-        {
-         "encoding": "iso8859-1",
-         "source": "trial",
-         "confidence": 0.0,
-         "note": "decodes any byte sequence, so it proves nothing"
         }
        ]
       }
@@ -3214,20 +3226,20 @@
      },
      "answer": {
       "kind": "outcome",
-      "model_text": "exit_code: 0\n--- stdout ---\n第一行：中文",
+      "model_text": "exit_code: 0\n--- stdout ---\n菴珨俴ㄩ笢恅",
       "category": "exec",
       "title": "exec_command : python -c \"import sys;sys.stdout.buffer.write(open('out.bin'",
       "details": {
        "success": true,
        "background": false,
        "exit_code": 0,
-       "stdout": "第一行：中文\n",
+       "stdout": "菴珨俴ㄩ笢恅\n",
        "stderr": "",
        "interrupted": false,
        "interrupted_by": null,
        "persistedOutputPath": null,
        "output_truncated": false,
-       "output_encoding": "gb18030",
+       "output_encoding": "big5",
        "output_decoded_with_replacements": false,
        "output_binary": false,
        "output_size": {

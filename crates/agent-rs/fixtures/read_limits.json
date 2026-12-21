@@ -154,6 +154,11 @@
     "path": "big.txt",
     "suggested_encodings": [
      {
+      "encoding": "ascii",
+      "source": "charset-normalizer",
+      "confidence": 1.0
+     },
+     {
       "encoding": "gb18030",
       "source": "trial",
       "confidence": null
@@ -170,11 +175,6 @@
      },
      {
       "encoding": "euc_kr",
-      "source": "trial",
-      "confidence": null
-     },
-     {
-      "encoding": "cp1252",
       "source": "trial",
       "confidence": null
      }
@@ -194,6 +194,21 @@
     "encoding": "utf-8",
     "byte_offset": 12,
     "suggested_encodings": [
+     {
+      "encoding": "cp1006",
+      "source": "charset-normalizer",
+      "confidence": 1.0
+     },
+     {
+      "encoding": "cp1125",
+      "source": "charset-normalizer",
+      "confidence": 1.0
+     },
+     {
+      "encoding": "cp1250",
+      "source": "charset-normalizer",
+      "confidence": 1.0
+     },
      {
       "encoding": "cp1252",
       "source": "trial",
@@ -220,6 +235,21 @@
     "encoding": "utf-8",
     "byte_offset": 12,
     "suggested_encodings": [
+     {
+      "encoding": "cp1006",
+      "source": "charset-normalizer",
+      "confidence": 1.0
+     },
+     {
+      "encoding": "cp1125",
+      "source": "charset-normalizer",
+      "confidence": 1.0
+     },
+     {
+      "encoding": "cp1250",
+      "source": "charset-normalizer",
+      "confidence": 1.0
+     },
      {
       "encoding": "cp1252",
       "source": "trial",
@@ -274,6 +304,11 @@
     "byte_offset": 808,
     "suggested_encodings": [
      {
+      "encoding": "ascii",
+      "source": "charset-normalizer",
+      "confidence": 1.0
+     },
+     {
       "encoding": "gb18030",
       "source": "trial",
       "confidence": null
@@ -290,11 +325,6 @@
      },
      {
       "encoding": "euc_kr",
-      "source": "trial",
-      "confidence": null
-     },
-     {
-      "encoding": "cp1252",
       "source": "trial",
       "confidence": null
      }

@@ -194,6 +194,7 @@ name = "agent-rs"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "charset-normalizer-core",
  "checkpoint-rs",
  "chrono",
  "cron-rs",
@@ -1129,6 +1130,15 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.3.2",
  "rand_core 0.10.1",
+]
+
+[[package]]
+name = "charset-normalizer-core"
+version = "3.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8f945a8abae4ad4adf614e3229d7c829b8d37f847ca30e6dceef2ca156ea6585"
+dependencies = [
+ "regex",
 ]
 
 [[package]]

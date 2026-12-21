@@ -119,8 +119,6 @@ fn normalize(value: &Value, root: &Path) -> Value {
                 }
                 if key == "duration_ms" || key == "first_token_ms" {
                     out.insert(key.clone(), json!(0));
-                } else if key == "suggested_encodings" {
-                    out.insert(key.clone(), normalize_suggestions(item));
                 } else {
                     out.insert(key.clone(), normalize(item, root));
                 }
@@ -141,29 +139,6 @@ fn normalize(value: &Value, root: &Path) -> Value {
         }
         other => other.clone(),
     }
-}
-
-/// ADR-270: Python's trial decodes use CPython codecs, while Rust uses
-/// `encoding_rs` WHATWG mappings whose Big5 / EUC-KR / Shift_JIS accept wider
-/// byte ranges. Compare the deterministic BOM entries and the trial codecs both
-/// sides agree on; the full contract is pinned by `text_encoding_test`.
-fn normalize_suggestions(value: &Value) -> Value {
-    let Some(items) = value.as_array() else {
-        return value.clone();
-    };
-    Value::Array(
-        items
-            .iter()
-            .filter(|item| {
-                item["source"] == "bom"
-                    || matches!(
-                        item["encoding"].as_str(),
-                        Some("gb18030" | "cp1252" | "iso8859-1")
-                    )
-            })
-            .cloned()
-            .collect(),
-    )
 }
 
 fn temp_workspace() -> PathBuf {

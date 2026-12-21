@@ -10128,3 +10128,33 @@ Consequences:
 - 公式有 `Role::Math` 与 `aria_label` / `aria_description`；拖选公式出现选区，Ctrl+C 得到线性化读法。
 - 验证：`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace -- --skip real_driver_list_apps_renders_when_installed` 866 项通过（新增 3 项）。变红验证：临时去掉 `Annotation` 分支 → `math_reading_linearizes_formulas_in_semantic_order` 失败；临时去掉 `track_focus` → `math_formulas_carry_accessible_text_and_a_selectable_layer` 失败；复原后全绿。
 - 实拍（临时库副本 + `NGY_DB` / `NGY_UI` + `NGY_PAGE=tasks` + `NGY_TASK` + `NGY_FULLSCREEN=1`）：用 SendInput 在块级公式上拖选并 Ctrl+C，剪贴板得到 `∑_{i = 1}^n i = n(n + 1) / 2`；行内公式得到 `E = m c^2`；选区高亮覆盖整张公式、正文排版不变；临时目录与进程已清理，真实库与 `ui.json` 未写。
+
+## ADR-296 — 编码探测：按源 3.4.9 语义接入 charset-normalizer 检测层与 CPython 试解码
+
+Status: Accepted (2026-12-21)
+
+Context:
+
+- ADR-270 / ADR-284 记录了无 `charset-normalizer` 的降级路径：非 BOM 文件只靠 BOM + 试解码，歧义编码的建议列表与源安装检测器时不同；试解码走 `encoding_rs` 的 WHATWG 映射，和 CPython codec 的接受范围也有差异（例如 BOM + ASCII 字节在 EUC-KR 下的判定、Big5 / Shift_JIS 边界）。
+- 源 `text_encoding.suggest_encodings` 的顺序是 BOM → `charset_normalizer.from_bytes(raw[:64 KiB])` 前 3 个候选（`confidence = round(max(0, 1 - chaos), 3)`，`source: "charset-normalizer"`）→ 试解码 `gb18030` / `big5` / `shift_jis` / `euc-kr` / `cp1252` / `latin-1`（latin-1 固定 note）。`decode_capture` 再按这份列表逐个用 CPython codec 严格解码。
+- `charset-normalizer-core` 3.5.1 提供 CPython 兼容的 99 个解码器、语言模型、字符属性与未改动的噪声插件，但它自己的 `from_bytes` / `mess_ratio` 对齐更新版本（CJK 插件阈值与公式、Unprintable 的 ESC 短路、SuperWeirdWord 的连字 / 非法词逻辑、额外的半角片假名插件），直接调用会重排短 CJK 候选并改变置信度。
+
+Decision:
+
+1. `crates/agent-rs/Cargo.toml` 增加 `charset-normalizer-core = "3.5.1"`（只依赖已在依赖树里的 `regex`，不新增第三方版本）。
+2. 新增 `crates/agent-rs/src/text_encoding/detector.rs`：按 `charset_normalizer.api.from_bytes` 3.4.9 的默认参数（`steps=5`、`chunk_size=512`、`threshold=0.2`、`language_threshold=0.1`）复刻检测循环——预声明编码 / BOM-SIG 优先、`IANA_MB_FIRST` 顺序、chaos 与 coherence、similar 跳过、definitive 与 multi-byte definitive 优化、ascii / utf-8 早停、fallback 链；样本上限 64 KiB；返回前 3 个 `(encoding, confidence)`。
+3. 新增 `crates/agent-rs/src/text_encoding/mess.rs`：用 core 的 `char_info` 与 6 个未改插件，按 3.4.9 重写 `CjkUncommon`（`< 8` 才计、uncommon 占比 `> 0.5` 时 `/ 10`）、`Unprintable`（无 ESC 短路）、`SuperWeirdWord`（连字 / 非法词逻辑之前）以及 `mess_ratio` 分块循环；不启用新增的半角片假名插件。
+4. `crates/agent-rs/src/text_encoding/mod.rs`：`suggest_encodings` 在 BOM 后插入检测器前 3 个候选（`source: "charset-normalizer"`），再用 `charset-normalizer-core::decoders::decode_strict` 做 CPython 兼容试解码；新增 `canonical_hint_encoding`，把检测器会返回的 99 个 IANA 名按 CPython `codecs.lookup(...).name` 归一（如 `utf_8 → utf-8`、`latin_1 → iso8859-1`、`mac_iceland → mac-iceland`）；公共 `canonical_encoding` 仍只覆盖显式解码的 16 种 codec；`decode_capture` 用同一 CPython 解码器解候选（保留旧 codec 兜底）。
+5. 夹具与测试：`gen_text_encoding.py` / `gen_read_limits.py` / `gen_tools.py` 去掉禁用检测器的 monkeypatch，重生成 `text_encoding.json`（suggest 17 例、capture 10 例，新增长 GBK、BOM UTF-16/32、声明编码、Big5 / Shift_JIS / EUC-KR、cp1251 / cp1252、二进制等）、`read_limits.json`、`tools.json`；`text_encoding_test.rs` 与 `tools_test.rs` 去掉宽松的候选归一，改为逐字比较完整建议列表与 `confidence`。
+
+Deviations:
+
+- 显式文件编码（`read_file` / `write_file` / `edit_file` / `encode_text`）仍只支持 ADR-270 的 16 种 codec；检测器现在会建议 `cp1250` / `cp1251` / `cp949` / `big5hkscs` 等，用这些名字显式重试文件工具仍会得到 `unknown_encoding`。`decode_capture` 已能用全部 99 种 CPython 解码器。补齐全部显式编码是后续独立任务。
+- 检测层按源 venv 的 `charset-normalizer` 3.4.9 复刻；若源升级该包，需重新生成夹具并同步 `mess.rs` / `detector.rs`。样本上限 64 KiB、最多 3 个候选与源一致。
+- `canonical_hint_encoding` 只覆盖检测器会返回的 99 个 IANA 名；任意 CPython 别名（如未列出的 codec alias）仍不支持。
+
+Consequences:
+
+- 非 BOM 文件的建议列表与源一致（含 `charset-normalizer` 的排序与置信度），不再因 WHATWG 映射多出或漏掉候选；`decode_capture` 对非 UTF-8 命令输出按源候选顺序选码。
+- 验证：`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace -- --skip real_driver_list_apps_renders_when_installed` 866 项通过；`text_encoding.json` 连续两次生成 sha256 一致。
+- 变红验证：临时去掉 `suggest_encodings` 的检测器循环 → `suggestions_match_the_source_with_detector` 在 GBK 样本失败；临时把 `CjkUncommon` 的 `< 8` 改成 `< 4` → 同用例的候选顺序 / 置信度失败；临时把试解码换回 `encoding_rs` → UTF-8 BOM 样本多出 `euc_kr` 失败；复原后全绿。

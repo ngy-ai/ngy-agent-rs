@@ -42,11 +42,6 @@ from agent.tools.read_file import make_read_file_tool  # noqa: E402
 from agent.tools.read_ledger import ReadLedger  # noqa: E402
 from agent.tools.todo_write import make_todo_write_tool  # noqa: E402
 from agent.tools.write_file import make_write_file_tool  # noqa: E402
-from agent.tools import text_encoding as _text_encoding  # noqa: E402
-
-# The Rust port has no charset-normalizer; capture the source's documented
-# no-detector path (BOM + trial decodes) so error suggestions are deterministic.
-_text_encoding._charset_normalizer_candidates = lambda raw: []  # noqa: E731
 
 
 def write_json(name: str, payload) -> None:

@@ -7,12 +7,16 @@
 //! definitive and outranks the argument.
 //!
 //! Python ranks candidates with the optional `charset-normalizer` package and
-//! falls back to trial decodes when it is unavailable. Rust has no detector:
-//! this port is the documented no-detector path (BOM + trial decodes). The
-//! legacy codecs come from `encoding_rs` (WHATWG mappings); UTF-16/32, ASCII,
-//! latin-1 and cp1252 are implemented directly in `codec.rs`.
+//! falls back to trial decodes when it is unavailable. Rust ports the
+//! detector's 3.4.9 ranking and uses CPython-compatible trial decoding
+//! (`detector.rs`), so the suggestion list follows the source with the
+//! package installed. Explicit file decoding still uses the codecs in
+//! `codec.rs` (WHATWG mappings for legacy encodings); UTF-16/32, ASCII,
+//! latin-1 and cp1252 are implemented directly.
 
 mod codec;
+mod detector;
+mod mess;
 
 use codec::{Codec, codec_for_canonical, decode_body, decode_lossy_body, encode_body};
 use serde_json::{Map, Value, json};
@@ -259,8 +263,9 @@ pub fn decode_search_text(raw: &[u8]) -> Option<String> {
 /// Candidate encodings that could decode `raw`, best first.
 ///
 /// Never applied automatically: callers only report them so the model can
-/// retry with an explicit `encoding`. This is the no-detector path of the
-/// source (BOM plus trial decodes); `charset-normalizer` is not ported.
+/// retry with an explicit `encoding`. Mirrors the source's `suggest_encodings`
+/// when `charset-normalizer` is installed: BOM, detector's top three matches
+/// with confidence `1 - chaos`, then CPython-compatible trial decodes.
 pub fn suggest_encodings(raw: &[u8]) -> Vec<Value> {
     let mut suggestions: Vec<Value> = Vec::new();
     let mut seen: Vec<String> = Vec::new();
@@ -270,7 +275,7 @@ pub fn suggest_encodings(raw: &[u8]) -> Vec<Value> {
                note: Option<&str>,
                suggestions: &mut Vec<Value>,
                seen: &mut Vec<String>| {
-        let Some(canonical) = canonical_encoding(name) else {
+        let Some(canonical) = canonical_hint_encoding(name) else {
             return;
         };
         if seen.contains(&canonical) {
@@ -296,15 +301,19 @@ pub fn suggest_encodings(raw: &[u8]) -> Vec<Value> {
             &mut seen,
         );
     }
+    for (name, confidence) in detector::candidates(raw) {
+        add(
+            &name,
+            "charset-normalizer",
+            confidence,
+            None,
+            &mut suggestions,
+            &mut seen,
+        );
+    }
     let sample = &raw[..raw.len().min(DETECTION_SAMPLE_BYTES)];
     for name in TRIAL_ENCODINGS {
-        let Some(canonical) = canonical_encoding(name) else {
-            continue;
-        };
-        let Some(codec) = codec_for_canonical(&canonical) else {
-            continue;
-        };
-        if decode_body(codec, sample).is_err() {
+        if detector::decode(name, sample).is_none() {
             continue;
         }
         if name == "latin-1" {
@@ -322,6 +331,64 @@ pub fn suggest_encodings(raw: &[u8]) -> Vec<Value> {
     }
     suggestions.truncate(MAX_SUGGESTIONS);
     suggestions
+}
+
+/// `codecs.lookup(name).name` for the names `charset-normalizer` can return.
+///
+/// `canonical_encoding` intentionally stays limited to the codecs this crate
+/// decodes explicitly; detector hints also name encodings such as `cp1251` or
+/// `mac-iceland`, whose CPython canonical spelling still belongs in the hint.
+fn canonical_hint_encoding(name: &str) -> Option<String> {
+    if let Some(canonical) = canonical_encoding(name) {
+        return Some(canonical);
+    }
+    let normalized: String = name
+        .trim()
+        .chars()
+        .map(|character| match character {
+            ' ' | '\t' | '\n' | '\r' | '-' | '.' => '_',
+            other => other.to_ascii_lowercase(),
+        })
+        .collect();
+    let iana = charset_normalizer_core::utils::iana_lookup(&normalized)?;
+    let canonical = match iana {
+        "hp_roman8" => "hp-roman8",
+        "iso8859_10" => "iso8859-10",
+        "iso8859_11" => "iso8859-11",
+        "iso8859_13" => "iso8859-13",
+        "iso8859_14" => "iso8859-14",
+        "iso8859_15" => "iso8859-15",
+        "iso8859_16" => "iso8859-16",
+        "iso8859_2" => "iso8859-2",
+        "iso8859_3" => "iso8859-3",
+        "iso8859_4" => "iso8859-4",
+        "iso8859_5" => "iso8859-5",
+        "iso8859_6" => "iso8859-6",
+        "iso8859_7" => "iso8859-7",
+        "iso8859_8" => "iso8859-8",
+        "iso8859_9" => "iso8859-9",
+        "koi8_r" => "koi8-r",
+        "koi8_t" => "koi8-t",
+        "koi8_u" => "koi8-u",
+        "latin_1" => "iso8859-1",
+        "mac_cyrillic" => "mac-cyrillic",
+        "mac_greek" => "mac-greek",
+        "mac_iceland" => "mac-iceland",
+        "mac_latin2" => "mac-latin2",
+        "mac_roman" => "mac-roman",
+        "mac_turkish" => "mac-turkish",
+        "tis_620" => "tis-620",
+        "utf_7" => "utf-7",
+        "utf_8" => "utf-8",
+        "utf_16" => "utf-16",
+        "utf_16_be" => "utf-16-be",
+        "utf_16_le" => "utf-16-le",
+        "utf_32" => "utf-32",
+        "utf_32_be" => "utf-32-be",
+        "utf_32_le" => "utf-32-le",
+        other => other,
+    };
+    Some(canonical.to_string())
 }
 
 /// Encode text strictly, returning an `EncodeError` on unencodable characters.
@@ -377,10 +444,10 @@ pub fn decode_capture(raw: &[u8]) -> (String, String, bool) {
         if name.is_empty() || name == "latin-1" {
             continue;
         }
-        let Some(codec) = codec_for_canonical(name) else {
-            continue;
-        };
-        if let Ok(text) = decode_body(codec, raw) {
+        if let Some(text) = detector::decode(name, raw).or_else(|| {
+            let codec = codec_for_canonical(name)?;
+            decode_body(codec, raw).ok()
+        }) {
             return (text, name.to_string(), false);
         }
     }

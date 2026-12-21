@@ -2,8 +2,8 @@
 //! strict decode/encode errors with suggestions, and command-output capture.
 //!
 //! The fixture is generated from the real Python module by
-//! `fixtures/gen_text_encoding.py` with its optional `charset-normalizer` layer
-//! disabled (the Rust port has no detector).
+//! `fixtures/gen_text_encoding.py` with the source venv's installed
+//! `charset-normalizer`, so every suggestion and confidence is pinned.
 
 use agent_rs::text_encoding::{
     canonical_encoding, decode_capture, decode_file_bytes, detect_bom, encode_text, looks_binary,
@@ -12,7 +12,6 @@ use agent_rs::text_encoding::{
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
-use std::collections::HashSet;
 
 const FIXTURE: &str = include_str!("../fixtures/text_encoding.json");
 
@@ -26,49 +25,6 @@ fn encode_b64(bytes: &[u8]) -> String {
 
 fn fixture() -> Value {
     serde_json::from_str(FIXTURE).expect("text_encoding.json")
-}
-
-/// Compare the encoding-hint list with the source's documented no-detector
-/// path. Python's trial decodes use CPython codecs while Rust uses
-/// `encoding_rs`'s WHATWG mappings (whose Big5/EUC-KR/Shift_JIS accept wider
-/// byte ranges and map a few extra bytes), so the trial tail can differ. BOM
-/// entries must match exactly and the source's best candidate must still be
-/// offered; the list shape and latin-1 note are fixed (ADR-270).
-fn assert_suggestions(context: &str, actual: &Value, expected: &Value) {
-    let actual = actual.as_array().expect("actual suggestions");
-    let expected = expected.as_array().expect("expected suggestions");
-    assert!(actual.len() <= 5, "more than five suggestions: {actual:?}");
-    let mut seen = HashSet::new();
-    for item in actual {
-        assert!(item["encoding"].is_string(), "{item:?}");
-        assert!(item["source"].is_string(), "{item:?}");
-        assert!(item.get("confidence").is_some(), "{item:?}");
-        if let Some(note) = item.get("note") {
-            assert!(note.is_string(), "{item:?}");
-        }
-        let name = item["encoding"].as_str().expect("encoding");
-        assert!(seen.insert(name.to_string()), "duplicate suggestion {name}");
-    }
-    let bom = |list: &[Value]| list.iter().find(|item| item["source"] == "bom").cloned();
-    assert_eq!(bom(actual), bom(expected), "{context}: BOM suggestion");
-    if let Some(first) = expected.first() {
-        if first["source"] == "bom" {
-            assert_eq!(actual.first(), Some(first), "{context}: BOM first");
-        } else {
-            let name = first["encoding"].as_str().expect("encoding");
-            assert!(
-                actual.iter().any(|item| item["encoding"] == name),
-                "{context}: best candidate {name} missing: {actual:?}"
-            );
-        }
-    }
-    if let Some(latin1) = actual.iter().find(|item| item["encoding"] == "iso8859-1") {
-        assert!(
-            latin1["confidence"] == 0.0
-                && latin1["note"] == "decodes any byte sequence, so it proves nothing",
-            "{context}: latin-1 note: {latin1:?}"
-        );
-    }
 }
 
 #[test]
@@ -127,35 +83,11 @@ fn decode_cases_match_the_source() {
             }),
             Err(error) => json!({"ok": false, "error": Value::Object(error.to_dict())}),
         };
-        if expected["ok"].as_bool() == Some(false) {
-            let mut actual_error = actual["error"].clone();
-            let mut expected_error = expected["error"].clone();
-            let actual_suggestions = actual_error
-                .as_object_mut()
-                .expect("error object")
-                .remove("suggested_encodings");
-            let expected_suggestions = expected_error
-                .as_object_mut()
-                .expect("error object")
-                .remove("suggested_encodings");
-            assert_eq!(
-                actual_error, expected_error,
-                "decode_file_bytes({}, {encoding:?})",
-                case["raw"]
-            );
-            if let (Some(actual_suggestions), Some(expected_suggestions)) =
-                (actual_suggestions, expected_suggestions)
-            {
-                let context = format!("decode_file_bytes({}, {encoding:?})", case["raw"]);
-                assert_suggestions(&context, &actual_suggestions, &expected_suggestions);
-            }
-        } else {
-            assert_eq!(
-                actual, *expected,
-                "decode_file_bytes({}, {encoding:?})",
-                case["raw"]
-            );
-        }
+        assert_eq!(
+            actual, *expected,
+            "decode_file_bytes({}, {encoding:?})",
+            case["raw"]
+        );
     }
 }
 
@@ -175,15 +107,15 @@ fn encode_cases_match_the_source() {
 }
 
 #[test]
-fn suggestions_match_the_no_detector_source_path() {
+fn suggestions_match_the_source_with_detector() {
     let data = fixture();
     for case in data["suggest"].as_array().expect("suggest cases") {
         let raw = decode_b64(case["raw"].as_str().expect("raw"));
         let actual = Value::Array(suggest_encodings(&raw));
-        assert_suggestions(
-            &format!("suggest_encodings({})", case["raw"]),
-            &actual,
-            &case["expected"],
+        assert_eq!(
+            actual, case["expected"],
+            "suggest_encodings({})",
+            case["raw"]
         );
     }
 }
