@@ -10010,3 +10010,29 @@ Consequences:
 
 - `cargo fmt --all -- --check` 零差异；`tools/check.ps1` 现依次跑 fmt / check / clippy / test / build。
 - 验证：`cargo fmt --all -- --check` 通过；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace -- --skip real_driver_list_apps_renders_when_installed` 856 项通过（该实机用例因本机 cua-driver daemon 未启动而失败，与本次改动无关）。
+
+## ADR-292 — 便携模式补齐界面偏好、附件与分词器缓存
+
+Status: Accepted (2026-12-21)
+
+Context:
+
+- ADR-290 让便携模式的数据库、`backups/`、`.env` 与技能默认根跟着 exe 走，但 `ui.json` 仍在 `%APPDATA%\ngy-rust-agent`（ADR-054），`composer.json` / `attachments/` 从它派生，DeepSeek tokenizer 缓存仍落到 `%LOCALAPPDATA%\ngy-rust-agent\data\ds-tokenizer`（ADR-287）。
+- 整包拷走时数据库带走了，主题 / 语言、草稿、附件与分词器缓存却留在原机器，便携不完整。
+
+Decision:
+
+1. `crates/agent-rs/src/app_dirs.rs` 新增 `PORTABLE_MARKER`、`DATABASE_FILE`、`portable_dir_in(exe_dir)` 与 `portable_dir()`：exe 同目录有 `monitor_tasks.db` 文件或 `portable.txt` 文件时返回 exe 目录；`src/prefs.rs` 的 `portable_database_path` 改为复用 `portable_dir_in`，并抽出 `running_exe_dir()` 与 `portable_dir()`。
+2. `prefs::ui_state_path` 在 `NGY_UI` 之后优先取便携目录（`<exe>\ui.json`），并抽出纯函数 `choose_ui_state_path(portable, config_base)`；`composer.json`（`composer_store_path_for`）与附件目录（新增 `composer_rich::attachments_dir_for`）继续从 `ui.json` 同目录派生，自动跟着走。
+3. `tokenizers::choose_deepseek_dir` 增加 `portable` 参数：`DEEPSEEK_TOKENIZER_PATH` 之后、同级 Python 仓库之前，便携模式返回 `<exe>\data\ds-tokenizer`。
+4. README / AGENTS 数据位置说明与 `tools/package.ps1` 的 `portable.txt` 文案同步。
+
+Deviations:
+
+- 便携模式下 `ui.json` 直接放在 exe 旁（与 `monitor_tasks.db` / `.env` 同级），不另建 `data/`；分词器缓存沿用 `data/ds-tokenizer` 相对布局（与用户数据目录一致）。
+- 便携判定以 exe 目录里是否有库文件或标记为准，与 ADR-290 完全一致；非便携模式行为不变。
+
+Consequences:
+
+- 便携 zip 解压后所有用户态文件（数据库、备份、`.env`、`ui.json` / `composer.json` / `attachments/`、技能、检查点、保险柜、分词器缓存）都留在 exe 目录，拷走整个目录即完整迁移。
+- 验证：`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace -- --skip real_driver_list_apps_renders_when_installed` 857 项通过（根包 380 项，含新增 `ui_state_prefers_the_exe_directory_in_portable_mode` 与扩展的 `database_path_uses_the_running_exe_directory_in_portable_mode`；`deepseek_tokenizer_dir_prefers_the_python_repo_then_user_data` 增补便携分支）。变红验证：临时去掉 `choose_ui_state_path` 的便携分支 → 上述两条路径用例失败；临时去掉 `choose_deepseek_dir` 的便携分支 → 分词器目录用例失败；复原后全绿。

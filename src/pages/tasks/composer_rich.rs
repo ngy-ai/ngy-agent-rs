@@ -438,10 +438,14 @@ pub(crate) fn is_image_path(path: &Path) -> bool {
         })
 }
 
-/// 附件目录：与 `ui.json` 同一个应用数据目录，`NGY_UI` 一并覆盖。
+/// 附件目录：与 `ui.json` 同一个应用数据目录，`NGY_UI` 与便携模式一并跟随
+/// （ADR-292）。
+pub(crate) fn attachments_dir_for(ui_state: &Path) -> Option<PathBuf> {
+    ui_state.parent().map(|dir| dir.join("attachments"))
+}
+
 pub(crate) fn attachments_dir() -> Option<PathBuf> {
-    let state = ui_state_path()?;
-    let dir = state.parent()?.join("attachments");
+    let dir = attachments_dir_for(&ui_state_path()?)?;
     std::fs::create_dir_all(&dir).ok()?;
     Some(dir)
 }

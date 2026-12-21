@@ -185,7 +185,11 @@ pub fn deepseek_tokenizer_dir() -> PathBuf {
         }
     }
     let sibling = default_deepseek_dir(Path::new(env!("CARGO_MANIFEST_DIR")));
-    choose_deepseek_dir(&sibling, crate::app_dirs::user_data_dir().as_deref())
+    choose_deepseek_dir(
+        crate::app_dirs::portable_dir().as_deref(),
+        &sibling,
+        crate::app_dirs::user_data_dir().as_deref(),
+    )
 }
 
 /// The source's default is `<python repo>/data/ds-tokenizer`; `manifest` is
@@ -204,12 +208,20 @@ pub fn default_deepseek_dir(manifest: &Path) -> PathBuf {
         .join(DEFAULT_TOKENIZER_DIR)
 }
 
-/// Pick the cache directory: an existing sibling Python repo keeps sharing its
-/// `data/ds-tokenizer` (source behavior, no second copy); a release build on a
-/// clean machine falls back to the user data directory; with no user directory
-/// to derive, the source path is kept so an error names the real location
-/// (ADR-287).
-pub fn choose_deepseek_dir(sibling: &Path, user_dir: Option<&Path>) -> PathBuf {
+/// Pick the cache directory: portable mode keeps `<exe>/data/ds-tokenizer`
+/// beside the executable (ADR-292); otherwise an existing sibling Python repo
+/// keeps sharing its `data/ds-tokenizer` (source behavior, no second copy); a
+/// release build on a clean machine falls back to the user data directory; with
+/// no user directory to derive, the source path is kept so an error names the
+/// real location (ADR-287).
+pub fn choose_deepseek_dir(
+    portable: Option<&Path>,
+    sibling: &Path,
+    user_dir: Option<&Path>,
+) -> PathBuf {
+    if let Some(dir) = portable {
+        return dir.join(DEFAULT_TOKENIZER_DIR);
+    }
     // `sibling` is `<parent>/ngy-py-agent/data/ds-tokenizer`; the Python repo
     // is its grandparent.
     let python_repo = sibling.parent().and_then(Path::parent);
@@ -399,20 +411,26 @@ mod tests {
         let sibling = default_deepseek_dir(&manifest);
         let user = base.join("user-data");
         assert_eq!(
-            choose_deepseek_dir(&sibling, Some(&user)),
+            choose_deepseek_dir(None, &sibling, Some(&user)),
             user.join(DEFAULT_TOKENIZER_DIR),
             "without the Python repo the cache belongs under user data"
         );
         assert_eq!(
-            choose_deepseek_dir(&sibling, None),
+            choose_deepseek_dir(None, &sibling, None),
             sibling,
             "no user directory to derive keeps the source path"
         );
         std::fs::create_dir_all(base.join("ngy-py-agent")).unwrap();
         assert_eq!(
-            choose_deepseek_dir(&sibling, Some(&user)),
+            choose_deepseek_dir(None, &sibling, Some(&user)),
             sibling,
             "an existing Python repo keeps sharing its cache"
+        );
+        let exe_dir = base.join("portable");
+        assert_eq!(
+            choose_deepseek_dir(Some(&exe_dir), &sibling, Some(&user)),
+            exe_dir.join(DEFAULT_TOKENIZER_DIR),
+            "portable mode keeps the cache beside the exe even when a Python repo exists"
         );
         let _ = std::fs::remove_dir_all(&base);
     }

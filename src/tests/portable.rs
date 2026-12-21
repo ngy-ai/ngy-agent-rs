@@ -1,6 +1,10 @@
 //! 数据库与便携模式的路径选择（ADR-285 / ADR-290 / ADR-292）：同级原仓库、
 //! 用户数据目录与 exe 旁的便携布局。
 
+use agent_rs::app_dirs::PORTABLE_MARKER;
+
+use crate::pages::tasks::composer_draft::{COMPOSER_STATE_FILE, composer_store_path_for};
+use crate::pages::tasks::composer_rich::attachments_dir_for;
 use crate::*;
 
 /// 默认库路径不能残留 `..`：从原仓的 `rust/` junction 构建时，`rust\..\ngy-py-agent`
@@ -114,12 +118,17 @@ fn portable_database_sits_beside_the_exe_when_marked_or_present() {
 
 /// `database_path` 把当前 exe 的目录交给便携判断（ADR-290）：在测试 exe 的
 /// 目录临时放一个 `portable.txt`，解析结果应落到该目录的 `monitor_tasks.db`。
-/// 这条钉的是 `current_exe()` 的接线，纯函数测试覆盖不到。
+/// 同一条便携判定也把 `ui.json` 放到 exe 旁（ADR-292）。这条钉的是
+/// `current_exe()` 的接线，纯函数测试覆盖不到。
 #[test]
 fn database_path_uses_the_running_exe_directory_in_portable_mode() {
     assert!(
         std::env::var_os("NGY_DB").is_none(),
         "NGY_DB 会盖过便携模式，跑测试时不要设置它"
+    );
+    assert!(
+        std::env::var_os("NGY_UI").is_none(),
+        "NGY_UI 会盖过便携模式，跑测试时不要设置它"
     );
     struct RemoveOnDrop(PathBuf);
     impl Drop for RemoveOnDrop {
@@ -144,5 +153,39 @@ fn database_path_uses_the_running_exe_directory_in_portable_mode() {
         dunce::simplified(&resolved),
         dunce::simplified(&exe_dir.join("monitor_tasks.db")),
         "exe 旁的 portable.txt 应让默认库落到 exe 目录"
+    );
+    assert_eq!(
+        ui_state_path().map(|path| dunce::simplified(&path).to_path_buf()),
+        Some(dunce::simplified(&exe_dir.join(UI_STATE_FILE)).to_path_buf()),
+        "exe 旁的 portable.txt 应让 ui.json 也落到 exe 目录"
+    );
+}
+
+/// 便携模式（ADR-292）：`ui.json` 跟着 exe 走，`composer.json` 与
+/// `attachments/` 从它同目录派生；非便携模式仍落在 `%APPDATA%\ngy-rust-agent`。
+#[test]
+fn ui_state_prefers_the_exe_directory_in_portable_mode() {
+    let exe_dir = PathBuf::from("C:/portable/ngy-agent");
+    let config = PathBuf::from("C:/Users/me/AppData/Roaming");
+    assert_eq!(
+        choose_ui_state_path(Some(&exe_dir), Some(&config)),
+        Some(exe_dir.join(UI_STATE_FILE)),
+        "便携模式下 ui.json 落在 exe 旁"
+    );
+    assert_eq!(
+        choose_ui_state_path(None, Some(&config)),
+        Some(config.join("ngy-rust-agent").join(UI_STATE_FILE)),
+        "非便携模式仍在 %APPDATA%\\ngy-rust-agent"
+    );
+    assert_eq!(choose_ui_state_path(None, None), None);
+    assert_eq!(
+        composer_store_path_for(&exe_dir.join(UI_STATE_FILE)),
+        exe_dir.join(COMPOSER_STATE_FILE),
+        "composer.json 跟着 ui.json 同目录"
+    );
+    assert_eq!(
+        attachments_dir_for(&exe_dir.join(UI_STATE_FILE)),
+        Some(exe_dir.join("attachments")),
+        "附件目录跟着 ui.json 同目录"
     );
 }

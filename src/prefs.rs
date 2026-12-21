@@ -321,28 +321,31 @@ pub(crate) fn database_path() -> PathBuf {
     if let Ok(path) = std::env::var("NGY_DB") {
         return PathBuf::from(path);
     }
-    let exe_dir = std::env::current_exe()
-        .ok()
-        .map(|exe| dunce::simplified(&exe).to_path_buf())
-        .and_then(|exe| exe.parent().map(Path::to_path_buf));
+    let exe_dir = running_exe_dir();
     let sibling = default_database_path(Path::new(env!("CARGO_MANIFEST_DIR")));
     choose_database_path(exe_dir.as_deref(), &sibling, user_data_dir().as_deref())
 }
 
-/// 便携模式标记：exe 同目录放着这个文件时，库（连同 `backups/` 与 `.env`）跟着
-/// exe 走，发布 zip 自带它（ADR-290）。删掉就回到用户数据目录。
-pub(crate) const PORTABLE_MARKER: &str = "portable.txt";
+/// 当前进程 exe 所在目录；`dunce::simplified` 去掉 `\\?\` 前缀。
+pub(crate) fn running_exe_dir() -> Option<PathBuf> {
+    std::env::current_exe()
+        .ok()
+        .map(|exe| dunce::simplified(&exe).to_path_buf())
+        .and_then(|exe| exe.parent().map(Path::to_path_buf))
+}
 
-/// 便携模式：exe 同目录已有 `monitor_tasks.db`，或放着 `PORTABLE_MARKER` 标记，
-/// 就把库放在 exe 旁边。标记文件让空目录第一次启动也能落在 exe 旁；已有的库
-/// 直接拷到 exe 旁同样生效。同名目录不算库文件。
+/// 便携模式：exe 同目录已有 `monitor_tasks.db`，或放着 `portable.txt` 标记
+/// （ADR-290），就把库放在 exe 旁边。标记文件让空目录第一次启动也能落在 exe
+/// 旁；已有的库直接拷到 exe 旁同样生效。同名目录不算库文件。
 pub(crate) fn portable_database_path(exe_dir: &Path) -> Option<PathBuf> {
-    let database = exe_dir.join("monitor_tasks.db");
-    if database.is_file() || exe_dir.join(PORTABLE_MARKER).is_file() {
-        Some(database)
-    } else {
-        None
-    }
+    agent_rs::app_dirs::portable_dir_in(exe_dir)
+        .map(|dir| dir.join(agent_rs::app_dirs::DATABASE_FILE))
+}
+
+/// 便携模式目录：exe 同目录有 `monitor_tasks.db` 或标记时返回 exe 目录，
+/// 界面偏好、草稿、附件与分词器缓存都跟着它走（ADR-292）。
+pub(crate) fn portable_dir() -> Option<PathBuf> {
+    running_exe_dir().and_then(|dir| agent_rs::app_dirs::portable_dir_in(&dir))
 }
 
 /// `manifest` 所在仓库的上一级里，原 Python 仓的数据库文件。
@@ -387,17 +390,31 @@ pub(crate) fn choose_database_path(
 ///
 /// 数据库是 Python 端写的真身，里面只该有它的行；窗口的两档偏好不属于那里。
 /// `%APPDATA%` 是「这一份用户」的地方，换个 Windows 账户就该有自己的一套外观。
-/// `NGY_UI` 覆盖路径，与 `NGY_DB` 同一个形状。
+/// `NGY_UI` 覆盖路径，与 `NGY_DB` 同一个形状；便携模式下改放 exe 旁（ADR-292）。
 pub(crate) const UI_STATE_FILE: &str = "ui.json";
 
 pub(crate) fn ui_state_path() -> Option<PathBuf> {
     if let Ok(path) = std::env::var("NGY_UI") {
         return Some(PathBuf::from(path));
     }
-    let base = std::env::var_os("APPDATA")
+    let config_base = std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from))
-        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))?;
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")));
+    choose_ui_state_path(portable_dir().as_deref(), config_base.as_deref())
+}
+
+/// `ui.json` 的落点（ADR-054 / ADR-292）：便携模式放在 exe 旁（`composer.json`
+/// 与 `attachments/` 跟着同目录），否则放在 `%APPDATA%\ngy-rust-agent`
+/// （XDG 回退）。`NGY_UI` 在调用方更早覆盖。
+pub(crate) fn choose_ui_state_path(
+    portable: Option<&Path>,
+    config_base: Option<&Path>,
+) -> Option<PathBuf> {
+    if let Some(dir) = portable {
+        return Some(dir.join(UI_STATE_FILE));
+    }
+    let base = config_base?;
     Some(base.join("ngy-rust-agent").join(UI_STATE_FILE))
 }
 
