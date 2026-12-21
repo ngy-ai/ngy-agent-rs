@@ -868,7 +868,7 @@
   "codeViewTerminal": "Terminal",
   "codeEditorSource": "Source",
   "codeEditorPreview": "Aperçu",
-  "codeEditorPreviewTab": "Ouvrir l'aperçu dans un nouvel onglet",
+  "codeEditorPreviewTab": "Ouvrir dans le navigateur",
   "codeEditorViewAria": "Basculer entre la source et l'aperçu",
   "codeOpenWith": "Ouvrir avec",
   "codeOpenWithHtmlPreview": "Aperçu HTML",

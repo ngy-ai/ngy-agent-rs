@@ -868,7 +868,7 @@
   "codeViewTerminal": "終端",
   "codeEditorSource": "原始碼",
   "codeEditorPreview": "預覽",
-  "codeEditorPreviewTab": "在新分頁中開啟預覽",
+  "codeEditorPreviewTab": "在瀏覽器中開啟",
   "codeEditorViewAria": "切換原始碼與預覽",
   "codeOpenWith": "開啟方式",
   "codeOpenWithHtmlPreview": "HTML 預覽",

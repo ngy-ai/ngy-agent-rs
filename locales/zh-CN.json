@@ -868,7 +868,7 @@
   "codeViewTerminal": "终端",
   "codeEditorSource": "源码",
   "codeEditorPreview": "预览",
-  "codeEditorPreviewTab": "在新标签页中打开预览",
+  "codeEditorPreviewTab": "在浏览器中打开",
   "codeEditorViewAria": "切换源码与预览",
   "codeOpenWith": "打开方式",
   "codeOpenWithHtmlPreview": "HTML 预览",

@@ -243,6 +243,12 @@ fn open_with_menu_lives_in_the_breadcrumb_row_and_old_top_toggle_is_gone() {
         open_with.contains("code_svg_image_view(cx, theme, tab, editor)"),
         "SVG 的图片查看器从编辑器缓冲区渲染，未保存的修改也能看到"
     );
+    let doc_preview = include_str!("../pages/code/doc_preview.rs");
+    assert!(
+        open_with.contains("open_code_html_preview_tab")
+            && doc_preview.contains("open_html_preview_in_default_app"),
+        "浏览器预览入口要把当前缓冲区写到临时文件并交给系统默认浏览器"
+    );
     assert!(
         open_with.contains(".submenu(")
             && open_with.contains("codeOpenWithSetDefault")
@@ -295,5 +301,13 @@ fn open_with_labels_exist_in_every_language() {
     assert_eq!(
         i18n::trf(Lang::En, "codeOpenWithSetDefault", &["*.{html,htm}"]),
         "Set default editor for \"*.{html,htm}\""
+    );
+    assert_eq!(
+        i18n::tr(Lang::ZhCn, "codeEditorPreviewTab"),
+        "在浏览器中打开"
+    );
+    assert_eq!(
+        i18n::tr(Lang::En, "codeEditorPreviewTab"),
+        "Open in browser"
     );
 }

@@ -868,7 +868,7 @@
   "codeViewTerminal": "Терминал",
   "codeEditorSource": "Исходный код",
   "codeEditorPreview": "Предпросмотр",
-  "codeEditorPreviewTab": "Открыть предпросмотр в новой вкладке",
+  "codeEditorPreviewTab": "Открыть в браузере",
   "codeEditorViewAria": "Переключить исходный код и предпросмотр",
   "codeOpenWith": "Открыть с помощью",
   "codeOpenWithHtmlPreview": "Предпросмотр HTML",

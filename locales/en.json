@@ -868,7 +868,7 @@
   "codeViewTerminal": "Terminal",
   "codeEditorSource": "Source",
   "codeEditorPreview": "Preview",
-  "codeEditorPreviewTab": "Open the preview in a new tab",
+  "codeEditorPreviewTab": "Open in browser",
   "codeEditorViewAria": "Switch between source and preview",
   "codeOpenWith": "Open with",
   "codeOpenWithHtmlPreview": "HTML preview",
