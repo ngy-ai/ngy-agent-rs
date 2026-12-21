@@ -7,11 +7,11 @@
 //! is ADR-084's window-level modal: it hangs on the window root, so the
 //! page's own scrolling containers cannot crop it.
 
-use super::payload_block;
+pub(crate) use super::event_detail_render::*;
 use super::event_text::EventTextContext;
+use super::payload_block;
 use crate::events::FriendlyEvent;
 use crate::*;
-pub(crate) use super::event_detail_render::*;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::tab::{Tab, TabBar};
@@ -147,7 +147,7 @@ impl Shell {
                         self.lang,
                         None,
                     )
-                        .into_any_element()
+                    .into_any_element()
                 }
                 None => {
                     empty_note(theme, tr(self.lang, "eventReasoningOriginal")).into_any_element()

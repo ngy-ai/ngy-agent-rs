@@ -108,11 +108,7 @@ fn truncate_utf16(text: &str, max_units: usize) -> String {
 
 /// One lowercase haystack per event: title, normalized category and the
 /// payload's keys and values (raw payload dumps skipped).
-pub(crate) fn build_event_search_text(
-    title: &str,
-    category: &str,
-    data: Option<&Value>,
-) -> String {
+pub(crate) fn build_event_search_text(title: &str, category: &str, data: Option<&Value>) -> String {
     let mut parts = vec![title.to_string(), normalize_category(category)];
     if let Some(data) = data {
         collect_text(data, &mut parts);
@@ -167,17 +163,16 @@ pub(crate) fn filter_events<'a>(
     events
         .iter()
         .filter(|event| {
-            if !selected.is_empty()
-                && !selected.contains(&normalize_category(&event.category))
-            {
+            if !selected.is_empty() && !selected.contains(&normalize_category(&event.category)) {
                 return false;
             }
             if needle.is_empty() {
                 return true;
             }
-            let haystack = index.get(&event.event_id).cloned().unwrap_or_else(|| {
-                build_event_search_text(&event.title, &event.category, None)
-            });
+            let haystack = index
+                .get(&event.event_id)
+                .cloned()
+                .unwrap_or_else(|| build_event_search_text(&event.title, &event.category, None));
             haystack.contains(&needle)
         })
         .collect()

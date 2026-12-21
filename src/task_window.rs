@@ -148,7 +148,12 @@ impl TaskWindow {
                         format_token_total(payload.usage.total_tokens)
                     )),
             )
-            .child(div().text_xs().text_color(theme.muted_foreground).child("·"))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child("·"),
+            )
             .child(
                 div()
                     .text_xs()
@@ -249,10 +254,7 @@ impl TaskWindow {
     fn events_body(&self, theme: &Theme) -> AnyElement {
         let payload = &self.payload;
         let lang = payload.lang;
-        let mut body = v_flex()
-            .w_full()
-            .min_w(px(0.))
-            .gap_2();
+        let mut body = v_flex().w_full().min_w(px(0.)).gap_2();
         if payload.events.is_empty() {
             body = body.child(empty_note(theme, tr(lang, "guiRoundNoEvents")));
         }

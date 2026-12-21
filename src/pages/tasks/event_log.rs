@@ -89,11 +89,7 @@ impl Shell {
             Some(store) => match store.list_events_paginated(task_id, 0, EVENT_PAGE_SIZE) {
                 Ok(page) => page,
                 Err(error) => {
-                    self.error = Some(trf(
-                        self.lang,
-                        "guiLoadEventsFailed",
-                        &[&error.to_string()],
-                    ));
+                    self.error = Some(trf(self.lang, "guiLoadEventsFailed", &[&error.to_string()]));
                     dao_rs::EventPage {
                         items: Vec::new(),
                         total: 0,
@@ -135,11 +131,7 @@ impl Shell {
             Some(store) => match store.list_events_paginated(task_id, offset, EVENT_PAGE_SIZE) {
                 Ok(page) => page,
                 Err(error) => {
-                    self.error = Some(trf(
-                        self.lang,
-                        "guiLoadEventsFailed",
-                        &[&error.to_string()],
-                    ));
+                    self.error = Some(trf(self.lang, "guiLoadEventsFailed", &[&error.to_string()]));
                     return;
                 }
             },
@@ -163,8 +155,7 @@ impl Shell {
                     &event.category,
                     self.event_json.get(&event.event_id),
                 );
-                self.event_search_index
-                    .insert(event.event_id.clone(), text);
+                self.event_search_index.insert(event.event_id.clone(), text);
             }
         }
         self.events.extend(new_items);
@@ -202,11 +193,7 @@ impl Shell {
                 Ok(Some(data)) => Some(data),
                 Ok(None) => None,
                 Err(error) => {
-                    self.error = Some(trf(
-                        self.lang,
-                        "guiLoadEventsFailed",
-                        &[&error.to_string()],
-                    ));
+                    self.error = Some(trf(self.lang, "guiLoadEventsFailed", &[&error.to_string()]));
                     None
                 }
             },
@@ -236,12 +223,7 @@ impl Shell {
     /// 搜索框变化（`EventFilterBar` 的受控 input）：同步过滤词，第一次非空时
     /// 按当前已加载的事件建索引（源 `useMemo(buildEventSearchIndex(events))`）。
     pub(crate) fn on_event_filter_query_changed(&mut self, cx: &mut Context<Self>) {
-        self.event_filter_query = self
-            .event_filter_search
-            .read(cx)
-            .value()
-            .trim()
-            .to_string();
+        self.event_filter_query = self.event_filter_search.read(cx).value().trim().to_string();
         if !normalize_query(&self.event_filter_query).is_empty() {
             self.ensure_event_search_index();
         }
@@ -250,11 +232,7 @@ impl Shell {
 
     /// 切换任务时清空搜索框文本：`select_task` 没有窗口参数，留到下一帧
     /// `render` 里用 `InputState::set_value` 处理。
-    pub(crate) fn apply_event_filter_reset(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn apply_event_filter_reset(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.event_filter_reset_pending {
             return;
         }
@@ -278,8 +256,7 @@ impl Shell {
             .collect();
         for (event_id, title, category) in pending {
             self.ensure_event_data(&event_id);
-            let text =
-                build_event_search_text(&title, &category, self.event_json.get(&event_id));
+            let text = build_event_search_text(&title, &category, self.event_json.get(&event_id));
             self.event_search_index.insert(event_id, text);
         }
     }

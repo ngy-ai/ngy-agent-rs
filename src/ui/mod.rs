@@ -239,10 +239,7 @@ pub(crate) fn write_bar(
     let (text, color) = match (error, backup) {
         (Some(error), _) => (error.to_string(), theme.red),
         (None, Some(path)) => (trf(lang, "guiWriteModeBackup", &[path]), theme.success),
-        (None, None) => (
-            tr(lang, "guiWriteMode").to_string(),
-            theme.muted_foreground,
-        ),
+        (None, None) => (tr(lang, "guiWriteMode").to_string(), theme.muted_foreground),
     };
     h_flex()
         .items_center()
@@ -440,7 +437,10 @@ pub(crate) fn code_block(theme: &Theme, text: &str, small: bool) -> Div {
         .text_color(theme.foreground);
     for line in text.split('\n') {
         let line = if line.is_empty() { " " } else { line };
-        let row = div().min_w(px(0.)).whitespace_normal().child(line.to_string());
+        let row = div()
+            .min_w(px(0.))
+            .whitespace_normal()
+            .child(line.to_string());
         block = block.child(if small { row.text_xs() } else { row.text_sm() });
     }
     block

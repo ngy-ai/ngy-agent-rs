@@ -132,7 +132,11 @@ impl Render for EventWindow {
                 .compact()
                 .text_xs()
                 .label(label.to_string());
-            let button = if active { button.outline() } else { button.ghost() };
+            let button = if active {
+                button.outline()
+            } else {
+                button.ghost()
+            };
             tabs = tabs.child(button.on_click(cx.listener(move |this, _, window, cx| {
                 this.select_tab(tab, window, cx);
             })));
@@ -166,28 +170,28 @@ impl Render for EventWindow {
             body = body.overflow_y_scroll();
         }
         body.child(
-                h_flex()
-                    .items_center()
-                    .gap_2()
-                    .min_w(px(0.))
-                    .flex_shrink_0()
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .child(clock_of(&self.payload.event.timestamp)),
-                    )
-                    .child(event_category_badge(theme, &self.payload.event.category))
-                    .child(
-                        div()
-                            .text_sm()
-                            .min_w(px(0.))
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .child(self.payload.event.title.clone()),
-                    ),
-            )
-            .child(tabs)
-            .child(content)
+            h_flex()
+                .items_center()
+                .gap_2()
+                .min_w(px(0.))
+                .flex_shrink_0()
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(clock_of(&self.payload.event.timestamp)),
+                )
+                .child(event_category_badge(theme, &self.payload.event.category))
+                .child(
+                    div()
+                        .text_sm()
+                        .min_w(px(0.))
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(self.payload.event.title.clone()),
+                ),
+        )
+        .child(tabs)
+        .child(content)
     }
 }

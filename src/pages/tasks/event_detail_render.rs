@@ -266,16 +266,14 @@ pub(crate) fn render_sections(
                     }
                     items
                 }
-                SectionKind::Text | SectionKind::Thinking => {
-                    event_text_block(
-                        theme,
-                        &section.text,
-                        &format!("s{section_index}"),
-                        lang,
-                        context,
-                        section.mono,
-                    )
-                }
+                SectionKind::Text | SectionKind::Thinking => event_text_block(
+                    theme,
+                    &section.text,
+                    &format!("s{section_index}"),
+                    lang,
+                    context,
+                    section.mono,
+                ),
             });
     }
     block

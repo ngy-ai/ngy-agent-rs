@@ -78,7 +78,10 @@ impl TerminalScreen {
     }
 
     pub fn cursor(&self) -> (usize, usize) {
-        (self.cursor_row, self.cursor_col.min(self.cols.saturating_sub(1)))
+        (
+            self.cursor_row,
+            self.cursor_col.min(self.cols.saturating_sub(1)),
+        )
     }
 
     pub fn cursor_visible(&self) -> bool {
@@ -421,7 +424,11 @@ impl TerminalScreen {
         if self.cols == 0 {
             return;
         }
-        let width = if width > 1 && self.cols == 1 { 1 } else { width };
+        let width = if width > 1 && self.cols == 1 {
+            1
+        } else {
+            width
+        };
         if self.cursor_col + width > self.cols {
             self.line_feed();
             self.cursor_col = 0;

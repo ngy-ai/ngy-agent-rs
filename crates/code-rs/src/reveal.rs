@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::paths::resolve_in_workspace;
 use crate::CodeError;
+use crate::paths::resolve_in_workspace;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RevealCommand {
@@ -31,7 +31,10 @@ pub fn open_command(target: &Path) -> OpenCommand {
     if cfg!(windows) {
         OpenCommand::WindowsStart(format!("\"\" \"{}\"", target.display()))
     } else if cfg!(target_os = "macos") {
-        OpenCommand::Argv(vec!["open".to_string(), target.to_string_lossy().into_owned()])
+        OpenCommand::Argv(vec![
+            "open".to_string(),
+            target.to_string_lossy().into_owned(),
+        ])
     } else {
         OpenCommand::Argv(vec![
             "xdg-open".to_string(),
@@ -148,10 +151,8 @@ pub fn open_html_preview_in_default_app(html: &str) -> Result<(), CodeError> {
 pub fn write_html_preview_file(html: &str) -> Result<PathBuf, CodeError> {
     static NEXT_ID: AtomicU64 = AtomicU64::new(1);
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-    let path = std::env::temp_dir().join(format!(
-        "ngy-code-preview-{}-{id}.html",
-        std::process::id()
-    ));
+    let path =
+        std::env::temp_dir().join(format!("ngy-code-preview-{}-{id}.html", std::process::id()));
     std::fs::write(&path, html)
         .map_err(|error| CodeError::internal(format!("Cannot write the preview: {error}")))?;
     Ok(path)

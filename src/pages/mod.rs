@@ -53,9 +53,9 @@ pub(crate) use code::{
     CodeTabContent, CodeTerminalSession, CodeView,
 };
 pub(crate) use file_editors::FileEditorForm;
+pub(crate) use mcp_tool_test::{McpProbeState, McpToolTestState};
 pub(crate) use overview::*;
 pub(crate) use skills::*;
 pub(crate) use tasks::session_search::SessionSearchState;
 pub(crate) use tasks::workspace_menu::{fill_group_menu, workspace_delete_question};
 pub(crate) use tasks::{TaskChangesState, TaskRowLayout};
-pub(crate) use mcp_tool_test::{McpProbeState, McpToolTestState};

@@ -13,8 +13,7 @@ use crate::events::{
 };
 
 fn fixture() -> Value {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("dao-rs/fixtures/event_filter.json");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("dao-rs/fixtures/event_filter.json");
     let text = std::fs::read_to_string(&path).expect("event_filter.json");
     serde_json::from_str(&text).expect("fixture is JSON")
 }
@@ -68,11 +67,7 @@ fn search_index_matches_the_source() {
             event["category"].as_str().unwrap_or_default(),
             event.get("data"),
         );
-        assert_eq!(
-            json!(actual),
-            data["index"][id],
-            "search text for {id}"
-        );
+        assert_eq!(json!(actual), data["index"][id], "search text for {id}");
     }
 }
 

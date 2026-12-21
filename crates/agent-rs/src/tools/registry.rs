@@ -9,11 +9,11 @@ use serde_json::{Map, Value};
 
 use super::env::{ToolEnv, ToolError, ToolOutcome};
 use super::{
-    IMPLEMENTED_TOOLS, TOOL_SCHEMAS_JSON, ask_user_question, code_interpreter,
-    computer_control, computer_observe, delete_file, edit_file, exec_command, glob, grep,
-    mcp, memory_tools, read_file, skill_create, subagent, task_tools, team_port,
-    team_protocol, team_send, team_shutdown, team_spawn, team_status, todo_write,
-    vault_http, web_browser, web_fetch, web_search, workflow, write_file, write_stdin,
+    IMPLEMENTED_TOOLS, TOOL_SCHEMAS_JSON, ask_user_question, code_interpreter, computer_control,
+    computer_observe, delete_file, edit_file, exec_command, glob, grep, mcp, memory_tools,
+    read_file, skill_create, subagent, task_tools, team_port, team_protocol, team_send,
+    team_shutdown, team_spawn, team_status, todo_write, vault_http, web_browser, web_fetch,
+    web_search, workflow, write_file, write_stdin,
 };
 use crate::events::EventEmitter;
 
@@ -168,11 +168,7 @@ impl ToolRegistry {
     /// A registry whose `schemas()` returns the tool shape `protocol` speaks.
     /// An unknown protocol keeps the OpenAI shape, like the source's runtime does
     /// after its schema lookup raises `ValueError`.
-    pub fn with_schema_protocol(
-        env: Arc<ToolEnv>,
-        enabled: Vec<String>,
-        protocol: &str,
-    ) -> Self {
+    pub fn with_schema_protocol(env: Arc<ToolEnv>, enabled: Vec<String>, protocol: &str) -> Self {
         let schema_key = schema_key_for(protocol).unwrap_or("openai");
         let all: Map<String, Value> = serde_json::from_str(TOOL_SCHEMAS_JSON).unwrap_or_default();
         let mut schemas = HashMap::new();
@@ -448,7 +444,6 @@ impl ToolRegistry {
             .filter_map(|name| self.schemas.get(name).cloned())
             .collect()
     }
-
 }
 
 /// Whether this crate carries an executor for `name`.

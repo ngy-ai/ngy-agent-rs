@@ -168,9 +168,7 @@ pub(crate) fn parse_env(text: &str) -> Vec<(String, String)> {
             let mut body = value;
             let bytes = body.as_bytes();
             for index in 0..bytes.len() {
-                if bytes[index] == b'#'
-                    && (index == 0 || bytes[index - 1].is_ascii_whitespace())
-                {
+                if bytes[index] == b'#' && (index == 0 || bytes[index - 1].is_ascii_whitespace()) {
                     body = &body[..index];
                     break;
                 }

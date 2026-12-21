@@ -63,11 +63,7 @@ pub fn terminal_env(base: HashMap<String, String>, windows: bool) -> HashMap<Str
             .or_insert_with(|| "xterm-256color".to_string());
         env.entry("COLORTERM".to_string())
             .or_insert_with(|| "truecolor".to_string());
-        if env
-            .get("LANG")
-            .map(String::as_str)
-            .unwrap_or("")
-            .is_empty()
+        if env.get("LANG").map(String::as_str).unwrap_or("").is_empty()
             && env
                 .get("LC_ALL")
                 .map(String::as_str)

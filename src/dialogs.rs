@@ -71,12 +71,20 @@ mod platform {
         default_dir: Option<&str>,
     ) -> Option<String> {
         let path = unsafe { show_save_dialog(owner, default_name, default_dir) }?;
-        if path.trim().is_empty() { None } else { Some(path) }
+        if path.trim().is_empty() {
+            None
+        } else {
+            Some(path)
+        }
     }
 
     fn open_dialog(folders: bool, owner: isize) -> Option<String> {
         let path = unsafe { show_dialog(folders, owner) }?;
-        if path.trim().is_empty() { None } else { Some(path) }
+        if path.trim().is_empty() {
+            None
+        } else {
+            Some(path)
+        }
     }
 
     unsafe fn show_dialog(folders: bool, owner: isize) -> Option<String> {

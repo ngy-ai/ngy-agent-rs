@@ -74,13 +74,12 @@ impl Shell {
 
     /// 图片：工具栏（适应 / 1:1、左转 / 右转、水平 / 垂直翻转、详细信息、删除）
     /// + 舞台 + 底部事实条（源 `ImagePreview.jsx`，ADR-278）。
-    fn code_image_view(
-        &self,
-        cx: &mut Context<Self>,
-        theme: &Theme,
-        tab: &CodeTab,
-    ) -> AnyElement {
-        let view = self.code.image.as_ref().filter(|view| view.path == tab.path);
+    fn code_image_view(&self, cx: &mut Context<Self>, theme: &Theme, tab: &CodeTab) -> AnyElement {
+        let view = self
+            .code
+            .image
+            .as_ref()
+            .filter(|view| view.path == tab.path);
         let fit = view.map(|view| view.fit).unwrap_or(true);
         let info_open = view.is_some_and(|view| view.info_open);
         let rendered = view.and_then(|view| view.image.clone());
@@ -97,16 +96,9 @@ impl Shell {
         if info_open {
             root = root.child(self.code_image_info(theme, tab, natural));
         }
-        root.child(self.code_image_stage(
-            theme,
-            absolute,
-            fit,
-            rendered,
-            display_size,
-            error,
-        ))
-        .child(self.code_file_info_strip(theme, tab))
-        .into_any_element()
+        root.child(self.code_image_stage(theme, absolute, fit, rendered, display_size, error))
+            .child(self.code_file_info_strip(theme, tab))
+            .into_any_element()
     }
 
     fn code_image_toolbar(

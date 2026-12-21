@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::paths::relative_to_root;
-use crate::{CodeError, MAX_SEARCH_FILES, MAX_SEARCH_FILE_BYTES, SKIP_DIRS};
+use crate::{CodeError, MAX_SEARCH_FILE_BYTES, MAX_SEARCH_FILES, SKIP_DIRS};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CodeSearchMatch {
@@ -26,11 +26,7 @@ pub struct CodeSearchResponse {
 /// Case-insensitive substring search over names and lines of text files.
 /// `q` is the query text as typed; the caller enforces the API's 1..=200 route
 /// bounds. `limit` defaults to [`crate::DEFAULT_SEARCH_RESULTS`].
-pub fn search_files(
-    root: &Path,
-    q: &str,
-    limit: usize,
-) -> Result<CodeSearchResponse, CodeError> {
+pub fn search_files(root: &Path, q: &str, limit: usize) -> Result<CodeSearchResponse, CodeError> {
     let needle = q.to_lowercase();
     let limit = limit.max(1);
     let mut state = WalkState {

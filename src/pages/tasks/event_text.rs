@@ -1,11 +1,11 @@
 //! 事件文本工具的视图状态与交互（ADR-274）：变换只改 `event_text_overrides` 里
 //! 的显示副本，清洗模态只改自己的 `EventCleanState`，从不写回事件。
 
+use super::payload_block;
 use crate::events::{
     escape_text, fields_to_json_text, format_json_text, from_unicode_escapes, json_field_entries,
     minify_json_text, to_unicode_escapes, unescape_text,
 };
-use super::payload_block;
 use crate::*;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Disableable as _;
@@ -62,11 +62,7 @@ pub(crate) fn is_long_text(text: &str) -> bool {
 /// 源 `previewOf`：按字符与按行各截一次，取较短的那个加省略号。
 pub(crate) fn text_preview(text: &str) -> String {
     let by_chars = truncate_utf16(text, 480);
-    let by_lines: String = text
-        .split('\n')
-        .take(10)
-        .collect::<Vec<_>>()
-        .join("\n");
+    let by_lines: String = text.split('\n').take(10).collect::<Vec<_>>().join("\n");
     let chosen = if by_chars.encode_utf16().count() <= by_lines.encode_utf16().count() {
         by_chars
     } else {
@@ -179,7 +175,6 @@ impl Shell {
         }
     }
 }
-
 
 /// 渲染事件文本块时需要的工具上下文（ADR-274）：事件 id、按 `{event_id}:{block}`
 /// 存的显示副本与展开状态，以及更新它们的 Shell 句柄。独立窗口没有工具，传 `None`。
@@ -542,39 +537,30 @@ impl Shell {
         card = card.child(fields);
 
         let copy_target = weak.clone();
-        let mut footer = h_flex()
-            .w_full()
-            .items_center()
-            .gap_2()
-            .child(
-                Button::new("event-clean-copy")
-                    .primary()
-                    .compact()
-                    .label(tr(lang, "detailResultCopy").to_string())
-                    .disabled(!any_selected)
-                    .on_click(move |_, _, cx| {
-                        cx.stop_propagation();
-                        let target = copy_target.clone();
-                        let _ = target.update(cx, |this, cx| {
-                            this.event_clean_copy(cx);
-                            cx.notify();
-                        });
-                    }),
-            );
+        let mut footer = h_flex().w_full().items_center().gap_2().child(
+            Button::new("event-clean-copy")
+                .primary()
+                .compact()
+                .label(tr(lang, "detailResultCopy").to_string())
+                .disabled(!any_selected)
+                .on_click(move |_, _, cx| {
+                    cx.stop_propagation();
+                    let target = copy_target.clone();
+                    let _ = target.update(cx, |this, cx| {
+                        this.event_clean_copy(cx);
+                        cx.notify();
+                    });
+                }),
+        );
         if let Some(done) = copied {
-            footer = footer.child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(tr(
-                        lang,
-                        if done {
-                            "detailResultCopyDone"
-                        } else {
-                            "detailResultCopyFailed"
-                        },
-                    )),
-            );
+            footer = footer.child(div().text_xs().text_color(theme.muted_foreground).child(tr(
+                lang,
+                if done {
+                    "detailResultCopyDone"
+                } else {
+                    "detailResultCopyFailed"
+                },
+            )));
         }
         card = card.child(footer);
 

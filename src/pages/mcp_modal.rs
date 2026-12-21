@@ -196,14 +196,12 @@ impl Shell {
             .max_h_full()
             .overflow_y_scroll()
             .occlude();
-        body = body
-            .child(div().text_sm().child(title))
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(hint),
-            );
+        body = body.child(div().text_sm().child(title)).child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(hint),
+        );
 
         if picked.is_some() {
             body = body.child(super::mcp_tool_test::mcp_tool_test_body(
@@ -296,10 +294,7 @@ impl Shell {
                         let button_target = weak.clone();
                         tools = tools.child(
                             h_flex()
-                                .id(SharedString::from(format!(
-                                    "mcp-probe-tool-{}",
-                                    tool.name
-                                )))
+                                .id(SharedString::from(format!("mcp-probe-tool-{}", tool.name)))
                                 .items_center()
                                 .gap_3()
                                 .border_b_1()
@@ -364,14 +359,13 @@ impl Shell {
                                     .items_center()
                                     .gap_2()
                                     .child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(theme.muted_foreground)
-                                            .child(if result.tools.is_empty() {
+                                        div().text_xs().text_color(theme.muted_foreground).child(
+                                            if result.tools.is_empty() {
                                                 String::new()
                                             } else {
                                                 tr(self.lang, "mcpToolTestPickHint").to_string()
-                                            }),
+                                            },
+                                        ),
                                     )
                                     .child(
                                         div()

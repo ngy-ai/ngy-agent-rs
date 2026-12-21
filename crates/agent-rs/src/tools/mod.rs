@@ -14,25 +14,27 @@
 //! a run with no broker fails closed with the source's timeout denial.
 //! Ordinary reads inside the workspace are not gated; credential-like paths are.
 
-mod gate;
+pub mod ask_user_question;
 pub mod background;
 pub mod code_interpreter;
 pub mod computer_control;
 pub mod computer_driver;
 pub mod computer_observe;
 pub mod computer_state;
-pub mod mcp;
-pub mod process_group;
-pub mod pty;
 pub mod delete_file;
 pub mod edit_file;
 pub mod exec_command;
 pub mod file_patch;
 pub mod file_support;
+mod gate;
 pub mod glob;
 pub mod grep;
+pub mod mcp;
 pub mod memory_notes;
 pub mod memory_tools;
+pub mod process_group;
+pub mod process_sessions;
+pub mod pty;
 pub mod read_file;
 pub mod skill_create;
 pub mod subagent;
@@ -45,15 +47,13 @@ pub mod team_shutdown;
 pub mod team_spawn;
 pub mod team_status;
 pub mod todo_write;
-pub mod write_file;
-pub mod write_stdin;
-pub mod process_sessions;
-pub mod ask_user_question;
 pub mod vault_http;
 pub mod web_browser;
 pub mod web_fetch;
 pub mod web_search;
 pub mod workflow;
+pub mod write_file;
+pub mod write_stdin;
 
 /// Tools this crate can execute, in the source registry's registration order.
 pub const IMPLEMENTED_TOOLS: [&str; 32] = [

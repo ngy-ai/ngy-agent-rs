@@ -9986,3 +9986,27 @@ Consequences:
 - 发布 zip 解压到任意可写目录即可使用，数据随目录走；把已有的 `monitor_tasks.db` 拷到 exe 旁也能直接接管（不需要标记文件）。
 - 开发构建（`target\debug` / `target\release`）下 exe 旁没有库与标记，行为与之前一致；便携标记只对放有它的目录生效。
 - 验证：`cargo test --workspace` 857 项通过（新增 `portable_database_sits_beside_the_exe_when_marked_or_present`、`database_path_uses_the_running_exe_directory_in_portable_mode` 两项，`package.rs` 补 `portable.txt` 断言）；变红验证：临时让 `portable_database_path` 恒返回 `None` → `portable_database_sits_beside_the_exe_when_marked_or_present` 失败（“portable.txt 标记让空目录第一次启动就落到 exe 旁”），复原后通过；实机：把 `target\debug\ngy-rust-agent.exe` 拷到临时目录并放 `portable.txt` 启动，`monitor_tasks.db` 与 `backups/monitor_tasks-*.db` 建在 exe 旁，空库自举出 `Default Session` 与 `build / ask / plan`，窗口无错误页，真实库大小与 mtime 前后一致（未写）；临时目录已清理。
+
+## ADR-291 — 全仓 rustfmt 与 fmt 质量门
+
+Status: Accepted (2026-12-21)
+
+Context:
+
+- ADR-286 的 `tools/check.ps1` 串起 check / clippy / test / build，但不检查格式；`cargo fmt --all -- --check` 在全仓 68 个文件里有 209 处差异，工作区另有 8 个已按 rustfmt 重排但未提交的文件。
+- 格式不统一时，每次改动都会带入无关换行噪音，`check.ps1` 全绿也不代表格式一致。
+
+Decision:
+
+1. 全仓执行 `cargo fmt --all`：68 个文件、209 处差异，均为换行 / 重排，无逻辑变化；`dao-rs/src/catalog/` 等生成物不在差异内，生成器未改。
+2. `tools/check.ps1` 把 `cargo fmt --all -- --check` 作为第一步；`src/tests/check.rs` 断言该步骤，README 同步说明。
+3. 既有 8 个未提交的 rustfmt 改动一并纳入本次提交。
+
+Deviations:
+
+- 只做格式化与门禁接线，不改任何逻辑；`cargo fmt --check` 依赖本机 stable rustfmt（1.100.1），换工具链版本时格式判定可能漂移。
+
+Consequences:
+
+- `cargo fmt --all -- --check` 零差异；`tools/check.ps1` 现依次跑 fmt / check / clippy / test / build。
+- 验证：`cargo fmt --all -- --check` 通过；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace -- --skip real_driver_list_apps_renders_when_installed` 856 项通过（该实机用例因本机 cua-driver daemon 未启动而失败，与本次改动无关）。

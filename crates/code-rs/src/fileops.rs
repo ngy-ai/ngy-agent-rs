@@ -8,8 +8,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::paths::{
-    absolute_code_path, relative_to_root, resolve_absolute_path, resolve_in_workspace,
-    resolve_path,
+    absolute_code_path, relative_to_root, resolve_absolute_path, resolve_in_workspace, resolve_path,
 };
 use crate::{CodeError, SKIP_DIRS};
 
@@ -386,11 +385,7 @@ const BAD_NAME_CHARS: &str = "/\\:*?\"<>|";
 /// workspace (ADR-182). Only files are copied: folders are skipped. Existing
 /// destinations and duplicate names inside one batch are a 409 checked before
 /// anything is written, so a drop neither overwrites nor leaves half a batch.
-pub fn copy_files_into(
-    root: &Path,
-    dir: &str,
-    sources: &[PathBuf],
-) -> Result<CodeCopy, CodeError> {
+pub fn copy_files_into(root: &Path, dir: &str, sources: &[PathBuf]) -> Result<CodeCopy, CodeError> {
     let target_dir = resolve_in_workspace(root, dir)?;
     if !target_dir.is_dir() {
         return Err(CodeError::not_found("Folder not found."));
@@ -434,7 +429,9 @@ pub fn rename_entry(root: &Path, path: &str, name: &str) -> Result<CodeRename, C
     if name.is_empty()
         || name == "."
         || name == ".."
-        || name.chars().any(|character| BAD_NAME_CHARS.contains(character))
+        || name
+            .chars()
+            .any(|character| BAD_NAME_CHARS.contains(character))
     {
         return Err(CodeError::bad_request("That is not a usable name."));
     }

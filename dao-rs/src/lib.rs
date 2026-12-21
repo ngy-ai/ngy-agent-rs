@@ -28,8 +28,8 @@ mod llm;
 mod mcp;
 mod memories;
 mod policies;
-mod schema;
 mod schedules;
+mod schema;
 mod session_write;
 mod settings;
 mod skills;
@@ -43,8 +43,8 @@ mod workspaces;
 pub use tasks::{NewEvent, StoredEvent, TaskCreate, TaskFinish, UnfinishedTask};
 
 pub use policies::DenyMatch;
-pub use schema::{BUILTIN_AGENTS, BuiltinAgent};
 pub use policy_rs::file_access::FileAccessConfig;
+pub use schema::{BUILTIN_AGENTS, BuiltinAgent};
 
 pub use agents::{
     Agent, AgentInput, AgentPatch, AgentWriteError, DEFAULT_MCP_TRANSPORT, LEGACY_MCP_PREFIX,
@@ -86,15 +86,15 @@ pub use settings::{
     DEFAULT_PERMISSION_MODE, DEFAULT_RETENTION_DAYS, MaxStepsConfig, PermissionModeConfig,
     RetentionConfig, TranslationConfig, normalize_mode, parse_int_input,
 };
-pub use web_settings::{
-    DEFAULT_FETCH_PROVIDER, DEFAULT_SEARCH_PROVIDER, FETCH_PROVIDERS, ProviderSpec, SEARCH_PROVIDERS,
-    WebBackendConfig, WebEnv, canonical_provider, provider_spec,
-};
 pub use skills::{
     MAX_SKILL_ROOT_CHARS, SkillRoot, SkillRootsError, normalize_roots as normalize_skill_roots,
 };
 pub use task_detail::{TaskUsage, elapsed_ms, elapsed_since_now};
 pub use translations::Translation;
+pub use web_settings::{
+    DEFAULT_FETCH_PROVIDER, DEFAULT_SEARCH_PROVIDER, FETCH_PROVIDERS, ProviderSpec,
+    SEARCH_PROVIDERS, WebBackendConfig, WebEnv, canonical_provider, provider_spec,
+};
 pub use workspaces::{
     MAX_WORKSPACE_NAME_CHARS, MAX_WORKSPACE_ROOT_CHARS, Workspace, WorkspaceInput, WorkspacePatch,
     WorkspaceWriteError,

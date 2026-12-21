@@ -11,8 +11,8 @@ use crate::pages::tasks::code_session_picker::{
 use crate::*;
 
 fn fixture() -> Value {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("dao-rs/fixtures/code_session_picker.json");
+    let path =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("dao-rs/fixtures/code_session_picker.json");
     let text = std::fs::read_to_string(&path).expect("code_session_picker.json");
     serde_json::from_str(&text).expect("fixture is JSON")
 }
@@ -67,11 +67,7 @@ fn workspace_filter_and_ordering_match_the_source() {
             .map(|value| value.as_str().unwrap().to_string())
             .collect();
         let filtered_refs = code_sessions_for_workspace(&all, workspace_id);
-        assert_eq!(
-            ids(&filtered_refs),
-            ordered,
-            "workspace {workspace_id:?}"
-        );
+        assert_eq!(ids(&filtered_refs), ordered, "workspace {workspace_id:?}");
         let mut got_members: Vec<String> = ids(&filtered_refs);
         got_members.sort();
         let mut expected_members = filtered;

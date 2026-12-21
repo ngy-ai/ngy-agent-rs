@@ -7,8 +7,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use code_rs::{
-    CodeError, CodeGitResponse, create_entry, delete_file, git_status, parse_git_status,
-    read_file, read_tree, rename_entry, search_files, workspace_root, write_file,
+    CodeError, CodeGitResponse, create_entry, delete_file, git_status, parse_git_status, read_file,
+    read_tree, rename_entry, search_files, workspace_root, write_file,
 };
 use serde_json::{Value, json};
 
@@ -198,8 +198,7 @@ fn code_api_fixture() {
                 }
             }
             "git" => {
-                let result = resolve_root(workspace_id, &rows, &base)
-                    .map(|root| git_status(&root));
+                let result = resolve_root(workspace_id, &rows, &base).map(|root| git_status(&root));
                 match result {
                     Ok(response) => serde_json::to_value(response).unwrap(),
                     Err(error) => error_value(&error),

@@ -95,7 +95,11 @@ fn serves_files_with_mime_and_confines_to_root() {
     write(&tree.root, "style.css", "body { color: red; }");
     write(&tree.root, "app.js", "console.log('hi')");
     write(&tree.root, "data.json", "{\"ok\":true}");
-    write(&tree.root, "logo.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
+    write(
+        &tree.root,
+        "logo.svg",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+    );
     write(&tree.root, "docs/index.html", "<h1>Docs</h1>");
     write(&tree.root, "docs/my page.html", "<h1>Spaced</h1>");
     write(&tree.base, "secret.txt", "outside");
@@ -127,7 +131,10 @@ fn serves_files_with_mime_and_confines_to_root() {
     assert_eq!(spaced.status, 200);
     assert_eq!(spaced.body, b"<h1>Spaced</h1>");
 
-    assert_eq!(live_preview_response(&tree.root, "/missing.html").status, 404);
+    assert_eq!(
+        live_preview_response(&tree.root, "/missing.html").status,
+        404
+    );
     assert_eq!(
         live_preview_response(&tree.root, "/../secret.txt").status,
         403
@@ -246,19 +253,13 @@ fn editor_buffers_override_disk_and_clear_with_the_watch() {
 
     state.rename_buffer("style.css", "theme.css");
     write(&tree.root, "theme.css", "body { color: green; }");
-    assert_eq!(
-        state.response("/theme.css").body,
-        b"body { color: blue; }"
-    );
+    assert_eq!(state.response("/theme.css").body, b"body { color: blue; }");
     assert_eq!(state.response("/style.css").body, b"body { color: red; }");
 
     let before = state.revision();
     state.clear_buffers();
     assert!(state.revision() > before);
-    assert_eq!(
-        state.response("/theme.css").body,
-        b"body { color: green; }"
-    );
+    assert_eq!(state.response("/theme.css").body, b"body { color: green; }");
 
     state.set_buffer("index.html", "<h1>buffer again</h1>");
     let before = state.revision();

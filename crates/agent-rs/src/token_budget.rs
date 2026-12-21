@@ -59,21 +59,12 @@ pub fn check_text(text: &str, max_tokens: i64) -> TokenReport {
     check_text_for(text, max_tokens, "", "")
 }
 
-pub fn check_text_for(
-    text: &str,
-    max_tokens: i64,
-    provider: &str,
-    model: &str,
-) -> TokenReport {
+pub fn check_text_for(text: &str, max_tokens: i64, provider: &str, model: &str) -> TokenReport {
     let counter = tokenizers::get_token_counter(provider, model);
     check_text_with_counter(text, max_tokens, &counter)
 }
 
-pub fn check_text_with_counter(
-    text: &str,
-    max_tokens: i64,
-    counter: &TokenCounter,
-) -> TokenReport {
+pub fn check_text_with_counter(text: &str, max_tokens: i64, counter: &TokenCounter) -> TokenReport {
     let budget = resolve_max_tokens(max_tokens);
     let size = text.len() as i64;
     // Step 1: even the most compact tokenization exceeds the budget.

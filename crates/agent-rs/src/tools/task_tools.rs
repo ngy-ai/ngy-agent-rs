@@ -256,11 +256,7 @@ pub(crate) fn list_board(env: &ToolEnv) -> Result<Vec<BoardTask>, Failure> {
 
 /// `TaskBoard.claim`: validate against the current board, then take the row
 /// atomically as `owner`.
-pub(crate) fn claim_owned(
-    env: &ToolEnv,
-    task_id: &str,
-    owner: &str,
-) -> Result<BoardTask, Failure> {
+pub(crate) fn claim_owned(env: &ToolEnv, task_id: &str, owner: &str) -> Result<BoardTask, Failure> {
     let wanted = task_id.trim();
     let tasks = list_tasks(env)?;
     plan_claim(&tasks, wanted, owner)?;

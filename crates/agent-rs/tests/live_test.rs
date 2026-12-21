@@ -102,7 +102,10 @@ fn status_for_event_and_in_flight_match_the_source() {
 #[test]
 fn publish_task_status_matches_the_source() {
     let data = fixture();
-    for case in data["publish_task_status"].as_array().expect("status cases") {
+    for case in data["publish_task_status"]
+        .as_array()
+        .expect("status cases")
+    {
         let status = case["status"].as_str();
         let hub = LiveHub::new();
         let task_rx = hub.subscribe("task-1");
@@ -153,7 +156,9 @@ fn record_task_event_matches_the_source() {
             "missing-task"
         };
         let store = Arc::new(Mutex::new(store_with_task(task_id, initial)));
-        let sink = StoreSink { store: store.clone() };
+        let sink = StoreSink {
+            store: store.clone(),
+        };
         let task_rx = agent_rs::live::subscribe(task_id);
         let app_rx = agent_rs::live::subscribe(APP_TOPIC);
         let event = NewEvent::new(
@@ -235,7 +240,10 @@ fn hub_delivers_by_topic_and_drops_without_subscribers() {
         hub.subscriber_count("t") as u64,
         expected["during"].as_u64().unwrap()
     );
-    assert_eq!(drain(&first), vec![LiveMessage::Topics(vec!["t".to_string()])]);
+    assert_eq!(
+        drain(&first),
+        vec![LiveMessage::Topics(vec!["t".to_string()])]
+    );
     assert_eq!(
         drain(&second),
         vec![LiveMessage::Topics(vec!["t".to_string()])]

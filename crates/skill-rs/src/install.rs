@@ -178,13 +178,10 @@ fn validated_paths(files: &[SkillFile]) -> Result<Vec<(String, String)>, SourceE
                 .to_string(),
         ));
     }
-    let nested = normalized
-        .iter()
-        .map(|(path, _)| path)
-        .find(|path| {
-            path.rsplit_once('/')
-                .is_some_and(|(_, basename)| SKILL_FILE_NAMES.contains(&basename))
-        });
+    let nested = normalized.iter().map(|(path, _)| path).find(|path| {
+        path.rsplit_once('/')
+            .is_some_and(|(_, basename)| SKILL_FILE_NAMES.contains(&basename))
+    });
     if let Some(path) = nested {
         return Err(SourceError::Invalid(format!(
             "{}: a skill folder must hold exactly one SKILL.md at its top level; \

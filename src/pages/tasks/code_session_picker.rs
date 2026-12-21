@@ -26,10 +26,12 @@ fn session_time(session: &Session) -> &str {
 }
 
 fn sort_session_refs(list: &mut [&Session]) {
-    list.sort_by(|left, right| match (session_instant(left), session_instant(right)) {
-        (Some(left_time), Some(right_time)) => right_time.cmp(&left_time),
-        _ => session_time(right).cmp(session_time(left)),
-    });
+    list.sort_by(
+        |left, right| match (session_instant(left), session_instant(right)) {
+            (Some(left_time), Some(right_time)) => right_time.cmp(&left_time),
+            _ => session_time(right).cmp(session_time(left)),
+        },
+    );
 }
 
 /// 全部会话按 `updated_at || created_at` 降序（源 `CodeSessionPicker` 的排序）。
@@ -100,9 +102,8 @@ impl Shell {
             .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
                 let mut menu = menu.min_w(px(260.));
                 if items.is_empty() {
-                    menu = menu.item(
-                        PopupMenuItem::new(tr(lang, "codeSessionEmpty")).disabled(true),
-                    );
+                    menu =
+                        menu.item(PopupMenuItem::new(tr(lang, "codeSessionEmpty")).disabled(true));
                 }
                 for item in &items {
                     let session_id = item.session_id.clone();
@@ -112,31 +113,30 @@ impl Shell {
                         item.label.clone()
                     };
                     let target = target.clone();
-                    menu = menu.item(
-                        PopupMenuItem::new(label)
-                            .checked(item.active)
-                            .on_click(move |_, window, cx| {
-                                let session_id = session_id.clone();
-                                let _ = target.update(cx, |this, cx| {
-                                    this.select_console_session(session_id, window, cx);
-                                    this.task_pane.tab = TaskTab::Detail;
-                                    cx.notify();
-                                });
-                            }),
-                    );
+                    menu = menu.item(PopupMenuItem::new(label).checked(item.active).on_click(
+                        move |_, window, cx| {
+                            let session_id = session_id.clone();
+                            let _ = target.update(cx, |this, cx| {
+                                this.select_console_session(session_id, window, cx);
+                                this.task_pane.tab = TaskTab::Detail;
+                                cx.notify();
+                            });
+                        },
+                    ));
                 }
                 let create_target = target.clone();
                 let workspace = workspace_id.clone();
-                menu.separator().item(
-                    PopupMenuItem::new(tr(lang, "sessionAdd")).on_click(move |_, window, cx| {
-                        let workspace = workspace.clone();
-                        let _ = create_target.update(cx, |this, cx| {
-                            this.add_session_to_group(Some(&workspace), window, cx);
-                            this.task_pane.tab = TaskTab::Detail;
-                            cx.notify();
-                        });
-                    }),
-                )
+                menu.separator()
+                    .item(PopupMenuItem::new(tr(lang, "sessionAdd")).on_click(
+                        move |_, window, cx| {
+                            let workspace = workspace.clone();
+                            let _ = create_target.update(cx, |this, cx| {
+                                this.add_session_to_group(Some(&workspace), window, cx);
+                                this.task_pane.tab = TaskTab::Detail;
+                                cx.notify();
+                            });
+                        },
+                    ))
             })
             .into_any_element()
     }

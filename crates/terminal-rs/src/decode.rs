@@ -26,9 +26,7 @@ impl Utf8Decoder {
                 Err(error) => {
                     let valid = error.valid_up_to();
                     if valid > 0 {
-                        output.push_str(
-                            std::str::from_utf8(&self.pending[..valid]).unwrap_or(""),
-                        );
+                        output.push_str(std::str::from_utf8(&self.pending[..valid]).unwrap_or(""));
                     }
                     match error.error_len() {
                         Some(invalid) => {

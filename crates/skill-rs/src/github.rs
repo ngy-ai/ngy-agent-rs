@@ -10,8 +10,8 @@ use std::collections::BTreeSet;
 use pycompat::string_repr;
 use serde_json::Value;
 
-use super::install::{MAX_FILES, SkillFile, SourceError};
 use super::SKILL_FILE_NAMES;
+use super::install::{MAX_FILES, SkillFile, SourceError};
 
 const TIMEOUT_SECONDS: u64 = 20;
 const RATE_LIMIT_STATUS: [u16; 2] = [403, 429];
@@ -391,7 +391,10 @@ fn tree_blobs(
         parsed.owner, parsed.repo
     );
     let (status, body) = fetch(fetcher, &tree_url)?;
-    raise_for_status(status, &format!("repository tree of {}/{}", parsed.owner, parsed.repo))?;
+    raise_for_status(
+        status,
+        &format!("repository tree of {}/{}", parsed.owner, parsed.repo),
+    )?;
 
     let entries = parse_entries(&body, "GitHub returned an unreadable tree response.")?;
     let blobs: Vec<String> = entries
@@ -552,18 +555,19 @@ fn skill_root_of(blobs: &[String], directory: &str) -> Result<String, SourceErro
         ));
     }
     let root = candidates.into_iter().next().unwrap_or(".");
-    Ok(if root == "." { String::new() } else { root.to_string() })
+    Ok(if root == "." {
+        String::new()
+    } else {
+        root.to_string()
+    })
 }
 
-fn default_branch(
-    owner: &str,
-    repo: &str,
-    fetcher: &Fetcher<'_>,
-) -> Result<String, SourceError> {
+fn default_branch(owner: &str, repo: &str, fetcher: &Fetcher<'_>) -> Result<String, SourceError> {
     let url = format!("https://api.github.com/repos/{owner}/{repo}");
     let (status, body) = fetch(fetcher, &url)?;
     raise_for_status(status, &format!("repository metadata of {owner}/{repo}"))?;
-    let unreadable = || SourceError::Invalid("GitHub returned an unreadable repository response.".to_string());
+    let unreadable =
+        || SourceError::Invalid("GitHub returned an unreadable repository response.".to_string());
     let text = std::str::from_utf8(&body).map_err(|_| unreadable())?;
     let value: Value = serde_json::from_str(text).map_err(|_| unreadable())?;
     let branch = match value.get("default_branch") {

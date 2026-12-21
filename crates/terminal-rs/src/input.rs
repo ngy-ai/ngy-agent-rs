@@ -2,12 +2,7 @@
 
 /// `key` is the platform key name (`"a"`, `"enter"`, `"up"`); `key_char` is the
 /// typed character when the platform supplied one (layouts, IMEs).
-pub fn input_for_key(
-    key: &str,
-    key_char: Option<&str>,
-    ctrl: bool,
-    alt: bool,
-) -> Option<Vec<u8>> {
+pub fn input_for_key(key: &str, key_char: Option<&str>, ctrl: bool, alt: bool) -> Option<Vec<u8>> {
     let special = match key {
         "enter" | "return" => Some(b"\r".to_vec()),
         "backspace" => Some(vec![0x7f]),

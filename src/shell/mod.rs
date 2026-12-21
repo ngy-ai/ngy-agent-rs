@@ -15,8 +15,8 @@ pub(crate) mod workbench;
 
 use std::collections::BTreeMap;
 
-use crate::pages::tasks::composer_rich::{ComposerMention, ComposerToken};
 use crate::pages::tasks::composer_draft::{ComposerDraft, ComposerStore};
+use crate::pages::tasks::composer_rich::{ComposerMention, ComposerToken};
 use crate::pages::tasks::event_text::EventCleanState;
 use crate::*;
 pub(crate) use task_pane::*;

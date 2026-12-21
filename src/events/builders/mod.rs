@@ -41,10 +41,16 @@ fn build_start_task(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
 }
 
 fn build_tool_call(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
-    let (mut fields, mut sections) = ctx.describe(data, &["arguments"], &["step", "name", "tool_call_id"]);
+    let (mut fields, mut sections) =
+        ctx.describe(data, &["arguments"], &["step", "name", "tool_call_id"]);
     let args = get(data, "arguments");
     match args {
-        Some(args) if is_object(args) && !as_object(Some(args)).map(|map| map.is_empty()).unwrap_or(true) => {
+        Some(args)
+            if is_object(args)
+                && !as_object(Some(args))
+                    .map(|map| map.is_empty())
+                    .unwrap_or(true) =>
+        {
             let (more_fields, more_sections) = ctx.describe(args, &[], &FIELD_ORDER);
             fields.extend(more_fields);
             sections.extend(more_sections);
@@ -69,7 +75,9 @@ fn build_tool_call(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
 }
 
 fn build_tool_result(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
-    let failed = get(data, "is_error").and_then(Value::as_bool).unwrap_or(false);
+    let failed = get(data, "is_error")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     let skip: Vec<&str> = if failed {
         vec!["result"]
     } else {
@@ -86,7 +94,9 @@ fn build_tool_result(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
                 None
             }
         });
-    if let Some(parsed) = parsed.filter(|parsed| is_object(parsed) && !parsed.as_object().map(|map| map.is_empty()).unwrap_or(true)) {
+    if let Some(parsed) = parsed.filter(|parsed| {
+        is_object(parsed) && !parsed.as_object().map(|map| map.is_empty()).unwrap_or(true)
+    }) {
         let (more_fields, more_sections) = ctx.describe(&parsed, &["token_budget"], &FIELD_ORDER);
         fields.extend(more_fields);
         sections.extend(more_sections);
@@ -96,7 +106,10 @@ fn build_tool_result(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
     {
         sections.push(section_text(ctx.text("sectionResult"), text_of(result)));
     }
-    let name = get(data, "name").and_then(Value::as_str).unwrap_or("").to_string();
+    let name = get(data, "name")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
     let headline = if failed {
         fill(&ctx.text("toolResultFail"), &[("name", name)])
     } else {
@@ -191,7 +204,8 @@ fn build_computer(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
 }
 
 fn build_error(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
-    let (fields, sections) = ctx.describe(data, &[], &["step", "name", "type", "endpoint", "error"]);
+    let (fields, sections) =
+        ctx.describe(data, &[], &["step", "name", "type", "endpoint", "error"]);
     let error_label = ctx.label("error");
     let headline = get(data, "error")
         .and_then(Value::as_str)
@@ -201,13 +215,20 @@ fn build_error(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
     view(
         Tone::Danger,
         headline,
-        fields.into_iter().filter(|field| field.label != error_label).collect(),
+        fields
+            .into_iter()
+            .filter(|field| field.label != error_label)
+            .collect(),
         sections,
     )
 }
 
 fn build_permission_request(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
-    let (fields, sections) = ctx.describe(data, &["request_id"], &["kind", "target", "scopes", "timeout_seconds", "summary"]);
+    let (fields, sections) = ctx.describe(
+        data,
+        &["request_id"],
+        &["kind", "target", "scopes", "timeout_seconds", "summary"],
+    );
     let tool = get(data, "tool")
         .or_else(|| get(data, "name"))
         .and_then(Value::as_str)
@@ -223,7 +244,12 @@ fn build_permission_request(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
 
 fn build_permission_decision(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
     let (fields, sections) = ctx.describe(data, &[], &["kind", "target", "scope", "reason"]);
-    view(Tone::Warning, ctx.text("permissionDecision"), fields, sections)
+    view(
+        Tone::Warning,
+        ctx.text("permissionDecision"),
+        fields,
+        sections,
+    )
 }
 
 fn build_user_question(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
@@ -274,7 +300,12 @@ fn build_user_question(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
                     meta: if options.is_empty() {
                         String::new()
                     } else {
-                        format!("{}{}{}", ctx.label("options"), ctx.text("labelSeparator"), options.join(" / "))
+                        format!(
+                            "{}{}{}",
+                            ctx.label("options"),
+                            ctx.text("labelSeparator"),
+                            options.join(" / ")
+                        )
                     },
                     text: String::new(),
                 }
@@ -287,14 +318,17 @@ fn build_user_question(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
         &ctx.text("userQuestion"),
         &[(
             "count",
-            number_of(get(data, "question_count")).unwrap_or(count as i64).to_string(),
+            number_of(get(data, "question_count"))
+                .unwrap_or(count as i64)
+                .to_string(),
         )],
     );
     view(Tone::Warning, headline, fields, sections)
 }
 
 fn build_user_answer(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
-    let (fields, sections) = ctx.describe(data, &[], &["status", "answered_count", "question_count"]);
+    let (fields, sections) =
+        ctx.describe(data, &[], &["status", "answered_count", "question_count"]);
     view(Tone::Success, ctx.text("userAnswer"), fields, sections)
 }
 
@@ -304,15 +338,28 @@ fn build_generic(ctx: &Ctx<'_>, data: &Value, tone: Option<Tone>) -> FriendlyEve
 }
 
 fn build_subagent(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
-    let phase = get(data, "phase").and_then(Value::as_str).unwrap_or("started").to_string();
+    let phase = get(data, "phase")
+        .and_then(Value::as_str)
+        .unwrap_or("started")
+        .to_string();
     let failed = phase == "failed" || get(data, "is_error").and_then(Value::as_bool) == Some(true);
     let (mut fields, mut sections) = ctx.describe(
         data,
         &["prompt", "result", "arguments", "subagent_id"],
-        &["phase", "steps_used", "tool_calls", "duration_ms", "step", "name"],
+        &[
+            "phase",
+            "steps_used",
+            "tool_calls",
+            "duration_ms",
+            "step",
+            "name",
+        ],
     );
     if let Some(prompt) = get(data, "prompt").filter(|value| !text_of(value).is_empty()) {
-        sections.push(section_text(ctx.text("sectionSubagentBrief"), text_of(prompt)));
+        sections.push(section_text(
+            ctx.text("sectionSubagentBrief"),
+            text_of(prompt),
+        ));
     }
     if let Some(args) = get(data, "arguments").filter(|value| is_object(value)) {
         let (more_fields, more_sections) = ctx.describe(args, &[], &FIELD_ORDER);
@@ -329,7 +376,13 @@ fn build_subagent(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
     }
     let brief = first_line(&get(data, "prompt").cloned().unwrap_or(Value::Null), 60);
     let headline = match phase.as_str() {
-        "tool" => fill(&ctx.text("subagentTool"), &[("name", text_of(&get(data, "name").cloned().unwrap_or(Value::Null)))]),
+        "tool" => fill(
+            &ctx.text("subagentTool"),
+            &[(
+                "name",
+                text_of(&get(data, "name").cloned().unwrap_or(Value::Null)),
+            )],
+        ),
         "done" => ctx.text("subagentDone"),
         "failed" => ctx.text("subagentFailed"),
         _ => {
@@ -351,15 +404,32 @@ fn build_subagent(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
 }
 
 fn build_workflow(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
-    let kind = get(data, "type").and_then(Value::as_str).unwrap_or("agent").to_string();
-    let status = get(data, "status").and_then(Value::as_str).unwrap_or("").to_string();
+    let kind = get(data, "type")
+        .and_then(Value::as_str)
+        .unwrap_or("agent")
+        .to_string();
+    let status = get(data, "status")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
     let failed = status == "failed" || get(data, "is_error").and_then(Value::as_bool) == Some(true);
     let (fields, mut sections) = ctx.describe(
         data,
         &["type", "run_id", "workflow", "message", "error"],
-        &["phase", "label", "status", "agents", "tokens", "resume", "output_file"],
+        &[
+            "phase",
+            "label",
+            "status",
+            "agents",
+            "tokens",
+            "resume",
+            "output_file",
+        ],
     );
-    for (key, title_key) in [("message", "sectionWorkflowMessage"), ("error", "sectionWorkflowError")] {
+    for (key, title_key) in [
+        ("message", "sectionWorkflowMessage"),
+        ("error", "sectionWorkflowError"),
+    ] {
         if let Some(value) = get(data, key).filter(|value| !text_of(value).is_empty()) {
             sections.push(section_text(ctx.text(title_key), text_of(value)));
         }
@@ -376,12 +446,19 @@ fn build_workflow(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
     let headline = match kind.as_str() {
         "started" => {
             let resume = get(data, "resume").and_then(Value::as_bool) == Some(true);
-            let template = if resume { "workflowResumed" } else { "workflowStarted" };
+            let template = if resume {
+                "workflowResumed"
+            } else {
+                "workflowStarted"
+            };
             fill(&ctx.text(template), &[("workflow", workflow)])
         }
         "phase" => fill(
             &ctx.text("workflowPhase"),
-            &[("phase", text_of(&get(data, "phase").cloned().unwrap_or(Value::Null)))],
+            &[(
+                "phase",
+                text_of(&get(data, "phase").cloned().unwrap_or(Value::Null)),
+            )],
         ),
         "agent" => {
             let template = if status == "cached" {
@@ -389,7 +466,13 @@ fn build_workflow(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
             } else {
                 "workflowAgent"
             };
-            fill(&ctx.text(template), &[("label", text_of(&get(data, "label").cloned().unwrap_or(Value::Null)))])
+            fill(
+                &ctx.text(template),
+                &[(
+                    "label",
+                    text_of(&get(data, "label").cloned().unwrap_or(Value::Null)),
+                )],
+            )
         }
         "log" => {
             let line = first_line(&get(data, "message").cloned().unwrap_or(Value::Null), 80);
@@ -421,13 +504,20 @@ fn build_team(ctx: &Ctx<'_>, data: &Value) -> FriendlyEvent {
         .map(text_of)
         .unwrap_or_else(|| ctx.text("empty"));
     let kind = get(data, "type").map(text_of).unwrap_or_default();
-    let failed =
-        get(data, "is_error").and_then(Value::as_bool) == Some(true) || kind == "error";
+    let failed = get(data, "is_error").and_then(Value::as_bool) == Some(true) || kind == "error";
     let (mut fields, mut sections) = ctx.describe(
         data,
         &[
-            "phase", "teammate", "from", "to", "type", "brief", "content", "result",
-            "arguments", "is_error",
+            "phase",
+            "teammate",
+            "from",
+            "to",
+            "type",
+            "brief",
+            "content",
+            "result",
+            "arguments",
+            "is_error",
         ],
         &["role", "task_id", "step", "name", "request_id"],
     );

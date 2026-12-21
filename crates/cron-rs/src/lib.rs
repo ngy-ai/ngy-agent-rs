@@ -151,9 +151,8 @@ pub fn parse(expression: &str) -> Result<Spec, CronError> {
         .enumerate()
         .map(|(index, field)| parse_field(field, FIELD_BOUNDS[index], FIELD_NAMES[index]))
         .collect::<Result<Vec<_>, _>>()?;
-    let parsed: [Option<BTreeSet<i64>>; 5] = parsed
-        .try_into()
-        .expect("exactly five fields were parsed");
+    let parsed: [Option<BTreeSet<i64>>; 5] =
+        parsed.try_into().expect("exactly five fields were parsed");
     Ok(Spec { fields: parsed })
 }
 
@@ -223,7 +222,10 @@ pub fn matches(expression: &str, moment: &NaiveDateTime) -> Result<bool, CronErr
 ///
 /// `None` when nothing matches within a year (`0 9 31 2 *`). The search walks days,
 /// not minutes: a daily schedule answers on the first day it looks at.
-pub fn next_fire_after(expression: &str, after: &NaiveDateTime) -> Result<Option<NaiveDateTime>, CronError> {
+pub fn next_fire_after(
+    expression: &str,
+    after: &NaiveDateTime,
+) -> Result<Option<NaiveDateTime>, CronError> {
     let spec = parse(expression)?;
     let minutes = allowed(&spec.fields[0], 0, 59);
     let hours = allowed(&spec.fields[1], 0, 23);
@@ -343,7 +345,10 @@ mod tests {
             validate("0 9 * * 8").as_deref(),
             Some("day of week: '8' is outside 0-7.")
         );
-        assert_eq!(validate("*/0 * * * *").as_deref(), Some("minute: step '0' must be a positive number."));
+        assert_eq!(
+            validate("*/0 * * * *").as_deref(),
+            Some("minute: step '0' must be a positive number.")
+        );
         assert_eq!(validate("0 9 1,2 * *"), None);
         assert_eq!(validate("  0   9 * * *  "), None);
     }

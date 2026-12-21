@@ -79,7 +79,10 @@ pub(crate) fn parse<R: Read + Seek>(
     if records.first().is_none_or(|(id, _)| *id == 0) {
         return Ok(None);
     }
-    if records.last().is_none_or(|(id, offset)| *id != 0 || *offset != file_size) {
+    if records
+        .last()
+        .is_none_or(|(id, offset)| *id != 0 || *offset != file_size)
+    {
         return Ok(None);
     }
     if records[0].1 != data_offset {

@@ -43,10 +43,7 @@ pub enum TaskUpdate {
 /// resource groups an app-level write invalidated.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LiveMessage {
-    Task {
-        task_id: String,
-        update: TaskUpdate,
-    },
+    Task { task_id: String, update: TaskUpdate },
     Topics(Vec<String>),
 }
 

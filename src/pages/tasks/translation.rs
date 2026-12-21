@@ -272,9 +272,7 @@ impl Shell {
                                     .iter()
                                     .find(|event| event.event_id == row.event_id)
                                     .is_some_and(|event| this.event_is_expanded(event));
-                                if is_new
-                                    && expanded
-                                {
+                                if is_new && expanded {
                                     this.reasoning_translation.show_translation = true;
                                 }
                             }

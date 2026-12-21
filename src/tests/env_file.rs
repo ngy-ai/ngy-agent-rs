@@ -52,11 +52,7 @@ fn load_env_file_adds_missing_variables_without_overwriting() {
     let directory = std::env::temp_dir().join(format!("ngy-env-file-{}", std::process::id()));
     std::fs::create_dir_all(&directory).expect("temp dir");
     let path = directory.join(".env");
-    std::fs::write(
-        &path,
-        format!("{added_key}=fresh\n{kept_key}=new\n"),
-    )
-    .expect("write .env");
+    std::fs::write(&path, format!("{added_key}=fresh\n{kept_key}=new\n")).expect("write .env");
 
     let added = load_env_file(&path);
     assert_eq!(added, 1);

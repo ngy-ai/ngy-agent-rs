@@ -293,13 +293,8 @@ fn write_stdin_impl(env: &ToolEnv, arguments: &Value) -> Result<(String, Value),
     let running = exit_code.is_none();
     let budget = output_budget(arguments.get("max_output_tokens"), env.max_tokens)?;
     let directory = env.output_directory();
-    let (rendered, tokens, truncated, persisted) = fit_output(
-        &output,
-        budget,
-        Some(&directory),
-        &env.provider,
-        &env.model,
-    );
+    let (rendered, tokens, truncated, persisted) =
+        fit_output(&output, budget, Some(&directory), &env.provider, &env.model);
     if !running {
         process_sessions::retire(&session);
     }

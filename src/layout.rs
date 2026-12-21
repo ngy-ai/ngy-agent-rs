@@ -86,8 +86,7 @@ pub(crate) const TASK_PROMPT_WIDTH: f32 = 640.;
 /// `fits("任务台", …)` 使用；拖动分隔线的夹取下限另见
 /// `WORKBENCH_CONSOLE_PANE_MIN_WIDTH`（300，ADR-140/144）。
 #[cfg(test)]
-pub(crate) const TASK_CONSOLE_PANE_WIDTH_MIN: f32 =
-    TASK_PANE_WIDTH + TASK_LOG_PANE_WIDTH_MIN;
+pub(crate) const TASK_CONSOLE_PANE_WIDTH_MIN: f32 = TASK_PANE_WIDTH + TASK_LOG_PANE_WIDTH_MIN;
 
 /// 事件明细「原始文本」页签里只读 JSON 编辑器的高度，照 `EventDetail.jsx` 的
 /// `LLM_EDITOR_HEIGHT` / `DEFAULT_EDITOR_HEIGHT`：模型请求/响应的载荷长，给 450；
@@ -117,11 +116,7 @@ pub(crate) fn raw_editor_fitted_height(raw: &str, mono_font_size: f32, max_heigh
 /// `text_xs`（0.75rem × 1.618 行高）、页签按钮 32、两处 `gap_2` 共 16，再加 1px
 /// 取整余量；底部只留这一点空白。
 pub(crate) const EVENT_WINDOW_RAW_CHROME_HEIGHT: f32 =
-    32. + 0.75 * 16. * std::f32::consts::GOLDEN_RATIO
-        + 8.
-        + 32.
-        + 8.
-        + 1.;
+    32. + 0.75 * 16. * std::f32::consts::GOLDEN_RATIO + 8. + 32. + 8. + 1.;
 
 /// 独立事件窗口切到「原始文本」时，窗口视口高度按「边框外固定部分 + 编辑框」收缩，
 /// 只保留一点底部留白；高度由窗口 `window.resize` 应用到内容区。

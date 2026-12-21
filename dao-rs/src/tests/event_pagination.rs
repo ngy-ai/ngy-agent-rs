@@ -41,7 +41,12 @@ fn event(store: &Store, event_id: &str, task_id: &str, title: &str) {
 fn pages_follow_id_order_and_report_total_and_next_offset() {
     let store = store();
     for index in 0..5 {
-        event(&store, &format!("e{index}"), "task", &format!("title {index}"));
+        event(
+            &store,
+            &format!("e{index}"),
+            "task",
+            &format!("title {index}"),
+        );
     }
     event(&store, "other-1", "other", "other task");
 
@@ -54,7 +59,10 @@ fn pages_follow_id_order_and_report_total_and_next_offset() {
             .collect::<Vec<_>>(),
         ["e0", "e1"]
     );
-    assert_eq!((first.total, first.next_offset, first.has_more), (5, 2, true));
+    assert_eq!(
+        (first.total, first.next_offset, first.has_more),
+        (5, 2, true)
+    );
 
     let second = store.list_events_paginated("task", 2, 2).expect("page 2");
     assert_eq!(
@@ -70,28 +78,40 @@ fn pages_follow_id_order_and_report_total_and_next_offset() {
         (5, 4, true)
     );
 
-    let last = store.list_events_paginated("task", 4, 2).expect("last page");
+    let last = store
+        .list_events_paginated("task", 4, 2)
+        .expect("last page");
     assert_eq!(last.items.len(), 1);
-    assert_eq!(
-        (last.total, last.next_offset, last.has_more),
-        (5, 5, false)
-    );
+    assert_eq!((last.total, last.next_offset, last.has_more), (5, 5, false));
 
     // At or past the end: no items, the requested offset is echoed back.
     let at_end = store.list_events_paginated("task", 5, 2).expect("at end");
     assert!(at_end.items.is_empty());
-    assert_eq!((at_end.total, at_end.next_offset, at_end.has_more), (5, 5, false));
-    let past = store.list_events_paginated("task", 10, 2).expect("past end");
+    assert_eq!(
+        (at_end.total, at_end.next_offset, at_end.has_more),
+        (5, 5, false)
+    );
+    let past = store
+        .list_events_paginated("task", 10, 2)
+        .expect("past end");
     assert!(past.items.is_empty());
-    assert_eq!((past.total, past.next_offset, past.has_more), (5, 10, false));
+    assert_eq!(
+        (past.total, past.next_offset, past.has_more),
+        (5, 10, false)
+    );
 
     // Another task's events never leak in; a missing task is an empty page.
     let other = store.list_events_paginated("other", 0, 30).expect("other");
     assert_eq!(other.items.len(), 1);
     assert_eq!(other.total, 1);
-    let missing = store.list_events_paginated("missing", 0, 30).expect("missing");
+    let missing = store
+        .list_events_paginated("missing", 0, 30)
+        .expect("missing");
     assert!(missing.items.is_empty());
-    assert_eq!((missing.total, missing.next_offset, missing.has_more), (0, 0, false));
+    assert_eq!(
+        (missing.total, missing.next_offset, missing.has_more),
+        (0, 0, false)
+    );
 
     assert_eq!(store.event_count("task").expect("count"), 5);
     assert_eq!(store.event_count("other").expect("count"), 1);

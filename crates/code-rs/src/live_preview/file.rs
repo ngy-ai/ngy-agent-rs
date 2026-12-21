@@ -29,10 +29,9 @@ where
 
 fn file_response(path: &Path, html_suffixes: &BTreeSet<String>) -> LivePreviewResponse {
     match fs::read(path) {
-        Ok(body) => LivePreviewResponse::ok(
-            live_preview_mime_with_suffixes(path, html_suffixes),
-            body,
-        ),
+        Ok(body) => {
+            LivePreviewResponse::ok(live_preview_mime_with_suffixes(path, html_suffixes), body)
+        }
         Err(_) => LivePreviewResponse::status(404),
     }
 }
@@ -42,10 +41,7 @@ pub fn live_preview_mime(path: &Path) -> &'static str {
     live_preview_mime_with_suffixes(path, &BTreeSet::new())
 }
 
-fn live_preview_mime_with_suffixes(
-    path: &Path,
-    html_suffixes: &BTreeSet<String>,
-) -> &'static str {
+fn live_preview_mime_with_suffixes(path: &Path, html_suffixes: &BTreeSet<String>) -> &'static str {
     let extension = path
         .extension()
         .and_then(|extension| extension.to_str())

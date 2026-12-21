@@ -6,13 +6,11 @@ use std::path::PathBuf;
 use image::RgbaImage;
 use serde_json::Value;
 
-use crate::pages::code::image_view::{
-    rgba_to_bgra, transform_code_image, transformed_dimensions,
-};
+use crate::pages::code::image_view::{rgba_to_bgra, transform_code_image, transformed_dimensions};
 
 fn fixture() -> Value {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("dao-rs/fixtures/image_transform.json");
+    let path =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("dao-rs/fixtures/image_transform.json");
     let text = std::fs::read_to_string(&path).expect("image_transform.json");
     serde_json::from_str(&text).expect("fixture is JSON")
 }
@@ -29,7 +27,11 @@ fn labeled_image() -> RgbaImage {
                 "D" => 4,
                 _ => 0,
             };
-            image.put_pixel(col as u32, row as u32, image::Rgba([code, row as u8, col as u8, 255]));
+            image.put_pixel(
+                col as u32,
+                row as u32,
+                image::Rgba([code, row as u8, col as u8, 255]),
+            );
         }
     }
     image

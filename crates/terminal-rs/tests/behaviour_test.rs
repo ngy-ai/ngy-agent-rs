@@ -29,7 +29,10 @@ fn clamps_terminal_dimensions() {
 fn terminal_env_matches_platform_contract() {
     let base = HashMap::from([("PATH".to_string(), "x".to_string())]);
     let windows = terminal_env(base.clone(), true);
-    assert_eq!(windows.get("TERM_PROGRAM").map(String::as_str), Some("ngy-agent"));
+    assert_eq!(
+        windows.get("TERM_PROGRAM").map(String::as_str),
+        Some("ngy-agent")
+    );
     assert!(!windows.contains_key("TERM"));
     assert!(!windows.contains_key("COLORTERM"));
 
@@ -37,7 +40,10 @@ fn terminal_env_matches_platform_contract() {
     assert_eq!(unix.get("TERM").map(String::as_str), Some("xterm-256color"));
     assert_eq!(unix.get("COLORTERM").map(String::as_str), Some("truecolor"));
     assert_eq!(unix.get("LANG").map(String::as_str), Some("C.UTF-8"));
-    assert_eq!(unix.get("TERM_PROGRAM").map(String::as_str), Some("ngy-agent"));
+    assert_eq!(
+        unix.get("TERM_PROGRAM").map(String::as_str),
+        Some("ngy-agent")
+    );
 
     let custom = HashMap::from([
         ("TERM".to_string(), "dumb".to_string()),
@@ -192,9 +198,7 @@ fn sgr_attributes_separate_typed_text_from_psreadline_prediction() {
 #[test]
 fn sgr_resets_and_extended_colours_apply_to_following_cells() {
     let mut screen = TerminalScreen::new(1, 20);
-    screen.feed(
-        "\x1b[31;4mred\x1b[0m \x1b[38;5;196m!\x1b[38;2;1;2;3m?\x1b[0;1;7mR",
-    );
+    screen.feed("\x1b[31;4mred\x1b[0m \x1b[38;5;196m!\x1b[38;2;1;2;3m?\x1b[0;1;7mR");
     let spans = &screen.render_styled_lines()[0].spans;
     assert_eq!(spans[0].text, "red");
     assert_eq!(spans[0].style.fg, AnsiColor::Indexed(1));
@@ -233,23 +237,53 @@ fn cursor_render_position_counts_scrollback_and_trimmed_tail() {
 
 #[test]
 fn key_mapping_matches_terminal_input() {
-    assert_eq!(input_for_key("enter", None, false, false), Some(b"\r".to_vec()));
-    assert_eq!(input_for_key("backspace", None, false, false), Some(vec![0x7f]));
-    assert_eq!(input_for_key("tab", None, false, false), Some(b"\t".to_vec()));
-    assert_eq!(input_for_key("escape", None, false, false), Some(vec![0x1b]));
-    assert_eq!(input_for_key("up", None, false, false), Some(b"\x1b[A".to_vec()));
-    assert_eq!(input_for_key("down", None, false, false), Some(b"\x1b[B".to_vec()));
-    assert_eq!(input_for_key("delete", None, false, false), Some(b"\x1b[3~".to_vec()));
+    assert_eq!(
+        input_for_key("enter", None, false, false),
+        Some(b"\r".to_vec())
+    );
+    assert_eq!(
+        input_for_key("backspace", None, false, false),
+        Some(vec![0x7f])
+    );
+    assert_eq!(
+        input_for_key("tab", None, false, false),
+        Some(b"\t".to_vec())
+    );
+    assert_eq!(
+        input_for_key("escape", None, false, false),
+        Some(vec![0x1b])
+    );
+    assert_eq!(
+        input_for_key("up", None, false, false),
+        Some(b"\x1b[A".to_vec())
+    );
+    assert_eq!(
+        input_for_key("down", None, false, false),
+        Some(b"\x1b[B".to_vec())
+    );
+    assert_eq!(
+        input_for_key("delete", None, false, false),
+        Some(b"\x1b[3~".to_vec())
+    );
     assert_eq!(input_for_key("c", None, true, false), Some(vec![0x03]));
     assert_eq!(input_for_key("C", None, true, false), Some(vec![0x03]));
     assert_eq!(input_for_key("l", None, true, false), Some(vec![0x0c]));
-    assert_eq!(input_for_key("a", Some("a"), false, false), Some(b"a".to_vec()));
+    assert_eq!(
+        input_for_key("a", Some("a"), false, false),
+        Some(b"a".to_vec())
+    );
     assert_eq!(
         input_for_key("a", Some("中"), false, false),
         Some("中".as_bytes().to_vec())
     );
-    assert_eq!(input_for_key("a", Some("a"), false, true), Some(b"\x1ba".to_vec()));
-    assert_eq!(input_for_key("f5", None, false, false), Some(b"\x1b[15~".to_vec()));
+    assert_eq!(
+        input_for_key("a", Some("a"), false, true),
+        Some(b"\x1ba".to_vec())
+    );
+    assert_eq!(
+        input_for_key("f5", None, false, false),
+        Some(b"\x1b[15~".to_vec())
+    );
     assert_eq!(input_for_key("f13", None, false, false), None);
 }
 
@@ -325,14 +359,10 @@ fn suspended_conpty_waits_for_resume() {
     let marker = base.join("NGY_SUSPENDED.txt");
     let env: HashMap<String, String> = std::env::vars().collect();
     let env = terminal_env(env, true);
-    let mut terminal =
-        Terminal::spawn_suspended(&shell.interactive_argv(), &base, &env, 30, 100)
-            .expect("suspended ConPTY spawn should succeed");
+    let mut terminal = Terminal::spawn_suspended(&shell.interactive_argv(), &base, &env, 30, 100)
+        .expect("suspended ConPTY spawn should succeed");
     std::thread::sleep(Duration::from_millis(400));
-    assert!(
-        !marker.exists(),
-        "the process ran before resume was called"
-    );
+    assert!(!marker.exists(), "the process ran before resume was called");
     terminal.resume().expect("resume should succeed");
     terminal
         .write(b"echo ok > NGY_SUSPENDED.txt\n")

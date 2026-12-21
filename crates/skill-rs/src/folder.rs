@@ -42,10 +42,7 @@ impl std::error::Error for FolderReadError {}
 /// Whether a relative path is read as skill text content.
 pub fn is_text_file(relative: &str) -> bool {
     let lower = relative.to_lowercase();
-    TEXT_SUFFIXES
-        .iter()
-        .any(|suffix| lower.ends_with(suffix))
-        || !lower.contains('.')
+    TEXT_SUFFIXES.iter().any(|suffix| lower.ends_with(suffix)) || !lower.contains('.')
 }
 
 /// Collect a picked folder into the dialog's `{name, files}` payload.
@@ -74,9 +71,7 @@ fn walk(
     files: &mut Vec<SkillFile>,
 ) -> Result<(), FolderReadError> {
     let entries = fs::read_dir(current).map_err(|error| FolderReadError::Io(error.to_string()))?;
-    let mut entries: Vec<_> = entries
-        .filter_map(Result::ok)
-        .collect::<Vec<_>>();
+    let mut entries: Vec<_> = entries.filter_map(Result::ok).collect::<Vec<_>>();
     entries.sort_by_key(|entry| entry.file_name());
     for entry in entries {
         let path = entry.path();

@@ -32,7 +32,11 @@ fn plant(base: &Path, tree: &Value) -> Vec<SkillRoot> {
     let planted: Vec<String> = roots
         .iter()
         .enumerate()
-        .map(|(index, _)| base.join(format!("root{index}")).to_string_lossy().into_owned())
+        .map(|(index, _)| {
+            base.join(format!("root{index}"))
+                .to_string_lossy()
+                .into_owned()
+        })
         .collect();
 
     // Empty roots are recorded because a folder that exists and holds nothing
@@ -209,7 +213,10 @@ fn resolution_order() {
         resolve_roots(None, Some("   "), "E:/default")[0].path,
         "E:/default"
     );
-    assert_eq!(resolve_root(&resolve_roots(None, None, "E:/default")), "E:/default");
+    assert_eq!(
+        resolve_root(&resolve_roots(None, None, "E:/default")),
+        "E:/default"
+    );
 }
 
 fn tree_response(tree: &Value) -> (u16, Vec<u8>) {
@@ -431,9 +438,11 @@ fn multi_skill_install_rolls_back_when_one_skill_holds_a_nested_skill_file() {
         .iter()
         .map(|skill| (skill.name.as_str(), skill.files.as_slice()))
         .collect();
-    let error =
-        install_skills_into_roots(&roots, "", &entries).expect_err("z-nested is invalid");
+    let error = install_skills_into_roots(&roots, "", &entries).expect_err("z-nested is invalid");
     assert_eq!(error.status(), 400);
-    assert!(!Path::new(&root).join("a-ok").exists(), "a-ok was rolled back");
+    assert!(
+        !Path::new(&root).join("a-ok").exists(),
+        "a-ok was rolled back"
+    );
     assert!(!Path::new(&root).join("z-nested").exists());
 }

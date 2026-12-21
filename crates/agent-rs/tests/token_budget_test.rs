@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use agent_rs::token_budget::{check_text_with_counter, resolve_max_tokens};
-use agent_rs::tokenizers::{estimate_tokens, is_deepseek, TokenCounter};
+use agent_rs::tokenizers::{TokenCounter, estimate_tokens, is_deepseek};
 use serde_json::Value;
 
 fn fixture() -> Value {

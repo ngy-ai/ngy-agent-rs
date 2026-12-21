@@ -196,8 +196,11 @@ pub(crate) enum ScheduleTab {
 }
 
 impl ScheduleTab {
-    pub(crate) const ALL: [ScheduleTab; 3] =
-        [ScheduleTab::Definitions, ScheduleTab::Running, ScheduleTab::Runs];
+    pub(crate) const ALL: [ScheduleTab; 3] = [
+        ScheduleTab::Definitions,
+        ScheduleTab::Running,
+        ScheduleTab::Runs,
+    ];
 
     /// The same three keys the source's `TABS` array translates.
     pub(crate) fn label(self, lang: Lang) -> &'static str {

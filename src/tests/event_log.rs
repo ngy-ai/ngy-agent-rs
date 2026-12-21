@@ -27,7 +27,10 @@ fn default_collapse_opens_live_llm_responses_only() {
     assert!(default_event_collapsed(&event("llm_request", true), true));
     // Once settled, the stored flag decides.
     assert!(default_event_collapsed(&event("llm_response", true), false));
-    assert!(!default_event_collapsed(&event("llm_response", false), false));
+    assert!(!default_event_collapsed(
+        &event("llm_response", false),
+        false
+    ));
     assert!(!default_event_collapsed(&event("tool_call", false), false));
 }
 

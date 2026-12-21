@@ -15,8 +15,8 @@ use std::sync::{Arc, RwLock};
 
 use notify::{EventKind, RecursiveMode, Watcher};
 
-use crate::paths::{relative_from_absolute, resolve_in_workspace, resolve_path};
 use crate::CodeError;
+use crate::paths::{relative_from_absolute, resolve_in_workspace, resolve_path};
 
 mod file;
 pub use file::live_preview_mime;
@@ -95,7 +95,10 @@ impl LivePreviewState {
     }
 
     pub fn set_root(&self, root: Option<PathBuf>) {
-        let mut slot = self.root.write().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut slot = self
+            .root
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let changed = *slot != root;
         *slot = root;
         drop(slot);
@@ -280,9 +283,7 @@ impl LivePreviewWatch {
             })?;
         watcher
             .watch(&canonical, RecursiveMode::Recursive)
-            .map_err(|error| {
-                CodeError::internal(format!("Live preview watch failed: {error}"))
-            })?;
+            .map_err(|error| CodeError::internal(format!("Live preview watch failed: {error}")))?;
         let token = state.watch_token.fetch_add(1, Ordering::Relaxed) + 1;
         state.set_root(Some(canonical));
         Ok(Self {
@@ -373,13 +374,8 @@ fn find_html_entry(
         let child_prefix = join_relative(prefix, &name);
         let child = dir.join(&name);
         if let Ok(child_entries) = sorted_entries(&child)
-            && let Some(found) = find_html_entry(
-                &child,
-                &child_entries,
-                &child_prefix,
-                depth + 1,
-                budget,
-            )
+            && let Some(found) =
+                find_html_entry(&child, &child_entries, &child_prefix, depth + 1, budget)
         {
             return Some(found);
         }
@@ -406,7 +402,12 @@ pub fn live_preview_entry(root: &Path, active: Option<&str>) -> Option<String> {
         let relative = if Path::new(active).is_absolute() {
             relative_from_absolute(&root, Path::new(active))
         } else {
-            Some(active.replace('\\', "/").trim_start_matches('/').to_string())
+            Some(
+                active
+                    .replace('\\', "/")
+                    .trim_start_matches('/')
+                    .to_string(),
+            )
         };
         if let Some(relative) = relative
             && !relative.is_empty()
@@ -427,9 +428,10 @@ pub fn live_preview_entry(root: &Path, active: Option<&str>) -> Option<String> {
             return Some(entry.file_name().to_string_lossy().into_owned());
         }
     }
-    if let Some(entry) = entries.iter().find(|entry| {
-        entry.path().is_file() && is_html_path(&entry.file_name().to_string_lossy())
-    }) {
+    if let Some(entry) = entries
+        .iter()
+        .find(|entry| entry.path().is_file() && is_html_path(&entry.file_name().to_string_lossy()))
+    {
         return Some(entry.file_name().to_string_lossy().into_owned());
     }
     let mut budget = MAX_ENTRY_SCAN;
@@ -555,18 +557,14 @@ fn directory_listing(dir: &Path, segments: &[String]) -> LivePreviewResponse {
     entries.sort_by(|left, right| {
         let left_dir = left.path().is_dir();
         let right_dir = right.path().is_dir();
-        right_dir
-            .cmp(&left_dir)
-            .then_with(|| {
-                left.file_name()
-                    .to_string_lossy()
-                    .to_ascii_lowercase()
-                    .cmp(&right.file_name().to_string_lossy().to_ascii_lowercase())
-            })
+        right_dir.cmp(&left_dir).then_with(|| {
+            left.file_name()
+                .to_string_lossy()
+                .to_ascii_lowercase()
+                .cmp(&right.file_name().to_string_lossy().to_ascii_lowercase())
+        })
     });
-    let mut html = String::from(
-        "<!doctype html><html><head><meta charset=\"utf-8\">",
-    );
+    let mut html = String::from("<!doctype html><html><head><meta charset=\"utf-8\">");
     html.push_str(&format!(
         "<title>Index of {}</title>",
         escape_html(&display_path)
@@ -575,7 +573,10 @@ fn directory_listing(dir: &Path, segments: &[String]) -> LivePreviewResponse {
         "<style>body{font-family:system-ui,sans-serif;padding:16px 24px;}li{margin:4px 0;}a{text-decoration:none;}</style>",
     );
     html.push_str("</head><body>");
-    html.push_str(&format!("<h1>Index of {}</h1><ul>", escape_html(&display_path)));
+    html.push_str(&format!(
+        "<h1>Index of {}</h1><ul>",
+        escape_html(&display_path)
+    ));
     if !segments.is_empty() {
         html.push_str("<li><a href=\"../\">../</a></li>");
     }
@@ -586,11 +587,7 @@ fn directory_listing(dir: &Path, segments: &[String]) -> LivePreviewResponse {
         if is_dir {
             href.push('/');
         }
-        let label = if is_dir {
-            format!("{name}/")
-        } else {
-            name
-        };
+        let label = if is_dir { format!("{name}/") } else { name };
         html.push_str(&format!(
             "<li><a href=\"{href}\">{}</a></li>",
             escape_html(&label)
@@ -602,12 +599,7 @@ fn directory_listing(dir: &Path, segments: &[String]) -> LivePreviewResponse {
 
 /// Serve one `ngylive` protocol request from `root`.
 pub fn live_preview_response(root: &Path, url_path: &str) -> LivePreviewResponse {
-    live_preview_response_with_buffers_and_html_suffixes(
-        root,
-        url_path,
-        |_| None,
-        &BTreeSet::new(),
-    )
+    live_preview_response_with_buffers_and_html_suffixes(root, url_path, |_| None, &BTreeSet::new())
 }
 
 /// Serve a request, letting `buffer` replace the body of any resolved
@@ -620,12 +612,7 @@ pub fn live_preview_response_with_buffers<F>(
 where
     F: Fn(&str) -> Option<String>,
 {
-    live_preview_response_with_buffers_and_html_suffixes(
-        root,
-        url_path,
-        buffer,
-        &BTreeSet::new(),
-    )
+    live_preview_response_with_buffers_and_html_suffixes(root, url_path, buffer, &BTreeSet::new())
 }
 
 fn live_preview_response_with_buffers_and_html_suffixes<F>(

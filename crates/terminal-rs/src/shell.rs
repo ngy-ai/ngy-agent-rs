@@ -79,12 +79,7 @@ fn system_root_shell(parts: &[&str]) -> Option<String> {
 
 #[cfg(windows)]
 fn windows_candidates() -> Vec<Candidate> {
-    let legacy = system_root_shell(&[
-        "System32",
-        "WindowsPowerShell",
-        "v1.0",
-        "powershell.exe",
-    ]);
+    let legacy = system_root_shell(&["System32", "WindowsPowerShell", "v1.0", "powershell.exe"]);
     let comspec = env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".to_string());
     let mut candidates: Vec<Candidate> = vec![(
         FAMILY_POWERSHELL,
@@ -92,11 +87,7 @@ fn windows_candidates() -> Vec<Candidate> {
         "pwsh (PowerShell 7+)",
     )];
     if let Some(legacy) = legacy {
-        candidates.push((
-            FAMILY_POWERSHELL,
-            legacy,
-            "Windows PowerShell (5.1)",
-        ));
+        candidates.push((FAMILY_POWERSHELL, legacy, "Windows PowerShell (5.1)"));
     }
     candidates.push((FAMILY_CMD, comspec, "cmd.exe"));
     candidates

@@ -111,7 +111,10 @@ fn memory_tool_cases_match_the_source() {
         }
     }
 
-    for case in fixture["save_scenarios"].as_array().expect("save scenarios") {
+    for case in fixture["save_scenarios"]
+        .as_array()
+        .expect("save scenarios")
+    {
         let label = case["label"].as_str().expect("label");
         let env = env_with(
             case["enabled"].as_bool().expect("enabled"),
@@ -129,7 +132,11 @@ fn memory_tool_cases_match_the_source() {
         }
         let library = &case["library"];
         if let Some(items) = library.get("items") {
-            assert_eq!(items, &Value::Array(library_items(&env)), "{label}: library");
+            assert_eq!(
+                items,
+                &Value::Array(library_items(&env)),
+                "{label}: library"
+            );
         } else if let Some(count) = library.get("count").and_then(Value::as_u64) {
             assert_eq!(
                 count as usize,
@@ -327,17 +334,20 @@ fn registry_and_modes_expose_the_new_tools() {
     assert!(listed.model_text.contains("registry task"));
 
     let build = allowed_tool_names(None, "build", true);
-    assert_eq!(&build[..9], &[
-        "todo_write",
-        "memory_search",
-        "memory_save",
-        "task_create",
-        "task_update",
-        "task_list",
-        "task_get",
-        "task_claim",
-        "task_complete",
-    ]);
+    assert_eq!(
+        &build[..9],
+        &[
+            "todo_write",
+            "memory_search",
+            "memory_save",
+            "task_create",
+            "task_update",
+            "task_list",
+            "task_get",
+            "task_claim",
+            "task_complete",
+        ]
+    );
     let ask = allowed_tool_names(None, "ask", true);
     assert!(ask.contains(&"memory_search".to_string()));
     assert!(!ask.contains(&"memory_save".to_string()));

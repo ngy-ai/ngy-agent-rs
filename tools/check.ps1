@@ -1,4 +1,4 @@
-# Local quality gate (ADR-286): check + clippy (-D warnings) + tests + build.
+# Local quality gate (ADR-286, ADR-291): fmt + check + clippy (-D warnings) + tests + build.
 #
 # Usage (from anywhere):
 #   powershell -ExecutionPolicy Bypass -File tools/check.ps1
@@ -21,6 +21,7 @@ try {
         }
     }
 
+    Invoke-CargoStep "cargo fmt" @("fmt", "--all", "--", "--check")
     Invoke-CargoStep "cargo check" @("check", "--workspace", "--all-targets")
     Invoke-CargoStep "cargo clippy" @("clippy", "--workspace", "--all-targets", "--", "-D", "warnings")
     Invoke-CargoStep "cargo test" @("test", "--workspace")

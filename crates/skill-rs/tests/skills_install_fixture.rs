@@ -26,7 +26,9 @@ fn substitute(text: &str, base: &Path) -> String {
     let base = base.to_string_lossy().into_owned();
     let replaced = text.replace("<base>", &base);
     let sep = std::path::MAIN_SEPARATOR;
-    replaced.replace('/', &sep.to_string()).replace('\\', &sep.to_string())
+    replaced
+        .replace('/', &sep.to_string())
+        .replace('\\', &sep.to_string())
 }
 
 fn posix(text: &str) -> String {
@@ -205,12 +207,9 @@ fn skill_installs_match_the_routes() {
                     request["subdirectory"].as_str().unwrap_or(""),
                     &fetcher,
                 ) {
-                    Ok(skill) => outcome(install_into_roots(
-                        &roots,
-                        &root,
-                        &skill.name,
-                        &skill.files,
-                    )),
+                    Ok(skill) => {
+                        outcome(install_into_roots(&roots, &root, &skill.name, &skill.files))
+                    }
                     Err(error) => json!({"status": error.status(), "reason": error.reason()}),
                 }
             }

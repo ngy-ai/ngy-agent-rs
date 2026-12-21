@@ -23,21 +23,9 @@ impl ToolRegistry {
             return "mcp";
         }
         match name {
-            "todo_write"
-            | "memory_search"
-            | "memory_save"
-            | "task_create"
-            | "task_update"
-            | "task_list"
-            | "task_get"
-            | "task_claim"
-            | "task_complete"
-            | "subagent"
-            | "workflow"
-            | "team_spawn"
-            | "team_send"
-            | "team_status"
-            | "team_shutdown"
+            "todo_write" | "memory_search" | "memory_save" | "task_create" | "task_update"
+            | "task_list" | "task_get" | "task_claim" | "task_complete" | "subagent"
+            | "workflow" | "team_spawn" | "team_send" | "team_status" | "team_shutdown"
             | "ask_user_question" => "none",
             "glob" | "grep" | "read_file" | "web_fetch" | "web_browser" | "web_search" => "read",
             "edit_file" | "write_file" | "delete_file" | "skill_create" => "write",
@@ -480,11 +468,7 @@ impl ToolRegistry {
             return super::team_spawn::execute(arguments, self.team.as_deref());
         }
         if name == "team_send" {
-            return super::team_send::execute(
-                arguments,
-                self.team.as_deref(),
-                &self.team_sender,
-            );
+            return super::team_send::execute(arguments, self.team.as_deref(), &self.team_sender);
         }
         if name == "team_status" {
             return super::team_status::execute(arguments, self.team.as_deref());

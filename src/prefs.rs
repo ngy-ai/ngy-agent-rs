@@ -474,11 +474,13 @@ pub(crate) fn open_store(path: &Path, lang: Lang) -> Result<OpenedStore, String>
             )
         })?;
     }
-    let store = dao_rs::Store::open(path).map_err(|error| trf(
-        lang,
-        "guiDbOpenWritableFailed",
-        &[&path.display().to_string(), &error.to_string()],
-    ))?;
+    let store = dao_rs::Store::open(path).map_err(|error| {
+        trf(
+            lang,
+            "guiDbOpenWritableFailed",
+            &[&path.display().to_string(), &error.to_string()],
+        )
+    })?;
     let (backup, backup_error) = match backup_database(&store, path, lang) {
         Ok(target) => (Some(target.display().to_string()), None),
         Err(error) => (
@@ -514,25 +516,26 @@ pub(crate) fn backup_database(
         .parent()
         .unwrap_or_else(|| Path::new("."))
         .join("backups");
-    std::fs::create_dir_all(&directory)
-        .map_err(|error| trf(
+    std::fs::create_dir_all(&directory).map_err(|error| {
+        trf(
             lang,
             "guiDirCreateFailed",
             &[&directory.display().to_string(), &error.to_string()],
-        ))?;
+        )
+    })?;
     let stem = path
         .file_stem()
         .and_then(|name| name.to_str())
         .unwrap_or("monitor_tasks");
     let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S-%3f");
     let target = directory.join(format!("{stem}-{stamp}.db"));
-    store
-        .backup_to(&target)
-        .map_err(|error| trf(
+    store.backup_to(&target).map_err(|error| {
+        trf(
             lang,
             "guiFileWriteFailed",
             &[&target.display().to_string(), &error.to_string()],
-        ))?;
+        )
+    })?;
     Ok(target)
 }
 

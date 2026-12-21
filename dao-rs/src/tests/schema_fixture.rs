@@ -188,17 +188,19 @@ fn legacy_state(store: &Store) -> Value {
         })
         .expect("query tasks")
         .map(Result::unwrap)
-        .map(|(task_id, agent_id, session_id, model_id, result, name, resume_count)| {
-            json!([
-                task_id,
-                agent_id,
-                session_id.map(mask_session),
-                model_id,
-                result,
-                name,
-                resume_count,
-            ])
-        })
+        .map(
+            |(task_id, agent_id, session_id, model_id, result, name, resume_count)| {
+                json!([
+                    task_id,
+                    agent_id,
+                    session_id.map(mask_session),
+                    model_id,
+                    result,
+                    name,
+                    resume_count,
+                ])
+            },
+        )
         .collect();
     drop(stmt);
 
@@ -231,16 +233,7 @@ fn legacy_state(store: &Store) -> Value {
         .collect();
     let providers: Vec<Value> = provider_rows
         .iter()
-        .map(|row| {
-            json!([
-                provider_ids[&row.0],
-                row.1,
-                row.2,
-                row.3,
-                row.4,
-                row.5,
-            ])
-        })
+        .map(|row| json!([provider_ids[&row.0], row.1, row.2, row.3, row.4, row.5,]))
         .collect();
 
     let mut stmt = store
@@ -266,18 +259,23 @@ fn legacy_state(store: &Store) -> Value {
         })
         .expect("query models")
         .map(Result::unwrap)
-        .map(|(model_id, name, provider_id, tools, images, thinking, max_in, max_out)| {
-            json!([
-                model_id,
-                name,
-                provider_ids.get(&provider_id).cloned().unwrap_or(provider_id),
-                tools,
-                images,
-                thinking,
-                max_in,
-                max_out,
-            ])
-        })
+        .map(
+            |(model_id, name, provider_id, tools, images, thinking, max_in, max_out)| {
+                json!([
+                    model_id,
+                    name,
+                    provider_ids
+                        .get(&provider_id)
+                        .cloned()
+                        .unwrap_or(provider_id),
+                    tools,
+                    images,
+                    thinking,
+                    max_in,
+                    max_out,
+                ])
+            },
+        )
         .collect();
     drop(stmt);
 
@@ -287,10 +285,7 @@ fn legacy_state(store: &Store) -> Value {
         .expect("schedules");
     let schedules: Vec<Value> = stmt
         .query_map([], |row| {
-            Ok(json!([
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-            ]))
+            Ok(json!([row.get::<_, String>(0)?, row.get::<_, String>(1)?,]))
         })
         .expect("query schedules")
         .map(Result::unwrap)

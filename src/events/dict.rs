@@ -45,7 +45,14 @@ fn index_of(lang: Lang) -> usize {
 /// the list exists so a test can assert each one parses.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn available_locales() -> [Lang; 6] {
-    [Lang::En, Lang::ZhCn, Lang::ZhTw, Lang::Fr, Lang::De, Lang::Ru]
+    [
+        Lang::En,
+        Lang::ZhCn,
+        Lang::ZhTw,
+        Lang::Fr,
+        Lang::De,
+        Lang::Ru,
+    ]
 }
 
 fn parse(raw: &str, code: &str) -> Dictionary {
@@ -57,7 +64,9 @@ fn parse(raw: &str, code: &str) -> Dictionary {
         .and_then(Value::as_object)
         .map(|map| {
             map.iter()
-                .filter_map(|(key, value)| value.as_str().map(|text| (key.clone(), text.to_string())))
+                .filter_map(|(key, value)| {
+                    value.as_str().map(|text| (key.clone(), text.to_string()))
+                })
                 .collect()
         })
         .unwrap_or_default();
@@ -86,7 +95,9 @@ fn parse(raw: &str, code: &str) -> Dictionary {
         .and_then(Value::as_object)
         .map(|map| {
             map.iter()
-                .filter_map(|(key, value)| value.as_str().map(|text| (key.clone(), text.to_string())))
+                .filter_map(|(key, value)| {
+                    value.as_str().map(|text| (key.clone(), text.to_string()))
+                })
                 .collect()
         })
         .unwrap_or_default();
@@ -125,7 +136,11 @@ mod tests {
         for lang in available_locales() {
             let dict = dictionary_for(lang);
             assert!(!dict.text.is_empty(), "{} 的词典没有 text 表", lang.code());
-            assert!(!dict.fields.is_empty(), "{} 的词典没有 fields 表", lang.code());
+            assert!(
+                !dict.fields.is_empty(),
+                "{} 的词典没有 fields 表",
+                lang.code()
+            );
             assert!(
                 dict.text.contains_key("sectionThinking"),
                 "{} 的词典缺 sectionThinking",

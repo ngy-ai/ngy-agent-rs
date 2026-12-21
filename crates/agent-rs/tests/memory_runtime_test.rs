@@ -127,9 +127,7 @@ fn a_running_task_recalls_the_memory_index_and_logs_it() {
         "memory bodies stay out of the prompt"
     );
 
-    let events = store
-        .task_events_with_data(&task_id)
-        .expect("task events");
+    let events = store.task_events_with_data(&task_id).expect("task events");
     let recalled = events
         .iter()
         .find(|event| event.title == "Recalled memories")

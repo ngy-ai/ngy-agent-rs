@@ -1,15 +1,19 @@
 //! GPUI rendering of parsed Markdown blocks for the task result pane.
 
-use gpui_kit::{img, relative, FontStyle, FontWeight, HighlightStyle, Hsla, StyledText};
+use gpui_kit::{FontStyle, FontWeight, HighlightStyle, Hsla, StyledText, img, relative};
 
 use super::markdown_math::math_image;
-use crate::*;
 use crate::markdown::{Block, InlineSpan, InlineStyle, ListItem, parse_blocks, parse_inline};
+use crate::*;
 
 /// Render Markdown text as a column of blocks (paragraphs, headings, lists,
 /// code, quotes, tables). `fullscreen` uses the reader's larger prose size.
 pub(crate) fn markdown_view(theme: &Theme, text: &str, fullscreen: bool) -> Div {
-    let mut root = v_flex().w_full().min_w(px(0.)).gap_2().text_color(theme.foreground);
+    let mut root = v_flex()
+        .w_full()
+        .min_w(px(0.))
+        .gap_2()
+        .text_color(theme.foreground);
     if fullscreen {
         root = root.text_base();
     } else {
@@ -137,7 +141,12 @@ fn quote_view(theme: &Theme, lines: &[String], fullscreen: bool) -> AnyElement {
     for line in lines {
         if line.trim().is_empty() {
             if !chunk.is_empty() {
-                quote = quote.child(paragraph_view(theme, &chunk, Some(theme.muted_foreground), fullscreen));
+                quote = quote.child(paragraph_view(
+                    theme,
+                    &chunk,
+                    Some(theme.muted_foreground),
+                    fullscreen,
+                ));
                 chunk.clear();
             }
         } else {
@@ -145,7 +154,12 @@ fn quote_view(theme: &Theme, lines: &[String], fullscreen: bool) -> AnyElement {
         }
     }
     if !chunk.is_empty() {
-        quote = quote.child(paragraph_view(theme, &chunk, Some(theme.muted_foreground), fullscreen));
+        quote = quote.child(paragraph_view(
+            theme,
+            &chunk,
+            Some(theme.muted_foreground),
+            fullscreen,
+        ));
     }
     quote.into_any_element()
 }
@@ -156,7 +170,9 @@ fn table_view(
     rows: &[Vec<String>],
     fullscreen: bool,
 ) -> AnyElement {
-    let columns = headers.len().max(rows.iter().map(Vec::len).max().unwrap_or(0));
+    let columns = headers
+        .len()
+        .max(rows.iter().map(Vec::len).max().unwrap_or(0));
     let mut table = v_flex()
         .w_full()
         .min_w(px(0.))
@@ -164,7 +180,10 @@ fn table_view(
         .border_color(theme.border)
         .rounded_md()
         .overflow_hidden();
-    for (row_index, row) in std::iter::once(headers).chain(rows.iter().map(Vec::as_slice)).enumerate() {
+    for (row_index, row) in std::iter::once(headers)
+        .chain(rows.iter().map(Vec::as_slice))
+        .enumerate()
+    {
         let mut line = h_flex().w_full().min_w(px(0.)).items_start();
         for column in 0..columns {
             let text = row.get(column).cloned().unwrap_or_default();
@@ -203,11 +222,7 @@ fn math_block_view(theme: &Theme, text: &str, fullscreen: bool) -> AnyElement {
             .flex()
             .justify_center()
             .py_1()
-            .child(
-                img(image.image)
-                    .w(px(image.width))
-                    .h(px(image.height)),
-            )
+            .child(img(image.image).w(px(image.width)).h(px(image.height)))
             .into_any_element(),
         None => div()
             .w_full()
@@ -241,18 +256,10 @@ fn inline_view(
         if span.style.math {
             match math_image(color, &span.text, span.style.math_display, px_per_em) {
                 Some(image) => {
-                    row = row.child(
-                        img(image.image)
-                            .w(px(image.width))
-                            .h(px(image.height)),
-                    );
+                    row = row.child(img(image.image).w(px(image.width)).h(px(image.height)));
                 }
                 None => {
-                    row = row.child(
-                        div()
-                            .text_color(theme.red)
-                            .child(span.text.clone()),
-                    );
+                    row = row.child(div().text_color(theme.red).child(span.text.clone()));
                 }
             }
             continue;

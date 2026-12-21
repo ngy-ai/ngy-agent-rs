@@ -80,7 +80,8 @@ pub(crate) fn permission_rule_row(
     // The empty kind still occupies its column so every later column stays aligned.
     let mut kind = div().w(px(PERMISSION_KIND_WIDTH)).flex_shrink_0().pr_4();
     if !rule.kind.is_empty() {
-        kind = kind.child(status_badge(theme, &rule.kind, theme.muted_foreground).into_any_element());
+        kind =
+            kind.child(status_badge(theme, &rule.kind, theme.muted_foreground).into_any_element());
     }
 
     let mut line = h_flex()
@@ -139,8 +140,16 @@ pub(crate) fn deny_header(theme: &Theme, lang: Lang) -> Div {
         .child(div().w(px(DENY_ID_WIDTH)).child(caption("guiDenyColId")))
         .child(div().w(px(DENY_TOOL_WIDTH)).child(caption("modelListName")))
         .child(div().flex_1().child(caption("agentToolParams")))
-        .child(div().w(px(DENY_REASON_WIDTH)).child(caption("guiDenyColReason")))
-        .child(div().w(px(DENY_ACTIONS_WIDTH)).child(caption("modelListActions")))
+        .child(
+            div()
+                .w(px(DENY_REASON_WIDTH))
+                .child(caption("guiDenyColReason")),
+        )
+        .child(
+            div()
+                .w(px(DENY_ACTIONS_WIDTH))
+                .child(caption("modelListActions")),
+        )
 }
 
 /// One deny rule as a table row: the id, the tool matcher (badge + text), the
@@ -154,9 +163,11 @@ pub(crate) fn deny_rule_row(
     action: Option<AnyElement>,
     lang: Lang,
 ) -> Div {
-    let id = div().w(px(DENY_ID_WIDTH)).flex_shrink_0().pr_4().child(
-        status_badge(theme, &rule.id, theme.muted_foreground).into_any_element(),
-    );
+    let id = div()
+        .w(px(DENY_ID_WIDTH))
+        .flex_shrink_0()
+        .pr_4()
+        .child(status_badge(theme, &rule.id, theme.muted_foreground).into_any_element());
 
     let name = h_flex()
         .w(px(DENY_TOOL_WIDTH))

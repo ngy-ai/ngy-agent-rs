@@ -23,7 +23,9 @@ fn substitute(text: &str, base: &Path) -> String {
     let base = base.to_string_lossy().into_owned();
     let replaced = text.replace("<base>", &base);
     let sep = std::path::MAIN_SEPARATOR;
-    replaced.replace('/', &sep.to_string()).replace('\\', &sep.to_string())
+    replaced
+        .replace('/', &sep.to_string())
+        .replace('\\', &sep.to_string())
 }
 
 /// The comparison itself is separator-blind: both sides are read as POSIX paths.
@@ -50,7 +52,9 @@ fn plant(base: &Path, tree: &Value) {
             other => {
                 let hex = other["hex"].as_str().expect("hex content");
                 (0..hex.len() / 2)
-                    .map(|index| u8::from_str_radix(&hex[index * 2..index * 2 + 2], 16).expect("hex"))
+                    .map(|index| {
+                        u8::from_str_radix(&hex[index * 2..index * 2 + 2], 16).expect("hex")
+                    })
                     .collect()
             }
         };
@@ -207,12 +211,18 @@ fn a_skill_must_be_a_direct_child_of_its_root() {
 #[test]
 fn refusals_speak_the_windows_language() {
     assert_eq!(import_skill("", "E:/x").unwrap_err().status(), 400);
-    assert_eq!(import_into_roots(&[], "", "E:/x").unwrap_err().status(), 400);
+    assert_eq!(
+        import_into_roots(&[], "", "E:/x").unwrap_err().status(),
+        400
+    );
     assert_eq!(
         import_skill("", "E:/x").unwrap_err().detail(),
         "没有配置技能根文件夹。"
     );
-    assert_eq!(import_skill("E:/root", "E:/missing").unwrap_err().status(), 404);
+    assert_eq!(
+        import_skill("E:/root", "E:/missing").unwrap_err().status(),
+        404
+    );
     assert_eq!(
         import_skill("E:/root", "E:/missing").unwrap_err().detail(),
         "源文件夹不存在。"

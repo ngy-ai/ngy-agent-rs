@@ -12,8 +12,8 @@ use crate::events::{
 use crate::pages::tasks::event_text::{is_long_text, text_preview, transform_text};
 
 fn fixture() -> Value {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("dao-rs/fixtures/text_transforms.json");
+    let path =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("dao-rs/fixtures/text_transforms.json");
     let text = std::fs::read_to_string(&path).expect("text_transforms.json");
     serde_json::from_str(&text).expect("fixture is JSON")
 }
@@ -21,11 +21,7 @@ fn fixture() -> Value {
 fn text_cases(data: &Value, key: &str, apply: impl Fn(&str) -> String) {
     for case in data[key].as_array().expect("cases") {
         let input = case["text"].as_str().expect("text");
-        assert_eq!(
-            json!(apply(input)),
-            case["expected"],
-            "{key}({input:?})"
-        );
+        assert_eq!(json!(apply(input)), case["expected"], "{key}({input:?})");
     }
 }
 
@@ -44,7 +40,11 @@ fn json_detection_format_and_minify_match_the_source() {
     let data = fixture();
     for case in data["is_json"].as_array().expect("cases") {
         let input = case["text"].as_str().expect("text");
-        assert_eq!(json!(is_json_text(input)), case["expected"], "isJsonText({input:?})");
+        assert_eq!(
+            json!(is_json_text(input)),
+            case["expected"],
+            "isJsonText({input:?})"
+        );
     }
     text_cases(&data, "format", format_json_text);
     text_cases(&data, "minify", minify_json_text);
@@ -93,7 +93,10 @@ fn clean_dialog_fields_match_the_source() {
 
 #[test]
 fn transform_labels_dispatch_and_long_text_folds() {
-    assert_eq!(transform_text("eventTextFormat", "{\"a\":1}"), "{\n  \"a\": 1\n}");
+    assert_eq!(
+        transform_text("eventTextFormat", "{\"a\":1}"),
+        "{\n  \"a\": 1\n}"
+    );
     assert_eq!(transform_text("eventTextMinify", "[1, 2]"), "[1,2]");
     assert_eq!(transform_text("eventTextToUnicode", "中"), "\\u4e2d");
     assert_eq!(transform_text("eventTextToChinese", "\\u4e2d"), "中");

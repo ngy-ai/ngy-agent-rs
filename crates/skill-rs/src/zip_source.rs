@@ -8,10 +8,10 @@ use std::io::{Cursor, Read};
 
 use zip::ZipArchive;
 
-use super::install::{
-    MAX_FILES, MAX_FILE_BYTES, MAX_TOTAL_BYTES, SkillFile, SourceError, validated_relative_path,
-};
 use super::SKILL_FILE_NAMES;
+use super::install::{
+    MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES, SkillFile, SourceError, validated_relative_path,
+};
 
 /// Entries that are archive tooling noise rather than skill content.
 const SKIP_BASENAMES: [&str; 2] = [".DS_Store", "Thumbs.db"];

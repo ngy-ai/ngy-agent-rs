@@ -9,16 +9,16 @@ use serde_json::{Value, json};
 
 use crate::pages::tasks::composer::effective_model_id;
 use crate::pages::tasks::composer_draft::{
-    COMPOSER_STATE_FILE, ComposerDraft, ComposerDraftToken, ComposerStore, composer_store_from_json,
-    composer_store_path_for, composer_store_to_json, has_composer_content, resolve_remembered_model,
-    sanitize_draft,
+    COMPOSER_STATE_FILE, ComposerDraft, ComposerDraftToken, ComposerStore,
+    composer_store_from_json, composer_store_path_for, composer_store_to_json,
+    has_composer_content, resolve_remembered_model, sanitize_draft,
 };
 use crate::pages::tasks::composer_rich::{ComposerToken, file_token_label};
 use crate::*;
 
 fn fixture() -> Value {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("dao-rs/fixtures/composer_memory.json");
+    let path =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("dao-rs/fixtures/composer_memory.json");
     let text = std::fs::read_to_string(&path).expect("composer_memory.json");
     serde_json::from_str(&text).expect("fixture is JSON")
 }
@@ -74,7 +74,14 @@ fn storage_snapshot(store: &ComposerStore) -> BTreeMap<String, String> {
     out
 }
 
-fn file_token(text: &str, start: usize, end: usize, display: &str, from: u32, to: u32) -> ComposerDraftToken {
+fn file_token(
+    text: &str,
+    start: usize,
+    end: usize,
+    display: &str,
+    from: u32,
+    to: u32,
+) -> ComposerDraftToken {
     ComposerDraftToken {
         id: format!("file:{display}#{from}-{to}"),
         start,
@@ -107,7 +114,12 @@ fn model_memory_matches_the_source_fixture() {
                 (!workspace.is_empty()).then_some(workspace),
             )
             .unwrap_or_default();
-        assert_eq!(got, case["expected"].as_str().unwrap(), "case {}", case["name"]);
+        assert_eq!(
+            got,
+            case["expected"].as_str().unwrap(),
+            "case {}",
+            case["name"]
+        );
     }
     for case in fixture["saveModel"].as_array().unwrap() {
         let mut store = store_from_local_storage(case["stored"].as_object().unwrap());
@@ -306,13 +318,7 @@ fn invalid_tokens_are_dropped_and_text_is_kept() {
     let overlap = file_token("@x", 4, 5, "x", 0, 0);
     let cleaned = sanitize_draft(ComposerDraft {
         text: text.clone(),
-        tokens: vec![
-            wrong_slice,
-            out_of_range,
-            empty_id,
-            overlap,
-            good.clone(),
-        ],
+        tokens: vec![wrong_slice, out_of_range, empty_id, overlap, good.clone()],
     });
     assert_eq!(cleaned.text, text);
     assert_eq!(cleaned.tokens, vec![good]);
@@ -338,7 +344,10 @@ fn invalid_tokens_are_dropped_and_text_is_kept() {
     assert_eq!(store.drafts["s-1"].tokens.len(), 1);
     assert_eq!(store.session_models.len(), 1);
     assert_eq!(store.workspace_models["w-1"], "m-2");
-    assert_eq!(composer_store_from_json("{not json"), ComposerStore::default());
+    assert_eq!(
+        composer_store_from_json("{not json"),
+        ComposerStore::default()
+    );
 }
 
 #[test]

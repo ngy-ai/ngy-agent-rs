@@ -147,8 +147,14 @@ impl Ctx<'_> {
                     number.to_string()
                 }
             }
-            Value::Array(items) => fill(&self.text("listItem"), &[("count", items.len().to_string())]),
-            Value::Object(map) => fill(&self.text("objectItem"), &[("count", map.len().to_string())]),
+            Value::Array(items) => fill(
+                &self.text("listItem"),
+                &[("count", items.len().to_string())],
+            ),
+            Value::Object(map) => fill(
+                &self.text("objectItem"),
+                &[("count", map.len().to_string())],
+            ),
             Value::String(text) => {
                 if let Some(mapped) = self.value_label(key, text) {
                     return mapped;
@@ -177,7 +183,9 @@ impl Ctx<'_> {
             return Vec::new();
         };
         map.iter()
-            .filter(|(key, _)| !TRACE_KEYS.contains(&key.as_str()) && !RAW_KEYS.contains(&key.as_str()))
+            .filter(|(key, _)| {
+                !TRACE_KEYS.contains(&key.as_str()) && !RAW_KEYS.contains(&key.as_str())
+            })
             .map(|(key, item)| {
                 let value_text = if is_object(item) || matches!(item, Value::Array(_)) {
                     pretty_json(item)
@@ -336,7 +344,9 @@ pub(super) fn number_of(value: Option<&Value>) -> Option<i64> {
 
 pub(super) fn request_messages<'a>(ctx: &Ctx<'_>, data: &'a Value) -> Vec<&'a Value> {
     let raw = member(data, &["raw_request", "request_payload"]);
-    let Some(messages) = as_object(raw).and_then(|raw| raw.get("messages")).and_then(Value::as_array)
+    let Some(messages) = as_object(raw)
+        .and_then(|raw| raw.get("messages"))
+        .and_then(Value::as_array)
     else {
         return Vec::new();
     };
@@ -346,7 +356,9 @@ pub(super) fn request_messages<'a>(ctx: &Ctx<'_>, data: &'a Value) -> Vec<&'a Va
 
 pub(super) fn request_tools(ctx: &Ctx<'_>, data: &Value) -> Vec<ToolSpec> {
     let raw = member(data, &["raw_request", "request_payload"]);
-    let Some(tools) = as_object(raw).and_then(|raw| raw.get("tools")).and_then(Value::as_array)
+    let Some(tools) = as_object(raw)
+        .and_then(|raw| raw.get("tools"))
+        .and_then(Value::as_array)
     else {
         return Vec::new();
     };
@@ -356,7 +368,10 @@ pub(super) fn request_tools(ctx: &Ctx<'_>, data: &Value) -> Vec<ToolSpec> {
         .filter_map(|tool| {
             let shaped = as_object(Some(tool.get("function").unwrap_or(tool)))?;
             let name = shaped.get("name").and_then(Value::as_str)?;
-            let description = shaped.get("description").and_then(Value::as_str).unwrap_or("");
+            let description = shaped
+                .get("description")
+                .and_then(Value::as_str)
+                .unwrap_or("");
             Some(ToolSpec {
                 name: name.to_string(),
                 description: description.to_string(),
@@ -376,7 +391,9 @@ pub(super) struct ToolCall {
 }
 
 pub(super) fn tool_calls_of(ctx: &Ctx<'_>, message: Option<&Value>) -> Vec<ToolCall> {
-    let Some(calls) = message.and_then(|message| message.get("tool_calls")).and_then(Value::as_array)
+    let Some(calls) = message
+        .and_then(|message| message.get("tool_calls"))
+        .and_then(Value::as_array)
     else {
         return Vec::new();
     };
@@ -389,13 +406,19 @@ pub(super) fn tool_calls_of(ctx: &Ctx<'_>, message: Option<&Value>) -> Vec<ToolC
                 .and_then(Value::as_str)
                 .unwrap_or("")
                 .to_string();
-            let args = shaped.get("arguments").cloned().unwrap_or(Value::Object(Default::default()));
+            let args = shaped
+                .get("arguments")
+                .cloned()
+                .unwrap_or(Value::Object(Default::default()));
             let args_text = match &args {
                 Value::String(text) => text.clone(),
                 other => pretty_json(other),
             };
             let _ = ctx;
-            ToolCall { name, args: args_text }
+            ToolCall {
+                name,
+                args: args_text,
+            }
         })
         .collect()
 }
@@ -409,7 +432,9 @@ pub(super) fn response_message(data: &Value) -> Option<&Value> {
 
 pub(super) fn response_usage(data: &Value) -> Option<&serde_json::Map<String, Value>> {
     let raw = member(data, &["raw_response", "response_payload", "response"])?;
-    as_object(Some(raw))?.get("usage").and_then(Value::as_object)
+    as_object(Some(raw))?
+        .get("usage")
+        .and_then(Value::as_object)
 }
 
 fn thinking_text(value: &Value) -> String {
@@ -500,7 +525,7 @@ pub(super) fn role_text(ctx: &Ctx<'_>, role: Option<&Value>) -> String {
 
 pub(super) fn section_blocks(title: String, items: Vec<BlockItem>) -> Section {
     Section {
-    mono: false,
+        mono: false,
         kind: SectionKind::Blocks,
         title,
         text: String::new(),
@@ -512,7 +537,7 @@ pub(super) fn section_blocks(title: String, items: Vec<BlockItem>) -> Section {
 
 pub(super) fn section_entries(title: String, rows: Vec<Field>) -> Section {
     Section {
-    mono: false,
+        mono: false,
         kind: SectionKind::Entries,
         title,
         text: String::new(),
@@ -524,7 +549,7 @@ pub(super) fn section_entries(title: String, rows: Vec<Field>) -> Section {
 
 pub(super) fn section_text(title: String, text: String) -> Section {
     Section {
-    mono: true,
+        mono: true,
         kind: SectionKind::Text,
         title,
         text,

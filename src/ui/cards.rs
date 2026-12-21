@@ -90,7 +90,11 @@ pub(crate) fn schedule_card(
             },
         ));
     if running {
-        head = head.child(status_badge(theme, tr(lang, "scheduleRunningBadge"), theme.info));
+        head = head.child(status_badge(
+            theme,
+            tr(lang, "scheduleRunningBadge"),
+            theme.info,
+        ));
     }
     if !schedule.recurring {
         head = head.child(status_badge(
@@ -126,7 +130,11 @@ pub(crate) fn schedule_card(
     }
     if let Some(run) = latest {
         let (status, _) = run_state_for(theme, &run.status, run.task_status.as_deref(), lang);
-        meta = meta.child(fact(theme, tr(lang, "scheduleLatestRun"), status.to_string()));
+        meta = meta.child(fact(
+            theme,
+            tr(lang, "scheduleLatestRun"),
+            status.to_string(),
+        ));
     }
 
     v_flex()
@@ -470,7 +478,11 @@ pub(crate) fn masked_key(key: &str, lang: Lang) -> String {
     if key.is_empty() {
         tr(lang, "webBackendKeyUnset").to_string()
     } else {
-        trf(lang, "webBackendKeyLength", &[&key.chars().count().to_string()])
+        trf(
+            lang,
+            "webBackendKeyLength",
+            &[&key.chars().count().to_string()],
+        )
     }
 }
 
@@ -487,7 +499,11 @@ pub(crate) fn source_badge(theme: &Theme, source: &str, lang: Lang) -> impl Into
         "database" => status_badge(theme, tr(lang, "retentionSourceDb"), theme.success),
         "env" => status_badge(theme, tr(lang, "webSearchSourceEnv"), theme.primary),
         "ui" => status_badge(theme, tr(lang, "guiPrefsSourceWindow"), theme.info),
-        _ => status_badge(theme, tr(lang, "retentionSourceDefault"), theme.muted_foreground),
+        _ => status_badge(
+            theme,
+            tr(lang, "retentionSourceDefault"),
+            theme.muted_foreground,
+        ),
     }
 }
 
@@ -584,7 +600,10 @@ pub(crate) fn session_card(
                 .child(trf(
                     lang,
                     "sessionRounds",
-                    &[&session.task_count.to_string(), &date_of(&session.updated_at)],
+                    &[
+                        &session.task_count.to_string(),
+                        &date_of(&session.updated_at),
+                    ],
                 )),
         )
 }

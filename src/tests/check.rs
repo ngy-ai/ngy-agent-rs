@@ -1,9 +1,10 @@
-//! 本地检查脚本（ADR-286）：`tools/check.ps1` 串起 check / clippy / test / build。
+//! 本地检查脚本（ADR-286 / ADR-291）：`tools/check.ps1` 串起 fmt / check / clippy / test / build。
 
 #[test]
 fn local_check_script_runs_every_gate() {
     let script = include_str!("../../tools/check.ps1");
     for needle in [
+        "\"fmt\", \"--all\", \"--\", \"--check\"",
         "\"check\", \"--workspace\", \"--all-targets\"",
         "\"clippy\", \"--workspace\", \"--all-targets\", \"--\", \"-D\", \"warnings\"",
         "\"test\", \"--workspace\"",

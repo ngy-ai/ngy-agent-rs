@@ -46,7 +46,10 @@ fn folder_reading_matches_the_dialog_filter() {
         let expected = &case["expected"];
         let got = read_folder_source(&folder.to_string_lossy());
         if expected.is_null() {
-            assert!(matches!(got, Ok(None)), "{label}: expected no files, got {got:?}");
+            assert!(
+                matches!(got, Ok(None)),
+                "{label}: expected no files, got {got:?}"
+            );
             continue;
         }
         if let Some(error) = expected.get("error").and_then(Value::as_str) {

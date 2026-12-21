@@ -47,7 +47,9 @@ pub fn resolve_in_workspace(root: &Path, relative: &str) -> Result<PathBuf, Code
 
 /// `target` as a slash-separated path the UI can hand back.
 pub fn relative_to_root(root: &Path, target: &Path) -> Result<String, CodeError> {
-    let rest = target.strip_prefix(root).map_err(|_| CodeError::forbidden())?;
+    let rest = target
+        .strip_prefix(root)
+        .map_err(|_| CodeError::forbidden())?;
     let parts: Vec<String> = rest
         .components()
         .filter_map(|component| match component {
@@ -163,7 +165,10 @@ fn expand_user(input: &str) -> String {
     if tail.is_empty() {
         home
     } else {
-        PathBuf::from(home).join(tail).to_string_lossy().into_owned()
+        PathBuf::from(home)
+            .join(tail)
+            .to_string_lossy()
+            .into_owned()
     }
 }
 
