@@ -316,6 +316,19 @@ pub(crate) fn code_open_modes_for_path_with(
     }
 }
 
+/// 打开方式命令面板里被勾选的编辑器：文件已经以文本页签打开时用页签当前读法，
+/// 否则用该类别的默认编辑器；两者都不在可用列表里时退回第一个可用方式。
+pub(crate) fn code_open_with_checked_mode(
+    open_tab_mode: Option<CodeOpenMode>,
+    default_mode: CodeOpenMode,
+    available: &[CodeOpenMode],
+) -> Option<CodeOpenMode> {
+    open_tab_mode
+        .filter(|mode| available.contains(mode))
+        .or_else(|| available.contains(&default_mode).then_some(default_mode))
+        .or_else(|| available.first().copied())
+}
+
 #[cfg(test)]
 pub(crate) fn code_open_mode_available(path: &str, mode: CodeOpenMode) -> bool {
     code_open_modes_for_path(path).contains(&mode)

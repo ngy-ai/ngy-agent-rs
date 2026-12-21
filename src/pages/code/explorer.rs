@@ -1,6 +1,6 @@
 //! 资源管理面板：懒加载文件树、刷新、条目右键菜单（新建文件 / 文件夹、
 //! 重命名、删除、复制路径、在系统文件管理器中打开；HTML 文件另有实时预览，
-//! ADR-224）。
+//! ADR-224；文件另有「打开方式…」命令面板，ADR-289）。
 
 use gpui_kit::assets::IconName;
 
@@ -154,6 +154,7 @@ impl Shell {
         let menu_path = entry.path.clone();
         let menu_root = self.code.root_path.clone();
         let menu_is_dir = entry.is_dir;
+        let menu_can_open_with = !entry.is_dir && code_explorer_can_open_with(&entry.path);
         let drop_target = weak.clone();
         let drop_path = entry.path.clone();
         let drop_highlight = theme.primary.opacity(0.08);
@@ -214,6 +215,7 @@ impl Shell {
                     menu_weak.clone(),
                     menu_lang,
                     menu_is_dir,
+                    menu_can_open_with,
                     &menu_path,
                     &menu_root,
                 )
@@ -459,6 +461,7 @@ pub(crate) enum CodeExplorerMenuEntry {
     NewFile,
     NewFolder,
     Open,
+    OpenWith,
     LivePreview,
     AddToComposer,
     RevealSystem,
@@ -474,6 +477,7 @@ impl CodeExplorerMenuEntry {
             Self::NewFile => "codeMenuNewFile",
             Self::NewFolder => "codeMenuNewFolder",
             Self::Open => "codeMenuOpen",
+            Self::OpenWith => "codeMenuOpenWith",
             Self::LivePreview => "codeLivePreview",
             Self::AddToComposer => "codeMenuAddToComposer",
             Self::RevealSystem => "codeMenuRevealSystem",
@@ -489,6 +493,7 @@ impl CodeExplorerMenuEntry {
             Self::NewFile => IconName::FilePlus,
             Self::NewFolder => IconName::FolderPlus,
             Self::Open => IconName::FileText,
+            Self::OpenWith => IconName::FilePen,
             Self::LivePreview => IconName::Globe,
             Self::AddToComposer => IconName::Sparkles,
             Self::RevealSystem => IconName::FolderOpen,
@@ -503,11 +508,19 @@ impl CodeExplorerMenuEntry {
     }
 }
 
+/// 文件是否适合显示「打开方式…」：图片 / 音视频有自己的查看器，`.pak` /
+/// `.asar` 有自己的归档列表，都不走文本编辑器的读法选择（ADR-289）。
+pub(crate) fn code_explorer_can_open_with(path: &str) -> bool {
+    code_media_kind_for_path(path).is_none() && !code_is_archive_path(path)
+}
+
 /// 条目右键菜单的项：目录给新建与共用项；文件给打开 / 添加到对话与共用项，
-/// HTML 文件在「打开」之后多一项「实时预览」（ADR-224）。
+/// 文本类文件在「打开」之后多一项「打开方式…」（ADR-289），HTML 文件在
+/// 「打开方式…」之后多一项「实时预览」（ADR-224）。
 pub(crate) fn code_explorer_menu_entries(
     is_dir: bool,
     is_html: bool,
+    can_open_with: bool,
 ) -> Vec<CodeExplorerMenuEntry> {
     if is_dir {
         vec![
@@ -520,6 +533,9 @@ pub(crate) fn code_explorer_menu_entries(
         ]
     } else {
         let mut entries = vec![CodeExplorerMenuEntry::Open];
+        if can_open_with {
+            entries.push(CodeExplorerMenuEntry::OpenWith);
+        }
         if is_html {
             entries.push(CodeExplorerMenuEntry::LivePreview);
         }
@@ -541,12 +557,13 @@ fn fill_code_explorer_menu(
     weak: WeakEntity<Shell>,
     lang: Lang,
     is_dir: bool,
+    can_open_with: bool,
     path: &str,
     root_text: &str,
 ) -> PopupMenu {
     let mut menu = menu.min_w(px(180.));
     let is_html = !is_dir && code_preview_kind_for_path(path) == Some(CodePreviewKind::Html);
-    for entry in code_explorer_menu_entries(is_dir, is_html) {
+    for entry in code_explorer_menu_entries(is_dir, is_html, can_open_with) {
         let target = weak.clone();
         let target_path = path.to_string();
         let target_root = root_text.to_string();
@@ -559,6 +576,16 @@ fn fill_code_explorer_menu(
             let target = target.clone();
             let target_path = target_path.clone();
             let target_root = target_root.clone();
+            // 等右键菜单先收掉、把焦点还回原处，再开命令面板；否则 Dialog 会把
+            // 即将消失的菜单焦点记成关闭后的归还目标（ADR-289）。
+            if entry == CodeExplorerMenuEntry::OpenWith {
+                window.defer(cx, move |window, cx| {
+                    let _ = target.update(cx, |this, cx| {
+                        this.open_code_open_with_palette(&target_path, window, cx);
+                    });
+                });
+                return;
+            }
             let _ = target.update(cx, |this, cx| {
                 match entry {
                     CodeExplorerMenuEntry::NewFile => {
@@ -582,6 +609,7 @@ fn fill_code_explorer_menu(
                     CodeExplorerMenuEntry::Open => {
                         this.open_code_file(&target_path, window, cx);
                     }
+                    CodeExplorerMenuEntry::OpenWith => {}
                     CodeExplorerMenuEntry::LivePreview => {
                         this.start_code_live_preview_file(&target_path, window, cx);
                     }

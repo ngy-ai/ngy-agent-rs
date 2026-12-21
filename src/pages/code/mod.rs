@@ -303,6 +303,9 @@ pub(crate) struct CodeMode {
     /// 面包屑右端「打开方式」菜单是否展开。HTML 预览是原生 WebView2 子窗口，
     /// 会盖住 GPUI 弹层，所以菜单开着时先让位（同 ADR-156）。
     pub(crate) open_with_menu_open: bool,
+    /// 资源管理器右键「打开方式…」的 Command 命令面板是否开着（ADR-289）。
+    /// 与 `open_with_menu_open` 一样，弹层期间让原生 WebView2 子窗口先让位。
+    pub(crate) open_with_palette_open: bool,
     /// 实时预览的文件监视器（ADR-219）：当前工作区根目录与 `notify` 句柄；
     /// 最后一个实时预览页签关闭 / 切回其它方式时停止。
     pub(crate) live_preview: Option<live_preview::CodeLivePreview>,

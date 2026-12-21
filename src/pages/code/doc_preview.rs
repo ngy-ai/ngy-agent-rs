@@ -103,6 +103,7 @@ impl Shell {
             || self.tool_detail.is_some()
             || self.tool_test.confirm.is_some()
             || self.code.open_with_menu_open
+            || self.code.open_with_palette_open
     }
 
     pub(crate) fn hide_code_html_preview(&self) {

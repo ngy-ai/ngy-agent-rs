@@ -12,7 +12,7 @@
 //! assertions, and scanning them would find the needle in the haystack that looks
 //! for it.
 
-pub(crate) const FILES: [(&str, &str); 90] = [
+pub(crate) const FILES: [(&str, &str); 91] = [
     ("main.rs", include_str!("../main.rs")),
     ("assets.rs", include_str!("../assets.rs")),
     ("dialogs.rs", include_str!("../dialogs.rs")),
@@ -73,6 +73,10 @@ pub(crate) const FILES: [(&str, &str); 90] = [
     (
         "pages/code/explorer.rs",
         include_str!("../pages/code/explorer.rs"),
+    ),
+    (
+        "pages/code/open_with/palette.rs",
+        include_str!("../pages/code/open_with/palette.rs"),
     ),
     (
         "pages/code/live_preview.rs",

@@ -21,6 +21,7 @@ mod code_live_preview;
 mod code_media;
 mod code_model;
 mod code_open_with;
+mod code_open_with_palette;
 mod code_session_picker;
 mod code_shortcuts;
 mod code_tabs_model;

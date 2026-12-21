@@ -9927,6 +9927,38 @@ Consequences:
 - 菜单项一眼能看出会用系统浏览器打开当前 HTML 缓冲区；「实时预览」仍是应用内 WebView2 模式。
 - 验证：`cargo test --bin ngy-rust-agent --offline` 370 项通过（含 `code_open_with` 8 项与新增文案/接线断言）。
 
+## ADR-289 — 资源管理器右键「打开方式…」用 Command 命令面板列出编辑器
+
+Status: Accepted (2026-12-21)
+
+Context:
+
+- 用户截图红框圈出资源管理器文件右键菜单（打开 / 实时预览 / 添加到当前对话框 / …），要求类似 VS Code 增加「打开方式」：弹出一个命令面板（gpui-kit 的 `Command` 组件）列出该文件可用的编辑器；例如 HTML 有文本编辑器、HTML 预览、实时预览。
+- 现有「打开方式」只有编辑区面包屑右端的下拉菜单（ADR-199 / 218 / 233）：`code_open_modes_for_path_with` 已按内置类别与自定义后缀给出真实可用的读法，`set_code_open_mode` 能在保留编辑器与撤销栈的前提下切换读法。
+- `Command` 是 gpui-kit 提供的命令面板组件，本身不负责遮罩、关闭与焦点；gpui-kit 文档推荐把它放进 `WindowExt::open_dialog` 的 `Dialog` 里，由根对话框层负责遮罩、Esc、焦点陷阱与关闭后的焦点归还。
+- 资源管理器同时出现在整页编程模式与工作台右侧停靠文件列；HTML 预览与实时预览是压在 GPUI 画布上的原生 WebView2 子窗口，任何 GPUI 弹层开着时都必须先让位（ADR-156）。
+
+Decision:
+
+1. 资源管理器文件右键菜单在「打开」之后增加 `CodeExplorerMenuEntry::OpenWith`（`codeMenuOpenWith` =「打开方式…」/「Open with…」，图标 `FilePen`，加入 `ExtraIcons`）。目录、图片 / 音视频与 `.pak` / `.asar` 归档不显示该项（`code_explorer_can_open_with`）；其余文本类文件都显示，即使只有「文本编辑器」一种读法。
+2. 点击该项先 `window.defer` 等右键菜单收掉并归还焦点，再调用 `open_code_open_with_palette`：用 `window.open_dialog` 打开一个无关闭按钮、无内边距的 `Dialog`，里面放 `gpui_kit::component::command::Command`（`.large()`、`.bordered(false)`、`.rounded(theme.radius_lg)`、可搜索）。头部左侧是「打开方式」、右侧是文件名（超长截断）；搜索框占位 `codeOpenWithSearch`（搜索编辑器…），空态 `codeOpenWithEmpty`（没有匹配的编辑器）。
+3. 条目来自 `code_open_modes_for_path_with`，沿用内置类别与自定义后缀规则：HTML 为文本编辑器 / HTML 预览 / 实时预览，Markdown 为文本编辑器 / MD 预览 / MD 混合，SVG 为文本编辑器 / 图片查看器，其它文本文件为文本编辑器。每项带对应图标与 `mode.saved()` 关键词；当前读法（已打开文本页签的 `open_mode`，否则该类别默认编辑器，`code_open_with_checked_mode`）带勾。
+4. 确认（点击或 Enter）后关闭对话框，调用 `open_code_file` 打开 / 激活文件，再 `set_code_open_mode` 切到所选读法；已打开的页签保留编辑器和撤销栈，不修改 `ui.json` 的默认编辑器（默认值仍由面包屑「打开方式」子菜单与「文件编辑器配置」页管理）。Esc 先清搜索词、再关面板；点遮罩也可关闭；焦点由 Dialog 负责陷阱与归还。
+5. `CodeMode.open_with_palette_open` 记录面板是否打开，并纳入 `window_modal_open()`；面板期间 HTML 预览 / 实时预览 / 网页页签的 WebView2 子窗口让位，关闭后恢复。确认与 `Dialog::on_close` 两条路径都清掉该标记。
+6. 六份语言包新增 `codeMenuOpenWith`、`codeOpenWithSearch`、`codeOpenWithEmpty`，键集保持一致。
+
+Deviations:
+
+- 源 Python Web 端没有资源管理器「打开方式…」命令面板；这是桌面端按 VS Code 交互新增的入口。右键菜单项按设计指南带单字符省略号（`…`），而既有「重命名」「新建文件」等菜单项沿用旧文案、未统一补省略号。
+- 图片 / 音视频与 `.pak` / `.asar` 归档没有纳入「打开方式…」：它们分别有专用查看器 / 归档列表，不在 `CodeOpenMode` 的文本读法模型里。
+- 命令面板只列编辑器，不包含面包屑菜单里的「在浏览器中打开」与「设置默认编辑器」；两者仍留在面包屑菜单 / 文件编辑器配置页。
+
+Consequences:
+
+- HTML / Markdown / SVG / 自定义后缀文件可从资源管理器右键直接选择读法，其它文本文件也可通过同一面板确认文本编辑器；选择只影响本次打开，不改默认。
+- 面板使用标准 `Command` + `Dialog`，自带搜索过滤、上下键 / Enter / Esc 键盘路径、焦点陷阱与焦点归还；原生预览子窗口在面板期间不会遮挡。
+- 验证：`cargo test --bin ngy-rust-agent --offline` 379 项通过（新增 `code_open_with_palette` 5 项与 `explorer_menu` 1 项）；`cargo clippy --workspace --all-targets --offline -- -D warnings` 零警告；`cargo test --workspace --offline -- --skip real_driver_list_apps_renders_when_installed` 全部通过（不跳过时既有 live driver 用例 `real_driver_list_apps_renders_when_installed` 因 cua-driver 45 秒超时而失败，与本改动无关）。变红验证：临时去掉 `code_explorer_menu_entries` 里的 `OpenWith` 推入 → `explorer_menu` 2 项失败；复原后 379 项全绿。实拍（隔离库副本 + `NGY_CODE` 打开 `elo install`，右键 `LICENSES.chromium.html`）：右键菜单在「打开」与「实时预览」之间出现「打开方式…」；面板显示「打开方式」+ 文件名、搜索框「搜索编辑器…」、三项「文本编辑器 / HTML 预览 / 实时预览」且当前读法带勾；输入「实时」筛到一项、输入不存在词显示「没有匹配的编辑器」；Esc 先清搜索词再关面板；点击与 ↓ + Enter 都能切换读法；HTML 预览 / 实时预览的 WebView2 在面板期间让位、关闭后恢复。
+
 ## ADR-290 — 便携模式：exe 旁的 `monitor_tasks.db` / `portable.txt` 优先
 
 Status: Accepted (2026-12-21)

@@ -45,6 +45,7 @@ gpui_kit::assets::icon_assets!(
         Image,
         FilePlus,
         FolderPlus,
+        FilePen,
         FileDiff,
         Columns2,
         Rows2,
