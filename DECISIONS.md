@@ -10065,3 +10065,4 @@ Consequences:
 
 - 两个窗口同开一个库时，另一个窗口改模型 / Provider / 策略 / MCP / 技能 / 工具 / 工作区 / 智能体 / 全局配置，本窗口对应页面在 250–500ms 内自动重读；任务台和概览页预览也跟着更新。
 - 验证：`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace -- --skip real_driver_list_apps_renders_when_installed` 858 项通过（新增 1 项）。变红验证：临时删掉 `plan_live_refresh` 的 `"mcp"` 分支 → `live_messages_plan_the_refresh_they_invalidate` 与 `every_cross_process_topic_maps_to_a_refresh` 失败；复原后全绿。
+- 实拍（临时库副本 + `NGY_DB` / `NGY_UI` + `NGY_PAGE=workspaces`）：窗口停在工作区页，用独立 Python 进程把临时库里的 `ngy-lab-python` 改名为「跨进程刷新验证」，约 1 秒内列表第一行自动变成新名称，未点刷新；临时目录已清理，真实库与真实 `ui.json` 未写。
