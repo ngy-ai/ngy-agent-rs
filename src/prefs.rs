@@ -314,12 +314,35 @@ pub(crate) fn ui_prefs_from_state(text: &str) -> UiPrefs {
 /// （`...\ngy-py-agent\rust`）；直接拼 `..` 得到 `...\rust\..\ngy-py-agent`，
 /// Win32 按字面归一化成 `...\ngy-py-agent\ngy-py-agent` 而打不开库。先解析
 /// junction 再取父目录，默认路径里也就不再残留 `..`。
+///
+/// 选择顺序（ADR-285 / ADR-290）：`NGY_DB` → exe 旁的便携库 → 同级原仓库 →
+/// 用户数据目录。
 pub(crate) fn database_path() -> PathBuf {
     if let Ok(path) = std::env::var("NGY_DB") {
         return PathBuf::from(path);
     }
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .map(|exe| dunce::simplified(&exe).to_path_buf())
+        .and_then(|exe| exe.parent().map(Path::to_path_buf));
     let sibling = default_database_path(Path::new(env!("CARGO_MANIFEST_DIR")));
-    choose_database_path(&sibling, user_data_dir().as_deref())
+    choose_database_path(exe_dir.as_deref(), &sibling, user_data_dir().as_deref())
+}
+
+/// 便携模式标记：exe 同目录放着这个文件时，库（连同 `backups/` 与 `.env`）跟着
+/// exe 走，发布 zip 自带它（ADR-290）。删掉就回到用户数据目录。
+pub(crate) const PORTABLE_MARKER: &str = "portable.txt";
+
+/// 便携模式：exe 同目录已有 `monitor_tasks.db`，或放着 `PORTABLE_MARKER` 标记，
+/// 就把库放在 exe 旁边。标记文件让空目录第一次启动也能落在 exe 旁；已有的库
+/// 直接拷到 exe 旁同样生效。同名目录不算库文件。
+pub(crate) fn portable_database_path(exe_dir: &Path) -> Option<PathBuf> {
+    let database = exe_dir.join("monitor_tasks.db");
+    if database.is_file() || exe_dir.join(PORTABLE_MARKER).is_file() {
+        Some(database)
+    } else {
+        None
+    }
 }
 
 /// `manifest` 所在仓库的上一级里，原 Python 仓的数据库文件。
@@ -340,9 +363,17 @@ pub(crate) fn user_data_dir() -> Option<PathBuf> {
     agent_rs::app_dirs::user_data_dir()
 }
 
-/// 默认库的选择：同级原仓库目录存在就继续用它的库（已有数据不搬家），
-/// 否则落到用户数据目录；没有用户目录可推时保留旧路径，让报错指出真实位置。
-pub(crate) fn choose_database_path(sibling: &Path, user_dir: Option<&Path>) -> PathBuf {
+/// 默认库的选择：exe 旁的便携库（标记或已有库文件）优先，其次是同级原仓库目录
+/// （已有数据不搬家），否则落到用户数据目录；没有用户目录可推时保留旧路径，
+/// 让报错指出真实位置（ADR-285 / ADR-290）。
+pub(crate) fn choose_database_path(
+    exe_dir: Option<&Path>,
+    sibling: &Path,
+    user_dir: Option<&Path>,
+) -> PathBuf {
+    if let Some(path) = exe_dir.and_then(portable_database_path) {
+        return path;
+    }
     if sibling.parent().is_some_and(Path::is_dir) {
         return sibling.to_path_buf();
     }

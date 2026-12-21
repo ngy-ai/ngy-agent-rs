@@ -34,6 +34,7 @@ fn windows_resources_and_packaging_script_are_wired() {
         "cargo build --release",
         "target\\release\\ngy-rust-agent.exe",
         "README.md",
+        "portable.txt",
         "Compress-Archive",
         "dist\\$name.zip",
     ] {
@@ -46,7 +47,12 @@ fn windows_resources_and_packaging_script_are_wired() {
         std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icon.ico")).is_file()
     );
     let readme = include_str!("../../README.md");
-    for needle in ["NGY_DB", "%LOCALAPPDATA%", "tools\\package.ps1"] {
+    for needle in [
+        "NGY_DB",
+        "%LOCALAPPDATA%",
+        "portable.txt",
+        "tools\\package.ps1",
+    ] {
         assert!(readme.contains(needle), "README.md missing {needle}");
     }
 }

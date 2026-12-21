@@ -3,9 +3,9 @@
 # Usage (from anywhere):
 #   powershell -ExecutionPolicy Bypass -File tools/package.ps1
 #
-# Output: dist/ngy-agent-<version>-windows-x64/ngy-rust-agent.exe + README.md and
-# the matching zip beside it. dist/ is ignored by git; release builds embed the
-# icon and version resource from build.rs.
+# Output: dist/ngy-agent-<version>-windows-x64/ngy-rust-agent.exe + README.md +
+# portable.txt and the matching zip beside it. dist/ is ignored by git; release
+# builds embed the icon and version resource from build.rs.
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
@@ -21,6 +21,12 @@ try {
     New-Item -ItemType Directory -Path $stage -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $root "target\release\ngy-rust-agent.exe") -Destination $stage
     Copy-Item -LiteralPath (Join-Path $root "README.md") -Destination $stage
+    # Portable marker (ADR-290): the extracted zip keeps monitor_tasks.db beside
+    # the exe; delete this file to store data under %LOCALAPPDATA% instead.
+    Set-Content -LiteralPath (Join-Path $stage "portable.txt") -Encoding ascii -Value @(
+        "NGY Agent portable mode: monitor_tasks.db, backups/ and .env live beside this exe.",
+        "Delete this file to store the database under %LOCALAPPDATA%\ngy-rust-agent instead."
+    )
     $zip = Join-Path $root "dist\$name.zip"
     if (Test-Path -LiteralPath $zip) {
         Remove-Item -LiteralPath $zip -Force

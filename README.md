@@ -33,11 +33,15 @@ powershell -ExecutionPolicy Bypass -File tools\check.ps1
 
 ## 数据与配置
 
-- **数据库**：`NGY_DB` 指定路径时优先使用。未指定时，如果仓库同级的
-  `..\ngy-py-agent\` 目录存在，继续用它下面的 `monitor_tasks.db`（兼容原 Python 端
-  已有数据）；否则落到当前用户的数据目录：
-  `%LOCALAPPDATA%\ngy-rust-agent\monitor_tasks.db`（其他平台为
-  `$XDG_DATA_HOME/ngy-rust-agent` 或 `~/.local/share/ngy-rust-agent`）。
+- **数据库**：按以下顺序选择，`NGY_DB` 指定路径时最优先：
+  1. **便携模式**：`ngy-rust-agent.exe` 同目录有 `monitor_tasks.db`，或放着
+     `portable.txt` 标记文件，就用 exe 旁的 `monitor_tasks.db`。发布 zip 自带
+     `portable.txt`，解压到任意可写目录即可使用，数据库、`backups/` 与 `.env`
+     都随目录走；删掉 `portable.txt` 则回到第 3 步的用户数据目录。
+  2. 仓库同级的 `..\ngy-py-agent\` 目录存在时，继续用它下面的 `monitor_tasks.db`
+     （兼容原 Python 端已有数据）。
+  3. 当前用户的数据目录：`%LOCALAPPDATA%\ngy-rust-agent\monitor_tasks.db`（其他平台为
+     `$XDG_DATA_HOME/ngy-rust-agent` 或 `~/.local/share/ngy-rust-agent`）。
 - **备份**：每次启动先 `VACUUM INTO` 到库文件同目录的 `backups/`，文件名带时间戳；
   备份失败不拦写，只在界面提示。
 - **DeepSeek 分词器缓存**：`DEEPSEEK_TOKENIZER_PATH` 指定目录时优先；否则同级
@@ -71,8 +75,8 @@ powershell -ExecutionPolicy Bypass -File tools\check.ps1
 powershell -ExecutionPolicy Bypass -File tools\package.ps1
 ```
 
-产出 `dist\ngy-agent-<version>-windows-x64.zip`（`ngy-rust-agent.exe` + 本 README）。
-release 构建嵌入了应用图标（`assets/icon.ico`）、Windows 版本资源与精简 profile
+产出 `dist\ngy-agent-<version>-windows-x64.zip`（`ngy-rust-agent.exe` + 本 README +
+`portable.txt` 便携标记）。release 构建嵌入了应用图标（`assets/icon.ico`）、Windows 版本资源与精简 profile
 （`Cargo.toml` 的 `[profile.release]`）。图标由 `tools/gen_icon.py` 从原
 `web-admin/public/favicon.svg` 的几何重绘生成，只有重新生成图标时才需要 Pillow + numpy。
 

@@ -542,3 +542,5 @@ aw_json_editor_filling（lex_1 + h_full，编辑器自身滚动长内容），b
 **DeepSeek tokenizer 缓存目录回退 2026-12-21（ADR-287）**：新增 `agent_rs::app_dirs::user_data_dir`（`prefs::user_data_dir` 改为调用它）；`tokenizers::choose_deepseek_dir` 让 `deepseek_tokenizer_dir()` 按 `DEEPSEEK_TOKENIZER_PATH` → 同级 `ngy-py-agent/data/ds-tokenizer` → `%LOCALAPPDATA%\ngy-rust-agent\data\ds-tokenizer` 选择，无用户目录时保留源路径；README 记录缓存位置；`tokenizers::tests` 新增 1 项，全工作区 848 项通过。
 
 **打开方式菜单浏览器入口改称「在浏览器中打开」 2026-12-21（ADR-288）**：六份语言包把 `codeEditorPreviewTab` 从「在新标签页中打开预览」改为「在浏览器中打开」等浏览器语义文案（键名与键集不变）；行为保持 `open_code_html_preview_tab` → `open_html_preview_in_default_app` 写临时 HTML 交给系统默认浏览器；`src/pages/code/open_with.rs` 注释与 `tests/code_open_with.rs` 断言同步，根包 370 项通过。
+
+**便携模式 2026-12-21（ADR-290）**：`prefs::{PORTABLE_MARKER, portable_database_path, choose_database_path}` 让 exe 同目录的 `monitor_tasks.db` 或 `portable.txt` 标记优先于同级原仓库与用户数据目录（`NGY_DB` 仍最高）；`tools/package.ps1` 在发布目录写 `portable.txt`，README / AGENTS 同步；`src/tests/shell.rs` 新增 2 项（便携判定优先级 / `current_exe` 接线），`src/tests/package.rs` 断言标记接线；实机（临时目录拷贝 exe + `portable.txt`）库与 `backups/` 建在 exe 旁、空库自举正常、真实库未写。
