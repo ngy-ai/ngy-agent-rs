@@ -40,6 +40,10 @@ powershell -ExecutionPolicy Bypass -File tools\check.ps1
   `$XDG_DATA_HOME/ngy-rust-agent` 或 `~/.local/share/ngy-rust-agent`）。
 - **备份**：每次启动先 `VACUUM INTO` 到库文件同目录的 `backups/`，文件名带时间戳；
   备份失败不拦写，只在界面提示。
+- **DeepSeek 分词器缓存**：`DEEPSEEK_TOKENIZER_PATH` 指定目录时优先；否则同级
+  `..\ngy-py-agent\` 存在就共用它的 `data\ds-tokenizer`（与源一致），没有就落到
+  `%LOCALAPPDATA%\ngy-rust-agent\data\ds-tokenizer`。首次使用从 HuggingFace 下载
+  `tokenizer.json`；`DEEPSEEK_TOKENIZER_OFFLINE=1` 时只用本地文件，缺失则退回字节估算。
 - **`.env`**：与数据库同目录的 `.env` 在启动时加载（不覆盖已有环境变量）。
 - **界面偏好**：`%APPDATA%\ngy-rust-agent\ui.json`（主题、语言、版本控制默认视图等），
   `NGY_UI` 可覆盖路径。

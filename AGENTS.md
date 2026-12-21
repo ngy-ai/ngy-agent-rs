@@ -150,5 +150,6 @@ powershell -ExecutionPolicy Bypass -File tools/check.ps1     # 本地质量门�
 - JS 证据链用 node，fnm 管理：`fnm use v26.8.1`（部分生成器还要 esbuild 打包 `.jsx`）。
 - 应用数据：库默认在同级 `<原repo>/monitor_tasks.db`（同级 `ngy-py-agent` 目录存在时），否则落到
   `%LOCALAPPDATA%\ngy-rust-agent\monitor_tasks.db`；`NGY_DB` 覆盖，**别直接写**；窗口自己的偏好
-  （外观）在 `%APPDATA%\ngy-rust-agent\ui.json`（`NGY_UI` 覆盖，ADR-054）。
+  （外观）在 `%APPDATA%\ngy-rust-agent\ui.json`（`NGY_UI` 覆盖，ADR-054）；DeepSeek tokenizer
+  缓存同理回退到 `%LOCALAPPDATA%\ngy-rust-agent\data\ds-tokenizer`（ADR-287）。
 - 窗口 1280×800，标题 `ngy agent`，最小 1009×600（977 + 两侧窄留白）。

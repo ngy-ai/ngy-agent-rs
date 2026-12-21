@@ -539,4 +539,6 @@ aw_json_editor_filling（lex_1 + h_full，编辑器自身滚动长内容），b
 
 **本地检查脚本与 clippy 清零 2026-12-20（ADR-286）**：新增 `tools/check.ps1`（`cargo check --workspace --all-targets` → `cargo clippy --workspace --all-targets -- -D warnings` → `cargo test --workspace` → `cargo build`，任一步非零即停）与 `src/tests/check.rs` 接线测试，README 记录用法；清零 clippy：`collapsible_if` 折 let-chain、20 余类机械修复、`result_large_err` / `too_many_arguments` 加带注释 allow、`type_complexity` 抽别名与 `ReplayOutcome`；警告 224 处 → 0，`tools/check.ps1` 通过（全工作区 847 项）。
 
+**DeepSeek tokenizer 缓存目录回退 2026-12-21（ADR-287）**：新增 `agent_rs::app_dirs::user_data_dir`（`prefs::user_data_dir` 改为调用它）；`tokenizers::choose_deepseek_dir` 让 `deepseek_tokenizer_dir()` 按 `DEEPSEEK_TOKENIZER_PATH` → 同级 `ngy-py-agent/data/ds-tokenizer` → `%LOCALAPPDATA%\ngy-rust-agent\data\ds-tokenizer` 选择，无用户目录时保留源路径；README 记录缓存位置；`tokenizers::tests` 新增 1 项，全工作区 848 项通过。
+
 **打开方式菜单浏览器入口改称「在浏览器中打开」 2026-12-21（ADR-288）**：六份语言包把 `codeEditorPreviewTab` 从「在新标签页中打开预览」改为「在浏览器中打开」等浏览器语义文案（键名与键集不变）；行为保持 `open_code_html_preview_tab` → `open_html_preview_in_default_app` 写临时 HTML 交给系统默认浏览器；`src/pages/code/open_with.rs` 注释与 `tests/code_open_with.rs` 断言同步，根包 370 项通过。

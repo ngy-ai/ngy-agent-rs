@@ -337,14 +337,7 @@ pub(crate) fn default_database_path(manifest: &Path) -> PathBuf {
 ///
 /// 发布包换到一台没有原 Python 仓的机器上时，默认库落到这里（ADR-285）。
 pub(crate) fn user_data_dir() -> Option<PathBuf> {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .or_else(|| std::env::var_os("APPDATA"))
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("XDG_DATA_HOME").map(PathBuf::from))
-        .or_else(|| {
-            std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local").join("share"))
-        })?;
-    Some(base.join("ngy-rust-agent"))
+    agent_rs::app_dirs::user_data_dir()
 }
 
 /// 默认库的选择：同级原仓库目录存在就继续用它的库（已有数据不搬家），

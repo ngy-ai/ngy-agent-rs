@@ -12,6 +12,7 @@
 #![allow(clippy::result_large_err)]
 
 pub mod agents_md;
+pub mod app_dirs;
 pub mod checkpoints;
 pub mod context;
 pub mod events;

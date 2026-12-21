@@ -9873,6 +9873,35 @@ Consequences:
 - `cargo clippy --workspace --all-targets` 零警告；`tools/check.ps1` 一条命令跑完检查、测试与构建。
 - 验证：修复前 clippy 224 处独立警告 → 修复后 0；`tools/check.ps1` 通过（check / clippy `-D warnings` / test 847 项 / build）。变红验证：临时从 `tools/check.ps1` 去掉 clippy 步骤 → `local_check_script_runs_every_gate` 失败；复原后通过。
 
+## ADR-287 — DeepSeek tokenizer 缓存目录回退到用户数据目录
+
+Status: Accepted (2026-12-21)
+
+Context:
+
+- ADR-285 让默认库在找不到同级原 Python 仓时回退到 `%LOCALAPPDATA%\ngy-rust-agent`，发布 zip 因此能在干净机器上启动；但 `crates/agent-rs/src/tokenizers.rs::default_deepseek_dir` 仍把 DeepSeek tokenizer 的默认缓存目录算成编译期 `CARGO_MANIFEST_DIR` 的同级 `ngy-py-agent/data/ds-tokenizer`。
+- 发布包换到没有原仓库的机器上，DeepSeek 模型首次计数会试图在那个编译期路径（如 `E:\projects\ngy-py-agent\data\ds-tokenizer` 或 exe 旁的 `ngy-py-agent`）创建目录并下载 `tokenizer.json`，失败后退回字节估算；源里这个目录固定在 Python 仓的 `data/ds-tokenizer`。
+- 既有开发机与有原仓库的用户已经有一份下载好的 `data/ds-tokenizer`，不能因为改默认值而重复下载。
+- 运行时代码里除数据库外，只剩这一处还引用编译期同级路径；`user_data_dir` 的优先级逻辑此前只存在于窗口侧的 `src/prefs.rs`。
+
+Decision:
+
+1. 新增 `crates/agent-rs/src/app_dirs.rs`：`APP_DIR_NAME = "ngy-rust-agent"` 与 `user_data_dir()`（`%LOCALAPPDATA%\ngy-rust-agent`，回退 `%APPDATA%`、`$XDG_DATA_HOME`、`~/.local/share`）。`src/prefs.rs::user_data_dir()` 改为调用它，窗口与运行时共用同一份逻辑。
+2. `tokenizers.rs` 新增 `choose_deepseek_dir(sibling, user_dir)`：同级 `ngy-py-agent` 目录存在就继续用 `ngy-py-agent/data/ds-tokenizer`（与源共用缓存）；否则用用户数据目录下的 `data/ds-tokenizer`；没有用户目录可推时保留旧路径，让报错指出真实位置。`DEEPSEEK_TOKENIZER_PATH` 仍最高优先，`~` 展开不变。
+3. `deepseek_tokenizer_dir()` 用上述选择；`load_deepseek_tokenizer` / 下载逻辑不变（目录里没有 `tokenizer.json` 且非离线时下载到选中的目录）。
+4. 测试：`tokenizers::tests` 新增 1 项——无同级仓库时落到 `user_dir/data/ds-tokenizer`、无用户目录时保留源路径、建出 `ngy-py-agent` 后改回同级缓存；`src/tests/shell.rs` 既有 2 项继续钉住库路径回退（`user_data_dir` 委托后行为不变）。
+
+Deviations:
+
+- 源把 tokenizer 固定在 `<py repo>/data/ds-tokenizer`；Rust 版在找不到同级原仓库时改落 `%LOCALAPPDATA%\ngy-rust-agent\data\ds-tokenizer`，与 ADR-285 的数据库回退同一原则；有原仓库时路径与源一致。
+- 用户数据目录下的缓存沿用源的相对布局（`data/ds-tokenizer`），与同目录的 `data/vault.json` 并排。
+
+Consequences:
+
+- 干净机器上使用 DeepSeek 模型时，`tokenizer.json` 下载到 `%LOCALAPPDATA%\ngy-rust-agent\data\ds-tokenizer`，不再依赖编译期路径；有原仓库的机器继续共用原有缓存。
+- 运行时代码里不再有指向编译期同级 `ngy-py-agent` 的路径（数据库、tokenizer 都有用户数据目录回退；`.env`、保险柜与技能根跟着库目录走）。
+- 验证：`cargo test --workspace` 848 项通过（新增 1 项）；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；变红验证：临时让 `choose_deepseek_dir` 总是返回同级路径 → `deepseek_tokenizer_dir_prefers_the_python_repo_then_user_data` 失败（“without the Python repo the cache belongs under user data”）；复原后通过。
+
 ## ADR-288 — 打开方式菜单的浏览器预览入口改称「在浏览器中打开」
 
 Status: Accepted (2026-12-21)
