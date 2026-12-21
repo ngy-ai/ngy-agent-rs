@@ -47,6 +47,7 @@ mod material_icons;
 mod mcp_tool_test;
 mod media_player;
 mod package;
+mod portable;
 mod reasoning_translation;
 mod result_window;
 mod runtime_services;
