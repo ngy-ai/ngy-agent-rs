@@ -7,6 +7,7 @@ use charset_normalizer_core::decoders as cn;
 use charset_normalizer_core::tables_codecs::decode_1b;
 
 use super::super::overrides;
+use super::extra_tables;
 use super::stateful::planes;
 use super::{lookup, push_code};
 
@@ -121,6 +122,17 @@ fn build_encode_table(canonical: &str) -> Vec<(u32, u32)> {
                 ascii_singles(&mut insert);
                 pair_table(&mut insert, cn::T_E3_D);
                 merged_triple_tables(&mut insert, cn::T_E34_T, cn::T_E3_O1);
+            }
+            _ if extra_tables::table(canonical).is_some() => {
+                // mac-arabic / mac-croatian / mac-farsi / mac-romanian / palmos:
+                // reverse the decode table with the later byte winning (the
+                // generator proves this equals CPython's encode map).
+                let table = extra_tables::table(canonical).expect("extra table");
+                for (byte, codepoint) in table.iter().enumerate() {
+                    if let Some(character) = char::from_u32(u32::from(*codepoint)) {
+                        insert(character, byte as u32);
+                    }
+                }
             }
             _ => single_byte_table(canonical, &mut insert),
         }

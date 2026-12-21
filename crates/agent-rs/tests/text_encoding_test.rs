@@ -135,7 +135,7 @@ fn command_output_capture_matches_the_source() {
 
 #[test]
 fn incremental_decoder_matches_whole_buffer_across_chunk_boundaries() {
-    let documents: [(&str, &str); 12] = [
+    let documents: [(&str, &str); 19] = [
         ("gbk", "第一行：中文\n第二行：内容\n第三行：结束\n"),
         ("big5hkscs", "香港嘅嘢：繁體中文\n第二行\n"),
         ("euc_jp", "日本語と丂と漢字\n二行目\n"),
@@ -148,6 +148,13 @@ fn incremental_decoder_matches_whole_buffer_across_chunk_boundaries() {
         ("iso2022_jp", "a日¥b本\u{3000}\n二行目\n"),
         ("iso2022_jp_2", "①한中文丂\n二行目\n"),
         ("iso2022_kr", "a한글b\n二行目 한글\n"),
+        ("mac_arabic", "Café مرحبا\n"),
+        ("palmos", "Café €\n"),
+        ("mbcs", "第一行：中文\n第二行：内容\n"),
+        ("oem", "第一行：中文\n第二行：内容\n"),
+        ("unicode_escape", "a\nb日😀\n第二行\n"),
+        ("raw_unicode_escape", "a\nb日😀\n第二行\n"),
+        ("idna", "bücher.example"),
     ];
     for (encoding, text) in documents {
         let raw = encode_text(text, encoding).expect("fixture text encodes");
@@ -180,4 +187,37 @@ fn incremental_decoder_reports_the_absolute_bad_offset() {
         .decode(&raw[2..], &mut out)
         .expect("incomplete tail buffers");
     assert_eq!(decoder.finish(&mut out), Err(3));
+}
+
+#[test]
+fn incremental_escape_decoder_holds_incomplete_names() {
+    let raw = b"x\\N{SNOWMAN}y\\u65e5z\\U0001F600w\\x41";
+    let canonical = canonical_encoding("unicode_escape").expect("known encoding");
+    for chunk_size in [1_usize, 2, 3, 5, 7] {
+        let mut decoder = IncrementalDecoder::new(&canonical);
+        let mut out = String::new();
+        for chunk in raw.chunks(chunk_size) {
+            decoder
+                .decode(chunk, &mut out)
+                .unwrap_or_else(|offset| panic!("unicode_escape chunk {chunk_size} at {offset}"));
+        }
+        decoder.finish(&mut out).expect("finish");
+        assert_eq!(out, "x☃y日z😀wA", "chunk {chunk_size}");
+    }
+}
+
+#[test]
+fn codepage_encode_error_names_the_character() {
+    // CPython's mbcs/oem encoders report every failure at position 0-1, which
+    // makes the source `encode_text` raise TypeError while slicing the empty
+    // bad character. This port reports the actual character instead (ADR-300).
+    let error = encode_text("a😀b", "mbcs").expect_err("mbcs cannot encode the emoji");
+    assert_eq!(error.reason, "unencodable_text");
+    assert!(error.message.contains("U+1F600"), "{}", error.message);
+    assert!(
+        error
+            .details
+            .iter()
+            .any(|(key, value)| key == "character" && value == &json!("😀"))
+    );
 }

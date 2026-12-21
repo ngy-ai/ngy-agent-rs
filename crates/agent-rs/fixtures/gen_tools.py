@@ -472,6 +472,39 @@ def gen_tools() -> None:
             ],
             "file",
         ),
+        run_scenario(
+            "encoding_extra",
+            {
+                "arabic.txt": b64("Café مرحبا\n".encode("mac_arabic")),
+                "escaped.txt": b64(b"a\\nb\\u65e5\\U0001F600\n"),
+                "latin.txt": b64(b"Caf\xe9\n"),
+            },
+            [
+                ("read_file", {"file_path": "arabic.txt", "encoding": "mac_arabic"}),
+                (
+                    "edit_file",
+                    {
+                        "file_path": "arabic.txt",
+                        "old_string": "مرحبا",
+                        "new_string": "أهلا",
+                        "encoding": "mac-arabic",
+                    },
+                ),
+                ("read_file", {"file_path": "arabic.txt", "encoding": "mac_arabic"}),
+                ("read_file", {"file_path": "escaped.txt", "encoding": "unicode_escape"}),
+                ("read_file", {"file_path": "latin.txt", "encoding": "charmap"}),
+                (
+                    "write_file",
+                    {
+                        "file_path": "palm.txt",
+                        "content": "Café €\n",
+                        "encoding": "palmos",
+                    },
+                ),
+                ("read_file", {"file_path": "palm.txt", "encoding": "palmos"}),
+            ],
+            "file",
+        ),
     ]
     write_json("tools.json", {"scenarios": scenarios})
 

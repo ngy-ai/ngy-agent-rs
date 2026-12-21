@@ -3478,6 +3478,236 @@
     "new_cp1251.txt": "ze7i++kg9ODp6wo="
    },
    "factories": "file"
+  },
+  {
+   "name": "encoding_extra",
+   "initial_files": {
+    "arabic.txt": "Q2FmjqDl0c3Ixwo=",
+    "escaped.txt": "YVxuYlx1NjVlNVxVMDAwMUY2MDAK",
+    "latin.txt": "Q2Fm6Qo="
+   },
+   "calls": [
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "arabic.txt",
+      "encoding": "mac_arabic"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "arabic.txt",
+       "encoding": "mac-arabic",
+       "bom": false,
+       "start_line": 1,
+       "end_line": 1,
+       "returned_lines": 1,
+       "total_lines": 1,
+       "truncated": false,
+       "file_bytes_read": 11,
+       "token_budget": {
+        "ok": true,
+        "tokens": 7,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\tCafé مرحبا\n"
+      }
+     }
+    },
+    {
+     "tool": "edit_file",
+     "args": {
+      "file_path": "arabic.txt",
+      "old_string": "مرحبا",
+      "new_string": "أهلا",
+      "encoding": "mac-arabic"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file arabic.txt has been updated successfully.",
+      "category": "file_edit",
+      "title": "File edit: arabic.txt",
+      "details": {
+       "success": true,
+       "file_path": "arabic.txt",
+       "encoding": "mac-arabic",
+       "bom": false,
+       "old_string": "مرحبا",
+       "new_string": "أهلا",
+       "inserted_line_ending": "\n",
+       "replace_all": false,
+       "match_count": 1,
+       "original_file": "Café مرحبا\n",
+       "structured_patch": [
+        {
+         "oldStart": 1,
+         "oldLines": 1,
+         "newStart": 1,
+         "newLines": 1,
+         "lines": [
+          "-Café مرحبا",
+          "+Café أهلا"
+         ]
+        }
+       ],
+       "gitDiff": "diff --git a/arabic.txt b/arabic.txt\n--- a/arabic.txt\n+++ b/arabic.txt\n@@ -1,1 +1,1 @@\n-Café مرحبا\n+Café أهلا\n"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "arabic.txt",
+      "encoding": "mac_arabic"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "arabic.txt",
+       "encoding": "mac-arabic",
+       "bom": false,
+       "start_line": 1,
+       "end_line": 1,
+       "returned_lines": 1,
+       "total_lines": 1,
+       "truncated": false,
+       "file_bytes_read": 10,
+       "token_budget": {
+        "ok": true,
+        "tokens": 6,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\tCafé أهلا\n"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "escaped.txt",
+      "encoding": "unicode_escape"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "escaped.txt",
+       "encoding": "unicode-escape",
+       "bom": false,
+       "start_line": 1,
+       "end_line": 2,
+       "returned_lines": 2,
+       "total_lines": 2,
+       "truncated": false,
+       "file_bytes_read": 22,
+       "token_budget": {
+        "ok": true,
+        "tokens": 5,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\ta\n2\tb日😀\n"
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "latin.txt",
+      "encoding": "charmap"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "latin.txt",
+       "encoding": "charmap",
+       "bom": false,
+       "start_line": 1,
+       "end_line": 1,
+       "returned_lines": 1,
+       "total_lines": 1,
+       "truncated": false,
+       "file_bytes_read": 5,
+       "token_budget": {
+        "ok": true,
+        "tokens": 3,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\tCafé\n"
+      }
+     }
+    },
+    {
+     "tool": "write_file",
+     "args": {
+      "file_path": "palm.txt",
+      "content": "Café €\n",
+      "encoding": "palmos"
+     },
+     "answer": {
+      "kind": "outcome",
+      "model_text": "The file palm.txt has been created successfully.",
+      "category": "file_write",
+      "title": "File write: palm.txt",
+      "details": {
+       "success": true,
+       "file_path": "palm.txt",
+       "encoding": "palmos",
+       "bom": false,
+       "created": true,
+       "inserted_line_ending": "\n",
+       "bytes_written": 7
+      }
+     }
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "file_path": "palm.txt",
+      "encoding": "palmos"
+     },
+     "answer": {
+      "kind": "payload",
+      "payload": {
+       "path": "palm.txt",
+       "encoding": "palmos",
+       "bom": false,
+       "start_line": 1,
+       "end_line": 1,
+       "returned_lines": 1,
+       "total_lines": 1,
+       "truncated": false,
+       "file_bytes_read": 7,
+       "token_budget": {
+        "ok": true,
+        "tokens": 4,
+        "max_tokens": 25000,
+        "exact": false,
+        "backend": "byte-bound",
+        "reason": "within_byte_bound"
+       },
+       "content": "1\tCafé €\n"
+      }
+     }
+    }
+   ],
+   "after_files": {
+    "arabic.txt": "Q2FmjqDD5+THCg==",
+    "escaped.txt": "YVxuYlx1NjVlNVxVMDAwMUY2MDAK",
+    "latin.txt": "Q2Fm6Qo=",
+    "palm.txt": "Q2Fm6SCACg=="
+   },
+   "factories": "file"
   }
  ]
 }

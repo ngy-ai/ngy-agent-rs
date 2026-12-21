@@ -6,6 +6,11 @@
 //! per-codec overrides generated from CPython in `overrides/`; the stateful
 //! codecs (`hz`, `iso2022_*`, `utf-7`) get explicit encoders because their
 //! output is a byte stream with designations, not a per-character table.
+//!
+//! CPython's remaining text codecs live here too (ADR-300): five single-byte
+//! tables outside the detector's 99 names (`extra_tables.rs`), the Windows
+//! code pages `mbcs` / `oem`, `unicode-escape` / `raw-unicode-escape`,
+//! `punycode` and `idna`.
 
 use charset_normalizer_core::decoders as cn;
 
@@ -62,6 +67,7 @@ pub(super) const LEGACY_CANONICALS: &[&str] = &[
     "gbk",
     "hp-roman8",
     "hz",
+    "idna",
     "iso2022_jp",
     "iso2022_jp_1",
     "iso2022_jp_2",
@@ -88,23 +94,44 @@ pub(super) const LEGACY_CANONICALS: &[&str] = &[
     "koi8-t",
     "koi8-u",
     "kz1048",
+    "mac-arabic",
+    "mac-croatian",
     "mac-cyrillic",
+    "mac-farsi",
     "mac-greek",
     "mac-iceland",
     "mac-latin2",
     "mac-roman",
+    "mac-romanian",
     "mac-turkish",
+    "mbcs",
+    "oem",
+    "palmos",
     "ptcp154",
+    "punycode",
+    "raw-unicode-escape",
     "shift_jis",
     "shift_jis_2004",
     "shift_jisx0213",
     "tis-620",
+    "unicode-escape",
     "utf-7",
 ];
 
 /// Strict decode; `Err(offset)` is the start of the first invalid sequence,
 /// matching CPython's `UnicodeDecodeError.start`.
 pub(super) fn decode(canonical: &str, body: &[u8]) -> Result<String, usize> {
+    if extra_tables::table(canonical).is_some() {
+        return extra::decode(canonical, body);
+    }
+    match canonical {
+        "mbcs" | "oem" => return codepage::decode(canonical, body),
+        "unicode-escape" => return escape::decode_unicode_escape(body),
+        "raw-unicode-escape" => return escape::decode_raw_unicode_escape(body),
+        "punycode" => return punycode::decode(body),
+        "idna" => return idna::decode(body),
+        _ => {}
+    }
     match cn::decode_strict(canonical, body) {
         Ok(text) => Ok(text),
         Err(()) => Err(error_offset(canonical, body)),
@@ -113,6 +140,19 @@ pub(super) fn decode(canonical: &str, body: &[u8]) -> Result<String, usize> {
 
 /// Decode replacing malformed sequences (grep's `decode_search_text` path).
 pub(super) fn decode_lossy(canonical: &str, body: &[u8]) -> String {
+    if extra_tables::table(canonical).is_some() {
+        return extra::decode_lossy(canonical, body);
+    }
+    match canonical {
+        "mbcs" | "oem" => return codepage::decode_lossy(canonical, body),
+        "unicode-escape" => return escape::decode_unicode_escape(body).unwrap_or_default(),
+        "raw-unicode-escape" => {
+            return escape::decode_raw_unicode_escape(body).unwrap_or_default();
+        }
+        "punycode" => return punycode::decode(body).unwrap_or_default(),
+        "idna" => return idna::decode(body).unwrap_or_default(),
+        _ => {}
+    }
     cn::decode_ignore(canonical, body)
 }
 
@@ -257,6 +297,11 @@ pub(super) fn utf7_open_shift(data: &[u8]) -> Option<usize> {
 /// character CPython's encoder rejects.
 pub(super) fn encode(canonical: &str, text: &str) -> Result<Vec<u8>, usize> {
     match canonical {
+        "mbcs" | "oem" => codepage::encode(canonical, text),
+        "unicode-escape" => Ok(escape::encode_unicode_escape(text)),
+        "raw-unicode-escape" => Ok(escape::encode_raw_unicode_escape(text)),
+        "punycode" => Ok(punycode::encode(text)),
+        "idna" => idna::encode(text),
         "utf-7" => Ok(encode_utf7(text)),
         "hz" => encode_hz(text),
         "iso2022_jp" | "iso2022_jp_1" | "iso2022_jp_2" | "iso2022_jp_2004" | "iso2022_jp_3"
@@ -299,12 +344,20 @@ fn push_code(out: &mut Vec<u8>, code: u32) {
     }
 }
 
+mod codepage;
 mod encode;
+mod escape;
+mod extra;
+mod extra_tables;
+mod idna;
+mod idna_tables;
 mod incremental;
+mod punycode;
 mod stateful;
 #[cfg(test)]
 mod tests;
 
 use encode::{encode_euc_kr, encode_gb18030, encode_hz, encode_table, encode_utf7};
+pub(crate) use escape::raw_unicode_escape_ready;
 pub(super) use incremental::{incomplete_tail, is_stateful, state_prefix};
 use stateful::encode_iso2022;

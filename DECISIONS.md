@@ -10262,3 +10262,38 @@ Consequences:
 - 实机烟测（临时目录 + 临时库，`NGY_UPDATE_URL` 指向本机 `http.server` 上的清单；桌面锁屏，点击用临时 `PostMessage` 探针向窗口投递 `WM_LBUTTONDOWN/UP`，探针与临时目录已删）：
   - 便携版：exe 副本 + `portable.txt`，清单 9.9.9 + 含同版 exe 的 zip → 更新条「发现新版本 9.9.9」与说明首行、侧栏 `v0.1.0` / 「检查更新」；「下载并安装」→ 下载并校验到 `updates\ngy-agent-9.9.9-windows-x64.zip` → 「重启并安装」→ 旧进程退出、助手重启新进程（PID 23020 → 12468）、exe 修改时间变化、`.old` 已被新实例清理；「稍后」收起更新条；「检查更新」重新出现；清单改 0.1.0 → 「已是最新版本（0.1.0）」；改坏摘要 → 「更新失败：sha256 mismatch…」+「重试」，恢复后重试回到可用状态。
   - 安装版（无 `portable.txt`、`LOCALAPPDATA` 指到临时目录）：清单 9.9.9 的 `installer` 指向会记录参数并改写清单的 `fake-setup.cmd` → 下载到 `<localappdata>\ngy-rust-agent\updates\fake-setup.cmd` → 「重启并安装」→ 助手以 `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART` 调起假安装器、清单被改为 0.1.0、旧进程退出后重启新进程（11056 → 980）且不再显示更新条；不设 `NGY_UPDATE_URL` 时点「检查更新」显示「未配置更新源：在 .env 或环境变量里设置 NGY_UPDATE_URL」。
+
+## ADR-300 — 显式编码补齐到 CPython 全部文本 codec
+
+Status: Accepted (2026-12-21)
+
+Context:
+
+- ADR-297 把显式文件编码补齐到 `charset-normalizer` 检测器能命名的 99 个 IANA 名（98 个唯一 codec + `utf-8-sig`），其余 CPython 文本 codec 仍报 `unknown_encoding`：`mac-arabic` / `mac-croatian` / `mac-farsi` / `mac-romanian` / `palmos`（检测器不认识的 5 张单字节表）、`charmap`（通用 charmap，默认 latin-1 映射）、`mbcs` / `oem`（Windows 活动代码页）、`unicode-escape` / `raw-unicode-escape`、`punycode`、`idna`。
+- 源 `canonical_encoding` 直接调 `codecs.lookup(...).name`，所以这些名字在 Python 工具里都能作为 `encoding` 参数；`charset-normalizer-core` 只带检测器 99 个名字的别名表和表，不覆盖它们。
+
+Decision:
+
+1. 名字解析：`canonical_encoding` 在 `iana_lookup` 未命中时再查 `MODULE_CODECS`（`encodings.<module>` 存在但别名表没有行的 11 个模块名 → `getregentry().name`），覆盖 CPython 3.12 的全部 111 个文本 codec；`ansi` / `dbcs` 仍经别名表落到 `mbcs`；`mac.arabic` / `unicode.escape` 这类带点的名字与源一样查不到。
+2. 单字节表（`legacy/extra_tables.rs`，由 `fixtures/gen_extra_tables.py` 从 CPython 生成）：`mac-arabic` / `mac-croatian` / `mac-farsi` / `mac-romanian` / `palmos` 的 256 项解码表；编码是解码表反查、后出现的字节胜（`mac_arabic` / `mac_farsi` 把 0x20–0x7F 映射两次，0xA0–0xFF 那份胜），生成器逐码点验证等于 CPython 的编码表。`charmap` 映射到 `Codec::Latin1`（解码 / 编码与 latin-1 逐字节一致，canonical 名保留 `charmap`）。
+3. Windows 代码页（`legacy/codepage.rs`）：`mbcs` = `CP_ACP`，`oem` = `CP_OEMCP`，直接调 `MultiByteToWideChar` / `WideCharToMultiByte`：解码带 `MB_ERR_INVALID_CHARS`（在本机 cp936 上与 CPython 的 `bytes.decode("mbcs")` 对全部 65536 个两字节输入一致），编码带 `WC_NO_BEST_FIT_CHARS` + `used_default_char`（拒绝 best-fit 替换，如 cp936 上 `¢` → 0xA1E9；与 CPython 对全部 BMP 码点一致）。CPython 的 mbcs/oem 错误恒报位置 0-1，所以解码失败 `byte_offset` 恒为 0；编码失败 CPython 会让源 `encode_text` 切空串抛 `TypeError`，本端改为报第一个不可编码字符（`unencodable_text` + 字符 / U+XXXX）。增量解码在块尾残留引导字节时扣住该字节（`can_complete`），UTF-8 代码页（65001）按 UTF-8 不完整尾判断。
+4. 转义编码（`legacy/escape.rs`）：`unicode-escape` / `raw-unicode-escape` 复刻 CPython 的 `unicode_escape_encode/decode`：`\n \t \r \\`、`\xNN`、`\uNNNN`、`\UNNNNNNNN`、八进制（至多 3 位）、`\N{name}`（`unicode_names2` 查名）、反斜杠续行；raw 版只认 `\u` / `\U`，其余原样透传（`\\` 两两成对）。增量解码在块尾 `\` / `\x` / `\u` / `\U` / `\N{...` 未闭合时扣住尾部（raw 版的孤立 `\` 会正常解码成字面反斜杠，所以另用 `raw_unicode_escape_ready` 扫描定位扣留点）。
+5. `punycode`（`legacy/punycode.rs`）：按 `Lib/encodings/punycode.py` 逐函数移植（segregate / insertion_unsort / generalized integer / adapt / insertion_sort），中间 delta 用有符号整数（CPython 的任意精度 int 允许 `index - oldindex` 为负）；解码的非 ASCII 字节位置与源 `str(..., "ascii")` 一样按最后一个 `-` 前后的子串分别计算。
+6. `idna`（`legacy/idna.rs` + 生成的 `legacy/idna_tables/`）：按 `Lib/encodings/idna.py` 实现 IDNA 2003 + Nameprep（B.1 / B.2 映射、Unicode 3.2 NFKC、禁用表、bidi 规则），`ToASCII` / `ToUnicode` 的标签长度 63、ACE 前缀、往返校验照抄；Unicode 3.2 数据由 `fixtures/gen_idna_tables.py` 从 CPython 的 `stringprep` + `unicodedata.ucd_3_2_0` 生成（b2 2055 / NFKD 5143 / ccc 327 / compose 917 / prohibited 33 段 / randal 34 段 / lcat 360 段），Rust 侧实现标准 NFKD → 规范排序 → 规范合成的 NFKC。增量解码像 CPython 的 buffered 解码器一样扣住最后一个标签直到 `.` 或 EOF。
+7. 测试与夹具：`gen_extra_tables.py` / `gen_idna_tables.py` 生成表；`gen_codec_hashes.py` 增加 5 个单字节表的编解码哈希、`unicode_escape` / `raw_unicode_escape` / `punycode` / `idna` 全码点编码结果哈希（失败也进哈希）、`idna` NFKC 与 nameprep 全码点哈希、mbcs/oem 全码点编码与 65536 个两字节解码哈希（记录 ACP/OEMCP，测试只在当前系统代码页相同时比对）；`gen_codec_cases.py` → `codec_cases.json`（四个解码器的精选 + 确定性 fuzz 语料，逐条记录 text / UnicodeDecodeError.start / plain UnicodeError / 孤立代理项）；`gen_text_encoding.py` 增加 23 个 canonical 名、20 个 decode、21 个 encode 用例；`gen_tools.py` 新增 `encoding_extra` 场景（mac_arabic 读改、unicode_escape 读、charmap 读、palmos 写读）；`text_encoding_test.rs` 增量用例扩到 19 篇文档并加 `\N{SNOWMAN}` 跨块与 mbcs 编码错误用例。
+
+Deviations:
+
+- `mbcs` / `oem` 是 Windows 专有 codec：非 Windows 平台 CPython 的 `codecs.lookup` 直接找不到，本端仍能归一名字但解码 / 编码报 `decode_failed` / `unencodable_text`（产品只出 Windows 包）。
+- `unicode-escape` / `raw-unicode-escape` 与 `punycode` 在 CPython 能把孤立代理项留在 `str` 里（`\ud800`、`\ud83d\ude00`、punycode 解出的代理项），Rust `String` 无法表示，统一报解码失败（`unicode-escape` 取反斜杠偏移）。
+- `\N{name}` 用 `unicode_names2` 4.0：名称是 Unicode 17 的（CPython 3.12 是 15.0），且按 UAX44-LM2 宽松匹配（大小写 / 空格 / 下划线 / 连字符都忽略），比 `unicodedata.lookup` 更宽松；CPython 的 unicode_escape 同样不支持命名序列（已探测），两边一致。
+- `idna` / `punycode` 的非法标签 / 非法数字在 CPython 抛的是普通 `UnicodeError`（不是 `UnicodeDecodeError` / `UnicodeEncodeError`），`decode_file_bytes` 不会捕获、`encode_text` 也不会格式化；本端统一归为 `decode_failed`（标签级失败偏移 0，非 ASCII 标签字节取标签内偏移，与源 `UnicodeDecodeError.start` 一致）或 `unencodable_text`（取失败标签首字符偏移）。
+- `mbcs` / `oem` 编码失败在 CPython 让源 `encode_text` 抛 `TypeError`（`exc.start == exc.end == 0` 切出空串），本端报第一个不可编码字符。
+- 系统代码页决定 `mbcs` / `oem` 映射：本机 ACP/OEMCP 都是 936，`codec_hashes.json` 的 `codepages` 哈希只在该机器上比对（换机器时跳过 mbcs/oem 哈希断言，仍跑 ASCII / 固定 codec 测试）；`text_encoding.json` / `tools.json` 故意不含 mbcs/oem 行，避免把 cp936 字节写进跨机器夹具。
+
+Consequences:
+
+- 显式 `encoding` 参数现在覆盖 CPython 3.12 的全部 111 个文本 codec（检测器 99 名 + 5 个单字节表 + charmap + mbcs/oem + 两个转义 + punycode + idna）；`read_file` / `write_file` / `edit_file` 与 `IncrementalDecoder` 都走同一张 canonical 表。
+- 新增依赖 `unicode_names2` 4（`\N{...}`）与 agent-rs 的 `Win32_Globalization` feature（代码页 API）；生成的 `legacy/idna_tables/`（19 个文件，约 9000 行）与 `legacy/extra_tables.rs` 由生成器维护，勿手改。
+- 验证：`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace --no-fail-fast -- --skip real_driver_list_apps_renders_when_installed` 891 项通过（新增 6 项：legacy 4 + text_encoding_test 2）；`gen_codec_hashes.py` 全量哈希（5 个单字节表、转义 / punycode / idna 全码点编码、NFKC / nameprep 全码点、mbcs/oem 全码点编码与 65536 两字节解码）与 `codec_cases.json`（1205 条解码结果）全部与 CPython 一致。
+- 变红验证：临时把单字节表反查改成先出现的字节胜 → `encode_tables_match_cpython` 在 mac-arabic 失败；临时把 `unicode-escape` 八进制上限改成 2 位 → `decode_cases_match_cpython` 失败；临时在 `nameprep` 跳过 NFKC → `special_encoders_match_cpython` 在 idna 失败；临时去掉 punycode 的 `extended.sort_unstable()` → 同一用例失败；临时去掉 `used_default_char` 检查 → `codepage_encoders_match_cpython_on_this_machine` 在 mbcs 失败；临时禁用 raw-unicode-escape 的块尾扣留 → 增量用例在 `raw_unicode_escape chunk 1` 失败；复原后全绿。

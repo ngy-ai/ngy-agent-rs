@@ -34,6 +34,9 @@ pub(super) fn codec_for_canonical(name: &str) -> Option<Codec> {
         "utf-32-be" => Codec::Utf32Be,
         "cp1252" => Codec::Cp1252,
         "iso8859-1" => Codec::Latin1,
+        // CPython's generic `charmap` codec defaults to the latin-1 mapping;
+        // only its canonical name differs from `iso8859-1` (ADR-300).
+        "charmap" => Codec::Latin1,
         "ascii" => Codec::Ascii,
         other => Codec::Legacy(
             legacy::LEGACY_CANONICALS
@@ -356,6 +359,64 @@ impl IncrementalDecoder {
                     }
                     self.pending = self.pending[open..].to_vec();
                 }
+                return Ok(());
+            }
+        }
+        if canonical == "idna" {
+            // CPython's buffered incremental idna decoder holds the last
+            // label until a '.' (or EOF) so a split label is never decoded
+            // on its own.
+            if let Some(last_dot) = self.pending.iter().rposition(|byte| *byte == b'.') {
+                let split = last_dot + 1;
+                match legacy::decode(canonical, &self.pending[..split]) {
+                    Ok(text) => {
+                        out.push_str(&text);
+                        self.pending.drain(..split);
+                    }
+                    Err(offset) => return Err(base + offset),
+                }
+            }
+            return Ok(());
+        }
+        if canonical == "mbcs" || canonical == "oem" {
+            // CPython reports every mbcs/oem decode failure at offset 0, so
+            // the generic error-offset path cannot tell where the trailing
+            // incomplete sequence begins. Decode the longest valid prefix
+            // (at most 4 bytes short) and buffer the tail when a following
+            // chunk could complete it.
+            match legacy::decode(canonical, &self.pending) {
+                Ok(text) => {
+                    out.push_str(&text);
+                    self.pending.clear();
+                    return Ok(());
+                }
+                Err(_) => {
+                    let length = self.pending.len();
+                    for cut in (length.saturating_sub(4)..length).rev() {
+                        if let Ok(text) = legacy::decode(canonical, &self.pending[..cut]) {
+                            let tail = &self.pending[cut..];
+                            if legacy::incomplete_tail(canonical, &self.pending[..cut], tail) {
+                                out.push_str(&text);
+                                self.pending = tail.to_vec();
+                                return Ok(());
+                            }
+                            break;
+                        }
+                    }
+                    return Err(base);
+                }
+            }
+        }
+        if canonical == "raw-unicode-escape" {
+            let ready = legacy::raw_unicode_escape_ready(&self.pending);
+            if ready < self.pending.len() {
+                if ready > 0 {
+                    match legacy::decode(canonical, &self.pending[..ready]) {
+                        Ok(text) => out.push_str(&text),
+                        Err(offset) => return Err(base + offset),
+                    }
+                }
+                self.pending = self.pending[ready..].to_vec();
                 return Ok(());
             }
         }

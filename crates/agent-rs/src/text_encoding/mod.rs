@@ -138,15 +138,44 @@ pub fn canonical_encoding(name: &str) -> Option<String> {
         trimmed
     };
     let normalized = normalize_codec_name(cleaned);
-    let iana = if normalized == "utf_8_sig" {
-        "utf_8_sig"
-    } else if normalized.contains('.') {
+    if normalized == "utf_8_sig" {
+        return canonical_from_iana("utf_8_sig");
+    }
+    if normalized.contains('.') {
         let underscored = normalized.replace('.', "_");
-        iana_lookup(&underscored).filter(|iana| *iana != underscored)?
-    } else {
-        iana_lookup(&normalized)?
-    };
-    canonical_from_iana(iana)
+        let iana = iana_lookup(&underscored).filter(|iana| *iana != underscored)?;
+        return canonical_from_iana(iana);
+    }
+    if let Some(iana) = iana_lookup(&normalized) {
+        return canonical_from_iana(iana);
+    }
+    module_codec(&normalized)
+}
+
+/// CPython codec modules outside the detector's 99 IANA names (ADR-300):
+/// `encodings.<module>` exists but the alias table has no row for it. Keys
+/// are `encodings.normalize_encoding` spellings; values are the canonical
+/// names `getregentry().name` reports. Kept sorted for binary search.
+const MODULE_CODECS: [(&str, &str); 11] = [
+    ("charmap", "charmap"),
+    ("idna", "idna"),
+    ("mac_arabic", "mac-arabic"),
+    ("mac_croatian", "mac-croatian"),
+    ("mac_farsi", "mac-farsi"),
+    ("mac_romanian", "mac-romanian"),
+    ("oem", "oem"),
+    ("palmos", "palmos"),
+    ("punycode", "punycode"),
+    ("raw_unicode_escape", "raw-unicode-escape"),
+    ("unicode_escape", "unicode-escape"),
+];
+
+fn module_codec(normalized: &str) -> Option<String> {
+    let index = MODULE_CODECS
+        .binary_search_by_key(&normalized, |(module, _)| *module)
+        .ok()?;
+    let canonical = MODULE_CODECS[index].1;
+    codec_for_canonical(canonical).map(|_| canonical.to_string())
 }
 
 /// `encodings.normalize_encoding` (ASCII alphanumerics and `.` survive, other

@@ -36,6 +36,7 @@ STATELESS = [
     "ptcp154", "tis_620", "big5", "big5hkscs", "cp932", "cp949", "cp950",
     "euc_kr", "gb2312", "gbk", "gb18030", "shift_jis", "johab", "euc_jp",
     "euc_jis_2004", "euc_jisx0213", "shift_jis_2004", "shift_jisx0213",
+    "mac_arabic", "mac_croatian", "mac_farsi", "mac_romanian", "palmos",
 ]
 
 
@@ -44,6 +45,16 @@ def digest(rows) -> str:
     for character, raw in sorted(rows):
         hasher.update(struct.pack(">II", character, len(raw)))
         hasher.update(raw)
+    return hasher.hexdigest()
+
+
+def digest_outcomes(rows) -> str:
+    """Hash `(cp, bytes | None)` rows, keeping failures in the hash."""
+    hasher = hashlib.sha256()
+    for cp, raw in rows:
+        hasher.update(struct.pack(">III", cp, 0 if raw is None else 1, 0 if raw is None else len(raw)))
+        if raw is not None:
+            hasher.update(raw)
     return hasher.hexdigest()
 
 
@@ -125,6 +136,88 @@ def plane_hashes():
     }
 
 
+def encode_outcomes(codec: str):
+    rows = []
+    for cp in range(0x110000):
+        if 0xD800 <= cp <= 0xDFFF:
+            continue
+        try:
+            raw = chr(cp).encode(codec)
+        except Exception:  # noqa: BLE001 - plain UnicodeError included
+            raw = None
+        rows.append((cp, raw))
+    return rows
+
+
+def special_hashes():
+    from unicodedata import ucd_3_2_0 as u
+    from encodings import idna as idna_codec
+    import stringprep
+
+    def nameprep(ch):
+        try:
+            return idna_codec.nameprep(ch).encode("utf-8")
+        except Exception:  # noqa: BLE001
+            return None
+
+    nfkc_rows = []
+    nameprep_rows = []
+    for cp in range(0x110000):
+        if 0xD800 <= cp <= 0xDFFF:
+            continue
+        ch = chr(cp)
+        nfkc_rows.append((cp, u.normalize("NFKC", ch).encode("utf-8")))
+        nameprep_rows.append((cp, nameprep(ch)))
+    return {
+        "unicode_escape": digest_outcomes(encode_outcomes("unicode_escape")),
+        "raw_unicode_escape": digest_outcomes(encode_outcomes("raw_unicode_escape")),
+        "punycode": digest_outcomes(encode_outcomes("punycode")),
+        "idna": digest_outcomes(encode_outcomes("idna")),
+        "idna_nfkc": digest_outcomes(nfkc_rows),
+        "idna_nameprep": digest_outcomes(nameprep_rows),
+    }
+
+
+def codepage_hashes():
+    import ctypes
+
+    kernel32 = ctypes.windll.kernel32
+    acp = int(kernel32.GetACP())
+    oemcp = int(kernel32.GetOEMCP())
+
+    def decode_outcomes(codec: str):
+        rows = []
+        for first in range(256):
+            for second in range(256):
+                raw = bytes([first, second])
+                try:
+                    text = raw.decode(codec)
+                except UnicodeDecodeError:
+                    text = None
+                rows.append((first * 256 + second, None if text is None else text.encode("utf-8")))
+        return digest_outcomes(rows)
+
+    return {
+        "acp": acp,
+        "oemcp": oemcp,
+        "mbcs": digest_outcomes(encode_outcomes("mbcs")),
+        "oem": digest_outcomes(encode_outcomes("oem")),
+        "decode_mbcs": decode_outcomes("mbcs"),
+        "decode_oem": decode_outcomes("oem"),
+    }
+
+
+def decode_table_hashes():
+    tables = {}
+    for codec in ["mac_arabic", "mac_croatian", "mac_farsi", "mac_romanian", "palmos"]:
+        rows = []
+        for byte in range(256):
+            text = bytes([byte]).decode(codec)
+            rows.append((byte, text.encode("utf-8")))
+        tables[codec] = digest(rows)
+    return tables
+
+
 def main():
     tables, quads = stateless_hashes()
     payload = {
@@ -132,6 +225,9 @@ def main():
         "encode_tables": tables,
         "gb18030_quads": quads["gb18030"],
         "planes": plane_hashes(),
+        "special": special_hashes(),
+        "codepages": codepage_hashes(),
+        "decode_tables": decode_table_hashes(),
     }
     OUT.write_text(json.dumps(payload, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     print("wrote", OUT)

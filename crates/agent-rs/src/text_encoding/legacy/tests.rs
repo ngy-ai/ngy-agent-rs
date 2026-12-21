@@ -3,9 +3,12 @@
 use super::encode::encode_table;
 use super::stateful::planes;
 use super::*;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use sha2::{Digest, Sha256};
 
 const HASHES: &str = include_str!("../../../fixtures/codec_hashes.json");
+const CASES: &str = include_str!("../../../fixtures/codec_cases.json");
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
@@ -20,6 +23,35 @@ fn hash_rows(mut rows: Vec<(u32, Vec<u8>)>) -> String {
         hasher.update(&raw);
     }
     hex(&hasher.finalize())
+}
+
+fn hash_outcomes(rows: &[(u32, Option<Vec<u8>>)]) -> String {
+    let mut hasher = Sha256::new();
+    for (character, raw) in rows {
+        hasher.update(character.to_be_bytes());
+        hasher.update((if raw.is_some() { 1_u32 } else { 0 }).to_be_bytes());
+        hasher.update((raw.as_ref().map_or(0, Vec::len) as u32).to_be_bytes());
+        if let Some(bytes) = raw {
+            hasher.update(bytes);
+        }
+    }
+    hex(&hasher.finalize())
+}
+
+fn encode_outcomes(canonical: &str) -> Vec<(u32, Option<Vec<u8>>)> {
+    let mut rows = Vec::with_capacity(0x10F800);
+    for cp in 0..0x110000_u32 {
+        if (0xD800..=0xDFFF).contains(&cp) {
+            continue;
+        }
+        let Some(character) = char::from_u32(cp) else {
+            continue;
+        };
+        let text = character.to_string();
+        let raw = super::encode(canonical, &text).ok();
+        rows.push((cp, raw));
+    }
+    rows
 }
 
 fn code_bytes(code: u32) -> Vec<u8> {
@@ -109,6 +141,159 @@ fn encode_tables_match_cpython() {
         fixture["gb18030_quads"].as_str().expect("quads"),
         "gb18030 quads"
     );
+}
+
+#[test]
+fn decode_tables_match_cpython() {
+    let fixture: serde_json::Value = serde_json::from_str(HASHES).expect("codec_hashes.json");
+    for (codec, expected) in fixture["decode_tables"].as_object().expect("decode tables") {
+        let canonical = crate::text_encoding::canonical_encoding(codec).expect("known codec name");
+        let mut rows = Vec::new();
+        for byte in 0..=255_u8 {
+            let text = super::decode(&canonical, &[byte]).expect("single byte decodes");
+            rows.push((u32::from(byte), text.into_bytes()));
+        }
+        assert_eq!(
+            hash_rows(rows),
+            expected.as_str().expect("hash"),
+            "decode table {canonical}"
+        );
+    }
+}
+
+#[test]
+fn decode_cases_match_cpython() {
+    let fixture: serde_json::Value = serde_json::from_str(CASES).expect("codec_cases.json");
+    for (key, canonical) in [
+        ("unicode_escape", "unicode-escape"),
+        ("raw_unicode_escape", "raw-unicode-escape"),
+        ("punycode", "punycode"),
+        ("idna", "idna"),
+    ] {
+        for case in fixture[key].as_array().expect("cases") {
+            let raw = STANDARD
+                .decode(case["raw"].as_str().expect("raw"))
+                .expect("valid base64");
+            let actual = super::decode(canonical, &raw);
+            if let Some(text) = case.get("text") {
+                assert_eq!(
+                    actual,
+                    Ok(text.as_str().expect("text").to_string()),
+                    "{canonical} {:?}",
+                    case["raw"]
+                );
+            } else if let Some(start) = case.get("start") {
+                assert_eq!(
+                    actual,
+                    Err(start.as_u64().expect("start") as usize),
+                    "{canonical} {:?}",
+                    case["raw"]
+                );
+            } else if case.get("plain_error").is_some() {
+                assert_eq!(actual, Err(0), "{canonical} {:?}", case["raw"]);
+            } else if case.get("surrogate").is_some() {
+                assert!(actual.is_err(), "{canonical} {:?}", case["raw"]);
+            } else {
+                panic!("unexpected case shape: {case:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn special_encoders_match_cpython() {
+    let fixture: serde_json::Value = serde_json::from_str(HASHES).expect("codec_hashes.json");
+    let special = &fixture["special"];
+    for (name, canonical) in [
+        ("unicode_escape", "unicode-escape"),
+        ("raw_unicode_escape", "raw-unicode-escape"),
+        ("punycode", "punycode"),
+        ("idna", "idna"),
+    ] {
+        let rows = encode_outcomes(canonical);
+        assert_eq!(
+            hash_outcomes(&rows),
+            special[name].as_str().expect("special hash"),
+            "{canonical} encode"
+        );
+    }
+    let mut nfkc_rows = Vec::new();
+    let mut nameprep_rows = Vec::new();
+    for cp in 0..0x110000_u32 {
+        if (0xD800..=0xDFFF).contains(&cp) {
+            continue;
+        }
+        let Some(character) = char::from_u32(cp) else {
+            continue;
+        };
+        let text = character.to_string();
+        nfkc_rows.push((cp, Some(super::idna::nfkc(&text).into_bytes())));
+        nameprep_rows.push((
+            cp,
+            super::idna::nameprep(&text).ok().map(String::into_bytes),
+        ));
+    }
+    assert_eq!(
+        hash_outcomes(&nfkc_rows),
+        special["idna_nfkc"].as_str().expect("nfkc hash"),
+        "idna nfkc"
+    );
+    assert_eq!(
+        hash_outcomes(&nameprep_rows),
+        special["idna_nameprep"].as_str().expect("nameprep hash"),
+        "idna nameprep"
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn codepage_encoders_match_cpython_on_this_machine() {
+    use windows::Win32::Globalization::{GetACP, GetOEMCP};
+
+    let fixture: serde_json::Value = serde_json::from_str(HASHES).expect("codec_hashes.json");
+    let codepages = &fixture["codepages"];
+    let acp = unsafe { GetACP() };
+    let oemcp = unsafe { GetOEMCP() };
+    if acp == codepages["acp"].as_u64().unwrap() as u32 {
+        let rows = encode_outcomes("mbcs");
+        assert_eq!(
+            hash_outcomes(&rows),
+            codepages["mbcs"].as_str().expect("mbcs hash"),
+            "mbcs encode"
+        );
+        assert_eq!(
+            codepage_decode_hash("mbcs"),
+            codepages["decode_mbcs"].as_str().expect("mbcs decode hash"),
+            "mbcs decode"
+        );
+    }
+    if oemcp == codepages["oemcp"].as_u64().unwrap() as u32 {
+        let rows = encode_outcomes("oem");
+        assert_eq!(
+            hash_outcomes(&rows),
+            codepages["oem"].as_str().expect("oem hash"),
+            "oem encode"
+        );
+        assert_eq!(
+            codepage_decode_hash("oem"),
+            codepages["decode_oem"].as_str().expect("oem decode hash"),
+            "oem decode"
+        );
+    }
+}
+
+#[cfg(windows)]
+fn codepage_decode_hash(canonical: &str) -> String {
+    let mut rows = Vec::with_capacity(65536);
+    for first in 0..=255_u8 {
+        for second in 0..=255_u8 {
+            let value = super::decode(canonical, &[first, second])
+                .ok()
+                .map(String::into_bytes);
+            rows.push((u32::from(first) * 256 + u32::from(second), value));
+        }
+    }
+    hash_outcomes(&rows)
 }
 
 #[test]

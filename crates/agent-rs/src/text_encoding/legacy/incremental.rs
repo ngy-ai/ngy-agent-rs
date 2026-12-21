@@ -3,6 +3,7 @@
 use charset_normalizer_core::decoders as cn;
 
 use super::b64_value;
+use super::{codepage, escape};
 
 /// Whether the codec needs a state prefix to decode a later chunk on its own.
 pub(in crate::text_encoding) fn is_stateful(canonical: &str) -> bool {
@@ -150,6 +151,9 @@ pub(in crate::text_encoding) fn incomplete_tail(
         }
         "iso2022_jp" | "iso2022_jp_1" | "iso2022_jp_2" | "iso2022_jp_2004" | "iso2022_jp_3"
         | "iso2022_jp_ext" | "iso2022_kr" => iso2022_incomplete(canonical, consumed, tail),
+        "unicode-escape" => escape::unicode_escape_incomplete(tail),
+        "raw-unicode-escape" => escape::raw_unicode_escape_incomplete(tail),
+        "mbcs" | "oem" => codepage::can_complete(canonical, tail),
         "euc_jp" | "euc_jis_2004" | "euc_jisx0213" => match tail.len() {
             1 => tail[0] == 0x8E || tail[0] == 0x8F || (0xA1..=0xFE).contains(&tail[0]),
             2 => tail[0] == 0x8F && (0xA1..=0xFE).contains(&tail[1]),
@@ -266,11 +270,16 @@ fn is_single_byte(canonical: &str) -> bool {
             | "koi8-u"
             | "kz1048"
             | "mac-cyrillic"
+            | "mac-arabic"
+            | "mac-croatian"
+            | "mac-farsi"
             | "mac-greek"
             | "mac-iceland"
             | "mac-latin2"
             | "mac-roman"
+            | "mac-romanian"
             | "mac-turkish"
+            | "palmos"
             | "ptcp154"
             | "tis-620"
     )

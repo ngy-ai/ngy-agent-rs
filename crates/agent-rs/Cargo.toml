@@ -28,6 +28,9 @@ encoding_rs = "0.8"
 # 文本编码建议里的 charset-normalizer 检测层（ADR-296）：只取它兼容
 # CPython 的解码器、语言模型与字符属性，排序/噪声按源 3.4.9 的算法对齐。
 charset-normalizer-core = "3.5.1"
+# `unicode-escape` 的 `\N{...}` 名称查找（ADR-300）；已在依赖树缓存里，与源
+# CPython 的差别（宽松匹配、Unicode 17 名称、无命名序列）记在 ADR。
+unicode_names2 = "4"
 mime_guess = "2"
 terminal-rs = { path = "../terminal-rs" }
 flume = "0.12"
@@ -44,6 +47,7 @@ tokenizers = { version = "1.0.0", default-features = false, features = [
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
     "Win32_Foundation",
+    "Win32_Globalization",
     "Win32_Security",
     "Win32_Storage_FileSystem",
     "Win32_System_IO",

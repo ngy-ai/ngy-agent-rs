@@ -297,6 +297,98 @@
   {
    "input": "not-a-codec",
    "expected": null
+  },
+  {
+   "input": "mac_arabic",
+   "expected": "mac-arabic"
+  },
+  {
+   "input": "mac-arabic",
+   "expected": "mac-arabic"
+  },
+  {
+   "input": "mac_croatian",
+   "expected": "mac-croatian"
+  },
+  {
+   "input": "mac-croatian",
+   "expected": "mac-croatian"
+  },
+  {
+   "input": "mac_farsi",
+   "expected": "mac-farsi"
+  },
+  {
+   "input": "mac-farsi",
+   "expected": "mac-farsi"
+  },
+  {
+   "input": "mac_romanian",
+   "expected": "mac-romanian"
+  },
+  {
+   "input": "mac-romanian",
+   "expected": "mac-romanian"
+  },
+  {
+   "input": "palmos",
+   "expected": "palmos"
+  },
+  {
+   "input": "oem",
+   "expected": "oem"
+  },
+  {
+   "input": "mbcs",
+   "expected": "mbcs"
+  },
+  {
+   "input": "ansi",
+   "expected": "mbcs"
+  },
+  {
+   "input": "dbcs",
+   "expected": "mbcs"
+  },
+  {
+   "input": "charmap",
+   "expected": "charmap"
+  },
+  {
+   "input": "unicode_escape",
+   "expected": "unicode-escape"
+  },
+  {
+   "input": "unicode-escape",
+   "expected": "unicode-escape"
+  },
+  {
+   "input": "raw_unicode_escape",
+   "expected": "raw-unicode-escape"
+  },
+  {
+   "input": "raw-unicode-escape",
+   "expected": "raw-unicode-escape"
+  },
+  {
+   "input": "punycode",
+   "expected": "punycode"
+  },
+  {
+   "input": "idna",
+   "expected": "idna"
+  },
+  {
+   "input": "mac.arabic",
+   "expected": null
+  },
+  {
+   "input": "unicode.escape",
+   "expected": null
+  },
+  {
+   "input": "macarabic",
+   "expected": null
   }
  ],
  "boms": [
@@ -2004,6 +2096,374 @@
     "bom": "",
     "requested": "cp932"
    }
+  },
+  {
+   "raw": "5dHNyMcK",
+   "encoding": "mac_arabic",
+   "expected": {
+    "ok": true,
+    "text": "مرحبا\n",
+    "encoding": "mac-arabic",
+    "bom": "",
+    "requested": "mac_arabic"
+   }
+  },
+  {
+   "raw": "Q2FmjqDl0c3Ixwo=",
+   "encoding": "mac-arabic",
+   "expected": {
+    "ok": true,
+    "text": "Café مرحبا\n",
+    "encoding": "mac-arabic",
+    "bom": "",
+    "requested": "mac-arabic"
+   }
+  },
+  {
+   "raw": "Q2FmjiDo5r658Ao=",
+   "encoding": "mac_croatian",
+   "expected": {
+    "ok": true,
+    "text": "Café čćžšđ\n",
+    "encoding": "mac-croatian",
+    "bom": "",
+    "requested": "mac_croatian"
+   }
+  },
+  {
+   "raw": "0+TH5Qo=",
+   "encoding": "mac_farsi",
+   "expected": {
+    "ok": true,
+    "text": "سلام\n",
+    "encoding": "mac-farsi",
+    "bom": "",
+    "requested": "mac_farsi"
+   }
+  },
+  {
+   "raw": "Q2FmjiC/3wo=",
+   "encoding": "mac_romanian",
+   "expected": {
+    "ok": true,
+    "text": "Café șț\n",
+    "encoding": "mac-romanian",
+    "bom": "",
+    "requested": "mac_romanian"
+   }
+  },
+  {
+   "raw": "Q2Fm6SCACg==",
+   "encoding": "palmos",
+   "expected": {
+    "ok": true,
+    "text": "Café €\n",
+    "encoding": "palmos",
+    "bom": "",
+    "requested": "palmos"
+   }
+  },
+  {
+   "raw": "Q2Fm6Qo=",
+   "encoding": "charmap",
+   "expected": {
+    "ok": true,
+    "text": "Café\n",
+    "encoding": "charmap",
+    "bom": "",
+    "requested": "charmap"
+   }
+  },
+  {
+   "raw": "cGxhaW4=",
+   "encoding": "charmap",
+   "expected": {
+    "ok": true,
+    "text": "plain",
+    "encoding": "charmap",
+    "bom": "",
+    "requested": "charmap"
+   }
+  },
+  {
+   "raw": "tdrSu9DQo7rW0M7ECg==",
+   "encoding": "mbcs",
+   "expected": {
+    "ok": true,
+    "text": "第一行：中文\n",
+    "encoding": "mbcs",
+    "bom": "",
+    "requested": "mbcs"
+   }
+  },
+  {
+   "raw": "tdrSu9DQo7rW0M7ECg==",
+   "encoding": "oem",
+   "expected": {
+    "ok": true,
+    "text": "第一行：中文\n",
+    "encoding": "oem",
+    "bom": "",
+    "requested": "oem"
+   }
+  },
+  {
+   "raw": "YWL/",
+   "encoding": "mbcs",
+   "expected": {
+    "ok": false,
+    "error": {
+     "error": "Cannot decode the file as mbcs; retry with the correct 'encoding'.",
+     "reason": "decode_failed",
+     "encoding": "mbcs",
+     "byte_offset": 0,
+     "suggested_encodings": [
+      {
+       "encoding": "cp1006",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "cp1125",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "cp1251",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "cp1252",
+       "source": "trial",
+       "confidence": null
+      },
+      {
+       "encoding": "iso8859-1",
+       "source": "trial",
+       "confidence": 0.0,
+       "note": "decodes any byte sequence, so it proves nothing"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "raw": "YWL/",
+   "encoding": "oem",
+   "expected": {
+    "ok": false,
+    "error": {
+     "error": "Cannot decode the file as oem; retry with the correct 'encoding'.",
+     "reason": "decode_failed",
+     "encoding": "oem",
+     "byte_offset": 0,
+     "suggested_encodings": [
+      {
+       "encoding": "cp1006",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "cp1125",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "cp1251",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "cp1252",
+       "source": "trial",
+       "confidence": null
+      },
+      {
+       "encoding": "iso8859-1",
+       "source": "trial",
+       "confidence": 0.0,
+       "note": "decodes any byte sequence, so it proves nothing"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "raw": "YVxuYlx1NjVlNVxVMDAwMUY2MDAK",
+   "encoding": "unicode_escape",
+   "expected": {
+    "ok": true,
+    "text": "a\nb日😀\n",
+    "encoding": "unicode-escape",
+    "bom": "",
+    "requested": "unicode_escape"
+   }
+  },
+  {
+   "raw": "YVxuYlx1NjVlNVxVMDAwMUY2MDAK",
+   "encoding": "raw_unicode_escape",
+   "expected": {
+    "ok": true,
+    "text": "a\\nb日😀\n",
+    "encoding": "raw-unicode-escape",
+    "bom": "",
+    "requested": "raw_unicode_escape"
+   }
+  },
+  {
+   "raw": "YWJjXHg0",
+   "encoding": "unicode_escape",
+   "expected": {
+    "ok": false,
+    "error": {
+     "error": "Cannot decode the file as unicode-escape; retry with the correct 'encoding'.",
+     "reason": "decode_failed",
+     "encoding": "unicode-escape",
+     "byte_offset": 3,
+     "suggested_encodings": [
+      {
+       "encoding": "ascii",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "gb18030",
+       "source": "trial",
+       "confidence": null
+      },
+      {
+       "encoding": "big5",
+       "source": "trial",
+       "confidence": null
+      },
+      {
+       "encoding": "shift_jis",
+       "source": "trial",
+       "confidence": null
+      },
+      {
+       "encoding": "euc_kr",
+       "source": "trial",
+       "confidence": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "raw": "YWJjXHUxMg==",
+   "encoding": "raw_unicode_escape",
+   "expected": {
+    "ok": false,
+    "error": {
+     "error": "Cannot decode the file as raw-unicode-escape; retry with the correct 'encoding'.",
+     "reason": "decode_failed",
+     "encoding": "raw-unicode-escape",
+     "byte_offset": 3,
+     "suggested_encodings": [
+      {
+       "encoding": "ascii",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "gb18030",
+       "source": "trial",
+       "confidence": null
+      },
+      {
+       "encoding": "big5",
+       "source": "trial",
+       "confidence": null
+      },
+      {
+       "encoding": "shift_jis",
+       "source": "trial",
+       "confidence": null
+      },
+      {
+       "encoding": "euc_kr",
+       "source": "trial",
+       "confidence": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "raw": "YmNoZXIta3Zh",
+   "encoding": "punycode",
+   "expected": {
+    "ok": true,
+    "text": "bücher",
+    "encoding": "punycode",
+    "bom": "",
+    "requested": "punycode"
+   }
+  },
+  {
+   "raw": "eG4tLWJjaGVyLWt2YS5leGFtcGxl",
+   "encoding": "idna",
+   "expected": {
+    "ok": true,
+    "text": "bücher.example",
+    "encoding": "idna",
+    "bom": "",
+    "requested": "idna"
+   }
+  },
+  {
+   "raw": "eG4tLWJjaGVyLWt2YS5qcA==",
+   "encoding": "idna",
+   "expected": {
+    "ok": true,
+    "text": "bücher.jp",
+    "encoding": "idna",
+    "bom": "",
+    "requested": "idna"
+   }
+  },
+  {
+   "raw": "YWIuY2SA",
+   "encoding": "idna",
+   "expected": {
+    "ok": false,
+    "error": {
+     "error": "Cannot decode the file as idna; retry with the correct 'encoding'.",
+     "reason": "decode_failed",
+     "encoding": "idna",
+     "byte_offset": 2,
+     "suggested_encodings": [
+      {
+       "encoding": "utf-16-le",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "cp1125",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "cp1251",
+       "source": "charset-normalizer",
+       "confidence": 1.0
+      },
+      {
+       "encoding": "cp1252",
+       "source": "trial",
+       "confidence": null
+      },
+      {
+       "encoding": "iso8859-1",
+       "source": "trial",
+       "confidence": 0.0,
+       "note": "decodes any byte sequence, so it proves nothing"
+      }
+     ]
+    }
+   }
   }
  ],
  "encode": [
@@ -2636,6 +3096,184 @@
      "encoding": "iso2022_jp_2004",
      "character": "¥"
     }
+   }
+  },
+  {
+   "text": "مرحبا\n",
+   "encoding": "mac_arabic",
+   "expected": {
+    "ok": true,
+    "bytes": "5dHNyMcK"
+   }
+  },
+  {
+   "text": "Café مرحبا\n",
+   "encoding": "mac-arabic",
+   "expected": {
+    "ok": true,
+    "bytes": "Q2FmjqDl0c3Ixwo="
+   }
+  },
+  {
+   "text": "Café čćžšđ\n",
+   "encoding": "mac_croatian",
+   "expected": {
+    "ok": true,
+    "bytes": "Q2FmjiDo5r658Ao="
+   }
+  },
+  {
+   "text": "سلام\n",
+   "encoding": "mac_farsi",
+   "expected": {
+    "ok": true,
+    "bytes": "0+TH5Qo="
+   }
+  },
+  {
+   "text": "Café șț\n",
+   "encoding": "mac_romanian",
+   "expected": {
+    "ok": true,
+    "bytes": "Q2FmjiC/3wo="
+   }
+  },
+  {
+   "text": "Café €\n",
+   "encoding": "palmos",
+   "expected": {
+    "ok": true,
+    "bytes": "Q2Fm6SCACg=="
+   }
+  },
+  {
+   "text": "日",
+   "encoding": "mac_arabic",
+   "expected": {
+    "ok": false,
+    "error": {
+     "error": "Character '日' (U+65E5) cannot be encoded as mac_arabic; rewrite it using characters that encoding supports.",
+     "reason": "unencodable_text",
+     "encoding": "mac_arabic",
+     "character": "日"
+    }
+   }
+  },
+  {
+   "text": "Café\n",
+   "encoding": "charmap",
+   "expected": {
+    "ok": true,
+    "bytes": "Q2Fm6Qo="
+   }
+  },
+  {
+   "text": "日",
+   "encoding": "charmap",
+   "expected": {
+    "ok": false,
+    "error": {
+     "error": "Character '日' (U+65E5) cannot be encoded as charmap; rewrite it using characters that encoding supports.",
+     "reason": "unencodable_text",
+     "encoding": "charmap",
+     "character": "日"
+    }
+   }
+  },
+  {
+   "text": "a\nb\tc\\d",
+   "encoding": "unicode_escape",
+   "expected": {
+    "ok": true,
+    "bytes": "YVxuYlx0Y1xcZA=="
+   }
+  },
+  {
+   "text": "é日😀",
+   "encoding": "unicode_escape",
+   "expected": {
+    "ok": true,
+    "bytes": "XHhlOVx1NjVlNVxVMDAwMWY2MDA="
+   }
+  },
+  {
+   "text": "a\nb\tc\\d",
+   "encoding": "raw_unicode_escape",
+   "expected": {
+    "ok": true,
+    "bytes": "YQpiCWNcZA=="
+   }
+  },
+  {
+   "text": "é日😀",
+   "encoding": "raw_unicode_escape",
+   "expected": {
+    "ok": true,
+    "bytes": "6Vx1NjVlNVxVMDAwMWY2MDA="
+   }
+  },
+  {
+   "text": "bücher",
+   "encoding": "punycode",
+   "expected": {
+    "ok": true,
+    "bytes": "YmNoZXIta3Zh"
+   }
+  },
+  {
+   "text": "日本語",
+   "encoding": "punycode",
+   "expected": {
+    "ok": true,
+    "bytes": "d2d2NzFhMTE5ZQ=="
+   }
+  },
+  {
+   "text": "",
+   "encoding": "punycode",
+   "expected": {
+    "ok": true,
+    "bytes": ""
+   }
+  },
+  {
+   "text": "bücher.example",
+   "encoding": "idna",
+   "expected": {
+    "ok": true,
+    "bytes": "eG4tLWJjaGVyLWt2YS5leGFtcGxl"
+   }
+  },
+  {
+   "text": "BÜCHER.example",
+   "encoding": "idna",
+   "expected": {
+    "ok": true,
+    "bytes": "eG4tLWJjaGVyLWt2YS5leGFtcGxl"
+   }
+  },
+  {
+   "text": "日本語.jp",
+   "encoding": "idna",
+   "expected": {
+    "ok": true,
+    "bytes": "eG4tLXdndjcxYTExOWUuanA="
+   }
+  },
+  {
+   "text": "a.",
+   "encoding": "idna",
+   "expected": {
+    "ok": true,
+    "bytes": "YS4="
+   }
+  },
+  {
+   "text": "straße",
+   "encoding": "idna",
+   "expected": {
+    "ok": true,
+    "bytes": "c3RyYXNzZQ=="
    }
   }
  ],
