@@ -10,6 +10,9 @@
 # (default http://timestamp.digicert.com, "none" disables it). signtool.exe is
 # taken from NGY_SIGNTOOL, PATH, or the Windows Kits install. Without
 # NGY_SIGN_CERT the release is left unsigned.
+# When signed, latest.json also carries "signer" (the certificate thumbprint)
+# so the updater can verify the downloaded exe / setup before applying it
+# (ADR-312).
 #
 # Output: dist/ngy-agent-<version>-windows-x64/ngy-rust-agent.exe + README.md +
 # portable.txt, the matching zip, and — when Inno Setup's ISCC.exe is available
@@ -127,9 +130,10 @@ function Invoke-SignFile {
         $arguments += @("/tr", $Config.Timestamp, "/td", "sha256")
     }
     $arguments += $Path
-    & $Config.SignTool @arguments
+    $signOutput = & $Config.SignTool @arguments 2>&1
     if ($LASTEXITCODE -ne 0) {
-        throw "signtool failed to sign $Label (exit code $LASTEXITCODE)"
+        $detail = ($signOutput | Select-Object -Last 2) -join "; "
+        throw "signtool failed to sign $Label (exit code $LASTEXITCODE): $detail"
     }
     $signature = Get-AuthenticodeSignature -LiteralPath $Path
     if (-not $signature.SignerCertificate) {
@@ -138,7 +142,9 @@ function Invoke-SignFile {
     if ($Config.Thumbprint -and $signature.SignerCertificate.Thumbprint -ne $Config.Thumbprint) {
         throw "signed $Label with certificate $($signature.SignerCertificate.Thumbprint), expected $($Config.Thumbprint)"
     }
-    Write-Host "signed $Label ($($signature.SignerCertificate.Thumbprint))"
+    $thumbprint = $signature.SignerCertificate.Thumbprint
+    Write-Host "signed $Label ($thumbprint)"
+    return $thumbprint
 }
 
 $ErrorActionPreference = "Stop"
@@ -146,6 +152,7 @@ $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
     $sign = Get-SignConfig
+    $signerThumbprint = $null
     if (-not $sign) {
         Write-Host "code signing not configured; skipped signing (set NGY_SIGN_CERT to a thumbprint or .pfx path)"
     }
@@ -164,7 +171,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $root "target\release\ngy-rust-agent.exe") -Destination $stage
     Copy-Item -LiteralPath (Join-Path $root "README.md") -Destination $stage
     if ($sign) {
-        Invoke-SignFile -Config $sign -Path (Join-Path $stage "ngy-rust-agent.exe") -Label "portable exe"
+        $signerThumbprint = Invoke-SignFile -Config $sign -Path (Join-Path $stage "ngy-rust-agent.exe") -Label "portable exe"
     }
     # Portable marker (ADR-290, ADR-292): the extracted zip keeps the database,
     # settings, attachments and caches beside the exe; delete this file to store
@@ -211,7 +218,7 @@ try {
             }
             $builtInstaller = $true
             if ($sign) {
-                Invoke-SignFile -Config $sign -Path (Join-Path $root "dist\$name-setup.exe") -Label "installer"
+                $signerThumbprint = Invoke-SignFile -Config $sign -Path (Join-Path $root "dist\$name-setup.exe") -Label "installer"
             }
             Write-Host "installer $(Join-Path $root "dist\$name-setup.exe")"
         } else {
@@ -221,15 +228,23 @@ try {
 
     # Update manifest (ADR-299): `NGY_UPDATE_URL` points the app at this file.
     # Artifact URLs are relative to it, so the whole dist folder can be copied
-    # to any static host or opened as a local directory.
+    # to any static host or opened as a local directory. A signed release pins
+    # the certificate thumbprint in `signer` (ADR-312).
     $manifest = [ordered]@{
-        version  = $version
-        notes    = $Notes
-        portable = [ordered]@{
-            url    = (Split-Path -Leaf $zip)
-            sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
-            size   = (Get-Item -LiteralPath $zip).Length
+        version = $version
+        notes   = $Notes
+    }
+    if ($signerThumbprint) {
+        $signerThumbprint = ([string]$signerThumbprint).Trim().ToUpperInvariant()
+        if ($signerThumbprint -notmatch '^[0-9A-F]{40}$') {
+            throw "signing succeeded but the signer thumbprint is invalid: '$signerThumbprint'"
         }
+        $manifest.signer = $signerThumbprint
+    }
+    $manifest.portable = [ordered]@{
+        url    = (Split-Path -Leaf $zip)
+        sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+        size   = (Get-Item -LiteralPath $zip).Length
     }
     if ($builtInstaller) {
         $setupPath = Join-Path $root "dist\$name-setup.exe"

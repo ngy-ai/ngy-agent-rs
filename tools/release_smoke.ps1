@@ -1,4 +1,4 @@
-# Release smoke test for the dist/ artifacts (ADR-302 / ADR-303 / ADR-304 / ADR-305 / ADR-307 / ADR-311).
+# Release smoke test for the dist/ artifacts (ADR-302..305 / ADR-307 / ADR-311 / ADR-312).
 #
 # Usage (from anywhere):
 #   powershell -ExecutionPolicy Bypass -File tools/release_smoke.ps1
@@ -7,44 +7,34 @@
 #
 # Checks, in order:
 #   1. latest.json names the Cargo.toml version; every listed artifact is a
-#      plain file name inside dist with matching size and SHA-256.
+#      plain file name with matching size and SHA-256; an optional "signer"
+#      pin must be 40 hex digits (ADR-312).
 #   2. The portable zip holds exactly ngy-rust-agent.exe, README.md and
-#      portable.txt, and the exe version resource matches the manifest. If the
-#      exe is Authenticode-signed, the installer must carry the same signer;
-#      an unsigned release is accepted and reported as such.
-#   3. tools/installer.iss declares the app's six languages with English first
-#      (fallback) and ShowLanguageDialog=auto.
-#   4. A synthetic next-version portable zip is built from the extracted dist
-#      zip (the exe gets trailing marker bytes so its hash changes while it
-#      stays a runnable PE; the README gets a marker line so the test can prove
-#      it is refreshed) and published in a local manifest. A temp portable copy
-#      is started with NGY_UPDATE_AUTO=1: it must download + verify the zip
-#      under <portable>\updates, swap its own exe, refresh README.md, relaunch
-#      via the helper, clean up the parked .old file, keep the database /
-#      portable.txt beside the exe, and stay up (no update loop).
+#      portable.txt, with the manifest's FileVersion; when signed, the manifest
+#      signer, zip exe and installer must share the same signer.
+#   3. tools/installer.iss declares the six languages with English first and
+#      ShowLanguageDialog=auto.
+#   4. A synthetic next-version portable zip (trailing marker bytes change the
+#      exe hash; README gets a marker line) is served from a local manifest. A
+#      temp portable copy with NGY_UPDATE_AUTO=1 must download + verify it,
+#      swap the exe, refresh README.md, relaunch, clean .old, keep portable.txt
+#      and the database, and stay up.
 #   5. Unless -NoInstaller: each of en / zh_CN / zh_TW / fr / de / ru is
-#      silent-installed into its own temp folder; the uninstall key must record
-#      that exact language, the installed exe / README hashes must equal the
-#      zip's, and no portable.txt may be installed. The en copy is then
-#      reinstalled without /DIR or /LANG to exercise the upgrade path (previous
-#      folder and language reused, one uninstall entry). Every install must
-#      create the start menu shortcut pointing at its exe, and every copy is
-#      uninstalled with folder, uninstall key, shortcut and language value
-#      verified gone.
+#      silent-installed into its own temp folder; the uninstall key records the
+#      language, hashes match the zip, no portable.txt is installed, the start
+#      menu shortcut points at the exe, and en is reinstalled without /DIR or
+#      /LANG to exercise the upgrade path (same folder/language, one entry);
+#      every copy is uninstalled and verified gone.
 #   6. Unless -NoInstaller: a synthetic next-version installer is compiled from
-#      the same installer.iss (AppVersion bumped, stage dir = the extracted
-#      zip) with ISCC (skipped with a note when ISCC is missing); this version
-#      is installed with /LANG=fr and upgraded with the auto-update helper's
-#      exact arguments (/VERYSILENT /SUPPRESSMSGBOXES /NORESTART), checking
-#      DisplayVersion, the reused folder and language, and one uninstall entry.
-#   7. Unless -NoInstaller (and ISCC is available): the installed app itself is
-#      started with NGY_UPDATE_URL pointing at a local manifest for the
-#      synthetic next version and the walkthrough hook NGY_UPDATE_AUTO=1. It
-#      must download + verify the installer under the overridden LOCALAPPDATA,
-#      spawn the real helper, quit, let the real Inno installer upgrade in
-#      place, and relaunch a new process that stays up (the manifest is rolled
-#      back to the current version once the download is verified so the
-#      synthetic build does not loop).
+#      installer.iss (AppVersion bumped, stage dir = extracted zip) with ISCC
+#      (skipped when missing), installed with /LANG=fr and upgraded with the
+#      auto-update helper's arguments (/VERYSILENT /SUPPRESSMSGBOXES /NORESTART),
+#      checking DisplayVersion, the reused folder/language and one entry.
+#   7. Unless -NoInstaller (and ISCC exists): the installed app runs against a
+#      local manifest for the synthetic next version with NGY_UPDATE_AUTO=1; it
+#      must download + verify the installer, spawn the real helper, quit, let
+#      Inno upgrade in place, and relaunch a process that stays up (the manifest
+#      is rolled back after verification so the synthetic build does not loop).
 #
 # Safety: refuses to run while ngy-rust-agent is running. The installer part
 # additionally refuses while an ngy agent uninstall key exists (the AppId is
@@ -226,10 +216,15 @@ function Assert-InstallerLanguages {
 }
 
 function Assert-Signature {
-    param([string]$Exe, [string]$Setup)
+    param([string]$Exe, [string]$Setup, [string]$Signer)
     $sig = Get-AuthenticodeSignature -LiteralPath $Exe
-    if ($sig.Status -eq "NotSigned") { Write-Host "ok unsigned release"; return }
+    if ($sig.Status -eq "NotSigned") {
+        Assert-True (-not $Signer) "latest.json pins a signer but the release is unsigned"
+        Write-Host "ok unsigned release"
+        return
+    }
     Assert-True ($null -ne $sig.SignerCertificate) "portable exe has no signer certificate"
+    Assert-True ($Signer -eq $sig.SignerCertificate.Thumbprint) "latest.json signer '$Signer' != portable exe signer '$($sig.SignerCertificate.Thumbprint)'"
     if ($Setup) {
         $other = Get-AuthenticodeSignature -LiteralPath $Setup
         Assert-True ($null -ne $other.SignerCertificate) "installer has no signer certificate"
@@ -248,6 +243,9 @@ try {
     $cargoVersion = (Select-String -Path (Join-Path $root "Cargo.toml") -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
     Assert-True ($manifest.version -eq $cargoVersion) "latest.json version '$($manifest.version)' != Cargo.toml '$cargoVersion'"
     Assert-True ($null -ne $manifest.PSObject.Properties["notes"]) "latest.json is missing 'notes'"
+    $signerProperty = $manifest.PSObject.Properties["signer"]
+    $manifestSigner = if ($null -ne $signerProperty -and $null -ne $signerProperty.Value) { ([string]$signerProperty.Value).Trim().ToUpperInvariant() } else { "" }
+    if ($manifestSigner) { Assert-True ($manifestSigner -match '^[0-9A-F]{40}$') "latest.json signer is not a 40-character certificate thumbprint" }
     $portable = Read-Artifact -Manifest $manifest -Name "portable" -Folder $Dist -Required $true
     Assert-True ((Split-Path -Leaf $portable.Path) -eq "ngy-agent-$cargoVersion-windows-x64.zip") "portable.url must be ngy-agent-$cargoVersion-windows-x64.zip"
     $installer = Read-Artifact -Manifest $manifest -Name "installer" -Folder $Dist -Required $false
@@ -276,7 +274,7 @@ try {
     $fileVersion = (Get-Item -LiteralPath $zipExe).VersionInfo.FileVersion.Trim()
     Assert-True ($fileVersion -eq "$cargoVersion.0") "portable exe FileVersion '$fileVersion' != '$cargoVersion.0'"
     Write-Host "ok portable zip (3 files, exe $fileVersion)"
-    Assert-Signature -Exe $zipExe -Setup $(if ($installer) { $installer.Path } else { "" })
+    Assert-Signature -Exe $zipExe -Setup $(if ($installer) { $installer.Path } else { "" }) -Signer $manifestSigner
 
     Assert-InstallerLanguages
 

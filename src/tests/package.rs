@@ -124,6 +124,8 @@ fn update_manifest_is_published_with_the_release() {
         "installer",
         "$builtInstaller",
         "notes",
+        "signer",
+        "$manifest.signer",
         "UTF8Encoding($false)",
     ] {
         assert!(
@@ -132,7 +134,13 @@ fn update_manifest_is_published_with_the_release() {
         );
     }
     let readme = include_str!("../../README.md");
-    for needle in ["NGY_UPDATE_URL", "latest.json", "自动更新", "SHA-256"] {
+    for needle in [
+        "NGY_UPDATE_URL",
+        "latest.json",
+        "自动更新",
+        "SHA-256",
+        "signer",
+    ] {
         assert!(readme.contains(needle), "README.md missing {needle}");
     }
 }
@@ -274,6 +282,10 @@ fn release_smoke_script_is_wired() {
         "ok unsigned release",
         "signed by different certificates",
         "Authenticode signature",
+        "manifestSigner",
+        "latest.json signer",
+        "pins a signer",
+        "portable exe signer",
         "release smoke passed",
     ] {
         assert!(
@@ -343,6 +355,10 @@ fn optional_code_signing_is_wired() {
         "SignerCertificate",
         "code signing not configured; skipped signing",
         "signtool failed to sign",
+        "$signerThumbprint",
+        "$manifest.signer",
+        "signer thumbprint is invalid",
+        "return $thumbprint",
     ] {
         assert!(
             package.contains(needle),

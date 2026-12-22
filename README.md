@@ -103,8 +103,8 @@ exe 同目录）。release 构建嵌入了应用图标（`assets/icon.ico`）、
   （`CurrentUser\My` 或 `LocalMachine\My`）或 `.pfx` 路径，PFX 有密码时设 `NGY_SIGN_PASS`；
   `signtool.exe` 依次从 `NGY_SIGNTOOL`、PATH、Windows Kits 目录查找。默认用
   `http://timestamp.digicert.com` 做 RFC 3161 时间戳（`NGY_SIGN_TIMESTAMP` 可换地址，`none`
-  关闭）。先签 exe 再打 zip、编完 setup 后再签，最后才写 `latest.json` 的摘要；不设
-  `NGY_SIGN_CERT` 时照旧跳过并打印提示。
+  关闭）。先签 exe 再打 zip、编完 setup 后再签，最后才写 `latest.json` 的摘要；签名时清单还会带上
+  `signer`（证书 SHA-1 指纹，供自动更新核对签名者）。不设 `NGY_SIGN_CERT` 时照旧跳过并打印提示。
 
 发布前可跑一条冒烟脚本核对 `dist\` 产物（约 1.5 分钟）：
 
@@ -112,9 +112,9 @@ exe 同目录）。release 构建嵌入了应用图标（`assets/icon.ico`）、
 powershell -ExecutionPolicy Bypass -File tools\release_smoke.ps1
 ```
 
-它校验 `latest.json` 的版本 / 大小 / SHA-256、便携 zip 的文件集与 exe 版本资源、安装器声明的
-六种语言（若产物带 Authenticode 签名，还核对 zip 内 exe 与安装器的签名者一致；未签名则报告
-`ok unsigned release`）；随后用合成的下一版本便携 zip 跑一次**便携版自动更新**：把当前 exe 尾部追加标记字节
+它校验 `latest.json` 的版本 / 大小 / SHA-256 与可选的 `signer` 指纹、便携 zip 的文件集与 exe 版本资源、
+安装器声明的六种语言（若产物带 Authenticode 签名，还核对清单 `signer`、zip 内 exe 与安装器的签名者一致；
+未签名则报告 `ok unsigned release` 且清单不得带 `signer`）；随后用合成的下一版本便携 zip 跑一次**便携版自动更新**：把当前 exe 尾部追加标记字节
 （哈希改变、仍是可运行的 PE）并改动 README 以证明它被刷新，经 `NGY_UPDATE_AUTO=1` 启动临时
 便携副本，核对 zip 下载校验到 `<便携目录>\updates`、exe 被换下、`README.md` 更新为合成版本、
 `.old` 在新实例启动时清理、`portable.txt` / `monitor_tasks.db` 仍留在 exe 旁、进程重启后不循环。安装器部分
@@ -134,7 +134,7 @@ powershell -ExecutionPolicy Bypass -File tools\release_smoke.ps1
 
 ## 自动更新
 
-打包脚本会在 `dist\latest.json` 写出更新清单（版本、说明，以及 zip / setup.exe 的
+打包脚本会在 `dist\latest.json` 写出更新清单（版本、说明、可选的证书指纹 `signer`，以及 zip / setup.exe 的
 相对地址、SHA-256 与大小；`-Notes "..."` 可带一句更新说明）。把整个 `dist\` 放到
 任意静态文件服务或共享目录，再把 `NGY_UPDATE_URL` 指向 `latest.json`（环境变量，或
 与数据库同目录的 `.env`）即可：
@@ -142,6 +142,10 @@ powershell -ExecutionPolicy Bypass -File tools\release_smoke.ps1
 - 启动时自动检查一次；侧栏脚部的版本号旁有「检查更新」可手动重查。
 - 发现新版本后正文顶部出现更新条：**下载并安装** → 后台下载并按清单校验 SHA-256 →
   **重启并安装**。
+- 清单带 `signer`（打包时设了 `NGY_SIGN_CERT`）时，下载后会先核对产物的 Authenticode 签名者：
+  安装版核对 `setup.exe`，便携版核对 zip 里的 `ngy-rust-agent.exe`；签名无效或指纹不符就拒绝安装并
+  显示原因。清单本身没有签名，所以 `signer` 只在清单来源可信（HTTPS 或可信本地目录）时提供保护；
+  未设 `signer` 的清单按原行为只校验 SHA-256。
 - 安装版（没有 `portable.txt`）把下载好的 `setup.exe` 交给等待本进程退出的助手脚本，
   用 `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART` 静默升级（沿用上次的安装目录与权限模式），
   装完自动重新启动应用。

@@ -2,7 +2,8 @@
 //!
 //! 更新源是 `NGY_UPDATE_URL`（环境变量或库旁 `.env`）指向的 `latest.json`；
 //! 没配就不联网、界面上也不出现更新条。安装版下载 `setup.exe` 后交给它静默
-//! 升级；便携版下载 zip、换掉 exe 后重启。检查与下载都在后台线程，界面只读
+//! 升级；便携版下载 zip、换掉 exe 与 README 后重启。清单带 `signer` 时先核对
+//! 下载产物的 Authenticode 签名者（ADR-312）。检查与下载都在后台线程，界面只读
 //! 状态；安装是唯一会退出窗口的动作（先起好等待本进程退出的助手脚本）。
 
 use std::path::PathBuf;
@@ -120,7 +121,8 @@ impl Shell {
         };
         let manifest = manifest.clone();
         let portable = portable_dir();
-        let Some(artifact) = update::artifact_for(&manifest, portable.is_some()).cloned() else {
+        let is_portable = portable.is_some();
+        let Some(artifact) = update::artifact_for(&manifest, is_portable).cloned() else {
             self.update = UpdatePhase::Failed(tr(self.lang, "guiUpdateNoArtifact").to_string());
             cx.notify();
             return;
@@ -136,6 +138,7 @@ impl Shell {
             format!("ngy-agent-{}-setup.exe", manifest.version)
         };
         let file_name = update::artifact_file_name(&artifact, &fallback);
+        let signer = manifest.signer.clone();
         self.update_epoch = self.update_epoch.wrapping_add(1);
         let epoch = self.update_epoch;
         self.update = UpdatePhase::Downloading(manifest.clone());
@@ -143,9 +146,11 @@ impl Shell {
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_executor()
-                .spawn(
-                    async move { update::download_and_verify(&artifact, &directory, &file_name) },
-                )
+                .spawn(async move {
+                    let path = update::download_and_verify(&artifact, &directory, &file_name)?;
+                    update::verify_artifact_signature(&path, is_portable, signer.as_deref())?;
+                    Ok(path)
+                })
                 .await;
             let Some(shell) = this.upgrade() else {
                 return;
@@ -188,6 +193,7 @@ impl Shell {
             &current_exe,
             &artifact,
             &manifest.version,
+            manifest.signer.as_deref(),
         ) {
             Ok(script) => match update::spawn_helper(&script) {
                 Ok(()) => {

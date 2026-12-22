@@ -10621,3 +10621,34 @@ Consequences:
 - 验证：`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace --no-fail-fast` 909 项通过（新增 2 项）。
 - 变红验证：临时让 `replace_portable_readme` 空操作 → `portable_zip_extracts_swaps_and_cleans_up` 与 `apply_picks_installer_or_portable_swap` 失败；临时让 `restore_portable_exe` 空操作 → `portable_apply_rolls_back_exe_when_readme_cannot_be_replaced` 失败；复原后全绿。
 - 最终 `dist` 实跑 `tools/release_smoke.ps1` 通过（约 143 秒）：`ok portable auto-update refreshed README and kept portable data beside the exe`，其余六语安装 / 覆盖升级 / 跨版本升级 / 安装版自动更新全部通过；`-NoInstaller` 通过（约 16 秒）。冒烟变红验证：临时把 README 断言改成旧 `$zipReadmeSha` → 报 `portable auto-update: README.md was not refreshed`；复原后通过。跑完卸载键、快捷方式、残留进程与临时目录均为空。
+
+## ADR-312 — 自动更新按清单 `signer` 核对 Authenticode 签名者
+
+Status: Accepted (2026-12-22)
+
+Context:
+
+- ADR-299 的自动更新只按 `latest.json` 的 SHA-256 校验下载产物；ADR-307 让打包脚本可选 Authenticode 签名，但更新器不看签名。清单里的哈希若被改写（或同源发布目录被整体替换），SHA-256 只保证「与清单一致」，不保证产物来自发布者，任意 exe 都可能被换入。
+- 应用与安装器默认未签名（ADR-307），所以签名校验必须是可选的：未签名发布不能因此失效。
+
+Decision:
+
+1. `latest.json` 增加可选顶层 `signer`（40 位十六进制 SHA-1 证书指纹）。`tools/package.ps1` 在 `NGY_SIGN_CERT` 生效时把 `Invoke-SignFile` 返回的实际签名者指纹（大写）写进清单；未签名发布不写。`parse_manifest` 把 `signer` 归一化为大写，空白 / null 视为未设置，非 40 位十六进制或非字符串报错。
+2. 清单带 `signer` 时，下载完成后先核对签名再进入 `Ready`；`apply` 在替换前再核对一次。安装版核对 `setup.exe`；便携版核对 zip 解出的 `ngy-rust-agent.exe`（下载阶段解到 `<updates>` 下的临时 `.verify.exe` 后删除，`apply` 直接核对已解出的 `.new`）。`verify_signed_file` 在 Windows 调用 `WinVerifyTrust`（`WTD_UI_NONE`、`WTD_REVOKE_NONE`、`WTD_REVOCATION_CHECK_NONE`、`WTD_STATEACTION_VERIFY`），接受 `S_OK` 与 `CERT_E_UNTRUSTEDROOT`（证书固定时指纹本身是信任锚，自签 / 私有 CA 发布可用），再从 provider state 取签名者证书的 SHA-1 指纹比对；未签名、摘要不匹配、证书签名无效、过期或指纹不符都拒绝并给出原因。验证失败时便携版不换 exe / README，安装版不返回助手脚本。
+3. 清单没有 `signer` 时行为不变（只校验 SHA-256）；未签名发布继续可用。
+4. `tools/release_smoke.ps1` 校验清单 `signer` 格式：产物已签名时要求清单 `signer`、zip 内 exe 与 setup 签名者一致；未签名时要求清单不得带 `signer`。
+5. 测试：`update_test` 新增 3 项（signer 解析 / 归一化 / 坏值、无 signer 跳过、未签名产物被拒绝且文件不动）；`update/apply.rs` 3 项单测（便携版核对 `.new`、安装版核对 setup、无 signer 跳过）；`src/tests/update.rs` 与 `src/tests/package.rs` 补接线断言。
+
+Deviations:
+
+- 清单本身没有签名：`signer` 只保护产物通道；若清单来源被篡改，攻击者可以删掉或替换 `signer` 与哈希。只有清单来自可信渠道（HTTPS、可信共享目录或本地文件）时，指纹固定才有防护意义。
+- 接受 `CERT_E_UNTRUSTEDROOT` 是有意设计（自签 / 私有 CA 不要求在 Windows 信任库）；其它链错误（如 `CERT_E_CHAINING`）仍失败关闭。
+- 不做吊销检查（`WTD_REVOCATION_CHECK_NONE`），离线可用；证书过期仍拒绝。
+- 仅 Windows 支持签名校验；非 Windows 在清单带 `signer` 时报错。`signer` 是顶层单一指纹，installer 与 portable 必须同一证书，不支持分别指定。
+
+Consequences:
+
+- 签名发布可防止下载产物被替换；未签名发布与旧清单行为不变。
+- 验证：`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace --no-fail-fast` 915 项通过（新增 6 项）。
+- 变红验证：临时让 `apply` 跳过签名校验 → `pinned_signer_rejects_unsigned_artifacts_without_touching_files` 失败；临时让 `parse_manifest` 忽略 `signer` → `manifest_parses_and_normalises_optional_signer` 失败；临时去掉 `src/update.rs` 的 `verify_artifact_signature` 调用 → `update_is_wired_into_the_shell` 失败；复原后全绿。
+- 实机验证：临时自签证书 + `NGY_SIGN_CERT` 打签名包，`latest.json` 的 `signer` 为证书指纹，`release_smoke.ps1` 全量通过（`ok Authenticode signature (88D1…)`）；对签名 exe 直接调用校验：正确指纹 OK、错误指纹报 `signer mismatch`、未签名报 `the file has no valid Authenticode signature`、篡改内容报 `the Authenticode signature does not match the file contents`；应用内端到端：便携版正确 `signer` 下载校验后换 exe / README 并重启、错误 `signer` 不换文件且进程不退出；安装版正确 `signer` 下载后由助手调真实 Inno 安装器升级并重启、错误 `signer` 不退出也不启动助手。测试证书已删除，最终 `dist` 以默认未签名模式重打并跑过冒烟。

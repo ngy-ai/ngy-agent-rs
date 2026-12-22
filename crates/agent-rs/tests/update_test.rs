@@ -10,8 +10,9 @@ use std::path::Path;
 use agent_rs::update::{
     CheckOutcome, UpdateArtifact, UpdateManifest, apply, artifact_file_name, artifact_for, check,
     cleanup_old_exe, compare_versions, download_and_verify, extract_portable_exe,
-    extract_portable_readme, fetch_manifest, installer_helper_script, old_exe_path, parse_manifest,
-    parse_version, relaunch_helper_script, replace_portable_readme, sha256_file, swap_portable_exe,
+    extract_portable_readme, fetch_manifest, installer_helper_script, normalize_signer,
+    old_exe_path, parse_manifest, parse_version, relaunch_helper_script, replace_portable_readme,
+    sha256_file, swap_portable_exe, verify_artifact_signature,
 };
 
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -182,6 +183,91 @@ fn manifest_rejects_broken_shapes() {
             "{text}: error {error:?} should mention {needle:?}"
         );
     }
+}
+
+#[test]
+fn manifest_parses_and_normalises_optional_signer() {
+    let hash = "a".repeat(64);
+    let thumbprint = "0123456789abcdef0123456789abcdef01234567";
+    let expected = thumbprint.to_uppercase();
+    let text = format!(
+        r#"{{"version":"1.0.0","signer":"{}","portable":{{"url":"a.zip","sha256":"{hash}"}}}}"#,
+        thumbprint.to_uppercase()
+    );
+    let manifest = parse_manifest(&text, "https://x.test/latest.json").unwrap();
+    assert_eq!(manifest.signer.as_deref(), Some(expected.as_str()));
+
+    // Lowercase hex, spaces, colons and dashes normalise; a blank signer is absent.
+    assert_eq!(
+        normalize_signer(thumbprint).as_deref(),
+        Some(expected.as_str())
+    );
+    assert_eq!(
+        normalize_signer("0123 4567 89ab cdef 0123 4567 89ab cdef 0123 4567").as_deref(),
+        Some(expected.as_str())
+    );
+    assert_eq!(
+        normalize_signer("01:23:45:67:89:ab:cd:ef:01:23:45:67:89:ab:cd:ef:01:23:45:67").as_deref(),
+        Some(expected.as_str())
+    );
+    let blank = format!(
+        r#"{{"version":"1.0.0","signer":"  ","portable":{{"url":"a.zip","sha256":"{hash}"}}}}"#
+    );
+    assert_eq!(
+        parse_manifest(&blank, "https://x.test/latest.json")
+            .unwrap()
+            .signer,
+        None
+    );
+    for bad in [r#""signer":"xyz""#, r#""signer":123"#] {
+        let text = format!(
+            r#"{{"version":"1.0.0",{bad},"portable":{{"url":"a.zip","sha256":"{hash}"}}}}"#
+        );
+        let error = parse_manifest(&text, "https://x.test/latest.json").unwrap_err();
+        assert!(error.contains("signer"), "{error}");
+    }
+}
+
+#[test]
+fn verify_artifact_signature_without_signer_is_a_noop() {
+    let dir = tempfile::tempdir().unwrap();
+    let zip = dir.path().join("ngy.zip");
+    write_portable_zip(&zip, b"exe", b"readme");
+    assert!(verify_artifact_signature(&zip, true, None).is_ok());
+    assert!(verify_artifact_signature(&zip, false, None).is_ok());
+}
+
+#[test]
+fn pinned_signer_rejects_unsigned_artifacts_without_touching_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let current = dir.path().join("ngy-rust-agent.exe");
+    fs::write(&current, b"old exe").unwrap();
+    let thumbprint = "A".repeat(40);
+
+    // Installer: an unsigned setup must be refused before any helper script is returned.
+    let setup = dir.path().join("ngy-agent-0.2.0-setup.exe");
+    fs::write(&setup, b"not a signed installer").unwrap();
+    let error = apply(false, &current, &setup, "0.2.0", Some(&thumbprint)).unwrap_err();
+    assert!(
+        error.contains("signature") || error.contains("signed") || error.contains("Authenticode"),
+        "{error}"
+    );
+    assert_eq!(fs::read(&current).unwrap(), b"old exe");
+
+    // Portable: the extracted exe is refused before the swap; nothing is staged.
+    let zip = dir.path().join("ngy-agent-0.2.0-windows-x64.zip");
+    write_portable_zip(&zip, b"unsigned exe", b"new readme");
+    let readme = dir.path().join("README.md");
+    fs::write(&readme, b"old readme").unwrap();
+    let error = apply(true, &current, &zip, "0.2.0", Some(&thumbprint)).unwrap_err();
+    assert!(
+        error.contains("signature") || error.contains("signed") || error.contains("Authenticode"),
+        "{error}"
+    );
+    assert_eq!(fs::read(&current).unwrap(), b"old exe");
+    assert_eq!(fs::read(&readme).unwrap(), b"old readme");
+    assert!(!dir.path().join("ngy-rust-agent.exe.0.2.0.new").exists());
+    assert!(!dir.path().join("ngy-rust-agent.exe.old").exists());
 }
 
 #[test]
@@ -389,7 +475,7 @@ fn apply_picks_installer_or_portable_swap() {
     // stays untouched until that installer replaces it.
     let setup = dir.path().join("ngy-agent-0.2.0-setup.exe");
     fs::write(&setup, b"setup").unwrap();
-    let script = apply(false, &current, &setup, "0.2.0").unwrap();
+    let script = apply(false, &current, &setup, "0.2.0", None).unwrap();
     assert!(script.contains("Wait-Process -Id"), "{script}");
     assert!(script.contains("ngy-agent-0.2.0-setup.exe"), "{script}");
     assert_eq!(fs::read(&current).unwrap(), b"old exe");
@@ -403,7 +489,7 @@ fn apply_picks_installer_or_portable_swap() {
     fs::write(&readme, b"old readme").unwrap();
     fs::write(&marker, b"marker").unwrap();
     fs::write(&database, b"database").unwrap();
-    let script = apply(true, &current, &zip, "0.2.0").unwrap();
+    let script = apply(true, &current, &zip, "0.2.0", None).unwrap();
     assert!(script.contains("Wait-Process -Id"), "{script}");
     assert!(!script.contains("VERYSILENT"), "{script}");
     assert_eq!(fs::read(&current).unwrap(), b"new exe");
@@ -424,7 +510,7 @@ fn portable_apply_rolls_back_exe_when_readme_cannot_be_replaced() {
     let zip = dir.path().join("ngy-agent-0.2.0-windows-x64.zip");
     write_portable_zip(&zip, b"new exe", b"new readme");
 
-    let error = apply(true, &current, &zip, "0.2.0").unwrap_err();
+    let error = apply(true, &current, &zip, "0.2.0", None).unwrap_err();
     assert!(error.contains("README.md"), "{error}");
     assert_eq!(fs::read(&current).unwrap(), b"old exe");
     assert!(!old_exe_path(&current).exists());
@@ -441,7 +527,7 @@ fn portable_apply_requires_readme_before_swapping_exe() {
     let zip = dir.path().join("ngy-agent-0.2.0-windows-x64.zip");
     write_zip(&zip, &[("ngy-rust-agent.exe", b"new exe")]);
 
-    let error = apply(true, &current, &zip, "0.2.0").unwrap_err();
+    let error = apply(true, &current, &zip, "0.2.0", None).unwrap_err();
     assert!(error.contains("does not contain README.md"), "{error}");
     assert_eq!(fs::read(&current).unwrap(), b"old exe");
     assert!(!old_exe_path(&current).exists());
@@ -453,6 +539,7 @@ fn manifest_with_only_one_artifact_serves_that_mode() {
     let manifest = UpdateManifest {
         version: "1.0.0".to_string(),
         notes: None,
+        signer: None,
         installer: None,
         portable: Some(UpdateArtifact {
             url: "portable.zip".to_string(),

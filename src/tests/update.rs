@@ -8,6 +8,7 @@ fn manifest() -> UpdateManifest {
     UpdateManifest {
         version: "0.2.0".to_string(),
         notes: Some("修复若干问题\n第二行不展示".to_string()),
+        signer: None,
         installer: Some(UpdateArtifact {
             url: "https://example.test/ngy-agent-0.2.0-setup.exe".to_string(),
             sha256: "0".repeat(64),
@@ -133,7 +134,9 @@ fn update_is_wired_into_the_shell() {
         "update::MANIFEST_ENV",
         "update::check(",
         "update::download_and_verify",
+        "update::verify_artifact_signature",
         "update::apply(",
+        "manifest.signer.as_deref()",
         "update::spawn_helper",
         "cx.quit()",
     ] {

@@ -8,6 +8,7 @@
 //! {
 //!   "version": "0.2.0",
 //!   "notes": "…",
+//!   "signer": "0123456789ABCDEF0123456789ABCDEF01234567",
 //!   "installer": { "url": "ngy-agent-0.2.0-windows-x64-setup.exe", "sha256": "…", "size": 123 },
 //!   "portable":  { "url": "ngy-agent-0.2.0-windows-x64.zip", "sha256": "…", "size": 456 }
 //! }
@@ -16,7 +17,9 @@
 //! `url` is resolved against the manifest's own location, so a release folder
 //! can be served from any static host or simply opened as a local directory.
 //! A manifest with neither `installer` nor `portable` is rejected: there would
-//! be nothing to install.
+//! be nothing to install. The optional `signer` pins the Authenticode
+//! certificate (SHA-1 thumbprint) the downloaded exe or setup must carry
+//! before it is applied (ADR-312).
 
 use std::cmp::Ordering;
 use std::fs::{self, File};
@@ -27,8 +30,10 @@ use std::time::Duration;
 use sha2::{Digest, Sha256};
 
 mod apply;
+mod verify;
 
 pub use apply::apply;
+pub use verify::*;
 
 /// Environment variable (also read from the `.env` beside the database) that
 /// points at the manifest: an `http(s)://` URL or a local path.
@@ -58,6 +63,7 @@ pub struct UpdateArtifact {
 pub struct UpdateManifest {
     pub version: String,
     pub notes: Option<String>,
+    pub signer: Option<String>,
     pub installer: Option<UpdateArtifact>,
     pub portable: Option<UpdateArtifact>,
 }
@@ -275,6 +281,14 @@ pub fn parse_manifest(text: &str, manifest_url: &str) -> Result<UpdateManifest, 
         Some(serde_json::Value::String(_)) => None,
         Some(_) => return Err("manifest \"notes\" must be a string".to_string()),
     };
+    let signer = match object.get("signer") {
+        None | Some(serde_json::Value::Null) => None,
+        Some(serde_json::Value::String(text)) if text.trim().is_empty() => None,
+        Some(serde_json::Value::String(text)) => Some(normalize_signer(text).ok_or_else(|| {
+            "manifest \"signer\" must be a 40-character certificate thumbprint".to_string()
+        })?),
+        Some(_) => return Err("manifest \"signer\" must be a string".to_string()),
+    };
     let installer = parse_artifact(object.get("installer"), "installer", manifest_url)?;
     let portable = parse_artifact(object.get("portable"), "portable", manifest_url)?;
     if installer.is_none() && portable.is_none() {
@@ -283,6 +297,7 @@ pub fn parse_manifest(text: &str, manifest_url: &str) -> Result<UpdateManifest, 
     Ok(UpdateManifest {
         version,
         notes,
+        signer,
         installer,
         portable,
     })
