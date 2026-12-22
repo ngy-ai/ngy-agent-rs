@@ -324,7 +324,7 @@ try {
     New-Item -ItemType Directory -Path $portableAppData -Force | Out-Null
     New-Item -ItemType Directory -Path $portableLocalAppData -Force | Out-Null
 
-    $portableEnvNames = @("NGY_DB", "NGY_UI", "NGY_LANG", "NGY_UPDATE_URL", "NGY_UPDATE_AUTO", "LOCALAPPDATA", "APPDATA")
+    $portableEnvNames = @("NGY_DB", "NGY_UI", "NGY_LANG", "NGY_UPDATE_URL", "NGY_UPDATE_SIGNER", "NGY_UPDATE_AUTO", "LOCALAPPDATA", "APPDATA")
     $portableSavedEnv = @{}
     foreach ($name in $portableEnvNames) {
         $portableSavedEnv[$name] = [Environment]::GetEnvironmentVariable($name, "Process")
@@ -335,6 +335,7 @@ try {
         # so NGY_DB / NGY_UI must stay unset for this launch.
         Remove-Item -Path "Env:NGY_DB" -ErrorAction SilentlyContinue
         Remove-Item -Path "Env:NGY_UI" -ErrorAction SilentlyContinue
+        Remove-Item -Path "Env:NGY_UPDATE_SIGNER" -ErrorAction SilentlyContinue
         $env:NGY_LANG = "en"
         $env:NGY_UPDATE_URL = $portableManifest
         $env:NGY_UPDATE_AUTO = "1"
@@ -552,7 +553,7 @@ try {
             New-Item -ItemType Directory -Path $updateAppData -Force | Out-Null
             New-Item -ItemType Directory -Path $updateLocalAppData -Force | Out-Null
 
-            $updateEnvNames = @("NGY_DB", "NGY_UI", "NGY_LANG", "NGY_UPDATE_URL", "NGY_UPDATE_AUTO", "LOCALAPPDATA", "APPDATA")
+            $updateEnvNames = @("NGY_DB", "NGY_UI", "NGY_LANG", "NGY_UPDATE_URL", "NGY_UPDATE_SIGNER", "NGY_UPDATE_AUTO", "LOCALAPPDATA", "APPDATA")
             $updateSavedEnv = @{}
             foreach ($name in $updateEnvNames) {
                 $updateSavedEnv[$name] = [Environment]::GetEnvironmentVariable($name, "Process")
@@ -563,6 +564,7 @@ try {
                 $env:NGY_UI = Join-Path $updateAppData "ui.json"
                 $env:NGY_LANG = "en"
                 $env:NGY_UPDATE_URL = $updateManifest
+                Remove-Item -Path "Env:NGY_UPDATE_SIGNER" -ErrorAction SilentlyContinue
                 $env:NGY_UPDATE_AUTO = "1"
                 $env:LOCALAPPDATA = $updateLocalAppData
                 $env:APPDATA = $updateAppData

@@ -132,16 +132,26 @@ fn update_is_wired_into_the_shell() {
     let update = include_str!("../update.rs");
     for needle in [
         "update::MANIFEST_ENV",
-        "update::check(",
+        "update::SIGNER_ENV",
+        "update::check_pinned(",
+        "update::resolve_update_signer(",
         "update::download_and_verify",
         "update::verify_artifact_signature",
         "update::apply(",
-        "manifest.signer.as_deref()",
+        "signer.as_deref()",
         "update::spawn_helper",
         "cx.quit()",
     ] {
         assert!(update.contains(needle), "update.rs missing {needle}");
     }
+}
+
+// ADR-313: 应用侧的期望签名者固定来自 `NGY_UPDATE_SIGNER`；空串与未设置一样。
+#[test]
+fn signer_pin_env_is_optional_and_trimmed() {
+    assert_eq!(signer_pin_in(None), None);
+    assert_eq!(signer_pin_in(Some("   ")), None);
+    assert_eq!(signer_pin_in(Some("  ab:cd  ")), Some("ab:cd".to_string()));
 }
 
 // ADR-304: 端到端冒烟用的走查钩子 `NGY_UPDATE_AUTO=1`。默认关闭；打开后自动检查

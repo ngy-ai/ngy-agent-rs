@@ -262,6 +262,7 @@ fn release_smoke_script_is_wired() {
         "cross-version upgrade",
         "NGY_UPDATE_AUTO",
         "NGY_UPDATE_URL",
+        "NGY_UPDATE_SIGNER",
         "auto-update download + sha256 verify",
         "auto-update helper upgraded with the real Inno installer",
         "auto-update relaunched the app",

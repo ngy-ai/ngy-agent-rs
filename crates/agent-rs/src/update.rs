@@ -19,7 +19,9 @@
 //! A manifest with neither `installer` nor `portable` is rejected: there would
 //! be nothing to install. The optional `signer` pins the Authenticode
 //! certificate (SHA-1 thumbprint) the downloaded exe or setup must carry
-//! before it is applied (ADR-312).
+//! before it is applied (ADR-312); `NGY_UPDATE_SIGNER` pins the expected
+//! thumbprint app-side so a tampered manifest cannot drop or swap `signer`
+//! (ADR-313).
 
 use std::cmp::Ordering;
 use std::fs::{self, File};
@@ -346,7 +348,19 @@ pub fn fetch_manifest(source: &str) -> Result<UpdateManifest, String> {
 
 /// Compare the manifest against `current_version`; a newer one is `Available`.
 pub fn check(source: &str, current_version: &str) -> Result<CheckOutcome, String> {
+    check_pinned(source, current_version, None)
+}
+
+/// `check` with an app-side signer pin (ADR-313): when `pinned` is set, the
+/// manifest must carry the same `signer` before its version is even compared.
+pub fn check_pinned(
+    source: &str,
+    current_version: &str,
+    pinned: Option<&str>,
+) -> Result<CheckOutcome, String> {
+    let pinned = parse_signer_pin(pinned)?;
     let manifest = fetch_manifest(source)?;
+    resolve_update_signer(&manifest, pinned.as_deref())?;
     match compare_versions(&manifest.version, current_version)? {
         Ordering::Greater => Ok(CheckOutcome::Available(manifest)),
         _ => Ok(CheckOutcome::UpToDate {

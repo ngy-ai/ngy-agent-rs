@@ -3,8 +3,9 @@
 //! 更新源是 `NGY_UPDATE_URL`（环境变量或库旁 `.env`）指向的 `latest.json`；
 //! 没配就不联网、界面上也不出现更新条。安装版下载 `setup.exe` 后交给它静默
 //! 升级；便携版下载 zip、换掉 exe 与 README 后重启。清单带 `signer` 时先核对
-//! 下载产物的 Authenticode 签名者（ADR-312）。检查与下载都在后台线程，界面只读
-//! 状态；安装是唯一会退出窗口的动作（先起好等待本进程退出的助手脚本）。
+//! 下载产物的 Authenticode 签名者（ADR-312）；`NGY_UPDATE_SIGNER` 在应用侧固定
+//! 期望指纹，清单删掉或换掉 `signer` 都会被拒绝（ADR-313）。检查与下载都在后台
+//! 线程，界面只读状态；安装是唯一会退出窗口的动作（先起好等待本进程退出的助手脚本）。
 
 use std::path::PathBuf;
 
@@ -40,6 +41,18 @@ fn update_source() -> Option<String> {
     let value = std::env::var(update::MANIFEST_ENV).ok()?;
     let trimmed = value.trim();
     (!trimmed.is_empty()).then(|| trimmed.to_string())
+}
+
+/// `NGY_UPDATE_SIGNER` 去掉空白后的值；空串与未设置一样。`.env` 在启动时已由
+/// `env_file::load_env_file` 载入进程环境（ADR-313）。
+pub(crate) fn signer_pin_in(value: Option<&str>) -> Option<String> {
+    let value = value?;
+    let trimmed = value.trim();
+    (!trimmed.is_empty()).then(|| trimmed.to_string())
+}
+
+fn update_signer_pin() -> Option<String> {
+    signer_pin_in(std::env::var(update::SIGNER_ENV).ok().as_deref())
 }
 
 /// 走查钩子：`NGY_UPDATE_AUTO=1` 时，发现新版本就自动点「下载并安装」，下载校验
@@ -82,12 +95,15 @@ impl Shell {
         };
         self.update_epoch = self.update_epoch.wrapping_add(1);
         let epoch = self.update_epoch;
+        let pin = update_signer_pin();
         self.update = UpdatePhase::Checking { manual };
         cx.notify();
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_executor()
-                .spawn(async move { update::check(&source, env!("CARGO_PKG_VERSION")) })
+                .spawn(async move {
+                    update::check_pinned(&source, env!("CARGO_PKG_VERSION"), pin.as_deref())
+                })
                 .await;
             let Some(shell) = this.upgrade() else {
                 return;
@@ -138,7 +154,15 @@ impl Shell {
             format!("ngy-agent-{}-setup.exe", manifest.version)
         };
         let file_name = update::artifact_file_name(&artifact, &fallback);
-        let signer = manifest.signer.clone();
+        let signer = match update::resolve_update_signer(&manifest, update_signer_pin().as_deref())
+        {
+            Ok(signer) => signer,
+            Err(error) => {
+                self.update = UpdatePhase::Failed(error);
+                cx.notify();
+                return;
+            }
+        };
         self.update_epoch = self.update_epoch.wrapping_add(1);
         let epoch = self.update_epoch;
         self.update = UpdatePhase::Downloading(manifest.clone());
@@ -179,6 +203,15 @@ impl Shell {
         };
         let manifest = manifest.clone();
         let artifact = artifact.clone();
+        let signer = match update::resolve_update_signer(&manifest, update_signer_pin().as_deref())
+        {
+            Ok(signer) => signer,
+            Err(error) => {
+                self.update = UpdatePhase::Failed(error);
+                cx.notify();
+                return;
+            }
+        };
         let portable = portable_dir();
         let current_exe = match std::env::current_exe() {
             Ok(path) => path,
@@ -193,7 +226,7 @@ impl Shell {
             &current_exe,
             &artifact,
             &manifest.version,
-            manifest.signer.as_deref(),
+            signer.as_deref(),
         ) {
             Ok(script) => match update::spawn_helper(&script) {
                 Ok(()) => {

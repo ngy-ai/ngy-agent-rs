@@ -1,4 +1,4 @@
-//! Optional Authenticode signer pinning for downloaded updates (ADR-312).
+//! Optional Authenticode signer pinning for downloaded updates (ADR-312 / ADR-313).
 //!
 //! `latest.json` may carry `"signer": "<40-hex SHA-1 thumbprint>"`. When it
 //! does, the downloaded artifact must be Authenticode-signed by that
@@ -7,7 +7,9 @@
 //! zip. SHA-256 already protects the bytes against transport corruption and a
 //! mismatched manifest; pinning the signer makes a swapped artifact fail even
 //! if someone can rewrite the manifest's hash. The manifest itself is not
-//! signed, so the pin is only as trustworthy as the channel serving it.
+//! signed, so a manifest-only pin is only as trustworthy as the channel serving
+//! it. `NGY_UPDATE_SIGNER` pins the expected certificate app-side instead: a
+//! manifest that drops or changes `signer` is refused before any download.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -21,6 +23,41 @@ pub fn normalize_signer(thumbprint: &str) -> Option<String> {
         .collect();
     (cleaned.len() == 40 && cleaned.bytes().all(|byte| byte.is_ascii_hexdigit()))
         .then(|| cleaned.to_ascii_uppercase())
+}
+
+/// Environment variable (also read from the `.env` beside the database) that
+/// pins the expected update signer independently of the manifest (ADR-313).
+pub const SIGNER_ENV: &str = "NGY_UPDATE_SIGNER";
+
+/// Parse the app-side signer pin. Blank or absent means "not pinned".
+pub fn parse_signer_pin(value: Option<&str>) -> Result<Option<String>, String> {
+    let Some(value) = value.map(str::trim).filter(|text| !text.is_empty()) else {
+        return Ok(None);
+    };
+    normalize_signer(value)
+        .map(Some)
+        .ok_or_else(|| format!("{SIGNER_ENV} must be a 40-character certificate thumbprint"))
+}
+
+/// Decide which signer the downloaded artifact must carry. With a pin set the
+/// manifest must name the same certificate (missing or different is refused);
+/// without one the manifest's optional `signer` is used as before.
+pub fn resolve_update_signer(
+    manifest: &super::UpdateManifest,
+    pinned: Option<&str>,
+) -> Result<Option<String>, String> {
+    let Some(expected) = parse_signer_pin(pinned)? else {
+        return Ok(manifest.signer.clone());
+    };
+    match manifest.signer.as_deref() {
+        None => Err(format!(
+            "manifest has no \"signer\", but {SIGNER_ENV} pins {expected}"
+        )),
+        Some(actual) if actual.eq_ignore_ascii_case(&expected) => Ok(Some(expected)),
+        Some(actual) => Err(format!(
+            "manifest signer {actual} does not match {SIGNER_ENV} {expected}"
+        )),
+    }
 }
 
 /// Verify that `path` carries a valid Authenticode signature whose signer

@@ -8,11 +8,12 @@ use std::io::Write;
 use std::path::Path;
 
 use agent_rs::update::{
-    CheckOutcome, UpdateArtifact, UpdateManifest, apply, artifact_file_name, artifact_for, check,
-    cleanup_old_exe, compare_versions, download_and_verify, extract_portable_exe,
-    extract_portable_readme, fetch_manifest, installer_helper_script, normalize_signer,
-    old_exe_path, parse_manifest, parse_version, relaunch_helper_script, replace_portable_readme,
-    sha256_file, swap_portable_exe, verify_artifact_signature,
+    CheckOutcome, SIGNER_ENV, UpdateArtifact, UpdateManifest, apply, artifact_file_name,
+    artifact_for, check, check_pinned, cleanup_old_exe, compare_versions, download_and_verify,
+    extract_portable_exe, extract_portable_readme, fetch_manifest, installer_helper_script,
+    normalize_signer, old_exe_path, parse_manifest, parse_signer_pin, parse_version,
+    relaunch_helper_script, replace_portable_readme, resolve_update_signer, sha256_file,
+    swap_portable_exe, verify_artifact_signature,
 };
 
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -229,6 +230,52 @@ fn manifest_parses_and_normalises_optional_signer() {
 }
 
 #[test]
+fn app_signer_pin_requires_the_manifest_to_match() {
+    let hash = "a".repeat(64);
+    let thumbprint = "0123456789abcdef0123456789abcdef01234567";
+    let expected = thumbprint.to_uppercase();
+    let signed_text = format!(
+        r#"{{"version":"1.0.0","signer":"{expected}","portable":{{"url":"a.zip","sha256":"{hash}"}}}}"#
+    );
+    let signed = parse_manifest(&signed_text, "https://x.test/latest.json").unwrap();
+    let unsigned_text =
+        format!(r#"{{"version":"1.0.0","portable":{{"url":"a.zip","sha256":"{hash}"}}}}"#);
+    let unsigned = parse_manifest(&unsigned_text, "https://x.test/latest.json").unwrap();
+
+    // Blank or absent pin keeps the manifest's own optional signer.
+    assert_eq!(parse_signer_pin(None).unwrap(), None);
+    assert_eq!(parse_signer_pin(Some("  ")).unwrap(), None);
+    assert_eq!(
+        parse_signer_pin(Some(thumbprint)).unwrap(),
+        Some(expected.clone())
+    );
+    assert_eq!(
+        resolve_update_signer(&signed, None).unwrap(),
+        Some(expected.clone())
+    );
+    assert_eq!(resolve_update_signer(&unsigned, None).unwrap(), None);
+
+    // A pin accepts the same thumbprint in any formatting...
+    assert_eq!(
+        resolve_update_signer(&signed, Some(thumbprint)).unwrap(),
+        Some(expected.clone())
+    );
+    // ...and refuses a manifest that drops or changes it.
+    let missing = resolve_update_signer(&unsigned, Some(&expected)).unwrap_err();
+    assert!(
+        missing.contains(SIGNER_ENV) && missing.contains("no \"signer\""),
+        "{missing}"
+    );
+    let mismatch = resolve_update_signer(&signed, Some(&"B".repeat(40))).unwrap_err();
+    assert!(
+        mismatch.contains("does not match") && mismatch.contains(SIGNER_ENV),
+        "{mismatch}"
+    );
+    let invalid = parse_signer_pin(Some("not-a-thumbprint")).unwrap_err();
+    assert!(invalid.contains(SIGNER_ENV), "{invalid}");
+}
+
+#[test]
 fn verify_artifact_signature_without_signer_is_a_noop() {
     let dir = tempfile::tempdir().unwrap();
     let zip = dir.path().join("ngy.zip");
@@ -354,6 +401,43 @@ fn local_release_folder_checks_downloads_and_verifies() {
     let error = download_and_verify(&too_small, &downloads, "small.exe").unwrap_err();
     assert!(error.contains("size mismatch"), "{error}");
     assert!(!downloads.join("small.exe.part").exists());
+}
+
+#[test]
+fn check_pinned_rejects_a_manifest_without_the_pinned_signer() {
+    let dir = tempfile::tempdir().unwrap();
+    let hash = "a".repeat(64);
+    let manifest_path = dir.path().join("latest.json");
+    let source = manifest_path.to_string_lossy().into_owned();
+    let unsigned =
+        format!(r#"{{"version":"0.2.0","portable":{{"url":"a.zip","sha256":"{hash}"}}}}"#);
+    fs::write(&manifest_path, &unsigned).unwrap();
+    // Without a pin the manifest is still accepted.
+    assert!(matches!(
+        check(&source, "0.1.0").unwrap(),
+        CheckOutcome::Available(_)
+    ));
+    // With a pin, a manifest that lacks `signer` is refused before any download.
+    let pinned = "A".repeat(40);
+    let error = check_pinned(&source, "0.1.0", Some(&pinned)).unwrap_err();
+    assert!(error.contains(SIGNER_ENV), "{error}");
+
+    let signed = format!(
+        r#"{{"version":"0.2.0","signer":"{pinned}","portable":{{"url":"a.zip","sha256":"{hash}"}}}}"#
+    );
+    fs::write(&manifest_path, &signed).unwrap();
+    assert!(matches!(
+        check_pinned(&source, "0.1.0", Some(&pinned)).unwrap(),
+        CheckOutcome::Available(_)
+    ));
+    let error = check_pinned(&source, "0.1.0", Some(&"B".repeat(40))).unwrap_err();
+    assert!(error.contains("does not match"), "{error}");
+    // An invalid pin fails before the manifest is even read.
+    let error = check_pinned(&source, "0.1.0", Some("bogus")).unwrap_err();
+    assert!(error.contains(SIGNER_ENV), "{error}");
+    // Up-to-date manifests are validated against the pin as well.
+    let error = check_pinned(&source, "0.2.0", Some(&"B".repeat(40))).unwrap_err();
+    assert!(error.contains("does not match"), "{error}");
 }
 
 #[test]

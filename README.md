@@ -72,6 +72,7 @@ powershell -ExecutionPolicy Bypass -File tools\check.ps1
 | `CODE_INTERPRETER_PYTHON` | `code_interpreter` 使用的 Python 解释器 |
 | `CUA_DRIVER_BIN` | 桌面控制工具 `cua-driver` 可执行文件 |
 | `NGY_UPDATE_URL` | 更新清单 `latest.json` 的地址（http(s) 或本地路径）；不设则不检查更新 |
+| `NGY_UPDATE_SIGNER` | 应用侧固定的更新签名证书指纹（40 位 SHA-1）；设了它，清单必须带相同的 `signer`，否则拒绝更新 |
 | `NGY_UPDATE_AUTO` | 走查钩子：`1` 时自动走完更新条的「下载并安装」→「重启并安装」（`tools\release_smoke.ps1` 端到端冒烟用） |
 
 ## 打包发布
@@ -146,6 +147,9 @@ powershell -ExecutionPolicy Bypass -File tools\release_smoke.ps1
   安装版核对 `setup.exe`，便携版核对 zip 里的 `ngy-rust-agent.exe`；签名无效或指纹不符就拒绝安装并
   显示原因。清单本身没有签名，所以 `signer` 只在清单来源可信（HTTPS 或可信本地目录）时提供保护；
   未设 `signer` 的清单按原行为只校验 SHA-256。
+- 还可以在应用侧固定期望的证书指纹：设 `NGY_UPDATE_SIGNER`（环境变量，或与数据库同目录的 `.env`）
+  为 40 位 SHA-1 指纹后，清单必须带相同的 `signer`；清单缺 `signer`、指纹不符或 pin 格式不对都会在
+  检查阶段直接拒绝并在更新条显示原因，不会开始下载。这样即使清单被篡改、`signer` 被删掉，也换不了证书。
 - 安装版（没有 `portable.txt`）把下载好的 `setup.exe` 交给等待本进程退出的助手脚本，
   用 `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART` 静默升级（沿用上次的安装目录与权限模式），
   装完自动重新启动应用。
