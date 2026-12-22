@@ -26,6 +26,10 @@ use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 
+mod apply;
+
+pub use apply::apply;
+
 /// Environment variable (also read from the `.env` beside the database) that
 /// points at the manifest: an `http(s)://` URL or a local path.
 pub const MANIFEST_ENV: &str = "NGY_UPDATE_URL";
@@ -638,47 +642,4 @@ pub fn spawn_helper(script: &str) -> Result<(), String> {
 #[cfg(not(windows))]
 pub fn spawn_helper(_script: &str) -> Result<(), String> {
     Err("automatic update is only supported on Windows".to_string())
-}
-
-/// Perform the replacement for this process and return the helper script that
-/// relaunches the app once this process exits. The caller quits the app.
-pub fn apply(
-    portable: bool,
-    current_exe: &Path,
-    artifact: &Path,
-    version: &str,
-) -> Result<String, String> {
-    let pid = std::process::id();
-    if portable {
-        let parent = current_exe.parent().ok_or("current exe has no directory")?;
-        let staged_exe = parent.join(format!("{EXE_NAME}.{version}.new"));
-        let staged_readme = parent.join(format!("{README_NAME}.{version}.new"));
-        if let Err(error) = extract_portable_exe(artifact, &staged_exe) {
-            let _ = fs::remove_file(&staged_exe);
-            return Err(error);
-        }
-        if let Err(error) = extract_portable_readme(artifact, &staged_readme) {
-            let _ = fs::remove_file(&staged_exe);
-            let _ = fs::remove_file(&staged_readme);
-            return Err(error);
-        }
-        let old = match swap_portable_exe(current_exe, &staged_exe) {
-            Ok(old) => old,
-            Err(error) => {
-                let _ = fs::remove_file(&staged_exe);
-                let _ = fs::remove_file(&staged_readme);
-                return Err(error);
-            }
-        };
-        if let Err(error) = replace_portable_readme(&parent.join(README_NAME), &staged_readme) {
-            let _ = fs::remove_file(&staged_readme);
-            return match restore_portable_exe(current_exe, &old) {
-                Ok(()) => Err(error),
-                Err(rollback) => Err(format!("{error}; rollback failed: {rollback}")),
-            };
-        }
-        Ok(relaunch_helper_script(pid, current_exe))
-    } else {
-        Ok(installer_helper_script(pid, artifact, current_exe))
-    }
 }
