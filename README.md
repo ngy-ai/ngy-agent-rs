@@ -98,7 +98,13 @@ exe 同目录）。release 构建嵌入了应用图标（`assets/icon.ico`）、
   Русский。按系统 UI 语言自动选择（英文排第一作未匹配回退），六种都不匹配时才弹出选择框；
   静默安装可用 `/LANG=en|zh_CN|zh_TW|fr|de|ru` 指定。
 - `ISCC.exe` 不在 PATH 时，设 `NGY_ISCC` 指向它；找不到就只跳过安装器并打印提示，
-  也可以加 `-NoInstaller` 显式跳过。安装器目前未签名（没有代码签名证书）。
+  也可以加 `-NoInstaller` 显式跳过。
+- 可选 Authenticode 签名（ADR-307）：设 `NGY_SIGN_CERT` 为代码签名证书的 SHA-1 指纹
+  （`CurrentUser\My` 或 `LocalMachine\My`）或 `.pfx` 路径，PFX 有密码时设 `NGY_SIGN_PASS`；
+  `signtool.exe` 依次从 `NGY_SIGNTOOL`、PATH、Windows Kits 目录查找。默认用
+  `http://timestamp.digicert.com` 做 RFC 3161 时间戳（`NGY_SIGN_TIMESTAMP` 可换地址，`none`
+  关闭）。先签 exe 再打 zip、编完 setup 后再签，最后才写 `latest.json` 的摘要；不设
+  `NGY_SIGN_CERT` 时照旧跳过并打印提示。
 
 发布前可跑一条冒烟脚本核对 `dist\` 产物（约 1.5 分钟）：
 
@@ -107,7 +113,8 @@ powershell -ExecutionPolicy Bypass -File tools\release_smoke.ps1
 ```
 
 它校验 `latest.json` 的版本 / 大小 / SHA-256、便携 zip 的文件集与 exe 版本资源、安装器声明的
-六种语言；随后用合成的下一版本便携 zip 跑一次**便携版自动更新**：把当前 exe 尾部追加标记字节
+六种语言（若产物带 Authenticode 签名，还核对 zip 内 exe 与安装器的签名者一致；未签名则报告
+`ok unsigned release`）；随后用合成的下一版本便携 zip 跑一次**便携版自动更新**：把当前 exe 尾部追加标记字节
 （哈希改变、仍是可运行的 PE）并改动 README 以证明只替换 exe，经 `NGY_UPDATE_AUTO=1` 启动临时
 便携副本，核对 zip 下载校验到 `<便携目录>\updates`、exe 被换下、`.old` 在新实例启动时清理、
 `README.md` / `portable.txt` / `monitor_tasks.db` 仍留在 exe 旁、进程重启后不循环。安装器部分
@@ -140,7 +147,8 @@ powershell -ExecutionPolicy Bypass -File tools\release_smoke.ps1
   装完自动重新启动应用。
 - 便携版下载 zip，取出其中的 `ngy-rust-agent.exe` 与正在运行的 exe 换位（旧文件先改名
   为 `ngy-rust-agent.exe.old`，新实例启动时清理），再重新启动应用。
-- 校验失败或清单不合法时不安装，更新条显示原因并可重试；应用与安装器仍未签名。
+- 校验失败或清单不合法时不安装，更新条显示原因并可重试；应用与安装器默认未签名，设
+  `NGY_SIGN_CERT` 可让打包脚本签名（见「打包发布」）。
 
 ## 开发文档
 

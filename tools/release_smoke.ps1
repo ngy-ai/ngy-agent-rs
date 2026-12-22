@@ -1,4 +1,4 @@
-# Release smoke test for the dist/ artifacts (ADR-302 / ADR-303 / ADR-304 / ADR-305).
+# Release smoke test for the dist/ artifacts (ADR-302 / ADR-303 / ADR-304 / ADR-305 / ADR-307).
 #
 # Usage (from anywhere):
 #   powershell -ExecutionPolicy Bypass -File tools/release_smoke.ps1
@@ -9,7 +9,9 @@
 #   1. latest.json names the Cargo.toml version; every listed artifact is a
 #      plain file name inside dist with matching size and SHA-256.
 #   2. The portable zip holds exactly ngy-rust-agent.exe, README.md and
-#      portable.txt, and the exe version resource matches the manifest.
+#      portable.txt, and the exe version resource matches the manifest. If the
+#      exe is Authenticode-signed, the installer must carry the same signer;
+#      an unsigned release is accepted and reported as such.
 #   3. tools/installer.iss declares the app's six languages with English first
 #      (fallback) and ShowLanguageDialog=auto.
 #   4. A synthetic next-version portable zip is built from the extracted dist
@@ -157,9 +159,7 @@ function Invoke-Setup {
         try { $process.Kill() } catch { }
         throw "$Label timed out after $TimeoutSeconds s"
     }
-    if ($process.ExitCode -ne 0) {
-        throw "$Label failed with exit code $($process.ExitCode)"
-    }
+    if ($process.ExitCode -ne 0) { throw "$Label failed with exit code $($process.ExitCode)" }
 }
 
 function Get-IsccPath {
@@ -225,6 +225,19 @@ function Assert-InstallerLanguages {
     Write-Host "ok installer.iss languages (en, zh_CN, zh_TW, fr, de, ru)"
 }
 
+function Assert-Signature {
+    param([string]$Exe, [string]$Setup)
+    $sig = Get-AuthenticodeSignature -LiteralPath $Exe
+    if ($sig.Status -eq "NotSigned") { Write-Host "ok unsigned release"; return }
+    Assert-True ($null -ne $sig.SignerCertificate) "portable exe has no signer certificate"
+    if ($Setup) {
+        $other = Get-AuthenticodeSignature -LiteralPath $Setup
+        Assert-True ($null -ne $other.SignerCertificate) "installer has no signer certificate"
+        Assert-True ($other.SignerCertificate.Thumbprint -eq $sig.SignerCertificate.Thumbprint) "installer and portable exe are signed by different certificates"
+    }
+    Write-Host "ok Authenticode signature ($($sig.SignerCertificate.Thumbprint))"
+}
+
 $smokeOwnsShortcut = $false
 
 try {
@@ -232,8 +245,7 @@ try {
     $manifestPath = Join-Path $Dist "latest.json"
     Assert-True (Test-Path -LiteralPath $manifestPath) "latest.json not found in $Dist"
     $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    $cargoVersion = (Select-String -Path (Join-Path $root "Cargo.toml") -Pattern '^version\s*=\s*"([^"]+)"' |
-        Select-Object -First 1).Matches.Groups[1].Value
+    $cargoVersion = (Select-String -Path (Join-Path $root "Cargo.toml") -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
     Assert-True ($manifest.version -eq $cargoVersion) "latest.json version '$($manifest.version)' != Cargo.toml '$cargoVersion'"
     Assert-True ($null -ne $manifest.PSObject.Properties["notes"]) "latest.json is missing 'notes'"
     $portable = Read-Artifact -Manifest $manifest -Name "portable" -Folder $Dist -Required $true
@@ -264,6 +276,7 @@ try {
     $fileVersion = (Get-Item -LiteralPath $zipExe).VersionInfo.FileVersion.Trim()
     Assert-True ($fileVersion -eq "$cargoVersion.0") "portable exe FileVersion '$fileVersion' != '$cargoVersion.0'"
     Write-Host "ok portable zip (3 files, exe $fileVersion)"
+    Assert-Signature -Exe $zipExe -Setup $(if ($installer) { $installer.Path } else { "" })
 
     Assert-InstallerLanguages
 
@@ -451,9 +464,7 @@ try {
             if ($lang -eq "en") {
                 # Upgrade path: no /DIR and no /LANG — Inno Setup must reuse the
                 # previous app dir and language and keep a single uninstall entry.
-                Invoke-Setup -Path $setup -Label "upgrade (en)" -Arguments @(
-                    "/VERYSILENT", "/CURRENTUSER", "/SUPPRESSMSGBOXES", "/NORESTART"
-                )
+                Invoke-Setup -Path $setup -Label "upgrade (en)" -Arguments @("/VERYSILENT", "/CURRENTUSER", "/SUPPRESSMSGBOXES", "/NORESTART")
                 $item = Get-ItemProperty -LiteralPath $uninstallKey
                 $appPath = [string]$item."Inno Setup: App Path"
                 Assert-True ($appPath -ne "") "upgrade (en): Inno Setup: App Path is missing"
@@ -493,9 +504,7 @@ try {
             $item = Get-ItemProperty -LiteralPath $uninstallKey
             Assert-True ($item.DisplayVersion -eq $cargoVersion) "cross-version base: DisplayVersion '$($item.DisplayVersion)' != '$cargoVersion'"
             Assert-True ($item."Inno Setup: Language" -eq "fr") "cross-version base: language '$($item."Inno Setup: Language")' != 'fr'"
-            Invoke-Setup -Path $nextSetup -Label "cross-version upgrade ($nextVersion)" -Arguments @(
-                "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
-            )
+            Invoke-Setup -Path $nextSetup -Label "cross-version upgrade ($nextVersion)" -Arguments @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
             $item = Get-ItemProperty -LiteralPath $uninstallKey
             Assert-True ($item.DisplayVersion -eq $nextVersion) "cross-version upgrade: DisplayVersion '$($item.DisplayVersion)' != '$nextVersion'"
             $appPath = [string]$item."Inno Setup: App Path"

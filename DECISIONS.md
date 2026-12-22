@@ -10485,3 +10485,35 @@ Consequences:
 - 任务台附件按钮在跨进程轮询活跃时打开原生选择器不再 panic；加号图标与「添加文件或图片」语义一致。
 - 验证：`cargo test --bin ngy-rust-agent composer_rich` 14 项通过；`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；根包 394 项通过。全工作区 `cargo test --workspace --no-fail-fast` 中既有 `real_driver_list_apps_renders_when_installed` 因本机未启动 `cua-driver` 失败（ADR-304 同款环境限制），`idle_auto_claim_matches_the_source` 并行负载下偶发失败、单独重跑通过。实机走查（隔离临时 `NGY_DB` / `NGY_UI` + `NGY_PAGE=tasks`）：截图确认加号图标；点击弹出系统「打开」对话框并保持打开超过 2.5 秒（跨进程轮询多次触发）进程仍存活；选中 `E:\projects\ngy-rust-agent\README.md` 后输入区插入 `README.md` chip；临时库与截图已清理。
 - 变红验证：临时改回同步 `pick_attachment(owner)` → `the_attach_button_spawns_the_picker_and_draws_a_plus` 报「附件按钮必须在前台任务里开原生对话框」；临时换回 `IconName::Paperclip` → 同用例报「附件按钮要改成加号图标（ADR-306）」；复原后通过。
+
+## ADR-307 — 可选 Authenticode 代码签名接入打包流程
+
+Status: Accepted (2026-12-22)
+
+Context:
+
+- ADR-283 / ADR-298 / ADR-299 的发布产物（exe、便携 zip、Inno Setup 安装器）一直未签名；SmartScreen 对下载的包提示未知发布者，ADR-298 / ADR-301 / ADR-305 的边界里也一直记着「未签名，需要证书」。正式代码签名证书是外部依赖，但签名接线本身可以先用本机自签证书验证。
+- 本机有 Windows Kits 10.0.26100.0 的 `signtool.exe` 与 `New-SelfSignedCertificate`，可生成临时自签代码签名证书做端到端验证，测完即删。
+
+Decision:
+
+1. `tools/package.ps1` 支持可选签名，由环境变量驱动（与 `NGY_ISCC` 同一风格）：
+   - `NGY_SIGN_CERT`：代码签名证书的 SHA-1 指纹（自动查 `CurrentUser\My` / `LocalMachine\My`，后者加 `/sm`）或 `.pfx` 路径；未设置则跳过签名并打印提示。
+   - `NGY_SIGN_PASS`：PFX 密码（可选，有才传 `/p`）。
+   - `NGY_SIGN_TIMESTAMP`：RFC 3161 时间戳 URL，默认 `http://timestamp.digicert.com`（`/tr <url> /td sha256`）；设为 `none` / `off` / `-` 关闭。
+   - `NGY_SIGNTOOL`：显式指定 `signtool.exe`；否则依次查 PATH 与 Windows Kits 10 `bin\<ver>\x64\signtool.exe`。
+   - 统一用 `/fd sha256 /d "ngy agent"`；签完立刻用 `Get-AuthenticodeSignature` 核对 `SignerCertificate` 存在且（已知时）指纹匹配。
+2. 顺序固定为「先签 dist 暂存 exe 再打 zip、ISCC 编完 setup 后再签、最后才写 `latest.json` 摘要」：zip 与 `latest.json` 的 SHA-256 都覆盖签名后的字节；`target\release\ngy-rust-agent.exe` 本身不签。
+3. `tools/release_smoke.ps1` 在 zip 校验后加 `Assert-Signature`：产物未签名时打印 `ok unsigned release`；已签名时要求 zip 内 exe 与 setup 都有签名者且指纹一致，否则失败。
+4. 测试：`src/tests/package.rs` 新增 `optional_code_signing_is_wired`（环境变量、参数、校验与「exe 先签后压缩 / setup 先签后写清单」顺序），`release_smoke_script_is_wired` 钉签名检查接线；README、AGENTS、MAP、GLOSSARY 同步。
+
+Deviations:
+
+- 自签证书不在受信任根里，`Get-AuthenticodeSignature` 的 `Status` 为 `UnknownError`（链不受信），验证只核对 `SignerCertificate` 指纹与签名存在；正式证书由系统信任链决定 `Status=Valid`。
+- PFX 密码经 `/p` 传给 signtool，签名期间进程命令行可见；生产环境优先用证书存储 + 指纹模式。
+
+Consequences:
+
+- 不设 `NGY_SIGN_CERT` 时打包行为与之前完全一致（未签名，打印跳过提示）；设了就得到 exe / zip 内 exe / setup 全部签名、且 `latest.json` 摘要对应的发布包，拿到正式证书即可直接出签名包。
+- 验证：用临时自签代码签名证书实测两种模式——指纹（`CurrentUser\My`，`NGY_SIGN_TIMESTAMP=none`）与 PFX + 密码（默认 DigiCert RFC 3161 时间戳，`TimeStamperCertificate` 非空）；两种模式下 dist exe 与 setup 的 `SignerCertificate.Thumbprint` 均为测试证书、zip 内 exe 已签、`latest.json` 两个摘要与文件一致。签名版 `tools/release_smoke.ps1` 全量通过（`ok Authenticode signature (30A7…)`，含六语安装 / 跨版本升级 / 自动更新）；未签名版打印 `ok unsigned release`。错误路径：非法 `NGY_SIGN_CERT`、指纹不在存储、PFX 密码错误均非零退出并给出明确信息。变红验证：临时把 exe 签名调用挪到 `Compress-Archive` 之后 → `optional_code_signing_is_wired` 报 `the portable exe must be signed before zipping`；临时把签名者比较改成 `-ne` → 冒烟报 `installer and portable exe are signed by different certificates`；复原后通过。测试证书与临时 PFX 已删除，当前仓库仍无证书、默认产物未签名。
+- 质量门：`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace --no-fail-fast -- --skip real_driver_list_apps_renders_when_installed` 896 项通过（新增 1 项）。

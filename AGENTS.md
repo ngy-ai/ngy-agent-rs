@@ -30,7 +30,7 @@ junction，两边看到的是同一批文件（ADR-002）。
 | `crates/checkpoint-rs/` | 任务检查点：工作区外私有 git 仓库、任务基线 / 分支 / 快照、变更 / 差异 / 冲突 / 撤销与清理（ADR-222） |
 | `usage-rs/` | 移植单元 3 的 pyo3 扩展，不参与 GUI 构建，只作等价性证据；**不在 workspace 里** |
 | `tools/shot.py` | Windows 截图 / 点击 / 取色，ctypes 手写，不依赖 Pillow 或 `Add-Type` |
-| `tools/gen_icon.py` · `tools/package.ps1` · `tools/installer.iss` · `tools/release_smoke.ps1` | 按源 favicon 生成 `assets/icon.png` / `icon.ico` · 构建 release 并打包 `dist/ngy-agent-<version>-windows-x64.zip`；有 Inno Setup 时顺带编六语界面的 `dist/ngy-agent-<version>-windows-x64-setup.exe`；两者之后写更新清单 `dist/latest.json`；`release_smoke.ps1` 复核清单、zip、便携版自动更新（合成下一版本 zip、换 exe、重启、`.old` 清理）、安装器六语安装 / 覆盖升级 / 跨版本升级 / 卸载与真实安装器的自动更新端到端（`NGY_UPDATE_AUTO=1`）（ADR-283 / ADR-298 / ADR-299 / ADR-301 / ADR-302 / ADR-303 / ADR-304 / ADR-305） |
+| `tools/gen_icon.py` · `tools/package.ps1` · `tools/installer.iss` · `tools/release_smoke.ps1` | 按源 favicon 生成 `assets/icon.png` / `icon.ico` · 构建 release 并打包 `dist/ngy-agent-<version>-windows-x64.zip`；有 Inno Setup 时顺带编六语界面的 `dist/ngy-agent-<version>-windows-x64-setup.exe`；可选 Authenticode 签名（`NGY_SIGN_CERT` 指纹或 `.pfx`、`NGY_SIGN_PASS`、`NGY_SIGN_TIMESTAMP`、`NGY_SIGNTOOL`，先签 exe 再压 zip、编完 setup 再签、最后写清单）；两者之后写更新清单 `dist/latest.json`；`release_smoke.ps1` 复核清单、zip、签名一致性、便携版自动更新（合成下一版本 zip、换 exe、重启、`.old` 清理）、安装器六语安装 / 覆盖升级 / 跨版本升级 / 卸载与真实安装器的自动更新端到端（`NGY_UPDATE_AUTO=1`）（ADR-283 / ADR-298 / ADR-299 / ADR-301 / ADR-302 / ADR-303 / ADR-304 / ADR-305 / ADR-307） |
 | `MAP.md` · `DECISIONS.md` · `GLOSSARY.md` | 单元进度 · ADR · 术语与命名硬约束 |
 
 ## 规则

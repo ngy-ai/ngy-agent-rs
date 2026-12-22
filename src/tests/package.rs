@@ -266,6 +266,11 @@ fn release_smoke_script_is_wired() {
         "ngy-rust-agent.exe.old",
         "portable-update-localappdata",
         "DisplayVersion",
+        "Assert-Signature",
+        "Get-AuthenticodeSignature",
+        "ok unsigned release",
+        "signed by different certificates",
+        "Authenticode signature",
         "release smoke passed",
     ] {
         assert!(
@@ -302,6 +307,69 @@ fn release_smoke_script_is_wired() {
         "自动更新",
         "便携版自动更新",
         "ngy agent.lnk",
+        "NGY_SIGN_CERT",
+        "Authenticode",
+        "ok unsigned release",
+    ] {
+        assert!(readme.contains(needle), "README.md missing {needle}");
+    }
+}
+
+// ADR-307: 可选 Authenticode 签名。NGY_SIGN_CERT 给证书指纹（CurrentUser/LocalMachine
+// 的 My 存储）或 .pfx 路径，NGY_SIGN_PASS / NGY_SIGN_TIMESTAMP 可选，signtool 从
+// NGY_SIGNTOOL、PATH 或 Windows Kits 查找；exe 在压缩 zip 前签，setup 在编译后、
+// 写 latest.json 前签；没配证书时跳过并提示。
+#[test]
+fn optional_code_signing_is_wired() {
+    let package = include_str!("../../tools/package.ps1");
+    for needle in [
+        "NGY_SIGN_CERT",
+        "NGY_SIGN_PASS",
+        "NGY_SIGN_TIMESTAMP",
+        "NGY_SIGNTOOL",
+        "signtool.exe",
+        "Invoke-SignFile",
+        "/fd",
+        "sha256",
+        "/sha1",
+        "/sm",
+        "/tr",
+        "/td",
+        "Get-AuthenticodeSignature",
+        "SignerCertificate",
+        "code signing not configured; skipped signing",
+        "signtool failed to sign",
+    ] {
+        assert!(
+            package.contains(needle),
+            "tools/package.ps1 missing {needle}"
+        );
+    }
+    let sign_exe = package
+        .find("Invoke-SignFile -Config $sign -Path (Join-Path $stage \"ngy-rust-agent.exe\")")
+        .expect("portable exe signing call");
+    let zip = package.find("Compress-Archive").expect("zip step");
+    assert!(
+        sign_exe < zip,
+        "the portable exe must be signed before zipping"
+    );
+    let sign_setup = package
+        .find("Invoke-SignFile -Config $sign -Path (Join-Path $root \"dist\\$name-setup.exe\")")
+        .expect("installer signing call");
+    let manifest = package
+        .find("$manifestPath = Join-Path $root \"dist\\latest.json\"")
+        .expect("manifest step");
+    assert!(
+        sign_setup < manifest,
+        "the installer must be signed before latest.json is written"
+    );
+    let readme = include_str!("../../README.md");
+    for needle in [
+        "NGY_SIGN_CERT",
+        "NGY_SIGN_PASS",
+        "NGY_SIGN_TIMESTAMP",
+        "signtool",
+        "Authenticode",
     ] {
         assert!(readme.contains(needle), "README.md missing {needle}");
     }
