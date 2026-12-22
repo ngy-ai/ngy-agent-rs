@@ -10682,3 +10682,4 @@ Consequences:
 - 验证：`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace --no-fail-fast` 918 项通过（新增 3 项）。
 - 变红验证：临时让 `resolve_update_signer` 忽略 pin → `app_signer_pin_requires_the_manifest_to_match` 与 `check_pinned_rejects_a_manifest_without_the_pinned_signer` 失败；临时把 `src/update.rs` 的 `check_pinned` 换回 `check` → `update_is_wired_into_the_shell` 报 `update.rs missing update::check_pinned(`；复原后全绿。
 - 实机验证：临时自签证书签一份 exe 并打成便携 zip，清单带 `signer`；把 `NGY_UPDATE_SIGNER` 写进便携目录 `.env`（不设进程环境变量），`NGY_UPDATE_AUTO=1` 走完下载 → 签名校验 → 换 exe / README → 重启且不循环。清单缺 `signer`、`signer` 不符、`NGY_UPDATE_SIGNER` 非法三种情况均在检查阶段拒绝，无 `updates/` 下载目录，窗口更新条分别显示对应原因（实拍确认）。测试证书与临时目录已清理。
+- 最终 `dist` 冒烟：首次运行在既有 `.old` 清理检查处超时一次，随后完整冒烟与连续 3 次 `-NoInstaller` 便携段均通过；本轮未改该路径，判定为测试进程句柄 / 文件锁的瞬时问题。
