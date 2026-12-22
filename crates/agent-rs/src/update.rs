@@ -1,6 +1,6 @@
 //! Self-update (ADR-299): manifest parsing, version ordering, a SHA-256
 //! verified download, and the two replacement strategies — run the Inno Setup
-//! installer for an installed copy, swap the exe for a portable copy.
+//! installer for an installed copy, swap the exe and README for a portable copy.
 //!
 //! The manifest is a small JSON document published beside the release files:
 //!
@@ -32,6 +32,8 @@ pub const MANIFEST_ENV: &str = "NGY_UPDATE_URL";
 
 /// The executable's name beside the portable exe and at the root of the zip.
 pub const EXE_NAME: &str = "ngy-rust-agent.exe";
+/// The portable README, refreshed on update; `portable.txt` and user data stay put.
+const README_NAME: &str = "README.md";
 
 const READ_CHUNK: usize = 64 * 1024;
 /// A manifest is a few hundred bytes; a megabyte is already a mistake.
@@ -496,25 +498,35 @@ pub fn download_and_verify(
     Ok(target)
 }
 
-/// Copy `ngy-rust-agent.exe` out of the portable zip to `dest`.
-pub fn extract_portable_exe(zip_path: &Path, dest: &Path) -> Result<(), String> {
+fn extract_portable_entry(zip_path: &Path, entry_name: &str, dest: &Path) -> Result<(), String> {
     let file =
         File::open(zip_path).map_err(|error| format!("open {}: {error}", zip_path.display()))?;
     let mut archive = zip::ZipArchive::new(file)
         .map_err(|error| format!("read {}: {error}", zip_path.display()))?;
     let mut entry = archive
-        .by_name(EXE_NAME)
-        .map_err(|_| format!("{} does not contain {EXE_NAME}", zip_path.display()))?;
+        .by_name(entry_name)
+        .map_err(|_| format!("{} does not contain {entry_name}", zip_path.display()))?;
     if let Some(parent) = dest.parent() {
         fs::create_dir_all(parent)
             .map_err(|error| format!("create {}: {error}", parent.display()))?;
     }
     let mut out =
         File::create(dest).map_err(|error| format!("create {}: {error}", dest.display()))?;
-    std::io::copy(&mut entry, &mut out).map_err(|error| format!("extract {EXE_NAME}: {error}"))?;
+    std::io::copy(&mut entry, &mut out)
+        .map_err(|error| format!("extract {entry_name}: {error}"))?;
     out.flush()
         .map_err(|error| format!("write {}: {error}", dest.display()))?;
     Ok(())
+}
+
+/// Copy `ngy-rust-agent.exe` out of the portable zip to `dest`.
+pub fn extract_portable_exe(zip_path: &Path, dest: &Path) -> Result<(), String> {
+    extract_portable_entry(zip_path, EXE_NAME, dest)
+}
+
+/// Copy `README.md` out of the portable zip to `dest`.
+pub fn extract_portable_readme(zip_path: &Path, dest: &Path) -> Result<(), String> {
+    extract_portable_entry(zip_path, README_NAME, dest)
 }
 
 /// Where the previous exe is parked while the new one takes its place.
@@ -540,6 +552,18 @@ pub fn swap_portable_exe(current_exe: &Path, staged: &Path) -> Result<PathBuf, S
         return Err(format!("replace {}: {error}", current_exe.display()));
     }
     Ok(old)
+}
+
+/// Put the updated README in place (same directory, so rename replaces it).
+pub fn replace_portable_readme(current: &Path, staged: &Path) -> Result<(), String> {
+    fs::rename(staged, current).map_err(|error| format!("replace {}: {error}", current.display()))
+}
+
+fn restore_portable_exe(current_exe: &Path, old_exe: &Path) -> Result<(), String> {
+    fs::remove_file(current_exe)
+        .map_err(|error| format!("remove {}: {error}", current_exe.display()))?;
+    fs::rename(old_exe, current_exe)
+        .map_err(|error| format!("restore {}: {error}", current_exe.display()))
 }
 
 /// Remove `<exe>.old` left behind by a portable update. Best effort: the new
@@ -627,11 +651,31 @@ pub fn apply(
     let pid = std::process::id();
     if portable {
         let parent = current_exe.parent().ok_or("current exe has no directory")?;
-        let staged = parent.join(format!("{EXE_NAME}.{version}.new"));
-        extract_portable_exe(artifact, &staged)?;
-        if let Err(error) = swap_portable_exe(current_exe, &staged) {
-            let _ = fs::remove_file(&staged);
+        let staged_exe = parent.join(format!("{EXE_NAME}.{version}.new"));
+        let staged_readme = parent.join(format!("{README_NAME}.{version}.new"));
+        if let Err(error) = extract_portable_exe(artifact, &staged_exe) {
+            let _ = fs::remove_file(&staged_exe);
             return Err(error);
+        }
+        if let Err(error) = extract_portable_readme(artifact, &staged_readme) {
+            let _ = fs::remove_file(&staged_exe);
+            let _ = fs::remove_file(&staged_readme);
+            return Err(error);
+        }
+        let old = match swap_portable_exe(current_exe, &staged_exe) {
+            Ok(old) => old,
+            Err(error) => {
+                let _ = fs::remove_file(&staged_exe);
+                let _ = fs::remove_file(&staged_readme);
+                return Err(error);
+            }
+        };
+        if let Err(error) = replace_portable_readme(&parent.join(README_NAME), &staged_readme) {
+            let _ = fs::remove_file(&staged_readme);
+            return match restore_portable_exe(current_exe, &old) {
+                Ok(()) => Err(error),
+                Err(rollback) => Err(format!("{error}; rollback failed: {rollback}")),
+            };
         }
         Ok(relaunch_helper_script(pid, current_exe))
     } else {

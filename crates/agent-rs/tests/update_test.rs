@@ -9,9 +9,9 @@ use std::path::Path;
 
 use agent_rs::update::{
     CheckOutcome, UpdateArtifact, UpdateManifest, apply, artifact_file_name, artifact_for, check,
-    cleanup_old_exe, compare_versions, download_and_verify, extract_portable_exe, fetch_manifest,
-    installer_helper_script, old_exe_path, parse_manifest, parse_version, relaunch_helper_script,
-    sha256_file, swap_portable_exe,
+    cleanup_old_exe, compare_versions, download_and_verify, extract_portable_exe,
+    extract_portable_readme, fetch_manifest, installer_helper_script, old_exe_path, parse_manifest,
+    parse_version, relaunch_helper_script, replace_portable_readme, sha256_file, swap_portable_exe,
 };
 
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -22,16 +22,26 @@ fn sha256_hex(bytes: &[u8]) -> String {
         .collect()
 }
 
-fn write_portable_zip(path: &Path, exe_bytes: &[u8]) {
+fn write_zip(path: &Path, entries: &[(&str, &[u8])]) {
     let file = fs::File::create(path).expect("create zip");
     let mut writer = zip::ZipWriter::new(file);
     let options = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated);
-    writer
-        .start_file("ngy-rust-agent.exe", options)
-        .expect("start entry");
-    writer.write_all(exe_bytes).expect("write entry");
+    for (name, bytes) in entries {
+        writer.start_file(*name, options).expect("start entry");
+        writer.write_all(bytes).expect("write entry");
+    }
     writer.finish().expect("finish zip");
+}
+
+fn write_portable_zip(path: &Path, exe_bytes: &[u8], readme_bytes: &[u8]) {
+    write_zip(
+        path,
+        &[
+            ("ngy-rust-agent.exe", exe_bytes),
+            ("README.md", readme_bytes),
+        ],
+    );
 }
 
 #[test]
@@ -293,13 +303,23 @@ fn portable_zip_extracts_swaps_and_cleans_up() {
     let dir = tempfile::tempdir().unwrap();
     let zip_path = dir.path().join("ngy-agent-0.2.0-windows-x64.zip");
     let new_exe = b"new exe bytes";
-    write_portable_zip(&zip_path, new_exe);
+    let new_readme = b"new readme bytes";
+    write_portable_zip(&zip_path, new_exe, new_readme);
 
     let current = dir.path().join("ngy-rust-agent.exe");
     fs::write(&current, b"old exe bytes").unwrap();
     let staged = dir.path().join("ngy-rust-agent.exe.0.2.0.new");
     extract_portable_exe(&zip_path, &staged).unwrap();
     assert_eq!(fs::read(&staged).unwrap(), new_exe);
+
+    let staged_readme = dir.path().join("README.md.0.2.0.new");
+    extract_portable_readme(&zip_path, &staged_readme).unwrap();
+    assert_eq!(fs::read(&staged_readme).unwrap(), new_readme);
+    let current_readme = dir.path().join("README.md");
+    fs::write(&current_readme, b"old readme bytes").unwrap();
+    replace_portable_readme(&current_readme, &staged_readme).unwrap();
+    assert_eq!(fs::read(&current_readme).unwrap(), new_readme);
+    assert!(!staged_readme.exists());
 
     let old = swap_portable_exe(&current, &staged).unwrap();
     assert_eq!(old, old_exe_path(&current));
@@ -312,21 +332,18 @@ fn portable_zip_extracts_swaps_and_cleans_up() {
     assert!(!old.exists());
     assert!(!cleanup_old_exe(&current));
 
-    // A zip without the exe is refused instead of producing an empty file.
+    // A zip without the exe or README is refused instead of producing an empty file.
     let bad_zip = dir.path().join("bad.zip");
-    {
-        let file = fs::File::create(&bad_zip).unwrap();
-        let mut writer = zip::ZipWriter::new(file);
-        let options = zip::write::SimpleFileOptions::default();
-        writer.start_file("README.md", options).unwrap();
-        writer.write_all(b"readme").unwrap();
-        writer.finish().unwrap();
-    }
+    write_zip(&bad_zip, &[("README.md", b"readme")]);
     let error = extract_portable_exe(&bad_zip, &dir.path().join("x.exe")).unwrap_err();
     assert!(
         error.contains("does not contain ngy-rust-agent.exe"),
         "{error}"
     );
+    let exe_only = dir.path().join("exe-only.zip");
+    write_zip(&exe_only, &[("ngy-rust-agent.exe", b"exe")]);
+    let error = extract_portable_readme(&exe_only, &dir.path().join("README.md")).unwrap_err();
+    assert!(error.contains("does not contain README.md"), "{error}");
 }
 
 #[test]
@@ -379,12 +396,56 @@ fn apply_picks_installer_or_portable_swap() {
 
     // Portable copy: the exe is swapped in place and the helper only relaunches.
     let zip = dir.path().join("ngy-agent-0.2.0-windows-x64.zip");
-    write_portable_zip(&zip, b"new exe");
+    write_portable_zip(&zip, b"new exe", b"new readme");
+    let readme = dir.path().join("README.md");
+    let marker = dir.path().join("portable.txt");
+    let database = dir.path().join("monitor_tasks.db");
+    fs::write(&readme, b"old readme").unwrap();
+    fs::write(&marker, b"marker").unwrap();
+    fs::write(&database, b"database").unwrap();
     let script = apply(true, &current, &zip, "0.2.0").unwrap();
     assert!(script.contains("Wait-Process -Id"), "{script}");
     assert!(!script.contains("VERYSILENT"), "{script}");
     assert_eq!(fs::read(&current).unwrap(), b"new exe");
+    assert_eq!(fs::read(&readme).unwrap(), b"new readme");
+    assert_eq!(fs::read(&marker).unwrap(), b"marker");
+    assert_eq!(fs::read(&database).unwrap(), b"database");
+    assert!(!dir.path().join("README.md.0.2.0.new").exists());
     assert_eq!(fs::read(old_exe_path(&current)).unwrap(), b"old exe");
+}
+
+#[test]
+fn portable_apply_rolls_back_exe_when_readme_cannot_be_replaced() {
+    let dir = tempfile::tempdir().unwrap();
+    let current = dir.path().join("ngy-rust-agent.exe");
+    fs::write(&current, b"old exe").unwrap();
+    // A directory at README.md makes the final rename fail after the exe swap.
+    fs::create_dir(dir.path().join("README.md")).unwrap();
+    let zip = dir.path().join("ngy-agent-0.2.0-windows-x64.zip");
+    write_portable_zip(&zip, b"new exe", b"new readme");
+
+    let error = apply(true, &current, &zip, "0.2.0").unwrap_err();
+    assert!(error.contains("README.md"), "{error}");
+    assert_eq!(fs::read(&current).unwrap(), b"old exe");
+    assert!(!old_exe_path(&current).exists());
+    assert!(!dir.path().join("ngy-rust-agent.exe.0.2.0.new").exists());
+    assert!(!dir.path().join("README.md.0.2.0.new").exists());
+    assert!(dir.path().join("README.md").is_dir());
+}
+
+#[test]
+fn portable_apply_requires_readme_before_swapping_exe() {
+    let dir = tempfile::tempdir().unwrap();
+    let current = dir.path().join("ngy-rust-agent.exe");
+    fs::write(&current, b"old exe").unwrap();
+    let zip = dir.path().join("ngy-agent-0.2.0-windows-x64.zip");
+    write_zip(&zip, &[("ngy-rust-agent.exe", b"new exe")]);
+
+    let error = apply(true, &current, &zip, "0.2.0").unwrap_err();
+    assert!(error.contains("does not contain README.md"), "{error}");
+    assert_eq!(fs::read(&current).unwrap(), b"old exe");
+    assert!(!old_exe_path(&current).exists());
+    assert!(!dir.path().join("ngy-rust-agent.exe.0.2.0.new").exists());
 }
 
 #[test]

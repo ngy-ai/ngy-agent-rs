@@ -115,9 +115,9 @@ powershell -ExecutionPolicy Bypass -File tools\release_smoke.ps1
 它校验 `latest.json` 的版本 / 大小 / SHA-256、便携 zip 的文件集与 exe 版本资源、安装器声明的
 六种语言（若产物带 Authenticode 签名，还核对 zip 内 exe 与安装器的签名者一致；未签名则报告
 `ok unsigned release`）；随后用合成的下一版本便携 zip 跑一次**便携版自动更新**：把当前 exe 尾部追加标记字节
-（哈希改变、仍是可运行的 PE）并改动 README 以证明只替换 exe，经 `NGY_UPDATE_AUTO=1` 启动临时
-便携副本，核对 zip 下载校验到 `<便携目录>\updates`、exe 被换下、`.old` 在新实例启动时清理、
-`README.md` / `portable.txt` / `monitor_tasks.db` 仍留在 exe 旁、进程重启后不循环。安装器部分
+（哈希改变、仍是可运行的 PE）并改动 README 以证明它被刷新，经 `NGY_UPDATE_AUTO=1` 启动临时
+便携副本，核对 zip 下载校验到 `<便携目录>\updates`、exe 被换下、`README.md` 更新为合成版本、
+`.old` 在新实例启动时清理、`portable.txt` / `monitor_tasks.db` 仍留在 exe 旁、进程重启后不循环。安装器部分
 再对六种 `/LANG=` 逐一静默安装（卸载键里的 `Inno Setup: Language` 必须等于请求语言，开始菜单
 快捷方式必须指向临时安装的 exe）、对 `en` 做一次不带 `/DIR` 的覆盖安装（验证沿用上次目录 /
 语言且只有一个卸载项），最后逐一静默卸载并确认安装目录、卸载键与快捷方式清空。随后（找得到
@@ -146,7 +146,8 @@ powershell -ExecutionPolicy Bypass -File tools\release_smoke.ps1
   用 `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART` 静默升级（沿用上次的安装目录与权限模式），
   装完自动重新启动应用。
 - 便携版下载 zip，取出其中的 `ngy-rust-agent.exe` 与正在运行的 exe 换位（旧文件先改名
-  为 `ngy-rust-agent.exe.old`，新实例启动时清理），再重新启动应用。
+  为 `ngy-rust-agent.exe.old`，新实例启动时清理），同时用包里的 `README.md` 刷新说明文件；
+  `portable.txt` 与数据库等用户数据保持不动，随后重新启动应用。
 - 校验失败或清单不合法时不安装，更新条显示原因并可重试；应用与安装器默认未签名，设
   `NGY_SIGN_CERT` 可让打包脚本签名（见「打包发布」）。
 

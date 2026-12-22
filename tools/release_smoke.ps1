@@ -1,4 +1,4 @@
-# Release smoke test for the dist/ artifacts (ADR-302 / ADR-303 / ADR-304 / ADR-305 / ADR-307).
+# Release smoke test for the dist/ artifacts (ADR-302 / ADR-303 / ADR-304 / ADR-305 / ADR-307 / ADR-311).
 #
 # Usage (from anywhere):
 #   powershell -ExecutionPolicy Bypass -File tools/release_smoke.ps1
@@ -17,11 +17,11 @@
 #   4. A synthetic next-version portable zip is built from the extracted dist
 #      zip (the exe gets trailing marker bytes so its hash changes while it
 #      stays a runnable PE; the README gets a marker line so the test can prove
-#      the update only replaces the exe) and published in a local manifest.
-#      A temp portable copy is started with NGY_UPDATE_AUTO=1: it must download
-#      + verify the zip under <portable>\updates, swap its own exe, relaunch
+#      it is refreshed) and published in a local manifest. A temp portable copy
+#      is started with NGY_UPDATE_AUTO=1: it must download + verify the zip
+#      under <portable>\updates, swap its own exe, refresh README.md, relaunch
 #      via the helper, clean up the parked .old file, keep the database /
-#      README / portable.txt beside the exe, and stay up (no update loop).
+#      portable.txt beside the exe, and stay up (no update loop).
 #   5. Unless -NoInstaller: each of en / zh_CN / zh_TW / fr / de / ru is
 #      silent-installed into its own temp folder; the uninstall key must record
 #      that exact language, the installed exe / README hashes must equal the
@@ -283,9 +283,8 @@ try {
     # ---- Portable auto-update end-to-end: build a synthetic next-version zip
     # from the extracted dist zip (the exe gets trailing marker bytes so its
     # hash changes while it stays a runnable PE; the README gets a marker line
-    # so we can prove only the exe is replaced), publish it in a local
-    # manifest, and let a temp portable copy update itself through the
-    # walkthrough hook. ----
+    # so we can prove it is refreshed), publish it in a local manifest, and
+    # let a temp portable copy update itself through the walkthrough hook. ----
     $running = @(Get-Process -Name "ngy-rust-agent" -ErrorAction SilentlyContinue)
     Assert-True ($running.Count -eq 0) "close ngy-rust-agent before running the release smoke (found $($running.Count) process(es))"
 
@@ -307,7 +306,7 @@ try {
     $nextExeSha = Get-Sha256 -Path $nextExe
     Assert-True ($nextExeSha -ne $zipExeSha) "portable auto-update: synthetic exe did not change"
     $nextReadme = Join-Path $nextStage "README.md"
-    [System.IO.File]::AppendAllText($nextReadme, "`nSynthetic next-version README: the portable update must not replace README.md.`n", (New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::AppendAllText($nextReadme, "`nSynthetic next-version README: the portable update must refresh README.md.`n", (New-Object System.Text.UTF8Encoding($false)))
     $nextReadmeSha = Get-Sha256 -Path $nextReadme
     Assert-True ($nextReadmeSha -ne $zipReadmeSha) "portable auto-update: synthetic README did not change"
 
@@ -407,14 +406,15 @@ try {
     Assert-True (@(Get-Process -Name "ngy-rust-agent" -ErrorAction SilentlyContinue).Count -eq 1) "portable auto-update: expected exactly one running app after the restart"
     Write-Host "ok portable auto-update relaunched the app and cleaned .old (pid $($portableApp.Id) -> $($portableRelaunched.Id))"
 
-    # Only the exe changes in portable mode: README, portable.txt and the
-    # portable data beside the exe must stay where they were.
-    Assert-True ((Get-Sha256 -Path $portableReadme) -eq $zipReadmeSha) "portable auto-update: README.md was replaced"
+    # Portable mode replaces the exe and refreshes README.md; portable.txt and
+    # the portable data beside the exe must stay where they were.
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $portableAppDir "README.md.$nextVersion.new"))) "portable auto-update: staged .new README survived the swap"
+    Assert-True ((Get-Sha256 -Path $portableReadme) -eq $nextReadmeSha) "portable auto-update: README.md was not refreshed"
     Assert-True ((Get-Sha256 -Path $portableMarker) -eq $portableMarkerSha) "portable auto-update: portable.txt changed"
     Assert-True (Test-Path -LiteralPath (Join-Path $portableAppDir "monitor_tasks.db")) "portable auto-update: database did not stay beside the exe"
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $portableLocalAppData "ngy-rust-agent"))) "portable auto-update: LOCALAPPDATA data dir was created"
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $portableAppData "ngy-rust-agent"))) "portable auto-update: APPDATA data dir was created"
-    Write-Host "ok portable auto-update kept portable data beside the exe"
+    Write-Host "ok portable auto-update refreshed README and kept portable data beside the exe"
 
     Stop-Process -Id $portableRelaunched.Id -Force
     Wait-Until -Message "portable auto-update: the relaunched app did not stop" -Condition {

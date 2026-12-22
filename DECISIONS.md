@@ -10593,3 +10593,31 @@ Consequences:
 - `cargo test --workspace` 与 `tools/check.ps1` 不再需要 `--skip`；本机 daemon 未启动时 live 用例明确跳过，daemon 可用时仍真实执行只读 `list_apps` 断言。
 - 验证：`cargo fmt --all -- --check` 零差异；`tools/check.ps1` 全绿（fmt / check / clippy / test / build）；全工作区 907 项通过（新增 1 项分类测试，live 用例跳过但计为通过）；变红验证：临时让 `driver_failed` 的 daemon 文案分支恒为 false → live 用例报 `real driver failed: Error: cua-driver list_apps exited with code 1.` 且分类用例失败；临时去掉 `timeout` → 分类用例失败；复原后全绿。另临时启动 `cua-driver serve` 后重跑 live 用例：真实 `list_apps` 断言通过（无跳过提示），随后 `cua-driver stop` 停止并确认 `cua-driver status` 回到 not running。
 - 超时被归入环境不可用意味着 daemon 挂死不会让质量门变红；真实驱动逻辑仍由 `computer_driver_test` / `computer_tools_test` 的 fixture 用例覆盖。
+
+## ADR-311 — 便携版自动更新同时刷新 README.md
+
+Status: Accepted (2026-12-22)
+
+Context:
+
+- ADR-299 的便携版更新只替换 `ngy-rust-agent.exe`，ADR-305 把「`README.md` / `portable.txt` 不随更新替换」当作既有边界并用哈希钉住；结果是便携用户更新后仍看到旧版 README，说明与当前版本脱节。
+- 便携 zip 固定包含 `ngy-rust-agent.exe`、`README.md`、`portable.txt`（ADR-283 / ADR-290）；其中 `portable.txt` 是便携模式标记，数据库等用户数据也在 exe 旁，不能覆盖或删除。
+
+Decision:
+
+1. `agent_rs::update` 增加 `extract_portable_readme` 与 `replace_portable_readme`；`apply` 的便携分支先把 zip 里的 exe 与 README 分别解到 `<exe>.<version>.new` / `README.md.<version>.new`，再换 exe、用 `rename` 替换 README；`portable.txt` 与数据库、备份等用户数据不碰。
+2. 更新包缺少 README 时在换 exe 前报错并清理暂存文件；README 替换失败时删除暂存 README、删掉刚换入的新 exe 并把 `.old` 改回原路径，保证磁盘上的 exe 与 README 仍成对。
+3. 测试：`crates/agent-rs/tests/update_test.rs` 覆盖 exe + README 解包 / 替换、`apply` 刷新 README 且保留 `portable.txt` / 数据库、缺 README 不换 exe、README 替换失败回滚旧 exe；`tools/release_smoke.ps1` 的便携自动更新段改为断言 README 哈希等于合成下一版、暂存 `README.md.<version>.new` 不残留、`portable.txt` 与 `monitor_tasks.db` 不动；`src/tests/package.rs` 同步接线断言。
+
+Deviations:
+
+- 仍只替换 exe 与 README；`portable.txt` 的内容与版本无关，不重写；用户数据目录不参与更新。
+- 更新包必须含根目录 `README.md`；缺少该文件的自制 zip 会被拒绝，需使用打包脚本产出的正式 zip。
+- exe 与 README 不是跨文件事务：若进程恰在两者替换之间崩溃，可能出现新 exe + 旧 README；正常失败路径会回滚 exe，重启后可再次更新。
+
+Consequences:
+
+- 便携版更新后 README 与 exe 同版本；`portable.txt`、数据库、备份、`.env`、`ui.json` 等留在 exe 旁不受影响。
+- 验证：`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace --no-fail-fast` 909 项通过（新增 2 项）。
+- 变红验证：临时让 `replace_portable_readme` 空操作 → `portable_zip_extracts_swaps_and_cleans_up` 与 `apply_picks_installer_or_portable_swap` 失败；临时让 `restore_portable_exe` 空操作 → `portable_apply_rolls_back_exe_when_readme_cannot_be_replaced` 失败；复原后全绿。
+- 最终 `dist` 实跑 `tools/release_smoke.ps1` 通过（约 143 秒）：`ok portable auto-update refreshed README and kept portable data beside the exe`，其余六语安装 / 覆盖升级 / 跨版本升级 / 安装版自动更新全部通过；`-NoInstaller` 通过（约 16 秒）。冒烟变红验证：临时把 README 断言改成旧 `$zipReadmeSha` → 报 `portable auto-update: README.md was not refreshed`；复原后通过。跑完卸载键、快捷方式、残留进程与临时目录均为空。
