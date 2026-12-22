@@ -299,3 +299,34 @@ fn the_add_to_composer_menu_label_exists_in_every_language() {
         );
     }
 }
+
+#[test]
+fn the_attach_button_spawns_the_picker_and_draws_a_plus() {
+    let rich = include_str!("../pages/tasks/composer_rich_ui.rs");
+    let attach = rich
+        .split("fn attach_button")
+        .nth(1)
+        .and_then(|rest| rest.split("fn attach_composer_path").next())
+        .expect("attach_button source");
+    assert!(
+        attach.contains("IconName::Plus") && !attach.contains("IconName::Paperclip"),
+        "附件按钮要改成加号图标（ADR-306）"
+    );
+    let click = attach
+        .split(".on_click(")
+        .nth(1)
+        .expect("attach button on_click");
+    let owner = click
+        .find("owner_hwnd(window)")
+        .expect("附件按钮要在点击回调里先取好窗口 owner（ADR-173）");
+    let spawn = click
+        .find(".spawn(")
+        .expect("附件按钮必须在前台任务里开原生对话框（ADR-167 / ADR-306）");
+    let picker = click
+        .find("pick_attachment(owner)")
+        .expect("附件按钮要把窗口 owner 交给原生选择器（ADR-173）");
+    assert!(
+        owner < spawn && spawn < picker,
+        "pick_attachment 必须在 spawn 的异步闭包里，不能在 on_click 借用期内直接阻塞"
+    );
+}

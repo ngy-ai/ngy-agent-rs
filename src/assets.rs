@@ -41,7 +41,6 @@ gpui_kit::assets::icon_assets!(
         Film,
         Volume2,
         VolumeX,
-        Paperclip,
         Image,
         FilePlus,
         FolderPlus,

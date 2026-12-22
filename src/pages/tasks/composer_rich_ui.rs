@@ -347,24 +347,35 @@ impl Shell {
         let _ = self.insert_composer_item(ComposerMentionItem::Skill(skill), None, window, cx);
     }
 
-    /// 工具栏的回形针：原生文件选择器，按扩展名分流成文件 chip 或图片 chip。
+    /// 工具栏的加号：原生文件选择器，按扩展名分流成文件 chip 或图片 chip。
     pub(crate) fn attach_button(&self, weak: WeakEntity<Self>) -> AnyElement {
         let lang = self.lang;
         Button::new("composer-attach")
             .ghost()
             .compact()
-            .icon(IconName::Paperclip)
+            .icon(IconName::Plus)
             .tooltip(tr(lang, "composerAttach"))
             .on_click(move |_, window, cx| {
+                // 原生 picker 不能在 on_click 的 App 借用期内阻塞：`IFileOpenDialog::Show`
+                // 自己会泵 Windows 消息，跨进程轮询 / live 订阅趁着重入 `shell.update`
+                // 会撞上还在借用的 `App`，直接 `RefCell already borrowed`（ADR-167 / ADR-306）。
+                // 放到前台任务里，等事件分发把借用还回去后再开；owner 要趁窗口还活着先取好，
+                // `Show` 拿到它才会把对话框做成主窗口的模态（ADR-173）。
                 let owner = crate::dialogs::owner_hwnd(window);
-                let Some(picked) = crate::dialogs::pick_attachment(owner) else {
-                    return;
-                };
+                let window_handle = window.window_handle();
                 let target = weak.clone();
-                let _ = target.update(cx, |this, cx| {
-                    this.attach_composer_path(PathBuf::from(picked), window, cx);
-                    cx.notify();
-                });
+                cx.spawn(async move |cx| {
+                    let Some(picked) = crate::dialogs::pick_attachment(owner) else {
+                        return;
+                    };
+                    let _ = window_handle.update(cx, |_, window, app| {
+                        let _ = target.update(app, |this, cx| {
+                            this.attach_composer_path(PathBuf::from(picked), window, cx);
+                            cx.notify();
+                        });
+                    });
+                })
+                .detach();
             })
             .into_any_element()
     }
@@ -494,7 +505,7 @@ impl Shell {
         handled
     }
 
-    /// 面板一行 / 技能按钮 / 回形针共用的插入点。`trigger` 是 `@` / `/` 的
+    /// 面板一行 / 技能按钮 / 附件按钮共用的插入点。`trigger` 是 `@` / `/` 的
     /// 起始字节，`None` 表示插在光标（或选区）处。
     pub(crate) fn insert_composer_item(
         &mut self,

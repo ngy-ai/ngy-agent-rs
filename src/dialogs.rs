@@ -59,7 +59,7 @@ mod platform {
         open_dialog(false, owner)
     }
 
-    /// The composer's paperclip: any existing file, classified by the caller.
+    /// The composer's attach button: any existing file, classified by the caller.
     pub(crate) fn pick_attachment(owner: isize) -> Option<String> {
         open_dialog(false, owner)
     }
