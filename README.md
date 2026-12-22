@@ -107,19 +107,23 @@ powershell -ExecutionPolicy Bypass -File tools\release_smoke.ps1
 ```
 
 它校验 `latest.json` 的版本 / 大小 / SHA-256、便携 zip 的文件集与 exe 版本资源、安装器声明的
-六种语言，再对六种 `/LANG=` 逐一静默安装（卸载键里的 `Inno Setup: Language` 必须等于请求语言，
-开始菜单快捷方式必须指向临时安装的 exe）、对 `en` 做一次不带 `/DIR` 的覆盖安装（验证沿用上次
-目录 / 语言且只有一个卸载项），最后逐一静默卸载并确认安装目录、卸载键与快捷方式清空。随后
-（找得到 `ISCC.exe` 时）用同一份 `tools\installer.iss` 临时编一个下一版本（如 `0.1.0` →
-`0.1.1`）的安装器，做一次跨版本升级：按自动更新助手的实参
-`/VERYSILENT /SUPPRESSMSGBOXES /NORESTART` 覆盖升级，核对 `DisplayVersion`、目录 / 语言沿用与
-单一卸载项。再装一份当前版本，用 `NGY_UPDATE_AUTO=1` 启动并把 `NGY_UPDATE_URL` 指向这个下一
-版本的本地清单，走一遍真实自动更新：下载校验到临时 `LOCALAPPDATA\ngy-rust-agent\updates`、
-助手调真实 Inno 安装器原地升级、旧进程退出后新进程自动重启（下载校验通过后把清单版本改回当前
-版本，避免合成的下一版安装器反复触发更新）。`-NoInstaller` 只查清单与便携包；`-Dist <目录>`
-可指向复制出来的另一份 dist。脚本要求本机没有正在运行的 `ngy-rust-agent`、已安装的 `ngy agent`
-或残留的 `ngy agent.lnk` 开始菜单快捷方式；所有安装都落在唯一临时目录，不碰真实库与用户数据
-目录（安装会临时建出开始菜单快捷方式，卸载时随之删除）。
+六种语言；随后用合成的下一版本便携 zip 跑一次**便携版自动更新**：把当前 exe 尾部追加标记字节
+（哈希改变、仍是可运行的 PE）并改动 README 以证明只替换 exe，经 `NGY_UPDATE_AUTO=1` 启动临时
+便携副本，核对 zip 下载校验到 `<便携目录>\updates`、exe 被换下、`.old` 在新实例启动时清理、
+`README.md` / `portable.txt` / `monitor_tasks.db` 仍留在 exe 旁、进程重启后不循环。安装器部分
+再对六种 `/LANG=` 逐一静默安装（卸载键里的 `Inno Setup: Language` 必须等于请求语言，开始菜单
+快捷方式必须指向临时安装的 exe）、对 `en` 做一次不带 `/DIR` 的覆盖安装（验证沿用上次目录 /
+语言且只有一个卸载项），最后逐一静默卸载并确认安装目录、卸载键与快捷方式清空。随后（找得到
+`ISCC.exe` 时）用同一份 `tools\installer.iss` 临时编一个下一版本（如 `0.1.0` → `0.1.1`）的
+安装器，做一次跨版本升级：按自动更新助手的实参 `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`
+覆盖升级，核对 `DisplayVersion`、目录 / 语言沿用与单一卸载项。再装一份当前版本，用
+`NGY_UPDATE_AUTO=1` 启动并把 `NGY_UPDATE_URL` 指向这个下一版本的本地清单，走一遍真实自动更新：
+下载校验到临时 `LOCALAPPDATA\ngy-rust-agent\updates`、助手调真实 Inno 安装器原地升级、旧进程
+退出后新进程自动重启（下载校验通过后把清单版本改回当前版本，避免合成的下一版安装器反复触发
+更新）。`-NoInstaller` 跳过安装器相关部分（便携版自动更新仍会跑）；`-Dist <目录>` 可指向复制
+出来的另一份 dist。脚本要求本机没有正在运行的 `ngy-rust-agent`，安装器部分还要求没有已安装的
+`ngy agent` 或残留的 `ngy agent.lnk` 开始菜单快捷方式；所有安装与便携副本都落在唯一临时目录，
+不碰真实库与用户数据目录（安装会临时建出开始菜单快捷方式，卸载时随之删除）。
 
 ## 自动更新
 

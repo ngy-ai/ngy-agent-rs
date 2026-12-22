@@ -214,11 +214,12 @@ fn windows_installer_speaks_the_six_app_languages() {
     }
 }
 
-// ADR-302 / ADR-303: 发布前冒烟脚本。读 latest.json 校验版本 / 大小 / SHA-256，解压
-// zip 核对文件集与版本资源，静态核对安装器六语声明，再逐语静默安装、覆盖升级、卸载
-// 并确认清理；安装必须建出指向 exe 的开始菜单快捷方式并在卸载后消失（/NOICONS 不会
-// 阻止它），跨版本升级用 ISCC 临时编一个下一版本安装器、按自动更新助手的实参覆盖安装
-// 并核对 DisplayVersion / 目录 / 语言 / 单一卸载项。
+// ADR-302 / ADR-303 / ADR-305: 发布前冒烟脚本。读 latest.json 校验版本 / 大小 /
+// SHA-256，解压 zip 核对文件集与版本资源，静态核对安装器六语声明；用合成下一版本
+// 便携 zip 跑便携版自动更新（下载校验、换 exe、助手重启、.old 清理、数据留在 exe 旁、
+// 不循环）；再逐语静默安装、覆盖升级、卸载并确认清理；安装必须建出指向 exe 的开始菜单
+// 快捷方式并在卸载后消失（/NOICONS 不会阻止它），跨版本升级用 ISCC 临时编一个下一版本
+// 安装器、按自动更新助手的实参覆盖安装并核对 DisplayVersion / 目录 / 语言 / 单一卸载项。
 #[test]
 fn release_smoke_script_is_wired() {
     let script = include_str!("../../tools/release_smoke.ps1");
@@ -256,6 +257,14 @@ fn release_smoke_script_is_wired() {
         "auto-update helper upgraded with the real Inno installer",
         "auto-update relaunched the app",
         "update-localappdata",
+        "portable-auto-update",
+        "ngy-synthetic-portable",
+        "portable auto-update download + sha256 verify",
+        "portable auto-update swapped the exe",
+        "portable auto-update relaunched the app and cleaned .old",
+        "portable auto-update kept portable data beside the exe",
+        "ngy-rust-agent.exe.old",
+        "portable-update-localappdata",
         "DisplayVersion",
         "release smoke passed",
     ] {
@@ -291,6 +300,7 @@ fn release_smoke_script_is_wired() {
         "跨版本",
         "NGY_UPDATE_AUTO",
         "自动更新",
+        "便携版自动更新",
         "ngy agent.lnk",
     ] {
         assert!(readme.contains(needle), "README.md missing {needle}");

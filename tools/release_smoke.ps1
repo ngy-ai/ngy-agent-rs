@@ -1,4 +1,4 @@
-# Release smoke test for the dist/ artifacts (ADR-302 / ADR-303 / ADR-304).
+# Release smoke test for the dist/ artifacts (ADR-302 / ADR-303 / ADR-304 / ADR-305).
 #
 # Usage (from anywhere):
 #   powershell -ExecutionPolicy Bypass -File tools/release_smoke.ps1
@@ -12,7 +12,15 @@
 #      portable.txt, and the exe version resource matches the manifest.
 #   3. tools/installer.iss declares the app's six languages with English first
 #      (fallback) and ShowLanguageDialog=auto.
-#   4. Unless -NoInstaller: each of en / zh_CN / zh_TW / fr / de / ru is
+#   4. A synthetic next-version portable zip is built from the extracted dist
+#      zip (the exe gets trailing marker bytes so its hash changes while it
+#      stays a runnable PE; the README gets a marker line so the test can prove
+#      the update only replaces the exe) and published in a local manifest.
+#      A temp portable copy is started with NGY_UPDATE_AUTO=1: it must download
+#      + verify the zip under <portable>\updates, swap its own exe, relaunch
+#      via the helper, clean up the parked .old file, keep the database /
+#      README / portable.txt beside the exe, and stay up (no update loop).
+#   5. Unless -NoInstaller: each of en / zh_CN / zh_TW / fr / de / ru is
 #      silent-installed into its own temp folder; the uninstall key must record
 #      that exact language, the installed exe / README hashes must equal the
 #      zip's, and no portable.txt may be installed. The en copy is then
@@ -21,13 +29,13 @@
 #      create the start menu shortcut pointing at its exe, and every copy is
 #      uninstalled with folder, uninstall key, shortcut and language value
 #      verified gone.
-#   5. Unless -NoInstaller: a synthetic next-version installer is compiled from
+#   6. Unless -NoInstaller: a synthetic next-version installer is compiled from
 #      the same installer.iss (AppVersion bumped, stage dir = the extracted
 #      zip) with ISCC (skipped with a note when ISCC is missing); this version
 #      is installed with /LANG=fr and upgraded with the auto-update helper's
 #      exact arguments (/VERYSILENT /SUPPRESSMSGBOXES /NORESTART), checking
 #      DisplayVersion, the reused folder and language, and one uninstall entry.
-#   6. Unless -NoInstaller (and ISCC is available): the installed app itself is
+#   7. Unless -NoInstaller (and ISCC is available): the installed app itself is
 #      started with NGY_UPDATE_URL pointing at a local manifest for the
 #      synthetic next version and the walkthrough hook NGY_UPDATE_AUTO=1. It
 #      must download + verify the installer under the overridden LOCALAPPDATA,
@@ -36,14 +44,15 @@
 #      back to the current version once the download is verified so the
 #      synthetic build does not loop).
 #
-# Safety: refuses to run while ngy-rust-agent is running or while an ngy agent
-# uninstall key exists (the AppId is fixed, so a smoke install would overwrite
-# a real one), or while the start menu shortcut ngy agent.lnk exists. The
-# installer creates that shortcut on every smoke install and its uninstaller
-# removes it; the script asserts the target and the removal. /NOICONS does not
-# suppress it ([Icons] uses {autoprograms}, and the wizard's group page is
-# disabled). All installs go to a unique temp folder removed in finally; the
-# real database and %LOCALAPPDATA% / %APPDATA% data folders are never touched.
+# Safety: refuses to run while ngy-rust-agent is running. The installer part
+# additionally refuses while an ngy agent uninstall key exists (the AppId is
+# fixed, so a smoke install would overwrite a real one) or while the start menu
+# shortcut ngy agent.lnk exists. The installer creates that shortcut on every
+# smoke install and its uninstaller removes it; the script asserts the target
+# and the removal. /NOICONS does not suppress it ([Icons] uses {autoprograms},
+# and the wizard's group page is disabled). All installs and the portable copy
+# go to a unique temp folder removed in finally; the real database and
+# %LOCALAPPDATA% / %APPDATA% data folders are never touched.
 param(
     [string]$Dist = "",
     [switch]$NoInstaller
@@ -237,6 +246,9 @@ try {
         Assert-True ($null -ne $installer) "latest.json has no installer entry (pass -NoInstaller for a zip-only release)"
     }
     Write-Host "ok manifest latest.json (version $cargoVersion)"
+    $parts = @($cargoVersion.Split('.'))
+    Assert-True ($parts.Count -eq 3) "Cargo version must be MAJOR.MINOR.PATCH (got '$cargoVersion')"
+    $nextVersion = "{0}.{1}.{2}" -f $parts[0], $parts[1], ([int]$parts[2] + 1)
 
     New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
     $zipDir = Join-Path $tempRoot "portable"
@@ -254,6 +266,147 @@ try {
     Write-Host "ok portable zip (3 files, exe $fileVersion)"
 
     Assert-InstallerLanguages
+
+    # ---- Portable auto-update end-to-end: build a synthetic next-version zip
+    # from the extracted dist zip (the exe gets trailing marker bytes so its
+    # hash changes while it stays a runnable PE; the README gets a marker line
+    # so we can prove only the exe is replaced), publish it in a local
+    # manifest, and let a temp portable copy update itself through the
+    # walkthrough hook. ----
+    $running = @(Get-Process -Name "ngy-rust-agent" -ErrorAction SilentlyContinue)
+    Assert-True ($running.Count -eq 0) "close ngy-rust-agent before running the release smoke (found $($running.Count) process(es))"
+
+    $portableAppDir = Join-Path $tempRoot "portable-auto-update"
+    New-Item -ItemType Directory -Path $portableAppDir -Force | Out-Null
+    Copy-Item -Path (Join-Path $zipDir "*") -Destination $portableAppDir -Recurse
+    $portableExe = Join-Path $portableAppDir "ngy-rust-agent.exe"
+    $portableReadme = Join-Path $portableAppDir "README.md"
+    $portableMarker = Join-Path $portableAppDir "portable.txt"
+    $portableMarkerSha = Get-Sha256 -Path $portableMarker
+    Assert-True ((Get-Sha256 -Path $portableExe) -eq $zipExeSha) "portable auto-update: copied exe differs from the zip"
+    Assert-True ((Get-Sha256 -Path $portableReadme) -eq $zipReadmeSha) "portable auto-update: copied README differs from the zip"
+
+    $nextStage = Join-Path $tempRoot "portable-next-stage"
+    New-Item -ItemType Directory -Path $nextStage -Force | Out-Null
+    Copy-Item -Path (Join-Path $zipDir "*") -Destination $nextStage -Recurse
+    $nextExe = Join-Path $nextStage "ngy-rust-agent.exe"
+    [System.IO.File]::AppendAllText($nextExe, "`nngy-synthetic-portable-$nextVersion`n", (New-Object System.Text.UTF8Encoding($false)))
+    $nextExeSha = Get-Sha256 -Path $nextExe
+    Assert-True ($nextExeSha -ne $zipExeSha) "portable auto-update: synthetic exe did not change"
+    $nextReadme = Join-Path $nextStage "README.md"
+    [System.IO.File]::AppendAllText($nextReadme, "`nSynthetic next-version README: the portable update must not replace README.md.`n", (New-Object System.Text.UTF8Encoding($false)))
+    $nextReadmeSha = Get-Sha256 -Path $nextReadme
+    Assert-True ($nextReadmeSha -ne $zipReadmeSha) "portable auto-update: synthetic README did not change"
+
+    $portableUpdateSource = Join-Path $tempRoot "portable-update-source"
+    New-Item -ItemType Directory -Path $portableUpdateSource -Force | Out-Null
+    $nextZipName = "ngy-agent-$nextVersion-windows-x64.zip"
+    $nextZip = Join-Path $portableUpdateSource $nextZipName
+    Compress-Archive -Path (Join-Path $nextStage "*") -DestinationPath $nextZip
+    $nextZipSha = Get-Sha256 -Path $nextZip
+    $nextZipSize = (Get-Item -LiteralPath $nextZip).Length
+    $portableArtifact = [ordered]@{ url = $nextZipName; sha256 = $nextZipSha; size = $nextZipSize }
+    $portableManifest = Join-Path $portableUpdateSource "latest.json"
+    Write-JsonFile -Path $portableManifest -Value ([ordered]@{ version = $nextVersion; notes = "release smoke portable auto-update"; portable = $portableArtifact })
+
+    $portableAppData = Join-Path $tempRoot "portable-update-appdata"
+    $portableLocalAppData = Join-Path $tempRoot "portable-update-localappdata"
+    New-Item -ItemType Directory -Path $portableAppData -Force | Out-Null
+    New-Item -ItemType Directory -Path $portableLocalAppData -Force | Out-Null
+
+    $portableEnvNames = @("NGY_DB", "NGY_UI", "NGY_LANG", "NGY_UPDATE_URL", "NGY_UPDATE_AUTO", "LOCALAPPDATA", "APPDATA")
+    $portableSavedEnv = @{}
+    foreach ($name in $portableEnvNames) {
+        $portableSavedEnv[$name] = [Environment]::GetEnvironmentVariable($name, "Process")
+    }
+    $portableApp = $null
+    try {
+        # Portable mode takes its data paths from portable.txt beside the exe,
+        # so NGY_DB / NGY_UI must stay unset for this launch.
+        Remove-Item -Path "Env:NGY_DB" -ErrorAction SilentlyContinue
+        Remove-Item -Path "Env:NGY_UI" -ErrorAction SilentlyContinue
+        $env:NGY_LANG = "en"
+        $env:NGY_UPDATE_URL = $portableManifest
+        $env:NGY_UPDATE_AUTO = "1"
+        $env:LOCALAPPDATA = $portableLocalAppData
+        $env:APPDATA = $portableAppData
+        $portableApp = Start-Process -FilePath $portableExe -PassThru
+    } finally {
+        foreach ($name in $portableEnvNames) {
+            if ($null -eq $portableSavedEnv[$name]) {
+                Remove-Item -Path "Env:$name" -ErrorAction SilentlyContinue
+            } else {
+                Set-Item -Path "Env:$name" -Value $portableSavedEnv[$name]
+            }
+        }
+    }
+
+    $portableUpdatesDir = Join-Path $portableAppDir "updates"
+    $portableStagedZip = Join-Path $portableUpdatesDir $nextZipName
+    # `download_and_verify` creates the updates folder only after the running
+    # app has parsed the next-version manifest into memory. Roll the manifest
+    # back to the current version as soon as the folder appears: the running
+    # app finishes its in-memory update, while the relaunched instance reads
+    # the rolled-back manifest and reports up to date (the synthetic exe still
+    # carries the current version, so a leftover next version would loop).
+    Wait-Until -Message "portable auto-update: the app never started downloading into $portableUpdatesDir" -Condition {
+        Test-Path -LiteralPath $portableUpdatesDir
+    }
+    Write-JsonFile -Path $portableManifest -Value ([ordered]@{ version = $cargoVersion; notes = ""; portable = $portableArtifact })
+    Wait-Until -Message "portable auto-update: the app never downloaded the next zip to $portableStagedZip" -Condition {
+        Test-Path -LiteralPath $portableStagedZip
+    }
+    Assert-True ((Get-Sha256 -Path $portableStagedZip) -eq $nextZipSha) "portable auto-update: staged zip sha256 differs from the manifest"
+    Assert-True (-not (Test-Path -LiteralPath "$portableStagedZip.part")) "portable auto-update: .part file survived the verified download"
+    Write-Host "ok portable auto-update download + sha256 verify"
+
+    Wait-Until -Message "portable auto-update: the running app did not exit after the swap" -Condition {
+        $portableApp.HasExited
+    }
+    Wait-Until -Message "portable auto-update: the exe was not swapped for the synthetic next-version binary" -Condition {
+        (Get-Sha256 -Path $portableExe) -eq $nextExeSha
+    }
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $portableAppDir "ngy-rust-agent.exe.$nextVersion.new"))) "portable auto-update: staged .new exe survived the swap"
+    Write-Host "ok portable auto-update swapped the exe"
+
+    $portableRelaunched = $null
+    $deadline = (Get-Date).AddSeconds(60)
+    while (-not $portableRelaunched) {
+        $candidate = @(Get-Process -Name "ngy-rust-agent" -ErrorAction SilentlyContinue | Where-Object {
+                $_.Id -ne $portableApp.Id -and $_.Path -and ([System.IO.Path]::GetFullPath($_.Path).TrimEnd('\') -eq [System.IO.Path]::GetFullPath($portableExe).TrimEnd('\'))
+            })
+        if ($candidate.Count -gt 0) {
+            $portableRelaunched = $candidate[0]
+            break
+        }
+        Assert-True ((Get-Date) -lt $deadline) "portable auto-update: the helper did not relaunch the app from $portableExe"
+        Start-Sleep -Milliseconds 200
+    }
+    Wait-Until -Message "portable auto-update: the relaunched window never appeared" -Condition {
+        $current = Get-Process -Id $portableRelaunched.Id -ErrorAction SilentlyContinue
+        $null -ne $current -and $current.MainWindowTitle -eq "ngy agent"
+    }
+    Wait-Until -Message "portable auto-update: the parked .old exe was not cleaned up on startup" -Condition {
+        -not (Test-Path -LiteralPath (Join-Path $portableAppDir "ngy-rust-agent.exe.old"))
+    }
+    Start-Sleep -Seconds 2
+    Assert-True (-not $portableRelaunched.HasExited) "portable auto-update: the relaunched app exited (update loop?)"
+    Assert-True (@(Get-Process -Name "ngy-rust-agent" -ErrorAction SilentlyContinue).Count -eq 1) "portable auto-update: expected exactly one running app after the restart"
+    Write-Host "ok portable auto-update relaunched the app and cleaned .old (pid $($portableApp.Id) -> $($portableRelaunched.Id))"
+
+    # Only the exe changes in portable mode: README, portable.txt and the
+    # portable data beside the exe must stay where they were.
+    Assert-True ((Get-Sha256 -Path $portableReadme) -eq $zipReadmeSha) "portable auto-update: README.md was replaced"
+    Assert-True ((Get-Sha256 -Path $portableMarker) -eq $portableMarkerSha) "portable auto-update: portable.txt changed"
+    Assert-True (Test-Path -LiteralPath (Join-Path $portableAppDir "monitor_tasks.db")) "portable auto-update: database did not stay beside the exe"
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $portableLocalAppData "ngy-rust-agent"))) "portable auto-update: LOCALAPPDATA data dir was created"
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $portableAppData "ngy-rust-agent"))) "portable auto-update: APPDATA data dir was created"
+    Write-Host "ok portable auto-update kept portable data beside the exe"
+
+    Stop-Process -Id $portableRelaunched.Id -Force
+    Wait-Until -Message "portable auto-update: the relaunched app did not stop" -Condition {
+        $null -eq (Get-Process -Id $portableRelaunched.Id -ErrorAction SilentlyContinue)
+    }
 
     if ($NoInstaller) {
         Write-Host "skipped installer smoke (-NoInstaller)"
@@ -325,9 +478,6 @@ try {
         if (-not $iscc) {
             Write-Host "skipped cross-version upgrade smoke (ISCC.exe not found; set NGY_ISCC)"
         } else {
-            $parts = @($cargoVersion.Split('.'))
-            Assert-True ($parts.Count -eq 3) "Cargo version must be MAJOR.MINOR.PATCH (got '$cargoVersion')"
-            $nextVersion = "{0}.{1}.{2}" -f $parts[0], $parts[1], ([int]$parts[2] + 1)
             $nextOut = Join-Path $tempRoot "next-installer"
             New-Item -ItemType Directory -Path $nextOut -Force | Out-Null
             $compileOutput = & $iscc "-dAppVersion=$nextVersion" "-dStageDir=`"$zipDir`"" "-o$nextOut" (Join-Path $root "tools\installer.iss") 2>&1

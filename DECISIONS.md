@@ -10434,6 +10434,33 @@ Consequences:
 - 变红验证：临时去掉 `src/update.rs` 的 `Ready` 自动安装分支 → `auto_update_hook_is_explicit_and_wired` 报缺少接线；临时去掉 `package.ps1` 的退出码检查 → `windows_resources_and_packaging_script_are_wired` 报 `cargo build --release failed`；临时把冒烟里的 `NGY_UPDATE_AUTO` 改成 `"0"` → 实跑报 `auto-update: the app never downloaded the next installer`；复原后全绿。
 - 质量门：`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace --no-fail-fast -- --skip real_driver_list_apps_renders_when_installed` 894 项通过（新增 1 项）。
 
+## ADR-305 — 便携版自动更新端到端冒烟：合成下一版本 zip、换 exe、重启与 `.old` 清理
+
+Status: Accepted (2026-12-22)
+
+Context:
+
+- ADR-299 的便携版替换（`extract_portable_exe` / `swap_portable_exe` / `cleanup_old_exe`）只有单元测试和一次手工烟测；ADR-304 把安装版自动更新接进了发布冒烟，但便携版仍没有可重复的端到端覆盖：`src/update.rs` 在便携模式下选 `portable` 产物、把 zip 下到 exe 旁的 `updates/`、换 exe、助手重启、新实例清理 `.old` 这条链路没被钉住。
+- 便携版没法像安装版那样只改 `AppVersion` 合成下一版本：`CARGO_PKG_VERSION` 编进 exe，为冒烟重编一个 0.1.1 二进制太重；需要一个哈希不同、但仍可运行的 exe 来证明换位确实发生。
+
+Decision:
+
+1. `tools/release_smoke.ps1` 增加便携版自动更新端到端段，始终运行（`-NoInstaller` 也跑，因为它只依赖必需的便携 zip 与桌面会话）：
+   - 从解压出的 dist zip 复制出下一版本（patch +1）的合成 zip：给 `ngy-rust-agent.exe` 尾部追加一段标记文本（PE 加载器忽略 overlay，仍是可运行 exe，SHA-256 改变）；给 `README.md` 追加标记行（用来证明便携更新只替换 exe）。
+   - 写临时 `latest.json`（只含 `portable` 产物，相对 `url` + 真实 `sha256` / `size`），把解压出的便携副本放到临时目录（带 `portable.txt`），清掉 `NGY_DB` / `NGY_UI`、把 `LOCALAPPDATA` / `APPDATA` 指到临时目录，以 `NGY_UPDATE_AUTO=1` + `NGY_UPDATE_URL` 启动。
+   - 等 `<便携目录>\updates` 出现后立刻把清单版本改回当前版本：此时运行中的进程已把下一版本清单读进内存，改回只影响重启后的新实例（合成 exe 仍报 0.1.0，不改回会反复更新）；再等 zip 落盘、核对 SHA-256 与无 `.part`。
+   - 断言旧进程退出、exe 哈希变成合成 exe 的哈希、`.new` 不残留、助手重启出同路径新 PID 且窗口出现、`.old` 在新实例启动时被清理、2 秒后仍存活且只有一个实例。
+   - 断言 `README.md` / `portable.txt` 哈希不变、`monitor_tasks.db` 落在 exe 旁、临时 `LOCALAPPDATA` / `APPDATA` 下没有建出 `ngy-rust-agent`；最后停掉新进程，`finally` 兜底清临时目录与进程。
+2. 安全守卫：便携段启动前要求没有正在运行的 `ngy-rust-agent`（安装器段保留其余卸载键 / 默认目录 / 快捷方式守卫）。`-NoInstaller` 仍跳过安装器部分，但便携版自动更新会跑。
+3. 边界：合成 zip 里的 exe 仍是当前 0.1.0 二进制（只多了尾部字节），验证的是便携更新状态机、下载校验、换位、助手重启与 `.old` 清理，不是 0.1.1 真实二进制；`README.md` / `portable.txt` 不随更新替换是 ADR-299 的既有边界，这里用标记行与哈希钉住。
+
+Consequences:
+
+- `tools/release_smoke.ps1` 一条命令同时覆盖便携版与安装版的自动更新端到端；`-NoInstaller` 也能验证便携版。
+- 验证：实跑 `tools/release_smoke.ps1` 通过（约 90 秒）：`ok portable auto-update download + sha256 verify`、`ok portable auto-update swapped the exe`、`ok portable auto-update relaunched the app and cleaned .old`、`ok portable auto-update kept portable data beside the exe`；`-NoInstaller` 也通过（约 27 秒）。
+- 变红验证：临时把便携段的 `NGY_UPDATE_AUTO` 改成 `"0"` → 脚本报 `portable auto-update: the app never started downloading into ...`，`finally` 清掉临时进程与目录；复原后通过。
+- 质量门：`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace --no-fail-fast -- --skip real_driver_list_apps_renders_when_installed` 895 项通过（本轮未新增测试项，只扩 `release_smoke_script_is_wired` 的接线断言；`team_runtime_test::idle_auto_claim_matches_the_source` 首次全量跑偶发时序失败，单跑与重跑全量均通过）。
+
 ## ADR-306 — 任务台附件按钮改为异步打开原生选择器并换成加号图标
 
 Status: Accepted (2026-12-22)
