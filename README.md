@@ -72,6 +72,7 @@ powershell -ExecutionPolicy Bypass -File tools\check.ps1
 | `CODE_INTERPRETER_PYTHON` | `code_interpreter` 使用的 Python 解释器 |
 | `CUA_DRIVER_BIN` | 桌面控制工具 `cua-driver` 可执行文件 |
 | `NGY_UPDATE_URL` | 更新清单 `latest.json` 的地址（http(s) 或本地路径）；不设则不检查更新 |
+| `NGY_UPDATE_AUTO` | 走查钩子：`1` 时自动走完更新条的「下载并安装」→「重启并安装」（`tools\release_smoke.ps1` 端到端冒烟用） |
 
 ## 打包发布
 
@@ -99,7 +100,7 @@ exe 同目录）。release 构建嵌入了应用图标（`assets/icon.ico`）、
 - `ISCC.exe` 不在 PATH 时，设 `NGY_ISCC` 指向它；找不到就只跳过安装器并打印提示，
   也可以加 `-NoInstaller` 显式跳过。安装器目前未签名（没有代码签名证书）。
 
-发布前可跑一条冒烟脚本核对 `dist\` 产物（约 1 分钟）：
+发布前可跑一条冒烟脚本核对 `dist\` 产物（约 1.5 分钟）：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\release_smoke.ps1
@@ -112,7 +113,10 @@ powershell -ExecutionPolicy Bypass -File tools\release_smoke.ps1
 （找得到 `ISCC.exe` 时）用同一份 `tools\installer.iss` 临时编一个下一版本（如 `0.1.0` →
 `0.1.1`）的安装器，做一次跨版本升级：按自动更新助手的实参
 `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART` 覆盖升级，核对 `DisplayVersion`、目录 / 语言沿用与
-单一卸载项。`-NoInstaller` 只查清单与便携包；`-Dist <目录>`
+单一卸载项。再装一份当前版本，用 `NGY_UPDATE_AUTO=1` 启动并把 `NGY_UPDATE_URL` 指向这个下一
+版本的本地清单，走一遍真实自动更新：下载校验到临时 `LOCALAPPDATA\ngy-rust-agent\updates`、
+助手调真实 Inno 安装器原地升级、旧进程退出后新进程自动重启（下载校验通过后把清单版本改回当前
+版本，避免合成的下一版安装器反复触发更新）。`-NoInstaller` 只查清单与便携包；`-Dist <目录>`
 可指向复制出来的另一份 dist。脚本要求本机没有正在运行的 `ngy-rust-agent`、已安装的 `ngy agent`
 或残留的 `ngy agent.lnk` 开始菜单快捷方式；所有安装都落在唯一临时目录，不碰真实库与用户数据
 目录（安装会临时建出开始菜单快捷方式，卸载时随之删除）。

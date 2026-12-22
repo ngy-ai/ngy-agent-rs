@@ -21,6 +21,9 @@ $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
     cargo build --release
+    if ($LASTEXITCODE -ne 0) {
+        throw "cargo build --release failed with exit code $LASTEXITCODE"
+    }
     $version = (Select-String -Path "Cargo.toml" -Pattern '^version\s*=\s*"([^"]+)"' |
         Select-Object -First 1).Matches.Groups[1].Value
     $name = "ngy-agent-$version-windows-x64"

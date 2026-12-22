@@ -41,6 +41,17 @@ fn update_source() -> Option<String> {
     (!trimmed.is_empty()).then(|| trimmed.to_string())
 }
 
+/// 走查钩子：`NGY_UPDATE_AUTO=1` 时，发现新版本就自动点「下载并安装」，下载校验
+/// 完成就自动点「重启并安装」。只给 `tools/release_smoke.ps1` 的端到端冒烟用
+/// （ADR-304）；平时不设这个变量，行为与之前完全一致。
+pub(crate) fn auto_update_enabled_in(value: Option<&str>) -> bool {
+    value.is_some_and(|value| value.trim() == "1")
+}
+
+fn auto_update_enabled() -> bool {
+    auto_update_enabled_in(std::env::var("NGY_UPDATE_AUTO").ok().as_deref())
+}
+
 /// 说明文字只展示第一行，超长截断：更新条是单行提示，不是变更日志页。
 fn first_line(text: &str) -> String {
     let line = text
@@ -93,6 +104,9 @@ impl Shell {
                     Ok(CheckOutcome::UpToDate { .. }) => UpdatePhase::Idle,
                     Err(error) => UpdatePhase::Failed(error),
                 };
+                if auto_update_enabled() && matches!(this.update, UpdatePhase::Available(_)) {
+                    this.download_update(cx);
+                }
                 cx.notify();
             });
         })
@@ -144,6 +158,9 @@ impl Shell {
                     Ok(artifact) => UpdatePhase::Ready { manifest, artifact },
                     Err(error) => UpdatePhase::Failed(error),
                 };
+                if auto_update_enabled() && matches!(this.update, UpdatePhase::Ready { .. }) {
+                    this.install_update(cx);
+                }
                 cx.notify();
             });
         })

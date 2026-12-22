@@ -32,6 +32,7 @@ fn windows_resources_and_packaging_script_are_wired() {
     let package = include_str!("../../tools/package.ps1");
     for needle in [
         "cargo build --release",
+        "cargo build --release failed",
         "target\\release\\ngy-rust-agent.exe",
         "README.md",
         "portable.txt",
@@ -249,6 +250,12 @@ fn release_smoke_script_is_wired() {
         "-dAppVersion=$nextVersion",
         "-dStageDir=",
         "cross-version upgrade",
+        "NGY_UPDATE_AUTO",
+        "NGY_UPDATE_URL",
+        "auto-update download + sha256 verify",
+        "auto-update helper upgraded with the real Inno installer",
+        "auto-update relaunched the app",
+        "update-localappdata",
         "DisplayVersion",
         "release smoke passed",
     ] {
@@ -282,6 +289,8 @@ fn release_smoke_script_is_wired() {
         "-NoInstaller",
         "Inno Setup: Language",
         "跨版本",
+        "NGY_UPDATE_AUTO",
+        "自动更新",
         "ngy agent.lnk",
     ] {
         assert!(readme.contains(needle), "README.md missing {needle}");

@@ -1,4 +1,4 @@
-# Release smoke test for the dist/ artifacts (ADR-302 / ADR-303).
+# Release smoke test for the dist/ artifacts (ADR-302 / ADR-303 / ADR-304).
 #
 # Usage (from anywhere):
 #   powershell -ExecutionPolicy Bypass -File tools/release_smoke.ps1
@@ -27,6 +27,14 @@
 #      is installed with /LANG=fr and upgraded with the auto-update helper's
 #      exact arguments (/VERYSILENT /SUPPRESSMSGBOXES /NORESTART), checking
 #      DisplayVersion, the reused folder and language, and one uninstall entry.
+#   6. Unless -NoInstaller (and ISCC is available): the installed app itself is
+#      started with NGY_UPDATE_URL pointing at a local manifest for the
+#      synthetic next version and the walkthrough hook NGY_UPDATE_AUTO=1. It
+#      must download + verify the installer under the overridden LOCALAPPDATA,
+#      spawn the real helper, quit, let the real Inno installer upgrade in
+#      place, and relaunch a new process that stays up (the manifest is rolled
+#      back to the current version once the download is verified so the
+#      synthetic build does not loop).
 #
 # Safety: refuses to run while ngy-rust-agent is running or while an ngy agent
 # uninstall key exists (the AppId is fixed, so a smoke install would overwrite
@@ -72,6 +80,23 @@ function Assert-True {
     if (-not $Condition) {
         throw $Message
     }
+}
+
+function Wait-Until {
+    param([scriptblock]$Condition, [string]$Message, [int]$TimeoutSeconds = 60)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while (-not (& $Condition)) {
+        if ((Get-Date) -gt $deadline) {
+            throw $Message
+        }
+        Start-Sleep -Milliseconds 200
+    }
+}
+
+function Write-JsonFile {
+    param([string]$Path, $Value)
+    $json = $Value | ConvertTo-Json -Depth 6
+    [System.IO.File]::WriteAllText($Path, $json, (New-Object System.Text.UTF8Encoding($false)))
 }
 
 function Get-Sha256 {
@@ -334,6 +359,132 @@ try {
             Write-Host "ok cross-version upgrade $cargoVersion -> $nextVersion (same dir, same language, DisplayVersion updated)"
             Invoke-Uninstall -Dir $upgradeDir -Label "cross-version upgrade"
             Write-Host "ok uninstall cross-version upgrade"
+
+            # ---- Auto-update end-to-end with the real installer: launch the
+            # installed app against a local manifest for the synthetic next
+            # version; the walkthrough hook must download + verify, spawn the
+            # helper, quit, let the real Inno setup upgrade in place, and
+            # relaunch the app. ----
+            $updateSource = Join-Path $tempRoot "update-source"
+            New-Item -ItemType Directory -Path $updateSource -Force | Out-Null
+            $updateSetupName = Split-Path -Leaf $nextSetup
+            $updateSetup = Join-Path $updateSource $updateSetupName
+            Copy-Item -LiteralPath $nextSetup -Destination $updateSetup
+            $updateSha = Get-Sha256 -Path $updateSetup
+            $updateSize = (Get-Item -LiteralPath $updateSetup).Length
+            $updateManifest = Join-Path $updateSource "latest.json"
+            $updateArtifact = [ordered]@{
+                url    = $updateSetupName
+                sha256 = $updateSha
+                size   = $updateSize
+            }
+            Write-JsonFile -Path $updateManifest -Value ([ordered]@{
+                    version   = $nextVersion
+                    notes     = "release smoke auto-update"
+                    installer = $updateArtifact
+                })
+
+            $updateDir = Join-Path $tempRoot "install-auto-update"
+            Invoke-Setup -Path $setup -Label "auto-update base install ($cargoVersion)" -Arguments @(
+                "/VERYSILENT", "/CURRENTUSER", "/SUPPRESSMSGBOXES", "/NORESTART",
+                "/LANG=fr", "/DIR=`"$updateDir`""
+            )
+            $updateExe = Join-Path $updateDir "ngy-rust-agent.exe"
+            $updateAppData = Join-Path $tempRoot "update-appdata"
+            $updateLocalAppData = Join-Path $tempRoot "update-localappdata"
+            New-Item -ItemType Directory -Path $updateAppData -Force | Out-Null
+            New-Item -ItemType Directory -Path $updateLocalAppData -Force | Out-Null
+
+            $updateEnvNames = @("NGY_DB", "NGY_UI", "NGY_LANG", "NGY_UPDATE_URL", "NGY_UPDATE_AUTO", "LOCALAPPDATA", "APPDATA")
+            $updateSavedEnv = @{}
+            foreach ($name in $updateEnvNames) {
+                $updateSavedEnv[$name] = [Environment]::GetEnvironmentVariable($name, "Process")
+            }
+            $updateApp = $null
+            try {
+                $env:NGY_DB = Join-Path $updateAppData "monitor_tasks.db"
+                $env:NGY_UI = Join-Path $updateAppData "ui.json"
+                $env:NGY_LANG = "en"
+                $env:NGY_UPDATE_URL = $updateManifest
+                $env:NGY_UPDATE_AUTO = "1"
+                $env:LOCALAPPDATA = $updateLocalAppData
+                $env:APPDATA = $updateAppData
+                $updateApp = Start-Process -FilePath $updateExe -PassThru
+            } finally {
+                foreach ($name in $updateEnvNames) {
+                    if ($null -eq $updateSavedEnv[$name]) {
+                        Remove-Item -Path "Env:$name" -ErrorAction SilentlyContinue
+                    } else {
+                        Set-Item -Path "Env:$name" -Value $updateSavedEnv[$name]
+                    }
+                }
+            }
+
+            $stagedSetup = Join-Path $updateLocalAppData "ngy-rust-agent\updates\$updateSetupName"
+            Wait-Until -Message "auto-update: the app never downloaded the next installer to $stagedSetup" -Condition {
+                Test-Path -LiteralPath $stagedSetup
+            }
+            Assert-True ((Get-Sha256 -Path $stagedSetup) -eq $updateSha) "auto-update: staged installer sha256 differs from the manifest"
+            Assert-True (-not (Test-Path -LiteralPath "$stagedSetup.part")) "auto-update: .part file survived the verified download"
+            Write-Host "ok auto-update download + sha256 verify"
+
+            # The synthetic installer carries the current exe, so the relaunched
+            # app would see the same next version again. Roll the manifest back
+            # to the current version once the download is verified: the running
+            # app already holds the next manifest in memory, and the new
+            # instance must report up to date instead of looping.
+            Write-JsonFile -Path $updateManifest -Value ([ordered]@{
+                    version   = $cargoVersion
+                    notes     = ""
+                    installer = $updateArtifact
+                })
+
+            Wait-Until -Message "auto-update: the running app did not exit after spawning the installer helper" -Condition {
+                $updateApp.HasExited
+            }
+            Wait-Until -Message "auto-update: DisplayVersion never became $nextVersion" -Condition {
+                $current = Get-ItemProperty -LiteralPath $uninstallKey -ErrorAction SilentlyContinue
+                $null -ne $current -and $current.DisplayVersion -eq $nextVersion
+            }
+            $item = Get-ItemProperty -LiteralPath $uninstallKey
+            Assert-True ($item."Inno Setup: Language" -eq "fr") "auto-update: installer language changed to '$($item."Inno Setup: Language")'"
+            $appPath = [string]$item."Inno Setup: App Path"
+            Assert-True ([System.IO.Path]::GetFullPath($appPath).TrimEnd('\') -eq [System.IO.Path]::GetFullPath($updateDir).TrimEnd('\')) "auto-update: install dir changed ($appPath)"
+            Assert-True (@(Get-AppUninstallEntries).Count -eq 1) "auto-update: expected exactly one uninstall entry"
+            Assert-True ((Get-Sha256 -Path $updateExe) -eq $zipExeSha) "auto-update: installed exe differs from the portable zip"
+            Assert-Shortcut -LinkPath $startMenuShortcut -ExpectedTarget $updateExe
+            Write-Host "ok auto-update helper upgraded with the real Inno installer (same dir, same language)"
+
+            $updateRelaunched = $null
+            $deadline = (Get-Date).AddSeconds(60)
+            while (-not $updateRelaunched) {
+                $candidate = @(Get-Process -Name "ngy-rust-agent" -ErrorAction SilentlyContinue | Where-Object {
+                        $_.Id -ne $updateApp.Id -and $_.Path -and ([System.IO.Path]::GetFullPath($_.Path).TrimEnd('\') -eq [System.IO.Path]::GetFullPath($updateExe).TrimEnd('\'))
+                    })
+                if ($candidate.Count -gt 0) {
+                    $updateRelaunched = $candidate[0]
+                    break
+                }
+                Assert-True ((Get-Date) -lt $deadline) "auto-update: the helper did not relaunch the app from $updateExe"
+                Start-Sleep -Milliseconds 200
+            }
+            Wait-Until -Message "auto-update: the relaunched window never appeared" -Condition {
+                $current = Get-Process -Id $updateRelaunched.Id -ErrorAction SilentlyContinue
+                $null -ne $current -and $current.MainWindowTitle -eq "ngy agent"
+            }
+            Start-Sleep -Seconds 2
+            Assert-True (-not $updateRelaunched.HasExited) "auto-update: the relaunched app exited (update loop?)"
+            Assert-True (@(Get-Process -Name "ngy-rust-agent" -ErrorAction SilentlyContinue).Count -eq 1) "auto-update: expected exactly one running app after the restart"
+            $item = Get-ItemProperty -LiteralPath $uninstallKey
+            Assert-True ($item.DisplayVersion -eq $nextVersion) "auto-update: DisplayVersion changed after the restart ('$($item.DisplayVersion)')"
+            Write-Host "ok auto-update relaunched the app (pid $($updateApp.Id) -> $($updateRelaunched.Id))"
+
+            Stop-Process -Id $updateRelaunched.Id -Force
+            Wait-Until -Message "auto-update: the relaunched app did not stop" -Condition {
+                $null -eq (Get-Process -Id $updateRelaunched.Id -ErrorAction SilentlyContinue)
+            }
+            Invoke-Uninstall -Dir $updateDir -Label "auto-update"
+            Write-Host "ok uninstall auto-update"
         }
 
         Assert-True (-not (Test-Path -LiteralPath $defaultInstallDir)) "default install dir was created by the smoke test"
@@ -346,12 +497,21 @@ try {
     }
     Write-Host "release smoke passed (version $cargoVersion)"
 } finally {
+    # A temp-installed app may still be running after a failed auto-update
+    # step; stop only processes whose exe lives under this smoke's temp root.
+    if ($tempRoot) {
+        $tempPrefix = [System.IO.Path]::GetFullPath($tempRoot).TrimEnd('\') + '\'
+        Get-Process -Name "ngy-rust-agent" -ErrorAction SilentlyContinue | Where-Object {
+            $_.Path -and [System.IO.Path]::GetFullPath($_.Path).StartsWith($tempPrefix, [System.StringComparison]::OrdinalIgnoreCase)
+        } | ForEach-Object {
+            Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
+        }
+    }
     # If an install failed halfway, remove its uninstall entry before deleting
     # the temp folder. Only touch an install located inside tempRoot.
     if ($tempRoot -and (Test-Path -LiteralPath $uninstallKey)) {
         $leftover = Get-ItemProperty -LiteralPath $uninstallKey -ErrorAction SilentlyContinue
         $location = if ($leftover) { [string]$leftover.InstallLocation } else { "" }
-        $tempPrefix = [System.IO.Path]::GetFullPath($tempRoot).TrimEnd('\') + '\'
         if ($location -and ([System.IO.Path]::GetFullPath($location).StartsWith($tempPrefix, [System.StringComparison]::OrdinalIgnoreCase))) {
             $unins = Join-Path $location "unins000.exe"
             if (Test-Path -LiteralPath $unins) {

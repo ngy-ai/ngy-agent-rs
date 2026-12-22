@@ -140,3 +140,24 @@ fn update_is_wired_into_the_shell() {
         assert!(update.contains(needle), "update.rs missing {needle}");
     }
 }
+
+// ADR-304: 端到端冒烟用的走查钩子 `NGY_UPDATE_AUTO=1`。默认关闭；打开后自动检查
+// 发现新版本会接着走下载与安装，与点击更新条按钮走同一条状态机。
+#[test]
+fn auto_update_hook_is_explicit_and_wired() {
+    assert!(auto_update_enabled_in(Some("1")));
+    assert!(auto_update_enabled_in(Some(" 1 ")));
+    assert!(!auto_update_enabled_in(Some("0")));
+    assert!(!auto_update_enabled_in(Some("true")));
+    assert!(!auto_update_enabled_in(None));
+    let update = include_str!("../update.rs");
+    for needle in [
+        "NGY_UPDATE_AUTO",
+        "auto_update_enabled() && matches!(this.update, UpdatePhase::Available(_))",
+        "auto_update_enabled() && matches!(this.update, UpdatePhase::Ready { .. })",
+        "this.download_update(cx)",
+        "this.install_update(cx)",
+    ] {
+        assert!(update.contains(needle), "update.rs missing {needle}");
+    }
+}
