@@ -99,6 +99,19 @@ exe 同目录）。release 构建嵌入了应用图标（`assets/icon.ico`）、
 - `ISCC.exe` 不在 PATH 时，设 `NGY_ISCC` 指向它；找不到就只跳过安装器并打印提示，
   也可以加 `-NoInstaller` 显式跳过。安装器目前未签名（没有代码签名证书）。
 
+发布前可跑一条冒烟脚本核对 `dist\` 产物（约 40 秒）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\release_smoke.ps1
+```
+
+它校验 `latest.json` 的版本 / 大小 / SHA-256、便携 zip 的文件集与 exe 版本资源、安装器声明的
+六种语言，再对六种 `/LANG=` 逐一静默安装（卸载键里的 `Inno Setup: Language` 必须等于请求语言）、
+对 `en` 做一次不带 `/DIR` 的覆盖安装（验证沿用上次目录 / 语言且只有一个卸载项），最后逐一静默卸载
+并确认安装目录与卸载键清空。`-NoInstaller` 只查清单与便携包；`-Dist <目录>` 可指向复制出来的
+另一份 dist。脚本要求本机没有正在运行的 `ngy-rust-agent` 与已安装的 `ngy agent`，所有安装都落在
+唯一临时目录，不碰真实库与用户数据目录。
+
 ## 自动更新
 
 打包脚本会在 `dist\latest.json` 写出更新清单（版本、说明，以及 zip / setup.exe 的

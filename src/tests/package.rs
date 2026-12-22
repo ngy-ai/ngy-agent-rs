@@ -211,3 +211,66 @@ fn windows_installer_speaks_the_six_app_languages() {
         assert!(readme.contains(needle), "README.md missing {needle}");
     }
 }
+
+// ADR-302: 发布前冒烟脚本。读 latest.json 校验版本 / 大小 / SHA-256，解压 zip 核对
+// 文件集与版本资源，静态核对安装器六语声明，再逐语静默安装、覆盖升级、卸载并确认
+// 清理；只允许在干净环境运行，且只碰唯一临时目录。
+#[test]
+fn release_smoke_script_is_wired() {
+    let script = include_str!("../../tools/release_smoke.ps1");
+    for needle in [
+        "latest.json",
+        "ConvertFrom-Json",
+        "Get-FileHash",
+        "sha256",
+        "Expand-Archive",
+        "portable.txt",
+        "VersionInfo.FileVersion",
+        "ShowLanguageDialog=auto",
+        "Inno Setup: Language",
+        "Inno Setup: App Path",
+        "unins000.exe",
+        "/VERYSILENT",
+        "/CURRENTUSER",
+        "/NOICONS",
+        "/LANG=$lang",
+        "Get-AppUninstallEntries",
+        "Get-Process -Name \"ngy-rust-agent\"",
+        "Programs\\ngy agent",
+        "HKLM:",
+        "NoInstaller",
+        "release smoke passed",
+    ] {
+        assert!(
+            script.contains(needle),
+            "tools/release_smoke.ps1 missing {needle}"
+        );
+    }
+    for lang in ["en", "zh_CN", "zh_TW", "fr", "de", "ru"] {
+        assert!(
+            script.contains(&format!("\"{lang}\"")),
+            "tools/release_smoke.ps1 missing language {lang}"
+        );
+    }
+    for isl in [
+        "compiler:Default.isl",
+        "ChineseSimplified.isl",
+        "ChineseTraditional.isl",
+        "French.isl",
+        "German.isl",
+        "Russian.isl",
+    ] {
+        assert!(
+            script.contains(isl),
+            "tools/release_smoke.ps1 missing {isl}"
+        );
+    }
+    let readme = include_str!("../../README.md");
+    for needle in [
+        "tools\\release_smoke.ps1",
+        "-NoInstaller",
+        "Inno Setup: Language",
+    ] {
+        assert!(readme.contains(needle), "README.md missing {needle}");
+    }
+}
