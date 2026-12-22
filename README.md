@@ -99,18 +99,23 @@ exe 同目录）。release 构建嵌入了应用图标（`assets/icon.ico`）、
 - `ISCC.exe` 不在 PATH 时，设 `NGY_ISCC` 指向它；找不到就只跳过安装器并打印提示，
   也可以加 `-NoInstaller` 显式跳过。安装器目前未签名（没有代码签名证书）。
 
-发布前可跑一条冒烟脚本核对 `dist\` 产物（约 40 秒）：
+发布前可跑一条冒烟脚本核对 `dist\` 产物（约 1 分钟）：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\release_smoke.ps1
 ```
 
 它校验 `latest.json` 的版本 / 大小 / SHA-256、便携 zip 的文件集与 exe 版本资源、安装器声明的
-六种语言，再对六种 `/LANG=` 逐一静默安装（卸载键里的 `Inno Setup: Language` 必须等于请求语言）、
-对 `en` 做一次不带 `/DIR` 的覆盖安装（验证沿用上次目录 / 语言且只有一个卸载项），最后逐一静默卸载
-并确认安装目录与卸载键清空。`-NoInstaller` 只查清单与便携包；`-Dist <目录>` 可指向复制出来的
-另一份 dist。脚本要求本机没有正在运行的 `ngy-rust-agent` 与已安装的 `ngy agent`，所有安装都落在
-唯一临时目录，不碰真实库与用户数据目录。
+六种语言，再对六种 `/LANG=` 逐一静默安装（卸载键里的 `Inno Setup: Language` 必须等于请求语言，
+开始菜单快捷方式必须指向临时安装的 exe）、对 `en` 做一次不带 `/DIR` 的覆盖安装（验证沿用上次
+目录 / 语言且只有一个卸载项），最后逐一静默卸载并确认安装目录、卸载键与快捷方式清空。随后
+（找得到 `ISCC.exe` 时）用同一份 `tools\installer.iss` 临时编一个下一版本（如 `0.1.0` →
+`0.1.1`）的安装器，做一次跨版本升级：按自动更新助手的实参
+`/VERYSILENT /SUPPRESSMSGBOXES /NORESTART` 覆盖升级，核对 `DisplayVersion`、目录 / 语言沿用与
+单一卸载项。`-NoInstaller` 只查清单与便携包；`-Dist <目录>`
+可指向复制出来的另一份 dist。脚本要求本机没有正在运行的 `ngy-rust-agent`、已安装的 `ngy agent`
+或残留的 `ngy agent.lnk` 开始菜单快捷方式；所有安装都落在唯一临时目录，不碰真实库与用户数据
+目录（安装会临时建出开始菜单快捷方式，卸载时随之删除）。
 
 ## 自动更新
 

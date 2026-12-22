@@ -1,4 +1,4 @@
-# Release smoke test for the dist/ artifacts (ADR-302).
+# Release smoke test for the dist/ artifacts (ADR-302 / ADR-303).
 #
 # Usage (from anywhere):
 #   powershell -ExecutionPolicy Bypass -File tools/release_smoke.ps1
@@ -17,12 +17,24 @@
 #      that exact language, the installed exe / README hashes must equal the
 #      zip's, and no portable.txt may be installed. The en copy is then
 #      reinstalled without /DIR or /LANG to exercise the upgrade path (previous
-#      folder and language reused, one uninstall entry), and every copy is
-#      uninstalled with folder, uninstall key and language value verified gone.
+#      folder and language reused, one uninstall entry). Every install must
+#      create the start menu shortcut pointing at its exe, and every copy is
+#      uninstalled with folder, uninstall key, shortcut and language value
+#      verified gone.
+#   5. Unless -NoInstaller: a synthetic next-version installer is compiled from
+#      the same installer.iss (AppVersion bumped, stage dir = the extracted
+#      zip) with ISCC (skipped with a note when ISCC is missing); this version
+#      is installed with /LANG=fr and upgraded with the auto-update helper's
+#      exact arguments (/VERYSILENT /SUPPRESSMSGBOXES /NORESTART), checking
+#      DisplayVersion, the reused folder and language, and one uninstall entry.
 #
 # Safety: refuses to run while ngy-rust-agent is running or while an ngy agent
 # uninstall key exists (the AppId is fixed, so a smoke install would overwrite
-# a real one). All installs go to a unique temp folder removed in finally; the
+# a real one), or while the start menu shortcut ngy agent.lnk exists. The
+# installer creates that shortcut on every smoke install and its uninstaller
+# removes it; the script asserts the target and the removal. /NOICONS does not
+# suppress it ([Icons] uses {autoprograms}, and the wizard's group page is
+# disabled). All installs go to a unique temp folder removed in finally; the
 # real database and %LOCALAPPDATA% / %APPDATA% data folders are never touched.
 param(
     [string]$Dist = "",
@@ -43,6 +55,7 @@ $appId = "{276E09DD-B428-4393-8800-57880E1D6372}_is1"
 $uninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$appId"
 $machineUninstallKey = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$appId"
 $defaultInstallDir = Join-Path $env:LOCALAPPDATA "Programs\ngy agent"
+$startMenuShortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\ngy agent.lnk"
 $tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("ngy-release-smoke-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
 $languages = @("en", "zh_CN", "zh_TW", "fr", "de", "ru")
 $languageFiles = @{
@@ -115,6 +128,51 @@ function Invoke-Setup {
     }
 }
 
+function Get-IsccPath {
+    $candidates = @()
+    if ($env:NGY_ISCC) {
+        $candidates += $env:NGY_ISCC
+    }
+    $command = Get-Command "ISCC.exe" -ErrorAction SilentlyContinue
+    if ($command) {
+        $candidates += $command.Source
+    }
+    $candidates += (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 7\ISCC.exe")
+    $candidates += (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6\ISCC.exe")
+    foreach ($base in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) {
+        if ($base) {
+            $candidates += (Join-Path $base "Inno Setup 7\ISCC.exe")
+            $candidates += (Join-Path $base "Inno Setup 6\ISCC.exe")
+        }
+    }
+    return ($candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1)
+}
+
+function Assert-Shortcut {
+    param([string]$LinkPath, [string]$ExpectedTarget)
+    Assert-True (Test-Path -LiteralPath $LinkPath) "start menu shortcut missing: $LinkPath"
+    $shell = New-Object -ComObject WScript.Shell
+    $target = $shell.CreateShortcut($LinkPath).TargetPath
+    Assert-True ([System.IO.Path]::GetFullPath($target).TrimEnd('\') -eq [System.IO.Path]::GetFullPath($ExpectedTarget).TrimEnd('\')) "start menu shortcut points to '$target', expected '$ExpectedTarget'"
+}
+
+function Invoke-Uninstall {
+    param([string]$Dir, [string]$Label)
+    $uninstaller = Join-Path $Dir "unins000.exe"
+    $process = Start-Process -FilePath $uninstaller -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -PassThru
+    if (-not $process.WaitForExit(60000)) {
+        try { $process.Kill() } catch { }
+        throw "uninstall ($Label): timed out"
+    }
+    $deadline = (Get-Date).AddSeconds(30)
+    while ((Test-Path -LiteralPath $Dir) -or (Test-Path -LiteralPath $uninstallKey) -or (Test-Path -LiteralPath $startMenuShortcut)) {
+        if ((Get-Date) -gt $deadline) {
+            throw "uninstall ($Label): install dir, uninstall key or start menu shortcut still present"
+        }
+        Start-Sleep -Milliseconds 250
+    }
+}
+
 function Assert-InstallerLanguages {
     $issPath = Join-Path $root "tools\installer.iss"
     Assert-True (Test-Path -LiteralPath $issPath) "installer.iss not found: $issPath"
@@ -132,6 +190,8 @@ function Assert-InstallerLanguages {
     Assert-True ($auto.Count -eq 1) "installer.iss must set ShowLanguageDialog=auto"
     Write-Host "ok installer.iss languages (en, zh_CN, zh_TW, fr, de, ru)"
 }
+
+$smokeOwnsShortcut = $false
 
 try {
     # ---- Manifest, portable zip and installer language declarations. ----
@@ -179,6 +239,8 @@ try {
         Assert-True (-not (Test-Path -LiteralPath $uninstallKey)) "ngy agent is already installed for this user (uninstall key exists); uninstall it first"
         Assert-True (-not (Test-Path -LiteralPath $machineUninstallKey)) "ngy agent is already installed for all users (uninstall key exists); uninstall it first"
         Assert-True (-not (Test-Path -LiteralPath $defaultInstallDir)) "default install folder already exists: $defaultInstallDir"
+        Assert-True (-not (Test-Path -LiteralPath $startMenuShortcut)) "a start menu shortcut already exists: $startMenuShortcut (remove it first)"
+        $smokeOwnsShortcut = $true
         $userDataDirs = @(
             (Join-Path $env:LOCALAPPDATA "ngy-rust-agent"),
             (Join-Path $env:APPDATA "ngy-rust-agent")
@@ -189,7 +251,7 @@ try {
         foreach ($lang in $languages) {
             $dir = Join-Path $tempRoot "install-$lang"
             Invoke-Setup -Path $setup -Label "install ($lang)" -Arguments @(
-                "/VERYSILENT", "/CURRENTUSER", "/SUPPRESSMSGBOXES", "/NORESTART", "/NOICONS",
+                "/VERYSILENT", "/CURRENTUSER", "/SUPPRESSMSGBOXES", "/NORESTART",
                 "/LANG=$lang", "/DIR=`"$dir`""
             )
             Assert-True (Test-Path -LiteralPath $uninstallKey) "uninstall key missing after install ($lang)"
@@ -205,13 +267,14 @@ try {
             Assert-True (-not (Test-Path -LiteralPath (Join-Path $dir "portable.txt"))) "install ($lang): portable.txt must not be installed"
             Assert-True ((Get-Sha256 -Path (Join-Path $dir "ngy-rust-agent.exe")) -eq $zipExeSha) "install ($lang): installed exe differs from the portable zip"
             Assert-True ((Get-Sha256 -Path (Join-Path $dir "README.md")) -eq $zipReadmeSha) "install ($lang): installed README differs from the portable zip"
+            Assert-Shortcut -LinkPath $startMenuShortcut -ExpectedTarget (Join-Path $dir "ngy-rust-agent.exe")
             Write-Host "ok install $lang"
 
             if ($lang -eq "en") {
                 # Upgrade path: no /DIR and no /LANG — Inno Setup must reuse the
                 # previous app dir and language and keep a single uninstall entry.
                 Invoke-Setup -Path $setup -Label "upgrade (en)" -Arguments @(
-                    "/VERYSILENT", "/CURRENTUSER", "/SUPPRESSMSGBOXES", "/NORESTART", "/NOICONS"
+                    "/VERYSILENT", "/CURRENTUSER", "/SUPPRESSMSGBOXES", "/NORESTART"
                 )
                 $item = Get-ItemProperty -LiteralPath $uninstallKey
                 $appPath = [string]$item."Inno Setup: App Path"
@@ -221,30 +284,65 @@ try {
                 Assert-True (-not (Test-Path -LiteralPath $defaultInstallDir)) "upgrade (en): default install dir was created unexpectedly"
                 Assert-True (@(Get-AppUninstallEntries).Count -eq 1) "upgrade (en): expected exactly one uninstall entry"
                 Assert-True ((Get-Sha256 -Path (Join-Path $dir "ngy-rust-agent.exe")) -eq $zipExeSha) "upgrade (en): exe changed after reinstall"
+                Assert-Shortcut -LinkPath $startMenuShortcut -ExpectedTarget (Join-Path $dir "ngy-rust-agent.exe")
                 Write-Host "ok upgrade en (same dir, same language, one uninstall entry)"
             }
 
-            $uninstaller = Join-Path $dir "unins000.exe"
-            $process = Start-Process -FilePath $uninstaller -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -PassThru
-            if (-not $process.WaitForExit(60000)) {
-                try { $process.Kill() } catch { }
-                throw "uninstall ($lang): timed out"
-            }
-            $deadline = (Get-Date).AddSeconds(30)
-            while ((Test-Path -LiteralPath $dir) -or (Test-Path -LiteralPath $uninstallKey)) {
-                if ((Get-Date) -gt $deadline) {
-                    throw "uninstall ($lang): install dir or uninstall key still present"
-                }
-                Start-Sleep -Milliseconds 250
-            }
+            Invoke-Uninstall -Dir $dir -Label $lang
             Write-Host "ok uninstall $lang"
         }
+
+        # ---- Cross-version upgrade: compile a synthetic next-version installer
+        # from the same installer.iss (AppVersion bumped, stage dir = the
+        # extracted portable zip) and upgrade this version with the exact
+        # arguments the auto-update helper uses. ----
+        $iscc = Get-IsccPath
+        if (-not $iscc) {
+            Write-Host "skipped cross-version upgrade smoke (ISCC.exe not found; set NGY_ISCC)"
+        } else {
+            $parts = @($cargoVersion.Split('.'))
+            Assert-True ($parts.Count -eq 3) "Cargo version must be MAJOR.MINOR.PATCH (got '$cargoVersion')"
+            $nextVersion = "{0}.{1}.{2}" -f $parts[0], $parts[1], ([int]$parts[2] + 1)
+            $nextOut = Join-Path $tempRoot "next-installer"
+            New-Item -ItemType Directory -Path $nextOut -Force | Out-Null
+            $compileOutput = & $iscc "-dAppVersion=$nextVersion" "-dStageDir=`"$zipDir`"" "-o$nextOut" (Join-Path $root "tools\installer.iss") 2>&1
+            Assert-True ($LASTEXITCODE -eq 0) "ISCC failed to compile the $nextVersion installer: $($compileOutput | Select-Object -Last 3)"
+            $nextSetup = Join-Path $nextOut "ngy-agent-$nextVersion-windows-x64-setup.exe"
+            Assert-True (Test-Path -LiteralPath $nextSetup) "next-version installer missing: $nextSetup"
+
+            $upgradeDir = Join-Path $tempRoot "install-cross-version"
+            Invoke-Setup -Path $setup -Label "cross-version base install ($cargoVersion)" -Arguments @(
+                "/VERYSILENT", "/CURRENTUSER", "/SUPPRESSMSGBOXES", "/NORESTART",
+                "/LANG=fr", "/DIR=`"$upgradeDir`""
+            )
+            $item = Get-ItemProperty -LiteralPath $uninstallKey
+            Assert-True ($item.DisplayVersion -eq $cargoVersion) "cross-version base: DisplayVersion '$($item.DisplayVersion)' != '$cargoVersion'"
+            Assert-True ($item."Inno Setup: Language" -eq "fr") "cross-version base: language '$($item."Inno Setup: Language")' != 'fr'"
+            Invoke-Setup -Path $nextSetup -Label "cross-version upgrade ($nextVersion)" -Arguments @(
+                "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
+            )
+            $item = Get-ItemProperty -LiteralPath $uninstallKey
+            Assert-True ($item.DisplayVersion -eq $nextVersion) "cross-version upgrade: DisplayVersion '$($item.DisplayVersion)' != '$nextVersion'"
+            $appPath = [string]$item."Inno Setup: App Path"
+            Assert-True ($appPath -ne "") "cross-version upgrade: Inno Setup: App Path is missing"
+            Assert-True ([System.IO.Path]::GetFullPath($appPath).TrimEnd('\') -eq [System.IO.Path]::GetFullPath($upgradeDir).TrimEnd('\')) "cross-version upgrade: previous install dir was not reused ($appPath)"
+            Assert-True ($item."Inno Setup: Language" -eq "fr") "cross-version upgrade: previous language was not reused ($($item."Inno Setup: Language"))"
+            Assert-True (@(Get-AppUninstallEntries).Count -eq 1) "cross-version upgrade: expected exactly one uninstall entry"
+            Assert-True (-not (Test-Path -LiteralPath $defaultInstallDir)) "cross-version upgrade: default install dir was created unexpectedly"
+            Assert-True ((Get-Sha256 -Path (Join-Path $upgradeDir "ngy-rust-agent.exe")) -eq $zipExeSha) "cross-version upgrade: exe changed after upgrade"
+            Assert-Shortcut -LinkPath $startMenuShortcut -ExpectedTarget (Join-Path $upgradeDir "ngy-rust-agent.exe")
+            Write-Host "ok cross-version upgrade $cargoVersion -> $nextVersion (same dir, same language, DisplayVersion updated)"
+            Invoke-Uninstall -Dir $upgradeDir -Label "cross-version upgrade"
+            Write-Host "ok uninstall cross-version upgrade"
+        }
+
         Assert-True (-not (Test-Path -LiteralPath $defaultInstallDir)) "default install dir was created by the smoke test"
         Assert-True (-not (Test-Path -LiteralPath $uninstallKey)) "uninstall key still present after all smoke installs"
+        Assert-True (-not (Test-Path -LiteralPath $startMenuShortcut)) "start menu shortcut still present after all smoke installs"
         Assert-True (@(Get-AppUninstallEntries).Count -eq 0) "an ngy agent uninstall entry is still present"
         $userDataAfter = @($userDataDirs | ForEach-Object { Test-Path -LiteralPath $_ })
         Assert-True (($userDataAfter -join "|") -eq ($userDataBefore -join "|")) "smoke test changed a real user data folder"
-        Write-Host "ok installer smoke (6 languages, upgrade, uninstall)"
+        Write-Host "ok installer smoke (6 languages, reinstall, cross-version upgrade, uninstall)"
     }
     Write-Host "release smoke passed (version $cargoVersion)"
 } finally {
@@ -267,6 +365,11 @@ try {
                 } catch { }
             }
         }
+    }
+    # The guard ensured no shortcut existed before the run, so a leftover after
+    # a failed smoke (with the uninstall key already gone) is ours to remove.
+    if ($smokeOwnsShortcut -and (Test-Path -LiteralPath $startMenuShortcut) -and -not (Test-Path -LiteralPath $uninstallKey)) {
+        Remove-Item -LiteralPath $startMenuShortcut -Force -ErrorAction SilentlyContinue
     }
     if ($tempRoot -and (Test-Path -LiteralPath $tempRoot)) {
         $tempBase = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath()).TrimEnd('\') + '\'

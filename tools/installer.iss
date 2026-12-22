@@ -21,9 +21,12 @@
   #define AppVersion "0.1.0"
 #endif
 
+#ifndef StageDir
+  #define StageDir "..\dist\ngy-agent-" + AppVersion + "-windows-x64"
+#endif
+
 #define AppName "ngy agent"
 #define AppExe "ngy-rust-agent.exe"
-#define StageDir "..\dist\ngy-agent-" + AppVersion + "-windows-x64"
 
 [Setup]
 AppId={{276E09DD-B428-4393-8800-57880E1D6372}

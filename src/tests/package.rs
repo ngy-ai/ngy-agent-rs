@@ -74,6 +74,7 @@ fn windows_installer_is_wired() {
         "UninstallDisplayIcon={app}\\{#AppExe}",
         "Source: \"{#StageDir}\\{#AppExe}\"",
         "Source: \"{#StageDir}\\README.md\"",
+        "#ifndef StageDir",
         "Name: \"{autoprograms}\\{#AppName}\"",
         "Name: \"{autodesktop}\\{#AppName}\"",
         "Tasks: desktopicon",
@@ -212,9 +213,11 @@ fn windows_installer_speaks_the_six_app_languages() {
     }
 }
 
-// ADR-302: 发布前冒烟脚本。读 latest.json 校验版本 / 大小 / SHA-256，解压 zip 核对
-// 文件集与版本资源，静态核对安装器六语声明，再逐语静默安装、覆盖升级、卸载并确认
-// 清理；只允许在干净环境运行，且只碰唯一临时目录。
+// ADR-302 / ADR-303: 发布前冒烟脚本。读 latest.json 校验版本 / 大小 / SHA-256，解压
+// zip 核对文件集与版本资源，静态核对安装器六语声明，再逐语静默安装、覆盖升级、卸载
+// 并确认清理；安装必须建出指向 exe 的开始菜单快捷方式并在卸载后消失（/NOICONS 不会
+// 阻止它），跨版本升级用 ISCC 临时编一个下一版本安装器、按自动更新助手的实参覆盖安装
+// 并核对 DisplayVersion / 目录 / 语言 / 单一卸载项。
 #[test]
 fn release_smoke_script_is_wired() {
     let script = include_str!("../../tools/release_smoke.ps1");
@@ -232,13 +235,21 @@ fn release_smoke_script_is_wired() {
         "unins000.exe",
         "/VERYSILENT",
         "/CURRENTUSER",
-        "/NOICONS",
         "/LANG=$lang",
         "Get-AppUninstallEntries",
         "Get-Process -Name \"ngy-rust-agent\"",
         "Programs\\ngy agent",
         "HKLM:",
         "NoInstaller",
+        "$startMenuShortcut",
+        "WScript.Shell",
+        "Assert-Shortcut",
+        "start menu shortcut already exists",
+        "Get-IsccPath",
+        "-dAppVersion=$nextVersion",
+        "-dStageDir=",
+        "cross-version upgrade",
+        "DisplayVersion",
         "release smoke passed",
     ] {
         assert!(
@@ -270,6 +281,8 @@ fn release_smoke_script_is_wired() {
         "tools\\release_smoke.ps1",
         "-NoInstaller",
         "Inno Setup: Language",
+        "跨版本",
+        "ngy agent.lnk",
     ] {
         assert!(readme.contains(needle), "README.md missing {needle}");
     }
