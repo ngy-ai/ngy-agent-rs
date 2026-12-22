@@ -1,4 +1,4 @@
-; Windows installer for NGY Agent (ADR-298).
+; Windows installer for NGY Agent (ADR-298 / ADR-301).
 ;
 ; Built by tools/package.ps1 after the portable zip:
 ;   ISCC.exe /DAppVersion=0.1.0 tools\installer.iss
@@ -9,6 +9,13 @@
 ;
 ; AppId is the upgrade identity: never change it, or a new version installs
 ; side by side and leaves the old uninstall entry behind.
+;
+; Six languages match the app's six UI locales (src/i18n.rs): English is
+; listed first so it is the fallback for unmatched system languages, exactly
+; like Lang::from_os(). Inno Setup picks the language from the Windows UI
+; language: exact LanguageID first, then the primary language (Simplified and
+; Traditional Chinese never cross-match), then the first entry. With
+; ShowLanguageDialog=auto the picker only appears when none of the six matches.
 
 #ifndef AppVersion
   #define AppVersion "0.1.0"
@@ -42,11 +49,17 @@ UninstallDisplayName={#AppName}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern dynamic
+ShowLanguageDialog=auto
 CloseApplications=yes
 RestartApplications=no
 
 [Languages]
-Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "zh_CN"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+Name: "zh_TW"; MessagesFile: "compiler:Languages\ChineseTraditional.isl"
+Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
+Name: "de"; MessagesFile: "compiler:Languages\German.isl"
+Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked

@@ -134,3 +134,80 @@ fn update_manifest_is_published_with_the_release() {
         assert!(readme.contains(needle), "README.md missing {needle}");
     }
 }
+
+// ADR-301: 安装器六语本地化。六份 Inno Setup 自带语言包与应用六种界面语言一一对应
+// （zh-CN / zh-TW 在 .iss 里只能写字母数字下划线，故为 zh_CN / zh_TW），英文排第一
+// 作未匹配系统语言的回退；ShowLanguageDialog=auto 只在六种都不匹配时才弹选择框。
+#[test]
+fn windows_installer_speaks_the_six_app_languages() {
+    let iss = include_str!("../../tools/installer.iss");
+    let section = iss
+        .split("[Languages]")
+        .nth(1)
+        .expect("[Languages] section")
+        .split("[Tasks]")
+        .next()
+        .expect("[Tasks] section");
+    let entries: Vec<&str> = section
+        .lines()
+        .map(str::trim)
+        .filter(|line| line.starts_with("Name:"))
+        .collect();
+    let name_of = |line: &str| -> String {
+        line.split("Name: \"")
+            .nth(1)
+            .and_then(|rest| rest.split('"').next())
+            .unwrap_or_default()
+            .to_string()
+    };
+    let names: Vec<String> = entries.iter().map(|line| name_of(line)).collect();
+    let expected = [
+        ("en", "compiler:Default.isl"),
+        ("zh_CN", "compiler:Languages\\ChineseSimplified.isl"),
+        ("zh_TW", "compiler:Languages\\ChineseTraditional.isl"),
+        ("fr", "compiler:Languages\\French.isl"),
+        ("de", "compiler:Languages\\German.isl"),
+        ("ru", "compiler:Languages\\Russian.isl"),
+    ];
+    assert_eq!(entries.len(), expected.len(), "installer language count");
+    for (line, (name, file)) in entries.iter().zip(expected) {
+        assert!(line.contains(&format!("Name: \"{name}\"")), "{line}");
+        assert!(
+            line.contains(&format!("MessagesFile: \"{file}\"")),
+            "{line}"
+        );
+    }
+    // 英文第一 = 未匹配时的回退，与 Lang::from_os() 的默认一致。
+    assert_eq!(
+        names[0], "en",
+        "English must stay the first (fallback) language"
+    );
+    // 应用六种界面语言每一种都要有对应安装器语言；多语言时只允许字母数字下划线。
+    for lang in crate::i18n::LOCALES {
+        let code = lang.code().replace('-', "_");
+        assert!(
+            names.iter().any(|name| name == &code),
+            "installer missing app locale {code}"
+        );
+        assert!(
+            code.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'),
+            "Inno Setup language name {code} has invalid characters"
+        );
+    }
+    assert!(
+        iss.lines()
+            .any(|line| line.trim() == "ShowLanguageDialog=auto"),
+        "installer must only show the language picker when no system language matches"
+    );
+    let readme = include_str!("../../README.md");
+    for needle in [
+        "六种语言",
+        "简体中文",
+        "繁體中文",
+        "Français",
+        "Deutsch",
+        "Русский",
+    ] {
+        assert!(readme.contains(needle), "README.md missing {needle}");
+    }
+}

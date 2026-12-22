@@ -93,6 +93,9 @@ exe 同目录）。release 构建嵌入了应用图标（`assets/icon.ico`）、
 - 安装版**不带** `portable.txt`：数据库、备份、`.env`、界面偏好、附件、技能与分词器缓存
   落在 `%LOCALAPPDATA%\ngy-rust-agent` / `%APPDATA%\ngy-rust-agent`；卸载只删程序文件与
   快捷方式，不删这些用户数据。
+- 安装器界面提供与应用相同的六种语言：English / 简体中文 / 繁體中文 / Français / Deutsch /
+  Русский。按系统 UI 语言自动选择（英文排第一作未匹配回退），六种都不匹配时才弹出选择框；
+  静默安装可用 `/LANG=en|zh_CN|zh_TW|fr|de|ru` 指定。
 - `ISCC.exe` 不在 PATH 时，设 `NGY_ISCC` 指向它；找不到就只跳过安装器并打印提示，
   也可以加 `-NoInstaller` 显式跳过。安装器目前未签名（没有代码签名证书）。
 

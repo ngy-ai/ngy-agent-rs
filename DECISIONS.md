@@ -10297,3 +10297,40 @@ Consequences:
 - 新增依赖 `unicode_names2` 4（`\N{...}`）与 agent-rs 的 `Win32_Globalization` feature（代码页 API）；生成的 `legacy/idna_tables/`（19 个文件，约 9000 行）与 `legacy/extra_tables.rs` 由生成器维护，勿手改。
 - 验证：`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace --no-fail-fast -- --skip real_driver_list_apps_renders_when_installed` 891 项通过（新增 6 项：legacy 4 + text_encoding_test 2）；`gen_codec_hashes.py` 全量哈希（5 个单字节表、转义 / punycode / idna 全码点编码、NFKC / nameprep 全码点、mbcs/oem 全码点编码与 65536 两字节解码）与 `codec_cases.json`（1205 条解码结果）全部与 CPython 一致。
 - 变红验证：临时把单字节表反查改成先出现的字节胜 → `encode_tables_match_cpython` 在 mac-arabic 失败；临时把 `unicode-escape` 八进制上限改成 2 位 → `decode_cases_match_cpython` 失败；临时在 `nameprep` 跳过 NFKC → `special_encoders_match_cpython` 在 idna 失败；临时去掉 punycode 的 `extended.sort_unstable()` → 同一用例失败；临时去掉 `used_default_char` 检查 → `codepage_encoders_match_cpython_on_this_machine` 在 mbcs 失败；临时禁用 raw-unicode-escape 的块尾扣留 → 增量用例在 `raw_unicode_escape chunk 1` 失败；复原后全绿。
+
+## ADR-301 — 安装器六语本地化：对齐应用六种界面语言
+
+Status: Accepted (2026-12-22)
+
+Context:
+
+- ADR-298 的安装器只用 `compiler:Default.isl`（英文），理由是「Inno Setup 自带语言包没有简体中文」；实际 Inno Setup 7（6.5+ 同样）的 `Languages\` 目录自带 `ChineseSimplified.isl`、`ChineseTraditional.isl`、`French.isl`、`German.isl`、`Russian.isl`，与应用六种界面语言（`src/i18n.rs` 的 `LOCALES`：en / zh-CN / zh-TW / fr / de / ru，ADR-262）一一对应。
+- 只有英文时，中文 / 法 / 德 / 俄用户装应用看到的是英文向导；应用自己按 Windows 首选 UI 语言选语言、认不出回退英文。
+
+Decision:
+
+1. `tools/installer.iss` 的 `[Languages]` 按应用 `LOCALES` 加六项；Inno 的 `Name` 只允许字母数字下划线（`zh-CN` / `zh-TW` 写成 `zh_CN` / `zh_TW`）：
+   - `en` → `compiler:Default.isl`
+   - `zh_CN` → `compiler:Languages\ChineseSimplified.isl`
+   - `zh_TW` → `compiler:Languages\ChineseTraditional.isl`
+   - `fr` → `compiler:Languages\French.isl`
+   - `de` → `compiler:Languages\German.isl`
+   - `ru` → `compiler:Languages\Russian.isl`
+2. 英文排第一：Inno 的默认语言顺序是「完整 LanguageID 匹配 → 主语言匹配（简繁中文互不跨配）→ `[Languages]` 第一项」，简中 / 繁中 / 法 / 德 / 俄各自命中，`zh-HK` 这类繁体中文主语言落到 `zh_TW`，其它未覆盖语言落到英文，与应用回退一致。
+3. `ShowLanguageDialog=auto`：命中系统语言时不打扰；六种都不匹配时才弹出 Inno 的选择框（仍可手动选六种之一）。`LanguageDetectionMethod` 保持默认 `uilanguage`（`GetUserDefaultUILanguage`，与应用读首选 UI 语言同源）；`UsePreviousLanguage` 保持默认 `yes`（覆盖升级沿用上次安装的语言）。静默安装 / 自动更新沿用 `/VERYSILENT` 不弹框；`/LANG=en|zh_CN|zh_TW|fr|de|ru` 可显式指定。
+4. 测试：`src/tests/package.rs` 新增 `windows_installer_speaks_the_six_app_languages`，钉住 `[Languages]` 六项及 MessagesFile 映射、英文第一、每个 `i18n::LOCALES` 都有对应安装器语言、`Name` 只含字母数字下划线、`ShowLanguageDialog=auto` 指令行（不匹配注释）与 README 六语说明。
+
+Deviations:
+
+- 应用在系统语言未覆盖时静默用英文；安装器用 `auto` 会弹一次语言选择框让用户改选（不覆盖时不再静默落英文）。
+- 安装器按 Windows 完整 LanguageID + 主语言匹配，不解析应用 `Lang::resolve` 的完整 BCP 47 规则（`fr-CA` / `de-AT` 靠主语言落到法 / 德，效果相同）。
+- 安装包里的 `README.md` 仍只有中文（仓库文档，不是安装器 UI 文案）；`AppName` / 快捷方式 / 卸载项显示名保持品牌名 `ngy agent`；安装器仍未签名（ADR-298 的边界不变）。
+
+Consequences:
+
+- 安装向导、安装模式对话框、任务 / 启动项文案与卸载程序界面随系统语言显示六种之一；`/LANG=` 可覆盖。
+- 验证：Inno Setup 7.1.1 `ISCC.exe` 编译 `tools/installer.iss` 成功、无缺消息警告（`dist\ngy-agent-0.1.0-windows-x64-setup.exe`，约 21.6 MB）；`/VERYSILENT /CURRENTUSER /SUPPRESSMSGBOXES /NORESTART /NOICONS /DIR=<临时目录> /LANG=<名>` 对 `en` / `zh_CN` / `zh_TW` / `fr` / `de` / `ru` 六种语言逐一安装（exit 0、exe 与 `unins000.exe` 在位）并 `unins000.exe /VERYSILENT` 卸载（exit 0、目录删除、HKCU 卸载键清空）。
+- 实拍（`tools/shot.py` / PrintWindow，临时目录截图已删）：本机 zh-CN 不传 `/LANG` 时自动为简体中文（「安装 - ngy agent 0.1.0」「选择目标位置」；`PrivilegesRequiredOverridesAllowed=dialog` 的安装模式对话框也是「选择安装程序安装模式」）；`/LANG=zh_TW` 为「ngy agent 0.1.0 安裝程式」；`/LANG=fr` 为「Installation - ngy agent 0.1.0」；`/LANG=de` 为「Setup - ngy agent 0.1.0」（德语正文）；`/LANG=ru` 为「Установка — ngy agent 0.1.0」；`/LANG=en` 为英文向导。
+- 临时探针（`tools/_probe_langdialog.iss` 与 `dist\probe\`，验证后已删）：把 `ShowLanguageDialog` 改成 `yes` 时弹出「选择安装语言」选择框、默认选中「简体中文」；把 `LanguageDetectionMethod` 改成 `none`（模拟无匹配）时 `ShowLanguageDialog=auto` 弹出「Select Setup Language」、默认第一项英文——确认 `auto` 只在无匹配时弹框。
+- 质量门：`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace --no-fail-fast -- --skip real_driver_list_apps_renders_when_installed` 892 项通过（新增 1 项；首跑 1 项既有偶发失败，重跑全绿）。
+- 变红验证：临时删掉 `zh_TW` 语言项 → `windows_installer_speaks_the_six_app_languages` 报 `installer language count`；临时把 `ShowLanguageDialog` 改成 `yes` → 同一用例报 `installer must only show the language picker when no system language matches`；复原后全绿。
