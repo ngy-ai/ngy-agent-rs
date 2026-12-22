@@ -205,6 +205,15 @@ struct Harness {
     _registry: ToolRegistry,
 }
 
+/// Raw views captured before stopping the team. The idle loop resumes an
+/// in-progress task after `idle_poll`, so assertions must run on this snapshot
+/// after `close()` instead of on live state.
+struct RawSnapshot {
+    messages: Vec<Value>,
+    roster: Vec<Value>,
+    requests: Vec<Value>,
+}
+
 impl Harness {
     fn new(turns: Vec<Value>, gate: Option<Arc<(Mutex<bool>, Condvar)>>) -> Self {
         Self::with_idle_poll(turns, gate, 2.0)
@@ -264,27 +273,19 @@ impl Harness {
         normalize_value(value, self.root.path(), &self.canonical)
     }
 
-    fn drain(&self) -> Vec<Value> {
-        self.hub
-            .drain(0.0)
+    fn normalize_messages(&self, messages: &[Value]) -> Vec<Value> {
+        messages
             .iter()
             .map(|message| self.normalize(message))
             .collect()
     }
 
-    fn roster(&self) -> Vec<Value> {
-        self.hub
-            .roster()
-            .iter()
-            .map(|item| self.normalize(item))
-            .collect()
+    fn normalize_roster(&self, roster: &[Value]) -> Vec<Value> {
+        roster.iter().map(|item| self.normalize(item)).collect()
     }
 
-    fn requests(&self) -> Vec<Value> {
-        self.provider
-            .requests
-            .lock()
-            .unwrap()
+    fn normalize_requests(&self, requests: &[Value]) -> Vec<Value> {
+        requests
             .iter()
             .enumerate()
             .map(|(index, request)| {
@@ -296,6 +297,27 @@ impl Harness {
                 })
             })
             .collect()
+    }
+
+    fn drain(&self) -> Vec<Value> {
+        self.normalize_messages(&self.hub.drain(0.0))
+    }
+
+    fn roster(&self) -> Vec<Value> {
+        self.normalize_roster(&self.hub.roster())
+    }
+
+    fn requests(&self) -> Vec<Value> {
+        let requests = self.provider.requests.lock().unwrap();
+        self.normalize_requests(&requests)
+    }
+
+    fn snapshot(&self) -> RawSnapshot {
+        RawSnapshot {
+            messages: self.hub.drain(0.0),
+            roster: self.hub.roster(),
+            requests: self.provider.requests.lock().unwrap().clone(),
+        }
     }
 
     fn events(&self, include_injected: bool) -> Vec<Value> {
@@ -332,13 +354,13 @@ impl Harness {
             .to_string()
     }
 
-    fn task_value(&self, task_id: &str) -> Value {
+    fn raw_task_value(&self, task_id: &str) -> Value {
         let tasks = self.env.board_tasks.lock().unwrap();
         let task = tasks
             .iter()
             .find(|task| task.task_id == task_id)
             .expect("created task");
-        self.normalize(&task_value(task))
+        task_value(task)
     }
 }
 
@@ -385,11 +407,27 @@ fn assigned_task_matches_the_source() {
     wait_for("assigned result + idle", || {
         h.hub.mailbox().pending(LEAD) >= 2
     });
-    assert_eq!(json!(h.drain()), scenario["messages"]);
-    assert_eq!(json!(h.roster()), scenario["roster"]);
-    assert_eq!(h.task_value(&task_id), scenario["claimed"]);
-    assert_eq!(json!(h.requests()), scenario["requests"]);
+    let snapshot = h.snapshot();
+    let claimed = h.raw_task_value(&task_id);
     h.hub.close(0.5);
+    assert_eq!(
+        h.provider.calls.load(Ordering::SeqCst),
+        snapshot.requests.len(),
+        "the teammate made a model call after the snapshot"
+    );
+    assert_eq!(
+        json!(h.normalize_messages(&snapshot.messages)),
+        scenario["messages"]
+    );
+    assert_eq!(
+        json!(h.normalize_roster(&snapshot.roster)),
+        scenario["roster"]
+    );
+    assert_eq!(h.normalize(&claimed), scenario["claimed"]);
+    assert_eq!(
+        json!(h.normalize_requests(&snapshot.requests)),
+        scenario["requests"]
+    );
     assert_eq!(json!(h.events(false)), scenario["events"]);
 }
 
@@ -409,11 +447,27 @@ fn idle_auto_claim_matches_the_source() {
     wait_for("auto-claimed work result + idle", || {
         h.hub.mailbox().pending(LEAD) >= 4
     });
-    assert_eq!(json!(h.drain()), scenario["messages"]);
-    assert_eq!(json!(h.roster()), scenario["roster"]);
-    assert_eq!(h.task_value(&task_id), scenario["claimed"]);
-    assert_eq!(json!(h.requests()), scenario["requests"]);
+    let snapshot = h.snapshot();
+    let claimed = h.raw_task_value(&task_id);
     h.hub.close(0.5);
+    assert_eq!(
+        h.provider.calls.load(Ordering::SeqCst),
+        snapshot.requests.len(),
+        "the teammate made a model call after the snapshot"
+    );
+    assert_eq!(
+        json!(h.normalize_messages(&snapshot.messages)),
+        scenario["messages"]
+    );
+    assert_eq!(
+        json!(h.normalize_roster(&snapshot.roster)),
+        scenario["roster"]
+    );
+    assert_eq!(h.normalize(&claimed), scenario["claimed"]);
+    assert_eq!(
+        json!(h.normalize_requests(&snapshot.requests)),
+        scenario["requests"]
+    );
     assert_eq!(json!(h.events(false)), scenario["events"]);
 }
 
@@ -452,17 +506,18 @@ fn duplicate_name_and_taken_task_match_the_source() {
         h.hub.mailbox().pending(LEAD) >= 2
     });
     let error = h.hub.spawn("eve", "auth", "Do it.", &task_id).unwrap_err();
+    let roster = h.hub.roster();
+    h.hub.close(0.5);
     assert_eq!(
         h.normalize(&json!({"message": error.message, "reason": error.reason})),
         taken["error"]
     );
     let names: Vec<Value> = h
-        .roster()
+        .normalize_roster(&roster)
         .into_iter()
         .map(|item| item["name"].clone())
         .collect();
     assert_eq!(json!(names), taken["roster_names"]);
-    h.hub.close(0.5);
     assert_eq!(json!(h.events(false)), taken["events"]);
 }
 
@@ -588,7 +643,9 @@ fn a_teammate_signs_and_claims_as_its_own_name() {
     wait_for("message, result and idle", || {
         h.hub.mailbox().pending(LEAD) >= 3
     });
-    let messages = h.drain();
+    let messages = h.hub.drain(0.0);
+    h.hub.close(0.5);
+    let messages = h.normalize_messages(&messages);
     let sent = messages
         .iter()
         .find(|message| message["type"] == "message")
@@ -604,7 +661,6 @@ fn a_teammate_signs_and_claims_as_its_own_name() {
     assert_eq!(claimed.owner.as_deref(), Some(expected_claimant));
     assert_eq!(claimed.status, "in_progress");
     drop(tasks);
-    h.hub.close(0.5);
     assert!(h.hub.roster().is_empty());
 }
 
