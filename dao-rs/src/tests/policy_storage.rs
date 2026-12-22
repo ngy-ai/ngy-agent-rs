@@ -54,6 +54,26 @@ fn policy_runtime_has_no_legacy_json_readers() {
     }
 }
 
+// ADR-308: the only place that reads the legacy JSON files is the one-time
+// upgrade import; the storage and rule modules stay free of them.
+#[test]
+fn legacy_policy_import_is_isolated_in_its_own_module() {
+    let import = include_str!("../legacy_policy_import.rs");
+    for token in [
+        "\"PERMISSION_RULES_CONFIG\"",
+        "\"TOOL_DENYLIST_CONFIG\"",
+        "\"FILE_ACCESS_CONFIG\"",
+        "\"policy_legacy_imported\"",
+        "\"file_access_legacy_imported\"",
+        "std::fs::read_to_string",
+    ] {
+        assert!(
+            import.contains(token),
+            "legacy_policy_import.rs is missing the legacy token {token}"
+        );
+    }
+}
+
 fn seed_permission(store: &Store, tool: &str, target: &str, kind: &str, created_at: &str) {
     store
         .conn

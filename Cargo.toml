@@ -100,3 +100,6 @@ strip = "symbols"
 [dev-dependencies]
 # `serde_json` moved up to `[dependencies]`: the window writes its own theme choice
 # as one line of JSON (ADR-054), and the fixtures below read it the same way.
+# `open_store` 的旧库导入用例要建一张没有策略表的旧 schema（ADR-308）；
+# 和 dao-rs 同一个 rusqlite 版本与 bundled 特性，不会多编一份。
+rusqlite = { version = "0.41", features = ["bundled"] }

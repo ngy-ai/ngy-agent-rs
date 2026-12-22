@@ -12,6 +12,7 @@ mod console_fixture;
 mod data_version;
 mod event_pagination;
 mod event_payload;
+mod legacy_policy_import;
 mod llm_write_fixture;
 mod mcp_selection_fixture;
 mod mcp_write_fixture;

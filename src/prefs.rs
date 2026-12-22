@@ -505,6 +505,13 @@ pub(crate) fn open_store(path: &Path, lang: Lang) -> Result<OpenedStore, String>
             Some(trf(lang, "guiDbBackupFailed", &[&error.to_string()])),
         ),
     };
+    // Decide the one-time legacy policy import before `init_schema` creates the
+    // policy tables (ADR-308): a database that predates ADR-205 / ADR-209 has no
+    // tables yet, and that is the only evidence telling it apart from a database
+    // created after the JSON readers were removed (ADR-263).
+    let legacy_policy_plan = store
+        .legacy_policy_import_plan()
+        .map_err(|error| trf(lang, "guiSchemaInitFailed", &[&error.to_string()]))?;
     // The backup is taken before this write on purpose: on the first launch of a
     // new or old database it is a copy of the file *before* the schema is
     // created or migrated. A failure here stops the window instead of opening
@@ -512,6 +519,12 @@ pub(crate) fn open_store(path: &Path, lang: Lang) -> Result<OpenedStore, String>
     store
         .init_schema()
         .map_err(|error| trf(lang, "guiSchemaInitFailed", &[&error.to_string()]))?;
+    if let Some(plan) = legacy_policy_plan {
+        let root = path.parent().unwrap_or_else(|| Path::new("."));
+        store
+            .import_legacy_policies(root, plan)
+            .map_err(|error| trf(lang, "guiPolicyInitFailed", &[&error.to_string()]))?;
+    }
     Ok(OpenedStore {
         store,
         backup,

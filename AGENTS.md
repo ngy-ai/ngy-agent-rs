@@ -25,7 +25,7 @@ junction，两边看到的是同一批文件（ADR-002）。
 | `crates/pycompat/` | Python 运行时语义：`str()`/`repr()`、float repr、`json.dumps`、key 归一 |
 | `crates/cron-rs/` | 五字段 cron 的解析、匹配与下次运行时间 |
 | `crates/skill-rs/` | 技能目录——第一条**读文件系统而不是库**的数据线 |
-| `crates/policy-rs/` | 白名单 / 黑名单 / 全局文件访问策略的规则形状与解析校验（存储已迁到 `dao-rs` 的表与 `settings` 行，旧 JSON 读取已移除，ADR-205/209/263） |
+| `crates/policy-rs/` | 白名单 / 黑名单 / 全局文件访问策略的规则形状与解析校验（存储已迁到 `dao-rs` 的表与 `settings` 行；旧 JSON 只由 `dao-rs::legacy_policy_import` 为极旧库一次性导入，ADR-205/209/263/308） |
 | `crates/mcp-probe/` | MCP 客户端与运行期工具桥接：stdio / Streamable HTTP / 旧式 SSE、握手 / 工具 / 图片块、`McpBridge`、`vault:<key>` 请求头解析、`call_server_tool` 工具试调与测试用 stdio fixture server（ADR-221/266/267） |
 | `crates/checkpoint-rs/` | 任务检查点：工作区外私有 git 仓库、任务基线 / 分支 / 快照、变更 / 差异 / 冲突 / 撤销与清理（ADR-222） |
 | `usage-rs/` | 移植单元 3 的 pyo3 扩展，不参与 GUI 构建，只作等价性证据；**不在 workspace 里** |

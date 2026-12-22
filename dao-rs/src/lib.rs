@@ -24,6 +24,7 @@ mod board;
 mod catalog;
 mod console;
 mod events;
+mod legacy_policy_import;
 mod llm;
 mod mcp;
 mod memories;
@@ -42,6 +43,7 @@ mod workspaces;
 
 pub use tasks::{NewEvent, StoredEvent, TaskCreate, TaskFinish, UnfinishedTask};
 
+pub use legacy_policy_import::LegacyPolicyImportPlan;
 pub use policies::DenyMatch;
 pub use policy_rs::file_access::FileAccessConfig;
 pub use schema::{BUILTIN_AGENTS, BuiltinAgent};

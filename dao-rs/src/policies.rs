@@ -12,8 +12,8 @@
 //!
 //! `file_access_config` is one `settings` row holding the three path lists the
 //! source kept in `data/file_access.json`. The database is the only policy store;
-//! the one-time JSON import and its path environment variables were removed after
-//! the local database migration was verified (ADR-263).
+//! the legacy JSON files are read exactly once by `legacy_policy_import.rs` when
+//! a database predates the SQLite tables (ADR-263 / ADR-308).
 
 use policy_rs::deny::{ArgumentMatcher, DenyRule, DenyRuleError, MatchSpec};
 use policy_rs::file_access::FileAccessConfig;
@@ -395,14 +395,14 @@ fn permission_from_row(row: &Row<'_>) -> rusqlite::Result<PermissionRule> {
     })
 }
 
-fn spec_columns(spec: &MatchSpec) -> (&'static str, String) {
+pub(crate) fn spec_columns(spec: &MatchSpec) -> (&'static str, String) {
     match spec {
         MatchSpec::Fixed(text) => ("fixed", text.clone()),
         MatchSpec::Regex(pattern) => ("regex", pattern.clone()),
     }
 }
 
-fn rule_args_json(args: &[ArgumentMatcher]) -> String {
+pub(crate) fn rule_args_json(args: &[ArgumentMatcher]) -> String {
     let values: Vec<Value> = args.iter().map(ArgumentMatcher::to_value).collect();
     serde_json::to_string(&Value::Array(values)).expect("argument matchers serialise")
 }

@@ -292,6 +292,80 @@ mod ui_state {
         drop(opened);
         std::fs::remove_dir_all(&base).unwrap();
     }
+
+    /// 极旧数据库（没有策略表）第一次用当前版本打开时，`open_store` 在
+    /// `init_schema` 之前识别它，并把 `data/*.json` 一次性导入（ADR-308）；
+    /// 第二次启动不再读旧文件。
+    #[test]
+    fn open_store_imports_legacy_policy_files_once_for_an_old_database() {
+        let base = std::env::temp_dir().join(format!("ngy-legacy-policy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let path = base.join("monitor_tasks.db");
+        {
+            let connection = rusqlite::Connection::open(&path).unwrap();
+            connection
+                .execute_batch(
+                    "CREATE TABLE tasks (
+                        task_id TEXT PRIMARY KEY,
+                        query TEXT NOT NULL,
+                        provider TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    );
+                    CREATE TABLE settings (
+                        key TEXT PRIMARY KEY,
+                        value TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    );",
+                )
+                .unwrap();
+        }
+        let data = base.join("data");
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::write(
+            data.join("permission_rules.json"),
+            r#"{"rules":[{"tool":"exec_command","target":"ls -la","kind":"exec","created_at":"2026-01-01T00:00:00+00:00"}]}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            data.join("tool_denylist.json"),
+            r#"{"rules":[{"id":"no-rm-root","tool":"exec_command","args":[{"field":"command","match":"fixed","value":"rm -rf /"}],"reason":"Never."}]}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            data.join("file_access.json"),
+            r#"{"deny_dirs":["/blocked"],"deny_files":[],"allow_dirs":["/allowed"]}"#,
+        )
+        .unwrap();
+
+        let opened = open_store(&path, Lang::ZhCn).expect("old database opens");
+        let permissions = opened.store.list_permission_rules().unwrap();
+        assert_eq!(permissions.len(), 1);
+        assert_eq!(permissions[0].target, "ls -la");
+        let (deny, problems) = opened.store.list_deny_rules().unwrap();
+        assert!(problems.is_empty(), "{problems:?}");
+        assert_eq!(deny.len(), 1);
+        assert_eq!(deny[0].id, "no-rm-root");
+        let config = opened.store.file_access_config().unwrap();
+        assert_eq!(config.deny_dirs, vec!["/blocked".to_string()]);
+        assert_eq!(config.allow_dirs, vec!["/allowed".to_string()]);
+        drop(opened);
+
+        // 第二次启动：旧文件已经变了，但数据库已经导入过，不再读它。
+        std::fs::write(
+            data.join("permission_rules.json"),
+            r#"[{"tool":"write_file","target":"later.txt","kind":"write","created_at":"2026-02-01T00:00:00+00:00"}]"#,
+        )
+        .unwrap();
+        let reopened = open_store(&path, Lang::ZhCn).expect("second launch opens");
+        let permissions = reopened.store.list_permission_rules().unwrap();
+        assert_eq!(permissions.len(), 1);
+        assert_eq!(permissions[0].target, "ls -la");
+        drop(reopened);
+        std::fs::remove_dir_all(&base).unwrap();
+    }
 }
 
 #[cfg(test)]

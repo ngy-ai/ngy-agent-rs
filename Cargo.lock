@@ -5616,6 +5616,7 @@ dependencies = [
  "media-rs",
  "policy-rs",
  "raw-window-handle",
+ "rusqlite",
  "serde_json",
  "similar",
  "skill-rs",
