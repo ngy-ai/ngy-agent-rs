@@ -98,7 +98,7 @@ fn retargeting_keeps_checkpoint_tab_keys_while_moving_the_real_path() {
 
 #[test]
 fn sync_switch_retargets_the_dock_instead_of_rebuilding_it() {
-    let workbench = include_str!("../shell/workbench.rs");
+    let workbench = include_str!("../shell/workbench.rs").replace("\r\n", "\n");
     let sync = function_body(workbench, "pub(crate) fn sync_workbench_workspace");
     assert!(
         sync.contains("retarget_docked_code_workspace"),
@@ -109,7 +109,7 @@ fn sync_switch_retargets_the_dock_instead_of_rebuilding_it() {
         "sync 不能再重建或释放代码上下文，否则页签会被清空"
     );
 
-    let retarget = include_str!("../pages/code/retarget.rs");
+    let retarget = include_str!("../pages/code/retarget.rs").replace("\r\n", "\n");
     let body = function_body(retarget, "pub(crate) fn retarget_docked_code_workspace");
     assert!(
         body.contains("retarget_tab_paths"),

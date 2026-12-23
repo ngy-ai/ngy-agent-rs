@@ -3,7 +3,7 @@
 
 #[test]
 fn docked_editor_mounts_the_outside_confirmation_at_the_window_root() {
-    let render = include_str!("../shell/render.rs");
+    let render = include_str!("../shell/render.rs").replace("\r\n", "\n");
     assert!(
         render.contains(
             "            if self.code.outside_prompt.is_some() {\n                frame = frame.child(self.code_outside_modal(cx));\n            }"

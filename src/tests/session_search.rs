@@ -264,7 +264,7 @@ fn search_copy_exists_in_every_language_and_fills_placeholders() {
 
 #[test]
 fn session_column_wires_pinned_search_background_events_and_collapse_lock() {
-    let tasks_mod = include_str!("../pages/tasks/mod.rs");
+    let tasks_mod = include_str!("../pages/tasks/mod.rs").replace("\r\n", "\n");
     let search = include_str!("../pages/tasks/session_search.rs");
     let sessions = include_str!("../pages/tasks/sessions.rs");
     let forms = include_str!("../forms/mod.rs");
