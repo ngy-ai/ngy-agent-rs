@@ -220,6 +220,8 @@
 | loaded agents md link | 任务日志 `Loaded AGENTS.md` 事件中 `Root` 字段的可点击文本按钮：仅 `debug` 事件、非空工作区相对 `root` 路径时出现；点击在任务所属工作区的编辑区打开该文件，绝对路径 / `..` 不渲染按钮 | `events::{is_loaded_agents_md_event, loaded_agents_md_root, loaded_agents_md_root_label}` + `Shell::{ensure_task_editor, open_event_workspace_file}` + `pages::tasks::event_detail_render::render_loaded_agents_md_link`（ADR-323） |
 | raw editor fit | 任务日志「原始文本」编辑器的红框高度：从编辑器顶边到日志滚动视口底边（扣事件卡底部 5px），短内容按 `display_row_count()`（含软换行 / 折叠）贴合内容，长内容封顶红框并由编辑器自己滚动；由 `RawEditorFit` + `on_children_prepainted` 测量，`window.on_next_frame` 重画，首帧 / 视口外回落 150 / 450 | `layout::{raw_editor_height_for_rows, raw_editor_available_height, raw_editor_inline_height}` + `pages::tasks::event_detail_render::RawEditorFit` + `pages::tasks::{event_detail, events}`（ADR-324） |
 
+| schedule timing editor | 定时任务表单的时间编辑区：紧接「重复」下方，周期运行显示 crontab（等宽表达式 + 六个预设 + 实时校验 + 接下来三次运行 + 恢复默认），仅一次显示本地 `YYYY-MM-DD HH:MM` 并换算成一次性 cron，crontab 不出现 | `forms::schedule_cron::{cron_editor, once_editor, cron_feedback, check_once_at, submitted_cron}` + `forms::schedule::Shell::schedule_form`（ADR-325） |
+
 ## 命名硬约束（来自原仓库 AGENTS.md）
 
 - `provider_protocol` 与 `provider_name` 不得互换；事件与 API 里既有的键名 `provider` 保持原样。

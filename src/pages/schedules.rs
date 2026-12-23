@@ -320,6 +320,8 @@ impl Shell {
     /// 形状照工作区页（ADR-082/083）：挂在窗口根上，卡片自己 `occlude`，遮罩是它的
     /// 兄弟节点、画在下面，点遮罩即收起。
     pub(crate) fn schedule_modal(&self, cx: &mut Context<Self>) -> AnyElement {
+        let cron_value = self.schedule_cron_input.read(cx).value().to_string();
+        let once_value = self.schedule_once_input.read(cx).value().to_string();
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
         let dismiss_target = weak.clone();
@@ -360,7 +362,7 @@ impl Shell {
                             .border_1()
                             .border_color(theme.border)
                             .bg(theme.background)
-                            .child(self.schedule_form(theme, weak)),
+                            .child(self.schedule_form(theme, weak, cron_value, once_value)),
                     ),
             )
             .into_any_element()

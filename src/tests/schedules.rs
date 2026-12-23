@@ -170,3 +170,123 @@ mod schedule_form {
         assert_eq!(ScheduleTab::Runs.label(Lang::En), "Run history");
     }
 }
+
+/// 周期任务才出现的 crontab 编辑器，以及仅一次时的本地时间换算。
+#[cfg(test)]
+mod schedule_cron_editor {
+    use super::*;
+    use chrono::NaiveDateTime;
+
+    fn moment(text: &str) -> NaiveDateTime {
+        NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M").expect("naive timestamp")
+    }
+
+    #[test]
+    fn presets_are_valid_and_translated_everywhere() {
+        for (key, expression) in CRON_PRESETS {
+            assert_eq!(cron_rs::validate(expression), None, "{expression}");
+            for lang in i18n::LOCALES {
+                assert!(i18n::has_key(lang, key), "{:?} missing {key}", lang);
+            }
+        }
+        assert_eq!(normalize_cron("  0   9 * * *  "), DEFAULT_CRON);
+        assert_eq!(normalize_cron("*/5\t* * * *"), "*/5 * * * *");
+    }
+
+    #[test]
+    fn cron_feedback_shows_three_next_runs() {
+        let now = moment("2026-12-23 10:00");
+        match cron_feedback("0 9 * * *", now) {
+            CronFeedback::Next(fires) => {
+                assert_eq!(
+                    fires,
+                    vec![
+                        moment("2026-12-24 09:00"),
+                        moment("2026-12-25 09:00"),
+                        moment("2026-12-26 09:00")
+                    ]
+                );
+            }
+            other => panic!("expected next runs, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn cron_feedback_distinguishes_empty_invalid_and_never() {
+        let now = moment("2026-12-23 10:00");
+        assert_eq!(cron_feedback("   ", now), CronFeedback::Empty);
+        assert!(matches!(
+            cron_feedback("60 9 * * *", now),
+            CronFeedback::Invalid(message) if message.contains("minute")
+        ));
+        assert_eq!(cron_feedback("0 9 31 2 *", now), CronFeedback::Never);
+    }
+
+    #[test]
+    fn once_time_converts_to_a_one_shot_cron_and_back() {
+        let now = moment("2026-12-23 10:00");
+        let (parsed, cron) = check_once_at("2026-12-24 09:30", now).expect("future time");
+        assert_eq!(parsed, moment("2026-12-24 09:30"));
+        assert_eq!(cron, "30 9 24 12 *");
+        assert_eq!(
+            once_at_from_cron(&cron, now).as_deref(),
+            Some("2026-12-24 09:30")
+        );
+    }
+
+    #[test]
+    fn once_time_rejects_bad_format_past_and_far_dates() {
+        let now = moment("2026-12-23 10:00");
+        assert_eq!(
+            check_once_at("明天九点", now).unwrap_err(),
+            OnceAtError::Format
+        );
+        assert_eq!(
+            check_once_at("2026-12-23 10:00", now).unwrap_err(),
+            OnceAtError::Past
+        );
+        assert_eq!(
+            check_once_at("2028-01-01 09:00", now).unwrap_err(),
+            OnceAtError::OutOfRange
+        );
+    }
+
+    #[test]
+    fn submitted_cron_uses_crontab_only_when_recurring() {
+        let now = moment("2026-12-23 10:00");
+        assert_eq!(
+            submitted_cron(true, "  0   9 * * * ", "2026-12-24 09:30", now).unwrap(),
+            "0 9 * * *"
+        );
+        assert_eq!(
+            submitted_cron(false, "0 9 * * *", "2026-12-24 09:30", now).unwrap(),
+            "30 9 24 12 *"
+        );
+    }
+
+    /// 表单源码里 crontab 只能在 `if self.schedule_recurring` 分支出现，且它紧跟在
+    /// 权限 / 重复那一行之后；仅一次走另一支，不会把 crontab 留在屏幕上。
+    #[test]
+    fn crontab_editor_is_only_built_for_recurring() {
+        let source = include_str!("../forms/schedule.rs");
+        let repeat_row = source.find("schedule-recurring").expect("repeat row");
+        let group = source
+            .find("let mut repeat_group = v_flex()")
+            .expect("repeat group");
+        let branch = repeat_row
+            + source[repeat_row..]
+                .find("if self.schedule_recurring")
+                .expect("recurring branch");
+        let cron = source.find("cron_editor(").expect("cron editor");
+        let once = source.find("once_editor(").expect("once editor");
+        assert!(
+            group < repeat_row && repeat_row < branch,
+            "repeat row precedes timing"
+        );
+        assert!(branch < cron && cron < once, "cron is the recurring branch");
+        assert!(
+            source[group..branch].contains(".gap_2()"),
+            "repeat row and timing editor must share one close vertical group"
+        );
+    }
+}

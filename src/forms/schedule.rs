@@ -33,10 +33,17 @@ pub(crate) fn schedule_blockers(
 impl Shell {
     /// The new-schedule form.
     ///
-    /// Four fields, in the order the route checks them: prompt, cron, agent, name.
-    /// The name is last because it is the optional one — leaving it empty derives a
-    /// label from the prompt, which is what an operator expects when they skip it.
-    pub(crate) fn schedule_form(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
+    /// The same fields the route checks, grouped so "重复" and its timing sit together:
+    /// periodic shows the crontab editor directly underneath, one-shot shows a local
+    /// run time instead. The name stays optional — leaving it empty derives a label
+    /// from the prompt, which is what an operator expects when they skip it.
+    pub(crate) fn schedule_form(
+        &self,
+        theme: &Theme,
+        weak: WeakEntity<Self>,
+        cron_value: String,
+        once_value: String,
+    ) -> AnyElement {
         let submit_target = weak.clone();
         let cancel_target = weak.clone();
 
@@ -144,20 +151,8 @@ impl Shell {
             )
             .child(
                 h_flex()
-                    .gap_3()
+                    .gap_4()
                     .items_end()
-                    .child(
-                        v_flex()
-                            .gap_1()
-                            .flex_1()
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(theme.muted_foreground)
-                                    .child(tr(self.lang, "guiCronShort")),
-                            )
-                            .child(Input::new(&self.schedule_cron_input).cleanable(true)),
-                    )
                     .child(
                         v_flex()
                             .gap_1()
@@ -169,18 +164,19 @@ impl Shell {
                                     .child(tr(self.lang, "guiScheduleAgentPlaceholder")),
                             )
                             .child(Input::new(&self.schedule_agent_input).cleanable(true)),
-                    ),
-            )
-            .child(
-                v_flex()
-                    .gap_1()
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .child(tr(self.lang, "guiNameOptional")),
                     )
-                    .child(Input::new(&self.schedule_name_input).cleanable(true)),
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .flex_1()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.muted_foreground)
+                                    .child(tr(self.lang, "guiNameOptional")),
+                            )
+                            .child(Input::new(&self.schedule_name_input).cleanable(true)),
+                    ),
             )
             .child(
                 h_flex()
@@ -203,29 +199,47 @@ impl Shell {
                         &workspace_options,
                         weak.clone(),
                     ))),
-            )
-            .child(
-                h_flex()
-                    .gap_4()
-                    .child(div().flex_1().child(schedule_choice_row(
-                        theme,
-                        "schedule-permission",
-                        tr(self.lang, "guiPermissionMode"),
-                        ScheduleChoice::Permission,
-                        self.schedule_permission_choice.as_deref(),
-                        &permission_options,
-                        weak.clone(),
-                    )))
-                    .child(div().flex_1().child(schedule_choice_row(
-                        theme,
-                        "schedule-recurring",
-                        tr(self.lang, "guiRepeat"),
-                        ScheduleChoice::Recurring,
-                        repeat_current,
-                        &repeat_options,
-                        weak.clone(),
-                    ))),
             );
+        let mut repeat_group = v_flex().gap_2().child(
+            h_flex()
+                .gap_4()
+                .child(div().flex_1().child(schedule_choice_row(
+                    theme,
+                    "schedule-permission",
+                    tr(self.lang, "guiPermissionMode"),
+                    ScheduleChoice::Permission,
+                    self.schedule_permission_choice.as_deref(),
+                    &permission_options,
+                    weak.clone(),
+                )))
+                .child(div().flex_1().child(schedule_choice_row(
+                    theme,
+                    "schedule-recurring",
+                    tr(self.lang, "guiRepeat"),
+                    ScheduleChoice::Recurring,
+                    repeat_current,
+                    &repeat_options,
+                    weak.clone(),
+                ))),
+        );
+        if self.schedule_recurring {
+            repeat_group = repeat_group.child(cron_editor(
+                theme,
+                self.lang,
+                &self.schedule_cron_input,
+                &cron_value,
+                weak.clone(),
+            ));
+        } else {
+            repeat_group = repeat_group.child(once_editor(
+                theme,
+                self.lang,
+                &self.schedule_once_input,
+                &once_value,
+                Local::now().naive_local(),
+            ));
+        }
+        form = form.child(repeat_group);
         if let Some(error) = &self.schedule_write_error {
             form = form.child(div().text_xs().text_color(theme.red).child(error.clone()));
         }
@@ -265,7 +279,7 @@ impl Shell {
 
     /// Load a stored schedule into the form.
     ///
-    /// The four fields come from what the page already loaded, cron included — an
+    /// The fields come from what the page already loaded, cron included — an
     /// operator editing a task should see the row as stored, not a normalised version
     /// of it. A hand-edited cron that never passed through the form is exactly the case
     /// worth being able to see.
@@ -304,6 +318,15 @@ impl Shell {
         self.schedule_agent_input.update(cx, |state, cx| {
             state.set_value(schedule.agent_id.clone(), window, cx)
         });
+        // 周期任务把单次输入留空：切到「仅一次」时再从当前 cron 预填；已存的一次性
+        // 任务则把它的下一次触发还原成日期时间，编辑时不用重抄 cron。
+        let once_at = if schedule.recurring {
+            String::new()
+        } else {
+            once_at_from_cron(&schedule.cron, Local::now().naive_local()).unwrap_or_default()
+        };
+        self.schedule_once_input
+            .update(cx, |state, cx| state.set_value(once_at, window, cx));
         // The three optional bindings are ids, so they are restored as choices rather
         // than as text: a wrong id would silently fall back to the default on save, and
         // an empty `permission_mode` means "follow the global setting", not "ask".
@@ -315,6 +338,19 @@ impl Shell {
             Some(schedule.permission_mode.clone())
         };
         self.schedule_recurring = schedule.recurring;
+    }
+
+    /// 从周期切到「仅一次」时，用当前 crontab 的下一次触发预填运行时间；已经填过
+    /// 的单次时间不覆盖，来回切换不会丢掉用户输入。
+    pub(crate) fn prefill_schedule_once(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.schedule_once_input.read(cx).value().trim().is_empty() {
+            return;
+        }
+        let cron = self.schedule_cron_input.read(cx).value().to_string();
+        if let Some(once_at) = once_at_from_cron(&cron, Local::now().naive_local()) {
+            self.schedule_once_input
+                .update(cx, |state, cx| state.set_value(once_at, window, cx));
+        }
     }
 
     /// Empty the form and point it at "new".
@@ -330,6 +366,8 @@ impl Shell {
         self.schedule_prompt_input
             .update(cx, |state, cx| state.set_value("", window, cx));
         self.schedule_cron_input
+            .update(cx, |state, cx| state.set_value(DEFAULT_CRON, window, cx));
+        self.schedule_once_input
             .update(cx, |state, cx| state.set_value("", window, cx));
         self.schedule_name_input
             .update(cx, |state, cx| state.set_value("", window, cx));
@@ -343,7 +381,7 @@ impl Shell {
 
     /// Read the form, let the ported checker decide, then write.
     ///
-    /// Creating and editing share the four fields, so they share this function; only the
+    /// Creating and editing share the fields, so they share this function; only the
     /// checker differs (`check_schedule_create` turns a blank form into a draft,
     /// `check_schedule_update` patches a stored row). The window still re-implements no
     /// rule — an empty prompt, a bad cron and an unknown agent all come back as the
@@ -355,7 +393,19 @@ impl Shell {
         self.schedule_write_error = None;
         let text = |input: &Entity<InputState>| input.read(cx).value().to_string();
         let prompt = self.schedule_prompt_input.read(cx).value().to_string();
-        let cron = text(&self.schedule_cron_input);
+        let recurring = self.schedule_recurring;
+        let cron = match submitted_cron(
+            recurring,
+            &text(&self.schedule_cron_input),
+            &text(&self.schedule_once_input),
+            Local::now().naive_local(),
+        ) {
+            Ok(cron) => cron,
+            Err(error) => {
+                self.schedule_write_error = Some(tr(self.lang, error.message_key()).to_string());
+                return;
+            }
+        };
         let name = text(&self.schedule_name_input);
         // `Some("")` rather than `None`: the checker already treats blank and missing the
         // same, and the form always has a value for this field.
@@ -366,7 +416,6 @@ impl Shell {
         let model_id = self.schedule_model_choice.clone();
         let workspace_id = self.schedule_workspace_choice.clone();
         let permission_mode = self.schedule_permission_choice.clone();
-        let recurring = self.schedule_recurring;
 
         let editing = self.schedule_editing.clone();
         let written = {

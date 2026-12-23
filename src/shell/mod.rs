@@ -517,18 +517,24 @@ pub(crate) struct Shell {
     /// silent about a safety net that did not deploy.
     pub(crate) write_error: Option<String>,
     /// The schedule form: whether it is open, which row it edits (`None` = new), its
-    /// four fields, and the last rejection. The fields live on the shell for the same
+    /// fields, and the last rejection. The fields live on the shell for the same
     /// reason the memory search does — the page is rebuilt on every notify, and locals
     /// would lose the text.
     pub(crate) schedule_form_open: bool,
-    /// `Some(id)` when the open form edits that row instead of creating one. The four
+    /// `Some(id)` when the open form edits that row instead of creating one. The
     /// fields are the only thing the two modes share, so the checker is the only thing
     /// that differs: create builds a draft from nothing, edit patches a stored row.
     pub(crate) schedule_editing: Option<String>,
     pub(crate) schedule_name_input: Entity<InputState>,
     pub(crate) schedule_cron_input: Entity<InputState>,
+    /// 仅一次时的本地运行时间（`YYYY-MM-DD HH:MM`），提交前换算成一次性 cron。
+    pub(crate) schedule_once_input: Entity<InputState>,
     pub(crate) schedule_prompt_input: Entity<TextareaState>,
     pub(crate) schedule_agent_input: Entity<InputState>,
+    /// 打字时让 crontab 的校验 / 接下来三次运行跟着重画。
+    pub(crate) _schedule_cron_subscription: Subscription,
+    /// 打字时让单次运行时间的格式 / 未来时间提示跟着重画。
+    pub(crate) _schedule_once_subscription: Subscription,
     pub(crate) schedule_write_error: Option<String>,
     /// The editor's three optional bindings, held as ids. `None` means "follow the
     /// default" in all three: no model override, no workspace, and the global

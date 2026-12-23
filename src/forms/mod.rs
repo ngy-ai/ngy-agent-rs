@@ -13,6 +13,7 @@ pub(crate) mod models;
 pub(crate) mod permission;
 pub(crate) mod providers;
 pub(crate) mod schedule;
+pub(crate) mod schedule_cron;
 pub(crate) mod workspace;
 
 // The blacklist's pickers are read by its own form and by the tests that compare
@@ -20,35 +21,48 @@ pub(crate) mod workspace;
 #[cfg_attr(not(test), allow(unused_imports))]
 pub(crate) use deny::*;
 pub(crate) use schedule::*;
+pub(crate) use schedule_cron::*;
 
 use std::rc::Rc;
 
 use crate::*;
 
-/// The four fields the new-schedule form collects.
+/// The five fields the new-schedule form collects.
 ///
 /// `prompt` is a `TextareaState`: a scheduled prompt is a paragraph, and a
-/// single-line field would hide everything after the first screenful. The other
-/// three are one-line; no IME work is done by hand, so composition survives.
+/// single-line field would hide everything after the first screenful. `cron` is
+/// the periodic expression; `once_at` is the local `YYYY-MM-DD HH:MM` time used
+/// only when "one-shot" is selected, so the crontab editor can stay hidden there.
+pub(crate) struct ScheduleInputs {
+    pub(crate) name: Entity<InputState>,
+    pub(crate) cron: Entity<InputState>,
+    pub(crate) once_at: Entity<InputState>,
+    pub(crate) prompt: Entity<TextareaState>,
+    pub(crate) agent: Entity<InputState>,
+}
+
 pub(crate) fn schedule_inputs(
     window: &mut Window,
     cx: &mut Context<Shell>,
     lang: Lang,
-) -> (
-    Entity<InputState>,
-    Entity<InputState>,
-    Entity<TextareaState>,
-    Entity<InputState>,
-) {
+) -> ScheduleInputs {
     let name = cx
         .new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiScheduleNamePlaceholder")));
-    let cron = cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiCronPlaceholder")));
+    let cron = cx.new(|cx| InputState::new(window, cx).placeholder(DEFAULT_CRON));
+    let once_at =
+        cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiOnceAtPlaceholder")));
     let prompt = cx.new(|cx| {
         TextareaState::new(window, cx).placeholder(tr(lang, "guiSchedulePromptPlaceholder"))
     });
     let agent = cx
         .new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiScheduleAgentPlaceholder")));
-    (name, cron, prompt, agent)
+    ScheduleInputs {
+        name,
+        cron,
+        once_at,
+        prompt,
+        agent,
+    }
 }
 
 /// The note form's three text fields, one per column a person writes.
@@ -394,10 +408,15 @@ pub(crate) fn schedule_choice_row(
             SelectOption {
                 label: text.clone(),
                 active: value.as_deref() == current,
-                pick: Rc::new(move |_, _, cx| {
+                pick: Rc::new(move |_, window, cx| {
                     let picked = picked.clone();
+                    let prefill_once =
+                        matches!(field, ScheduleChoice::Recurring) && picked.as_deref().is_none();
                     let _ = target.update(cx, |this, cx| {
                         apply_schedule_choice(this, field, picked);
+                        if prefill_once {
+                            this.prefill_schedule_once(window, cx);
+                        }
                         cx.notify();
                     });
                 }),

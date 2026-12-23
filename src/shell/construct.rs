@@ -39,8 +39,17 @@ impl Shell {
             InputState::new(window, cx).placeholder(tr(prefs.lang, "guiMemorySearchPlaceholder"))
         });
         let subscription = cx.subscribe(&memory_search, |_, _, _: &InputEvent, cx| cx.notify());
-        let (schedule_name_input, schedule_cron_input, schedule_prompt_input, schedule_agent_input) =
-            schedule_inputs(window, cx, prefs.lang);
+        let ScheduleInputs {
+            name: schedule_name_input,
+            cron: schedule_cron_input,
+            once_at: schedule_once_input,
+            prompt: schedule_prompt_input,
+            agent: schedule_agent_input,
+        } = schedule_inputs(window, cx, prefs.lang);
+        let schedule_cron_subscription =
+            cx.subscribe(&schedule_cron_input, |_, _, _: &InputEvent, cx| cx.notify());
+        let schedule_once_subscription =
+            cx.subscribe(&schedule_once_input, |_, _, _: &InputEvent, cx| cx.notify());
         // The config page starts from what the loaders answered. Copying the loaded
         // values into the fields here, once, is what lets the page show "9 steps"
         // before the operator types anything; a placeholder saying "9" would look the
@@ -417,8 +426,11 @@ impl Shell {
             schedule_editing: None,
             schedule_name_input,
             schedule_cron_input,
+            schedule_once_input,
             schedule_prompt_input,
             schedule_agent_input,
+            _schedule_cron_subscription: schedule_cron_subscription,
+            _schedule_once_subscription: schedule_once_subscription,
             schedule_write_error: None,
             schedule_model_choice: None,
             schedule_workspace_choice: None,
