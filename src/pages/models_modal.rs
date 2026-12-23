@@ -1,4 +1,4 @@
-//! 模型页的表单与删除确认模态层（从 `models.rs` 拆出，保持原行为）。
+//! 模型页的表单、删除确认与查看模态层（从 `models.rs` 拆出，保持原行为）。
 
 use crate::*;
 
@@ -163,11 +163,186 @@ impl Shell {
             .into_any_element()
     }
 
+    /// 查看模型的只读模态层（ADR-326）。
+    ///
+    /// 形状照同页的表单 / 删除确认层（ADR-079）：挂在窗口根上，遮罩可点即收，
+    /// 卡片自己 `occlude`。内容抄的是点「查看」那一刻的快照，之后别的进程改了
+    /// 列表，这一层仍显示用户刚才点的那一行（同 `workspace_root_view_modal`）。
+    pub(crate) fn model_view_modal(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let Some(model) = &self.model_view else {
+            return div().into_any_element();
+        };
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let dismiss_target = weak.clone();
+        let close_target = weak;
+        let basic = v_flex()
+            .w_full()
+            .gap_2()
+            .child(model_view_section(theme, tr(self.lang, "taskDetailBasic")))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "guiModelId"),
+                model_view_mono_value(theme, &dash_if_empty(&model.model_id)),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "overviewStatProviders"),
+                model_view_value(&dash_if_empty(&model.provider_name)),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "providerListProtocol"),
+                model_view_value(&dash_if_empty(&model.protocol)),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "providerListBaseUrl"),
+                model_view_mono_value(theme, &dash_if_empty(&model.base_url)),
+            ));
+        let capabilities = v_flex()
+            .w_full()
+            .gap_2()
+            .child(model_view_section(theme, tr(self.lang, "guiCapabilities")))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "modelFormToolCalls"),
+                model_view_flag(theme, model.supports_tool_calls, self.lang),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "modelFormImageInput"),
+                model_view_flag(theme, model.supports_image_input, self.lang),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "modelFormThinking"),
+                model_view_flag(theme, model.thinking_mode, self.lang),
+            ));
+        let context = v_flex()
+            .w_full()
+            .gap_2()
+            .child(model_view_section(theme, tr(self.lang, "modelListContext")))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "modelFormMaxInput"),
+                model_view_value(&model_token_limit(model.max_input_tokens)),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "modelFormMaxOutput"),
+                model_view_value(&model_token_limit(model.max_output_tokens)),
+            ));
+        let timestamps = v_flex()
+            .w_full()
+            .gap_2()
+            .child(model_view_section(theme, tr(self.lang, "guiTimestamps")))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "taskListColumnCreated"),
+                model_view_value(&model_view_time(&model.created_at)),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "memoryListUpdated"),
+                model_view_value(&model_view_time(&model.updated_at)),
+            ));
+        let card = v_flex()
+            .id("model-view-card")
+            .occlude()
+            .w(px(MODEL_VIEW_WIDTH))
+            .max_h_full()
+            .overflow_y_scroll()
+            .p_4()
+            .rounded_lg()
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.background)
+            .child(
+                h_flex()
+                    .w_full()
+                    .items_center()
+                    .justify_between()
+                    .gap_3()
+                    .pb_3()
+                    .border_b_1()
+                    .border_color(theme.border)
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .min_w(px(0.))
+                            .child(
+                                div()
+                                    .text_base()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .whitespace_normal()
+                                    .child(dash_if_empty(&model.name)),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.muted_foreground)
+                                    .child(tr(self.lang, "guiModelViewHint")),
+                            ),
+                    )
+                    .child(
+                        action_button(theme, tr(self.lang, "dialogClose"), false)
+                            .id("close-model-view")
+                            .click(theme, move |_, _, app| {
+                                let _ = close_target.update(app, |this, cx| {
+                                    this.cancel_model_view();
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            )
+            .child(
+                v_flex()
+                    .w_full()
+                    .gap_4()
+                    .pt_4()
+                    .child(basic)
+                    .child(capabilities)
+                    .child(context)
+                    .child(timestamps),
+            );
+        div()
+            .id("model-view-modal")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .child(
+                div()
+                    .id("model-view-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .bg(theme.overlay)
+                    .on_any_mouse_down(move |_, _, app| {
+                        let _ = dismiss_target.update(app, |this, cx| {
+                            this.cancel_model_view();
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .p_4()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(card),
+            )
+            .into_any_element()
+    }
+
     pub(crate) fn open_model_create(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.model_form_open = true;
         self.model_editing = None;
         self.model_write_error = None;
         self.model_delete_pending = None;
+        self.model_view = None;
         self.model_provider_choice = self
             .data
             .providers
@@ -205,6 +380,7 @@ impl Shell {
         self.model_editing = Some(model.model_id.clone());
         self.model_write_error = None;
         self.model_delete_pending = None;
+        self.model_view = None;
         // A stored model whose provider is gone keeps its id here; the save then
         // reports the same 400 the route does, which is better than silently
         // re-pointing the row at whichever endpoint happens to be first.
@@ -241,6 +417,23 @@ impl Shell {
                     cx,
                 )
             });
+    }
+
+    /// 点「查看」：把那一行抄进模态层；找不到（列表刚被别处改掉）就什么都不开。
+    pub(crate) fn open_model_view(&mut self, model_id: &str) {
+        let Some(model) = model_view_snapshot(&self.data.models, model_id) else {
+            return;
+        };
+        self.model_view = Some(model);
+        self.model_form_open = false;
+        self.model_editing = None;
+        self.model_delete_pending = None;
+        self.model_write_error = None;
+    }
+
+    /// 关闭查看层 / 点遮罩：只收层，不写库。
+    pub(crate) fn cancel_model_view(&mut self) {
+        self.model_view = None;
     }
 
     pub(crate) fn submit_model(&mut self, cx: &mut Context<Self>) {
@@ -333,6 +526,7 @@ impl Shell {
     /// 名字跟着存，是为了问句能指着用户点的那一行——列表被别的进程改过时也一样。
     pub(crate) fn open_model_delete(&mut self, model_id: String) {
         self.model_write_error = None;
+        self.model_view = None;
         let name = self
             .data
             .models
@@ -373,5 +567,79 @@ impl Shell {
                 }
             }
         }
+    }
+}
+
+/// 模型查看层里的一组标题。
+fn model_view_section(theme: &Theme, title: &'static str) -> Div {
+    div()
+        .text_xs()
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(theme.muted_foreground)
+        .child(title)
+}
+
+/// 模型查看层里的一行正文值；长文本允许折行。
+fn model_view_value(text: &str) -> AnyElement {
+    div()
+        .text_xs()
+        .whitespace_normal()
+        .child(text.to_string())
+        .into_any_element()
+}
+
+/// 模型 ID / 地址这类标识符用等宽字，长串允许折行。
+fn model_view_mono_value(theme: &Theme, text: &str) -> AnyElement {
+    div()
+        .text_xs()
+        .font_family(theme.mono_font_family.clone())
+        .whitespace_normal()
+        .child(text.to_string())
+        .into_any_element()
+}
+
+/// 是/否与表格同色：是 = 正文色，否 = 次要灰，不靠色相区分。
+fn model_view_flag(theme: &Theme, value: bool, lang: Lang) -> AnyElement {
+    div()
+        .text_xs()
+        .text_color(if value {
+            theme.foreground
+        } else {
+            theme.muted_foreground
+        })
+        .child(yes_no(value, lang))
+        .into_any_element()
+}
+
+/// 打开查看层前先抄下这一行：点「查看」之后列表即使被别的进程重读，层里也
+/// 仍是用户刚才看的那条（同 `workspace_root_snapshot`）。
+pub(crate) fn model_view_snapshot(models: &[Model], model_id: &str) -> Option<Model> {
+    models
+        .iter()
+        .find(|model| model.model_id == model_id)
+        .cloned()
+}
+
+/// 时间戳按数据库原文（UTC）显示，与记忆 / 定时任务页同一口径；空值只画 `-`。
+pub(crate) fn model_view_time(timestamp: &str) -> String {
+    if timestamp.trim().is_empty() {
+        "-".to_string()
+    } else {
+        format!("{} (UTC)", stamp_of(timestamp))
+    }
+}
+
+/// Token 上限：表格用 `formatTokenCount` 的短写法；查看层把原始数字也带上，
+/// 免得 `448K` 让用户看不到库里存的精确值。
+pub(crate) fn model_token_limit(value: i64) -> String {
+    if value <= 0 {
+        return "-".to_string();
+    }
+    let short = token_count(value);
+    let raw = value.to_string();
+    if short == raw {
+        short
+    } else {
+        format!("{short} ({raw})")
     }
 }

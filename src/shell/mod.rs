@@ -180,6 +180,9 @@ pub(crate) struct Shell {
     /// 理由）。名字存下来是为了把问句写成「确认删除该模型？ (名字)」；列表刷新后这个
     /// id 可能已经不在了，`None` 就是「没有确认层」。
     pub(crate) model_delete_pending: Option<(String, String)>,
+    /// 正在查看的模型（只读详情模态层，ADR-326）。点行末「查看」时抄一份快照，
+    /// 之后列表刷新不会换掉层里的内容（同 `workspace_menu.root_view`）。
+    pub(crate) model_view: Option<Model>,
     /// MCP 页。transport 是三个 chip，其余是输入框。
     ///
     /// 表单与移除确认都是**窗口级模态层**，遮罩可以点（与模型页 ADR-079 同一形状，

@@ -10974,3 +10974,33 @@ Consequences:
 
 - 「周期运行」时 crontab 紧挨「重复」下方，常用时间一键填入，输入时能看到校验与接下来三次触发；「仅一次」时 crontab 消失，改为可编辑的本地运行时间，创建和再次编辑都能正确还原。
 - 验证（2026-12-23）：`cargo check --bin ngy-rust-agent` 通过；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --bin ngy-rust-agent` 423 项通过（新增 7 项）；临时库副本 + 隔离 `NGY_UI`、125% DPI 实拍中文周期 / 仅一次 / 编辑一次性任务、俄语周期与 1009×600 窄窗，预设切换、恢复默认、实时校验、一次性创建（库中 `0 9 24 12 *` + `recurring = 0`）与编辑回填均通过。
+
+## ADR-326 — 模型页行末增加「查看」按钮与只读详情模态层
+
+Status: Accepted (2026-12-23)
+
+Context:
+
+- 用户截图要求模型管理页每行加「查看」按钮，点击弹出查看窗口。源 `ModelManager.jsx` 只有编辑 / 移除，没有查看层，这是 GUI 端新增能力。
+- 模型行原来只有两枚操作按钮（操作列 160），加第三枚后俄语 / 德语三枚并排约 230，需要把操作列放宽到 240（与 MCP 三按钮列同宽）；977 内容宽下要重新分配固定列。
+- 模型行已有 `Model` 快照字段：`model_id`、`provider_name`、`protocol`、`base_url`、三个能力开关、两个 token 上限、`created_at` / `updated_at`，查看层可以直接展示，不需要新读库。
+- ADR-038 记下过「第四张表要第三枚按钮时把 `mcp_row_actions` 收编成共享助手」；本轮模型表正是这个第四张表。
+
+Decision:
+
+1. **行末操作列**：`models_page` 改用共享助手 `ui::tables::row_actions_with_view`，顺序为「查看 / 编辑 / 移除」（查看放最前，与 MCP 的测试连接 / 编辑 / 移除同形）；抽出 `row_action_chip` 统一按钮形状，MCP 行也改用它。查看按钮文案用新键 `guiView`（六语补译）。
+2. **查看模态层**：`Shell::model_view: Option<Model>` 在点「查看」时抄下当前行快照（`model_view_snapshot`），`open_model_view` / `cancel_model_view` 走与表单 / 删除确认相同的窗口根遮罩、可点遮罩收起、卡片 `occlude` 形状（ADR-079），宽度 640（`MODEL_VIEW_WIDTH`）。模态层只读展示：标题为模型名 + `guiModelViewHint`，正文分「基础信息 / 能力 / 上下文 / 时间」四组，展示模型 ID、提供商、协议、地址、三个能力、输入 / 输出 token 上限（短写法 + 原始值）与创建 / 更新时间（UTC）；不重复名称。六语补 `guiModelViewHint` / `guiTimestamps`。
+3. **互斥与刷新**：打开查看层时收起表单与删除确认；打开表单 / 删除确认时收起查看层；`window_modal_open` 把 `model_view.is_some()` 算作模态层，保证 HTML 预览子窗口让位。
+4. **列宽预算**：`MODEL_ACTIONS_WIDTH` 160→240，`MODEL_NAME_WIDTH` 170→160，`MODEL_CONTEXT_WIDTH` 126→96，弹性提供商列预算下限 200→160（`agnes-ai.com · openai` 约 129，超出仍由 `text_ellipsis` 收尾）；总和 976 ≤ 977，更新 `layout_budget`。
+5. **测试**：新增 `src/tests/models.rs` 3 项（快照命中 / 缺失、时间戳 UTC 与空值、token 短写法 + 原始值）；`i18n.rs` 的 `GUI_KEYS` 加入 `guiView` / `guiModelViewHint` / `guiTimestamps`；更新 `layout_budget` 模型一行与六份语言包。
+
+Deviations:
+
+- 源 Web 端没有模型查看层；本层是 GUI 端新增，不改变数据库 / 路由 / 写路径。
+- 查看层显示点击那一刻的快照，跨进程刷新不会替换层内内容（与「查看根路径」同口径）。
+- 提供商行复用 `overviewStatProviders`，与模型页筛选 / 表单的「提供商」叫法一致；英文为复数 `Providers`，不改源键。
+
+Consequences:
+
+- 模型行操作列变为三枚按钮；查看只读、不改库，遮罩与关闭按钮都能收起。
+- 验证（2026-12-23）：`cargo build --offline` 通过；根包 `cargo test --bin ngy-rust-agent --offline` 423 项通过（含新增 3 项）；`rustfmt --edition 2024 --check` 对本轮涉及文件零差异；变红验证把 `model_view_snapshot` / `model_view_time` / `model_token_limit` 临时改坏，3 项测试全部失败，复原后通过；实拍 1280×800 中文浅色、1009×600 中文窄窗、1280×800 俄语深色三组，模型行三按钮不重叠、查看层完整可见、关闭按钮与遮罩均可收起。

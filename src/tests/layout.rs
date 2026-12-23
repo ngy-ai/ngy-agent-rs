@@ -109,7 +109,9 @@ mod layout_budget {
             ],
             200.,
         );
-        // 模型：提供商是弹性列，后面四个是徽标与 `in/out`。
+        // 模型：提供商是弹性列，后面四个是徽标与 `in/out`；操作列三枚按钮
+        // （查看 / 编辑 / 移除，ADR-326）宽 240，提供商列下限 160（仍容得下
+        // `agnes-ai.com · openai` 约 129 逻辑像素）。
         fits(
             "模型",
             &[
@@ -120,7 +122,7 @@ mod layout_budget {
                 MODEL_CONTEXT_WIDTH,
                 MODEL_ACTIONS_WIDTH,
             ],
-            200.,
+            160.,
         );
         // MCP：target 与描述各占一个弹性列，所以下限是两列之和。
         fits(

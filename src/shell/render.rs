@@ -193,13 +193,16 @@ impl Render for Shell {
         if self.permission_delete_pending.is_some() {
             frame = frame.child(self.permission_delete_modal(cx));
         }
-        // 模型页的同一对层（ADR-079）。顺序与上面一致：表单在下、确认在上，两者互斥。
-        // 这两层的遮罩可以点：点卡片以外的地方即收起（用户指定），卡片自己 `occlude`。
+        // 模型页的三层（ADR-079 / ADR-326）：表单、移除确认、只读查看。三者互斥；
+        // 遮罩都可以点，点卡片以外的地方即收起（用户指定），卡片自己 `occlude`。
         if self.model_form_open {
             frame = frame.child(self.model_modal(cx));
         }
         if self.model_delete_pending.is_some() {
             frame = frame.child(self.model_delete_modal(cx));
+        }
+        if self.model_view.is_some() {
+            frame = frame.child(self.model_view_modal(cx));
         }
         // MCP 页的同一对层（用户指定模态交互）：表单在下、确认在上，两者互斥；
         // 遮罩可以点，卡片自己 `occlude`。连接测试的结果层画在最上面。

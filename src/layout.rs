@@ -266,6 +266,9 @@ pub(crate) const PERMISSION_CONFIRM_WIDTH: f32 = 480.;
 /// 模型表单模态层的宽度（ADR-079）。与提供商的 640 同宽：两个 token 输入框并排各占
 /// 半行，最小窗口 1009 两侧仍留得下边距；模态层不占列，与表格的 977 预算无关。
 pub(crate) const MODEL_MODAL_WIDTH: f32 = 640.;
+/// 模型查看模态层的宽度（ADR-326）：与表单同宽 640，地址与模型 ID 能整行读完；
+/// 最小窗口 1009 两侧仍留得下边距。
+pub(crate) const MODEL_VIEW_WIDTH: f32 = 640.;
 /// 模型移除确认层：与另外四处确认层同一个 480。
 pub(crate) const MODEL_CONFIRM_WIDTH: f32 = 480.;
 
@@ -277,12 +280,15 @@ pub(crate) const MODEL_CONFIRM_WIDTH: f32 = 480.;
 /// 96 是按 1:1 截图量出来的：西里尔字母在 text_xs 下约 8 逻辑像素一个，
 /// 11 个字母约 80，留 16 的余量。
 ///
-/// 操作列 160 与记忆页同一个道理：两枚按钮并排在俄语下要 147。
-pub(crate) const MODEL_NAME_WIDTH: f32 = 170.;
+/// 操作列 240 与 MCP 表同宽：模型行现有「查看 / 编辑 / 移除」三枚按钮（ADR-326），
+/// 俄语 / 德语三枚并排约 230。名称 170→160、上下文 126→96 腾出的宽度给操作列，
+/// 弹性提供商列的下限从 200 降到 160（`agnes-ai.com · openai` 约 129，超出由
+/// `text_ellipsis` 收尾），总和仍 ≤ 977。
+pub(crate) const MODEL_NAME_WIDTH: f32 = 160.;
 pub(crate) const MODEL_FLAG_WIDTH: f32 = 96.;
 pub(crate) const MODEL_THINKING_WIDTH: f32 = 96.;
-pub(crate) const MODEL_CONTEXT_WIDTH: f32 = 126.;
-pub(crate) const MODEL_ACTIONS_WIDTH: f32 = 160.;
+pub(crate) const MODEL_CONTEXT_WIDTH: f32 = 96.;
+pub(crate) const MODEL_ACTIONS_WIDTH: f32 = 240.;
 
 /// MCP 表：名称与 transport 是固定列，target 与描述共享剩下的宽度。
 ///

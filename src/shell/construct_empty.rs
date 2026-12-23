@@ -323,6 +323,7 @@ impl Shell {
             model_thinking: false,
             model_write_error: None,
             model_delete_pending: None,
+            model_view: None,
             mcp_form_open: false,
             mcp_editing: None,
             mcp_transport: "stdio".to_string(),

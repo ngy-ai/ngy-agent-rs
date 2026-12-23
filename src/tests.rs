@@ -46,6 +46,7 @@ mod markdown;
 mod material_icons;
 mod mcp_tool_test;
 mod media_player;
+mod models;
 mod package;
 mod portable;
 mod reasoning_translation;

@@ -74,6 +74,7 @@ impl Shell {
             || self.permission_delete_pending.is_some()
             || self.model_form_open
             || self.model_delete_pending.is_some()
+            || self.model_view.is_some()
             || self.mcp_form_open
             || self.mcp_delete_pending.is_some()
             || self.mcp_probe.is_some()

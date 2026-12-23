@@ -143,18 +143,25 @@ impl Shell {
                 );
 
             let model_id = model.model_id.clone();
+            let view_id = model.model_id.clone();
             let edit_id = model.model_id.clone();
             let delete_id = model.model_id.clone();
+            let view_target = weak.clone();
             let edit_target = weak.clone();
             let delete_target = weak.clone();
             // 移除不再在行内二次点亮：确认交给模态层（ADR-079），所以这里恒为 false。
-            row = row.child(row_actions(
+            row = row.child(row_actions_with_view(
                 theme,
                 self.lang,
                 "model",
                 &model_id,
-                false,
                 MODEL_ACTIONS_WIDTH,
+                move |_, app| {
+                    let _ = view_target.update(app, |this, cx| {
+                        this.open_model_view(&view_id);
+                        cx.notify();
+                    });
+                },
                 move |window, app| {
                     let _ = edit_target.update(app, |this, cx| {
                         this.open_model_editor(edit_id.clone(), window, cx);

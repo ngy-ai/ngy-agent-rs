@@ -649,9 +649,8 @@ impl Shell {
 /// The MCP row's three chips: 测试连接 / 编辑 / 移除, in the source's order.
 ///
 /// `row_actions` is the two-chip pair every other table shares; this row needs a
-/// third chip in front of it, so it builds its own with the same shapes and
-/// paddings. A fourth table growing a third button should turn this into the
-/// shared helper instead of copying it again.
+/// third chip in front of it. Both this row and the model row's 查看 / 编辑 / 移除
+/// now share `row_action_chip` (ADR-326).
 #[allow(clippy::too_many_arguments)]
 fn mcp_row_actions(
     theme: &Theme,
@@ -662,36 +661,47 @@ fn mcp_row_actions(
     on_edit: impl Fn(&mut Window, &mut App) + 'static,
     on_delete: impl Fn(&mut Window, &mut App) + 'static,
 ) -> AnyElement {
-    let chip = |slot: &'static str, label: &'static str| {
-        div()
-            .id(SharedString::from(format!("{slot}-mcp-{row_id}")))
-            .px_2()
-            .py_1()
-            .rounded_md()
-            .border_1()
-            .border_color(theme.border)
-            .text_xs()
-            .text_color(theme.foreground)
-            .cursor_pointer()
-            .child(label)
-    };
     h_flex()
         .w(px(width))
         .flex_shrink_0()
         .gap_2()
         .items_center()
         .justify_end()
-        .child(chip("probe", tr(lang, "mcpProbeRun")).click(theme, {
-            let on_probe = Rc::new(on_probe);
-            move |_, window, app| on_probe(window, app)
-        }))
         .child(
-            chip("edit", tr(lang, "modelEdit"))
-                .click(theme, move |_, window, app| on_edit(window, app)),
+            row_action_chip(
+                theme,
+                "probe",
+                "mcp",
+                row_id,
+                tr(lang, "mcpProbeRun"),
+                false,
+                false,
+            )
+            .click(theme, move |_, window, app| on_probe(window, app)),
         )
         .child(
-            chip("delete", tr(lang, "permissionRulesRemove"))
-                .click(theme, move |_, window, app| on_delete(window, app)),
+            row_action_chip(
+                theme,
+                "edit",
+                "mcp",
+                row_id,
+                tr(lang, "modelEdit"),
+                false,
+                false,
+            )
+            .click(theme, move |_, window, app| on_edit(window, app)),
+        )
+        .child(
+            row_action_chip(
+                theme,
+                "delete",
+                "mcp",
+                row_id,
+                tr(lang, "permissionRulesRemove"),
+                false,
+                false,
+            )
+            .click(theme, move |_, window, app| on_delete(window, app)),
         )
         .into_any_element()
 }

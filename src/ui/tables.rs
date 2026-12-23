@@ -7,6 +7,38 @@
 
 use crate::*;
 
+/// 行尾操作按钮的一枚：内边距、圆角、边框、字号与管理表共用。
+///
+/// `slot` + `prefix` + `row_id` 拼出稳定 id，让多个页面共用同一助手时互不冲突；
+/// `quiet` 给次要的「移除」按钮用灰字，`armed` 保留两击形状（当前所有调用点都传
+/// `false`，确认已经交给模态层，ADR-079）。
+pub(crate) fn row_action_chip(
+    theme: &Theme,
+    slot: &'static str,
+    prefix: &'static str,
+    row_id: &str,
+    label: impl Into<SharedString>,
+    armed: bool,
+    quiet: bool,
+) -> Stateful<Div> {
+    div()
+        .id(SharedString::from(format!("{slot}-{prefix}-{row_id}")))
+        .px_2()
+        .py_1()
+        .rounded_md()
+        .border_1()
+        .border_color(if armed { theme.danger } else { theme.border })
+        .text_xs()
+        .text_color(if armed {
+            theme.red
+        } else if quiet {
+            theme.muted_foreground
+        } else {
+            theme.foreground
+        })
+        .child(label.into())
+}
+
 /// The 编辑 / 两击 移除 pair every editable row carries.
 ///
 /// The ids carry the page's `prefix` so three pages can use the same helper without
@@ -33,40 +65,92 @@ pub(crate) fn row_actions(
         .items_center()
         .justify_end()
         .child(
-            div()
-                .id(SharedString::from(format!("edit-{prefix}-{row_id}")))
-                .px_2()
-                .py_1()
-                .rounded_md()
-                .border_1()
-                .border_color(theme.border)
-                .text_xs()
-                .text_color(theme.foreground)
-                .cursor_pointer()
-                .child(tr(lang, "modelEdit"))
-                .click(theme, move |_, window, app| on_edit(window, app)),
+            row_action_chip(
+                theme,
+                "edit",
+                prefix,
+                row_id,
+                tr(lang, "modelEdit"),
+                false,
+                false,
+            )
+            .click(theme, move |_, window, app| on_edit(window, app)),
         )
         .child(
-            div()
-                .id(SharedString::from(format!("delete-{prefix}-{row_id}")))
-                .px_2()
-                .py_1()
-                .rounded_md()
-                .border_1()
-                .border_color(if armed { theme.danger } else { theme.border })
-                .text_xs()
-                .text_color(if armed {
-                    theme.red
-                } else {
-                    theme.muted_foreground
-                })
-                .cursor_pointer()
-                .child(if armed {
+            row_action_chip(
+                theme,
+                "delete",
+                prefix,
+                row_id,
+                if armed {
                     tr(lang, "guiConfirmDelete")
                 } else {
                     tr(lang, "permissionRulesRemove")
-                })
-                .click(theme, move |_, window, app| on_delete(window, app)),
+                },
+                armed,
+                !armed,
+            )
+            .click(theme, move |_, window, app| on_delete(window, app)),
+        )
+        .into_any_element()
+}
+
+/// 行尾三枚按钮：查看 / 编辑 / 移除（ADR-326）。
+///
+/// 顺序与 MCP 行的「测试连接 / 编辑 / 移除」一致，查看放在最前；与 `row_actions`
+/// 共用 `row_action_chip`，避免两张表的三按钮形状各自漂移。
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn row_actions_with_view(
+    theme: &Theme,
+    lang: Lang,
+    prefix: &'static str,
+    row_id: &str,
+    width: f32,
+    on_view: impl Fn(&mut Window, &mut App) + 'static,
+    on_edit: impl Fn(&mut Window, &mut App) + 'static,
+    on_delete: impl Fn(&mut Window, &mut App) + 'static,
+) -> AnyElement {
+    h_flex()
+        .w(px(width))
+        .flex_shrink_0()
+        .gap_2()
+        .items_center()
+        .justify_end()
+        .child(
+            row_action_chip(
+                theme,
+                "view",
+                prefix,
+                row_id,
+                tr(lang, "guiView"),
+                false,
+                false,
+            )
+            .click(theme, move |_, window, app| on_view(window, app)),
+        )
+        .child(
+            row_action_chip(
+                theme,
+                "edit",
+                prefix,
+                row_id,
+                tr(lang, "modelEdit"),
+                false,
+                false,
+            )
+            .click(theme, move |_, window, app| on_edit(window, app)),
+        )
+        .child(
+            row_action_chip(
+                theme,
+                "delete",
+                prefix,
+                row_id,
+                tr(lang, "permissionRulesRemove"),
+                false,
+                true,
+            )
+            .click(theme, move |_, window, app| on_delete(window, app)),
         )
         .into_any_element()
 }
