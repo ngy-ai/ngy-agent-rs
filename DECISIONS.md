@@ -10737,3 +10737,34 @@ Consequences:
 
 - 瞬时文件锁不再让 `.old` 留到下次启动；修复后 8 次重复实验 `.old` 全部清理成功（其中一次 0.4 秒，由后台重试完成）。
 - 验证：`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace --no-fail-fast` 920 项通过（新增 2 项）；变红：临时把重试次数改成 0 → `retries_in_the_background_when_the_old_exe_is_briefly_locked` 失败，复原后通过。
+
+## ADR-316 — 一键自签冒烟：临时证书 → 临时 dist 签名打包 → 签名冒烟 → 清理
+
+Status: Accepted (2026-12-23)
+
+Context:
+
+- ADR-314 让 `release_smoke.ps1` 在产物已签名时走通 `WinVerifyTrust` 与 `NGY_UPDATE_SIGNER` 全链路，但验证前仍要手工创建自签证书、设 `NGY_SIGN_CERT` / `NGY_SIGN_TIMESTAMP`、跑 `package.ps1`（会覆盖真实 `dist`）、再跑冒烟、删证书并重打未签名 `dist`。
+- 没有正式代码签名证书的机器（以及以后接 CI）需要一条命令验证整条签名 / pin 链路，且不能把自签产物留在真实 `dist`。
+
+Decision:
+
+1. `tools/package.ps1` 增加可选 `-Dist <folder>`：默认仍是 `$root\dist`，传入时所有暂存目录、zip、setup、`latest.json` 都写到该目录；ISCC 调用同时传 `-dStageDir` 与 `-dOutputDir`（`tools/installer.iss` 的 `OutputDir` 增加 `#ifndef OutputDir` 默认 `..\dist`，并改用 `{#OutputDir}`），避免安装器误打包真实 `dist` 里的旧 exe。
+2. 新增 `tools/self_sign_smoke.ps1`（可选 `-NoInstaller`）：
+   - `New-SelfSignedCertificate -Type CodeSigningCert` 在 `CurrentUser\My` 建 2 天有效的临时证书；
+   - 设 `NGY_SIGN_CERT=<指纹>`、`NGY_SIGN_TIMESTAMP=none`，清掉 `NGY_SIGN_PASS`，用 `package.ps1 -Dist <临时目录>` 构建签名发布包，并核对 `latest.json` 的 `signer` 等于临时证书；
+   - 用 `release_smoke.ps1 -Dist <同一临时目录>` 跑签名版冒烟（签名更新、pin 正向 / 三种拒绝、安装器段）；
+   - `finally` 恢复调用前的 `NGY_SIGN_CERT` / `NGY_SIGN_PASS` / `NGY_SIGN_TIMESTAMP`，删除临时证书（`Cert:\CurrentUser\My\<指纹>`）和临时目录（校验在系统临时目录下）。
+3. 测试：`src/tests/package.rs` 新增 `self_signed_smoke_is_wired`（脚本接线、`-Dist`、`-dStageDir` / `-dOutputDir`、`#ifndef OutputDir`、清理、README 说明）；打包 / 签名断言改为 `$Dist` 变量。
+4. README、AGENTS、MAP、GLOSSARY 同步。
+
+Deviations:
+
+- 自签证书只在 `CurrentUser\My`，有效期 2 天；若进程被强杀，证书可能残留，脚本创建时会打印指纹，可手动从 `Cert:\CurrentUser\My` 删除。
+- 临时产物用 `NGY_SIGN_TIMESTAMP=none`（离线、避免临时文件联网时间戳）；正式发布仍默认 DigiCert。
+- 自签证书不在受信任根，`Get-AuthenticodeSignature` 状态为 `UnknownError`；更新器按指纹固定（ADR-312/313）而不是信任链，因此不影响验证。
+
+Consequences:
+
+- `powershell -ExecutionPolicy Bypass -File tools\self_sign_smoke.ps1` 一条命令即可验证签名 / pin 全链路；真实 `dist` 与调用者环境变量不变。
+- 验证（2026-12-23）：完整自签冒烟通过（约 138 秒，含 `ok Authenticode signature`、`ok signed auto-update …` 三条拒绝、六语安装、跨版本升级、签名安装版自动更新、`self-signed release smoke passed`、`removed temporary certificate`）；`-NoInstaller` 通过（约 68 秒）。首次运行因 ISCC 仍用默认 `StageDir` 指向真实 `dist` 旧 exe，报 `install (en): installed exe differs from the portable zip`；补 `-dStageDir` 后通过。接线变红：临时把 `self-signed release smoke passed` 改成大写 → `self_signed_smoke_is_wired` 失败，复原后通过。真实 `dist` 哈希与运行前一致，证书 / 临时目录 / 进程 / 卸载键 / 快捷方式均无残留。

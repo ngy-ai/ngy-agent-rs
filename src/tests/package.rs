@@ -37,7 +37,8 @@ fn windows_resources_and_packaging_script_are_wired() {
         "README.md",
         "portable.txt",
         "Compress-Archive",
-        "dist\\$name.zip",
+        "-Dist",
+        "$zip = Join-Path $Dist \"$name.zip\"",
     ] {
         assert!(
             package.contains(needle),
@@ -97,8 +98,10 @@ fn windows_installer_is_wired() {
         "NGY_ISCC",
         "ISCC.exe",
         "NoInstaller",
-        "dist\\$name-setup.exe",
+        "$setupPath = Join-Path $Dist \"$name-setup.exe\"",
         "/DAppVersion=$version",
+        "/DStageDir=",
+        "/DOutputDir=",
     ] {
         assert!(
             package.contains(needle),
@@ -117,7 +120,7 @@ fn windows_installer_is_wired() {
 fn update_manifest_is_published_with_the_release() {
     let package = include_str!("../../tools/package.ps1");
     for needle in [
-        "dist\\latest.json",
+        "$manifestPath = Join-Path $Dist \"latest.json\"",
         "Get-FileHash",
         "sha256",
         "portable",
@@ -396,10 +399,10 @@ fn optional_code_signing_is_wired() {
         "the portable exe must be signed before zipping"
     );
     let sign_setup = package
-        .find("Invoke-SignFile -Config $sign -Path (Join-Path $root \"dist\\$name-setup.exe\")")
+        .find("Invoke-SignFile -Config $sign -Path (Join-Path $Dist \"$name-setup.exe\")")
         .expect("installer signing call");
     let manifest = package
-        .find("$manifestPath = Join-Path $root \"dist\\latest.json\"")
+        .find("$manifestPath = Join-Path $Dist \"latest.json\"")
         .expect("manifest step");
     assert!(
         sign_setup < manifest,
@@ -413,6 +416,41 @@ fn optional_code_signing_is_wired() {
         "signtool",
         "Authenticode",
     ] {
+        assert!(readme.contains(needle), "README.md missing {needle}");
+    }
+}
+
+// ADR-316: 一键自签冒烟。临时证书 → package.ps1 -Dist 临时目录签名打包 →
+// release_smoke.ps1 -Dist 同一目录跑签名/pin 全链路 → 清理证书与临时目录；
+// 真实 dist 与调用者的签名环境变量都不受影响。
+#[test]
+fn self_signed_smoke_is_wired() {
+    let script = include_str!("../../tools/self_sign_smoke.ps1");
+    for needle in [
+        "New-SelfSignedCertificate",
+        "Cert:\\CurrentUser\\My",
+        "$env:NGY_SIGN_CERT = $thumbprint",
+        "$env:NGY_SIGN_TIMESTAMP = \"none\"",
+        "\"-Dist\", $tempDist",
+        "package.ps1",
+        "release_smoke.ps1",
+        "Remove-Item -LiteralPath $certPath",
+        "Remove-Item -LiteralPath $resolved -Recurse",
+        "-NoInstaller",
+        "self-signed release smoke passed",
+        "$savedEnv",
+    ] {
+        assert!(
+            script.contains(needle),
+            "tools/self_sign_smoke.ps1 missing {needle}"
+        );
+    }
+    let iss = include_str!("../../tools/installer.iss");
+    for needle in ["#ifndef OutputDir", "OutputDir={#OutputDir}"] {
+        assert!(iss.contains(needle), "tools/installer.iss missing {needle}");
+    }
+    let readme = include_str!("../../README.md");
+    for needle in ["tools\\self_sign_smoke.ps1", "自签"] {
         assert!(readme.contains(needle), "README.md missing {needle}");
     }
 }

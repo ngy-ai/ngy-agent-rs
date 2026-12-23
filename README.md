@@ -86,6 +86,7 @@ powershell -ExecutionPolicy Bypass -File tools\package.ps1
 exe 同目录）。release 构建嵌入了应用图标（`assets/icon.ico`）、Windows 版本资源与精简 profile
 （`Cargo.toml` 的 `[profile.release]`）。图标由 `tools/gen_icon.py` 从原
 `web-admin/public/favicon.svg` 的几何重绘生成，只有重新生成图标时才需要 Pillow + numpy。
+`-Dist <目录>` 可把 zip / setup.exe / `latest.json` 写到另一个目录（默认 `dist\`）。
 
 装了 [Inno Setup](https://jrsoftware.org/isinfo.php) 7 时，同一条命令还会用
 `tools\installer.iss` 编出 `dist\ngy-agent-<version>-windows-x64-setup.exe`：
@@ -109,6 +110,16 @@ exe 同目录）。release 构建嵌入了应用图标（`assets/icon.ico`）、
   签名发布后跑 `release_smoke.ps1`（证书在证书存储里，或用 `NGY_SIGN_CERT` 指定）还会用同一证书
   重签合成的下一版本 exe / setup，走通 `WinVerifyTrust` 与 `NGY_UPDATE_SIGNER` 的正向和拒绝路径
   （ADR-314）。
+- 没有正式证书时，可以一键验证整条签名链路（ADR-316）：
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File tools\self_sign_smoke.ps1
+  ```
+
+  脚本会临时创建一张自签代码签名证书，用 `package.ps1 -Dist <临时目录>` 把签名发布包打到临时目录，
+  再对这份临时产物跑 `release_smoke.ps1`（含签名更新与 `NGY_UPDATE_SIGNER` 段），最后删除证书与
+  临时目录；真实 `dist\` 与已有的 `NGY_SIGN_CERT` / `NGY_SIGN_TIMESTAMP` 等环境变量不受影响。
+  加 `-NoInstaller` 可跳过安装器段。
 
 发布前可跑一条冒烟脚本核对 `dist\` 产物（约 1.5 分钟）：
 

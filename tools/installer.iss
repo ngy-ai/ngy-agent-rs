@@ -25,6 +25,10 @@
   #define StageDir "..\dist\ngy-agent-" + AppVersion + "-windows-x64"
 #endif
 
+#ifndef OutputDir
+  #define OutputDir "..\dist"
+#endif
+
 #define AppName "ngy agent"
 #define AppExe "ngy-rust-agent.exe"
 
@@ -44,7 +48,7 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog commandline
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-OutputDir=..\dist
+OutputDir={#OutputDir}
 OutputBaseFilename=ngy-agent-{#AppVersion}-windows-x64-setup
 SetupIconFile=..\assets\icon.ico
 UninstallDisplayIcon={app}\{#AppExe}

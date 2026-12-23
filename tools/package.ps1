@@ -3,6 +3,7 @@
 # Usage (from anywhere):
 #   powershell -ExecutionPolicy Bypass -File tools/package.ps1
 #   powershell -ExecutionPolicy Bypass -File tools/package.ps1 -NoInstaller
+#   powershell -ExecutionPolicy Bypass -File tools/package.ps1 -Dist <folder>
 #
 # Optional Authenticode signing (ADR-307): set NGY_SIGN_CERT to a certificate
 # thumbprint (CurrentUser\My or LocalMachine\My) or a .pfx path; NGY_SIGN_PASS
@@ -23,12 +24,20 @@
 # from build.rs.
 param(
     [switch]$NoInstaller,
-    [string]$Notes = ""
+    [string]$Notes = "",
+    [string]$Dist = ""
 )
 
 . (Join-Path $PSScriptRoot "signing.ps1")
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
+if (-not $Dist) {
+    $Dist = Join-Path $root "dist"
+}
+if (-not (Test-Path -LiteralPath $Dist)) {
+    New-Item -ItemType Directory -Path $Dist -Force | Out-Null
+}
+$Dist = (Resolve-Path -LiteralPath $Dist).Path
 Push-Location $root
 try {
     $sign = Get-SignConfig
@@ -43,7 +52,7 @@ try {
     $version = (Select-String -Path "Cargo.toml" -Pattern '^version\s*=\s*"([^"]+)"' |
         Select-Object -First 1).Matches.Groups[1].Value
     $name = "ngy-agent-$version-windows-x64"
-    $stage = Join-Path $root "dist\$name"
+    $stage = Join-Path $Dist $name
     if (Test-Path -LiteralPath $stage) {
         Remove-Item -LiteralPath $stage -Recurse -Force
     }
@@ -60,7 +69,7 @@ try {
         "NGY Agent portable mode: database, backups, .env, settings and caches live beside this exe.",
         "Delete this file to store the database under %LOCALAPPDATA%\ngy-rust-agent instead."
     )
-    $zip = Join-Path $root "dist\$name.zip"
+    $zip = Join-Path $Dist "$name.zip"
     if (Test-Path -LiteralPath $zip) {
         Remove-Item -LiteralPath $zip -Force
     }
@@ -92,15 +101,15 @@ try {
             $iscc = $probes | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
         }
         if ($iscc) {
-            & $iscc "/DAppVersion=$version" (Join-Path $root "tools\installer.iss")
+            & $iscc "/DAppVersion=$version" "/DStageDir=`"$stage`"" "/DOutputDir=`"$Dist`"" (Join-Path $root "tools\installer.iss")
             if ($LASTEXITCODE -ne 0) {
                 throw "ISCC failed with exit code $LASTEXITCODE"
             }
             $builtInstaller = $true
             if ($sign) {
-                $signerThumbprint = Invoke-SignFile -Config $sign -Path (Join-Path $root "dist\$name-setup.exe") -Label "installer"
+                $signerThumbprint = Invoke-SignFile -Config $sign -Path (Join-Path $Dist "$name-setup.exe") -Label "installer"
             }
-            Write-Host "installer $(Join-Path $root "dist\$name-setup.exe")"
+            Write-Host "installer $(Join-Path $Dist "$name-setup.exe")"
         } else {
             Write-Host "Inno Setup (ISCC.exe) not found; skipped installer (set NGY_ISCC to build it)"
         }
@@ -127,14 +136,14 @@ try {
         size   = (Get-Item -LiteralPath $zip).Length
     }
     if ($builtInstaller) {
-        $setupPath = Join-Path $root "dist\$name-setup.exe"
+        $setupPath = Join-Path $Dist "$name-setup.exe"
         $manifest.installer = [ordered]@{
             url    = (Split-Path -Leaf $setupPath)
             sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $setupPath).Hash.ToLowerInvariant()
             size   = (Get-Item -LiteralPath $setupPath).Length
         }
     }
-    $manifestPath = Join-Path $root "dist\latest.json"
+    $manifestPath = Join-Path $Dist "latest.json"
     $manifestJson = $manifest | ConvertTo-Json -Depth 4
     [System.IO.File]::WriteAllText($manifestPath, $manifestJson, (New-Object System.Text.UTF8Encoding($false)))
     Write-Host "manifest $manifestPath"
