@@ -141,6 +141,8 @@ pub(crate) struct UiPrefs {
     /// 用户曾在工作区外文件的确认层勾选「记住我对所有工作区的决定」并点了打开
     /// （ADR-181）：之后拖入的工作区外文件直接打开，不再询问。
     pub(crate) open_outside: bool,
+    /// 启动时自动检查更新（ADR-330）；默认开启。关闭后只保留手动「检查更新」。
+    pub(crate) update_check: bool,
 }
 
 impl UiPrefs {
@@ -156,6 +158,7 @@ impl UiPrefs {
             open_session: None,
             open_task: None,
             open_outside: false,
+            update_check: true,
         }
     }
 
@@ -173,7 +176,7 @@ impl UiPrefs {
     }
 }
 
-/// 偏好文件长这样：`{"theme":"dark","lang":"zh-TW","gitView":"tree","openSession":"s-42","openTask":"t-9","openOutside":false,"openWith":{"svg":"image-viewer"},"openWithSuffixes":{"*.tpl":{"kind":"html","mode":"html-preview"}}}`。
+/// 偏好文件长这样：`{"theme":"dark","lang":"zh-TW","gitView":"tree","openSession":"s-42","openTask":"t-9","openOutside":false,"openWith":{"svg":"image-viewer"},"openWithSuffixes":{"*.tpl":{"kind":"html","mode":"html-preview"}},"updateCheck":true}`。
 ///
 /// 一个键也写成对象，因为下一件要记的偏好（窗口尺寸、上次停在那一页）迟早会来，换格式
 /// 就要迁移；而多一层花括号是免费的。旧的只有 `theme` 的那份照样读得动：缺 `lang` 就
@@ -215,7 +218,7 @@ fn json_open_with_suffixes_field(suffixes: &BTreeMap<String, CodeOpenRule>) -> S
 
 pub(crate) fn ui_prefs_state(prefs: &UiPrefs) -> String {
     format!(
-        "{{\"theme\":\"{}\",\"lang\":\"{}\",\"gitView\":\"{}\",\"openSession\":{},\"openTask\":{},\"openOutside\":{},\"openWith\":{},\"openWithSuffixes\":{}}}\n",
+        "{{\"theme\":\"{}\",\"lang\":\"{}\",\"gitView\":\"{}\",\"openSession\":{},\"openTask\":{},\"openOutside\":{},\"openWith\":{},\"openWithSuffixes\":{},\"updateCheck\":{}}}\n",
         prefs.theme.saved(),
         prefs.lang.code(),
         prefs.git_view.saved(),
@@ -223,7 +226,8 @@ pub(crate) fn ui_prefs_state(prefs: &UiPrefs) -> String {
         json_string_field(&prefs.open_task),
         prefs.open_outside,
         json_open_with_field(&prefs.open_with),
-        json_open_with_suffixes_field(&prefs.open_with_suffixes)
+        json_open_with_suffixes_field(&prefs.open_with_suffixes),
+        prefs.update_check
     )
 }
 
@@ -304,6 +308,10 @@ pub(crate) fn ui_prefs_from_state(text: &str) -> UiPrefs {
             .get("openOutside")
             .and_then(serde_json::Value::as_bool)
             .unwrap_or(false),
+        update_check: value
+            .get("updateCheck")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(true),
     }
 }
 
@@ -449,6 +457,7 @@ impl Shell {
             open_session: self.selected_session.clone(),
             open_task: self.selected_task.clone(),
             open_outside: self.open_outside,
+            update_check: self.update_check,
         }
     }
 

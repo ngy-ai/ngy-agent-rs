@@ -81,6 +81,17 @@ fn first_line(text: &str) -> String {
     clipped
 }
 
+/// 清单里可展示的更新说明：没有、全空白都算没有。
+fn manifest_notes(manifest: &UpdateManifest) -> Option<&str> {
+    manifest
+        .notes
+        .as_deref()
+        .filter(|notes| !notes.trim().is_empty())
+}
+
+/// 「查看更新说明」模态层的卡片宽度（与模型查看层同为 640）。
+const UPDATE_NOTES_WIDTH: f32 = 640.;
+
 impl Shell {
     /// 启动时的自动检查（`manual == false`）或点「检查更新」。
     pub(crate) fn start_update_check(&mut self, manual: bool, cx: &mut Context<Self>) {
@@ -246,6 +257,121 @@ impl Shell {
         }
     }
 
+    /// 点更新条上的「查看更新说明」：把当前版本的清单抄一份进模态层（ADR-330）。
+    /// 抄快照而不是每次读 `self.update`，下载 / 安装推进状态时这一层仍显示用户
+    /// 点开的那一版说明。
+    pub(crate) fn open_update_notes(&mut self, cx: &mut Context<Self>) {
+        let manifest = match &self.update {
+            UpdatePhase::Available(manifest) | UpdatePhase::Ready { manifest, .. } => {
+                Some(manifest.clone())
+            }
+            _ => None,
+        };
+        if let Some(manifest) = manifest {
+            self.update_notes = Some(manifest);
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn close_update_notes(&mut self, cx: &mut Context<Self>) {
+        self.update_notes = None;
+        cx.notify();
+    }
+
+    /// 更新说明模态层（ADR-330）：完整 `notes` 放在窗口根上的只读卡片里，
+    /// 形状照模型查看层（ADR-326）：遮罩可点即收，卡片自己 `occlude`。
+    pub(crate) fn update_notes_modal(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme().clone();
+        let Some(manifest) = &self.update_notes else {
+            return div().into_any_element();
+        };
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let dismiss_target = weak.clone();
+        let close_target = weak;
+        let notes = manifest_notes(manifest).unwrap_or("").to_string();
+        let card =
+            v_flex()
+                .id("update-notes-card")
+                .occlude()
+                .w(px(UPDATE_NOTES_WIDTH))
+                .max_h_full()
+                .overflow_y_scroll()
+                .p_4()
+                .rounded_lg()
+                .border_1()
+                .border_color(theme.border)
+                .bg(theme.background)
+                .child(
+                    h_flex()
+                        .w_full()
+                        .items_center()
+                        .justify_between()
+                        .gap_3()
+                        .pb_3()
+                        .border_b_1()
+                        .border_color(theme.border)
+                        .child(
+                            v_flex()
+                                .gap_1()
+                                .min_w(px(0.))
+                                .child(
+                                    div()
+                                        .text_base()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .child(tr(self.lang, "guiUpdateNotesTitle")),
+                                )
+                                .child(div().text_xs().text_color(theme.muted_foreground).child(
+                                    trf(self.lang, "guiUpdateAvailable", &[&manifest.version]),
+                                )),
+                        )
+                        .child(
+                            action_button(&theme, tr(self.lang, "dialogClose"), false)
+                                .id("close-update-notes")
+                                .click(&theme, move |_, _, app| {
+                                    let _ = close_target.update(app, |this, cx| {
+                                        this.close_update_notes(cx);
+                                    });
+                                }),
+                        ),
+                )
+                .child(
+                    div()
+                        .w_full()
+                        .pt_4()
+                        .text_sm()
+                        .whitespace_normal()
+                        .child(notes),
+                );
+        div()
+            .id("update-notes-modal")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .child(
+                div()
+                    .id("update-notes-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .bg(theme.overlay)
+                    .on_any_mouse_down(move |_, _, app| {
+                        let _ = dismiss_target.update(app, |this, cx| {
+                            this.close_update_notes(cx);
+                        });
+                    }),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .p_4()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(card),
+            )
+            .into_any_element()
+    }
+
     /// 正文顶部的更新条。只有需要用户知道或操作的状态才画。
     pub(crate) fn update_banner(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let model = banner_model(&self.update, self.lang)?;
@@ -287,6 +413,7 @@ impl Shell {
                 UpdateAction::Later => ("update-later", tr(self.lang, "guiUpdateLater")),
                 UpdateAction::Install => ("update-install", tr(self.lang, "guiUpdateInstallNow")),
                 UpdateAction::Retry => ("update-retry", tr(self.lang, "guiUpdateRetry")),
+                UpdateAction::Notes => ("update-notes", tr(self.lang, "guiUpdateNotes")),
             };
             let button =
                 action_button(&theme, label, false)
@@ -301,6 +428,7 @@ impl Shell {
                             }
                             UpdateAction::Install => this.install_update(cx),
                             UpdateAction::Retry => this.start_update_check(true, cx),
+                            UpdateAction::Notes => this.open_update_notes(cx),
                         });
                     });
             banner = banner.child(button);
@@ -316,6 +444,7 @@ pub(crate) enum UpdateAction {
     Later,
     Install,
     Retry,
+    Notes,
 }
 
 /// 一个状态要画的那句话与按钮。与绘制分开：不开窗口也能测。
@@ -349,24 +478,37 @@ pub(crate) fn banner_model(phase: &UpdatePhase, lang: Lang) -> Option<UpdateBann
             false,
             Vec::new(),
         ),
-        UpdatePhase::Available(manifest) => (
-            trf(lang, "guiUpdateAvailable", &[&manifest.version]),
-            manifest.notes.as_deref().map(first_line),
-            false,
-            vec![UpdateAction::Download, UpdateAction::Later],
-        ),
+        UpdatePhase::Available(manifest) => {
+            let mut actions = vec![UpdateAction::Download];
+            if manifest_notes(manifest).is_some() {
+                actions.push(UpdateAction::Notes);
+            }
+            actions.push(UpdateAction::Later);
+            (
+                trf(lang, "guiUpdateAvailable", &[&manifest.version]),
+                manifest_notes(manifest).map(first_line),
+                false,
+                actions,
+            )
+        }
         UpdatePhase::Downloading(manifest) => (
             trf(lang, "guiUpdateDownloading", &[&manifest.version]),
             None,
             false,
             Vec::new(),
         ),
-        UpdatePhase::Ready { manifest, .. } => (
-            trf(lang, "guiUpdateReady", &[&manifest.version]),
-            None,
-            false,
-            vec![UpdateAction::Install],
-        ),
+        UpdatePhase::Ready { manifest, .. } => {
+            let mut actions = vec![UpdateAction::Install];
+            if manifest_notes(manifest).is_some() {
+                actions.push(UpdateAction::Notes);
+            }
+            (
+                trf(lang, "guiUpdateReady", &[&manifest.version]),
+                None,
+                false,
+                actions,
+            )
+        }
         UpdatePhase::Installing(manifest) => (
             trf(lang, "guiUpdateInstalling", &[&manifest.version]),
             None,

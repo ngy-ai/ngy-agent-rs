@@ -319,6 +319,11 @@ impl Render for Shell {
         if self.tool_test.confirm.is_some() {
             frame = frame.child(self.tool_test_confirm_modal(cx));
         }
+        // 更新说明层（ADR-330）：更新条点「查看更新说明」打开，整篇 notes 在
+        // 窗口根上只读展示；遮罩可点，卡片自己 `occlude`。
+        if self.update_notes.is_some() {
+            frame = frame.child(self.update_notes_modal(cx));
+        }
         // 工作台右侧停靠面板复用了代码页的面板，新建/重命名与删除确认层同样
         // 挂在窗口根上（整页编程模式自己挂，这里只在停靠态补挂）。
         if !self.code.open && self.workbench.right_panel.is_some() {

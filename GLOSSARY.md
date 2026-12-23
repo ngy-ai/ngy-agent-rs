@@ -225,6 +225,7 @@
 | schedule timing editor | 定时任务表单的时间编辑区：紧接「重复」下方，周期运行显示 crontab（等宽表达式 + 六个预设 + 实时校验 + 接下来三次运行 + 恢复默认），仅一次显示本地 `YYYY-MM-DD HH:MM` 并换算成一次性 cron，crontab 不出现 | `forms::schedule_cron::{cron_editor, once_editor, cron_feedback, check_once_at, submitted_cron}` + `forms::schedule::Shell::schedule_form`（ADR-325） |
 | memory view modal | 记忆查看层：记忆页点行或 `Recalled memories` 友好展示点记忆名，弹出只读模态窗口展示名称 / 类型 / 描述 / 更新时间 / 创建信息 / 来源任务 / 正文；与新建编辑表单、删除确认、记忆设置互斥，渲染在事件全屏之后 | `Shell::memory_view_modal` + `Shell::{open_memory_view, open_memory_view_by_name, close_memory_view}` + `pages::tasks::event_detail_render::{render_memory_names_block, render_memory_name_links}`（ADR-321） |
 | ADR | 架构 / 行为决定记录：每条一个文件 `docs/adr/ADR-<编号>.md`（首行 `# ADR-<编号> — 标题`），`DECISIONS.md` 只留约定与索引；编号只增不改，历史重号条目按出现顺序用 `-2` / `-3` 文件后缀区分 | `docs/adr/` + `DECISIONS.md`（ADR-328） |
+| update check preference | 启动时自动检查更新的窗口偏好：`ui.json` 的 `updateCheck`（默认 true），外观与语言页「更新」区切换；关闭后只保留侧栏「检查更新」手动入口 | `UiPrefs::update_check` + `Shell::update_check` + `pages::appearance`（ADR-330） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

@@ -60,6 +60,51 @@ impl Shell {
             ));
         }
 
+        // 更新（ADR-330）：窗口自己的偏好，和外观 / 语言一样落 `ui.json`。
+        let mut update_options = h_flex().flex_wrap().gap_3();
+        for auto in [true, false] {
+            let target = weak.clone();
+            update_options = update_options.child(option_panel(
+                &theme,
+                SharedString::from(if auto {
+                    "appearance-update-auto"
+                } else {
+                    "appearance-update-manual"
+                }),
+                tr(
+                    lang,
+                    if auto {
+                        "guiUpdateAutoCheck"
+                    } else {
+                        "guiUpdateManualCheck"
+                    },
+                )
+                .to_string(),
+                Some(
+                    tr(
+                        lang,
+                        if auto {
+                            "guiUpdateAutoCheckHint"
+                        } else {
+                            "guiUpdateManualCheckHint"
+                        },
+                    )
+                    .to_string(),
+                ),
+                self.update_check == auto,
+                move |_, _, cx| {
+                    let _ = target.update(cx, |this, cx| {
+                        if this.update_check == auto {
+                            return;
+                        }
+                        this.update_check = auto;
+                        save_ui_prefs(&this.ui_prefs());
+                        cx.notify();
+                    });
+                },
+            ));
+        }
+
         v_flex()
             .id("appearance-scroll")
             .flex_1()
@@ -70,6 +115,8 @@ impl Shell {
             .child(appearance_options)
             .child(section_heading(&theme, tr(lang, "languageLabel")))
             .child(language_options)
+            .child(section_heading(&theme, tr(lang, "guiUpdateSection")))
+            .child(update_options)
             .into_any_element()
     }
 }

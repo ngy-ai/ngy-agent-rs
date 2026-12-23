@@ -104,6 +104,7 @@ impl Shell {
             || self.file_editor_form.is_some()
             || self.tool_detail.is_some()
             || self.tool_test.confirm.is_some()
+            || self.update_notes.is_some()
             || self.code.open_with_menu_open
             || self.code.open_with_palette_open
     }

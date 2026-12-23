@@ -60,22 +60,25 @@ mod ui_state {
         for git_view in [GitViewChoice::Tree, GitViewChoice::List] {
             for theme in [ThemeChoice::System, ThemeChoice::Light, ThemeChoice::Dark] {
                 for lang in i18n::LOCALES {
-                    let prefs = UiPrefs {
-                        theme,
-                        lang,
-                        git_view,
-                        open_with: Default::default(),
-                        open_with_suffixes: Default::default(),
-                        open_session: None,
-                        open_task: None,
-                        open_outside: false,
-                    };
-                    let text = ui_prefs_state(&prefs);
-                    assert_eq!(
-                        ui_prefs_from_state(&text),
-                        prefs,
-                        "写出去的是 {text:?}，读回来变了"
-                    );
+                    for update_check in [true, false] {
+                        let prefs = UiPrefs {
+                            theme,
+                            lang,
+                            git_view,
+                            open_with: Default::default(),
+                            open_with_suffixes: Default::default(),
+                            open_session: None,
+                            open_task: None,
+                            open_outside: false,
+                            update_check,
+                        };
+                        let text = ui_prefs_state(&prefs);
+                        assert_eq!(
+                            ui_prefs_from_state(&text),
+                            prefs,
+                            "写出去的是 {text:?}，读回来变了"
+                        );
+                    }
                 }
             }
         }
@@ -231,6 +234,7 @@ mod ui_state {
                 open_session: None,
                 open_task: None,
                 open_outside: false,
+                update_check: true,
             }
         );
     }
@@ -264,6 +268,7 @@ mod ui_state {
             open_session: Some("s-42".to_string()),
             open_task: Some("t-9".to_string()),
             open_outside: true,
+            update_check: false,
         };
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, ui_prefs_state(&prefs)).unwrap();

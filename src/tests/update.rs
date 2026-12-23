@@ -18,6 +18,13 @@ fn manifest() -> UpdateManifest {
     }
 }
 
+fn manifest_without_notes() -> UpdateManifest {
+    UpdateManifest {
+        notes: None,
+        ..manifest()
+    }
+}
+
 #[test]
 fn banner_only_appears_for_actionable_or_manual_states() {
     let lang = Lang::ZhCn;
@@ -48,9 +55,21 @@ fn banner_only_appears_for_actionable_or_manual_states() {
     assert_eq!(available.detail.as_deref(), Some("修复若干问题"));
     assert_eq!(
         available.actions,
-        vec![UpdateAction::Download, UpdateAction::Later]
+        vec![
+            UpdateAction::Download,
+            UpdateAction::Notes,
+            UpdateAction::Later
+        ]
     );
     assert!(!available.danger);
+
+    // 没有更新说明时不画「查看更新说明」。
+    let no_notes = banner_model(&UpdatePhase::Available(manifest_without_notes()), lang).unwrap();
+    assert!(no_notes.detail.is_none());
+    assert_eq!(
+        no_notes.actions,
+        vec![UpdateAction::Download, UpdateAction::Later]
+    );
 
     let downloading = banner_model(&UpdatePhase::Downloading(manifest()), lang).unwrap();
     assert!(downloading.text.contains("0.2.0"));
@@ -65,7 +84,10 @@ fn banner_only_appears_for_actionable_or_manual_states() {
     )
     .unwrap();
     assert!(ready.text.contains("0.2.0"));
-    assert_eq!(ready.actions, vec![UpdateAction::Install]);
+    assert_eq!(
+        ready.actions,
+        vec![UpdateAction::Install, UpdateAction::Notes]
+    );
 
     let installing = banner_model(&UpdatePhase::Installing(manifest()), lang).unwrap();
     assert!(installing.text.contains("0.2.0"));
@@ -79,7 +101,7 @@ fn banner_only_appears_for_actionable_or_manual_states() {
 
 #[test]
 fn update_copy_is_translated_in_every_language() {
-    const KEYS: [&str; 15] = [
+    const KEYS: [&str; 22] = [
         "guiCheckUpdate",
         "guiUpdateChecking",
         "guiUpdateUpToDate",
@@ -95,6 +117,13 @@ fn update_copy_is_translated_in_every_language() {
         "guiUpdateRetry",
         "guiUpdateNoArtifact",
         "guiUpdateNoStaging",
+        "guiUpdateSection",
+        "guiUpdateAutoCheck",
+        "guiUpdateAutoCheckHint",
+        "guiUpdateManualCheck",
+        "guiUpdateManualCheckHint",
+        "guiUpdateNotes",
+        "guiUpdateNotesTitle",
     ];
     for key in KEYS {
         let mut texts = std::collections::HashSet::new();
@@ -121,8 +150,14 @@ fn update_is_wired_into_the_shell() {
     }
     let construct = include_str!("../shell/construct.rs");
     assert!(
-        construct.contains("start_update_check(false, cx)"),
-        "启动时应当自动检查更新"
+        construct.contains("if shell.update_check {")
+            && construct.contains("start_update_check(false, cx)"),
+        "启动时按偏好决定是否自动检查更新"
+    );
+    let render = include_str!("../shell/render.rs");
+    assert!(
+        render.contains("self.update_notes_modal(cx)"),
+        "更新说明模态层要挂在窗口根"
     );
     let main = include_str!("../main.rs");
     assert!(
@@ -141,6 +176,70 @@ fn update_is_wired_into_the_shell() {
         "signer.as_deref()",
         "update::spawn_helper",
         "cx.quit()",
+    ] {
+        assert!(update.contains(needle), "update.rs missing {needle}");
+    }
+}
+
+// ADR-330: 启动时自动检查更新的偏好。默认开启；关掉后写进 ui.json，旧文件 / 坏值回到开启。
+#[test]
+fn update_check_preference_defaults_on_and_round_trips() {
+    assert!(UiPrefs::fallback().update_check);
+    let off = UiPrefs {
+        update_check: false,
+        ..UiPrefs::fallback()
+    };
+    let text = ui_prefs_state(&off);
+    assert!(text.contains("\"updateCheck\":false"), "{text:?}");
+    assert!(!ui_prefs_from_state(&text).update_check);
+    for text in [
+        r#"{"updateCheck":true}"#,
+        r#"{"updateCheck":"false"}"#,
+        r#"{"updateCheck":0}"#,
+        r#"{"updateCheck":null}"#,
+        r#"{"theme":"dark"}"#,
+        "not json",
+    ] {
+        assert!(
+            ui_prefs_from_state(text).update_check,
+            "{text:?} 应回到默认开启"
+        );
+    }
+}
+
+// ADR-330: 外观与语言页的「更新」设置区与更新说明模态层的接线。
+#[test]
+fn update_preferences_and_notes_modal_are_wired() {
+    let appearance = include_str!("../pages/appearance.rs");
+    for needle in [
+        "appearance-update-auto",
+        "appearance-update-manual",
+        "guiUpdateAutoCheck",
+        "guiUpdateManualCheck",
+        "this.update_check = auto",
+        "save_ui_prefs(&this.ui_prefs())",
+    ] {
+        assert!(
+            appearance.contains(needle),
+            "appearance.rs missing {needle}"
+        );
+    }
+    let prefs = include_str!("../prefs.rs");
+    for needle in [
+        "update_check: bool",
+        "\"updateCheck\"",
+        "update_check: self.update_check",
+    ] {
+        assert!(prefs.contains(needle), "prefs.rs missing {needle}");
+    }
+    let update = include_str!("../update.rs");
+    for needle in [
+        "update_notes_modal",
+        "open_update_notes",
+        "close_update_notes",
+        "guiUpdateNotesTitle",
+        "update-notes-backdrop",
+        "UpdateAction::Notes",
     ] {
         assert!(update.contains(needle), "update.rs missing {needle}");
     }

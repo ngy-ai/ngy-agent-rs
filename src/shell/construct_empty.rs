@@ -401,6 +401,7 @@ impl Shell {
             open_with_suffixes: prefs.open_with_suffixes,
             file_editor_form: None,
             open_outside: prefs.open_outside,
+            update_check: prefs.update_check,
             _appearance_subscription: appearance_subscription,
             narrow,
             sidebar_open: false,
@@ -409,6 +410,7 @@ impl Shell {
             now_text: system_time_text(),
             update: UpdatePhase::Idle,
             update_epoch: 0,
+            update_notes: None,
             _bounds_subscription: bounds_subscription,
         }
     }

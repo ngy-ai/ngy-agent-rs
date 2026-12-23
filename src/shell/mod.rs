@@ -595,6 +595,8 @@ pub(crate) struct Shell {
     /// 「记住我对所有工作区的决定」并点打开后为真，写进 `ui.json`；之后拖入的
     /// 工作区外文件不再逐次询问。
     pub(crate) open_outside: bool,
+    /// 启动时自动检查更新（ADR-330），来自 `ui.json` 的 `updateCheck`；默认开启。
+    pub(crate) update_check: bool,
     /// 系统外观的订阅。只有「跟随系统」用得上，但不能不收：丢掉它，窗口这一辈子停在
     /// 启动时那一套，而那条路径没有编译错误也没有测试会红。
     pub(crate) _appearance_subscription: Subscription,
@@ -614,6 +616,8 @@ pub(crate) struct Shell {
     pub(crate) update: UpdatePhase,
     /// 每次检查 / 下载递增：迟到的后台结果发现代数不对就丢掉。
     pub(crate) update_epoch: u64,
+    /// 「查看更新说明」模态层的内容快照（ADR-330）；`None` 表示未打开。
+    pub(crate) update_notes: Option<agent_rs::update::UpdateManifest>,
     /// 尺寸订阅。拖窗口不会重跑 `render`，没有它这个标志会永远停在启动时那一档。
     pub(crate) _bounds_subscription: Subscription,
 }

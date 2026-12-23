@@ -1430,5 +1430,12 @@
   "guiOnceAtInvalid": "请输入 YYYY-MM-DD HH:MM 格式的运行时间。",
   "guiOnceAtPast": "请选择未来的运行时间。",
   "guiOnceAtRange": "一次运行最多安排在未来一年内。",
-  "guiOnceAtPreview": "将在 {} 运行一次。"
+  "guiOnceAtPreview": "将在 {} 运行一次。",
+  "guiUpdateSection": "Updates",
+  "guiUpdateAutoCheck": "Beim Start nach Updates suchen",
+  "guiUpdateAutoCheckHint": "Beim Start einmal prüfen und bei neuer Version den Update-Balken oben anzeigen",
+  "guiUpdateManualCheck": "Nur manuell prüfen",
+  "guiUpdateManualCheckHint": "Nur prüfen, wenn ich auf Nach Updates suchen klicke",
+  "guiUpdateNotes": "Versionshinweise anzeigen",
+  "guiUpdateNotesTitle": "Versionshinweise"
 }

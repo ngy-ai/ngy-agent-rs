@@ -1430,5 +1430,12 @@
   "guiOnceAtInvalid": "请输入 YYYY-MM-DD HH:MM 格式的运行时间。",
   "guiOnceAtPast": "请选择未来的运行时间。",
   "guiOnceAtRange": "一次运行最多安排在未来一年内。",
-  "guiOnceAtPreview": "将在 {} 运行一次。"
+  "guiOnceAtPreview": "将在 {} 运行一次。",
+  "guiUpdateSection": "更新",
+  "guiUpdateAutoCheck": "啟動時自動檢查更新",
+  "guiUpdateAutoCheckHint": "啟動時檢查一次，有新版本就在頂部顯示更新列",
+  "guiUpdateManualCheck": "僅手動檢查",
+  "guiUpdateManualCheckHint": "只有點「檢查更新」時才連線檢查",
+  "guiUpdateNotes": "查看更新說明",
+  "guiUpdateNotesTitle": "更新說明"
 }
