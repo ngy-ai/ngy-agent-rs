@@ -95,10 +95,12 @@ katex-native = { version = "0.1.1", features = ["raster"] }
 winresource = "0.1"
 
 [profile.release]
-# 发布构建：thin LTO + 单 codegen 单元 + 去符号，缩小单文件体积（ADR-283）。
+# 发布构建：thin LTO + 单 codegen 单元 + 去符号 + 以体积为优先的优化档，缩小单文件体积
+# （ADR-283 / ADR-338）。fat LTO 还能再小约 3 MB，但发布构建时间翻倍，不划算。
 lto = "thin"
 codegen-units = 1
 strip = "symbols"
+opt-level = "s"
 
 [dev-dependencies]
 # `serde_json` moved up to `[dependencies]`: the window writes its own theme choice

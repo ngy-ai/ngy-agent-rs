@@ -618,3 +618,40 @@ fn self_signed_smoke_is_wired() {
         assert!(readme.contains(needle), "README.md missing {needle}");
     }
 }
+
+// ADR-338: 发布构建以体积为优先。opt-level = "s" 把 exe 压到约 99 MiB、zip 约 24 MiB；
+// 不用 fat LTO（构建时间翻倍只多省约 3 MB），不用 panic = "abort"（html_text 的
+// catch_unwind 回退会失效）。
+#[test]
+fn release_profile_is_size_optimized() {
+    let cargo = include_str!("../../Cargo.toml");
+    let start = cargo
+        .find("[profile.release]")
+        .expect("Cargo.toml missing [profile.release]");
+    let section = &cargo[start..];
+    let end = section.find("\n[").unwrap_or(section.len());
+    let profile = &section[..end];
+    for needle in [
+        "lto = \"thin\"",
+        "codegen-units = 1",
+        "strip = \"symbols\"",
+        "opt-level = \"s\"",
+    ] {
+        assert!(
+            profile.contains(needle),
+            "release profile missing {needle}: {profile}"
+        );
+    }
+    assert!(
+        !profile.contains("panic = \"abort\""),
+        "panic=abort breaks html_text catch_unwind fallback"
+    );
+    assert!(
+        !profile.contains("lto = \"fat\""),
+        "fat LTO doubles release build time for ~3 MB"
+    );
+    let readme = include_str!("../../README.md");
+    for needle in ["opt-level = \"s\"", "ADR-338"] {
+        assert!(readme.contains(needle), "README.md missing {needle}");
+    }
+}

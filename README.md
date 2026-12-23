@@ -115,8 +115,9 @@ powershell -ExecutionPolicy Bypass -File tools\package.ps1
 
 产出 `dist\ngy-agent-<version>-windows-x64.zip`（`ngy-rust-agent.exe` + 本 README +
 `portable.txt` 便携标记：数据库、备份、`.env`、界面偏好、技能与分词器缓存都落在
-exe 同目录）。release 构建嵌入了应用图标（`assets/icon.ico`）、Windows 版本资源与精简 profile
-（`Cargo.toml` 的 `[profile.release]`）。图标由 `tools/gen_icon.py` 从原
+exe 同目录）。release 构建嵌入了应用图标（`assets/icon.ico`）、Windows 版本资源与以体积为优先的
+profile（`Cargo.toml` 的 `[profile.release]`：`opt-level = "s"` + thin LTO + 去符号，exe 约 99 MiB、
+zip 约 24 MiB，ADR-338）。图标由 `tools/gen_icon.py` 从原
 `web-admin/public/favicon.svg` 的几何重绘生成，只有重新生成图标时才需要 Pillow + numpy。
 `-Dist <目录>` 可把 zip / setup.exe / `latest.json` 写到另一个目录（默认 `dist\`）。
 
