@@ -1,5 +1,5 @@
 # Helper functions for tools/release_smoke.ps1 (ADR-302..305 / ADR-307 /
-# ADR-311 / ADR-312 / ADR-314 / ADR-317 / ADR-318).
+# ADR-311 / ADR-312 / ADR-314 / ADR-317 / ADR-318 / ADR-335).
 #
 # Dot-sourced by release_smoke.ps1. The functions read the caller's
 # script-scope variables ($root, $languages, $languageFiles, $uninstallKey,
@@ -167,10 +167,11 @@ function Start-PortableSmokeApp {
         [string]$Exe,
         [string]$Manifest,
         [string]$Pin,
+        [string]$PublicKey = "",
         [string]$AppData,
         [string]$LocalAppData
     )
-    $names = @("NGY_DB", "NGY_UI", "NGY_LANG", "NGY_UPDATE_URL", "NGY_UPDATE_SIGNER", "NGY_UPDATE_AUTO", "LOCALAPPDATA", "APPDATA")
+    $names = @("NGY_DB", "NGY_UI", "NGY_LANG", "NGY_UPDATE_URL", "NGY_UPDATE_SIGNER", "NGY_UPDATE_PUBLIC_KEY", "NGY_UPDATE_AUTO", "LOCALAPPDATA", "APPDATA")
     $saved = @{}
     foreach ($name in $names) {
         $saved[$name] = [Environment]::GetEnvironmentVariable($name, "Process")
@@ -184,6 +185,11 @@ function Start-PortableSmokeApp {
             $env:NGY_UPDATE_SIGNER = $Pin
         } else {
             Remove-Item -Path "Env:NGY_UPDATE_SIGNER" -ErrorAction SilentlyContinue
+        }
+        if ($PublicKey) {
+            $env:NGY_UPDATE_PUBLIC_KEY = $PublicKey
+        } else {
+            Remove-Item -Path "Env:NGY_UPDATE_PUBLIC_KEY" -ErrorAction SilentlyContinue
         }
         $env:NGY_LANG = "en"
         $env:NGY_UPDATE_URL = $Manifest
@@ -207,10 +213,11 @@ function Start-InstalledSmokeApp {
         [string]$Exe,
         [string]$Manifest,
         [string]$Pin,
+        [string]$PublicKey = "",
         [string]$AppData,
         [string]$LocalAppData
     )
-    $names = @("NGY_DB", "NGY_UI", "NGY_LANG", "NGY_UPDATE_URL", "NGY_UPDATE_SIGNER", "NGY_UPDATE_AUTO", "LOCALAPPDATA", "APPDATA")
+    $names = @("NGY_DB", "NGY_UI", "NGY_LANG", "NGY_UPDATE_URL", "NGY_UPDATE_SIGNER", "NGY_UPDATE_PUBLIC_KEY", "NGY_UPDATE_AUTO", "LOCALAPPDATA", "APPDATA")
     $saved = @{}
     foreach ($name in $names) {
         $saved[$name] = [Environment]::GetEnvironmentVariable($name, "Process")
@@ -222,6 +229,11 @@ function Start-InstalledSmokeApp {
             $env:NGY_UPDATE_SIGNER = $Pin
         } else {
             Remove-Item -Path "Env:NGY_UPDATE_SIGNER" -ErrorAction SilentlyContinue
+        }
+        if ($PublicKey) {
+            $env:NGY_UPDATE_PUBLIC_KEY = $PublicKey
+        } else {
+            Remove-Item -Path "Env:NGY_UPDATE_PUBLIC_KEY" -ErrorAction SilentlyContinue
         }
         $env:NGY_LANG = "en"
         $env:NGY_UPDATE_URL = $Manifest
@@ -605,5 +617,155 @@ function Invoke-InstalledUpdateRejectionSmoke {
         Write-Host $case.OkMessage
         Invoke-Uninstall -Dir $dir -Label "auto-update ($($case.Label))"
         Write-Host "ok uninstall auto-update ($($case.Label))"
+    }
+}
+
+# Signed update manifest (ADR-335). With NGY_UPDATE_SIGN_KEY set, package.ps1
+# signs latest.json with Ed25519 and the app pins the matching public key with
+# NGY_UPDATE_PUBLIC_KEY. This builds a synthetic next-version zip, signs its
+# manifest and proves that:
+#   * a valid signature is accepted and updates the portable app end to end;
+#   * a manifest tampered with after signing, a manifest without "signature",
+#     and a manifest signed by another key are all refused at check time (no
+#     download, exe untouched, app stays up).
+function Invoke-ManifestSignatureSmoke {
+    param(
+        [string]$TempRoot,
+        [string]$ZipDir,
+        [string]$NextVersion,
+        [string]$CargoVersion,
+        [string]$ZipPath,
+        [string]$ZipSha,
+        [long]$ZipSize,
+        [string]$SignKey,
+        [string]$PublicKey
+    )
+    $signer = Get-UpdateSignerPath
+    $zipName = "ngy-agent-$NextVersion-windows-x64.zip"
+    $artifact = [ordered]@{ url = $zipName; sha256 = $ZipSha; size = $ZipSize }
+
+    # ---- Positive: a signed manifest updates the portable app end to end. ----
+    $source = Join-Path $TempRoot "manifest-sign-source"
+    New-Item -ItemType Directory -Path $source -Force | Out-Null
+    Copy-Item -LiteralPath $ZipPath -Destination (Join-Path $source $zipName)
+    $manifest = Join-Path $source "latest.json"
+    Write-JsonFile -Path $manifest -Value ([ordered]@{
+            version  = $NextVersion
+            notes    = "release smoke signed manifest"
+            portable = $artifact
+        })
+    & $signer sign $manifest $SignKey | Out-Null
+    Assert-True ($LASTEXITCODE -eq 0) "manifest-sign: update-sign failed"
+    & $signer verify $manifest $PublicKey | Out-Null
+    Assert-True ($LASTEXITCODE -eq 0) "manifest-sign: signed manifest does not verify with $PublicKey"
+    Write-Host "ok manifest signature signed and verified ($($PublicKey.Substring(0, 16))...)"
+
+    $appDir = Join-Path $TempRoot "manifest-sign-app"
+    New-Item -ItemType Directory -Path $appDir -Force | Out-Null
+    Copy-Item -Path (Join-Path $ZipDir "*") -Destination $appDir -Recurse
+    $exe = Join-Path $appDir "ngy-rust-agent.exe"
+    $releaseExeSha = Get-Sha256 -Path $exe
+    $appData = Join-Path $TempRoot "manifest-sign-appdata"
+    $localAppData = Join-Path $TempRoot "manifest-sign-localappdata"
+    New-Item -ItemType Directory -Path $appData -Force | Out-Null
+    New-Item -ItemType Directory -Path $localAppData -Force | Out-Null
+
+    $app = Start-PortableSmokeApp -Exe $exe -Manifest $manifest -Pin "" -PublicKey $PublicKey -AppData $appData -LocalAppData $localAppData
+    $updatesDir = Join-Path $appDir "updates"
+    $stagedZip = Join-Path $updatesDir $zipName
+    Wait-Until -Message "manifest-sign: the app never started downloading into $updatesDir" -Condition {
+        Test-Path -LiteralPath $updatesDir
+    }
+    # Roll the manifest back to the current version (signed again) so the
+    # relaunched app reports up to date instead of looping.
+    Write-JsonFile -Path $manifest -Value ([ordered]@{
+            version  = $CargoVersion
+            notes    = ""
+            portable = $artifact
+        })
+    & $signer sign $manifest $SignKey | Out-Null
+    Assert-True ($LASTEXITCODE -eq 0) "manifest-sign: update-sign failed on rollback"
+    Wait-Until -Message "manifest-sign: the app never downloaded the next zip to $stagedZip" -Condition {
+        Test-Path -LiteralPath $stagedZip
+    }
+    Assert-True ((Get-Sha256 -Path $stagedZip) -eq $ZipSha) "manifest-sign: staged zip sha256 differs from the manifest"
+    Assert-True (-not (Test-Path -LiteralPath "$stagedZip.part")) "manifest-sign: .part file survived the verified download"
+    Write-Host "ok manifest signature download + sha256 verify"
+
+    Wait-Until -Message "manifest-sign: the running app did not exit after the swap" -Condition {
+        $app.HasExited
+    }
+    Wait-Until -Message "manifest-sign: the exe was not swapped for the next-version binary" -Condition {
+        (Get-Sha256 -Path $exe) -ne $releaseExeSha
+    }
+    $relaunched = Wait-PortableRelaunch -OldProcess $app -Exe $exe -Label "manifest-sign"
+    Wait-Until -Message "manifest-sign: the relaunched window never appeared" -Condition {
+        $current = Get-Process -Id $relaunched.Id -ErrorAction SilentlyContinue
+        $null -ne $current -and $current.MainWindowTitle -eq "ngy agent"
+    }
+    Start-Sleep -Seconds 2
+    Assert-True (-not $relaunched.HasExited) "manifest-sign: the relaunched app exited (update loop?)"
+    Assert-True (@(Get-Process -Name "ngy-rust-agent" -ErrorAction SilentlyContinue).Count -eq 1) "manifest-sign: expected exactly one running app after the restart"
+    Write-Host "ok manifest signature accepted and updated the portable app"
+    Stop-SmokeApp -App $relaunched -Label "manifest-sign"
+
+    # ---- Negative: tampered, unsigned and wrongly-signed manifests are all
+    # refused at check time: no updates folder, exe untouched, app stays up. ----
+    $otherKey = Join-Path $TempRoot "manifest-sign-other.key"
+    & $signer keygen $otherKey | Out-Null
+    Assert-True ($LASTEXITCODE -eq 0) "manifest-sign: could not generate the second key"
+    $cases = @(
+        [pscustomobject]@{
+            Slug    = "tampered"
+            Label   = "tampered manifest"
+            Mode    = "tamper"
+            Message = "ok manifest signature rejected a tampered manifest"
+        },
+        [pscustomobject]@{
+            Slug    = "unsigned"
+            Label   = "manifest without signature"
+            Mode    = "unsigned"
+            Message = "ok manifest signature rejected a manifest without signature"
+        },
+        [pscustomobject]@{
+            Slug    = "other-key"
+            Label   = "manifest signed by another key"
+            Mode    = "other"
+            Message = "ok manifest signature rejected a manifest signed by another key"
+        }
+    )
+    foreach ($case in $cases) {
+        $caseSource = Join-Path $TempRoot ("manifest-sign-source-" + $case.Slug)
+        New-Item -ItemType Directory -Path $caseSource -Force | Out-Null
+        Copy-Item -LiteralPath $ZipPath -Destination (Join-Path $caseSource $zipName)
+        $caseManifest = Join-Path $caseSource "latest.json"
+        $caseNotes = "release smoke manifest signature: $($case.Label)"
+        Write-JsonFile -Path $caseManifest -Value ([ordered]@{
+                version  = $NextVersion
+                notes    = $caseNotes
+                portable = $artifact
+            })
+        if ($case.Mode -eq "tamper") {
+            & $signer sign $caseManifest $SignKey | Out-Null
+            Assert-True ($LASTEXITCODE -eq 0) "manifest-sign ($($case.Label)): sign failed"
+            $text = Get-Content -LiteralPath $caseManifest -Raw -Encoding UTF8
+            $tampered = $text.Replace($caseNotes, "tampered after signing")
+            Assert-True ($tampered -ne $text) "manifest-sign ($($case.Label)): could not tamper the manifest"
+            [System.IO.File]::WriteAllText($caseManifest, $tampered, (New-Object System.Text.UTF8Encoding($false)))
+        } elseif ($case.Mode -eq "other") {
+            & $signer sign $caseManifest $otherKey | Out-Null
+            Assert-True ($LASTEXITCODE -eq 0) "manifest-sign ($($case.Label)): sign failed"
+        }
+        $caseDir = Join-Path $TempRoot ("manifest-sign-" + $case.Slug)
+        New-Item -ItemType Directory -Path $caseDir -Force | Out-Null
+        Copy-Item -Path (Join-Path $ZipDir "*") -Destination $caseDir -Recurse
+        $caseExe = Join-Path $caseDir "ngy-rust-agent.exe"
+        $caseAppData = Join-Path $TempRoot ("manifest-sign-" + $case.Slug + "-appdata")
+        $caseLocalAppData = Join-Path $TempRoot ("manifest-sign-" + $case.Slug + "-localappdata")
+        New-Item -ItemType Directory -Path $caseAppData -Force | Out-Null
+        New-Item -ItemType Directory -Path $caseLocalAppData -Force | Out-Null
+        $caseApp = Start-PortableSmokeApp -Exe $caseExe -Manifest $caseManifest -Pin "" -PublicKey $PublicKey -AppData $caseAppData -LocalAppData $caseLocalAppData
+        Assert-PortableUpdateRejected -App $caseApp -Exe $caseExe -ExpectedSha $releaseExeSha -UpdatesDir (Join-Path $caseDir "updates") -Label "manifest-sign ($($case.Label))"
+        Write-Host $case.Message
     }
 }

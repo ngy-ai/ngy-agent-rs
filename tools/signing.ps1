@@ -1,4 +1,4 @@
-# Shared Authenticode signing helpers (ADR-307 / ADR-312 / ADR-314).
+# Shared signing helpers (ADR-307 / ADR-312 / ADR-314 / ADR-335).
 #
 # Dot-sourced by tools/package.ps1 (signing the release) and
 # tools/release_smoke.ps1 (re-signing the synthetic next-version exe so the
@@ -7,6 +7,10 @@
 # path; NGY_SIGN_PASS is the .pfx password and NGY_SIGN_TIMESTAMP the RFC 3161
 # URL (default http://timestamp.digicert.com, "none" disables it). signtool.exe
 # is taken from NGY_SIGNTOOL, PATH, or the Windows Kits install.
+#
+# Get-UpdateSignerPath locates the Ed25519 manifest helper (`update-sign.exe`,
+# ADR-335): a bin of the root package, built on demand when a release or smoke
+# needs it before the next `cargo build --release`.
 
 function Find-SignTool {
     $candidate = $env:NGY_SIGNTOOL
@@ -140,4 +144,25 @@ function Remove-SignFile {
         $detail = ($output | Select-Object -Last 2) -join "; "
         throw "signtool failed to remove the existing signature from $Label (exit code $LASTEXITCODE): $detail"
     }
+}
+
+function Get-UpdateSignerPath {
+    $root = Split-Path -Parent $PSScriptRoot
+    $exe = Join-Path $root "target\release\update-sign.exe"
+    if (Test-Path -LiteralPath $exe) {
+        return $exe
+    }
+    Push-Location $root
+    try {
+        cargo build --release --bin update-sign
+        if ($LASTEXITCODE -ne 0) {
+            throw "cargo build --release --bin update-sign failed with exit code $LASTEXITCODE"
+        }
+    } finally {
+        Pop-Location
+    }
+    if (-not (Test-Path -LiteralPath $exe)) {
+        throw "update-sign.exe was not built at $exe"
+    }
+    return $exe
 }

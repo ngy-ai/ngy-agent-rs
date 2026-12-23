@@ -33,10 +33,12 @@ use sha2::{Digest, Sha256};
 
 mod apply;
 mod cleanup;
+mod sign;
 mod verify;
 
 pub use apply::apply;
 pub use cleanup::{cleanup_old_exe, old_exe_path};
+pub use sign::*;
 pub use verify::*;
 
 /// Environment variable (also read from the `.env` beside the database) that
@@ -333,19 +335,34 @@ fn read_http_body(source: &str, cap: usize, timeout: Duration) -> Result<Vec<u8>
     }
 }
 
-pub fn fetch_manifest(source: &str) -> Result<UpdateManifest, String> {
+/// Where the manifest was read from: an `http(s)://` URL or an absolute local
+/// path. Relative artifact URLs resolve against it.
+fn manifest_location(source: &str) -> String {
+    let source = source.trim();
+    if is_http(source) {
+        source.to_string()
+    } else {
+        manifest_path(source).to_string_lossy().into_owned()
+    }
+}
+
+/// Read the raw manifest text without parsing it; the signature covers the
+/// text's parsed JSON, not the URL resolution done by `parse_manifest`.
+pub fn fetch_manifest_text(source: &str) -> Result<String, String> {
     let source = source.trim();
     if is_http(source) {
         let bytes = read_http_body(source, MANIFEST_CAP, MANIFEST_TIMEOUT)?;
-        let text =
-            String::from_utf8(bytes).map_err(|_| format!("manifest {source} is not UTF-8"))?;
-        parse_manifest(&text, source)
+        String::from_utf8(bytes).map_err(|_| format!("manifest {source} is not UTF-8"))
     } else {
         let path = manifest_path(source);
-        let text = fs::read_to_string(&path)
-            .map_err(|error| format!("read manifest {}: {error}", path.display()))?;
-        parse_manifest(&text, &path.to_string_lossy())
+        fs::read_to_string(&path)
+            .map_err(|error| format!("read manifest {}: {error}", path.display()))
     }
+}
+
+pub fn fetch_manifest(source: &str) -> Result<UpdateManifest, String> {
+    let text = fetch_manifest_text(source)?;
+    parse_manifest(&text, &manifest_location(source))
 }
 
 /// Compare the manifest against `current_version`; a newer one is `Available`.
@@ -360,8 +377,26 @@ pub fn check_pinned(
     current_version: &str,
     pinned: Option<&str>,
 ) -> Result<CheckOutcome, String> {
+    check_verified(source, current_version, pinned, None)
+}
+
+/// `check` with both app-side pins (ADR-313 / ADR-335): `pinned` requires the
+/// manifest's `signer` certificate thumbprint, and `public_key` requires the
+/// manifest's Ed25519 `signature` to verify against that key. Both are
+/// checked before the version is compared or anything is downloaded.
+pub fn check_verified(
+    source: &str,
+    current_version: &str,
+    pinned: Option<&str>,
+    public_key: Option<&str>,
+) -> Result<CheckOutcome, String> {
     let pinned = parse_signer_pin(pinned)?;
-    let manifest = fetch_manifest(source)?;
+    let public_key = parse_public_key_pin(public_key)?;
+    let text = fetch_manifest_text(source)?;
+    if let Some(public_key) = public_key.as_deref() {
+        verify_manifest_signature(&text, public_key)?;
+    }
+    let manifest = parse_manifest(&text, &manifest_location(source))?;
     resolve_update_signer(&manifest, pinned.as_deref())?;
     match compare_versions(&manifest.version, current_version)? {
         Ordering::Greater => Ok(CheckOutcome::Available(manifest)),

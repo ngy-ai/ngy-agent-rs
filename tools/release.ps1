@@ -1,6 +1,7 @@
 # One-command release (ADR-319): version consistency -> quality gate -> package
-# -> release smoke. Signing is optional and driven by NGY_SIGN_CERT, exactly as
-# in package.ps1 / release_smoke.ps1.
+# -> release smoke. Signing is optional and driven by NGY_SIGN_CERT (Authenticode)
+# and NGY_UPDATE_SIGN_KEY (Ed25519 manifest signature, ADR-335), exactly as in
+# package.ps1 / release_smoke.ps1.
 #
 # Usage (from anywhere):
 #   powershell -ExecutionPolicy Bypass -File tools/release.ps1
@@ -80,6 +81,11 @@ if ($sign) {
     Write-Host "code signing configured ($($sign.Thumbprint))"
 } else {
     Write-Host "code signing not configured; unsigned release (set NGY_SIGN_CERT to sign)"
+}
+if ($env:NGY_UPDATE_SIGN_KEY -and $env:NGY_UPDATE_SIGN_KEY.Trim()) {
+    Write-Host "manifest signing configured (NGY_UPDATE_SIGN_KEY)"
+} else {
+    Write-Host "manifest signing not configured; latest.json will be unsigned (set NGY_UPDATE_SIGN_KEY to sign)"
 }
 
 function Invoke-ReleaseStep {

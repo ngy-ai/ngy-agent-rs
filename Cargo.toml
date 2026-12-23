@@ -2,6 +2,9 @@
 name = "ngy-rust-agent"
 version = "0.1.0"
 edition = "2024"
+# The package now also ships the `update-sign` manifest helper bin (ADR-335);
+# keep `cargo run` opening the GUI.
+default-run = "ngy-rust-agent"
 
 # The four crates below are path dependencies of this binary and each other. Without
 # an explicit workspace they still build, but `cargo test -p dao-rs` refuses to run a

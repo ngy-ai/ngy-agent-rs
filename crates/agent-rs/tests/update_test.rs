@@ -8,12 +8,15 @@ use std::io::Write;
 use std::path::Path;
 
 use agent_rs::update::{
-    CheckOutcome, SIGNER_ENV, UpdateArtifact, UpdateManifest, apply, artifact_file_name,
-    artifact_for, check, check_pinned, cleanup_old_exe, compare_versions, download_and_verify,
-    extract_portable_exe, extract_portable_readme, fetch_manifest, installer_helper_script,
-    normalize_signer, old_exe_path, parse_manifest, parse_signer_pin, parse_version,
-    relaunch_helper_script, replace_portable_readme, resolve_update_signer, sha256_file,
-    swap_portable_exe, verify_artifact_signature,
+    CheckOutcome, PUBLIC_KEY_ENV, SIGNER_ENV, UpdateArtifact, UpdateManifest, apply,
+    artifact_file_name, artifact_for, check, check_pinned, check_verified, cleanup_old_exe,
+    compare_versions, download_and_verify, extract_portable_exe, extract_portable_readme,
+    fetch_manifest, generate_key_pair, installer_helper_script, normalize_public_key,
+    normalize_signer, old_exe_path, parse_manifest, parse_public_key_pin, parse_signer_pin,
+    parse_version, public_key_of_private_key, relaunch_helper_script, replace_portable_readme,
+    resolve_update_signer, sha256_file, sign_manifest_file, sign_manifest_text, swap_portable_exe,
+    verify_artifact_signature, verify_manifest_file, verify_manifest_signature,
+    write_new_private_key,
 };
 
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -633,4 +636,164 @@ fn manifest_with_only_one_artifact_serves_that_mode() {
     };
     assert!(artifact_for(&manifest, true).is_some());
     assert!(artifact_for(&manifest, false).is_none());
+}
+
+// ADR-335: the manifest itself is signed with Ed25519. The signature covers
+// the canonical JSON of every field except "signature", so reordering keys or
+// whitespace still verifies while any value change breaks it.
+#[test]
+fn manifest_signature_round_trips_and_detects_tampering() {
+    let (private_key, public) = generate_key_pair().unwrap();
+    assert_eq!(public.len(), 64);
+    assert_eq!(public_key_of_private_key(&private_key).unwrap(), public);
+
+    let hash = "a".repeat(64);
+    let text = format!(
+        r#"{{"version":"0.2.0","notes":"修复若干问题","portable":{{"url":"a.zip","sha256":"{hash}"}}}}"#
+    );
+    let (signed, signed_public) = sign_manifest_text(&text, &private_key).unwrap();
+    assert_eq!(signed_public, public);
+    assert!(signed.contains("\"signature\""));
+
+    // The matching public key verifies; hex case and separators are normalised.
+    assert!(verify_manifest_signature(&signed, &public).is_ok());
+    assert!(verify_manifest_signature(&signed, &public.to_uppercase()).is_ok());
+
+    // Key order and whitespace do not matter: the payload is canonical JSON.
+    let value: serde_json::Value = serde_json::from_str(&signed).unwrap();
+    let mut object = value.as_object().unwrap().clone();
+    let signature = object.remove("signature").unwrap();
+    let mut reordered = serde_json::Map::new();
+    for key in ["portable", "notes", "version"] {
+        reordered.insert(key.to_string(), object.remove(key).unwrap());
+    }
+    reordered.insert("signature".to_string(), signature);
+    let reordered_text = serde_json::to_string(&serde_json::Value::Object(reordered)).unwrap();
+    assert!(verify_manifest_signature(&reordered_text, &public).is_ok());
+
+    // Changing any value breaks the signature.
+    let tampered = signed.replace("修复若干问题", "篡改后的说明");
+    assert!(verify_manifest_signature(&tampered, &public).is_err());
+    let tampered = signed.replace("0.2.0", "0.2.1");
+    assert!(verify_manifest_signature(&tampered, &public).is_err());
+
+    // Missing, malformed and wrong-key signatures are rejected.
+    let missing = verify_manifest_signature(&text, &public).unwrap_err();
+    assert!(missing.contains("no \"signature\""), "{missing}");
+    let mut value: serde_json::Value = serde_json::from_str(&signed).unwrap();
+    value["signature"] = serde_json::json!("0".repeat(128));
+    let error = verify_manifest_signature(&value.to_string(), &public).unwrap_err();
+    assert!(error.contains(PUBLIC_KEY_ENV), "{error}");
+    value["signature"] = serde_json::json!("abcd");
+    let error = verify_manifest_signature(&value.to_string(), &public).unwrap_err();
+    assert!(error.contains("128 hex"), "{error}");
+    let (other_key, other_public) = generate_key_pair().unwrap();
+    let (other_signed, _) = sign_manifest_text(&text, &other_key).unwrap();
+    assert!(verify_manifest_signature(&other_signed, &public).is_err());
+    assert!(verify_manifest_signature(&signed, &other_public).is_err());
+}
+
+#[test]
+fn public_key_pin_parses_hex_with_separators() {
+    let key = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    assert_eq!(normalize_public_key(key), Some(key.to_string()));
+    assert_eq!(
+        normalize_public_key(&key.to_uppercase()),
+        Some(key.to_string())
+    );
+    assert_eq!(
+        normalize_public_key(
+            "01234567 89abcdef 01234567 89abcdef 01234567 89abcdef 01234567 89abcdef"
+        )
+        .as_deref(),
+        Some(key)
+    );
+    assert_eq!(parse_public_key_pin(None).unwrap(), None);
+    assert_eq!(parse_public_key_pin(Some("  ")).unwrap(), None);
+    assert_eq!(
+        parse_public_key_pin(Some(key)).unwrap(),
+        Some(key.to_string())
+    );
+    for bad in ["bogus", &"a".repeat(63), &"g".repeat(64)] {
+        let error = parse_public_key_pin(Some(bad)).unwrap_err();
+        assert!(error.contains(PUBLIC_KEY_ENV), "{error}");
+    }
+    assert!(normalize_public_key(&"a".repeat(63)).is_none());
+}
+
+#[test]
+fn check_verified_enforces_the_manifest_signature_pin() {
+    let dir = tempfile::tempdir().unwrap();
+    let (key, public) = generate_key_pair().unwrap();
+    let hash = "a".repeat(64);
+    let manifest_path = dir.path().join("latest.json");
+    let source = manifest_path.to_string_lossy().into_owned();
+    let unsigned =
+        format!(r#"{{"version":"0.2.0","portable":{{"url":"a.zip","sha256":"{hash}"}}}}"#);
+    fs::write(&manifest_path, &unsigned).unwrap();
+
+    // Without a public key pin the unsigned manifest is still accepted.
+    assert!(matches!(
+        check_verified(&source, "0.1.0", None, None).unwrap(),
+        CheckOutcome::Available(_)
+    ));
+    // With a pin, a manifest without "signature" is refused before any download.
+    let error = check_verified(&source, "0.1.0", None, Some(&public)).unwrap_err();
+    assert!(error.contains("signature"), "{error}");
+
+    let (signed, _) = sign_manifest_text(&unsigned, &key).unwrap();
+    fs::write(&manifest_path, &signed).unwrap();
+    assert!(matches!(
+        check_verified(&source, "0.1.0", None, Some(&public)).unwrap(),
+        CheckOutcome::Available(_)
+    ));
+    let (_, other_public) = generate_key_pair().unwrap();
+    let error = check_verified(&source, "0.1.0", None, Some(&other_public)).unwrap_err();
+    assert!(error.contains("does not match"), "{error}");
+    // An invalid pin fails before the manifest is read.
+    let error = check_verified(&source, "0.1.0", None, Some("bogus")).unwrap_err();
+    assert!(error.contains(PUBLIC_KEY_ENV), "{error}");
+    // Up-to-date manifests are verified against the pin as well.
+    let error = check_verified(&source, "0.2.0", None, Some(&other_public)).unwrap_err();
+    assert!(error.contains("does not match"), "{error}");
+    // Both pins can be combined: the signer pin is checked after the signature.
+    let pinned_signer = "A".repeat(40);
+    let with_signer = format!(
+        r#"{{"version":"0.2.0","signer":"{pinned_signer}","portable":{{"url":"a.zip","sha256":"{hash}"}}}}"#
+    );
+    let (signed_with_signer, _) = sign_manifest_text(&with_signer, &key).unwrap();
+    fs::write(&manifest_path, &signed_with_signer).unwrap();
+    assert!(matches!(
+        check_verified(&source, "0.1.0", Some(&pinned_signer), Some(&public)).unwrap(),
+        CheckOutcome::Available(_)
+    ));
+    assert!(check_verified(&source, "0.1.0", Some(&"B".repeat(40)), Some(&public)).is_err());
+}
+
+#[test]
+fn manifest_key_files_round_trip_and_refuse_overwrite() {
+    let dir = tempfile::tempdir().unwrap();
+    let key_path = dir.path().join("update-sign.key");
+    let public = write_new_private_key(&key_path).unwrap();
+    assert!(key_path.is_file());
+    assert_eq!(public.len(), 64);
+    assert!(write_new_private_key(&key_path).is_err());
+    assert_eq!(
+        public_key_of_private_key(&fs::read(&key_path).unwrap()).unwrap(),
+        public
+    );
+
+    let manifest = dir.path().join("latest.json");
+    let text = format!(
+        r#"{{"version":"0.2.0","portable":{{"url":"a.zip","sha256":"{}"}}}}"#,
+        "a".repeat(64)
+    );
+    fs::write(&manifest, &text).unwrap();
+    assert_eq!(sign_manifest_file(&manifest, &key_path).unwrap(), public);
+    verify_manifest_file(&manifest, &public).unwrap();
+    // Signing again replaces the signature instead of signing the old one.
+    assert_eq!(sign_manifest_file(&manifest, &key_path).unwrap(), public);
+    verify_manifest_file(&manifest, &public).unwrap();
+    let signed = fs::read_to_string(&manifest).unwrap();
+    assert_eq!(signed.matches("\"signature\"").count(), 1, "{signed}");
 }

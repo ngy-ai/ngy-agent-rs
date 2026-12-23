@@ -1,4 +1,4 @@
-# One-command self-signed release smoke (ADR-316).
+# One-command self-signed release smoke (ADR-316 / ADR-335).
 #
 # Usage (from anywhere):
 #   powershell -ExecutionPolicy Bypass -File tools/self_sign_smoke.ps1
@@ -6,12 +6,17 @@
 #
 # What it does:
 #   1. creates a temporary code-signing certificate in CurrentUser\My;
-#   2. runs tools/package.ps1 with NGY_SIGN_CERT pointing at that certificate
-#      and -Dist pointing at a temp folder, so the real dist/ is untouched;
-#   3. runs tools/release_smoke.ps1 against the signed temp dist, exercising
-#      the signed-update + NGY_UPDATE_SIGNER paths (ADR-314);
-#   4. always removes the temporary certificate and temp folder, and restores
-#      any NGY_SIGN_CERT / NGY_SIGN_PASS / NGY_SIGN_TIMESTAMP that was set.
+#   2. creates a temporary Ed25519 manifest key (update-sign keygen);
+#   3. runs tools/package.ps1 with NGY_SIGN_CERT pointing at that certificate,
+#      NGY_UPDATE_SIGN_KEY at the temp key and -Dist pointing at a temp folder,
+#      so the real dist/ is untouched;
+#   4. runs tools/release_smoke.ps1 against the signed temp dist with
+#      NGY_UPDATE_PUBLIC_KEY set, exercising the signed-update +
+#      NGY_UPDATE_SIGNER paths (ADR-314) and the signed-manifest paths
+#      (ADR-335);
+#   5. always removes the temporary certificate, key and temp folder, and
+#      restores any NGY_SIGN_CERT / NGY_SIGN_PASS / NGY_SIGN_TIMESTAMP /
+#      NGY_UPDATE_SIGN_KEY / NGY_UPDATE_PUBLIC_KEY that was set.
 #
 # The temporary certificate is self-signed: Authenticode reports UnknownError
 # for trust, which is expected; the updater pins the thumbprint instead of
@@ -21,6 +26,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "signing.ps1")
 $root = Split-Path -Parent $PSScriptRoot
 $tempBase = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath()).TrimEnd('\') + '\'
 $tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("ngy-self-sign-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
@@ -35,7 +41,7 @@ if (-not (Get-Command "New-SelfSignedCertificate" -ErrorAction SilentlyContinue)
 }
 
 $savedEnv = @{}
-foreach ($name in @("NGY_SIGN_CERT", "NGY_SIGN_PASS", "NGY_SIGN_TIMESTAMP")) {
+foreach ($name in @("NGY_SIGN_CERT", "NGY_SIGN_PASS", "NGY_SIGN_TIMESTAMP", "NGY_UPDATE_SIGN_KEY", "NGY_UPDATE_PUBLIC_KEY")) {
     $savedEnv[$name] = [Environment]::GetEnvironmentVariable($name, "Process")
 }
 
@@ -45,8 +51,21 @@ try {
     $thumbprint = $cert.Thumbprint
     Write-Host "created temporary code-signing certificate $thumbprint"
 
+    # Temporary Ed25519 key for signing latest.json (ADR-335).
+    $updateSignKey = Join-Path $tempRoot "update-sign.key"
+    $updateSigner = Get-UpdateSignerPath
+    $keyOutput = & $updateSigner keygen $updateSignKey
+    $keyExit = $LASTEXITCODE
+    $updatePublicKey = ([string]($keyOutput | Select-Object -Last 1)).Trim()
+    if ($keyExit -ne 0 -or $updatePublicKey -notmatch '^[0-9a-f]{64}$') {
+        throw "update-sign keygen failed (exit code $keyExit)"
+    }
+    Write-Host "created temporary Ed25519 manifest key $updatePublicKey"
+
     $env:NGY_SIGN_CERT = $thumbprint
     $env:NGY_SIGN_TIMESTAMP = "none"
+    $env:NGY_UPDATE_SIGN_KEY = $updateSignKey
+    $env:NGY_UPDATE_PUBLIC_KEY = $updatePublicKey
     Remove-Item -Path "Env:NGY_SIGN_PASS" -ErrorAction SilentlyContinue
 
     New-Item -ItemType Directory -Path $tempDist -Force | Out-Null
@@ -57,10 +76,20 @@ try {
         throw "package.ps1 failed with exit code $LASTEXITCODE"
     }
 
-    $manifest = Get-Content -LiteralPath (Join-Path $tempDist "latest.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+    $manifestPath = Join-Path $tempDist "latest.json"
+    $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
     if ([string]$manifest.signer -ne $thumbprint) {
         throw "signed build manifest signer '$($manifest.signer)' != temporary certificate '$thumbprint'"
     }
+    $signatureProperty = $manifest.PSObject.Properties["signature"]
+    if ($null -eq $signatureProperty -or [string]$signatureProperty.Value -notmatch '^[0-9a-f]{128}$') {
+        throw "signed build manifest has no Ed25519 signature"
+    }
+    & $updateSigner verify $manifestPath $updatePublicKey | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw "signed build manifest signature does not verify with $updatePublicKey"
+    }
+    Write-Host "ok manifest signature ($updatePublicKey)"
 
     $smokeArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "release_smoke.ps1"), "-Dist", $tempDist)
     if ($NoInstaller) { $smokeArgs += "-NoInstaller" }
@@ -70,7 +99,7 @@ try {
     }
     Write-Host "self-signed release smoke passed ($thumbprint)"
 } finally {
-    foreach ($name in @("NGY_SIGN_CERT", "NGY_SIGN_PASS", "NGY_SIGN_TIMESTAMP")) {
+    foreach ($name in @("NGY_SIGN_CERT", "NGY_SIGN_PASS", "NGY_SIGN_TIMESTAMP", "NGY_UPDATE_SIGN_KEY", "NGY_UPDATE_PUBLIC_KEY")) {
         if ($null -eq $savedEnv[$name]) {
             Remove-Item -Path "Env:$name" -ErrorAction SilentlyContinue
         } else {

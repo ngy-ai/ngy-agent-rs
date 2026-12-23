@@ -14,6 +14,11 @@
 # When signed, latest.json also carries "signer" (the certificate thumbprint)
 # so the updater can verify the downloaded exe / setup before applying it
 # (ADR-312).
+# Optional manifest signing (ADR-335): set NGY_UPDATE_SIGN_KEY to an Ed25519
+# private key file (created by `update-sign keygen`) and latest.json also
+# carries a "signature" field over its canonical JSON; the app pins the
+# matching NGY_UPDATE_PUBLIC_KEY and refuses a manifest without a valid
+# signature. The public key is printed after signing.
 #
 # Output: dist/ngy-agent-<version>-windows-x64/ngy-rust-agent.exe + README.md +
 # portable.txt, the matching zip, and — when Inno Setup's ISCC.exe is available
@@ -147,6 +152,27 @@ try {
     $manifestJson = $manifest | ConvertTo-Json -Depth 4
     [System.IO.File]::WriteAllText($manifestPath, $manifestJson, (New-Object System.Text.UTF8Encoding($false)))
     Write-Host "manifest $manifestPath"
+
+    # Manifest signature (ADR-335): sign latest.json with the Ed25519 key in
+    # NGY_UPDATE_SIGN_KEY, when configured. Without the key the manifest stays
+    # unsigned and the app's NGY_UPDATE_PUBLIC_KEY pin (if any) refuses it.
+    $updateSignKey = $env:NGY_UPDATE_SIGN_KEY
+    if ($updateSignKey -and $updateSignKey.Trim()) {
+        $updateSignKey = $updateSignKey.Trim()
+        if (-not (Test-Path -LiteralPath $updateSignKey -PathType Leaf)) {
+            throw "NGY_UPDATE_SIGN_KEY points to a missing key file: $updateSignKey"
+        }
+        $updateSigner = Get-UpdateSignerPath
+        $signOutput = & $updateSigner sign $manifestPath $updateSignKey
+        $signExit = $LASTEXITCODE
+        $updatePublicKey = ([string]($signOutput | Select-Object -Last 1)).Trim()
+        if ($signExit -ne 0 -or $updatePublicKey -notmatch '^[0-9a-f]{64}$') {
+            throw "update-sign failed to sign $manifestPath (exit code $signExit)"
+        }
+        Write-Host "manifest signed (Ed25519 public key $updatePublicKey)"
+    } else {
+        Write-Host "manifest not signed (set NGY_UPDATE_SIGN_KEY to sign latest.json)"
+    }
 } finally {
     Pop-Location
 }

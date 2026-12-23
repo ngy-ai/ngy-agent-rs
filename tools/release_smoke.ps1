@@ -1,6 +1,6 @@
 # Release smoke test for the dist/ artifacts (ADR-302..305 / ADR-307 / ADR-311 /
-# ADR-312 / ADR-314 / ADR-317 / ADR-318). Helpers live in release_smoke_lib.ps1;
-# signing in signing.ps1.
+# ADR-312 / ADR-314 / ADR-317 / ADR-318 / ADR-335). Helpers live in
+# release_smoke_lib.ps1; signing in signing.ps1.
 #
 # Usage (from anywhere):
 #   powershell -ExecutionPolicy Bypass -File tools/release_smoke.ps1
@@ -10,7 +10,9 @@
 # Checks, in order:
 #   1. latest.json names the Cargo.toml version; every listed artifact is a
 #      plain file name with matching size and SHA-256; an optional "signer"
-#      pin must be 40 hex digits (ADR-312).
+#      pin must be 40 hex digits (ADR-312); an optional "signature" is 128 hex
+#      digits and must verify against NGY_UPDATE_PUBLIC_KEY when that is set
+#      (ADR-335; derived from NGY_UPDATE_SIGN_KEY when only the key is set).
 #   2. The portable zip holds exactly ngy-rust-agent.exe, README.md and
 #      portable.txt, with the manifest's FileVersion; when signed, the manifest
 #      signer, zip exe and installer must share the same signer.
@@ -28,6 +30,11 @@
 #      Authenticode signer and update end to end; a mismatched pin, a manifest
 #      without "signer", and an unsigned artifact must be rejected without
 #      replacing the exe (ADR-314).
+#   5b. When NGY_UPDATE_SIGN_KEY is set, a synthetic next-version zip is served
+#      from a signed manifest: the app with NGY_UPDATE_PUBLIC_KEY must update
+#      end to end, while a manifest tampered after signing, one without
+#      "signature", and one signed by another key are refused at check time
+#      (ADR-335).
 #   6. Unless -NoInstaller: each of en / zh_CN / zh_TW / fr / de / ru is
 #      silent-installed into its own temp folder; the uninstall key records the
 #      language, hashes match the zip, no portable.txt is installed, the start
@@ -105,6 +112,37 @@ try {
     $signerProperty = $manifest.PSObject.Properties["signer"]
     $manifestSigner = if ($null -ne $signerProperty -and $null -ne $signerProperty.Value) { ([string]$signerProperty.Value).Trim().ToUpperInvariant() } else { "" }
     if ($manifestSigner) { Assert-True ($manifestSigner -match '^[0-9A-F]{40}$') "latest.json signer is not a 40-character certificate thumbprint" }
+    $signatureProperty = $manifest.PSObject.Properties["signature"]
+    $manifestSignature = if ($null -ne $signatureProperty -and $null -ne $signatureProperty.Value) { ([string]$signatureProperty.Value).Trim().ToLowerInvariant() } else { "" }
+    if ($manifestSignature) { Assert-True ($manifestSignature -match '^[0-9a-f]{128}$') "latest.json signature is not 128 hex characters" }
+
+    # Manifest Ed25519 signature (ADR-335): verify latest.json when a public key
+    # is pinned, or when only the signing key is configured (derive its public
+    # key so the smoke always exercises verification).
+    $updateSignKey = if ($env:NGY_UPDATE_SIGN_KEY) { $env:NGY_UPDATE_SIGN_KEY.Trim() } else { "" }
+    $updatePublicKey = if ($env:NGY_UPDATE_PUBLIC_KEY) { ($env:NGY_UPDATE_PUBLIC_KEY.Trim() -replace '[\s:-]', '').ToLowerInvariant() } else { "" }
+    if ($updatePublicKey) { Assert-True ($updatePublicKey -match '^[0-9a-f]{64}$') "NGY_UPDATE_PUBLIC_KEY is not a 64-character Ed25519 public key" }
+    $updateSigner = ""
+    if ($updateSignKey) {
+        Assert-True (Test-Path -LiteralPath $updateSignKey -PathType Leaf) "NGY_UPDATE_SIGN_KEY does not exist: $updateSignKey"
+        $updateSigner = Get-UpdateSignerPath
+        $keyOutput = & $updateSigner public-key $updateSignKey
+        $keyExit = $LASTEXITCODE
+        $derivedPublicKey = ([string]($keyOutput | Select-Object -Last 1)).Trim().ToLowerInvariant()
+        Assert-True ($keyExit -eq 0 -and $derivedPublicKey -match '^[0-9a-f]{64}$') "could not derive the public key from NGY_UPDATE_SIGN_KEY"
+        if (-not $updatePublicKey) {
+            $updatePublicKey = $derivedPublicKey
+        } else {
+            Assert-True ($derivedPublicKey -eq $updatePublicKey) "NGY_UPDATE_PUBLIC_KEY $updatePublicKey does not match NGY_UPDATE_SIGN_KEY ($derivedPublicKey)"
+        }
+    }
+    if ($updatePublicKey) {
+        Assert-True ($manifestSignature -ne "") "latest.json has no Ed25519 signature, but NGY_UPDATE_PUBLIC_KEY is set"
+        if (-not $updateSigner) { $updateSigner = Get-UpdateSignerPath }
+        & $updateSigner verify $manifestPath $updatePublicKey | Out-Null
+        Assert-True ($LASTEXITCODE -eq 0) "latest.json signature does not verify with the pinned Ed25519 public key"
+        Write-Host "ok manifest signature (Ed25519 $($updatePublicKey.Substring(0, 16))...)"
+    }
     $portable = Read-Artifact -Manifest $manifest -Name "portable" -Folder $Dist -Required $true
     Assert-True ((Split-Path -Leaf $portable.Path) -eq "ngy-agent-$cargoVersion-windows-x64.zip") "portable.url must be ngy-agent-$cargoVersion-windows-x64.zip"
     $installer = Read-Artifact -Manifest $manifest -Name "installer" -Folder $Dist -Required $false
@@ -183,7 +221,7 @@ try {
     New-Item -ItemType Directory -Path $portableAppData -Force | Out-Null
     New-Item -ItemType Directory -Path $portableLocalAppData -Force | Out-Null
 
-    $portableEnvNames = @("NGY_DB", "NGY_UI", "NGY_LANG", "NGY_UPDATE_URL", "NGY_UPDATE_SIGNER", "NGY_UPDATE_AUTO", "LOCALAPPDATA", "APPDATA")
+    $portableEnvNames = @("NGY_DB", "NGY_UI", "NGY_LANG", "NGY_UPDATE_URL", "NGY_UPDATE_SIGNER", "NGY_UPDATE_PUBLIC_KEY", "NGY_UPDATE_AUTO", "LOCALAPPDATA", "APPDATA")
     $portableSavedEnv = @{}
     foreach ($name in $portableEnvNames) {
         $portableSavedEnv[$name] = [Environment]::GetEnvironmentVariable($name, "Process")
@@ -195,6 +233,7 @@ try {
         Remove-Item -Path "Env:NGY_DB" -ErrorAction SilentlyContinue
         Remove-Item -Path "Env:NGY_UI" -ErrorAction SilentlyContinue
         Remove-Item -Path "Env:NGY_UPDATE_SIGNER" -ErrorAction SilentlyContinue
+        Remove-Item -Path "Env:NGY_UPDATE_PUBLIC_KEY" -ErrorAction SilentlyContinue
         $env:NGY_LANG = "en"
         $env:NGY_UPDATE_URL = $portableManifest
         $env:NGY_UPDATE_AUTO = "1"
@@ -277,6 +316,15 @@ try {
     Stop-Process -Id $portableRelaunched.Id -Force
     Wait-Until -Message "portable auto-update: the relaunched app did not stop" -Condition {
         $null -eq (Get-Process -Id $portableRelaunched.Id -ErrorAction SilentlyContinue)
+    }
+
+    # ---- Signed update manifest (ADR-335): only when a signing key is
+    # configured. The synthetic next-version zip is served from an Ed25519
+    # signed manifest; the app pins the public key with NGY_UPDATE_PUBLIC_KEY.
+    if ($updateSignKey) {
+        Invoke-ManifestSignatureSmoke -TempRoot $tempRoot -ZipDir $zipDir -NextVersion $nextVersion -CargoVersion $cargoVersion -ZipPath $nextZip -ZipSha $nextZipSha -ZipSize $nextZipSize -SignKey $updateSignKey -PublicKey $updatePublicKey
+    } else {
+        Write-Host "skipped manifest-signature smoke (set NGY_UPDATE_SIGN_KEY to run it)"
     }
 
     # ---- Signed portable auto-update + signer pinning (ADR-314): only when the

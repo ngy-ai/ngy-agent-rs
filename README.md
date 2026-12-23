@@ -90,6 +90,7 @@ GitHub Actions 工作流 `.github\workflows\ci.yml`（ADR-320）在 push 到 `ma
 | `CUA_DRIVER_BIN` | 桌面控制工具 `cua-driver` 可执行文件 |
 | `NGY_UPDATE_URL` | 更新清单 `latest.json` 的地址（http(s) 或本地路径）；不设则不检查更新 |
 | `NGY_UPDATE_SIGNER` | 应用侧固定的更新签名证书指纹（40 位 SHA-1）；设了它，清单必须带相同的 `signer`，否则拒绝更新 |
+| `NGY_UPDATE_PUBLIC_KEY` | 应用侧固定的清单 Ed25519 公钥（64 位十六进制）；设了它，清单必须带有效的 `signature`，否则拒绝更新 |
 | `NGY_UPDATE_AUTO` | 走查钩子：`1` 时自动走完更新条的「下载并安装」→「重启并安装」（`tools\release_smoke.ps1` 端到端冒烟用） |
 
 ## 打包发布
@@ -141,15 +142,21 @@ exe 同目录）。release 构建嵌入了应用图标（`assets/icon.ico`）、
   签名发布后跑 `release_smoke.ps1`（证书在证书存储里，或用 `NGY_SIGN_CERT` 指定）还会用同一证书
   重签合成的下一版本 exe / setup，走通 `WinVerifyTrust` 与 `NGY_UPDATE_SIGNER` 的正向和拒绝路径
   （ADR-314）。
+- 可选清单签名（ADR-335）：设 `NGY_UPDATE_SIGN_KEY` 为 Ed25519 私钥文件路径（先用
+  `target\release\update-sign.exe keygen <文件>` 生成，或任意 PKCS#8 Ed25519 私钥），打包脚本会在
+  写完 `latest.json` 后追加 `signature` 字段（对整个清单的规范 JSON 签名，签名覆盖版本、说明、
+  `signer` 与各产物的地址 / SHA-256 / 大小），并打印对应的公钥（64 位十六进制），把它填进
+  应用侧的 `NGY_UPDATE_PUBLIC_KEY` 即可固定。不设 `NGY_UPDATE_SIGN_KEY` 时清单保持未签名。
 - 没有正式证书时，可以一键验证整条签名链路（ADR-316）：
 
   ```powershell
   powershell -ExecutionPolicy Bypass -File tools\self_sign_smoke.ps1
   ```
 
-  脚本会临时创建一张自签代码签名证书，用 `package.ps1 -Dist <临时目录>` 把签名发布包打到临时目录，
-  再对这份临时产物跑 `release_smoke.ps1`（含签名更新与 `NGY_UPDATE_SIGNER` 段），最后删除证书与
-  临时目录；真实 `dist\` 与已有的 `NGY_SIGN_CERT` / `NGY_SIGN_TIMESTAMP` 等环境变量不受影响。
+  脚本会临时创建一张自签代码签名证书和一把 Ed25519 清单密钥，用 `package.ps1 -Dist <临时目录>`
+  把签名发布包打到临时目录，再对这份临时产物跑 `release_smoke.ps1`（含签名更新与
+  `NGY_UPDATE_SIGNER` 段、Ed25519 清单签名与拒绝段），最后删除证书、密钥与临时目录；真实 `dist\`
+  与已有的 `NGY_SIGN_CERT` / `NGY_UPDATE_SIGN_KEY` 等环境变量不受影响。
   加 `-NoInstaller` 可跳过安装器段。
 
 发布前可跑一条冒烟脚本核对 `dist\` 产物（约 1.5 分钟）：
@@ -198,11 +205,17 @@ powershell -ExecutionPolicy Bypass -File tools\release_smoke.ps1
   （更新条本身仍只显示第一行摘要）。
 - 清单带 `signer`（打包时设了 `NGY_SIGN_CERT`）时，下载后会先核对产物的 Authenticode 签名者：
   安装版核对 `setup.exe`，便携版核对 zip 里的 `ngy-rust-agent.exe`；签名无效或指纹不符就拒绝安装并
-  显示原因。清单本身没有签名，所以 `signer` 只在清单来源可信（HTTPS 或可信本地目录）时提供保护；
-  未设 `signer` 的清单按原行为只校验 SHA-256。
+  显示原因。未设 `signer` 的清单按原行为只校验 SHA-256。
 - 还可以在应用侧固定期望的证书指纹：设 `NGY_UPDATE_SIGNER`（环境变量，或与数据库同目录的 `.env`）
   为 40 位 SHA-1 指纹后，清单必须带相同的 `signer`；清单缺 `signer`、指纹不符或 pin 格式不对都会在
   检查阶段直接拒绝并在更新条显示原因，不会开始下载。这样即使清单被篡改、`signer` 被删掉，也换不了证书。
+- 要防「清单本身被整体替换」，给清单加 Ed25519 签名（ADR-335）：打包时设 `NGY_UPDATE_SIGN_KEY`
+  （私钥文件），`latest.json` 会多出 `signature` 字段，签名覆盖除 `signature` 外的全部字段
+  （版本、说明、`signer`、各产物地址 / SHA-256 / 大小；规范 JSON：键递归排序、无多余空白，
+  所以只改格式或调换键顺序不影响验签，改任何值都会失效）。应用侧设 `NGY_UPDATE_PUBLIC_KEY`
+  （64 位十六进制公钥，环境变量或 `.env`）后，清单缺 `signature`、签名格式不对、被篡改或不是这把
+  钥匙签的，都会在检查阶段直接拒绝并在更新条显示原因，不会开始下载。两者可与 `NGY_UPDATE_SIGNER`
+  同时使用。
 - 安装版（没有 `portable.txt`）把下载好的 `setup.exe` 交给等待本进程退出的助手脚本，
   用 `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART` 静默升级（沿用上次的安装目录与权限模式），
   装完自动重新启动应用。

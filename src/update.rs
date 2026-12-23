@@ -4,8 +4,10 @@
 //! 没配就不联网、界面上也不出现更新条。安装版下载 `setup.exe` 后交给它静默
 //! 升级；便携版下载 zip、换掉 exe 与 README 后重启。清单带 `signer` 时先核对
 //! 下载产物的 Authenticode 签名者（ADR-312）；`NGY_UPDATE_SIGNER` 在应用侧固定
-//! 期望指纹，清单删掉或换掉 `signer` 都会被拒绝（ADR-313）。检查与下载都在后台
-//! 线程，界面只读状态；安装是唯一会退出窗口的动作（先起好等待本进程退出的助手脚本）。
+//! 期望指纹，清单删掉或换掉 `signer` 都会被拒绝（ADR-313）；`NGY_UPDATE_PUBLIC_KEY`
+//! 固定清单的 Ed25519 公钥，清单本身被换掉也会在检查阶段拒绝（ADR-335）。检查与
+//! 下载都在后台线程，界面只读状态；安装是唯一会退出窗口的动作（先起好等待本进程
+//! 退出的助手脚本）。
 
 use std::path::PathBuf;
 
@@ -53,6 +55,18 @@ pub(crate) fn signer_pin_in(value: Option<&str>) -> Option<String> {
 
 fn update_signer_pin() -> Option<String> {
     signer_pin_in(std::env::var(update::SIGNER_ENV).ok().as_deref())
+}
+
+/// `NGY_UPDATE_PUBLIC_KEY` 去掉空白后的值；空串与未设置一样（ADR-335）。`.env`
+/// 在启动时已由 `env_file::load_env_file` 载入进程环境。
+pub(crate) fn public_key_pin_in(value: Option<&str>) -> Option<String> {
+    let value = value?;
+    let trimmed = value.trim();
+    (!trimmed.is_empty()).then(|| trimmed.to_string())
+}
+
+fn update_public_key_pin() -> Option<String> {
+    public_key_pin_in(std::env::var(update::PUBLIC_KEY_ENV).ok().as_deref())
 }
 
 /// 走查钩子：`NGY_UPDATE_AUTO=1` 时，发现新版本就自动点「下载并安装」，下载校验
@@ -107,13 +121,19 @@ impl Shell {
         self.update_epoch = self.update_epoch.wrapping_add(1);
         let epoch = self.update_epoch;
         let pin = update_signer_pin();
+        let public_key = update_public_key_pin();
         self.update = UpdatePhase::Checking { manual };
         cx.notify();
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_executor()
                 .spawn(async move {
-                    update::check_pinned(&source, env!("CARGO_PKG_VERSION"), pin.as_deref())
+                    update::check_verified(
+                        &source,
+                        env!("CARGO_PKG_VERSION"),
+                        pin.as_deref(),
+                        public_key.as_deref(),
+                    )
                 })
                 .await;
             let Some(shell) = this.upgrade() else {

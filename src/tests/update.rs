@@ -168,7 +168,8 @@ fn update_is_wired_into_the_shell() {
     for needle in [
         "update::MANIFEST_ENV",
         "update::SIGNER_ENV",
-        "update::check_pinned(",
+        "update::PUBLIC_KEY_ENV",
+        "update::check_verified(",
         "update::resolve_update_signer(",
         "update::download_and_verify",
         "update::verify_artifact_signature",
@@ -251,6 +252,17 @@ fn signer_pin_env_is_optional_and_trimmed() {
     assert_eq!(signer_pin_in(None), None);
     assert_eq!(signer_pin_in(Some("   ")), None);
     assert_eq!(signer_pin_in(Some("  ab:cd  ")), Some("ab:cd".to_string()));
+}
+
+// ADR-335: 应用侧的清单 Ed25519 公钥固定来自 `NGY_UPDATE_PUBLIC_KEY`；空串与未设置一样。
+#[test]
+fn public_key_pin_env_is_optional_and_trimmed() {
+    assert_eq!(public_key_pin_in(None), None);
+    assert_eq!(public_key_pin_in(Some("   ")), None);
+    assert_eq!(
+        public_key_pin_in(Some("  abcd  ")),
+        Some("abcd".to_string())
+    );
 }
 
 // ADR-304: 端到端冒烟用的走查钩子 `NGY_UPDATE_AUTO=1`。默认关闭；打开后自动检查

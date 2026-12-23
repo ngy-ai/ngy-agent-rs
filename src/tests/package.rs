@@ -510,6 +510,80 @@ fn ci_workflow_is_wired() {
     );
 }
 
+// ADR-335: 更新清单 Ed25519 签名：package.ps1 用 NGY_UPDATE_SIGN_KEY 签 latest.json，
+// 应用用 NGY_UPDATE_PUBLIC_KEY 固定公钥，自签冒烟生成临时密钥并跑签名清单冒烟。
+#[test]
+fn manifest_signature_is_wired() {
+    let package = include_str!("../../tools/package.ps1");
+    for needle in [
+        "NGY_UPDATE_SIGN_KEY",
+        "Get-UpdateSignerPath",
+        "update-sign",
+        "manifest signed (Ed25519 public key",
+    ] {
+        assert!(
+            package.contains(needle),
+            "tools/package.ps1 missing {needle}"
+        );
+    }
+    let signing = include_str!("../../tools/signing.ps1");
+    for needle in [
+        "function Get-UpdateSignerPath",
+        "target\\release\\update-sign.exe",
+        "cargo build --release --bin update-sign",
+    ] {
+        assert!(
+            signing.contains(needle),
+            "tools/signing.ps1 missing {needle}"
+        );
+    }
+    let smoke = include_str!("../../tools/release_smoke.ps1");
+    for needle in [
+        "NGY_UPDATE_PUBLIC_KEY",
+        "NGY_UPDATE_SIGN_KEY",
+        "Invoke-ManifestSignatureSmoke",
+        "ok manifest signature",
+    ] {
+        assert!(smoke.contains(needle), "release_smoke.ps1 missing {needle}");
+    }
+    let lib = include_str!("../../tools/release_smoke_lib.ps1");
+    for needle in [
+        "Invoke-ManifestSignatureSmoke",
+        "update-sign",
+        "tampered manifest",
+        "manifest without signature",
+        "manifest signed by another key",
+        "manifest signature accepted and updated the portable app",
+    ] {
+        assert!(
+            lib.contains(needle),
+            "release_smoke_lib.ps1 missing {needle}"
+        );
+    }
+    let self_sign = include_str!("../../tools/self_sign_smoke.ps1");
+    for needle in [
+        "NGY_UPDATE_SIGN_KEY",
+        "NGY_UPDATE_PUBLIC_KEY",
+        "keygen",
+        "update-sign",
+        "ok manifest signature",
+    ] {
+        assert!(
+            self_sign.contains(needle),
+            "self_sign_smoke.ps1 missing {needle}"
+        );
+    }
+    let release = include_str!("../../tools/release.ps1");
+    assert!(
+        release.contains("manifest signing configured (NGY_UPDATE_SIGN_KEY)"),
+        "tools/release.ps1 missing manifest signing status"
+    );
+    let readme = include_str!("../../README.md");
+    for needle in ["NGY_UPDATE_PUBLIC_KEY", "NGY_UPDATE_SIGN_KEY", "Ed25519"] {
+        assert!(readme.contains(needle), "README.md missing {needle}");
+    }
+}
+
 // ADR-316: 一键自签冒烟。临时证书 → package.ps1 -Dist 临时目录签名打包 →
 // release_smoke.ps1 -Dist 同一目录跑签名/pin 全链路 → 清理证书与临时目录；
 // 真实 dist 与调用者的签名环境变量都不受影响。
