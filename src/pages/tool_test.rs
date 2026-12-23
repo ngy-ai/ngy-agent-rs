@@ -1,4 +1,4 @@
-//! The tools page's detail modal and its test flow: clicking a row's「详情」
+//! The tools page's detail modal and its test flow: clicking a row's「查看」
 //! builds one input entity per argument and opens a masked modal layer (ADR-110),
 //! the Test button turns the form into arguments (with the source's confirmation
 //! for gated tools), and the run itself happens on the background executor so a
@@ -13,7 +13,7 @@ use crate::tool_test::*;
 use crate::*;
 
 impl Shell {
-    /// The「详情」button: open this tool in a fresh modal state. A new opening
+    /// The「查看」button: open this tool in a fresh modal state. A new opening
     /// advances the epoch, so a still-running test from a previous opening cannot
     /// write into the new modal.
     pub(crate) fn open_tool_detail(

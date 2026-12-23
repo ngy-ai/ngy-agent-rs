@@ -507,4 +507,22 @@ mod tool_detail {
             "Desktop control (2)"
         );
     }
+
+    /// 工具行末操作按钮（ADR-337）：中文界面叫「查看」，不再叫「详情」；
+    /// 模态层标题仍是「工具详情」，两处不混用。
+    #[test]
+    fn the_row_action_button_says_view() {
+        assert_eq!(i18n::tr(Lang::ZhCn, "toolDetail"), "查看");
+        assert_eq!(i18n::tr(Lang::ZhCn, "toolDetailHint"), "工具详情");
+
+        let tools = crate::tests::source::FILES
+            .iter()
+            .find(|(name, _)| *name == "ui/tools.rs")
+            .map(|(_, text)| *text)
+            .expect("source table has ui/tools.rs");
+        assert!(
+            tools.contains(r#"tr(lang, "toolDetail")"#),
+            "行末按钮仍从 toolDetail 取文案"
+        );
+    }
 }

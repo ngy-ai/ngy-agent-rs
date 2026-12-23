@@ -106,8 +106,8 @@ impl Shell {
     ///
     /// Descriptions are cut at 140 characters, like the source row; the full text,
     /// the parameter schema and the test form open in the modal layer from the
-    /// row's「详情」button (ADR-110).
-    /// 行内只画摘要；点击行末「详情」打开带遮罩的模态层，遮罩或关闭按钮收起。
+    /// row's「查看」button (ADR-110 / ADR-337).
+    /// 行内只画摘要；点击行末「查看」打开带遮罩的模态层，遮罩或关闭按钮收起。
     pub(crate) fn tool_catalog(
         &self,
         theme: &Theme,

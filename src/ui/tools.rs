@@ -56,7 +56,7 @@ pub(crate) fn category_title(label: &'static str, lang: Lang, count: usize) -> S
 pub(crate) const TOOL_NAME_WIDTH: f32 = 420.;
 pub(crate) const TOOL_PERMISSION_WIDTH: f32 = 200.;
 pub(crate) const TOOL_PARAMS_WIDTH: f32 = 80.;
-/// 行末「详情」按钮列（ADR-110）：照源 `ToolManager.jsx` 补回操作列，按钮才是
+/// 行末「查看」按钮列（ADR-110 / ADR-337）：照源 `ToolManager.jsx` 补回操作列，按钮才是
 /// 打开模态层的入口，整行不再是点击目标。
 pub(crate) const TOOL_ACTIONS_WIDTH: f32 = 96.;
 
@@ -93,7 +93,7 @@ pub(crate) fn tool_header(theme: &Theme, lang: Lang) -> AnyElement {
 }
 
 /// One tool: name over its truncated description, the gate, the arity, who may
-/// call it, and the「详情」button that opens the modal layer (ADR-110).
+/// call it, and the「查看」button that opens the modal layer (ADR-110 / ADR-337).
 pub(crate) fn tool_row(
     theme: &Theme,
     tool: &ToolSpec,
