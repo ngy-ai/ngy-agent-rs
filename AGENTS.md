@@ -30,7 +30,7 @@ junction，两边看到的是同一批文件（ADR-002）。
 | `crates/checkpoint-rs/` | 任务检查点：工作区外私有 git 仓库、任务基线 / 分支 / 快照、变更 / 差异 / 冲突 / 撤销与清理（ADR-222） |
 | `usage-rs/` | 移植单元 3 的 pyo3 扩展，不参与 GUI 构建，只作等价性证据；**不在 workspace 里** |
 | `tools/shot.py` | Windows 截图 / 点击 / 取色，ctypes 手写，不依赖 Pillow 或 `Add-Type` |
-| `tools/gen_icon.py` · `tools/package.ps1` · `tools/installer.iss` · `tools/release_smoke.ps1` | 按源 favicon 生成 `assets/icon.png` / `icon.ico` · 构建 release 并打包 `dist/ngy-agent-<version>-windows-x64.zip`；有 Inno Setup 时顺带编六语界面的 `dist/ngy-agent-<version>-windows-x64-setup.exe`；可选 Authenticode 签名（`NGY_SIGN_CERT` 指纹或 `.pfx`、`NGY_SIGN_PASS`、`NGY_SIGN_TIMESTAMP`、`NGY_SIGNTOOL`，先签 exe 再压 zip、编完 setup 再签、最后写清单）；两者之后写更新清单 `dist/latest.json`（签名时带 `signer` 证书指纹，自动更新据此核对下载产物的 Authenticode 签名者；应用侧可用 `NGY_UPDATE_SIGNER` 固定期望指纹，清单缺 `signer` 或不同即拒绝，ADR-313）；`release_smoke.ps1` 复核清单、zip、签名一致性、便携版自动更新（合成下一版本 zip、换 exe、重启、`.old` 清理）、安装器六语安装 / 覆盖升级 / 跨版本升级 / 卸载与真实安装器的自动更新端到端（`NGY_UPDATE_AUTO=1`）（ADR-283 / ADR-298 / ADR-299 / ADR-301 / ADR-302 / ADR-303 / ADR-304 / ADR-305 / ADR-307 / ADR-312 / ADR-313） |
+| `tools/gen_icon.py` · `tools/package.ps1` · `tools/installer.iss` · `tools/signing.ps1` · `tools/release_smoke.ps1` · `tools/release_smoke_lib.ps1` | 按源 favicon 生成 `assets/icon.png` / `icon.ico` · 构建 release 并打包 `dist/ngy-agent-<version>-windows-x64.zip`；有 Inno Setup 时顺带编六语界面的 `dist/ngy-agent-<version>-windows-x64-setup.exe`；可选 Authenticode 签名（`NGY_SIGN_CERT` 指纹或 `.pfx`、`NGY_SIGN_PASS`、`NGY_SIGN_TIMESTAMP`、`NGY_SIGNTOOL`，先签 exe 再压 zip、编完 setup 再签、最后写清单）；两者之后写更新清单 `dist/latest.json`（签名时带 `signer` 证书指纹，自动更新据此核对下载产物的 Authenticode 签名者；应用侧可用 `NGY_UPDATE_SIGNER` 固定期望指纹，清单缺 `signer` 或不同即拒绝，ADR-313）；`release_smoke.ps1` 复核清单、zip、签名一致性、便携版自动更新（合成下一版本 zip、换 exe、重启、`.old` 清理）、签名段（同证书重签合成 exe / setup，`WinVerifyTrust` + `NGY_UPDATE_SIGNER` 正向与错 pin / 缺 `signer` / 未签名产物三种拒绝，ADR-314）、安装器六语安装 / 覆盖升级 / 跨版本升级 / 卸载与真实安装器的自动更新端到端（`NGY_UPDATE_AUTO=1`）；签名助手在 `tools/signing.ps1`、冒烟助手在 `tools/release_smoke_lib.ps1`（ADR-283 / ADR-298 / ADR-299 / ADR-301 / ADR-302 / ADR-303 / ADR-304 / ADR-305 / ADR-307 / ADR-312 / ADR-313 / ADR-314） |
 | `MAP.md` · `DECISIONS.md` · `GLOSSARY.md` | 单元进度 · ADR · 术语与命名硬约束 |
 
 ## 规则
@@ -134,7 +134,7 @@ cargo test --manifest-path usage-rs/Cargo.toml   # pyo3 那一份证据，自带
 python tools/shot.py "ngy agent" shots/x.png --scale 0.62
 python tools/shot.py "ngy agent" shots/x.png --probe X,Y --pixel X,Y
 powershell -ExecutionPolicy Bypass -File tools/package.ps1   # release + dist zip（ADR-283）
-powershell -ExecutionPolicy Bypass -File tools/release_smoke.ps1   # 发布前冒烟：清单 + zip + 便携版 / 安装版自动更新 + 六语安装 / 覆盖升级 / 跨版本升级 / 卸载（ADR-302/303/304/305）
+powershell -ExecutionPolicy Bypass -File tools/release_smoke.ps1   # 发布前冒烟：清单 + zip + 便携版 / 安装版自动更新（签名发布再验 WinVerifyTrust + NGY_UPDATE_SIGNER）+ 六语安装 / 覆盖升级 / 跨版本升级 / 卸载（ADR-302/303/304/305/314）
 powershell -ExecutionPolicy Bypass -File tools/check.ps1     # 本地质量门：check + clippy -D warnings + test + build（ADR-286）
 ```
 

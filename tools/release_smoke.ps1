@@ -1,4 +1,5 @@
-# Release smoke test for the dist/ artifacts (ADR-302..305 / ADR-307 / ADR-311 / ADR-312).
+# Release smoke test for the dist/ artifacts (ADR-302..305 / ADR-307 / ADR-311 /
+# ADR-312 / ADR-314). Helpers live in release_smoke_lib.ps1; signing in signing.ps1.
 #
 # Usage (from anywhere):
 #   powershell -ExecutionPolicy Bypass -File tools/release_smoke.ps1
@@ -19,22 +20,31 @@
 #      temp portable copy with NGY_UPDATE_AUTO=1 must download + verify it,
 #      swap the exe, refresh README.md, relaunch, clean .old, keep portable.txt
 #      and the database, and stay up.
-#   5. Unless -NoInstaller: each of en / zh_CN / zh_TW / fr / de / ru is
+#   5. When the release is signed (manifest "signer") and the signing
+#      certificate is available (NGY_SIGN_CERT or the certificate store), a
+#      synthetic next-version exe is re-signed with the same certificate. A
+#      portable copy with the matching NGY_UPDATE_SIGNER must verify the
+#      Authenticode signer and update end to end; a mismatched pin, a manifest
+#      without "signer", and an unsigned artifact must be rejected without
+#      replacing the exe (ADR-314).
+#   6. Unless -NoInstaller: each of en / zh_CN / zh_TW / fr / de / ru is
 #      silent-installed into its own temp folder; the uninstall key records the
 #      language, hashes match the zip, no portable.txt is installed, the start
 #      menu shortcut points at the exe, and en is reinstalled without /DIR or
 #      /LANG to exercise the upgrade path (same folder/language, one entry);
 #      every copy is uninstalled and verified gone.
-#   6. Unless -NoInstaller: a synthetic next-version installer is compiled from
+#   7. Unless -NoInstaller: a synthetic next-version installer is compiled from
 #      installer.iss (AppVersion bumped, stage dir = extracted zip) with ISCC
 #      (skipped when missing), installed with /LANG=fr and upgraded with the
 #      auto-update helper's arguments (/VERYSILENT /SUPPRESSMSGBOXES /NORESTART),
 #      checking DisplayVersion, the reused folder/language and one entry.
-#   7. Unless -NoInstaller (and ISCC exists): the installed app runs against a
+#   8. Unless -NoInstaller (and ISCC exists): the installed app runs against a
 #      local manifest for the synthetic next version with NGY_UPDATE_AUTO=1; it
 #      must download + verify the installer, spawn the real helper, quit, let
 #      Inno upgrade in place, and relaunch a process that stays up (the manifest
 #      is rolled back after verification so the synthetic build does not loop).
+#      On a signed release the synthetic installer is re-signed with the same
+#      certificate and the installed app pins it with NGY_UPDATE_SIGNER.
 #
 # Safety: refuses to run while ngy-rust-agent is running. The installer part
 # additionally refuses while an ngy agent uninstall key exists (the AppId is
@@ -265,6 +275,41 @@ try {
         $null -eq (Get-Process -Id $portableRelaunched.Id -ErrorAction SilentlyContinue)
     }
 
+    # ---- Signed portable auto-update + signer pinning (ADR-314): only when the
+    # release itself is signed. Re-sign a synthetic next-version exe with the
+    # same certificate so the smoke exercises the in-app WinVerifyTrust check
+    # and NGY_UPDATE_SIGNER: the matching pin must update, while a mismatched
+    # pin, a manifest without "signer" and an unsigned artifact are rejected. ----
+    $signedSignConfig = $null
+    if (-not $manifestSigner) {
+        Write-Host "skipped signed-update smoke (unsigned release)"
+    } else {
+        $signerAvailable = ($env:NGY_SIGN_CERT -and $env:NGY_SIGN_CERT.Trim()) -or
+            (Test-Path -LiteralPath "Cert:\CurrentUser\My\$manifestSigner") -or
+            (Test-Path -LiteralPath "Cert:\LocalMachine\My\$manifestSigner")
+        if (-not $signerAvailable) {
+            Write-Host "skipped signed-update smoke (certificate $manifestSigner is not available; set NGY_SIGN_CERT)"
+        } else {
+            # The synthetic exe is a temp file: do not require a network
+            # timestamp unless the caller configured one explicitly.
+            $savedTimestamp = [Environment]::GetEnvironmentVariable("NGY_SIGN_TIMESTAMP", "Process")
+            try {
+                if (-not $savedTimestamp -or -not $savedTimestamp.Trim()) {
+                    $env:NGY_SIGN_TIMESTAMP = "none"
+                }
+                $signedSignConfig = Get-SignConfig -DefaultThumbprint $manifestSigner
+            } finally {
+                if ($null -eq $savedTimestamp) {
+                    Remove-Item -Path "Env:NGY_SIGN_TIMESTAMP" -ErrorAction SilentlyContinue
+                } else {
+                    Set-Item -Path "Env:NGY_SIGN_TIMESTAMP" -Value $savedTimestamp
+                }
+            }
+            Assert-True ($null -ne $signedSignConfig) "signed auto-update: signing certificate $manifestSigner could not be resolved"
+            Invoke-SignedPortableUpdateSmoke -TempRoot $tempRoot -ZipDir $zipDir -NextVersion $nextVersion -CargoVersion $cargoVersion -ManifestSigner $manifestSigner -SignConfig $signedSignConfig -UnsignedZipPath $nextZip -UnsignedZipSha $nextZipSha -UnsignedZipSize $nextZipSize
+        }
+    }
+
     if ($NoInstaller) {
         Write-Host "skipped installer smoke (-NoInstaller)"
     } else {
@@ -339,6 +384,11 @@ try {
             Assert-True ($LASTEXITCODE -eq 0) "ISCC failed to compile the $nextVersion installer: $($compileOutput | Select-Object -Last 3)"
             $nextSetup = Join-Path $nextOut "ngy-agent-$nextVersion-windows-x64-setup.exe"
             Assert-True (Test-Path -LiteralPath $nextSetup) "next-version installer missing: $nextSetup"
+            $nextSetupSigner = $null
+            if ($signedSignConfig) {
+                $nextSetupSigner = Invoke-SignFile -Config $signedSignConfig -Path $nextSetup -Label "synthetic next-version installer"
+                Assert-True ($nextSetupSigner -eq $manifestSigner) "auto-update: synthetic installer signer '$nextSetupSigner' != release signer '$manifestSigner'"
+            }
 
             $upgradeDir = Join-Path $tempRoot "install-cross-version"
             Invoke-Setup -Path $setup -Label "cross-version base install ($cargoVersion)" -Arguments @(
@@ -381,11 +431,13 @@ try {
                 sha256 = $updateSha
                 size   = $updateSize
             }
-            Write-JsonFile -Path $updateManifest -Value ([ordered]@{
-                    version   = $nextVersion
-                    notes     = "release smoke auto-update"
-                    installer = $updateArtifact
-                })
+            $updateManifestValue = [ordered]@{
+                version   = $nextVersion
+                notes     = "release smoke auto-update"
+                installer = $updateArtifact
+            }
+            if ($nextSetupSigner) { $updateManifestValue.signer = $manifestSigner }
+            Write-JsonFile -Path $updateManifest -Value $updateManifestValue
 
             $updateDir = Join-Path $tempRoot "install-auto-update"
             Invoke-Setup -Path $setup -Label "auto-update base install ($cargoVersion)" -Arguments @(
@@ -409,7 +461,11 @@ try {
                 $env:NGY_UI = Join-Path $updateAppData "ui.json"
                 $env:NGY_LANG = "en"
                 $env:NGY_UPDATE_URL = $updateManifest
-                Remove-Item -Path "Env:NGY_UPDATE_SIGNER" -ErrorAction SilentlyContinue
+                if ($nextSetupSigner) {
+                    $env:NGY_UPDATE_SIGNER = $manifestSigner
+                } else {
+                    Remove-Item -Path "Env:NGY_UPDATE_SIGNER" -ErrorAction SilentlyContinue
+                }
                 $env:NGY_UPDATE_AUTO = "1"
                 $env:LOCALAPPDATA = $updateLocalAppData
                 $env:APPDATA = $updateAppData
@@ -437,11 +493,13 @@ try {
             # to the current version once the download is verified: the running
             # app already holds the next manifest in memory, and the new
             # instance must report up to date instead of looping.
-            Write-JsonFile -Path $updateManifest -Value ([ordered]@{
-                    version   = $cargoVersion
-                    notes     = ""
-                    installer = $updateArtifact
-                })
+            $rollbackManifest = [ordered]@{
+                version   = $cargoVersion
+                notes     = ""
+                installer = $updateArtifact
+            }
+            if ($nextSetupSigner) { $rollbackManifest.signer = $manifestSigner }
+            Write-JsonFile -Path $updateManifest -Value $rollbackManifest
 
             Wait-Until -Message "auto-update: the running app did not exit after spawning the installer helper" -Condition {
                 $updateApp.HasExited

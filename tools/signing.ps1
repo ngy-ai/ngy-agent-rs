@@ -40,9 +40,13 @@ function Find-SignTool {
 }
 
 function Get-SignConfig {
+    param([string]$DefaultThumbprint = "")
     $raw = $env:NGY_SIGN_CERT
     if (-not $raw -or -not $raw.Trim()) {
-        return $null
+        if (-not $DefaultThumbprint) {
+            return $null
+        }
+        $raw = $DefaultThumbprint
     }
     $cert = $raw.Trim()
     $signtool = Find-SignTool
@@ -127,4 +131,13 @@ function Invoke-SignFile {
     $thumbprint = $signature.SignerCertificate.Thumbprint
     Write-Host "signed $Label ($thumbprint)"
     return $thumbprint
+}
+
+function Remove-SignFile {
+    param([hashtable]$Config, [string]$Path, [string]$Label)
+    $output = & $Config.SignTool remove /s $Path 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        $detail = ($output | Select-Object -Last 2) -join "; "
+        throw "signtool failed to remove the existing signature from $Label (exit code $LASTEXITCODE): $detail"
+    }
 }

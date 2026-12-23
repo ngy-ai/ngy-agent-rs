@@ -32,9 +32,11 @@ use std::time::Duration;
 use sha2::{Digest, Sha256};
 
 mod apply;
+mod cleanup;
 mod verify;
 
 pub use apply::apply;
+pub use cleanup::{cleanup_old_exe, old_exe_path};
 pub use verify::*;
 
 /// Environment variable (also read from the `.env` beside the database) that
@@ -562,13 +564,6 @@ pub fn extract_portable_readme(zip_path: &Path, dest: &Path) -> Result<(), Strin
     extract_portable_entry(zip_path, README_NAME, dest)
 }
 
-/// Where the previous exe is parked while the new one takes its place.
-pub fn old_exe_path(current_exe: &Path) -> PathBuf {
-    let mut name = current_exe.file_name().unwrap_or_default().to_os_string();
-    name.push(".old");
-    current_exe.with_file_name(name)
-}
-
 /// Portable replacement: rename the running exe out of the way, move the
 /// staged exe in, and give the old path back. Windows lets a running exe be
 /// renamed (only deleted/overwritten is refused), which is what makes this
@@ -597,13 +592,6 @@ fn restore_portable_exe(current_exe: &Path, old_exe: &Path) -> Result<(), String
         .map_err(|error| format!("remove {}: {error}", current_exe.display()))?;
     fs::rename(old_exe, current_exe)
         .map_err(|error| format!("restore {}: {error}", current_exe.display()))
-}
-
-/// Remove `<exe>.old` left behind by a portable update. Best effort: the new
-/// instance calls this once at startup.
-pub fn cleanup_old_exe(current_exe: &Path) -> bool {
-    let old = old_exe_path(current_exe);
-    old.is_file() && fs::remove_file(&old).is_ok()
 }
 
 fn ps_quote(text: &str) -> String {

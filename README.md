@@ -106,6 +106,9 @@ exe 同目录）。release 构建嵌入了应用图标（`assets/icon.ico`）、
   `http://timestamp.digicert.com` 做 RFC 3161 时间戳（`NGY_SIGN_TIMESTAMP` 可换地址，`none`
   关闭）。先签 exe 再打 zip、编完 setup 后再签，最后才写 `latest.json` 的摘要；签名时清单还会带上
   `signer`（证书 SHA-1 指纹，供自动更新核对签名者）。不设 `NGY_SIGN_CERT` 时照旧跳过并打印提示。
+  签名发布后跑 `release_smoke.ps1`（证书在证书存储里，或用 `NGY_SIGN_CERT` 指定）还会用同一证书
+  重签合成的下一版本 exe / setup，走通 `WinVerifyTrust` 与 `NGY_UPDATE_SIGNER` 的正向和拒绝路径
+  （ADR-314）。
 
 发布前可跑一条冒烟脚本核对 `dist\` 产物（约 1.5 分钟）：
 
@@ -118,7 +121,10 @@ powershell -ExecutionPolicy Bypass -File tools\release_smoke.ps1
 未签名则报告 `ok unsigned release` 且清单不得带 `signer`）；随后用合成的下一版本便携 zip 跑一次**便携版自动更新**：把当前 exe 尾部追加标记字节
 （哈希改变、仍是可运行的 PE）并改动 README 以证明它被刷新，经 `NGY_UPDATE_AUTO=1` 启动临时
 便携副本，核对 zip 下载校验到 `<便携目录>\updates`、exe 被换下、`README.md` 更新为合成版本、
-`.old` 在新实例启动时清理、`portable.txt` / `monitor_tasks.db` 仍留在 exe 旁、进程重启后不循环。安装器部分
+`.old` 在新实例启动时清理、`portable.txt` / `monitor_tasks.db` 仍留在 exe 旁、进程重启后不循环。
+若产物带 `signer` 且本机有对应证书，再跑签名段：用同一证书重签合成的下一版本 exe（清单带 `signer`），
+验证正确 `NGY_UPDATE_SIGNER` 经 `WinVerifyTrust` 完成更新，而错 pin、清单缺 `signer`、未签名产物都被
+拒绝且不换 exe；安装版自动更新的合成 setup 同样重签并带 `signer`。安装器部分
 再对六种 `/LANG=` 逐一静默安装（卸载键里的 `Inno Setup: Language` 必须等于请求语言，开始菜单
 快捷方式必须指向临时安装的 exe）、对 `en` 做一次不带 `/DIR` 的覆盖安装（验证沿用上次目录 /
 语言且只有一个卸载项），最后逐一静默卸载并确认安装目录、卸载键与快捷方式清空。随后（找得到

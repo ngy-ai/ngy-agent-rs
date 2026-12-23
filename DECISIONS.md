@@ -10683,3 +10683,57 @@ Consequences:
 - 变红验证：临时让 `resolve_update_signer` 忽略 pin → `app_signer_pin_requires_the_manifest_to_match` 与 `check_pinned_rejects_a_manifest_without_the_pinned_signer` 失败；临时把 `src/update.rs` 的 `check_pinned` 换回 `check` → `update_is_wired_into_the_shell` 报 `update.rs missing update::check_pinned(`；复原后全绿。
 - 实机验证：临时自签证书签一份 exe 并打成便携 zip，清单带 `signer`；把 `NGY_UPDATE_SIGNER` 写进便携目录 `.env`（不设进程环境变量），`NGY_UPDATE_AUTO=1` 走完下载 → 签名校验 → 换 exe / README → 重启且不循环。清单缺 `signer`、`signer` 不符、`NGY_UPDATE_SIGNER` 非法三种情况均在检查阶段拒绝，无 `updates/` 下载目录，窗口更新条分别显示对应原因（实拍确认）。测试证书与临时目录已清理。
 - 最终 `dist` 冒烟：首次运行在既有 `.old` 清理检查处超时一次，随后完整冒烟与连续 3 次 `-NoInstaller` 便携段均通过；本轮未改该路径，判定为测试进程句柄 / 文件锁的瞬时问题。
+
+## ADR-314 — 发布冒烟补签名更新与 `NGY_UPDATE_SIGNER` 端到端校验
+
+Status: Accepted (2026-12-23)
+
+Context:
+
+- ADR-307 / ADR-312 / ADR-313 之后，签名版 `tools/release_smoke.ps1` 只核对了清单 `signer` 与产物签名者一致；便携自动更新段合成的下一版本 exe 是在已签名 exe 尾部追加标记字节得到的（签名随之失效），临时清单不带 `signer`，启动前还清掉了 `NGY_UPDATE_SIGNER`——真实 `WinVerifyTrust` 与 pin 路径从未在冒烟里走过（ADR-312/313 的验证都是手工端到端）。
+- `release_smoke.ps1` 已到 700 行上限；签名配置逻辑原本在 `tools/package.ps1` 里，冒烟要重签合成产物就需要同一套 `NGY_SIGN_CERT` / `NGY_SIGN_PASS` / `NGY_SIGN_TIMESTAMP` / `NGY_SIGNTOOL` 语义。
+
+Decision:
+
+1. 先做纯拆分（单独提交 `bfd0c59`）：`tools/signing.ps1` 承接 `Find-SignTool` / `Get-SignConfig` / `Invoke-SignFile`，`package.ps1` 与 `release_smoke.ps1` 都 dot-source 它；新增 `Remove-SignFile`（`signtool remove /s`）与 `Get-SignConfig -DefaultThumbprint`（`NGY_SIGN_CERT` 未设时按清单指纹在 `CurrentUser\My` / `LocalMachine\My` 找证书）。`tools/release_smoke_lib.ps1` 承接冒烟助手函数；`release_smoke.ps1` 降到约 600 行。
+2. 签名版冒烟新增可选签名段（清单 `signer` 非空且证书可用时运行；未签名打印 `skipped signed-update smoke (unsigned release)`，证书不可用打印提示并跳过）：
+   - 复制 dist 便携包 → 对合成下一版本 exe 先 `signtool remove /s`（已签名 exe 追加字节后直接重签会报 `0x800700C1`）→ 追加标记字节 → 用同一证书重签（`NGY_SIGN_TIMESTAMP` 未设时临时设为 `none`，避免临时文件联网时间戳）→ 校验签名者等于清单 `signer`；README 加标记行；压成合成 zip，清单带 `signer`。
+   - 正向：临时便携副本设 `NGY_UPDATE_SIGNER=<清单 signer>` + `NGY_UPDATE_AUTO=1`，必须下载校验、经 `WinVerifyTrust` 通过、换 exe / README、重启、`.old` 清理、数据留在 exe 旁；下载开始后把清单版本回滚为当前版本（保留 `signer`）避免重启循环。
+   - 负向三种（都必须不换 exe、进程不退出、不产生 `.old`）：① `NGY_UPDATE_SIGNER` 与清单 `signer` 不符 → 检查阶段拒绝、不建 `updates/`；② 清单删掉 `signer` 而应用有 pin → 检查阶段拒绝、不建 `updates/`；③ 清单 `signer` 与 pin 相符但产物是未签名的合成 zip → 下载后 `WinVerifyTrust` 拒绝、`.verify.exe` 临时文件不残留、不换 exe。
+   - 安装版自动更新段：签名发布时用同一证书重签合成下一版本 `setup.exe`，清单带 `signer`，启动安装版时设 `NGY_UPDATE_SIGNER`，下载校验后由 `verify_signed_file` 核对 setup 签名者；回滚清单保留 `signer`。
+3. 测试：`src/tests/package.rs` 的 `release_smoke_script_is_wired` 与 `optional_code_signing_is_wired` 改读组合后的 `release_smoke.ps1` + `release_smoke_lib.ps1` + `signing.ps1`（`package.ps1` + `signing.ps1`），并钉住签名段日志、`Invoke-SignedPortableUpdateSmoke`、`Remove-SignFile`、`DefaultThumbprint` 等接线；README、AGENTS、MAP、GLOSSARY 同步。
+
+Deviations:
+
+- 冒烟重签合成 exe / setup 默认不带时间戳（`NGY_SIGN_TIMESTAMP` 未设时用 `none`）；正式发布 `package.ps1` 仍默认 DigiCert。
+- 签名段只在清单 `signer` 非空且证书可用时运行；发布已签名但本机没有私钥（只拿到 dist）时打印提示跳过，不算失败（与 ISCC 缺失跳过同风格）。
+- `Get-SignConfig -DefaultThumbprint` 在 `NGY_SIGN_CERT` 未设时回退到清单指纹；`package.ps1` 调用不带参数，语义不变。
+
+Consequences:
+
+- 一条 `release_smoke.ps1` 同时覆盖未签名与签名发布：签名发布必须真正走通 `WinVerifyTrust` + `NGY_UPDATE_SIGNER` 正向与三种拒绝路径，安装版自动更新也核对 setup 签名者。
+- 验证（2026-12-23，临时自签证书 `1B4B11CA…`）：签名版完整冒烟通过（约 132 秒，含 `ok signed auto-update re-signed the synthetic exe`、`ok signed auto-update verified the Authenticode signer and swapped the exe`、`ok signed auto-update relaunched with the pinned signer`、三条 `ok signed auto-update rejected …`、`signed synthetic next-version installer` 与安装版自动更新）；`-NoInstaller` 签名版通过（约 48 秒）；未签名版 `-NoInstaller` 通过（约 16 秒，打印 `skipped signed-update smoke (unsigned release)`）；证书存储回退（不设 `NGY_SIGN_CERT`）与 `NGY_SIGN_CERT` 环境变量两条取证书路径都实跑过。
+- 变红验证：错 pin 场景改用正确 pin → 报 `signed auto-update (mismatched pin): the app started downloading despite the rejection`；未签名产物场景改指向已签名 zip → 报 `signed auto-update (unsigned artifact): the exe was replaced despite the rejection`；正向场景跳过重签 → 60 秒后报 `signed auto-update: the running app did not exit after the swap`；复原后全绿。
+
+## ADR-315 — 便携更新 `.old` 清理在瞬时文件锁下后台重试
+
+Status: Accepted (2026-12-23)
+
+Context:
+
+- ADR-299 的便携更新把旧 exe 改名 `ngy-rust-agent.exe.old`，新实例启动时 `cleanup_old_exe` 删掉它；原实现只尝试一次。
+- ADR-313 与 ADR-314 的发布冒烟多次偶发 `portable auto-update: the parked .old exe was not cleaned up on startup`（60 秒超时）；重复实验 10 次有 3 次 `.old` 在 5 秒后仍存在，其中 2 次随后可直接删除、1 次报拒绝访问（err 5）；另一轮 8 次实验 1 次 30 秒后仍在但可删——旧进程退出或杀毒扫描会造成瞬时文件锁，一次性尝试失败就永久放弃。
+
+Decision:
+
+1. `old_exe_path` / `cleanup_old_exe` 拆到 `crates/agent-rs/src/update/cleanup.rs`（`update.rs` re-export，公开 API 不变）；首次删除失败时在后台线程每 500ms 重试，最多 120 次（60 秒），文件消失或删除成功即退出；首次成功仍同步返回 `true`，无 `.old` 返回 `false`。
+2. 单测：`update::cleanup::tests::retries_in_the_background_when_the_old_exe_is_briefly_locked`（注入前两次失败、第三次成功的删除闭包）与 `removes_immediately_and_reports_when_there_is_nothing_to_clean`。
+
+Deviations:
+
+- 重试在后台线程进行（最多 60 秒），不阻塞窗口启动；若 `.old` 被长期占用，后台线程到期后放弃，下次启动再试。
+
+Consequences:
+
+- 瞬时文件锁不再让 `.old` 留到下次启动；修复后 8 次重复实验 `.old` 全部清理成功（其中一次 0.4 秒，由后台重试完成）。
+- 验证：`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace --no-fail-fast` 920 项通过（新增 2 项）；变红：临时把重试次数改成 0 → `retries_in_the_background_when_the_old_exe_is_briefly_locked` 失败，复原后通过。

@@ -161,3 +161,296 @@ function Assert-Signature {
     }
     Write-Host "ok Authenticode signature ($($sig.SignerCertificate.Thumbprint))"
 }
+
+function Start-PortableSmokeApp {
+    param(
+        [string]$Exe,
+        [string]$Manifest,
+        [string]$Pin,
+        [string]$AppData,
+        [string]$LocalAppData
+    )
+    $names = @("NGY_DB", "NGY_UI", "NGY_LANG", "NGY_UPDATE_URL", "NGY_UPDATE_SIGNER", "NGY_UPDATE_AUTO", "LOCALAPPDATA", "APPDATA")
+    $saved = @{}
+    foreach ($name in $names) {
+        $saved[$name] = [Environment]::GetEnvironmentVariable($name, "Process")
+    }
+    try {
+        # Portable mode takes its data paths from portable.txt beside the exe,
+        # so NGY_DB / NGY_UI must stay unset for this launch.
+        Remove-Item -Path "Env:NGY_DB" -ErrorAction SilentlyContinue
+        Remove-Item -Path "Env:NGY_UI" -ErrorAction SilentlyContinue
+        if ($Pin) {
+            $env:NGY_UPDATE_SIGNER = $Pin
+        } else {
+            Remove-Item -Path "Env:NGY_UPDATE_SIGNER" -ErrorAction SilentlyContinue
+        }
+        $env:NGY_LANG = "en"
+        $env:NGY_UPDATE_URL = $Manifest
+        $env:NGY_UPDATE_AUTO = "1"
+        $env:LOCALAPPDATA = $LocalAppData
+        $env:APPDATA = $AppData
+        return Start-Process -FilePath $Exe -PassThru
+    } finally {
+        foreach ($name in $names) {
+            if ($null -eq $saved[$name]) {
+                Remove-Item -Path "Env:$name" -ErrorAction SilentlyContinue
+            } else {
+                Set-Item -Path "Env:$name" -Value $saved[$name]
+            }
+        }
+    }
+}
+
+function Wait-PortableRelaunch {
+    param([System.Diagnostics.Process]$OldProcess, [string]$Exe, [string]$Label)
+    $deadline = (Get-Date).AddSeconds(60)
+    while ($true) {
+        $candidate = @(Get-Process -Name "ngy-rust-agent" -ErrorAction SilentlyContinue | Where-Object {
+                $_.Id -ne $OldProcess.Id -and $_.Path -and ([System.IO.Path]::GetFullPath($_.Path).TrimEnd('\') -eq [System.IO.Path]::GetFullPath($Exe).TrimEnd('\'))
+            })
+        if ($candidate.Count -gt 0) {
+            return $candidate[0]
+        }
+        Assert-True ((Get-Date) -lt $deadline) "$Label`: the helper did not relaunch the app from $Exe"
+        Start-Sleep -Milliseconds 200
+    }
+}
+
+function Stop-SmokeApp {
+    param([System.Diagnostics.Process]$App, [string]$Label)
+    Stop-Process -Id $App.Id -Force
+    Wait-Until -Message "$Label`: the app did not stop" -Condition {
+        $null -eq (Get-Process -Id $App.Id -ErrorAction SilentlyContinue)
+    }
+}
+
+function Assert-PortableUpdateRejected {
+    param(
+        [System.Diagnostics.Process]$App,
+        [string]$Exe,
+        [string]$ExpectedSha,
+        [string]$UpdatesDir,
+        [string]$Label,
+        [switch]$DownloadExpected,
+        [string]$ExpectedDownloadSha = ""
+    )
+    Wait-Until -Message "$Label`: the window never appeared" -Condition {
+        $current = Get-Process -Id $App.Id -ErrorAction SilentlyContinue
+        $null -ne $current -and $current.MainWindowTitle -eq "ngy agent"
+    }
+    if ($DownloadExpected) {
+        Wait-Until -Message "$Label`: the app never downloaded the artifact into $UpdatesDir" -Condition {
+            @(Get-ChildItem -LiteralPath $UpdatesDir -Filter "*.zip" -ErrorAction SilentlyContinue).Count -gt 0
+        }
+        if ($ExpectedDownloadSha) {
+            $staged = @(Get-ChildItem -LiteralPath $UpdatesDir -Filter "*.zip" | Select-Object -First 1)[0]
+            Assert-True ((Get-Sha256 -Path $staged.FullName) -eq $ExpectedDownloadSha) "$Label`: downloaded artifact sha256 differs from the manifest"
+        }
+    }
+    Start-Sleep -Seconds 3
+    if (-not $DownloadExpected) {
+        Assert-True (-not (Test-Path -LiteralPath $UpdatesDir)) "$Label`: the app started downloading despite the rejection"
+    } else {
+        Assert-True (@(Get-ChildItem -LiteralPath $UpdatesDir -Filter "*.verify.exe" -ErrorAction SilentlyContinue).Count -eq 0) "$Label`: the temporary signature-check exe survived"
+    }
+    Assert-True ((Get-Sha256 -Path $Exe) -eq $ExpectedSha) "$Label`: the exe was replaced despite the rejection"
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path (Split-Path -Parent $Exe) "ngy-rust-agent.exe.old"))) "$Label`: the running exe was parked as .old despite the rejection"
+    Assert-True (-not $App.HasExited) "$Label`: the app exited after a rejected update"
+    Assert-True (@(Get-Process -Name "ngy-rust-agent" -ErrorAction SilentlyContinue).Count -eq 1) "$Label`: expected exactly one running app"
+    Stop-SmokeApp -App $App -Label $Label
+}
+
+# Signed portable auto-update + signer pinning (ADR-314). The caller has
+# already verified that the release is signed (manifest signer matches the exe
+# and installer) and resolved a signing config for that certificate. This
+# builds a synthetic next-version zip whose exe is re-signed with the same
+# certificate, then proves that:
+#   * the matching NGY_UPDATE_SIGNER pin downloads, verifies the Authenticode
+#     signer, swaps the exe / README and relaunches;
+#   * a mismatched pin, a manifest without "signer", and an unsigned artifact
+#     are all rejected without replacing the exe.
+function Invoke-SignedPortableUpdateSmoke {
+    param(
+        [string]$TempRoot,
+        [string]$ZipDir,
+        [string]$NextVersion,
+        [string]$CargoVersion,
+        [string]$ManifestSigner,
+        [hashtable]$SignConfig,
+        [string]$UnsignedZipPath,
+        [string]$UnsignedZipSha,
+        [long]$UnsignedZipSize
+    )
+    $releaseExe = Join-Path $ZipDir "ngy-rust-agent.exe"
+    $releaseExeSha = Get-Sha256 -Path $releaseExe
+
+    # Appending marker bytes changes the hash but invalidates the release
+    # signature, so sign the synthetic exe again with the same certificate
+    # before zipping it.
+    $stage = Join-Path $TempRoot "signed-next-stage"
+    New-Item -ItemType Directory -Path $stage -Force | Out-Null
+    Copy-Item -Path (Join-Path $ZipDir "*") -Destination $stage -Recurse
+    $nextExe = Join-Path $stage "ngy-rust-agent.exe"
+    # Strip the release signature first: appending bytes after an existing
+    # certificate table makes signtool refuse to sign (0x800700C1).
+    Remove-SignFile -Config $SignConfig -Path $nextExe -Label "synthetic signed next-version exe"
+    [System.IO.File]::AppendAllText($nextExe, "`nngy-synthetic-signed-portable-$NextVersion`n", (New-Object System.Text.UTF8Encoding($false)))
+    $nextReadme = Join-Path $stage "README.md"
+    [System.IO.File]::AppendAllText($nextReadme, "`nSynthetic signed next-version README: the signed portable update must refresh README.md.`n", (New-Object System.Text.UTF8Encoding($false)))
+    $nextReadmeSha = Get-Sha256 -Path $nextReadme
+    $signedThumbprint = Invoke-SignFile -Config $SignConfig -Path $nextExe -Label "synthetic signed next-version exe"
+    Assert-True ($signedThumbprint -eq $ManifestSigner) "signed auto-update: synthetic exe signer '$signedThumbprint' != release signer '$ManifestSigner'"
+    $nextExeSha = Get-Sha256 -Path $nextExe
+    Assert-True ($nextExeSha -ne $releaseExeSha) "signed auto-update: synthetic exe did not change"
+    Write-Host "ok signed auto-update re-signed the synthetic exe ($signedThumbprint)"
+
+    $source = Join-Path $TempRoot "signed-update-source"
+    New-Item -ItemType Directory -Path $source -Force | Out-Null
+    $zipName = "ngy-agent-$NextVersion-windows-x64.zip"
+    $zip = Join-Path $source $zipName
+    Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip
+    $zipSha = Get-Sha256 -Path $zip
+    $zipSize = (Get-Item -LiteralPath $zip).Length
+    $artifact = [ordered]@{ url = $zipName; sha256 = $zipSha; size = $zipSize }
+    $manifest = Join-Path $source "latest.json"
+    Write-JsonFile -Path $manifest -Value ([ordered]@{
+            version  = $NextVersion
+            notes    = "release smoke signed portable auto-update"
+            signer   = $ManifestSigner
+            portable = $artifact
+        })
+
+    # ---- Positive: the matching pin updates end to end. ----
+    $appDir = Join-Path $TempRoot "signed-portable-app"
+    New-Item -ItemType Directory -Path $appDir -Force | Out-Null
+    Copy-Item -Path (Join-Path $ZipDir "*") -Destination $appDir -Recurse
+    $exe = Join-Path $appDir "ngy-rust-agent.exe"
+    $readme = Join-Path $appDir "README.md"
+    $marker = Join-Path $appDir "portable.txt"
+    $markerSha = Get-Sha256 -Path $marker
+    $appData = Join-Path $TempRoot "signed-portable-appdata"
+    $localAppData = Join-Path $TempRoot "signed-portable-localappdata"
+    New-Item -ItemType Directory -Path $appData -Force | Out-Null
+    New-Item -ItemType Directory -Path $localAppData -Force | Out-Null
+
+    $app = Start-PortableSmokeApp -Exe $exe -Manifest $manifest -Pin $ManifestSigner -AppData $appData -LocalAppData $localAppData
+    $updatesDir = Join-Path $appDir "updates"
+    $stagedZip = Join-Path $updatesDir $zipName
+    Wait-Until -Message "signed auto-update: the app never started downloading into $updatesDir" -Condition {
+        Test-Path -LiteralPath $updatesDir
+    }
+    # Roll the manifest back to the current version (keeping the signer: the
+    # relaunched app inherits the pin and must report up to date, not fail).
+    Write-JsonFile -Path $manifest -Value ([ordered]@{
+            version  = $CargoVersion
+            notes    = ""
+            signer   = $ManifestSigner
+            portable = $artifact
+        })
+    Wait-Until -Message "signed auto-update: the app never downloaded the next zip to $stagedZip" -Condition {
+        Test-Path -LiteralPath $stagedZip
+    }
+    Assert-True ((Get-Sha256 -Path $stagedZip) -eq $zipSha) "signed auto-update: staged zip sha256 differs from the manifest"
+    Assert-True (-not (Test-Path -LiteralPath "$stagedZip.part")) "signed auto-update: .part file survived the verified download"
+    Write-Host "ok signed auto-update download + sha256 verify"
+
+    Wait-Until -Message "signed auto-update: the running app did not exit after the swap" -Condition {
+        $app.HasExited
+    }
+    Wait-Until -Message "signed auto-update: the exe was not swapped for the signed next-version binary" -Condition {
+        (Get-Sha256 -Path $exe) -eq $nextExeSha
+    }
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $appDir "ngy-rust-agent.exe.$NextVersion.new"))) "signed auto-update: staged .new exe survived the swap"
+    Write-Host "ok signed auto-update verified the Authenticode signer and swapped the exe"
+
+    $relaunched = Wait-PortableRelaunch -OldProcess $app -Exe $exe -Label "signed auto-update"
+    Wait-Until -Message "signed auto-update: the relaunched window never appeared" -Condition {
+        $current = Get-Process -Id $relaunched.Id -ErrorAction SilentlyContinue
+        $null -ne $current -and $current.MainWindowTitle -eq "ngy agent"
+    }
+    Wait-Until -Message "signed auto-update: the parked .old exe was not cleaned up on startup" -Condition {
+        -not (Test-Path -LiteralPath (Join-Path $appDir "ngy-rust-agent.exe.old"))
+    }
+    Start-Sleep -Seconds 2
+    Assert-True (-not $relaunched.HasExited) "signed auto-update: the relaunched app exited (update loop?)"
+    Assert-True (@(Get-Process -Name "ngy-rust-agent" -ErrorAction SilentlyContinue).Count -eq 1) "signed auto-update: expected exactly one running app after the restart"
+    Assert-True ((Get-Sha256 -Path $readme) -eq $nextReadmeSha) "signed auto-update: README.md was not refreshed"
+    Assert-True ((Get-Sha256 -Path $marker) -eq $markerSha) "signed auto-update: portable.txt changed"
+    Assert-True (Test-Path -LiteralPath (Join-Path $appDir "monitor_tasks.db")) "signed auto-update: database did not stay beside the exe"
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $localAppData "ngy-rust-agent"))) "signed auto-update: LOCALAPPDATA data dir was created"
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $appData "ngy-rust-agent"))) "signed auto-update: APPDATA data dir was created"
+    Write-Host "ok signed auto-update relaunched with the pinned signer (pid $($app.Id) -> $($relaunched.Id))"
+    Stop-SmokeApp -App $relaunched -Label "signed auto-update"
+
+    # ---- Negative: a different NGY_UPDATE_SIGNER pin is refused at check time. ----
+    $wrongPin = if ($ManifestSigner -ne ("0" * 40)) { "0" * 40 } else { "1" * 40 }
+    $pinSource = Join-Path $TempRoot "signed-reject-pin-source"
+    New-Item -ItemType Directory -Path $pinSource -Force | Out-Null
+    Copy-Item -LiteralPath $zip -Destination (Join-Path $pinSource $zipName)
+    $pinManifest = Join-Path $pinSource "latest.json"
+    Write-JsonFile -Path $pinManifest -Value ([ordered]@{
+            version  = $NextVersion
+            notes    = "release smoke mismatched pin"
+            signer   = $ManifestSigner
+            portable = $artifact
+        })
+    $pinDir = Join-Path $TempRoot "signed-reject-pin"
+    New-Item -ItemType Directory -Path $pinDir -Force | Out-Null
+    Copy-Item -Path (Join-Path $ZipDir "*") -Destination $pinDir -Recurse
+    $pinExe = Join-Path $pinDir "ngy-rust-agent.exe"
+    $pinAppData = Join-Path $TempRoot "signed-reject-pin-appdata"
+    $pinLocalAppData = Join-Path $TempRoot "signed-reject-pin-localappdata"
+    New-Item -ItemType Directory -Path $pinAppData -Force | Out-Null
+    New-Item -ItemType Directory -Path $pinLocalAppData -Force | Out-Null
+    $pinApp = Start-PortableSmokeApp -Exe $pinExe -Manifest $pinManifest -Pin $wrongPin -AppData $pinAppData -LocalAppData $pinLocalAppData
+    Assert-PortableUpdateRejected -App $pinApp -Exe $pinExe -ExpectedSha $releaseExeSha -UpdatesDir (Join-Path $pinDir "updates") -Label "signed auto-update (mismatched pin)"
+    Write-Host "ok signed auto-update rejected a mismatched pin ($wrongPin)"
+
+    # ---- Negative: a manifest that dropped "signer" is refused by the pin. ----
+    $missingSource = Join-Path $TempRoot "signed-reject-missing-source"
+    New-Item -ItemType Directory -Path $missingSource -Force | Out-Null
+    Copy-Item -LiteralPath $zip -Destination (Join-Path $missingSource $zipName)
+    $missingManifest = Join-Path $missingSource "latest.json"
+    Write-JsonFile -Path $missingManifest -Value ([ordered]@{
+            version  = $NextVersion
+            notes    = "release smoke manifest without signer"
+            portable = $artifact
+        })
+    $missingDir = Join-Path $TempRoot "signed-reject-missing"
+    New-Item -ItemType Directory -Path $missingDir -Force | Out-Null
+    Copy-Item -Path (Join-Path $ZipDir "*") -Destination $missingDir -Recurse
+    $missingExe = Join-Path $missingDir "ngy-rust-agent.exe"
+    $missingAppData = Join-Path $TempRoot "signed-reject-missing-appdata"
+    $missingLocalAppData = Join-Path $TempRoot "signed-reject-missing-localappdata"
+    New-Item -ItemType Directory -Path $missingAppData -Force | Out-Null
+    New-Item -ItemType Directory -Path $missingLocalAppData -Force | Out-Null
+    $missingApp = Start-PortableSmokeApp -Exe $missingExe -Manifest $missingManifest -Pin $ManifestSigner -AppData $missingAppData -LocalAppData $missingLocalAppData
+    Assert-PortableUpdateRejected -App $missingApp -Exe $missingExe -ExpectedSha $releaseExeSha -UpdatesDir (Join-Path $missingDir "updates") -Label "signed auto-update (manifest without signer)"
+    Write-Host "ok signed auto-update rejected a manifest without signer"
+
+    # ---- Negative: a matching pin still refuses an unsigned artifact after the
+    # download; WinVerifyTrust runs on the extracted exe and fails the digest. ----
+    $unsignedSource = Join-Path $TempRoot "signed-reject-unsigned-source"
+    New-Item -ItemType Directory -Path $unsignedSource -Force | Out-Null
+    Copy-Item -LiteralPath $UnsignedZipPath -Destination (Join-Path $unsignedSource $zipName)
+    $unsignedArtifact = [ordered]@{ url = $zipName; sha256 = $UnsignedZipSha; size = $UnsignedZipSize }
+    $unsignedManifest = Join-Path $unsignedSource "latest.json"
+    Write-JsonFile -Path $unsignedManifest -Value ([ordered]@{
+            version  = $NextVersion
+            notes    = "release smoke unsigned artifact"
+            signer   = $ManifestSigner
+            portable = $unsignedArtifact
+        })
+    $unsignedDir = Join-Path $TempRoot "signed-reject-unsigned"
+    New-Item -ItemType Directory -Path $unsignedDir -Force | Out-Null
+    Copy-Item -Path (Join-Path $ZipDir "*") -Destination $unsignedDir -Recurse
+    $unsignedExe = Join-Path $unsignedDir "ngy-rust-agent.exe"
+    $unsignedAppData = Join-Path $TempRoot "signed-reject-unsigned-appdata"
+    $unsignedLocalAppData = Join-Path $TempRoot "signed-reject-unsigned-localappdata"
+    New-Item -ItemType Directory -Path $unsignedAppData -Force | Out-Null
+    New-Item -ItemType Directory -Path $unsignedLocalAppData -Force | Out-Null
+    $unsignedApp = Start-PortableSmokeApp -Exe $unsignedExe -Manifest $unsignedManifest -Pin $ManifestSigner -AppData $unsignedAppData -LocalAppData $unsignedLocalAppData
+    Assert-PortableUpdateRejected -App $unsignedApp -Exe $unsignedExe -ExpectedSha $releaseExeSha -UpdatesDir (Join-Path $unsignedDir "updates") -Label "signed auto-update (unsigned artifact)" -DownloadExpected -ExpectedDownloadSha $UnsignedZipSha
+    Write-Host "ok signed auto-update rejected an unsigned artifact after download"
+}
