@@ -27,6 +27,30 @@ fn fixture() -> Value {
     serde_json::from_str(FIXTURE).expect("text_encoding.json")
 }
 
+/// The `mbcs` / `oem` fixture rows were generated on a CP936 Windows machine
+/// (the same code page recorded in `codec_hashes.json`). Those codecs follow
+/// the host's active ANSI / OEM code page, so the fixture rows only apply when
+/// the current machine uses CP936 (the same gate as `legacy/tests.rs`).
+fn fixture_codepage_matches(encoding: &str) -> bool {
+    #[cfg(windows)]
+    {
+        use windows::Win32::Globalization::{GetACP, GetOEMCP};
+        let active = unsafe {
+            if encoding == "oem" {
+                GetOEMCP()
+            } else {
+                GetACP()
+            }
+        };
+        active == 936
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = encoding;
+        false
+    }
+}
+
 #[test]
 fn canonical_names_match_the_source() {
     let data = fixture();
@@ -72,6 +96,11 @@ fn decode_cases_match_the_source() {
     for case in data["decode"].as_array().expect("decode cases") {
         let raw = decode_b64(case["raw"].as_str().expect("raw"));
         let encoding = case["encoding"].as_str();
+        if matches!(encoding, Some("mbcs" | "oem"))
+            && !fixture_codepage_matches(encoding.expect("encoding"))
+        {
+            continue;
+        }
         let expected = &case["expected"];
         let actual = match decode_file_bytes(&raw, encoding) {
             Ok(decoded) => json!({
@@ -97,6 +126,9 @@ fn encode_cases_match_the_source() {
     for case in data["encode"].as_array().expect("encode cases") {
         let text = case["text"].as_str().expect("text");
         let encoding = case["encoding"].as_str().expect("encoding");
+        if matches!(encoding, "mbcs" | "oem") && !fixture_codepage_matches(encoding) {
+            continue;
+        }
         let expected = &case["expected"];
         let actual = match encode_text(text, encoding) {
             Ok(bytes) => json!({"ok": true, "bytes": encode_b64(&bytes)}),
@@ -157,6 +189,9 @@ fn incremental_decoder_matches_whole_buffer_across_chunk_boundaries() {
         ("idna", "bücher.example"),
     ];
     for (encoding, text) in documents {
+        if matches!(encoding, "mbcs" | "oem") && !fixture_codepage_matches(encoding) {
+            continue;
+        }
         let raw = encode_text(text, encoding).expect("fixture text encodes");
         let canonical = canonical_encoding(encoding).expect("known encoding");
         let whole = decode_file_bytes(&raw, Some(encoding)).expect("whole decode");

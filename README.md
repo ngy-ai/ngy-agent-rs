@@ -39,7 +39,8 @@ GitHub Actions 工作流 `.github\workflows\ci.yml`（ADR-320）在 push 到 `ma
 - `Quality gate`：固定 Rust 1.100.1，跑 `tools\check.ps1`（fmt / check / clippy `-D warnings` /
   test / build）。
 - `Signed release smoke`：先确认 runner 上有 Inno Setup 7（没有就下载官方 7.1.1 并校验
-  SHA-256 后静默安装；runner 自带的 Inno Setup 6 缺少中文语言包），再跑完整的
+  SHA-256 后静默安装；runner 自带的 Inno Setup 6 缺少中文语言包），把找到的 `ISCC.exe`
+  写入 `NGY_ISCC`（避免 `package.ps1` 先命中 PATH 里的 Inno 6），再跑完整的
   `tools\self_sign_smoke.ps1`（临时自签证书、签名打包、便携版与安装版自动更新、六语安装 / 升级 /
   卸载与签名拒绝用例）。
 

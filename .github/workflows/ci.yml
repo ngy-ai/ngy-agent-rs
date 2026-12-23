@@ -89,6 +89,7 @@ jobs:
             throw 'Inno Setup 7 (ISCC.exe) not found; the installer smoke would be skipped'
           }
           Write-Host "Inno Setup compiler: $iscc"
+          Add-Content -Path $env:GITHUB_ENV -Value "NGY_ISCC=$iscc" -Encoding UTF8
 
       - name: Run tools/self_sign_smoke.ps1
         shell: powershell

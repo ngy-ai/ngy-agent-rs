@@ -483,6 +483,7 @@ fn ci_workflow_is_wired() {
         "innosetup-7.1.1-x64.exe",
         "Inno Setup 7 installer sha256 mismatch",
         "Inno Setup 7 (ISCC.exe) not found",
+        "NGY_ISCC=$iscc",
         "workflow_dispatch",
         "pull_request",
         "permissions:",
