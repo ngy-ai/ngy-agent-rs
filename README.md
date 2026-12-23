@@ -31,6 +31,19 @@ cargo check --workspace --all-targets
 powershell -ExecutionPolicy Bypass -File tools\check.ps1
 ```
 
+## 持续集成
+
+GitHub Actions 工作流 `.github\workflows\ci.yml`（ADR-320）在 push 到 `main`、Pull Request 和手动
+`workflow_dispatch` 时运行两个 `windows-latest` job：
+
+- `Quality gate`：固定 Rust 1.100.1，跑 `tools\check.ps1`（fmt / check / clippy `-D warnings` /
+  test / build）。
+- `Signed release smoke`：先确认 runner 上有 Inno Setup（`ISCC.exe`），再跑完整的
+  `tools\self_sign_smoke.ps1`（临时自签证书、签名打包、便携版与安装版自动更新、六语安装 / 升级 /
+  卸载与签名拒绝用例）。
+
+两个 job 都带 Cargo 缓存；工作流只有 `contents: read` 权限，不发布产物，也不上传 `dist\`。
+
 ## 数据与配置
 
 - **数据库**：按以下顺序选择，`NGY_DB` 指定路径时最优先：

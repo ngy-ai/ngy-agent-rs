@@ -10859,3 +10859,33 @@ Consequences:
 
 - `powershell -ExecutionPolicy Bypass -File tools\release.ps1` 一条命令完成发布前全部步骤；签名仍可选（设 `NGY_SIGN_CERT` 即走签名包与签名冒烟，不设则未签名发布）。
 - 验证（2026-12-23）：`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace --no-fail-fast` 922 项通过（新增 1 项接线测试）；完整 `tools/release.ps1` 通过（327 秒，含版本检查、质量门、未签名打包、完整安装器冒烟与 `release 0.1.0 passed (check, package, smoke)`）；变红验证：临时把 `tools/installer.iss` 默认 `AppVersion` 改成 `0.1.9` → 立即报 `tools/installer.iss default AppVersion '0.1.9' != Cargo.toml version '0.1.0'`，复原后通过；运行后无残留进程 / 卸载项 / 快捷方式 / 临时目录。
+
+## ADR-320 — GitHub Actions：Windows 质量门 + 完整自签冒烟
+
+Status: Accepted (2026-12-23)
+
+Context:
+
+- 仓库已推送到 public GitHub `ngy-ai/ngy-agent-rs`（`main`），此前只有本地 `tools/check.ps1`、`tools/release.ps1` 与 `tools/self_sign_smoke.ps1`，提交后没有自动验证。
+- 本地质量门覆盖 fmt / check / clippy `-D warnings` / test / build；发布链路覆盖版本一致性、打包、签名、安装器六语与自动更新端到端。CI 需要同时守住代码质量与发布产物，而不只是编译。
+- `windows-latest`（Windows Server 2025 镜像）预装 Rust 1.100.1、rustfmt / clippy、Inno Setup 6.7.1、Python 3.12 与 Windows SDK（signtool），因此无需在 CI 里另装工具链或 Inno Setup；安装器脚本只用 Inno 6.7 已支持的指令（`ArchitecturesAllowed=x64compatible`、`ShowLanguageDialog=auto`）。
+- 自签冒烟会创建临时代码签名证书、安装 / 卸载应用并启动 GUI 等待窗口标题；GitHub 托管 Windows runner 有交互桌面，可跑完整链路；若镜像缺少 Inno Setup，冒烟会静默跳过安装器段，CI 需要显式断言 `ISCC.exe` 存在。
+
+Decision:
+
+1. 新增 `.github/workflows/ci.yml`：`push` 到 `main`、`pull_request`、`workflow_dispatch` 触发；`permissions: contents: read`；按 workflow + ref 并发取消旧运行。
+2. 两个并行 job，均跑 `windows-latest`，用 `dtolnay/rust-toolchain@1.100.1` 固定 Rust 1.100.1 并安装 `rustfmt` / `clippy`，用 `Swatinem/rust-cache@v2` 缓存 Cargo（各自 `shared-key`，失败也保存缓存）：
+   - `quality`：跑 `tools/check.ps1`（fmt / check / clippy `-D warnings` / test / build）。
+   - `release-smoke`：先检查常见安装路径下的 `ISCC.exe`（缺失即失败，避免安装器段被静默跳过），再跑完整 `tools/self_sign_smoke.ps1`（临时自签证书 → 签名打包 → 便携版与安装版自动更新、六语安装 / 升级 / 卸载与三种拒绝用例）。
+3. `src/tests/package.rs` 新增 `ci_workflow_is_wired`，固定 runner、工具链版本、两个脚本、Inno Setup 断言、触发条件、权限与并发配置；README、AGENTS、GLOSSARY、MAP 同步。
+
+Deviations:
+
+- CI 用 runner 预装的 Inno Setup 6.7.1，而本地开发机用 Inno Setup 7；冒烟按行为断言，不比较安装器二进制，故同时覆盖两个大版本。
+- 工作流不跑 `tools/release.ps1` 单独一遍（它与 `check.ps1` + `self_sign_smoke.ps1` 重叠），也不上传 `dist/` 产物或发布 Release；正式发布仍需证书与托管地址，留待后续。
+- 只在 Windows runner 跑；项目本身只支持 Windows（`gpui` + Inno Setup + Win32 API）。
+
+Consequences:
+
+- 每次 push / PR 自动得到质量门与完整签名发布冒烟结果，手工可在 Actions 页 `workflow_dispatch`。
+- 验证（2026-12-23）：本地 `cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace --no-fail-fast` 923 项通过（新增 1 项接线测试）；GitHub Actions 首跑结果待补。

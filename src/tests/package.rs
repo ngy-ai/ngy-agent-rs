@@ -467,6 +467,41 @@ fn optional_code_signing_is_wired() {
     }
 }
 
+// ADR-320: GitHub Actions 在 Windows runner 上跑质量门与完整自签冒烟。
+#[test]
+fn ci_workflow_is_wired() {
+    let workflow = include_str!("../../.github/workflows/ci.yml");
+    for needle in [
+        "windows-latest",
+        "actions/checkout@v7",
+        "dtolnay/rust-toolchain@1.100.1",
+        "components: rustfmt, clippy",
+        "Swatinem/rust-cache@v2",
+        "tools\\check.ps1",
+        "tools\\self_sign_smoke.ps1",
+        "Require Inno Setup compiler",
+        "Inno Setup (ISCC.exe) not found",
+        "workflow_dispatch",
+        "pull_request",
+        "permissions:",
+        "contents: read",
+        "concurrency:",
+        "timeout-minutes:",
+        "Quality gate",
+        "Signed release smoke",
+    ] {
+        assert!(workflow.contains(needle), "ci.yml missing {needle}");
+    }
+    let readme = include_str!("../../README.md");
+    for needle in [
+        "GitHub Actions",
+        ".github\\workflows\\ci.yml",
+        "self_sign_smoke.ps1",
+    ] {
+        assert!(readme.contains(needle), "README.md missing {needle}");
+    }
+}
+
 // ADR-316: 一键自签冒烟。临时证书 → package.ps1 -Dist 临时目录签名打包 →
 // release_smoke.ps1 -Dist 同一目录跑签名/pin 全链路 → 清理证书与临时目录；
 // 真实 dist 与调用者的签名环境变量都不受影响。
