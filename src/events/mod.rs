@@ -19,6 +19,44 @@ pub(crate) use builders::{build_friendly_event, build_reasoning_view};
 pub(crate) use filter::*;
 pub(crate) use text_transforms::*;
 
+/// Whether an event is the agent's `Loaded AGENTS.md` debug note.
+pub(crate) fn is_loaded_agents_md_event(category: &str, title: &str) -> bool {
+    category.eq_ignore_ascii_case("debug") && title.trim().eq_ignore_ascii_case("Loaded AGENTS.md")
+}
+
+/// The workspace-relative `AGENTS.md` path recorded by a `Loaded AGENTS.md`
+/// payload. `None` when the payload has no non-empty `root`, or `root` is
+/// absolute / escapes the workspace, so callers keep the generic view.
+pub(crate) fn loaded_agents_md_root(data: &serde_json::Value) -> Option<String> {
+    let root = data.get("root")?.as_str()?.trim();
+    if root.is_empty() {
+        return None;
+    }
+    let path = std::path::Path::new(root);
+    if path.is_absolute()
+        || path.components().any(|component| {
+            matches!(
+                component,
+                std::path::Component::ParentDir
+                    | std::path::Component::RootDir
+                    | std::path::Component::Prefix(_)
+            )
+        })
+    {
+        return None;
+    }
+    Some(root.to_string())
+}
+
+/// The friendly view's label for the `root` field of a `Loaded AGENTS.md` payload.
+pub(crate) fn loaded_agents_md_root_label(lang: crate::i18n::Lang) -> String {
+    let dict = dict::dictionary_for(lang);
+    dict.fields
+        .get("root")
+        .cloned()
+        .unwrap_or_else(|| "Root".to_string())
+}
+
 /// How the headline colors itself: the source's `info/success/danger/warning`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Tone {

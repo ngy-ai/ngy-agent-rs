@@ -3,7 +3,9 @@
 
 use dao_rs::EventMeta;
 
+use crate::events::{is_loaded_agents_md_event, loaded_agents_md_root};
 use crate::pages::tasks::event_log::default_event_collapsed;
+use serde_json::json;
 
 fn event(category: &str, collapsed: bool) -> EventMeta {
     EventMeta {
@@ -117,4 +119,66 @@ fn event_text_tools_are_wired_to_the_friendly_view_and_modal() {
     }
     let render = include_str!("../shell/render.rs");
     assert!(render.contains("self.event_clean_modal(cx)"));
+}
+
+#[test]
+fn loaded_agents_md_root_only_matches_debug_loaded_agents_event() {
+    assert!(is_loaded_agents_md_event("debug", "Loaded AGENTS.md"));
+    assert!(is_loaded_agents_md_event("DEBUG", "  loaded agents.md  "));
+    assert!(!is_loaded_agents_md_event("debug", "Recalled memories"));
+    assert!(!is_loaded_agents_md_event("tool_call", "Loaded AGENTS.md"));
+
+    assert_eq!(
+        loaded_agents_md_root(&json!({"root": "AGENTS.md"})).as_deref(),
+        Some("AGENTS.md")
+    );
+    assert_eq!(
+        loaded_agents_md_root(&json!({"root": " sub/AGENTS.md "})).as_deref(),
+        Some("sub/AGENTS.md")
+    );
+
+    let absolute = std::env::current_dir()
+        .expect("cwd")
+        .join("AGENTS.md")
+        .to_string_lossy()
+        .to_string();
+    for data in [
+        json!({"root": ""}),
+        json!({"root": "   "}),
+        json!({}),
+        json!({"root": "../AGENTS.md"}),
+        json!({"root": absolute}),
+    ] {
+        assert_eq!(loaded_agents_md_root(&data), None, "{data}");
+    }
+}
+
+#[test]
+fn loaded_agents_md_root_is_a_text_button_that_opens_the_task_workspace_file() {
+    let render = include_str!("../pages/tasks/event_detail_render.rs");
+    for needle in [
+        "loaded_agents_md_root",
+        "render_loaded_agents_md_link",
+        "open_event_workspace_file",
+        "Button::new",
+        ".text()",
+    ] {
+        assert!(
+            render.contains(needle),
+            "event_detail_render.rs missing {needle}"
+        );
+    }
+    let detail = include_str!("../pages/tasks/event_detail.rs");
+    for needle in [
+        "loaded_agents_md_root: loaded_agents_root.as_deref()",
+        "pub(crate) fn open_event_workspace_file",
+        "ensure_task_editor(&task_id, window, cx)",
+        "open_code_file(path, window, cx)",
+    ] {
+        assert!(detail.contains(needle), "event_detail.rs missing {needle}");
+    }
+    let text = include_str!("../pages/tasks/event_text.rs");
+    assert!(text.contains("pub(crate) loaded_agents_md_root: Option<&'a str>"));
+    let diff = include_str!("../pages/code/task_diff.rs");
+    assert!(diff.contains("pub(crate) fn ensure_task_editor"));
 }

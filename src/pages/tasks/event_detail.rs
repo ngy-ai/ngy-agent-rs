@@ -155,11 +155,13 @@ impl Shell {
             },
             EventTab::Friendly => match self.friendly_view(event) {
                 Some(view) => {
+                    let loaded_agents_root = self.loaded_agents_md_root(event);
                     let context = EventTextContext {
                         event_id: &event.event_id,
                         overrides: &self.event_text_overrides,
                         expanded: &self.event_text_expanded,
                         weak: weak.clone(),
+                        loaded_agents_md_root: loaded_agents_root.as_deref(),
                     };
                     render_friendly_with(theme, &view, self.lang, Some(&context)).into_any_element()
                 }
@@ -268,6 +270,46 @@ impl Shell {
     fn reasoning_section(&self, event: &EventMeta) -> Option<crate::events::Section> {
         let data = self.event_json.get(&event.event_id)?;
         crate::events::build_reasoning_view(&event.category, &event.title, data, self.lang)
+    }
+
+    fn loaded_agents_md_root(&self, event: &EventMeta) -> Option<String> {
+        if !crate::events::is_loaded_agents_md_event(&event.category, &event.title) {
+            return None;
+        }
+        self.event_json
+            .get(&event.event_id)
+            .and_then(crate::events::loaded_agents_md_root)
+    }
+
+    /// 点击任务日志 `Loaded AGENTS.md` 的 Root 文本按钮（ADR-323）：在任务所属
+    /// 工作区的编辑区打开这个文件；若事件全屏层正盖着编辑区，先收起它。
+    pub(crate) fn open_event_workspace_file(
+        &mut self,
+        event_id: &str,
+        path: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(task_id) = self
+            .events
+            .iter()
+            .find(|event| event.event_id == event_id)
+            .map(|event| event.task_id.clone())
+        else {
+            return;
+        };
+        self.event_fullscreen = None;
+        self.task_pane.panel_fullscreen = false;
+        match self.ensure_task_editor(&task_id, window, cx) {
+            Ok(()) => {
+                self.show_workbench_file_pane();
+                self.open_code_file(path, window, cx);
+            }
+            Err(error) => {
+                self.task_notice = Some(error);
+            }
+        }
+        cx.notify();
     }
 
     /// The 全屏 overlay: the same detail filling the whole window, an × in the

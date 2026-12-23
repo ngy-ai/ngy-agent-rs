@@ -114,7 +114,7 @@ pub(crate) fn full_file_task_diff(
 impl Shell {
     /// 让编辑区上下文切到任务所属工作区；停靠态下若右侧面板被收起，先展开
     /// 资源管理面板，文件列才有位置出现（与点击输入框文件 chip 同一路径）。
-    fn ensure_task_change_editor(
+    pub(crate) fn ensure_task_editor(
         &mut self,
         task_id: &str,
         window: &mut Window,
@@ -164,7 +164,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
-        self.ensure_task_change_editor(task_id, window, cx)?;
+        self.ensure_task_editor(task_id, window, cx)?;
         self.show_workbench_file_pane();
         let exists = self
             .code_media_abs_path(path)
@@ -258,7 +258,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
-        self.ensure_task_change_editor(task_id, window, cx)?;
+        self.ensure_task_editor(task_id, window, cx)?;
         self.show_workbench_file_pane();
         let key = task_diff_tab_key(task_id, path);
         if let Some(existing) = self

@@ -183,6 +183,10 @@ pub(crate) struct EventTextContext<'a> {
     pub(crate) overrides: &'a HashMap<String, String>,
     pub(crate) expanded: &'a HashSet<String>,
     pub(crate) weak: WeakEntity<Shell>,
+    /// `Loaded AGENTS.md` 事件里的 `root` 相对路径（ADR-323）：命中时友好展示
+    /// 把该值画成文本按钮，点一下在编辑区打开这个工作区里的文件；独立窗口没有
+    /// Shell 上下文，传 `None`。
+    pub(crate) loaded_agents_md_root: Option<&'a str>,
 }
 
 /// 一个文本块：有工具上下文时加变换 chip 行、清洗入口与长文本折叠；没有时退回

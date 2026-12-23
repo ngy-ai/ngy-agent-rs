@@ -95,18 +95,24 @@ pub(crate) fn render_friendly_with(
         );
     }
     if !view.fields.is_empty() {
-        block = block.child(render_rows(theme, &view.fields, lang));
+        block = block.child(render_rows(theme, &view.fields, lang, context));
     }
     block.child(render_sections(theme, &view.sections, true, lang, context))
 }
 
-fn render_rows(theme: &Theme, rows: &[crate::events::Field], lang: Lang) -> Div {
+fn render_rows(
+    theme: &Theme,
+    rows: &[crate::events::Field],
+    lang: Lang,
+    context: Option<&EventTextContext<'_>>,
+) -> Div {
     let caption = |text: &'static str| {
         div()
             .text_xs()
             .text_color(theme.muted_foreground)
             .child(text)
     };
+    let root_label = crate::events::loaded_agents_md_root_label(lang);
     let mut table = table_frame(theme).w_full().min_w(px(0.));
     // 两列表头让这一块读作字段表，而不是一串 `Key：Value` 文本。列宽与数据行
     // 共用 EVENT_FIELD_LABEL_WIDTH，标签与值不会在表头/行之间错开。
@@ -138,6 +144,33 @@ fn render_rows(theme: &Theme, rows: &[crate::events::Field], lang: Lang) -> Div 
         if index > 0 {
             line = line.border_t_1().border_color(theme.border);
         }
+        let value = if let Some((context, root)) = context.and_then(|context| {
+            context
+                .loaded_agents_md_root
+                .filter(|_| row.label == root_label)
+                .map(|root| (context, root))
+        }) {
+            render_loaded_agents_md_link(root, &row.value, lang, context)
+        } else if row.mono {
+            // Ids、路径、命令这类值没有可断的词，正常折行而不是省略——
+            // 省略会把路径里最有信息量的中段藏掉。
+            div()
+                .flex_1()
+                .text_xs()
+                .min_w(px(0.))
+                .whitespace_normal()
+                .child(row.value.clone())
+                .into_any_element()
+        } else {
+            div()
+                .flex_1()
+                .text_xs()
+                .min_w(px(0.))
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .child(row.value.clone())
+                .into_any_element()
+        };
         line = line
             .child(
                 div()
@@ -151,27 +184,47 @@ fn render_rows(theme: &Theme, rows: &[crate::events::Field], lang: Lang) -> Div 
                     .whitespace_normal()
                     .child(row.label.clone()),
             )
-            .child(if row.mono {
-                // Ids、路径、命令这类值没有可断的词，正常折行而不是省略——
-                // 省略会把路径里最有信息量的中段藏掉。
-                div()
-                    .flex_1()
-                    .text_xs()
-                    .min_w(px(0.))
-                    .whitespace_normal()
-                    .child(row.value.clone())
-            } else {
-                div()
-                    .flex_1()
-                    .text_xs()
-                    .min_w(px(0.))
-                    .whitespace_nowrap()
-                    .text_ellipsis()
-                    .child(row.value.clone())
-            });
+            .child(value);
         table = table.child(line);
     }
     table
+}
+
+/// `Loaded AGENTS.md` 的 `Root` 字段（ADR-323）：工作区相对路径画成文本按钮，
+/// 点击在编辑区打开这个任务所属工作区的文件。
+fn render_loaded_agents_md_link(
+    root: &str,
+    label: &str,
+    lang: Lang,
+    context: &EventTextContext<'_>,
+) -> AnyElement {
+    let target = context.weak.clone();
+    let event_id = context.event_id.to_string();
+    let path = root.to_string();
+    let button = Button::new(SharedString::from(format!(
+        "event-agents-md-{}-{path}",
+        context.event_id
+    )))
+    .text()
+    .compact()
+    .text_xs()
+    .label(label.to_string())
+    .tooltip(tr(lang, "codeMenuOpen"))
+    .on_click(move |_, window, cx| {
+        cx.stop_propagation();
+        let target = target.clone();
+        let event_id = event_id.clone();
+        let path = path.clone();
+        let _ = target.update(cx, |this, cx| {
+            this.open_event_workspace_file(&event_id, &path, window, cx);
+            cx.notify();
+        });
+    });
+    h_flex()
+        .flex_1()
+        .min_w(px(0.))
+        .child(button)
+        .into_any_element()
 }
 
 /// The sections, laid out under the headline. Also the standalone window's
@@ -219,7 +272,7 @@ pub(crate) fn render_sections(
                     ),
             )
             .child(match section.kind {
-                SectionKind::Entries => render_rows(theme, &section.rows, lang),
+                SectionKind::Entries => render_rows(theme, &section.rows, lang, None),
                 SectionKind::Blocks => {
                     let mut items = v_flex().w_full().min_w(px(0.)).gap_1();
                     for (item_index, item) in section.items.iter().enumerate() {
