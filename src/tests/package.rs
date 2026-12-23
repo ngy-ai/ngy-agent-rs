@@ -231,7 +231,12 @@ fn windows_installer_speaks_the_six_app_languages() {
 // 安装器、按自动更新助手的实参覆盖安装并核对 DisplayVersion / 目录 / 语言 / 单一卸载项。
 #[test]
 fn release_smoke_script_is_wired() {
-    let script = include_str!("../../tools/release_smoke.ps1");
+    let script = format!(
+        "{}\n{}\n{}",
+        include_str!("../../tools/release_smoke.ps1"),
+        include_str!("../../tools/release_smoke_lib.ps1"),
+        include_str!("../../tools/signing.ps1"),
+    );
     for needle in [
         "latest.json",
         "ConvertFrom-Json",
@@ -291,13 +296,13 @@ fn release_smoke_script_is_wired() {
     ] {
         assert!(
             script.contains(needle),
-            "tools/release_smoke.ps1 missing {needle}"
+            "release smoke scripts missing {needle}"
         );
     }
     for lang in ["en", "zh_CN", "zh_TW", "fr", "de", "ru"] {
         assert!(
             script.contains(&format!("\"{lang}\"")),
-            "tools/release_smoke.ps1 missing language {lang}"
+            "release smoke scripts missing language {lang}"
         );
     }
     for isl in [
@@ -308,10 +313,7 @@ fn release_smoke_script_is_wired() {
         "German.isl",
         "Russian.isl",
     ] {
-        assert!(
-            script.contains(isl),
-            "tools/release_smoke.ps1 missing {isl}"
-        );
+        assert!(script.contains(isl), "release smoke scripts missing {isl}");
     }
     let readme = include_str!("../../README.md");
     for needle in [
@@ -339,6 +341,8 @@ fn release_smoke_script_is_wired() {
 #[test]
 fn optional_code_signing_is_wired() {
     let package = include_str!("../../tools/package.ps1");
+    let signing = include_str!("../../tools/signing.ps1");
+    let signing_source = format!("{package}\n{signing}");
     for needle in [
         "NGY_SIGN_CERT",
         "NGY_SIGN_PASS",
@@ -362,8 +366,8 @@ fn optional_code_signing_is_wired() {
         "return $thumbprint",
     ] {
         assert!(
-            package.contains(needle),
-            "tools/package.ps1 missing {needle}"
+            signing_source.contains(needle),
+            "signing scripts missing {needle}"
         );
     }
     let sign_exe = package
