@@ -18,9 +18,7 @@ fn the_brand_subtitle_says_admin_console_in_every_language() {
     for lang in i18n::LOCALES {
         let text = i18n::tr(lang, "appSubtitle");
         assert!(
-            !text.to_lowercase().contains("web")
-                && !text.contains("網頁")
-                && !text.contains("Веб"),
+            !text.to_lowercase().contains("web") && !text.contains("網頁") && !text.contains("Веб"),
             "{} 的副标题仍带 Web 口径：{text}",
             lang.code()
         );

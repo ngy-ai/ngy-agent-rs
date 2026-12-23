@@ -242,9 +242,7 @@ impl Shell {
                         weak.clone(),
                     )))
                     .child(div().flex_1().child(
-                        if self.data.models.is_empty()
-                            && self.schedule_model_choice.is_none()
-                        {
+                        if self.data.models.is_empty() && self.schedule_model_choice.is_none() {
                             v_flex()
                                 .gap_1()
                                 .child(
@@ -509,8 +507,7 @@ impl Shell {
         // and holding `&self.schedule_model_choice` across it would borrow the whole
         // shell twice.
         let Some(model_id) = required_schedule_model(self.schedule_model_choice.as_deref()) else {
-            self.schedule_write_error =
-                Some(tr(self.lang, "guiScheduleModelRequired").to_string());
+            self.schedule_write_error = Some(tr(self.lang, "guiScheduleModelRequired").to_string());
             return;
         };
         let workspace_id = self.schedule_workspace_choice.clone();
