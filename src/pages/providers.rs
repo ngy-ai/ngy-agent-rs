@@ -140,18 +140,25 @@ impl Shell {
                 );
 
             let provider_id = provider.provider_id.clone();
+            let view_id = provider.provider_id.clone();
             let edit_id = provider.provider_id.clone();
             let delete_id = provider.provider_id.clone();
+            let view_target = weak.clone();
             let edit_target = weak.clone();
             let delete_target = weak.clone();
             // 删除不再在行内二次点亮：确认交给模态层（ADR-070），所以这里恒为 false。
-            row = row.child(row_actions(
+            row = row.child(row_actions_with_view(
                 theme,
                 self.lang,
                 "provider",
                 &provider_id,
-                false,
                 PROVIDER_ACTIONS_WIDTH,
+                move |_, app| {
+                    let _ = view_target.update(app, |this, cx| {
+                        this.open_provider_view(&view_id);
+                        cx.notify();
+                    });
+                },
                 move |window, app| {
                     let _ = edit_target.update(app, |this, cx| {
                         this.open_provider_editor(edit_id.clone(), window, cx);
@@ -286,6 +293,8 @@ impl Shell {
         self.provider_editing = None;
         self.provider_write_error = None;
         self.provider_delete_pending = None;
+        self.provider_view = None;
+        self.provider_view_key_length = None;
         self.provider_protocol = "openai".to_string();
         self.provider_clear_key = false;
         self.provider_key_length = None;
@@ -322,6 +331,8 @@ impl Shell {
         self.provider_editing = Some(provider.provider_id.clone());
         self.provider_write_error = None;
         self.provider_delete_pending = None;
+        self.provider_view = None;
+        self.provider_view_key_length = None;
         self.provider_protocol = provider.protocol.clone();
         self.provider_clear_key = false;
         self.provider_key_length = self.store.as_ref().and_then(|store| {
@@ -452,6 +463,8 @@ impl Shell {
     /// 可能在对话框开着的时候被别的进程删掉——存下名字，问题至少指着用户点的那一行。
     pub(crate) fn open_provider_delete(&mut self, provider_id: String) {
         self.provider_write_error = None;
+        self.provider_view = None;
+        self.provider_view_key_length = None;
         let name = self
             .data
             .providers
@@ -460,6 +473,32 @@ impl Shell {
             .map(|provider| provider.name.clone())
             .unwrap_or_default();
         self.provider_delete_pending = Some((provider_id, name));
+    }
+
+    /// 点「查看」：把这一行抄进只读模态层；API Key 只记长度，不回显密钥本身。
+    pub(crate) fn open_provider_view(&mut self, provider_id: &str) {
+        let Some(provider) = provider_view_snapshot(&self.data.providers, provider_id) else {
+            return;
+        };
+        let key_length = self.store.as_ref().and_then(|store| {
+            store
+                .provider_api_key_length(&provider.provider_id)
+                .ok()
+                .flatten()
+        });
+        self.provider_view = Some(provider);
+        self.provider_view_key_length = key_length;
+        self.provider_form_open = false;
+        self.provider_editing = None;
+        self.provider_delete_pending = None;
+        self.provider_write_error = None;
+        self.provider_clear_key = false;
+    }
+
+    /// 关闭查看层 / 点遮罩：只收层，不写库。
+    pub(crate) fn cancel_provider_view(&mut self) {
+        self.provider_view = None;
+        self.provider_view_key_length = None;
     }
 
     /// 取消按钮与点遮罩共用（ADR-091）：只收层，什么都不写。

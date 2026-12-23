@@ -1437,5 +1437,12 @@
   "guiUpdateManualCheck": "Manual check only",
   "guiUpdateManualCheckHint": "Only check when I click Check for updates",
   "guiUpdateNotes": "View release notes",
-  "guiUpdateNotesTitle": "Release notes"
+  "guiUpdateNotesTitle": "Release notes",
+  "guiProviderId": "Provider ID",
+  "guiProviderViewHint": "Provider details",
+  "guiSkillViewHint": "Skill details",
+  "guiAgentId": "Agent ID",
+  "guiAgentViewHint": "Agent details",
+  "guiWorkspaceId": "Workspace ID",
+  "guiWorkspaceViewHint": "Workspace details"
 }

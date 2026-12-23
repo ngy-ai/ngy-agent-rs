@@ -112,6 +112,9 @@ pub(crate) struct Shell {
     /// 待确认删除的智能体：`(agent_id, name)`，与 `workspace_delete_pending`
     /// 同形——移除走模态层而不是行内两击（ADR-108）。
     pub(crate) agent_delete_pending: Option<(String, String)>,
+    /// 正在查看的智能体（只读详情模态层）。点行末「查看」时抄一份快照，
+    /// 之后列表刷新不会换掉层里的内容。
+    pub(crate) agent_view: Option<Agent>,
     /// 工作区页。一个工作区是两个字段：名称与根路径。表单与移除确认都是**窗口级
     /// 模态层**（ADR-082，形状同 ADR-079）：`render` 按这两个标志决定挂不挂
     /// `workspace_modal` / `workspace_delete_modal`，遮罩点一下就收。
@@ -139,6 +142,8 @@ pub(crate) struct Shell {
     /// 问不带名字的那一句（ADR-112）。`Some(name)` 是前者，`None` 是后者；外层 `None`
     /// 仍是「没有确认层」。
     pub(crate) workspace_delete_pending: Option<(String, Option<String>)>,
+    /// 正在查看的工作区（只读详情模态层）；点行末「查看」时抄一份快照。
+    pub(crate) workspace_view: Option<Workspace>,
     /// 提供商页：一张表单两种模式（新建 / 编辑同一行），`provider_editing` 决定走哪个
     /// 方法。`provider_protocol` 是 chip 行的当前值，`provider_key_length` 只在编辑时
     /// 有值——密钥本身不读出来，表单只报「已配置（N 字符）」。
@@ -161,6 +166,10 @@ pub(crate) struct Shell {
     /// 「确认删除该 Provider？ (名字)」，与源那句一字不差；列表刷新后这个 id 可能
     /// 已经不在了，`None` 就是「没有对话框」。
     pub(crate) provider_delete_pending: Option<(String, String)>,
+    /// 正在查看的提供商（只读详情模态层）与点开那一刻的 API Key 长度。
+    /// 密钥本身不回显，查看层只显示「已配置（N 字符）」或「未配置」。
+    pub(crate) provider_view: Option<Provider>,
+    pub(crate) provider_view_key_length: Option<i64>,
     /// 模型页。提供商是 chip 选择（一行必须挂在某个端点上），三个开关是布尔，
     /// 两个上限是文本输入。
     ///
@@ -483,6 +492,8 @@ pub(crate) struct Shell {
     /// 可以在两个根文件夹下各有一份，重新扫描也会改行序。`None` 就是「没有确认层」。
     pub(crate) skill_delete_pending: Option<(String, String)>,
     pub(crate) skill_delete_error: Option<String>,
+    /// 正在查看的技能（只读详情模态层）；按 `(root, name)` 从列表抄下整行快照。
+    pub(crate) skill_view: Option<Skill>,
     /// The skills page's search box and scope, the same arrangement as the memories
     /// one: the input state owns the text, the shell only remembers which scope reads
     /// it, and dropping the subscription would make the list lag one keystroke.

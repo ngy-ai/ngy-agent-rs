@@ -61,9 +61,11 @@ impl Shell {
         }
         for workspace in &matched {
             let workspace_id = workspace.workspace_id.clone();
+            let view_id = workspace.workspace_id.clone();
             let edit_id = workspace.workspace_id.clone();
             let delete_id = workspace.workspace_id.clone();
             let open_target = weak.clone();
+            let view_target = weak.clone();
             let edit_target = weak.clone();
             let delete_target = weak.clone();
             let row = h_flex()
@@ -103,13 +105,19 @@ impl Shell {
                         .text_color(theme.muted_foreground)
                         .child(workspace.session_count.to_string()),
                 )
-                .child(row_actions(
+                .child(row_actions_with_view(
                     theme,
                     self.lang,
                     "workspace",
                     &workspace_id,
-                    false,
                     WORKSPACE_ACTIONS_WIDTH,
+                    move |_, app| {
+                        app.stop_propagation();
+                        let _ = view_target.update(app, |this, cx| {
+                            this.open_workspace_view(&view_id);
+                            cx.notify();
+                        });
+                    },
                     move |window, app| {
                         // 行整条是任务台的入口；点编辑不该顺手跳过去。
                         app.stop_propagation();
@@ -303,6 +311,178 @@ impl Shell {
             )
             .into_any_element()
     }
+
+    /// 查看工作区的只读模态层：名称、ID、根路径、会话数与创建 / 更新时间。
+    ///
+    /// 形状照同页的表单 / 移除确认层：挂在窗口根上，遮罩可点即收，卡片自己
+    /// `occlude`。内容抄的是点「查看」那一刻的快照。
+    pub(crate) fn workspace_view_modal(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let Some(workspace) = &self.workspace_view else {
+            return div().into_any_element();
+        };
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let dismiss_target = weak.clone();
+        let close_target = weak;
+        let basic = v_flex()
+            .w_full()
+            .gap_2()
+            .child(view_section(theme, tr(self.lang, "taskDetailBasic")))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "workspaceListName"),
+                view_value(&workspace.name),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "guiWorkspaceId"),
+                view_mono_value(theme, &workspace.workspace_id),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "workspaceListRoot"),
+                view_mono_value(theme, &workspace.root_path),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "workspaceListSessions"),
+                view_value(&workspace.session_count.to_string()),
+            ));
+        let timestamps = v_flex()
+            .w_full()
+            .gap_2()
+            .child(view_section(theme, tr(self.lang, "guiTimestamps")))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "taskListColumnCreated"),
+                view_value(&view_time(&workspace.created_at)),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "memoryListUpdated"),
+                view_value(&view_time(&workspace.updated_at)),
+            ));
+        let title = if workspace.name.trim().is_empty() {
+            "-"
+        } else {
+            workspace.name.trim()
+        };
+        let card = v_flex()
+            .id("workspace-view-card")
+            .occlude()
+            .w(px(WORKSPACE_VIEW_WIDTH))
+            .max_h_full()
+            .overflow_y_scroll()
+            .p_4()
+            .rounded_lg()
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.background)
+            .child(
+                h_flex()
+                    .w_full()
+                    .items_center()
+                    .justify_between()
+                    .gap_3()
+                    .pb_3()
+                    .border_b_1()
+                    .border_color(theme.border)
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .min_w(px(0.))
+                            .child(
+                                div()
+                                    .text_base()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .whitespace_normal()
+                                    .child(title.to_string()),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.muted_foreground)
+                                    .child(tr(self.lang, "guiWorkspaceViewHint")),
+                            ),
+                    )
+                    .child(
+                        action_button(theme, tr(self.lang, "dialogClose"), false)
+                            .id("close-workspace-view")
+                            .click(theme, move |_, _, app| {
+                                let _ = close_target.update(app, |this, cx| {
+                                    this.cancel_workspace_view();
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            )
+            .child(
+                v_flex()
+                    .w_full()
+                    .gap_4()
+                    .pt_4()
+                    .child(basic)
+                    .child(timestamps),
+            );
+        div()
+            .id("workspace-view-modal")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .child(
+                div()
+                    .id("workspace-view-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .bg(theme.overlay)
+                    .on_any_mouse_down(move |_, _, app| {
+                        let _ = dismiss_target.update(app, |this, cx| {
+                            this.cancel_workspace_view();
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .p_4()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(card),
+            )
+            .into_any_element()
+    }
+
+    /// 点「查看」：把这一行抄进只读模态层；找不到就什么都不开。
+    pub(crate) fn open_workspace_view(&mut self, workspace_id: &str) {
+        let Some(workspace) = workspace_view_snapshot(&self.data.workspaces, workspace_id) else {
+            return;
+        };
+        self.workspace_view = Some(workspace);
+        self.workspace_form_open = false;
+        self.workspace_editing = None;
+        self.workspace_delete_pending = None;
+        self.workspace_write_error = None;
+        self.workspace_create_binds_session = false;
+    }
+
+    /// 关闭查看层 / 点遮罩：只收层，不写库。
+    pub(crate) fn cancel_workspace_view(&mut self) {
+        self.workspace_view = None;
+    }
+}
+
+/// 打开查看层前先抄下这一行：之后列表刷新不会换掉层里的内容。
+pub(crate) fn workspace_view_snapshot(
+    workspaces: &[Workspace],
+    workspace_id: &str,
+) -> Option<Workspace> {
+    workspaces
+        .iter()
+        .find(|workspace| workspace.workspace_id == workspace_id)
+        .cloned()
 }
 
 /// 工作区表的表头：四列与行里的四个格子一一对位。

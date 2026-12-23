@@ -15,6 +15,7 @@ pub(crate) mod select;
 pub(crate) mod tables;
 pub(crate) mod tool_test;
 pub(crate) mod tools;
+pub(crate) mod views;
 
 pub(crate) use cards::*;
 pub(crate) use event_badges::*;
@@ -25,6 +26,7 @@ pub(crate) use select::*;
 pub(crate) use tables::*;
 pub(crate) use tool_test::*;
 pub(crate) use tools::*;
+pub(crate) use views::*;
 
 use crate::*;
 use chrono::Datelike as _;

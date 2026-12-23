@@ -1437,5 +1437,12 @@
   "guiUpdateManualCheck": "Nur manuell prüfen",
   "guiUpdateManualCheckHint": "Nur prüfen, wenn ich auf Nach Updates suchen klicke",
   "guiUpdateNotes": "Versionshinweise anzeigen",
-  "guiUpdateNotesTitle": "Versionshinweise"
+  "guiUpdateNotesTitle": "Versionshinweise",
+  "guiProviderId": "Anbieter-ID",
+  "guiProviderViewHint": "Anbieterdetails",
+  "guiSkillViewHint": "Skill-Details",
+  "guiAgentId": "Agent-ID",
+  "guiAgentViewHint": "Agentdetails",
+  "guiWorkspaceId": "Arbeitsbereich-ID",
+  "guiWorkspaceViewHint": "Arbeitsbereichdetails"
 }

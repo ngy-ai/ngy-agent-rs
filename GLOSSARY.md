@@ -226,6 +226,7 @@
 | memory view modal | 记忆查看层：记忆页点行或 `Recalled memories` 友好展示点记忆名，弹出只读模态窗口展示名称 / 类型 / 描述 / 更新时间 / 创建信息 / 来源任务 / 正文；与新建编辑表单、删除确认、记忆设置互斥，渲染在事件全屏之后 | `Shell::memory_view_modal` + `Shell::{open_memory_view, open_memory_view_by_name, close_memory_view}` + `pages::tasks::event_detail_render::{render_memory_names_block, render_memory_name_links}`（ADR-321） |
 | ADR | 架构 / 行为决定记录：每条一个文件 `docs/adr/ADR-<编号>.md`（首行 `# ADR-<编号> — 标题`），`DECISIONS.md` 只留约定与索引；编号只增不改，历史重号条目按出现顺序用 `-2` / `-3` 文件后缀区分 | `docs/adr/` + `DECISIONS.md`（ADR-328） |
 | update check preference | 启动时自动检查更新的窗口偏好：`ui.json` 的 `updateCheck`（默认 true），外观与语言页「更新」区切换；关闭后只保留侧栏「检查更新」手动入口 | `UiPrefs::update_check` + `Shell::update_check` + `pages::appearance`（ADR-330） |
+| manager view | 提供商 / 技能 / 智能体 / 工作区四页的只读查看层：行末「查看」打开，640 宽窗口根模态层展示该行快照（提供商含 API Key 长度、技能含路径 / 根文件夹、智能体含系统提示词与工具 / 技能 / MCP、工作区含根路径 / 会话数），遮罩可点、卡片 `occlude`，与各自表单 / 删除确认互斥 | `Shell::{provider_view, provider_view_key_length, skill_view, agent_view, workspace_view}` + `pages::{providers_modal, skills_modal, agents, workspaces}` + `ui::views`（ADR-332） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

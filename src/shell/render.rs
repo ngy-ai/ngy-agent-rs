@@ -177,6 +177,9 @@ impl Render for Shell {
         if self.provider_delete_pending.is_some() {
             frame = frame.child(self.provider_delete_modal(cx));
         }
+        if self.provider_view.is_some() {
+            frame = frame.child(self.provider_view_modal(cx));
+        }
         // 黑名单的同一对层（ADR-075）：表单开着就不该有删除确认，所以两者互斥，
         // 顺序只是与上面保持一致。遮罩可以点，卡片自己 `occlude`（ADR-091 同一形状）。
         if self.deny_form_open {
@@ -223,6 +226,9 @@ impl Render for Shell {
         if self.agent_delete_pending.is_some() {
             frame = frame.child(self.agent_delete_modal(cx));
         }
+        if self.agent_view.is_some() {
+            frame = frame.child(self.agent_view_modal(cx));
+        }
         // 工作区页的同一对层（ADR-082）：表单在下、确认在上，两者互斥；遮罩可以点，
         // 卡片自己 `occlude`（与模型页 ADR-079 同一形状）。
         if self.workspace_form_open {
@@ -230,6 +236,9 @@ impl Render for Shell {
         }
         if self.workspace_delete_pending.is_some() {
             frame = frame.child(self.workspace_delete_modal(cx));
+        }
+        if self.workspace_view.is_some() {
+            frame = frame.child(self.workspace_view_modal(cx));
         }
         // 任务台会话列的工作区右键菜单两层（ADR-112）：重命名输入、查看根路径。
         // 遮罩可以点，卡片自己 `occlude`，与工作区页的模态层同一形状。
@@ -269,6 +278,9 @@ impl Render for Shell {
         // 技能页的移除确认层（ADR-104）：遮罩可以点掉，卡片自己 `occlude`。
         if self.skill_delete_pending.is_some() {
             frame = frame.child(self.skill_delete_modal(cx));
+        }
+        if self.skill_view.is_some() {
+            frame = frame.child(self.skill_view_modal(cx));
         }
         // 任务台的两层：删除确认、事件明细的全屏查看。遮罩都可以点，卡片自己
         // `occlude`；删除确认在上（全屏开着时先处理确认层）。

@@ -30,6 +30,7 @@ impl Shell {
     /// Open the dialog on its choose step with fresh inputs and error line.
     pub(crate) fn open_skill_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.skill_add_open = true;
+        self.skill_view = None;
         self.skill_add_step = SkillAddStep::Choose;
         self.skill_add_error = None;
         self.skill_add_busy = false;

@@ -43,6 +43,7 @@ mod file_editors;
 mod icons;
 mod image_view;
 mod layout;
+mod manager_views;
 mod markdown;
 mod material_icons;
 mod mcp_tool_test;

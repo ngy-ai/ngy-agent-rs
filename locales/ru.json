@@ -1437,5 +1437,12 @@
   "guiUpdateManualCheck": "Только вручную",
   "guiUpdateManualCheckHint": "Проверять только при нажатии «Проверить обновления»",
   "guiUpdateNotes": "Посмотреть описание обновления",
-  "guiUpdateNotesTitle": "Описание обновления"
+  "guiUpdateNotesTitle": "Описание обновления",
+  "guiProviderId": "ID провайдера",
+  "guiProviderViewHint": "Детали провайдера",
+  "guiSkillViewHint": "Детали навыка",
+  "guiAgentId": "ID агента",
+  "guiAgentViewHint": "Детали агента",
+  "guiWorkspaceId": "ID рабочей области",
+  "guiWorkspaceViewHint": "Детали рабочей области"
 }

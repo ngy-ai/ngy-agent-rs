@@ -124,7 +124,9 @@ impl Shell {
                 );
 
             let agent_id = agent.agent_id.clone();
+            let view_id = agent.agent_id.clone();
             let edit_id = agent.agent_id.clone();
+            let view_target = weak.clone();
             let edit_target = weak.clone();
             let delete_target = weak.clone();
             let mut actions = h_flex()
@@ -134,43 +136,57 @@ impl Shell {
                 .items_center()
                 .justify_end()
                 .child(
-                    div()
-                        .id(SharedString::from(format!("edit-agent-{edit_id}")))
-                        .px_2()
-                        .py_1()
-                        .rounded_md()
-                        .border_1()
-                        .border_color(theme.border)
-                        .text_xs()
-                        .cursor_pointer()
-                        .child(tr(self.lang, "scheduleEdit"))
-                        .click(theme, move |_, window, app| {
-                            let _ = edit_target.update(app, |this, cx| {
-                                this.open_agent_editor(edit_id.clone(), window, cx);
-                                cx.notify();
-                            });
-                        }),
+                    row_action_chip(
+                        theme,
+                        "view",
+                        "agent",
+                        &agent_id,
+                        tr(self.lang, "guiView"),
+                        false,
+                        false,
+                    )
+                    .click(theme, move |_, _, app| {
+                        let _ = view_target.update(app, |this, cx| {
+                            this.open_agent_view(&view_id);
+                            cx.notify();
+                        });
+                    }),
+                )
+                .child(
+                    row_action_chip(
+                        theme,
+                        "edit",
+                        "agent",
+                        &agent_id,
+                        tr(self.lang, "scheduleEdit"),
+                        false,
+                        false,
+                    )
+                    .click(theme, move |_, window, app| {
+                        let _ = edit_target.update(app, |this, cx| {
+                            this.open_agent_editor(edit_id.clone(), window, cx);
+                            cx.notify();
+                        });
+                    }),
                 );
             if !agent.is_builtin {
                 actions = actions.child(
-                    div()
-                        .id(SharedString::from(format!("delete-agent-{agent_id}")))
-                        .px_2()
-                        .py_1()
-                        .rounded_md()
-                        .border_1()
-                        .border_color(theme.border)
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .cursor_pointer()
-                        .child(tr(self.lang, "permissionRulesRemove"))
-                        .click(theme, move |_, _, app| {
-                            let agent_id = agent_id.clone();
-                            let _ = delete_target.update(app, |this, cx| {
-                                this.open_agent_delete(agent_id);
-                                cx.notify();
-                            });
-                        }),
+                    row_action_chip(
+                        theme,
+                        "delete",
+                        "agent",
+                        &agent_id,
+                        tr(self.lang, "permissionRulesRemove"),
+                        false,
+                        true,
+                    )
+                    .click(theme, move |_, _, app| {
+                        let agent_id = agent_id.clone();
+                        let _ = delete_target.update(app, |this, cx| {
+                            this.open_agent_delete(agent_id);
+                            cx.notify();
+                        });
+                    }),
                 );
             }
             row = row.child(actions);
@@ -251,6 +267,180 @@ impl Shell {
                             .bg(theme.background)
                             .child(self.agent_form(theme, weak)),
                     ),
+            )
+            .into_any_element()
+    }
+
+    /// 查看智能体的只读模态层：基础信息、系统提示词、工具 / 技能 / MCP 与时间。
+    ///
+    /// 形状照同页的表单 / 移除确认层：挂在窗口根上，遮罩可点即收，卡片自己
+    /// `occlude`。内容抄的是点「查看」那一刻的快照。
+    pub(crate) fn agent_view_modal(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let Some(agent) = &self.agent_view else {
+            return div().into_any_element();
+        };
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let dismiss_target = weak.clone();
+        let close_target = weak;
+        let basic = v_flex()
+            .w_full()
+            .gap_2()
+            .child(view_section(theme, tr(self.lang, "taskDetailBasic")))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "agentListName"),
+                view_value(&agent.name),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "guiAgentId"),
+                view_mono_value(theme, &agent.agent_id),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "agentFormIcon"),
+                view_mono_value(theme, &agent.icon),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "agentFormDescription"),
+                view_lines(&agent.description),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "agentBuiltin"),
+                view_flag(theme, agent.is_builtin, self.lang),
+            ));
+        let prompt = v_flex()
+            .w_full()
+            .gap_2()
+            .child(view_section(theme, tr(self.lang, "agentFormPrompt")))
+            .child(view_text_block(theme, &agent.system_prompt));
+        let config = v_flex()
+            .w_full()
+            .gap_2()
+            .child(view_section(theme, tr(self.lang, "guiCapabilities")))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "agentListTools"),
+                view_lines(&agent_tools_summary(agent.tool_names.as_deref(), self.lang)),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "agentListSkills"),
+                view_lines(&join_or_dash(&agent.skill_names)),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "agentListMcp"),
+                view_lines(&agent_mcp_summary(&agent.mcp_servers)),
+            ));
+        let timestamps = v_flex()
+            .w_full()
+            .gap_2()
+            .child(view_section(theme, tr(self.lang, "guiTimestamps")))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "taskListColumnCreated"),
+                view_value(&view_time(&agent.created_at)),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "memoryListUpdated"),
+                view_value(&view_time(&agent.updated_at)),
+            ));
+        let title = if agent.name.trim().is_empty() {
+            "-"
+        } else {
+            agent.name.trim()
+        };
+        let card = v_flex()
+            .id("agent-view-card")
+            .occlude()
+            .w(px(AGENT_VIEW_WIDTH))
+            .max_h_full()
+            .overflow_y_scroll()
+            .p_4()
+            .rounded_lg()
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.background)
+            .child(
+                h_flex()
+                    .w_full()
+                    .items_center()
+                    .justify_between()
+                    .gap_3()
+                    .pb_3()
+                    .border_b_1()
+                    .border_color(theme.border)
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .min_w(px(0.))
+                            .child(
+                                div()
+                                    .text_base()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .whitespace_normal()
+                                    .child(title.to_string()),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.muted_foreground)
+                                    .child(tr(self.lang, "guiAgentViewHint")),
+                            ),
+                    )
+                    .child(
+                        action_button(theme, tr(self.lang, "dialogClose"), false)
+                            .id("close-agent-view")
+                            .click(theme, move |_, _, app| {
+                                let _ = close_target.update(app, |this, cx| {
+                                    this.cancel_agent_view();
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            )
+            .child(
+                v_flex()
+                    .w_full()
+                    .gap_4()
+                    .pt_4()
+                    .child(basic)
+                    .child(prompt)
+                    .child(config)
+                    .child(timestamps),
+            );
+        div()
+            .id("agent-view-modal")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .child(
+                div()
+                    .id("agent-view-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .bg(theme.overlay)
+                    .on_any_mouse_down(move |_, _, app| {
+                        let _ = dismiss_target.update(app, |this, cx| {
+                            this.cancel_agent_view();
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .p_4()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(card),
             )
             .into_any_element()
     }
@@ -366,5 +556,80 @@ impl Shell {
             .list_agents()
             .map_err(|error| trf(lang, "guiLoadAgentsFailed", &[&error.to_string()]))?;
         Ok(())
+    }
+
+    /// 点「查看」：把这一行抄进只读模态层；找不到就什么都不开。
+    pub(crate) fn open_agent_view(&mut self, agent_id: &str) {
+        let Some(agent) = agent_view_snapshot(&self.data.agents, agent_id) else {
+            return;
+        };
+        self.agent_view = Some(agent);
+        self.agent_form_open = false;
+        self.agent_editing = None;
+        self.agent_delete_pending = None;
+        self.agent_write_error = None;
+    }
+
+    /// 关闭查看层 / 点遮罩：只收层，不写库。
+    pub(crate) fn cancel_agent_view(&mut self) {
+        self.agent_view = None;
+    }
+}
+
+/// 打开查看层前先抄下这一行：之后列表刷新不会换掉层里的内容。
+pub(crate) fn agent_view_snapshot(agents: &[Agent], agent_id: &str) -> Option<Agent> {
+    agents
+        .iter()
+        .find(|agent| agent.agent_id == agent_id)
+        .cloned()
+}
+
+/// 工具列的口径：`None` 是「全部工具」，显式空列表才是「没有工具」。
+pub(crate) fn agent_tools_summary(tool_names: Option<&[String]>, lang: Lang) -> String {
+    match tool_names {
+        None => tr(lang, "agentAllTools").to_string(),
+        Some(names) => join_or_dash(names),
+    }
+}
+
+/// 把智能体保存的 MCP 快照逐条写成「名称 · 传输 · 目标」，空列表画 `-`。
+pub(crate) fn agent_mcp_summary(servers: &[serde_json::Value]) -> String {
+    let mut lines = Vec::new();
+    for server in servers {
+        let Some(map) = server.as_object() else {
+            continue;
+        };
+        let text = |key: &str| {
+            map.get(key)
+                .and_then(|value| value.as_str())
+                .unwrap_or("")
+                .trim()
+        };
+        let name = text("name");
+        let name = if name.is_empty() {
+            text("mcp_id")
+        } else {
+            name
+        };
+        if name.is_empty() {
+            continue;
+        }
+        let transport = text("transport");
+        let target = text("target");
+        let mut parts = vec![name.to_string()];
+        if !transport.is_empty() {
+            parts.push(transport.to_string());
+        }
+        if !target.is_empty() {
+            parts.push(target.to_string());
+        }
+        if !parts.is_empty() {
+            lines.push(parts.join(" · "));
+        }
+    }
+    if lines.is_empty() {
+        "-".to_string()
+    } else {
+        lines.join("\n")
     }
 }

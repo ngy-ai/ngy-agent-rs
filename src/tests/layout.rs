@@ -55,8 +55,7 @@ mod layout_budget {
             &[AGENT_NAME_WIDTH, AGENT_MCP_WIDTH, AGENT_ACTIONS_WIDTH],
             240.,
         );
-        // Write mode adds the remove column; read mode does not, so the budget uses
-        // the wider of the two.
+        // 技能行是「查看 / 移除」两枚按钮，操作列 160；描述列保 200，总和 972 ≤ 977。
         fits(
             "技能",
             &[SKILL_NAME_WIDTH, SKILL_PATH_WIDTH, SKILL_ACTION_WIDTH],
@@ -97,7 +96,8 @@ mod layout_budget {
         // 合并任务面板（ADR-121）：会话列是固定列，任务列表 + 内联详情 / 日志面板
         // 是剩下的弹性列，下限是原列表列与日志列下限之和。
         fits("任务台", &[SESSION_PANE_WIDTH], TASK_CONSOLE_PANE_WIDTH_MIN);
-        // 提供商：Base URL 是唯一的弹性列，200 px 够放一个被省略的 URL。
+        // 提供商：Base URL 是唯一的弹性列，200 px 够放一个被省略的 URL；操作列
+        // 三枚按钮（查看 / 编辑 / 移除）宽 240，总和 942 ≤ 977。
         fits(
             "提供商",
             &[
@@ -130,7 +130,7 @@ mod layout_budget {
             &[MCP_NAME_WIDTH, MCP_TRANSPORT_WIDTH, MCP_ACTIONS_WIDTH],
             300.,
         );
-        // 工作区：根路径是唯一的弹性列，操作列只在写模式出现，预算用宽的那一档。
+        // 工作区：根路径是唯一的弹性列，操作列三枚按钮（查看 / 编辑 / 移除）宽 240。
         fits(
             "工作区",
             &[

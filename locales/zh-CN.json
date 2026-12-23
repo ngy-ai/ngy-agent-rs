@@ -1437,5 +1437,12 @@
   "guiUpdateManualCheck": "仅手动检查",
   "guiUpdateManualCheckHint": "只有点「检查更新」时才联网检查",
   "guiUpdateNotes": "查看更新说明",
-  "guiUpdateNotesTitle": "更新说明"
+  "guiUpdateNotesTitle": "更新说明",
+  "guiProviderId": "提供商 ID",
+  "guiProviderViewHint": "提供商详情",
+  "guiSkillViewHint": "技能详情",
+  "guiAgentId": "智能体 ID",
+  "guiAgentViewHint": "智能体详情",
+  "guiWorkspaceId": "工作区 ID",
+  "guiWorkspaceViewHint": "工作区详情"
 }

@@ -389,21 +389,44 @@ impl Shell {
         for skill in &visible {
             // Armed by the pair, so a rescan between the clicks cannot move the
             // confirmation onto another root's skill of the same name.
-            let target = weak.clone();
+            let delete_target = weak.clone();
+            let view_target = weak.clone();
             let named_root = skill.root.clone();
             let name = skill.name.clone();
+            let view_root = skill.root.clone();
+            let view_name = skill.name.clone();
             let action = Some(
-                action_button(theme, tr(self.lang, "modelDelete"), true)
-                    .id(SharedString::from(format!(
-                        "skill-delete-{}-{}",
-                        skill.root, skill.name
-                    )))
-                    .click(theme, move |_, _, app| {
-                        let _ = target.update(app, |this, cx| {
-                            this.open_skill_delete(&named_root, &name);
-                            cx.notify();
-                        });
-                    })
+                h_flex()
+                    .w_full()
+                    .gap_2()
+                    .items_center()
+                    .justify_end()
+                    .child(
+                        action_button(theme, tr(self.lang, "guiView"), false)
+                            .id(SharedString::from(format!(
+                                "skill-view-{}-{}",
+                                skill.root, skill.name
+                            )))
+                            .click(theme, move |_, _, app| {
+                                let _ = view_target.update(app, |this, cx| {
+                                    this.open_skill_view(&view_root, &view_name);
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        action_button(theme, tr(self.lang, "modelDelete"), true)
+                            .id(SharedString::from(format!(
+                                "skill-delete-{}-{}",
+                                skill.root, skill.name
+                            )))
+                            .click(theme, move |_, _, app| {
+                                let _ = delete_target.update(app, |this, cx| {
+                                    this.open_skill_delete(&named_root, &name);
+                                    cx.notify();
+                                });
+                            }),
+                    )
                     .into_any_element(),
             );
             rows = rows.child(skill_row(theme, skill, action));
@@ -508,7 +531,24 @@ impl Shell {
     /// 也会改行序，这一对才是技能的唯一身份（删除路由也按它定位）。
     pub(crate) fn open_skill_delete(&mut self, root: &str, name: &str) {
         self.skill_delete_error = None;
+        self.skill_view = None;
         self.skill_delete_pending = Some((root.to_string(), name.to_string()));
+    }
+
+    /// 点「查看」：按 `(root, name)` 抄下这一行，弹出只读详情模态层。
+    pub(crate) fn open_skill_view(&mut self, root: &str, name: &str) {
+        let Some(skill) = skill_view_snapshot(&self.data.skills, root, name) else {
+            return;
+        };
+        self.skill_view = Some(skill);
+        self.skill_add_open = false;
+        self.skill_delete_pending = None;
+        self.skill_delete_error = None;
+    }
+
+    /// 关闭查看层 / 点遮罩：只收层，不写盘。
+    pub(crate) fn cancel_skill_view(&mut self) {
+        self.skill_view = None;
     }
 
     /// 取消 / 点遮罩：收起确认层，什么都不做。

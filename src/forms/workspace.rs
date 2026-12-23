@@ -196,6 +196,7 @@ impl Shell {
         self.workspace_editing = None;
         self.workspace_write_error = None;
         self.workspace_delete_pending = None;
+        self.workspace_view = None;
         self.workspace_create_binds_session = false;
         self.workspace_auto_name = None;
         for input in [&self.workspace_name_input, &self.workspace_root_input] {
@@ -236,6 +237,7 @@ impl Shell {
         self.workspace_editing = Some(workspace.workspace_id.clone());
         self.workspace_write_error = None;
         self.workspace_delete_pending = None;
+        self.workspace_view = None;
         self.workspace_create_binds_session = false;
         self.workspace_auto_name = None;
         self.workspace_name_input.update(cx, |state, cx| {
@@ -334,6 +336,7 @@ impl Shell {
     /// 点「移除」：不写库，只把这一行挂到确认层上（ADR-082）。
     pub(crate) fn open_workspace_delete(&mut self, workspace_id: String) {
         self.workspace_write_error = None;
+        self.workspace_view = None;
         let name = self
             .data
             .workspaces

@@ -68,6 +68,7 @@ impl Shell {
             || self.code.outside_prompt.is_some()
             || self.provider_form_open
             || self.provider_delete_pending.is_some()
+            || self.provider_view.is_some()
             || self.deny_form_open
             || self.deny_delete_pending.is_some()
             || self.permission_form_open
@@ -80,8 +81,10 @@ impl Shell {
             || self.mcp_probe.is_some()
             || self.agent_form_open
             || self.agent_delete_pending.is_some()
+            || self.agent_view.is_some()
             || self.workspace_form_open
             || self.workspace_delete_pending.is_some()
+            || self.workspace_view.is_some()
             || self.workspace_menu.rename_workspace.is_some()
             || self.workspace_menu.root_view.is_some()
             || self.session_menu.rename_session.is_some()
@@ -94,6 +97,7 @@ impl Shell {
             || self.open_memory.is_some()
             || self.skill_add_open
             || self.skill_delete_pending.is_some()
+            || self.skill_view.is_some()
             || self.task_delete_pending.is_some()
             || self.event_fullscreen.is_some()
             || self.event_clean.is_some()

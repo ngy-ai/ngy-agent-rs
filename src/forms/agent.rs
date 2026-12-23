@@ -348,6 +348,7 @@ impl Shell {
         self.agent_editing = None;
         self.agent_write_error = None;
         self.agent_delete_pending = None;
+        self.agent_view = None;
         self.agent_all_tools = true;
         self.agent_tools.clear();
         self.agent_skills.clear();
@@ -385,6 +386,7 @@ impl Shell {
         self.agent_editing = Some(agent.agent_id.clone());
         self.agent_write_error = None;
         self.agent_delete_pending = None;
+        self.agent_view = None;
         self.agent_all_tools = agent.tool_names.is_none();
         self.agent_tools = agent.tool_names.clone().unwrap_or_default();
         self.agent_skills = agent.skill_names.clone();
@@ -417,6 +419,7 @@ impl Shell {
     /// 名字跟着存，是为了问句能指着用户点的那一行——列表被别的进程改过时也一样。
     pub(crate) fn open_agent_delete(&mut self, agent_id: String) {
         self.agent_write_error = None;
+        self.agent_view = None;
         let name = self
             .data
             .agents

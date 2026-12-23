@@ -207,21 +207,29 @@ pub(crate) const SKILL_PATH_WIDTH: f32 = 320.;
 /// The remove column, only in write mode. One button. 120 rather than 96, because the
 /// armed label is a word in the language, not two letters: 俄语的 `Подтвердить` 实测
 /// 88 加两侧内边距 16 = 104，96 装不下，按钮会溢出到左边一列上面去。
-pub(crate) const SKILL_ACTION_WIDTH: f32 = 120.;
+/// 操作列 160：两枚按钮「查看 / 移除」并排；俄语实测约 146，留 14 的余量。
+/// 名称 260 + 路径 320 + 操作 160 + 行内边距 32 + 描述下限 200 = 972 ≤ 977。
+pub(crate) const SKILL_ACTION_WIDTH: f32 = 160.;
 /// 技能删除确认层（ADR-104）：与另外几处确认层同一个 480（一句话 + 两枚按钮）。
 pub(crate) const SKILL_CONFIRM_WIDTH: f32 = 480.;
 /// 添加技能模态层的宽度：与源 `Modal` 的 640 一致，三条路径各一屏放得下。
 pub(crate) const SKILL_ADD_MODAL_WIDTH: f32 = 640.;
+/// 技能查看模态层的宽度：与添加技能同宽 640，长路径能整行读完。
+pub(crate) const SKILL_VIEW_WIDTH: f32 = 640.;
 
 /// The agents table: the name column carries the built-in badge, the two allow lists
 /// share what is left, the MCP count is a number, and 操作 only exists in write mode.
 pub(crate) const AGENT_NAME_WIDTH: f32 = 200.;
 pub(crate) const AGENT_MCP_WIDTH: f32 = 60.;
-pub(crate) const AGENT_ACTIONS_WIDTH: f32 = 160.;
+/// 操作列 240：智能体行现有「查看 / 编辑 / 移除」三枚按钮（内置智能体没有移除，
+/// 只画前两枚），与模型 / 提供商 / MCP 三按钮列同宽。
+pub(crate) const AGENT_ACTIONS_WIDTH: f32 = 240.;
 
 /// 智能体表单模态层的宽度（ADR-108）：与模型/工作区的 640 同宽，工具 chip 与
 /// MCP 勾选各占一屏宽度；最小窗口 1009 两侧仍留得下边距。
 pub(crate) const AGENT_MODAL_WIDTH: f32 = 640.;
+/// 智能体查看模态层的宽度：与表单同宽 640，长系统提示词按行折在正文块里。
+pub(crate) const AGENT_VIEW_WIDTH: f32 = 640.;
 /// 智能体移除确认层：与另外几处确认层同一个 480（一句问句 + 两枚按钮）。
 pub(crate) const AGENT_CONFIRM_WIDTH: f32 = 480.;
 
@@ -231,12 +239,16 @@ pub(crate) const PROVIDER_NAME_WIDTH: f32 = 200.;
 pub(crate) const PROVIDER_PROTOCOL_WIDTH: f32 = 120.;
 pub(crate) const PROVIDER_RPM_WIDTH: f32 = 80.;
 pub(crate) const PROVIDER_MODELS_WIDTH: f32 = 70.;
-pub(crate) const PROVIDER_ACTIONS_WIDTH: f32 = 160.;
+/// 操作列 240 与模型 / MCP 表同宽：提供商行现有「查看 / 编辑 / 移除」三枚按钮，
+/// 俄语 / 德语三枚并排约 230。弹性 Base URL 列下限仍为 200，总和 ≤ 977。
+pub(crate) const PROVIDER_ACTIONS_WIDTH: f32 = 240.;
 
 /// 提供商表单模态层的宽度（ADR-068）。640 是「Base URL 与 API Key 能一眼读完
 /// 一行」与「最小窗口 1009 两侧还留得下边距」之间的数，与表格的 977 预算无关：
 /// 模态层不占列。
 pub(crate) const PROVIDER_MODAL_WIDTH: f32 = 640.;
+/// 提供商查看模态层的宽度：与表单同宽 640，Base URL 与 ID 能整行读完。
+pub(crate) const PROVIDER_VIEW_WIDTH: f32 = 640.;
 
 /// 删除确认层的宽度（ADR-070）。它只有一句话和两枚按钮，640 是表单的宽度、
 /// 480 是这句话在俄语下折成两行还留得下边距的宽度；比表单窄，一眼就知道
@@ -311,11 +323,15 @@ pub(crate) const MCP_PROBE_WIDTH: f32 = 640.;
 /// 俄语下要 147。
 pub(crate) const WORKSPACE_NAME_WIDTH: f32 = 200.;
 pub(crate) const WORKSPACE_SESSIONS_WIDTH: f32 = 90.;
-pub(crate) const WORKSPACE_ACTIONS_WIDTH: f32 = 160.;
+/// 操作列 240：工作区行现有「查看 / 编辑 / 移除」三枚按钮，与模型 / 提供商 /
+/// 智能体 / MCP 三按钮列同宽。
+pub(crate) const WORKSPACE_ACTIONS_WIDTH: f32 = 240.;
 
 /// 工作区表单模态层的宽度（ADR-082）。与模型的 640 同宽：两个字段各占一行，
 /// 根路径能一眼读完一行；模态层不占列，与表格的 977 预算无关。
 pub(crate) const WORKSPACE_MODAL_WIDTH: f32 = 640.;
+/// 工作区查看模态层的宽度：与表单同宽 640，根路径能整行读完。
+pub(crate) const WORKSPACE_VIEW_WIDTH: f32 = 640.;
 /// 工作区移除确认层：与另外五处确认层同一个 480。
 pub(crate) const WORKSPACE_CONFIRM_WIDTH: f32 = 480.;
 /// 会话列工作区的右键菜单最小宽度（ADR-112）：与任务行菜单同 220，俄语那几项
