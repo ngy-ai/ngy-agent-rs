@@ -91,6 +91,7 @@ impl Shell {
             || self.memory_delete_pending.is_some()
             || self.confirm_memory_batch
             || self.memory_config_open
+            || self.open_memory.is_some()
             || self.skill_add_open
             || self.skill_delete_pending.is_some()
             || self.task_delete_pending.is_some()

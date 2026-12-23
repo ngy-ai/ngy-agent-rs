@@ -46,26 +46,19 @@ impl Shell {
             .gap_3()
             .child(div().text_sm().child(title))
             .child(
-                h_flex()
-                    .gap_3()
-                    .items_end()
-                    .child(
-                        v_flex()
-                            .gap_1()
-                            .flex_1()
-                            .child(caption(tr(self.lang, "guiMemoryNameLongPlaceholder")))
-                            .child(Input::new(&self.memory_name_input).cleanable(true)),
-                    )
-                    .child(
-                        v_flex()
-                            .gap_1()
-                            .flex_1()
-                            .child(caption(tr(
-                                self.lang,
-                                "guiMemoryDescriptionShortPlaceholder",
-                            )))
-                            .child(Input::new(&self.memory_description_input).cleanable(true)),
-                    ),
+                v_flex()
+                    .gap_1()
+                    .child(caption(tr(self.lang, "guiMemoryNameLongPlaceholder")))
+                    .child(Input::new(&self.memory_name_input).cleanable(true)),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(caption(tr(
+                        self.lang,
+                        "guiMemoryDescriptionShortPlaceholder",
+                    )))
+                    .child(Input::new(&self.memory_description_input).cleanable(true)),
             )
             .child(memory_kind_row(
                 theme,
@@ -131,6 +124,18 @@ impl Shell {
                 .iter()
                 .any(|memory| &memory.memory_id == id)
         });
+        // A view modal names a row that has to exist: a reload after an external
+        // delete should not leave it pointing at a memory that is gone.
+        if let Some(open) = self.open_memory.clone() {
+            let still_there = self
+                .data
+                .memories
+                .iter()
+                .any(|memory| memory.memory_id == open);
+            if !still_there {
+                self.open_memory = None;
+            }
+        }
         Ok(())
     }
 
@@ -144,6 +149,7 @@ impl Shell {
         self.memory_delete_pending = None;
         self.confirm_memory_batch = false;
         self.memory_config_open = false;
+        self.open_memory = None;
         self.memory_kind = "user".to_string();
         self.memory_name_input
             .update(cx, |state, cx| state.set_value("", window, cx));
@@ -178,6 +184,7 @@ impl Shell {
         self.memory_delete_pending = None;
         self.confirm_memory_batch = false;
         self.memory_config_open = false;
+        self.open_memory = None;
         self.memory_kind = memory.kind.clone();
         self.memory_name_input.update(cx, |state, cx| {
             state.set_value(memory.name.clone(), window, cx)
@@ -233,13 +240,11 @@ impl Shell {
         match written {
             Err(error) => self.memory_write_error = Some(error.detail()),
             Ok(None) => {}
-            Ok(Some(memory)) => {
+            Ok(Some(_)) => {
                 self.memory_form_open = false;
                 self.memory_editing = None;
-                // Leave the note open: it is what was just written, and the body is the
-                // only place the operator can see what the slug and `one_line` made of
-                // the text they typed.
-                self.open_memory = Some(memory.memory_id.clone());
+                // 保存后回到列表：查看改成模态层，不再自动弹一层挡住刚保存完的页面。
+                self.open_memory = None;
                 if let Err(error) = self.reload_memories() {
                     self.memory_write_error = Some(error);
                 }
@@ -262,6 +267,7 @@ impl Shell {
         self.memory_write_error = None;
         self.memory_notice = None;
         self.confirm_memory_batch = false;
+        self.open_memory = None;
         let name = self
             .data
             .memories
@@ -344,7 +350,30 @@ impl Shell {
         }
         // 单条那条确认同时收起：同一层里只有一个问句。
         self.memory_delete_pending = None;
+        self.open_memory = None;
         self.confirm_memory_batch = true;
+    }
+
+    /// 打开一条记忆的查看层（ADR-321）。与表单、删除确认、记忆设置互斥：同一时刻
+    /// 只留一张遮罩，否则点一次遮罩不知道该收哪一层。
+    pub(crate) fn open_memory_view(&mut self, memory_id: String) {
+        self.memory_form_open = false;
+        self.memory_editing = None;
+        self.memory_delete_pending = None;
+        self.confirm_memory_batch = false;
+        self.memory_config_open = false;
+        self.open_memory = Some(memory_id);
+    }
+
+    /// 按名字打开记忆查看层：`Recalled memories` 事件只带名字，名字来自记忆库。
+    pub(crate) fn open_memory_view_by_name(&mut self, name: &str) {
+        if let Some(memory_id) = memory_id_by_name(&self.data.memories, name) {
+            self.open_memory_view(memory_id);
+        }
+    }
+
+    pub(crate) fn close_memory_view(&mut self) {
+        self.open_memory = None;
     }
 
     /// `POST /api/memories/batch-delete`，确认层里按下「确认」。
@@ -394,4 +423,13 @@ impl Shell {
             }
         }
     }
+}
+
+/// 记忆名 → `memory_id`。事件日志里 `Recalled memories` 只记录名字，查看层用这个
+/// 反查当前库里的行；名字不在库里（已删除或未加载）就不打开。
+pub(crate) fn memory_id_by_name(memories: &[Memory], name: &str) -> Option<String> {
+    memories
+        .iter()
+        .find(|memory| memory.name == name)
+        .map(|memory| memory.memory_id.clone())
 }

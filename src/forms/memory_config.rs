@@ -135,6 +135,7 @@ impl Shell {
         self.memory_editing = None;
         self.memory_delete_pending = None;
         self.confirm_memory_batch = false;
+        self.open_memory = None;
         self.memory_config_open = true;
     }
 

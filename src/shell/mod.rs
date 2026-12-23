@@ -404,9 +404,9 @@ pub(crate) struct Shell {
     pub(crate) task_runtime: TaskRuntimeState,
     /// 选中任务的深度思考翻译状态（ADR-234）：见 `pages/tasks/translation.rs`。
     pub(crate) reasoning_translation: ReasoningTranslationState,
-    /// The memory page's open note. The list shows the one-line index; the body is
-    /// the note, so expanding is how the page shows what the source's edit dialog
-    /// showed.
+    /// The memory shown in the view modal (`Shell::memory_view_modal`, ADR-321).
+    /// Clicking a memory row or a name in `Recalled memories` sets this; `None`
+    /// means no view layer is open.
     pub(crate) open_memory: Option<String>,
     pub(crate) memories_scroll: ScrollHandle,
     /// The memory search box. A state entity rather than a string, because the input

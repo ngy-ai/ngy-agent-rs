@@ -729,6 +729,7 @@
   "memoryConfigSaved": "已保存，下一个任务生效。",
   "memoryConfigSource": "来源",
   "memoryNew": "新增记忆",
+  "memoryViewTitle": "查看记忆",
   "memoryEdit": "编辑记忆",
   "memoryEditAction": "编辑",
   "memoryCancel": "取消",

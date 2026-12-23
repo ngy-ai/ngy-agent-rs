@@ -729,6 +729,7 @@
   "memoryConfigSaved": "已儲存，下一個任務生效。",
   "memoryConfigSource": "來源",
   "memoryNew": "新增記憶",
+  "memoryViewTitle": "查看記憶",
   "memoryEdit": "編輯記憶",
   "memoryEditAction": "編輯",
   "memoryCancel": "取消",

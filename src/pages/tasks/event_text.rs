@@ -183,6 +183,9 @@ pub(crate) struct EventTextContext<'a> {
     pub(crate) overrides: &'a HashMap<String, String>,
     pub(crate) expanded: &'a HashSet<String>,
     pub(crate) weak: WeakEntity<Shell>,
+    /// `Recalled memories` 事件里的记忆名（ADR-321）：命中时友好展示把列表画成
+    /// 可点击行，点一下打开记忆查看层；独立窗口没有 Shell 上下文，传 `None`。
+    pub(crate) recalled_memory_names: Option<&'a [String]>,
     /// `Loaded AGENTS.md` 事件里的 `root` 相对路径（ADR-323）：命中时友好展示
     /// 把该值画成文本按钮，点一下在编辑区打开这个工作区里的文件；独立窗口没有
     /// Shell 上下文，传 `None`。

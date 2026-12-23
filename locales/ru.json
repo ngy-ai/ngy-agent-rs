@@ -729,6 +729,7 @@
   "memoryConfigSaved": "Сохранено; следующая задача это учтёт.",
   "memoryConfigSource": "Источник",
   "memoryNew": "Новая заметка",
+  "memoryViewTitle": "Просмотреть заметку",
   "memoryEdit": "Редактировать заметку",
   "memoryEditAction": "Изменить",
   "memoryCancel": "Отмена",

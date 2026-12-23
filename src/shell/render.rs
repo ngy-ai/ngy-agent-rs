@@ -290,6 +290,12 @@ impl Render for Shell {
         if self.task_pane.panel_fullscreen {
             frame = frame.child(self.task_panel_fullscreen_modal(cx));
         }
+        // 记忆查看层（ADR-321）：记忆页点行、任务日志 `Recalled memories`
+        // 友好展示点记忆名都会打开它。放在事件全屏 / 任务面板全屏之后，才能盖住
+        // 全屏里的日志；它与记忆页表单、删除确认、记忆设置互斥。
+        if self.open_memory.is_some() {
+            frame = frame.child(self.memory_view_modal(cx));
+        }
         // 定时任务页的两层：表单与删除确认，遮罩都可以点，卡片自己 `occlude`；
         // 表单在下、确认在上，两者互斥。
         if self.schedule_form_open {

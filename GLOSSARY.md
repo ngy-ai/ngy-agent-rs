@@ -222,6 +222,7 @@
 | raw editor fit | 任务日志「原始文本」编辑器的红框高度：从编辑器顶边到日志滚动视口底边（扣事件卡底部 5px），短内容按 `display_row_count()`（含软换行 / 折叠）贴合内容，长内容封顶红框并由编辑器自己滚动；由 `RawEditorFit` + `on_children_prepainted` 测量，`window.on_next_frame` 重画，首帧 / 视口外回落 150 / 450 | `layout::{raw_editor_height_for_rows, raw_editor_available_height, raw_editor_inline_height}` + `pages::tasks::event_detail_render::RawEditorFit` + `pages::tasks::{event_detail, events}`（ADR-324） |
 
 | schedule timing editor | 定时任务表单的时间编辑区：紧接「重复」下方，周期运行显示 crontab（等宽表达式 + 六个预设 + 实时校验 + 接下来三次运行 + 恢复默认），仅一次显示本地 `YYYY-MM-DD HH:MM` 并换算成一次性 cron，crontab 不出现 | `forms::schedule_cron::{cron_editor, once_editor, cron_feedback, check_once_at, submitted_cron}` + `forms::schedule::Shell::schedule_form`（ADR-325） |
+| memory view modal | 记忆查看层：记忆页点行或 `Recalled memories` 友好展示点记忆名，弹出只读模态窗口展示名称 / 类型 / 描述 / 更新时间 / 创建信息 / 来源任务 / 正文；与新建编辑表单、删除确认、记忆设置互斥，渲染在事件全屏之后 | `Shell::memory_view_modal` + `Shell::{open_memory_view, open_memory_view_by_name, close_memory_view}` + `pages::tasks::event_detail_render::{render_memory_names_block, render_memory_name_links}`（ADR-321） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

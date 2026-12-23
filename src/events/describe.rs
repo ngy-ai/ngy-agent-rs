@@ -296,7 +296,7 @@ impl Ctx<'_> {
     }
 }
 
-fn humanize(key: &str) -> String {
+pub(super) fn humanize(key: &str) -> String {
     key.replace('_', " ")
         .split(' ')
         .map(|word| {

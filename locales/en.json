@@ -729,6 +729,7 @@
   "memoryConfigSaved": "Saved; the next task uses it.",
   "memoryConfigSource": "Source",
   "memoryNew": "New memory",
+  "memoryViewTitle": "View memory",
   "memoryEdit": "Edit memory",
   "memoryEditAction": "Edit",
   "memoryCancel": "Cancel",

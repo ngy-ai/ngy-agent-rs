@@ -19,6 +19,34 @@ pub(crate) use builders::{build_friendly_event, build_reasoning_view};
 pub(crate) use filter::*;
 pub(crate) use text_transforms::*;
 
+/// Whether an event is the agent's `Recalled memories` debug note.
+pub(crate) fn is_recalled_memories_event(category: &str, title: &str) -> bool {
+    category.eq_ignore_ascii_case("debug") && title.trim().eq_ignore_ascii_case("Recalled memories")
+}
+
+/// The memory names carried by a `Recalled memories` payload. `None` means the
+/// payload is not a string list (or is empty), so callers keep the generic view.
+pub(crate) fn recalled_memory_names(data: &serde_json::Value) -> Option<Vec<String>> {
+    let names = data.get("names")?.as_array()?;
+    if names.is_empty() {
+        return None;
+    }
+    names
+        .iter()
+        .map(|item| item.as_str().map(str::to_string))
+        .collect()
+}
+
+/// The friendly view's field label for a payload key: dictionary first, then the
+/// same humanized fallback `describe` uses.
+pub(crate) fn field_label(lang: crate::i18n::Lang, key: &str) -> String {
+    let dict = dict::dictionary_for(lang);
+    if let Some(label) = dict.fields.get(key) {
+        return label.clone();
+    }
+    describe::humanize(key)
+}
+
 /// Whether an event is the agent's `Loaded AGENTS.md` debug note.
 pub(crate) fn is_loaded_agents_md_event(category: &str, title: &str) -> bool {
     category.eq_ignore_ascii_case("debug") && title.trim().eq_ignore_ascii_case("Loaded AGENTS.md")

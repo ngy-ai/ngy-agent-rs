@@ -156,12 +156,14 @@ impl Shell {
             },
             EventTab::Friendly => match self.friendly_view(event) {
                 Some(view) => {
+                    let recalled = self.recalled_memory_names(event);
                     let loaded_agents_root = self.loaded_agents_md_root(event);
                     let context = EventTextContext {
                         event_id: &event.event_id,
                         overrides: &self.event_text_overrides,
                         expanded: &self.event_text_expanded,
                         weak: weak.clone(),
+                        recalled_memory_names: recalled.as_deref(),
                         loaded_agents_md_root: loaded_agents_root.as_deref(),
                     };
                     render_friendly_with(theme, &view, self.lang, Some(&context)).into_any_element()
@@ -294,6 +296,17 @@ impl Shell {
     fn reasoning_section(&self, event: &EventMeta) -> Option<crate::events::Section> {
         let data = self.event_json.get(&event.event_id)?;
         crate::events::build_reasoning_view(&event.category, &event.title, data, self.lang)
+    }
+
+    /// `Recalled memories` 事件里那串记忆名（ADR-321）。只有 debug 且标题匹配时才认，
+    /// 友好展示据此把 `Names` 列表画成可点开查看的记忆行。
+    fn recalled_memory_names(&self, event: &EventMeta) -> Option<Vec<String>> {
+        if !crate::events::is_recalled_memories_event(&event.category, &event.title) {
+            return None;
+        }
+        self.event_json
+            .get(&event.event_id)
+            .and_then(crate::events::recalled_memory_names)
     }
 
     fn loaded_agents_md_root(&self, event: &EventMeta) -> Option<String> {

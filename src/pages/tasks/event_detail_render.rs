@@ -7,6 +7,19 @@ use crate::*;
 use std::cell::Cell;
 use std::rc::Rc;
 
+/// `Recalled memories` 的记忆名列表在友好展示里先露 10 行，与 `EventTextBlock`
+/// 的 10 行折叠门槛一致；其余靠「展开全部」看。
+pub(crate) const RECALLED_MEMORY_PREVIEW_LINES: usize = 10;
+
+/// 记忆名列表当前应显示哪一段：未展开且超过 10 行时只露前 10 行。
+pub(crate) fn recalled_memory_rows(names: &[String], expanded: bool) -> &[String] {
+    if !expanded && names.len() > RECALLED_MEMORY_PREVIEW_LINES {
+        &names[..RECALLED_MEMORY_PREVIEW_LINES]
+    } else {
+        names
+    }
+}
+
 /// 未量到任务日志视口时的原始文本编辑器封顶高度：LLM 载荷沿用
 /// `LLM_EDITOR_HEIGHT` 450，其余 150；量到视口后改由红框可用高度决定（ADR-324）。
 pub(crate) fn raw_editor_height(category: &str) -> f32 {
@@ -212,6 +225,7 @@ fn render_rows(
             .text_color(theme.muted_foreground)
             .child(text)
     };
+    let names_label = crate::events::field_label(lang, "names");
     let root_label = crate::events::loaded_agents_md_root_label(lang);
     let mut table = table_frame(theme).w_full().min_w(px(0.));
     // 两列表头让这一块读作字段表，而不是一串 `Key：Value` 文本。列宽与数据行
@@ -244,7 +258,14 @@ fn render_rows(
         if index > 0 {
             line = line.border_t_1().border_color(theme.border);
         }
-        let value = if let Some((context, root)) = context.and_then(|context| {
+        let value = if let Some((context, names)) = context.and_then(|context| {
+            context
+                .recalled_memory_names
+                .filter(|_| row.label == names_label)
+                .map(|names| (context, names))
+        }) {
+            render_memory_name_links(theme, names, context, &format!("f{index}")).into_any_element()
+        } else if let Some((context, root)) = context.and_then(|context| {
             context
                 .loaded_agents_md_root
                 .filter(|_| row.label == root_label)
@@ -327,6 +348,124 @@ fn render_loaded_agents_md_link(
         .into_any_element()
 }
 
+/// `Recalled memories` 的短名字列表（总长 ≤ 60，落在字段表里）：每个名字是一枚
+/// 可点击的小块，点一下打开记忆查看层。
+fn render_memory_name_links(
+    theme: &Theme,
+    names: &[String],
+    context: &EventTextContext<'_>,
+    block_key: &str,
+) -> Div {
+    let mut row = h_flex().flex_1().flex_wrap().gap_1().min_w(px(0.));
+    for (index, name) in names.iter().enumerate() {
+        let target = context.weak.clone();
+        let memory_name = name.clone();
+        row = row.child(
+            div()
+                .id(SharedString::from(format!(
+                    "recalled-memory-{}-{block_key}-{index}",
+                    context.event_id
+                )))
+                .px_2()
+                .py_1()
+                .rounded_sm()
+                .text_xs()
+                .whitespace_normal()
+                .child(name.clone())
+                .click(theme, move |_, _, app| {
+                    let memory_name = memory_name.clone();
+                    let _ = target.update(app, |this, cx| {
+                        this.open_memory_view_by_name(&memory_name);
+                        cx.notify();
+                    });
+                }),
+        );
+    }
+    row
+}
+
+/// `Recalled memories` 的长名字列表（落在 `Names` 文本分区里）：沿用原来的带框
+/// 列表外形，但每一行都是记忆入口；超过 10 行时保留「展开全部 / 收起」。
+fn render_memory_names_block(
+    theme: &Theme,
+    names: &[String],
+    lang: Lang,
+    context: &EventTextContext<'_>,
+    block_key: &str,
+) -> Div {
+    let override_key = format!("{}:{block_key}", context.event_id);
+    let expanded = context.expanded.contains(&override_key);
+    let long = names.len() > RECALLED_MEMORY_PREVIEW_LINES;
+    let shown = recalled_memory_rows(names, expanded);
+    let mut list = v_flex()
+        .w_full()
+        .min_w(px(0.))
+        .gap_0()
+        .p_2()
+        .rounded_md()
+        .border_1()
+        .border_color(theme.border)
+        .bg(theme.background);
+    for (index, name) in shown.iter().enumerate() {
+        let target = context.weak.clone();
+        let memory_name = name.clone();
+        list = list.child(
+            div()
+                .id(SharedString::from(format!(
+                    "recalled-memory-{}-{block_key}-{index}",
+                    context.event_id
+                )))
+                .w_full()
+                .min_w(px(0.))
+                .px_2()
+                .py_1()
+                .rounded_sm()
+                .text_xs()
+                .whitespace_normal()
+                .child(name.clone())
+                .click(theme, move |_, _, app| {
+                    let memory_name = memory_name.clone();
+                    let _ = target.update(app, |this, cx| {
+                        this.open_memory_view_by_name(&memory_name);
+                        cx.notify();
+                    });
+                }),
+        );
+    }
+    let mut block = v_flex().w_full().min_w(px(0.)).gap_1().child(list);
+    if long {
+        let target = context.weak.clone();
+        let event_id = context.event_id.to_string();
+        let key = block_key.to_string();
+        let label = if expanded {
+            "eventShowLess"
+        } else {
+            "eventShowMore"
+        };
+        block = block.child(
+            Button::new(SharedString::from(format!(
+                "recalled-memory-toggle-{}-{block_key}",
+                context.event_id
+            )))
+            .ghost()
+            .compact()
+            .text_xs()
+            .label(tr(lang, label).to_string())
+            .on_click(move |_, _, cx| {
+                cx.stop_propagation();
+                let target = target.clone();
+                let event_id = event_id.clone();
+                let key = key.clone();
+                let _ = target.update(cx, |this, cx| {
+                    this.toggle_event_text_expanded(&event_id, &key);
+                    cx.notify();
+                });
+            }),
+        );
+    }
+    block
+}
+
 /// The sections, laid out under the headline. Also the standalone window's
 /// renderer — that window shows the same sections without a tab row.
 pub(crate) fn render_friendly_sections(
@@ -345,6 +484,7 @@ pub(crate) fn render_sections(
     lang: Lang,
     context: Option<&EventTextContext<'_>>,
 ) -> Div {
+    let names_label = crate::events::field_label(lang, "names");
     let mut block = v_flex().w_full().min_w(px(0.)).gap_2();
     for (section_index, section) in sections.iter().enumerate() {
         if skip_thinking && section.kind == SectionKind::Thinking {
@@ -419,14 +559,33 @@ pub(crate) fn render_sections(
                     }
                     items
                 }
-                SectionKind::Text | SectionKind::Thinking => event_text_block(
-                    theme,
-                    &section.text,
-                    &format!("s{section_index}"),
-                    lang,
-                    context,
-                    section.mono,
-                ),
+                SectionKind::Text | SectionKind::Thinking => {
+                    if let Some((context, names)) = context.and_then(|context| {
+                        context
+                            .recalled_memory_names
+                            .filter(|_| {
+                                section.kind == SectionKind::Text && section.title == names_label
+                            })
+                            .map(|names| (context, names))
+                    }) {
+                        render_memory_names_block(
+                            theme,
+                            names,
+                            lang,
+                            context,
+                            &format!("s{section_index}"),
+                        )
+                    } else {
+                        event_text_block(
+                            theme,
+                            &section.text,
+                            &format!("s{section_index}"),
+                            lang,
+                            context,
+                            section.mono,
+                        )
+                    }
+                }
             });
     }
     block

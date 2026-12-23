@@ -162,7 +162,6 @@ impl Shell {
             let edit_id = memory.memory_id.clone();
             let delete_id = memory.memory_id.clone();
             let target = weak.clone();
-            let open = self.open_memory.as_deref() == Some(memory_id.as_str());
 
             let mut row = h_flex()
                 .id(SharedString::from(format!("memory-{memory_id}")))
@@ -175,13 +174,9 @@ impl Shell {
                 .click(theme, move |_, _, app| {
                     let memory_id = memory_id.clone();
                     let _ = target.update(app, |this, cx| {
-                        // Clicking the open note closes it, so one row is the whole
-                        // interaction and there is no separate "close" affordance.
-                        this.open_memory = if this.open_memory.as_deref() == Some(&memory_id) {
-                            None
-                        } else {
-                            Some(memory_id)
-                        };
+                        // 点行是查看（ADR-321）：正文不再就地展开，改由窗口根上的
+                        // 只读查看层显示完整内容。
+                        this.open_memory_view(memory_id);
                         cx.notify();
                     });
                 });
@@ -303,92 +298,7 @@ impl Shell {
                     ),
             );
 
-            let mut entry = v_flex().child(row);
-            if open {
-                // `source_task_id` is the one field that points somewhere: the note
-                // was written by a conversation, and the console can open that
-                // conversation. The memory row does not carry a session id, so it is
-                // resolved from the already-loaded task list — no per-row query, and
-                // a note whose task has been deleted stays plain text instead of
-                // becoming a link that goes nowhere.
-                let session_id = self
-                    .data
-                    .tasks
-                    .iter()
-                    .find(|task| {
-                        !memory.source_task_id.is_empty() && task.task_id == memory.source_task_id
-                    })
-                    .and_then(|task| task.session_id.clone());
-
-                let mut meta = h_flex().items_center().gap_2().child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(trf(
-                            self.lang,
-                            "guiSavedAt",
-                            &[
-                                memory_type_label(&memory.kind, self.lang),
-                                &stamp_of(&memory.created_at),
-                            ],
-                        )),
-                );
-                match session_id {
-                    Some(session_id) => {
-                        let task_id = memory.source_task_id.clone();
-                        let target = weak.clone();
-                        meta = meta.child(
-                            div()
-                                .id(SharedString::from(format!("memory-task-{task_id}")))
-                                .px_2()
-                                .py_1()
-                                .rounded_md()
-                                .border_1()
-                                .border_color(theme.border)
-                                .text_xs()
-                                .text_color(theme.primary)
-                                .cursor_pointer()
-                                .child(trf(self.lang, "guiOpenSourceTask", &[&short_id(&task_id)]))
-                                .click(theme, move |_, window, app| {
-                                    let session_id = session_id.clone();
-                                    let task_id = task_id.clone();
-                                    let _ = target.update(app, |this, cx| {
-                                        this.open_task(
-                                            session_id.clone(),
-                                            task_id.clone(),
-                                            window,
-                                            cx,
-                                        );
-                                        this.watch_selected_task(window, cx);
-                                        cx.notify();
-                                    });
-                                }),
-                        );
-                    }
-                    None => {
-                        meta =
-                            meta.child(div().text_xs().text_color(theme.muted_foreground).child(
-                                trf(
-                                    self.lang,
-                                    "guiTaskLabel",
-                                    &[&dash_if_empty(&memory.source_task_id)],
-                                ),
-                            ));
-                    }
-                }
-                entry = entry.child(
-                    v_flex()
-                        .gap_2()
-                        .px_4()
-                        .py_3()
-                        .border_b_1()
-                        .border_color(theme.border)
-                        .bg(theme.muted)
-                        .child(meta)
-                        .child(div().text_sm().child(memory.body.clone())),
-                );
-            }
-            rows = rows.child(entry);
+            rows = rows.child(row);
         }
 
         let table = table_frame(theme)

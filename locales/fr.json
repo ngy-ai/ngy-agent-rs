@@ -729,6 +729,7 @@
   "memoryConfigSaved": "Enregistré ; la prochaine tâche l'utilise.",
   "memoryConfigSource": "Source",
   "memoryNew": "Nouvelle mémoire",
+  "memoryViewTitle": "Voir la mémoire",
   "memoryEdit": "Modifier la mémoire",
   "memoryEditAction": "Modifier",
   "memoryCancel": "Annuler",

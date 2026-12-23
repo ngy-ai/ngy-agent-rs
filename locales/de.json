@@ -729,6 +729,7 @@
   "memoryConfigSaved": "Gespeichert; die nächste Aufgabe nutzt es.",
   "memoryConfigSource": "Quelle",
   "memoryNew": "Neue Erinnerung",
+  "memoryViewTitle": "Erinnerung ansehen",
   "memoryEdit": "Erinnerung bearbeiten",
   "memoryEditAction": "Bearbeiten",
   "memoryCancel": "Abbrechen",
