@@ -50,6 +50,7 @@ impl Shell {
         theme: &Theme,
         event: &EventMeta,
         fullscreen: bool,
+        viewport: Option<&ScrollHandle>,
     ) -> AnyElement {
         let tabs = event_tabs(self.has_reasoning(&event.event_id), self.lang);
         let tab = self
@@ -179,13 +180,33 @@ impl Shell {
                 Some(editor) => {
                     if fullscreen {
                         // 全屏层的编辑器吃掉页签行以下的全部高度，随窗口缩放
-                        // 一起变；内联卡片仍按内容定高（150 / 450），不撑列表。
+                        // 一起变。
                         raw_json_editor_filling(editor, tr(self.lang, "eventViewRaw"))
                     } else {
+                        // 内联任务日志按红框定高：短内容贴合显示行，长内容占满
+                        // 编辑器顶到日志视口底边的剩余高度并自己滚动（ADR-324）。
+                        let fit = self.event_raw_fits.get(&event.event_id).cloned();
+                        let fallback_max = raw_editor_height(&event.category);
+                        let rows = match fit.as_ref() {
+                            Some(fit) => fit.rows_or_raw(),
+                            None => self.raw_event_payload(event).split('\n').count().max(1),
+                        };
+                        let available = fit
+                            .as_ref()
+                            .and_then(RawEditorFit::available)
+                            .unwrap_or(fallback_max);
+                        let height = raw_editor_inline_height(
+                            rows,
+                            theme.mono_font_size.as_f32(),
+                            available,
+                        );
                         raw_json_editor(
                             editor,
-                            raw_editor_height(&event.category),
+                            height,
                             tr(self.lang, "eventViewRaw"),
+                            fit,
+                            viewport.cloned(),
+                            weak.clone(),
                         )
                     }
                 }
@@ -246,6 +267,7 @@ impl Shell {
             return;
         };
         let raw = self.raw_event_payload(&event);
+        let raw_rows = raw.split('\n').count();
         let editor = cx.new(|cx| {
             EditorState::new(window, cx)
                 .language("json")
@@ -253,6 +275,8 @@ impl Shell {
                 .default_value(raw)
         });
         self.event_raw_editors.insert(event_id.to_string(), editor);
+        self.event_raw_fits
+            .insert(event_id.to_string(), RawEditorFit::new(raw_rows));
     }
 
     /// The friendly view of the open event, or `None` when the payload is not
@@ -384,7 +408,7 @@ impl Shell {
                             .min_w(px(0.))
                             .w_full()
                             .p_4()
-                            .child(self.event_detail(weak, theme, &event, true)),
+                            .child(self.event_detail(weak, theme, &event, true, None)),
                     ),
             )
             .into_any_element()

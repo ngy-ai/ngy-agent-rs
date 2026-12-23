@@ -77,6 +77,7 @@ impl Shell {
         self.event_json.clear();
         self.event_tabs.clear();
         self.event_raw_editors.clear();
+        self.event_raw_fits.clear();
         self.event_fullscreen = None;
         self.event_text_overrides.clear();
         self.event_text_expanded.clear();

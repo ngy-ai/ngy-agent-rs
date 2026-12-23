@@ -88,11 +88,16 @@ pub(crate) const TASK_PROMPT_WIDTH: f32 = 640.;
 #[cfg(test)]
 pub(crate) const TASK_CONSOLE_PANE_WIDTH_MIN: f32 = TASK_PANE_WIDTH + TASK_LOG_PANE_WIDTH_MIN;
 
-/// 事件明细「原始文本」页签里只读 JSON 编辑器的高度，照 `EventDetail.jsx` 的
+/// 事件明细「原始文本」页签里只读 JSON 编辑器的封顶高度，照 `EventDetail.jsx` 的
 /// `LLM_EDITOR_HEIGHT` / `DEFAULT_EDITOR_HEIGHT`：模型请求/响应的载荷长，给 450；
-/// 其余事件通常只有几行，150 够读。编辑器自己滚动，不撑高整张事件卡。
+/// 其余事件 150。内联任务日志量到视口后改按红框可用高度封顶（ADR-324），这两个
+/// 常量仍作首帧 / 编辑器在视口外时的兜底，以及独立事件窗口的封顶。
 pub(crate) const EVENT_RAW_LLM_HEIGHT: f32 = 450.;
 pub(crate) const EVENT_RAW_DEFAULT_HEIGHT: f32 = 150.;
+
+/// 事件卡底部的 `py_1`（4）与 `border_1`（1）。计算红框可用高度时留出这 5px，
+/// 让卡片底边完整落在日志视口内，而不是被视口下沿裁掉。
+pub(crate) const EVENT_RAW_BOTTOM_INSET: f32 = 5.;
 
 /// 事件详情「友好展示」里字段表的标签列宽：最长的中文标签（输出长度上限）和
 /// 英文标签（Supports tool calls）都放得下，长值交给右侧列折行或省略。
@@ -103,13 +108,48 @@ pub(crate) const EVENT_FIELD_LABEL_WIDTH: f32 = 140.;
 const EVENT_RAW_LINE_HEIGHT_RATIO: f32 = 1.5;
 const EVENT_RAW_EDITOR_VERTICAL_CHROME: f32 = 18.;
 
+/// 按可见显示行数算原始文本编辑器的内容高度：行 × 等宽字号 × 1.5，加上上下
+/// 内边距与边框，封顶 `max_height`。行数由调用方给：独立窗口按原始文本行数，
+/// 内联任务日志用编辑器布局后的显示行（含软换行与折叠）。
+pub(crate) fn raw_editor_height_for_rows(rows: usize, mono_font_size: f32, max_height: f32) -> f32 {
+    let rows = rows.max(1) as f32;
+    (rows * mono_font_size * EVENT_RAW_LINE_HEIGHT_RATIO + EVENT_RAW_EDITOR_VERTICAL_CHROME)
+        .min(max_height)
+}
+
 /// 独立事件窗口里「原始文本」编辑框按实际行数定高：行 × 等宽字号 × 1.5，加上
 /// 上下内边距与边框；封顶沿用 `EVENT_RAW_LLM_HEIGHT`，超出仍由编辑器自己滚动。
 /// 这样短 JSON 的编辑框只比内容多一小段底部留白，而不是固定占满 150/450。
 pub(crate) fn raw_editor_fitted_height(raw: &str, mono_font_size: f32, max_height: f32) -> f32 {
-    let lines = raw.split('\n').count().max(1) as f32;
-    (lines * mono_font_size * EVENT_RAW_LINE_HEIGHT_RATIO + EVENT_RAW_EDITOR_VERTICAL_CHROME)
-        .min(max_height)
+    raw_editor_height_for_rows(raw.split('\n').count(), mono_font_size, max_height)
+}
+
+/// 内联任务日志里「原始文本」编辑器的可用高度（用户截图里的红框）：从编辑器
+/// 可见顶边到日志滚动视口底边，再扣掉事件卡底部内边距与边框。视口或编辑器还
+/// 没量到（0 高 / 顶在 0），或编辑器完全在视口下方时返回 `None`，调用方沿用
+/// 旧封顶高。
+pub(crate) fn raw_editor_available_height(
+    viewport_top: f32,
+    viewport_bottom: f32,
+    editor_top: f32,
+    bottom_inset: f32,
+) -> Option<f32> {
+    if viewport_bottom <= viewport_top || editor_top <= 0. || editor_top >= viewport_bottom {
+        return None;
+    }
+    let visible_top = editor_top.max(viewport_top);
+    Some((viewport_bottom - visible_top - bottom_inset).max(0.))
+}
+
+/// 内联任务日志「原始文本」编辑器的最终高度：内容比红框短时刚好包住内容，
+/// 内容超出时占满红框并由编辑器自己滚动。事件贴近视口底边时红框很小，也照样
+/// 按红框截断，不把编辑器底边撑到输入区后面。
+pub(crate) fn raw_editor_inline_height(
+    rows: usize,
+    mono_font_size: f32,
+    available_height: f32,
+) -> f32 {
+    raw_editor_height_for_rows(rows, mono_font_size, available_height.max(0.))
 }
 
 /// 独立事件窗口里「原始文本」编辑框之外的高度：`p_4` 上下留白 32、时间/标题行

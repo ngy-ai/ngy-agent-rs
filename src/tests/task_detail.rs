@@ -2,7 +2,7 @@
 //! `utils/contextUsage.js`, `utils/format.js`, and `selectTask` in `App.jsx`.
 
 use crate::pages::tasks::detail::{detail_duration_ms, format_duration_ms, format_token_total};
-use crate::pages::tasks::event_detail::{event_tabs, selected_event_tab_index};
+use crate::pages::tasks::event_detail::{RawEditorFit, event_tabs, selected_event_tab_index};
 use crate::*;
 
 #[test]
@@ -328,6 +328,93 @@ fn event_detail_tabs_use_the_gpui_kit_underline_tabs() {
     assert!(
         !source.contains("\"event-tab-"),
         "事件页签不能退回手写 Button"
+    );
+}
+
+#[test]
+fn inline_raw_editor_height_fills_red_box_for_long_text_and_wraps_short() {
+    let line = 13. * 1.5;
+    // 短内容：高度刚好包住显示行，即使日志视口剩余 400 高。
+    let short = raw_editor_inline_height(3, 13., 400.);
+    assert!((short - (3. * line + 18.)).abs() < 0.01);
+    // 长内容：占满红框 400，由编辑器自己滚动。
+    assert_eq!(raw_editor_inline_height(100, 13., 400.), 400.);
+    // 红框很小时也严格贴合红框，不把编辑器底边撑到输入区后面。
+    assert_eq!(raw_editor_inline_height(100, 13., 40.), 40.);
+    // 显示行包含软换行与折叠后的行数，公式与独立窗口同口径。
+    assert!((raw_editor_height_for_rows(15, 13., 450.) - (15. * line + 18.)).abs() < 0.01);
+    assert_eq!(raw_editor_height_for_rows(25, 13., 450.), 450.);
+}
+
+#[test]
+fn raw_editor_available_height_measures_red_box_between_editor_and_viewport_bottom() {
+    let available = raw_editor_available_height(100., 700., 300., EVENT_RAW_BOTTOM_INSET)
+        .expect("editor inside viewport");
+    assert!((available - 395.).abs() < 0.01);
+    // 编辑器滚到视口上方：从视口顶量起，红框就是整个视口减底边。
+    let above = raw_editor_available_height(100., 700., 20., EVENT_RAW_BOTTOM_INSET)
+        .expect("editor scrolled above viewport");
+    assert!((above - 595.).abs() < 0.01);
+    // 视口或编辑器还没量到、或编辑器完全在视口下方：返回 None 用兜底高度。
+    assert_eq!(
+        raw_editor_available_height(0., 0., 300., EVENT_RAW_BOTTOM_INSET),
+        None
+    );
+    assert_eq!(
+        raw_editor_available_height(100., 700., 0., EVENT_RAW_BOTTOM_INSET),
+        None
+    );
+    assert_eq!(
+        raw_editor_available_height(100., 700., 800., EVENT_RAW_BOTTOM_INSET),
+        None
+    );
+}
+
+#[test]
+fn raw_editor_fit_records_measurement_without_redraw_loops() {
+    let fit = RawEditorFit::default();
+    assert_eq!(fit.available(), None);
+    assert_eq!(fit.rows(), None);
+    assert!(fit.record(100., 700., 300., 12));
+    assert_eq!(fit.available(), Some(395.));
+    assert_eq!(fit.rows(), Some(12));
+    // 同一测量结果不再请求下一帧，避免 prepaint -> on_next_frame 循环。
+    assert!(!fit.record(100., 700., 300., 12));
+    // 滚动让编辑器上移，可用高度变大 -> 需要重画。
+    assert!(fit.record(100., 700., 280., 12));
+    assert_eq!(fit.available(), Some(415.));
+    // 亚像素抖动不算变化。
+    assert!(!fit.record(100., 700., 280.2, 12));
+    // 还没量到行数时保留上一次有效值；视口未量到则清回 None。
+    assert!(!fit.record(100., 700., 280., 0));
+    assert_eq!(fit.rows(), Some(12));
+    assert!(fit.record(0., 0., 280., 0));
+    assert_eq!(fit.available(), None);
+}
+
+#[test]
+fn inline_raw_editor_tracks_the_task_log_viewport() {
+    let detail = format!(
+        "{}{}",
+        include_str!("../pages/tasks/event_detail.rs"),
+        include_str!("../pages/tasks/event_detail_render.rs")
+    );
+    for needle in [
+        "RawEditorFit",
+        "raw_editor_inline_height",
+        "raw_editor_available_height",
+        "on_children_prepainted",
+        "display_map().display_row_count()",
+        "window.on_next_frame",
+        "event_raw_fits",
+    ] {
+        assert!(detail.contains(needle), "raw editor fit missing {needle}");
+    }
+    let events = include_str!("../pages/tasks/events.rs");
+    assert!(events.contains("self.task_console_body(theme, weak, task, &self.tasks_scroll)"));
+    assert!(events.contains("&self.task_panel_scroll"));
+    assert!(
+        events.contains("self.event_detail(weak.clone(), theme, event, false, Some(viewport))")
     );
 }
 

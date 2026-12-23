@@ -4,9 +4,11 @@
 use super::event_text::{EventTextContext, event_text_block};
 use crate::events::{FriendlyEvent, SectionKind, Tone};
 use crate::*;
+use std::cell::Cell;
+use std::rc::Rc;
 
-/// `RawEventView` height: LLM payloads get the taller window
-/// (`LLM_EDITOR_HEIGHT`, 450), everything else `DEFAULT_EDITOR_HEIGHT` (150).
+/// 未量到任务日志视口时的原始文本编辑器封顶高度：LLM 载荷沿用
+/// `LLM_EDITOR_HEIGHT` 450，其余 150；量到视口后改由红框可用高度决定（ADR-324）。
 pub(crate) fn raw_editor_height(category: &str) -> f32 {
     if category.eq_ignore_ascii_case("llm_request") || category.eq_ignore_ascii_case("llm_response")
     {
@@ -16,17 +18,115 @@ pub(crate) fn raw_editor_height(category: &str) -> f32 {
     }
 }
 
+/// 内联任务日志里原始文本编辑器的实测状态：上一帧 prepaint 量到的红框可用高度，
+/// 以及编辑器当前可见的显示行数（含软换行与折叠）。两者由 `on_children_prepainted`
+/// 写入，下一帧 `render` 据此定高；没有量到时按原始文本行数 / 旧封顶高兜底。
+#[derive(Clone)]
+pub(crate) struct RawEditorFit {
+    available: Rc<Cell<Option<f32>>>,
+    rows: Rc<Cell<Option<usize>>>,
+    raw_rows: usize,
+}
+
+impl Default for RawEditorFit {
+    fn default() -> Self {
+        Self::new(1)
+    }
+}
+
+impl RawEditorFit {
+    pub(crate) fn new(raw_rows: usize) -> Self {
+        Self {
+            available: Rc::new(Cell::new(None)),
+            rows: Rc::new(Cell::new(None)),
+            raw_rows: raw_rows.max(1),
+        }
+    }
+
+    pub(crate) fn available(&self) -> Option<f32> {
+        self.available.get()
+    }
+
+    pub(crate) fn rows(&self) -> Option<usize> {
+        self.rows.get()
+    }
+
+    /// 优先用编辑器布局后的显示行数（含软换行与折叠），还没量到时退回原始文本行数。
+    pub(crate) fn rows_or_raw(&self) -> usize {
+        self.rows().unwrap_or(self.raw_rows)
+    }
+
+    /// 写入本帧 prepaint 量到的红框可用高度与可见行数；返回是否有实质变化
+    /// （高度差小于半个逻辑像素不算，避免分数像素抖动导致每帧重画）。
+    pub(crate) fn record(
+        &self,
+        viewport_top: f32,
+        viewport_bottom: f32,
+        editor_top: f32,
+        rows: usize,
+    ) -> bool {
+        let next_available = raw_editor_available_height(
+            viewport_top,
+            viewport_bottom,
+            editor_top,
+            EVENT_RAW_BOTTOM_INSET,
+        );
+        let available_changed = match (self.available.get(), next_available) {
+            (None, None) => false,
+            (Some(previous), Some(next)) => (previous - next).abs() >= 0.5,
+            _ => true,
+        };
+        let next_rows = (rows > 0).then_some(rows);
+        let rows_changed = next_rows.is_some() && self.rows.get() != next_rows;
+        if available_changed {
+            self.available.set(next_available);
+        }
+        if rows_changed {
+            self.rows.set(next_rows);
+        }
+        available_changed || rows_changed
+    }
+}
+
 /// The read-only JSON editor the 原始文本 tab renders: line numbers, folding,
 /// word wrap and copy/selection, no edits. It sits outside the event card's
 /// clickable header, so selecting inside it never toggles the card.
+///
+/// 内联任务日志里再挂一个 `on_children_prepainted`：等编辑器布局完成后量出
+/// 它到日志视口底边的红框高度与当前显示行数，写入 `fit` 并在变化时安排下一帧
+/// 重画（`window.on_next_frame` 而不是在 prepaint 里直接 notify，后者会随本帧
+/// 的 dirty 标记一起被丢掉）。
 pub(crate) fn raw_json_editor(
     editor: &Entity<EditorState>,
     height: f32,
     label: &'static str,
+    fit: Option<RawEditorFit>,
+    viewport: Option<ScrollHandle>,
+    weak: WeakEntity<Shell>,
 ) -> AnyElement {
-    div()
-        .w_full()
-        .min_w(px(0.))
+    let mut wrapper = div().w_full().min_w(px(0.));
+    if let (Some(fit), Some(viewport)) = (fit, viewport) {
+        let editor_entity = editor.clone();
+        wrapper = wrapper.on_children_prepainted(move |children, window, cx| {
+            let Some(editor_bounds) = children.first() else {
+                return;
+            };
+            let viewport_bounds = viewport.bounds();
+            let rows = editor_entity.read(cx).display_map().display_row_count();
+            if fit.record(
+                viewport_bounds.top().as_f32(),
+                viewport_bounds.bottom().as_f32(),
+                editor_bounds.top().as_f32(),
+                rows,
+            ) {
+                let weak = weak.clone();
+                window.on_next_frame(move |_, cx| {
+                    let _ = weak.update(cx, |_, cx| cx.notify());
+                });
+            }
+        });
+    }
+    wrapper
         .child(
             Editor::new(editor)
                 .readonly(true)

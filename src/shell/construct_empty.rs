@@ -191,6 +191,7 @@ impl Shell {
             event_json: HashMap::new(),
             event_tabs: HashMap::new(),
             event_raw_editors: HashMap::new(),
+            event_raw_fits: HashMap::new(),
             event_fullscreen: None,
             event_text_overrides: HashMap::new(),
             event_text_expanded: HashSet::new(),

@@ -17,6 +17,7 @@ use std::collections::BTreeMap;
 
 use crate::pages::tasks::composer_draft::{ComposerDraft, ComposerStore};
 use crate::pages::tasks::composer_rich::{ComposerMention, ComposerToken};
+use crate::pages::tasks::event_detail::RawEditorFit;
 use crate::pages::tasks::event_text::EventCleanState;
 use crate::*;
 use gpui_kit::FocusHandle;
@@ -328,6 +329,9 @@ pub(crate) struct Shell {
     /// 原始文本页签的只读 JSON 编辑器。`EditorState::new` 要窗口，所以点页签时建、
     /// 存在这里跨帧复用（折叠/滚动/选中不随重绘丢掉）。
     pub(crate) event_raw_editors: HashMap<String, Entity<EditorState>>,
+    /// 每个事件原始文本编辑器的实测状态（红框可用高度 + 可见显示行数），由编辑器
+    /// 外层的 `on_children_prepainted` 写入，下一次 render 据此定高（ADR-324）。
+    pub(crate) event_raw_fits: HashMap<String, RawEditorFit>,
     /// 全屏查看 is the overlay form of the same detail (ADR-084's shape):
     /// `render` hangs the overlay when this is set.
     pub(crate) event_fullscreen: Option<String>,

@@ -43,7 +43,7 @@ impl Shell {
             panel = panel.child(self.task_board_panel(theme));
         }
         panel
-            .child(self.task_console_body(theme, weak, task))
+            .child(self.task_console_body(theme, weak, task, &self.tasks_scroll))
             .into_any_element()
     }
 
@@ -121,7 +121,13 @@ impl Shell {
             .into_any_element()
     }
 
-    fn task_console_body(&self, theme: &Theme, weak: WeakEntity<Self>, task: &Task) -> AnyElement {
+    fn task_console_body(
+        &self,
+        theme: &Theme,
+        weak: WeakEntity<Self>,
+        task: &Task,
+        viewport: &ScrollHandle,
+    ) -> AnyElement {
         match self.task_pane.tab {
             TaskTab::Detail => self.task_detail_body(theme, weak, task),
             TaskTab::Events => {
@@ -136,7 +142,7 @@ impl Shell {
                     body = body.child(empty_note(theme, tr(self.lang, "eventFilterNoMatch")));
                 }
                 for event in visible {
-                    body = body.child(self.event_card(theme, weak.clone(), event));
+                    body = body.child(self.event_card(theme, weak.clone(), event, viewport));
                 }
                 body = body.child(self.event_log_footer(theme, weak));
                 body.into_any_element()
@@ -457,7 +463,7 @@ impl Shell {
                         .overflow_y_scroll()
                         .track_scroll(&self.task_panel_scroll)
                         .p_4()
-                        .child(self.task_console_body(theme, weak, task)),
+                        .child(self.task_console_body(theme, weak, task, &self.task_panel_scroll)),
                 )
                 // `overflow_y_scroll` 只裁不画，常显的滚动条作为兄弟节点
                 // 叠在这个视口右沿，位置由 handle 的 bounds 决定。
@@ -481,6 +487,7 @@ impl Shell {
         theme: &Theme,
         weak: WeakEntity<Self>,
         event: &EventMeta,
+        viewport: &ScrollHandle,
     ) -> Stateful<Div> {
         let open = self.event_is_expanded(event);
         let event_id = event.event_id.clone();
@@ -539,7 +546,7 @@ impl Shell {
             });
 
         if open {
-            card = card.child(self.event_detail(weak.clone(), theme, event, false));
+            card = card.child(self.event_detail(weak.clone(), theme, event, false, Some(viewport)));
         }
 
         card
