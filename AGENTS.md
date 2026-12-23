@@ -6,7 +6,7 @@
 产物，界面基于 `gpui-kit`。原仓库只作行为参照、不参与运行；它下面的 `rust/` 是指到本仓库的
 junction，两边看到的是同一批文件（ADR-002）。
 
-产品形态、等价性标准、范围排除、GUI 验收方式都在 `DECISIONS.md`（ADR-001 起，只追加不重编号）。
+产品形态、等价性标准、范围排除、GUI 验收方式都在 `docs/adr/`（ADR-001 起，只追加不重编号；索引在 `DECISIONS.md`）。
 本文件只写**怎么做**。
 
 | 位置 | 是什么 |
@@ -31,7 +31,7 @@ junction，两边看到的是同一批文件（ADR-002）。
 | `usage-rs/` | 移植单元 3 的 pyo3 扩展，不参与 GUI 构建，只作等价性证据；**不在 workspace 里** |
 | `tools/shot.py` | Windows 截图 / 点击 / 取色，ctypes 手写，不依赖 Pillow 或 `Add-Type` |
 | `tools/gen_icon.py` · `tools/package.ps1` · `tools/installer.iss` · `tools/signing.ps1` · `tools/release.ps1` · `tools/release_smoke.ps1` · `tools/release_smoke_lib.ps1` · `tools/self_sign_smoke.ps1` | 按源 favicon 生成 `assets/icon.png` / `icon.ico` · 构建 release 并打包 `dist/ngy-agent-<version>-windows-x64.zip`（`-Dist <目录>` 可改输出目录）；有 Inno Setup 时顺带编六语界面的 `dist/ngy-agent-<version>-windows-x64-setup.exe`；可选 Authenticode 签名（`NGY_SIGN_CERT` 指纹或 `.pfx`、`NGY_SIGN_PASS`、`NGY_SIGN_TIMESTAMP`、`NGY_SIGNTOOL`，先签 exe 再压 zip、编完 setup 再签、最后写清单）；两者之后写更新清单 `dist/latest.json`（签名时带 `signer` 证书指纹，自动更新据此核对下载产物的 Authenticode 签名者；应用侧可用 `NGY_UPDATE_SIGNER` 固定期望指纹，清单缺 `signer` 或不同即拒绝，ADR-313）；`release_smoke.ps1` 复核清单、zip、签名一致性、便携版自动更新（合成下一版本 zip、换 exe、重启、`.old` 清理）、签名段（同证书重签合成 exe / setup，`WinVerifyTrust` + `NGY_UPDATE_SIGNER` 正向与错 pin / 缺 `signer` / 未签名产物三种拒绝，ADR-314）、安装器六语安装 / 覆盖升级 / 跨版本升级 / 卸载与真实安装器的自动更新端到端（`NGY_UPDATE_AUTO=1`，签名发布时再验证安装版错 pin / 清单缺 `signer` / 未签名安装包三种拒绝，ADR-317 / ADR-318）；`release.ps1` 一键发布：版本一致性（`Cargo.toml` / `Cargo.lock` / `installer.iss`）→ `check.ps1` → `package.ps1` → `release_smoke.ps1`，透传 `-NoInstaller` / `-Notes` / `-Dist`，签名仍由 `NGY_SIGN_CERT` 决定（ADR-319）；签名助手在 `tools/signing.ps1`、冒烟助手在 `tools/release_smoke_lib.ps1`；`self_sign_smoke.ps1` 一条命令建临时证书、打到临时 dist、跑签名冒烟并清理（ADR-316）（ADR-283 / ADR-298 / ADR-299 / ADR-301 / ADR-302 / ADR-303 / ADR-304 / ADR-305 / ADR-307 / ADR-312 / ADR-313 / ADR-314 / ADR-316 / ADR-317 / ADR-318 / ADR-319） |
-| `MAP.md` · `DECISIONS.md` · `GLOSSARY.md` | 单元进度 · ADR · 术语与命名硬约束 |
+| `MAP.md` · `DECISIONS.md` · `docs/adr/` · `GLOSSARY.md` | 单元进度 · ADR 索引与约定 · 单条 ADR（一文件一条） · 术语与命名硬约束 |
 | `.github/workflows/ci.yml` | GitHub Actions：push `main` / PR / `workflow_dispatch` 在 `windows-latest` 上并行跑质量门（`tools/check.ps1`）与完整自签冒烟（`tools/self_sign_smoke.ps1`，先断言 Inno Setup 可用），固定 Rust 1.100.1（ADR-320） |
 
 ## 规则
@@ -107,11 +107,11 @@ junction，两边看到的是同一批文件（ADR-002）。
 
 ### 文档与提交
 
-- 文档（本文件、`MAP.md`、`DECISIONS.md`、`GLOSSARY.md`）用中文。crate 的 `//!` / `///` 与
+- 文档（本文件、`MAP.md`、`DECISIONS.md`、`docs/adr/`、`GLOSSARY.md`）用中文。crate 的 `//!` / `///` 与
   Python 源同语（英文），窗口侧（`src/pages/`、`src/forms/`、`src/ui/` …）用中文讲「为什么」
   ——两种都是现状，跟着文件走。
-- 一轮工作收尾要同时更新三处：`DECISIONS.md` 追一条 ADR、`MAP.md` 对应行追加
-  「日期 + ADR 号 + 一句话证据」、新术语补 `GLOSSARY.md` 一行。
+- 一轮工作收尾要同时更新三处：在 `docs/adr/` 新建 `ADR-<最大编号+1>.md` 并在 `DECISIONS.md`
+  索引补一行、`MAP.md` 对应行追加「日期 + ADR 号 + 一句话证据」、新术语补 `GLOSSARY.md` 一行。
 - 完成即提交，不用等提醒。提交信息是**中文一行**，说清「做了什么 + 为什么」，必要时带 ADR 号：
   ```
   ADR-054：外观选择存在窗口自己的文件里

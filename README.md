@@ -215,7 +215,8 @@ powershell -ExecutionPolicy Bypass -File tools\release_smoke.ps1
 | 文件 | 内容 |
 |---|---|
 | `AGENTS.md` | 怎么做：目录职责、证据与移植规则、界面与提交约定 |
-| `DECISIONS.md` | 为什么：从 ADR-001 起的全部架构与行为决定（只追加） |
+| `DECISIONS.md` | ADR 约定与索引：编号规则、新 ADR 落点与全部 ADR 的标题 / 状态 / 日期 |
+| `docs/adr/` | 为什么：从 ADR-001 起的全部架构与行为决定，一条一个文件（只追加） |
 | `MAP.md` | 单元进度与验证证据 |
 | `GLOSSARY.md` | 术语与命名硬约束 |
 

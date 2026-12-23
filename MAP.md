@@ -6,7 +6,7 @@
 **纯 Rust 原生 GUI 应用**（gpui-kit），产物在 `E:\projects\ngy-rust-agent`。原 Python 代码只作行为
 参照，不参与运行。
 
-形态、证据标准、落点、验收方式见 `DECISIONS.md`（ADR-001 ~ ADR-005）。
+形态、证据标准、落点、验收方式见 `docs/adr/`（ADR-001 ~ ADR-005，索引在 `DECISIONS.md`）。
 
 ## 工作流
 
@@ -616,3 +616,5 @@ aw_json_editor_filling（lex_1 + h_full，编辑器自身滚动长内容），b
 **模型页增加查看按钮与只读详情模态层 2026-12-23（ADR-326）**：模型行操作列改为「查看 / 编辑 / 移除」，`ui::tables::row_actions_with_view` 与 `row_action_chip` 统一三按钮形状（MCP 行复用）；`Shell::model_view` 抄下点击行快照，`model_view_modal` 在窗口根画出 640 宽只读层（标题模型名 + `guiModelViewHint`，基础信息 / 能力 / 上下文 / 时间四组，token 上限带短写法与原始值，时间戳标 UTC），遮罩可点、卡片 `occlude`、表单 / 删除 / 查看三层互斥；`MODEL_ACTIONS_WIDTH` 160→240、名称 170→160、上下文 126→96、提供商下限 200→160（976 ≤ 977）；六语补 `guiView` / `guiModelViewHint` / `guiTimestamps`；`src/tests/models.rs` 3 项与 `layout_budget` 更新，根包 423 项通过，变红验证与中文浅色 / 窄窗 / 俄语深色实拍通过。
 
 **记忆查看模态层与 `Recalled memories` 记忆入口 2026-12-23（ADR-321）**：`pages/memories_modal.rs::memory_view_modal` 挂在窗口根（640 宽只读层，展示名称 / 类型 / 描述 / 更新时间 / 创建信息 / 来源任务 / 正文），记忆页点行改调 `open_memory_view` 不再就地展开，编辑表单把名称与描述拆成两行；`events::{is_recalled_memories_event, recalled_memory_names, field_label}` + `EventTextContext::recalled_memory_names` 让 `Recalled memories` 的 `Names` 长列表逐行可点（保留 10 行折叠与「展开全部」）、短列表字段也可点，点击按名查库打开同一查看层；六语补 `memoryViewTitle`；`src/tests/memory_view.rs` 7 项、`source.rs` 纳入 `memories_modal.rs`，全工作区测试与 clippy 通过，临时库副本实拍记忆页 / 编辑层 / 任务日志内联与全屏 / 展开全部。
+
+**DECISIONS 拆分为 docs/adr/ 单文件索引 2026-12-23（ADR-328）**：326 条 ADR 拆到 `docs/adr/ADR-<编号>.md`（重号 ADR-132 / 133 / 158 按出现顺序加 `-2` / `-3` 后缀），`DECISIONS.md` 只留约定与 328 行索引表（约 42 KB）；逐条比对拆分前后正文一致（含并行会话对 ADR-324 的一行计数修改），`cargo test --workspace --no-fail-fast` 通过。
