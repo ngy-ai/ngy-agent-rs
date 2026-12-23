@@ -1,5 +1,5 @@
 # Helper functions for tools/release_smoke.ps1 (ADR-302..305 / ADR-307 /
-# ADR-311 / ADR-312 / ADR-314 / ADR-317).
+# ADR-311 / ADR-312 / ADR-314 / ADR-317 / ADR-318).
 #
 # Dot-sourced by release_smoke.ps1. The functions read the caller's
 # script-scope variables ($root, $languages, $languageFiles, $uninstallKey,
@@ -491,4 +491,119 @@ function Invoke-SignedPortableUpdateSmoke {
     $unsignedApp = Start-PortableSmokeApp -Exe $unsignedExe -Manifest $unsignedManifest -Pin $ManifestSigner -AppData $unsignedAppData -LocalAppData $unsignedLocalAppData
     Assert-PortableUpdateRejected -App $unsignedApp -Exe $unsignedExe -ExpectedSha $releaseExeSha -UpdatesDir (Join-Path $unsignedDir "updates") -Label "signed auto-update (unsigned artifact)" -DownloadExpected -ExpectedDownloadSha $UnsignedZipSha
     Write-Host "ok signed auto-update rejected an unsigned artifact after download"
+}
+
+# Installer auto-update rejection cases on a signed release (ADR-318). The
+# synthetic next-version installer is signed by the release certificate; these
+# cases prove that the installed app refuses a mismatched NGY_UPDATE_SIGNER pin,
+# a manifest without "signer", and an unsigned installer artifact — no helper,
+# no exit, no upgrade. The unsigned case is rejected after the download and the
+# WinVerifyTrust check; the other two are rejected at check time.
+function Invoke-InstalledUpdateRejectionSmoke {
+    param(
+        [string]$TempRoot,
+        [string]$BaseSetup,
+        [string]$CargoVersion,
+        [string]$NextVersion,
+        [string]$ManifestSigner,
+        [string]$SignedSetup,
+        [string]$UnsignedSetup,
+        [string]$ZipExeSha
+    )
+    $wrongPin = if ($ManifestSigner -ne ("0" * 40)) { "0" * 40 } else { "1" * 40 }
+    $setupName = Split-Path -Leaf $SignedSetup
+    $cases = @(
+        [pscustomobject]@{
+            Slug             = "mismatched-pin"
+            Label            = "mismatched pin"
+            Pin              = $wrongPin
+            Artifact         = $SignedSetup
+            IncludeSigner    = $true
+            DownloadExpected = $false
+            OkMessage        = "ok auto-update rejected a mismatched installer pin ($wrongPin)"
+        },
+        [pscustomobject]@{
+            Slug             = "manifest-without-signer"
+            Label            = "manifest without signer"
+            Pin              = $ManifestSigner
+            Artifact         = $SignedSetup
+            IncludeSigner    = $false
+            DownloadExpected = $false
+            OkMessage        = "ok auto-update rejected an installer manifest without signer"
+        },
+        [pscustomobject]@{
+            Slug             = "unsigned-installer"
+            Label            = "unsigned installer"
+            Pin              = $ManifestSigner
+            Artifact         = $UnsignedSetup
+            IncludeSigner    = $true
+            DownloadExpected = $true
+            OkMessage        = "ok auto-update rejected an unsigned installer after download"
+        }
+    )
+    foreach ($case in $cases) {
+        $source = Join-Path $TempRoot ("install-reject-source-" + $case.Slug)
+        New-Item -ItemType Directory -Path $source -Force | Out-Null
+        $rejectSetup = Join-Path $source $setupName
+        Copy-Item -LiteralPath $case.Artifact -Destination $rejectSetup
+        $artifact = [ordered]@{
+            url    = $setupName
+            sha256 = Get-Sha256 -Path $rejectSetup
+            size   = (Get-Item -LiteralPath $rejectSetup).Length
+        }
+        $manifest = [ordered]@{
+            version   = $NextVersion
+            notes     = "release smoke installer rejection: $($case.Label)"
+            installer = $artifact
+        }
+        if ($case.IncludeSigner) { $manifest.signer = $ManifestSigner }
+        $manifestPath = Join-Path $source "latest.json"
+        Write-JsonFile -Path $manifestPath -Value $manifest
+
+        $dir = Join-Path $TempRoot ("install-reject-" + $case.Slug)
+        Invoke-Setup -Path $BaseSetup -Label "auto-update reject base install ($($case.Label))" -Arguments @(
+            "/VERYSILENT", "/CURRENTUSER", "/SUPPRESSMSGBOXES", "/NORESTART",
+            "/LANG=en", "/DIR=`"$dir`""
+        )
+        $exe = Join-Path $dir "ngy-rust-agent.exe"
+        $appData = Join-Path $TempRoot ("install-reject-" + $case.Slug + "-appdata")
+        $localAppData = Join-Path $TempRoot ("install-reject-" + $case.Slug + "-localappdata")
+        New-Item -ItemType Directory -Path $appData -Force | Out-Null
+        New-Item -ItemType Directory -Path $localAppData -Force | Out-Null
+        $app = Start-InstalledSmokeApp -Exe $exe -Manifest $manifestPath -Pin $case.Pin -AppData $appData -LocalAppData $localAppData
+
+        Wait-Until -Message "auto-update ($($case.Label)): the window never appeared" -Condition {
+            $current = Get-Process -Id $app.Id -ErrorAction SilentlyContinue
+            $null -ne $current -and $current.MainWindowTitle -eq "ngy agent"
+        }
+        $updatesDir = Join-Path $localAppData "ngy-rust-agent\updates"
+        if ($case.DownloadExpected) {
+            $staged = Join-Path $updatesDir $setupName
+            Wait-Until -Message "auto-update ($($case.Label)): the app never downloaded the installer to $staged" -Condition {
+                Test-Path -LiteralPath $staged
+            }
+            Assert-True ((Get-Sha256 -Path $staged) -eq $artifact.sha256) "auto-update ($($case.Label)): downloaded installer sha256 differs from the manifest"
+            Assert-True (-not (Test-Path -LiteralPath "$staged.part")) "auto-update ($($case.Label)): .part file survived the verified download"
+        }
+        Start-Sleep -Seconds 3
+        if (-not $case.DownloadExpected) {
+            Assert-True (-not (Test-Path -LiteralPath $updatesDir)) "auto-update ($($case.Label)): the app started downloading despite the rejection"
+        }
+        Assert-True ((Get-Sha256 -Path $exe) -eq $ZipExeSha) "auto-update ($($case.Label)): the installed exe changed"
+        $item = Get-ItemProperty -LiteralPath $uninstallKey
+        Assert-True ($item.DisplayVersion -eq $CargoVersion) "auto-update ($($case.Label)): DisplayVersion changed to '$($item.DisplayVersion)'"
+        Assert-True (-not $app.HasExited) "auto-update ($($case.Label)): the app exited after a rejected update"
+        Assert-True (@(Get-Process -Name "ngy-rust-agent" -ErrorAction SilentlyContinue).Count -eq 1) "auto-update ($($case.Label)): expected exactly one running app"
+        $helpers = @(Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue | Where-Object {
+                $_.CommandLine -and $_.CommandLine.Contains($TempRoot)
+            })
+        Assert-True ($helpers.Count -eq 0) "auto-update ($($case.Label)): an installer helper was spawned despite the rejection"
+        Stop-Process -Id $app.Id -Force
+        Wait-Until -Message "auto-update ($($case.Label)): the app did not stop" -Condition {
+            $null -eq (Get-Process -Id $app.Id -ErrorAction SilentlyContinue)
+        }
+        Write-Host $case.OkMessage
+        Invoke-Uninstall -Dir $dir -Label "auto-update ($($case.Label))"
+        Write-Host "ok uninstall auto-update ($($case.Label))"
+    }
 }

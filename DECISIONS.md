@@ -10796,3 +10796,35 @@ Consequences:
 - 签名发布冒烟同时验证安装版自动更新的正向与错 pin 拒绝：错 pin 时不下载、不退出、不启动助手、不升级。
 - 失败路径不再残留进程或临时目录；变红演练后 `procs=0 key=False shortcut=False certs=0 selfSignDirs=0 smokeDirs=0`。
 - 验证：`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace --no-fail-fast` 921 项通过；未签名完整 `release_smoke.ps1` 通过（约 104 秒）；`self_sign_smoke.ps1` 完整通过（约 203 秒，含 `ok auto-update rejected a mismatched installer pin (0000…)` 与 `ok uninstall auto-update (mismatched pin)`）；变红验证：临时把负向用例的 pin 改成 `$manifestSigner` → `auto-update (mismatched pin): the app started downloading despite the rejection`，复原后通过。
+
+## ADR-318 — 安装版自动更新补「清单缺 signer」「未签名安装包」拒绝用例
+
+Status: Accepted (2026-12-23)
+
+Context:
+
+- ADR-317 只给安装版自动更新补了「错 pin」一种负向用例；「清单缺 `signer`」「未签名产物」两种拒绝仍只在便携段（ADR-314）验证。安装版对 `setup.exe` 直接走 `verify_artifact_signature` 的 `WinVerifyTrust` 分支，便携版则解压 zip 内的 exe 再验，两者不是同一条路径。
+- 便携段的三种拒绝用例与安装版的错 pin 用例都是内联在 `release_smoke.ps1` 里的大段复制代码；再扩两种会继续拉长脚本。
+- 为负向用例做变红演练时发现：如果安装版错误地接受了带签名的合成 setup，升级后重启的仍是 0.1.0 exe，而本地清单仍指向 0.1.1，会再次触发自动更新；`finally` 的清理只在删除临时目录前停一次进程，可能漏掉清理期间重启的进程，留下进程与 `ngy-release-smoke-*` 目录。
+
+Decision:
+
+1. `tools/release_smoke.ps1` 在合成下一版本 setup 签名前先复制一份未签名副本到 `<tempRoot>\unsigned-next-installer\`，签名后调用 `tools/release_smoke_lib.ps1` 的 `Invoke-InstalledUpdateRejectionSmoke`。
+2. `Invoke-InstalledUpdateRejectionSmoke` 参数化三个安装版拒绝用例：
+   - `mismatched-pin`：清单带 `signer`、`NGY_UPDATE_SIGNER` 为错误指纹，检查阶段拒绝、不下载；
+   - `manifest-without-signer`：清单缺 `signer`、pin 为正确指纹，检查阶段拒绝、不下载；
+   - `unsigned-installer`：清单带 `signer`、pin 匹配、产物为未签名 setup，下载并通过 SHA-256 校验后由 `WinVerifyTrust` 拒绝，不升级。
+   每个用例都装一份当前版本并用 `Start-InstalledSmokeApp` 启动，断言：检查阶段拒绝的用例 `updates\` 目录不存在；未签名用例 staged setup 存在且 SHA-256 与清单一致、无 `.part`；三种用例 exe 哈希与 `DisplayVersion` 不变、应用未退出且单实例、没有含临时目录路径的 PowerShell 更新助手；随后停止进程并卸载。
+3. `tools/release_smoke.ps1` 的 `finally` 把停止临时目录进程的逻辑抽成脚本块，删除临时目录的重试循环里也会再停一次，防止失败路径中自动更新助手或安装器把应用重新拉起来；访问进程 `Path` 时捕获异常，避免个别系统进程让清理提前中止。
+4. `src/tests/package.rs::release_smoke_script_is_wired` 扩接线断言（`Invoke-InstalledUpdateRejectionSmoke`、两条新 ok 消息、`manifest-without-signer` / `unsigned-installer`、`install-reject-source-`、`unsigned-next-installer`）。
+5. README、AGENTS、MAP、GLOSSARY 同步。
+
+Deviations:
+
+- 安装版三种拒绝仍依赖本机有签名证书（`NGY_SIGN_CERT` 或证书存储）；无证书时与 ADR-314/317 一样打印提示跳过。
+- 未签名安装包在下载并通过 SHA-256 校验后才被 `WinVerifyTrust` 拒绝，staged setup 会留在临时 `updates\`（不执行、不替换）；这是「下载后拒绝」路径的预期行为，测试只断言应用不升级、不退出、不起助手。
+
+Consequences:
+
+- 签名发布冒烟覆盖安装版的三种拒绝：错 pin、清单缺 `signer`、未签名安装包，且都验证不退出、不升级、不启动助手。
+- 验证（2026-12-23）：`cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace --no-fail-fast` 921 项通过；完整 `self_sign_smoke.ps1` 通过（约 214 秒，含 `ok auto-update rejected a mismatched installer pin`、`ok auto-update rejected an installer manifest without signer`、`ok auto-update rejected an unsigned installer after download`）；变红验证：临时把未签名用例的产物换回已签名 setup → `auto-update (unsigned installer): DisplayVersion changed to '0.1.1'`，复原后通过，失败清理后无进程 / 临时目录 / 证书残留。
