@@ -342,3 +342,4 @@ ADR 正文拆分在 [`docs/adr/`](docs/adr/)：每条 ADR 一个文件，文件�
 | [ADR-326](docs/adr/ADR-326.md) | 模型页行末增加「查看」按钮与只读详情模态层 | accepted | 2026-12-23 |
 | [ADR-327](docs/adr/ADR-327.md) | 定时任务表单：智能体改下拉，名称独立一行置顶 | accepted | 2026-12-23 |
 | [ADR-328](docs/adr/ADR-328.md) | DECISIONS.md 拆分为 docs/adr/ 单文件索引 | accepted | 2026-12-23 |
+| [ADR-329](docs/adr/ADR-329.md) | 每个任务结束后用大模型更新会话名称 | accepted | 2026-12-23 |

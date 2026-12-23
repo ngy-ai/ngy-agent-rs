@@ -25,6 +25,7 @@ fn startup_runs_recovery_and_retention_services() {
 
     let runner = include_str!("../../crates/agent-rs/src/runner.rs");
     assert!(runner.contains("spawn_task_naming"));
+    assert!(runner.contains("spawn_session_renaming"));
     assert!(runner.contains("spawn_after_task"));
     assert!(runner.contains("has_provider_override"));
 }

@@ -3,9 +3,10 @@
 //! The runner reports the start event, builds the provider and tool registry, runs
 //! the ReAct loop and settles the task row (`success` / `failed` / user `stopped`)
 //! with the closing debug event. MCP servers selected by the agent are opened for
-//! the run and closed before settling; task naming and memory extraction run on
-//! their own threads after the answer is recorded (when no test provider is
-//! injected). The team/workflow runtimes remain outside this slice.
+//! the run and closed before settling; task naming runs on its own thread at start,
+//! while session renaming and memory extraction run on their own threads after the
+//! task settles (when no test provider is injected). The team/workflow runtimes
+//! remain outside this slice.
 
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
@@ -76,7 +77,6 @@ pub fn run_prepared_task_with_broker(
         crate::naming::spawn_task_naming(
             store.clone(),
             task_id.clone(),
-            Some(prepared.task.session_id.clone()),
             prepared.provider_protocol.clone(),
             prepared.provider_config.clone(),
             prepared.task.query.clone(),
@@ -294,7 +294,7 @@ pub fn run_prepared_task_with_broker(
     if let Some(bridge) = &mcp_bridge {
         bridge.close();
     }
-    match outcome {
+    let report = match outcome {
         Ok(text) => {
             if cancel.load(Ordering::SeqCst) {
                 finish_stopped(&store, &emitter, &task_id, text)
@@ -322,7 +322,17 @@ pub fn run_prepared_task_with_broker(
             error.message,
             error.error_type,
         ),
+    };
+    if !has_provider_override && !cancel.load(Ordering::SeqCst) {
+        crate::naming::spawn_session_renaming(
+            store.clone(),
+            Some(prepared.task.session_id.clone()),
+            prepared.task.query.clone(),
+            prepared.provider_protocol.clone(),
+            prepared.provider_config.clone(),
+        );
     }
+    report
 }
 
 fn report_start(emitter: &EventEmitter, prepared: &PreparedTask) {

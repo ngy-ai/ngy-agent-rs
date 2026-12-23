@@ -35,7 +35,7 @@ pub struct FiredSchedule {
 
 /// The readable placeholder title for the run's session (`_session_name`).
 ///
-/// The naming thread renames the session from the task's answer anyway; this is
+/// The naming thread renames the session after the task settles anyway; this is
 /// what the sidebar shows until then.
 pub fn session_name(schedule: &Schedule, at: NaiveDateTime) -> String {
     let collapse = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");

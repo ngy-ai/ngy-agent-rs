@@ -8,9 +8,9 @@ use agent_rs::memory_extract::{
     extract_after_task, extract_memories, parse_candidates, save_candidates,
 };
 use agent_rs::naming::{
-    TASK_NAME_MAX_LENGTH, TASK_NAME_PROMPT, collapsed, fallback_session_title, fallback_summarize,
-    fallback_task_name, is_first_task_in_session, name_task_and_session, update_session_title,
-    update_task_name,
+    SESSION_TITLE_PROMPT, SessionTaskSummary, TASK_NAME_MAX_LENGTH, TASK_NAME_PROMPT, collapsed,
+    fallback_session_title, fallback_summarize, fallback_task_name, session_title_user_message,
+    summarize_session_title, update_session_title, update_task_name,
 };
 use agent_rs::provider::{
     ChatProvider, CompletionTurn, LlmFailure, ProviderConfig, message_from_payload,
@@ -331,7 +331,7 @@ fn naming_store(directory: &tempfile::TempDir) -> Store {
 }
 
 #[test]
-fn naming_updates_the_task_and_only_the_first_task_renames_the_session() {
+fn naming_updates_the_task_and_every_task_renames_the_session() {
     let directory = tempfile::tempdir().unwrap();
     let store = naming_store(&directory);
     let fake = FakeProvider::new(Some("Parser fix"), false);
@@ -340,12 +340,32 @@ fn naming_updates_the_task_and_only_the_first_task_renames_the_session() {
         store.read_task("t-1").unwrap().unwrap().name,
         "fix the parser"
     );
-    assert!(is_first_task_in_session(&store, Some("s-1")));
-    update_session_title(&store, Some("s-1"), Some(&fake), "fix the parser");
+    let first_tasks = vec![SessionTaskSummary {
+        name: "fix the parser".to_string(),
+        query: "fix the parser".to_string(),
+        result: "parser fixed".to_string(),
+    }];
+    let fake_title = FakeProvider::new(Some("Parser fix"), false);
+    assert!(update_session_title(
+        &store,
+        Some("s-1"),
+        Some(&fake_title),
+        "Old title",
+        &first_tasks,
+        "fix the parser",
+    ));
     assert_eq!(
         store.get_session("s-1").unwrap().unwrap().name,
         "Parser fix"
     );
+    {
+        let payloads = fake_title.payloads.lock().unwrap();
+        assert_eq!(payloads[0]["messages"][0]["content"], SESSION_TITLE_PROMPT);
+        let user = payloads[0]["messages"][1]["content"].as_str().unwrap();
+        assert!(user.contains("Current session title: Old title"));
+        assert!(user.contains("Request: fix the parser"));
+        assert!(user.contains("Result: parser fixed"));
+    }
 
     let conn = rusqlite::Connection::open(directory.path().join("monitor_tasks.db")).unwrap();
     conn.execute(
@@ -355,20 +375,94 @@ fn naming_updates_the_task_and_only_the_first_task_renames_the_session() {
         [],
     )
     .unwrap();
-    assert!(!is_first_task_in_session(&store, Some("s-1")));
-
-    let fake_long = FakeProvider::new(Some("Short name"), false);
-    name_task_and_session(
+    let second_tasks = vec![
+        first_tasks[0].clone(),
+        SessionTaskSummary {
+            name: "add tests".to_string(),
+            query: "add a test for the parser".to_string(),
+            result: "tests pass".to_string(),
+        },
+    ];
+    let fake_second = FakeProvider::new(Some("Parser tests"), false);
+    assert!(update_session_title(
         &store,
-        "t-2",
         Some("s-1"),
-        Some(&fake_long),
-        "a query that is definitely longer than twenty characters",
-    );
-    assert_eq!(store.read_task("t-2").unwrap().unwrap().name, "Short name");
+        Some(&fake_second),
+        "Parser fix",
+        &second_tasks,
+        "add a test for the parser",
+    ));
     assert_eq!(
         store.get_session("s-1").unwrap().unwrap().name,
-        "Parser fix",
-        "a follow-up task must not rename the session"
+        "Parser tests",
+        "a follow-up task must also rename the session"
     );
+    let payloads = fake_second.payloads.lock().unwrap();
+    let user = payloads[0]["messages"][1]["content"].as_str().unwrap();
+    assert!(user.contains("Request: fix the parser"));
+    assert!(user.contains("Request: add a test for the parser"));
+    assert!(user.contains("Result: tests pass"));
+}
+
+#[test]
+fn session_title_rejects_code_replies_and_keeps_good_titles_on_failure() {
+    let tasks = vec![SessionTaskSummary {
+        name: String::new(),
+        query: "Create a file called hello.py".to_string(),
+        result: "Created hello.py".to_string(),
+    }];
+    let code_reply = FakeProvider::new(
+        Some("python\ndef main():\n    print(\"Hello, World!\")\n\nif __name__ ="),
+        false,
+    );
+    assert_eq!(
+        summarize_session_title(
+            Some(&code_reply),
+            "2026-12-23 06:28:33",
+            &tasks,
+            "Create a file called hello.py",
+        ),
+        Some("Create a file called hello.py".to_string())
+    );
+    assert_eq!(
+        summarize_session_title(
+            Some(&code_reply),
+            "Existing session title",
+            &tasks,
+            "Create a file called hello.py",
+        ),
+        None,
+        "a failed naming attempt must keep an existing useful title"
+    );
+
+    let multiline = FakeProvider::new(Some("Hello\nPython"), false);
+    assert_eq!(
+        summarize_session_title(
+            Some(&multiline),
+            "Old title",
+            &tasks,
+            "Create a file called hello.py",
+        ),
+        Some("Hello Python".to_string()),
+        "a plain multi-line reply is collapsed into one line"
+    );
+
+    let failed = FakeProvider::new(None, true);
+    assert_eq!(
+        summarize_session_title(Some(&failed), "Old title", &tasks, "hello"),
+        None
+    );
+    assert_eq!(
+        summarize_session_title(
+            Some(&failed),
+            "2026-12-23 06:28:33",
+            &tasks,
+            "Create a file called hello.py",
+        ),
+        Some("Create a file called hello.py".to_string())
+    );
+
+    let message = session_title_user_message("Old title", &[]);
+    assert!(message.contains("Current session title: Old title"));
+    assert!(message.contains("(none)"));
 }
