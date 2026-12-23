@@ -15,6 +15,7 @@ pub(crate) mod permission;
 pub(crate) mod providers;
 pub(crate) mod schedule;
 pub(crate) mod schedule_cron;
+pub(crate) mod schedule_submit;
 pub(crate) mod workspace;
 
 // The blacklist's pickers are read by its own form and by the tests that compare
@@ -23,6 +24,7 @@ pub(crate) mod workspace;
 pub(crate) use deny::*;
 pub(crate) use schedule::*;
 pub(crate) use schedule_cron::*;
+pub(crate) use schedule_submit::*;
 
 use std::rc::Rc;
 
