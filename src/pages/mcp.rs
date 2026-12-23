@@ -125,9 +125,11 @@ impl Shell {
                 );
 
             let mcp_id = server.mcp_id.clone();
+            let view_id = server.mcp_id.clone();
             let probe_id = server.mcp_id.clone();
             let edit_id = server.mcp_id.clone();
             let delete_id = server.mcp_id.clone();
+            let view_target = weak.clone();
             let probe_target = weak.clone();
             let edit_target = weak.clone();
             let delete_target = weak.clone();
@@ -136,6 +138,13 @@ impl Shell {
                 self.lang,
                 &mcp_id,
                 MCP_ACTIONS_WIDTH,
+                move |_, app| {
+                    let mcp_id = view_id.clone();
+                    let _ = view_target.update(app, |this, cx| {
+                        this.open_mcp_view(&mcp_id);
+                        cx.notify();
+                    });
+                },
                 move |_, app| {
                     let mcp_id = probe_id.clone();
                     let _ = probe_target.update(app, |this, cx| {
@@ -305,6 +314,7 @@ impl Shell {
         self.mcp_editing = None;
         self.mcp_write_error = None;
         self.mcp_delete_pending = None;
+        self.mcp_view = None;
         self.mcp_transport = "stdio".to_string();
         for input in [
             &self.llm_form_inputs.mcp_name,
@@ -335,6 +345,7 @@ impl Shell {
         self.mcp_editing = Some(server.mcp_id.clone());
         self.mcp_write_error = None;
         self.mcp_delete_pending = None;
+        self.mcp_view = None;
         self.mcp_transport = server.transport.clone();
         self.llm_form_inputs.mcp_name.update(cx, |state, cx| {
             state.set_value(server.name.clone(), window, cx)
@@ -425,6 +436,7 @@ impl Shell {
         self.mcp_form_open = false;
         self.mcp_editing = None;
         self.mcp_delete_pending = None;
+        self.mcp_view = None;
         self.mcp_write_error = None;
         self.mcp_probe_epoch = self.mcp_probe_epoch.wrapping_add(1);
         self.mcp_probe = Some(McpProbeState {
@@ -479,6 +491,7 @@ impl Shell {
     /// 名字跟着存，是为了问句能指着用户点的那一行——列表被别的进程改过时也一样。
     pub(crate) fn open_mcp_delete(&mut self, mcp_id: String) {
         self.mcp_write_error = None;
+        self.mcp_view = None;
         let name = self
             .data
             .mcp_servers
@@ -520,6 +533,13 @@ impl Shell {
                 {
                     self.close_mcp_probe();
                 }
+                if self
+                    .mcp_view
+                    .as_ref()
+                    .is_some_and(|server| server.mcp_id == mcp_id)
+                {
+                    self.cancel_mcp_view();
+                }
                 if let Err(error) = self.reload_mcp() {
                     self.mcp_write_error = Some(error);
                 }
@@ -528,17 +548,17 @@ impl Shell {
     }
 }
 
-/// The MCP row's three chips: 测试连接 / 编辑 / 移除, in the source's order.
+/// The MCP row's four chips: 查看 / 测试连接 / 编辑 / 移除.
 ///
-/// `row_actions` is the two-chip pair every other table shares; this row needs a
-/// third chip in front of it. Both this row and the model row's 查看 / 编辑 / 移除
-/// now share `row_action_chip` (ADR-326).
+/// 查看放在最前，与其它管理表一致；测试连接保留在源 Web 端的前排位置。四枚都走
+/// `row_action_chip`，与模型 / 提供商 / 智能体 / 工作区行的按钮形状一致。
 #[allow(clippy::too_many_arguments)]
 fn mcp_row_actions(
     theme: &Theme,
     lang: Lang,
     row_id: &str,
     width: f32,
+    on_view: impl Fn(&mut Window, &mut App) + 'static,
     on_probe: impl Fn(&mut Window, &mut App) + 'static,
     on_edit: impl Fn(&mut Window, &mut App) + 'static,
     on_delete: impl Fn(&mut Window, &mut App) + 'static,
@@ -552,6 +572,10 @@ fn mcp_row_actions(
         .gap_2()
         .items_center()
         .justify_end()
+        .child(
+            chip("view", tr(lang, "guiView"))
+                .click(theme, move |_, window, app| on_view(window, app)),
+        )
         .child(
             chip("probe", tr(lang, "mcpProbeRun"))
                 .click(theme, move |_, window, app| on_probe(window, app)),

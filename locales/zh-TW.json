@@ -1447,5 +1447,10 @@
   "guiAgentId": "代理 ID",
   "guiAgentViewHint": "代理詳情",
   "guiWorkspaceId": "工作區 ID",
-  "guiWorkspaceViewHint": "工作區詳情"
+  "guiWorkspaceViewHint": "工作區詳情",
+  "guiMcpId": "MCP 識別碼",
+  "guiMcpViewHint": "MCP 服務詳情",
+  "guiScheduleId": "定時任務 ID",
+  "guiScheduleViewHint": "定時任務詳情",
+  "guiScheduleConfig": "任務設定"
 }

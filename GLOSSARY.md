@@ -227,6 +227,7 @@
 | ADR | 架构 / 行为决定记录：每条一个文件 `docs/adr/ADR-<编号>.md`（首行 `# ADR-<编号> — 标题`），`DECISIONS.md` 只留约定与索引；编号只增不改，历史重号条目按出现顺序用 `-2` / `-3` 文件后缀区分 | `docs/adr/` + `DECISIONS.md`（ADR-328） |
 | update check preference | 启动时自动检查更新的窗口偏好：`ui.json` 的 `updateCheck`（默认 true），外观与语言页「更新」区切换；关闭后只保留侧栏「检查更新」手动入口 | `UiPrefs::update_check` + `Shell::update_check` + `pages::appearance`（ADR-330） |
 | manager view | 提供商 / 技能 / 智能体 / 工作区四页的只读查看层：行末「查看」打开，640 宽窗口根模态层展示该行快照（提供商含 API Key 长度、技能含路径 / 根文件夹、智能体含系统提示词与工具 / 技能 / MCP、工作区含根路径 / 会话数），遮罩可点、卡片 `occlude`，与各自表单 / 删除确认互斥 | `Shell::{provider_view, provider_view_key_length, skill_view, agent_view, workspace_view}` + `pages::{providers_modal, skills_modal, agents, workspaces}` + `ui::views`（ADR-332） |
+| mcp / schedule view | MCP 服务与定时任务的只读查看层：行末「查看」打开 640 宽窗口根模态层；MCP 展示名称 / ID / 传输方式 / 命令或 URL / 描述 / 时间，定时任务展示名称 / ID / 状态 / 重复 / Cron / 下次与上次运行 / 智能体 / 模型 / 工作区 / 确认方式 / 提示词 / 时间；遮罩可点、卡片 `occlude`，与表单 / 删除确认互斥；记忆页复用既有查看层并在「编辑」旁补「查看」按钮 | `Shell::{mcp_view, schedule_view}` + `pages::{mcp_modal::mcp_view_modal, schedules_modal::schedule_view_modal}` + `ui::views`（ADR-334） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

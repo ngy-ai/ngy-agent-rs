@@ -1447,5 +1447,10 @@
   "guiAgentId": "智能体 ID",
   "guiAgentViewHint": "智能体详情",
   "guiWorkspaceId": "工作区 ID",
-  "guiWorkspaceViewHint": "工作区详情"
+  "guiWorkspaceViewHint": "工作区详情",
+  "guiMcpId": "MCP 标识",
+  "guiMcpViewHint": "MCP 服务详情",
+  "guiScheduleId": "定时任务 ID",
+  "guiScheduleViewHint": "定时任务详情",
+  "guiScheduleConfig": "任务配置"
 }

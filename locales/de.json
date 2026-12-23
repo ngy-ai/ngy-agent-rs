@@ -1447,5 +1447,10 @@
   "guiAgentId": "Agent-ID",
   "guiAgentViewHint": "Agentdetails",
   "guiWorkspaceId": "Arbeitsbereich-ID",
-  "guiWorkspaceViewHint": "Arbeitsbereichdetails"
+  "guiWorkspaceViewHint": "Arbeitsbereichdetails",
+  "guiMcpId": "MCP-Kennung",
+  "guiMcpViewHint": "MCP-Serverdetails",
+  "guiScheduleId": "Zeitplan-ID",
+  "guiScheduleViewHint": "Details der geplanten Aufgabe",
+  "guiScheduleConfig": "Aufgabenkonfiguration"
 }

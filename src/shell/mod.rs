@@ -202,6 +202,9 @@ pub(crate) struct Shell {
     pub(crate) mcp_write_error: Option<String>,
     /// 待确认删除的 MCP：`(mcp_id, name)`，与 `model_delete_pending` 同形。
     pub(crate) mcp_delete_pending: Option<(String, String)>,
+    /// 正在查看的 MCP 服务（只读详情模态层）。点行末「查看」时抄一份快照，
+    /// 之后列表刷新不会换掉层里的内容。
+    pub(crate) mcp_view: Option<McpServer>,
     /// 三张表各自的滚动条：几十行就会超过窗口。
     pub(crate) providers_scroll: ScrollHandle,
     pub(crate) models_scroll: ScrollHandle,
@@ -563,6 +566,8 @@ pub(crate) struct Shell {
     pub(crate) schedule_recurring: bool,
     /// 待确认删除的定时任务 id；`None` 就是「没有确认层」。
     pub(crate) schedule_delete_pending: Option<String>,
+    /// 正在查看的定时任务（只读详情模态层）；点行末「查看」时抄一份快照。
+    pub(crate) schedule_view: Option<Schedule>,
     /// The config page's three numeric fields. They live on the shell for the reason
     /// every other form does: the page is rebuilt on each notify, so a local would be
     /// erased on the first keystroke. Their initial text is what the loaders answered,

@@ -230,6 +230,8 @@ impl Shell {
             let enabled = schedule.enabled;
             let delete_id = schedule.schedule_id.clone();
             let delete_target = weak.clone();
+            let view_id = schedule.schedule_id.clone();
+            let view_target = weak.clone();
             let edit_id = schedule.schedule_id.clone();
             let edit_target = weak.clone();
             let run_id = schedule.schedule_id.clone();
@@ -237,6 +239,7 @@ impl Shell {
             card = card.child(
                 h_flex()
                     .gap_2()
+                    .flex_wrap()
                     .px_4()
                     .pb_3()
                     .child(
@@ -257,6 +260,17 @@ impl Shell {
                                 let _ = runs_target.update(app, |this, cx| {
                                     this.select_schedule(runs_id);
                                     this.schedule_tab = ScheduleTab::Runs;
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        action_button(theme, tr(self.lang, "guiView"), false)
+                            .id(SharedString::from(format!("view-{view_id}")))
+                            .click(theme, move |_, _, app| {
+                                let view_id = view_id.clone();
+                                let _ = view_target.update(app, |this, cx| {
+                                    this.open_schedule_view(&view_id);
                                     cx.notify();
                                 });
                             }),

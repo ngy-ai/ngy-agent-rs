@@ -207,13 +207,16 @@ impl Render for Shell {
         if self.model_view.is_some() {
             frame = frame.child(self.model_view_modal(cx));
         }
-        // MCP 页的同一对层（用户指定模态交互）：表单在下、确认在上，两者互斥；
+        // MCP 页的窗口层（用户指定模态交互）：表单、确认与只读查看互斥；
         // 遮罩可以点，卡片自己 `occlude`。连接测试的结果层画在最上面。
         if self.mcp_form_open {
             frame = frame.child(self.mcp_modal(cx));
         }
         if self.mcp_delete_pending.is_some() {
             frame = frame.child(self.mcp_delete_modal(cx));
+        }
+        if self.mcp_view.is_some() {
+            frame = frame.child(self.mcp_view_modal(cx));
         }
         if self.mcp_probe.is_some() {
             frame = frame.child(self.mcp_probe_modal(cx));
@@ -308,13 +311,16 @@ impl Render for Shell {
         if self.open_memory.is_some() {
             frame = frame.child(self.memory_view_modal(cx));
         }
-        // 定时任务页的两层：表单与删除确认，遮罩都可以点，卡片自己 `occlude`；
-        // 表单在下、确认在上，两者互斥。
+        // 定时任务页的三层：表单、删除确认与只读查看，遮罩都可以点，卡片自己
+        // `occlude`；三者互斥。
         if self.schedule_form_open {
             frame = frame.child(self.schedule_modal(cx));
         }
         if self.schedule_delete_pending.is_some() {
             frame = frame.child(self.schedule_delete_modal(cx));
+        }
+        if self.schedule_view.is_some() {
+            frame = frame.child(self.schedule_view_modal(cx));
         }
         // 文件编辑器配置页的「添加」模态层（ADR-233）：遮罩点一下收起，卡片
         // 自己 `occlude`，与其它管理页表单同一形状。

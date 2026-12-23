@@ -1447,5 +1447,10 @@
   "guiAgentId": "ID de l’agent",
   "guiAgentViewHint": "Détails de l’agent",
   "guiWorkspaceId": "ID de l’espace de travail",
-  "guiWorkspaceViewHint": "Détails de l’espace de travail"
+  "guiWorkspaceViewHint": "Détails de l’espace de travail",
+  "guiMcpId": "ID MCP",
+  "guiMcpViewHint": "Détails du serveur MCP",
+  "guiScheduleId": "ID de la tâche planifiée",
+  "guiScheduleViewHint": "Détails de la tâche planifiée",
+  "guiScheduleConfig": "Configuration de la tâche"
 }

@@ -157,8 +157,9 @@ impl Shell {
         }
         for memory in &visible {
             let memory_id = memory.memory_id.clone();
-            // Separate clones: the row's own handler takes `memory_id`, and the two
+            // Separate clones: the row's own handler takes `memory_id`, and the three
             // action buttons need one each — sharing would leave one of them without.
+            let view_id = memory.memory_id.clone();
             let edit_id = memory.memory_id.clone();
             let delete_id = memory.memory_id.clone();
             let target = weak.clone();
@@ -241,10 +242,10 @@ impl Shell {
                         .child(stamp_of(&memory.updated_at)),
                 );
 
-            // The two actions live on the row, and both stop the click from reaching
-            // the row itself: without that, pressing 编辑 would open the editor *and*
-            // toggle the note, and pressing 删除 twice would also expand a note that
-            // is about to disappear.
+            // The three actions live on the row, and all stop the click from reaching
+            // the row itself: without that, pressing 查看 / 编辑 would open that layer
+            // *and* the view layer, and pressing 删除 would also open the view layer.
+            let view_target = weak.clone();
             let edit_target = weak.clone();
             let delete_target = weak.clone();
             row = row.child(
@@ -253,6 +254,25 @@ impl Shell {
                     .gap_2()
                     .items_center()
                     .justify_end()
+                    .child(
+                        row_action_chip(
+                            theme,
+                            "view",
+                            "memory",
+                            &view_id,
+                            tr(self.lang, "guiView"),
+                            false,
+                            false,
+                        )
+                        .click(theme, move |_, _, app| {
+                            app.stop_propagation();
+                            let view_id = view_id.clone();
+                            let _ = view_target.update(app, |this, cx| {
+                                this.open_memory_view(view_id);
+                                cx.notify();
+                            });
+                        }),
+                    )
                     .child(
                         div()
                             .id(SharedString::from(format!("edit-memory-{edit_id}")))

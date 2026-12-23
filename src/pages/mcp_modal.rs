@@ -446,6 +446,180 @@ impl Shell {
             )
             .into_any_element()
     }
+
+    /// 查看 MCP 服务的只读模态层：名称、ID、传输方式、命令 / URL、描述与时间。
+    ///
+    /// 形状照同页的表单 / 移除确认层：挂在窗口根上，遮罩可点即收，卡片自己
+    /// `occlude`。内容抄的是点「查看」那一刻的快照。
+    pub(crate) fn mcp_view_modal(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let Some(server) = &self.mcp_view else {
+            return div().into_any_element();
+        };
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let dismiss_target = weak.clone();
+        let close_target = weak;
+        let basic = v_flex()
+            .w_full()
+            .gap_2()
+            .child(view_section(theme, tr(self.lang, "taskDetailBasic")))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "modelListName"),
+                view_value(&server.name),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "guiMcpId"),
+                view_mono_value(theme, &server.mcp_id),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "mcpListTransport"),
+                view_value(&server.transport),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "mcpListTarget"),
+                view_mono_value(theme, &server.target),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "mcpListDescription"),
+                view_value(&server.description),
+            ));
+        let timestamps = v_flex()
+            .w_full()
+            .gap_2()
+            .child(view_section(theme, tr(self.lang, "guiTimestamps")))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "taskListColumnCreated"),
+                view_value(&view_time(&server.created_at)),
+            ))
+            .child(detail_row(
+                theme,
+                tr(self.lang, "memoryListUpdated"),
+                view_value(&view_time(&server.updated_at)),
+            ));
+        let title = if server.name.trim().is_empty() {
+            "-"
+        } else {
+            server.name.trim()
+        };
+        let card = v_flex()
+            .id("mcp-view-card")
+            .occlude()
+            .w(px(MCP_VIEW_WIDTH))
+            .max_h_full()
+            .overflow_y_scroll()
+            .p_4()
+            .rounded_lg()
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.background)
+            .child(
+                h_flex()
+                    .w_full()
+                    .items_center()
+                    .justify_between()
+                    .gap_3()
+                    .pb_3()
+                    .border_b_1()
+                    .border_color(theme.border)
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .min_w(px(0.))
+                            .child(
+                                div()
+                                    .text_base()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .whitespace_normal()
+                                    .child(title.to_string()),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.muted_foreground)
+                                    .child(tr(self.lang, "guiMcpViewHint")),
+                            ),
+                    )
+                    .child(
+                        action_button(theme, tr(self.lang, "dialogClose"), false)
+                            .id("close-mcp-view")
+                            .click(theme, move |_, _, app| {
+                                let _ = close_target.update(app, |this, cx| {
+                                    this.cancel_mcp_view();
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            )
+            .child(
+                v_flex()
+                    .w_full()
+                    .gap_4()
+                    .pt_4()
+                    .child(basic)
+                    .child(timestamps),
+            );
+        div()
+            .id("mcp-view-modal")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .child(
+                div()
+                    .id("mcp-view-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .bg(theme.overlay)
+                    .on_any_mouse_down(move |_, _, app| {
+                        let _ = dismiss_target.update(app, |this, cx| {
+                            this.cancel_mcp_view();
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .p_4()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(card),
+            )
+            .into_any_element()
+    }
+
+    /// 点「查看」：把这一行抄进只读模态层；找不到就什么都不开。
+    pub(crate) fn open_mcp_view(&mut self, mcp_id: &str) {
+        let Some(server) = mcp_view_snapshot(&self.data.mcp_servers, mcp_id) else {
+            return;
+        };
+        self.mcp_form_open = false;
+        self.mcp_editing = None;
+        self.mcp_delete_pending = None;
+        self.mcp_probe = None;
+        self.mcp_write_error = None;
+        self.mcp_view = Some(server);
+    }
+
+    /// 关闭查看层 / 点遮罩：只收层，不写库。
+    pub(crate) fn cancel_mcp_view(&mut self) {
+        self.mcp_view = None;
+    }
+}
+
+/// 打开查看层前先抄下这一行：之后列表刷新不会换掉层里的内容。
+pub(crate) fn mcp_view_snapshot(servers: &[McpServer], mcp_id: &str) -> Option<McpServer> {
+    servers
+        .iter()
+        .find(|server| server.mcp_id == mcp_id)
+        .cloned()
 }
 
 /// One labelled fact: the key in muted text, the value in the given colour.

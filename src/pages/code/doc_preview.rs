@@ -78,6 +78,7 @@ impl Shell {
             || self.model_view.is_some()
             || self.mcp_form_open
             || self.mcp_delete_pending.is_some()
+            || self.mcp_view.is_some()
             || self.mcp_probe.is_some()
             || self.agent_form_open
             || self.agent_delete_pending.is_some()
@@ -105,6 +106,7 @@ impl Shell {
             || self.task_pane.panel_fullscreen
             || self.schedule_form_open
             || self.schedule_delete_pending.is_some()
+            || self.schedule_view.is_some()
             || self.file_editor_form.is_some()
             || self.tool_detail.is_some()
             || self.tool_test.confirm.is_some()

@@ -1447,5 +1447,10 @@
   "guiAgentId": "ID агента",
   "guiAgentViewHint": "Детали агента",
   "guiWorkspaceId": "ID рабочей области",
-  "guiWorkspaceViewHint": "Детали рабочей области"
+  "guiWorkspaceViewHint": "Детали рабочей области",
+  "guiMcpId": "ID MCP",
+  "guiMcpViewHint": "Детали MCP-сервера",
+  "guiScheduleId": "ID расписания",
+  "guiScheduleViewHint": "Детали запланированной задачи",
+  "guiScheduleConfig": "Настройки задачи"
 }

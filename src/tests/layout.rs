@@ -124,7 +124,8 @@ mod layout_budget {
             ],
             160.,
         );
-        // MCP：target 与描述各占一个弹性列，所以下限是两列之和。
+        // MCP：target 与描述各占一个弹性列，所以下限是两列之和；操作列四枚
+        // 按钮（查看 / 测试连接 / 编辑 / 移除）宽 340，总和 962 ≤ 977。
         fits(
             "MCP",
             &[MCP_NAME_WIDTH, MCP_TRANSPORT_WIDTH, MCP_ACTIONS_WIDTH],

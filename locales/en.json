@@ -1447,5 +1447,10 @@
   "guiAgentId": "Agent ID",
   "guiAgentViewHint": "Agent details",
   "guiWorkspaceId": "Workspace ID",
-  "guiWorkspaceViewHint": "Workspace details"
+  "guiWorkspaceViewHint": "Workspace details",
+  "guiMcpId": "MCP ID",
+  "guiMcpViewHint": "MCP server details",
+  "guiScheduleId": "Schedule ID",
+  "guiScheduleViewHint": "Scheduled task details",
+  "guiScheduleConfig": "Task configuration"
 }

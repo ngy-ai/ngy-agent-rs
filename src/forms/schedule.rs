@@ -392,6 +392,7 @@ impl Shell {
         self.schedule_editing = Some(schedule_id);
         self.schedule_write_error = None;
         self.schedule_delete_pending = None;
+        self.schedule_view = None;
         self.schedule_prompt_input.update(cx, |state, cx| {
             state.set_value(schedule.prompt.clone(), window, cx)
         });
@@ -453,6 +454,7 @@ impl Shell {
         self.schedule_editing = None;
         self.schedule_write_error = None;
         self.schedule_delete_pending = None;
+        self.schedule_view = None;
         self.schedule_prompt_input
             .update(cx, |state, cx| state.set_value("", window, cx));
         self.schedule_cron_input
@@ -621,6 +623,7 @@ impl Shell {
     /// 点「删除」：不写库，只把这一行挂到确认层上。
     pub(crate) fn open_schedule_delete(&mut self, schedule_id: String) {
         self.schedule_write_error = None;
+        self.schedule_view = None;
         self.schedule_delete_pending = Some(schedule_id);
     }
 

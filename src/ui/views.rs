@@ -18,6 +18,8 @@ pub(crate) fn view_section(theme: &Theme, title: &'static str) -> Div {
 pub(crate) fn view_value(text: &str) -> AnyElement {
     let text = text.trim();
     div()
+        .w_full()
+        .min_w(px(0.))
         .text_xs()
         .whitespace_normal()
         .child(if text.is_empty() { "-" } else { text }.to_string())
@@ -28,6 +30,8 @@ pub(crate) fn view_value(text: &str) -> AnyElement {
 pub(crate) fn view_mono_value(theme: &Theme, text: &str) -> AnyElement {
     let text = text.trim();
     div()
+        .w_full()
+        .min_w(px(0.))
         .text_xs()
         .font_family(theme.mono_font_family.clone())
         .whitespace_normal()

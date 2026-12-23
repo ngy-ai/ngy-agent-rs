@@ -166,13 +166,13 @@ pub(crate) fn event_window_raw_viewport_height(editor_height: f32) -> f32 {
 
 /// Column widths for the memory table, shared by header and rows: the note name is
 /// the longest stable field, `description` absorbs the rest because it is prose.
-pub(crate) const MEMORY_NAME_WIDTH: f32 = 280.;
+pub(crate) const MEMORY_NAME_WIDTH: f32 = 220.;
 pub(crate) const MEMORY_TYPE_WIDTH: f32 = 96.;
-pub(crate) const MEMORY_UPDATED_WIDTH: f32 = 170.;
-/// The action column exists only in write mode; the budget test includes it anyway,
-/// because a table has to fit in the mode where it is widest.
-/// 两列：`Изменить` + `Убрать` 并排（俄语实测 147 逻辑像素），再加 8 的间隙与余量。
-pub(crate) const MEMORY_ACTIONS_WIDTH: f32 = 160.;
+pub(crate) const MEMORY_UPDATED_WIDTH: f32 = 150.;
+/// 操作列 240：记忆行现有「查看 / 编辑 / 删除」三枚按钮，俄语 / 德语并排约 230。
+/// 选择 36 + 名称 220 + 类型 96 + 更新时间 150 + 操作 240 + 行内边距 32 +
+/// 描述下限 200 = 974 ≤ 977。
+pub(crate) const MEMORY_ACTIONS_WIDTH: f32 = 240.;
 /// The tick column, also write mode only: one 16 px box and the gap before the name.
 pub(crate) const MEMORY_SELECT_WIDTH: f32 = 36.;
 
@@ -304,15 +304,17 @@ pub(crate) const MODEL_ACTIONS_WIDTH: f32 = 240.;
 
 /// MCP 表：名称与 transport 是固定列，target 与描述共享剩下的宽度。
 ///
-/// 操作列是**三枚**按钮（测试连接 / 编辑 / 移除，与源 Web 端的行一致）：
-/// 两枚并排是 147，三枚在俄语下约 230 留 10 的余量；预算测试按
-/// `name + transport + actions + 300 ≤ 977` 守着，240 仍放得下。
+/// 操作列是**四枚**按钮（查看 / 测试连接 / 编辑 / 移除）：俄语 / 德语四枚并排
+/// 约 300–320，340 留出余量；预算测试按 `name + transport + actions + 300 +
+/// 行内边距 ≤ 977` 守着，340 仍放得下（962）。
 pub(crate) const MCP_NAME_WIDTH: f32 = 200.;
 pub(crate) const MCP_TRANSPORT_WIDTH: f32 = 90.;
-pub(crate) const MCP_ACTIONS_WIDTH: f32 = 240.;
+pub(crate) const MCP_ACTIONS_WIDTH: f32 = 340.;
 
 /// MCP 表单模态层的宽度（用户指定模态交互）：与提供商、模型的 640 同宽。
 pub(crate) const MCP_MODAL_WIDTH: f32 = 640.;
+/// MCP 查看模态层的宽度：与表单同宽 640，命令 / URL 与描述能整行读完。
+pub(crate) const MCP_VIEW_WIDTH: f32 = 640.;
 /// MCP 移除确认层：与另外五处确认层同一个 480。
 pub(crate) const MCP_CONFIRM_WIDTH: f32 = 480.;
 /// 连接测试结果层的宽度：与表单同宽，工具清单里一行「名字 + 说明」读得完整。
@@ -386,6 +388,8 @@ pub(crate) const FILE_EDITOR_MODAL_WIDTH: f32 = 640.;
 
 /// 定时任务表单模态层的宽度：与另外几处表单模态层同一个 640。
 pub(crate) const SCHEDULE_MODAL_WIDTH: f32 = 640.;
+/// 定时任务查看模态层的宽度：与表单同宽 640，提示词按行折在正文块里。
+pub(crate) const SCHEDULE_VIEW_WIDTH: f32 = 640.;
 /// 定时任务删除确认层：与另外几处确认层同一个 480。
 pub(crate) const SCHEDULE_CONFIRM_WIDTH: f32 = 480.;
 
