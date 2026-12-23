@@ -10870,7 +10870,7 @@ Context:
 - 本地质量门覆盖 fmt / check / clippy `-D warnings` / test / build；发布链路覆盖版本一致性、打包、签名、安装器六语与自动更新端到端。CI 需要同时守住代码质量与发布产物，而不只是编译。
 - `windows-latest`（Windows Server 2025 镜像）预装 Rust 1.100.1、rustfmt / clippy、Inno Setup 6.7.1、Python 3.12 与 Windows SDK（signtool），无需在 CI 里另装 Rust 工具链；但 runner 的 Inno Setup 6 缺少 `ChineseSimplified.isl` / `ChineseTraditional.isl`，而安装器脚本需要六语语言包，因此 CI 需确保有 Inno Setup 7。
 - 自签冒烟会创建临时代码签名证书、安装 / 卸载应用并启动 GUI 等待窗口标题；GitHub 托管 Windows runner 有交互桌面，可跑完整链路；若镜像缺少 Inno Setup，冒烟会静默跳过安装器段，CI 需要显式断言 `ISCC.exe` 存在。
-- 首次 CI 还暴露了三处跨机器差异：多个 fixture 测试直接把 `tempfile` 返回的原始临时路径当作 `<ws>` / `<root>`（或使用带 `\\?\` 前缀的 `fs::canonicalize`），在 runner 的 `TEMP` 与磁盘实际大小写不一致时匹配失败；runner 自带的 Inno Setup 6.7.1 缺少中文语言包，且 PATH 里的 Inno 6 会先被 `package.ps1` 选中；`text_encoding_test` 的 `mbcs` / `oem` fixture 行来自 CP936 机器，而英文 runner 的 ANSI / OEM 代码页不是 936。
+- 首次 CI 还暴露了四处跨机器差异：多个 fixture 测试直接把 `tempfile` 返回的原始临时路径当作 `<ws>` / `<root>`（或使用带 `\\?\` 前缀的 `fs::canonicalize`），在 runner 的 `TEMP` 与磁盘实际大小写不一致时匹配失败；runner 自带的 Inno Setup 6.7.1 缺少中文语言包，且 PATH 里的 Inno 6 会先被 `package.ps1` 选中；`text_encoding_test` 的 `mbcs` / `oem` fixture 行来自 CP936 机器，而英文 runner 的 ANSI / OEM 代码页不是 936；Windows runner 的 `core.autocrlf=true` 会把 `dao-rs/fixtures/overview.sql` 字符串里的 LF 改成 CRLF，使 SQL dump 与 `overview.json` 不一致。
 
 Decision:
 
@@ -10880,6 +10880,7 @@ Decision:
    - `release-smoke`：先查找 Inno Setup 7 的 `ISCC.exe`；找不到就下载官方 `innosetup-7.1.1-x64.exe`，核对 SHA-256（`8a5a6711…20b3f0`）后静默安装并再次查找（仍缺失即失败，避免安装器段被静默跳过）；把找到的路径写入 `NGY_ISCC`（runner 的 PATH 里还有 Inno Setup 6，不设置会被 `package.ps1` 优先选中并因缺中文语言包失败），再跑完整 `tools/self_sign_smoke.ps1`（临时自签证书 → 签名打包 → 便携版与安装版自动更新、六语安装 / 升级 / 卸载与三种拒绝用例）。
 3. `src/tests/package.rs` 新增 `ci_workflow_is_wired`，固定 runner、工具链版本、两个脚本、Inno Setup 断言、触发条件、权限与并发配置；README、AGENTS、GLOSSARY、MAP 同步。
 4. 修复 CI 暴露的测试环境假设：`permission_prompt_test` / `subagent_test` / `team_runtime_test` / `workflow_runtime_test` / `tools_test` 与 `checkpoint-rs`、`code-rs` 的临时目录 fixture 统一走 `dunce::canonicalize` 或 `agent_rs::file_access::normalize`，使 `<ws>` / `<root>` 归一化与产品内路径解析使用同一套大小写和长路径；不改产品路径语义。`text_encoding_test` 的 `mbcs` / `oem` decode、encode 与增量解码行改为仅在 `GetACP()` / `GetOEMCP()` 为 936 时比对（与 `legacy/tests.rs` 的既有门控一致），其他代码页仍由产品按本机 `MultiByteToWideChar` 行为处理。
+5. 新增 `.gitattributes`：`*.sql text eol=lf`，保证冻结的 `overview.sql` 在 Windows runner 上也按 LF 检出；`ci_workflow_is_wired` 固定这条规则。
 
 Deviations:
 

@@ -45,6 +45,8 @@ GitHub Actions 工作流 `.github\workflows\ci.yml`（ADR-320）在 push 到 `ma
   卸载与签名拒绝用例）。
 
 两个 job 都带 Cargo 缓存；工作流只有 `contents: read` 权限，不发布产物，也不上传 `dist\`。
+`.gitattributes` 把 `*.sql` 固定为 LF，避免 Windows checkout 的 `core.autocrlf=true` 改写
+`dao-rs\fixtures\overview.sql` 里字符串的换行。
 
 ## 数据与配置
 

@@ -503,6 +503,11 @@ fn ci_workflow_is_wired() {
     ] {
         assert!(readme.contains(needle), "README.md missing {needle}");
     }
+    let attributes = include_str!("../../.gitattributes");
+    assert!(
+        attributes.contains("*.sql text eol=lf"),
+        ".gitattributes must keep SQL fixtures LF for Windows CI"
+    );
 }
 
 // ADR-316: 一键自签冒烟。临时证书 → package.ps1 -Dist 临时目录签名打包 →

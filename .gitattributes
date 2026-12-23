@@ -1,0 +1,4 @@
+# The frozen overview dump carries literal newlines inside SQL string values;
+# keep SQL fixtures LF on every checkout so Windows CI (core.autocrlf=true)
+# reads the same bytes as the generator.
+*.sql text eol=lf
