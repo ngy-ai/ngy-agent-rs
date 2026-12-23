@@ -369,6 +369,8 @@ pub(crate) fn apply_schedule_choice(
     field: ScheduleChoice,
     picked: Option<String>,
 ) {
+    // 选完一项就清掉上一轮校验错误：例如「请选择模型。」在选中模型后不该继续挂着。
+    shell.schedule_write_error = None;
     match field {
         ScheduleChoice::Agent => shell.schedule_agent_choice = picked,
         ScheduleChoice::Model => shell.schedule_model_choice = picked,
@@ -381,11 +383,14 @@ pub(crate) fn apply_schedule_choice(
 /// 一枚定时任务下拉：上面一行说明，下面一枚按钮写着**当前选项**。
 ///
 /// 智能体、模型、工作区、权限模式、重复五行用同一种控件，收起后「现在是哪一档」
-/// 一眼看得见，选项再多也不会把模态窗口撑高。
+/// 一眼看得见，选项再多也不会把模态窗口撑高。当前没有选项可匹配时显示
+/// `empty_text`（模型的必填占位「选择模型」）。
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn schedule_choice_row(
     theme: &Theme,
     id: &'static str,
     label: &'static str,
+    empty_text: &'static str,
     field: ScheduleChoice,
     current: Option<&str>,
     options: &[(Option<String>, String)],
@@ -395,8 +400,8 @@ pub(crate) fn schedule_choice_row(
         .iter()
         .find(|(value, _)| value.as_deref() == current)
         .map(|(_, text)| text.clone())
-        .or_else(|| current.map(str::to_string))
-        .unwrap_or_default();
+        .or_else(|| current.filter(|text| !text.is_empty()).map(str::to_string))
+        .unwrap_or_else(|| empty_text.to_string());
     let items: Vec<SelectOption> = options
         .iter()
         .map(|(value, text)| {
@@ -572,13 +577,16 @@ pub(crate) fn config_dropdown(
 /// control — so that stays `Unset`. `Unset` and `Null` are different instructions here,
 /// not two spellings: `Null` on `enabled` is an error, and leaving it `Unset` is the
 /// only way to say "the button owns this, not the form".
+///
+/// The model is required in the form (ADR-331), so it is always `Value(Some(id))`;
+/// `workspace_id` still uses `Value(None)` for "no workspace".
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn schedule_form_patch(
     name: String,
     cron: String,
     prompt: String,
     agent_id: String,
-    model_id: Option<String>,
+    model_id: String,
     workspace_id: Option<String>,
     permission_mode: String,
     recurring: bool,
@@ -588,11 +596,9 @@ pub(crate) fn schedule_form_patch(
         cron: dao_rs::Patch::Value(cron),
         prompt: dao_rs::Patch::Value(prompt),
         agent_id: dao_rs::Patch::Value(agent_id),
-        // `Value(None)` is deliberate: the form shows "跟随默认" for an unbound model,
-        // so saving it says "unbind", not "I did not look". `Unset` would be right for
-        // a widget the form does not have — and after this change it has all of them
-        // except the pause switch, which stays a card button.
-        model_id: dao_rs::Patch::Value(model_id),
+        // 模型是必填项（ADR-331），表单只提交具体模型；工作区仍保留
+        // `Value(None)` 表示「不指定」。
+        model_id: dao_rs::Patch::Value(Some(model_id)),
         workspace_id: dao_rs::Patch::Value(workspace_id),
         permission_mode: dao_rs::Patch::Value(permission_mode),
         recurring: dao_rs::Patch::Value(recurring),

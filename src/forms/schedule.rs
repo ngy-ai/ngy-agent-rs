@@ -1,8 +1,9 @@
 //! The scheduled-task form: create and edit share one sheet, and the blocker
 //! line explains what would stop a run before anyone presses it.
 //!
-//! An edit sends only what is shown — the other five fields go out as `Unset`,
-//! because a `Null` there would unbind a model nobody touched (ADR-029).
+//! An edit sends every field the form shows; only `enabled` stays `Unset` because
+//! pausing is a card button. The model is required, so the patch always binds one
+//! (ADR-331).
 
 use crate::*;
 
@@ -74,13 +75,44 @@ pub(crate) fn effective_schedule_agent(choice: Option<&str>, agents: &[Agent]) -
         .or_else(|| agents.first().map(|agent| agent.agent_id.clone()))
 }
 
+/// The model dropdown's options: every stored model in list order, labelled by
+/// name (falling back to its id when nameless). There is deliberately no
+/// "follow the provider default" entry: a scheduled task must pin a model
+/// (ADR-331).
+pub(crate) fn schedule_model_options(models: &[Model]) -> Vec<(Option<String>, String)> {
+    models
+        .iter()
+        .filter(|model| !model.model_id.trim().is_empty())
+        .map(|model| {
+            (
+                Some(model.model_id.clone()),
+                if model.name.is_empty() {
+                    model.model_id.clone()
+                } else {
+                    model.name.clone()
+                },
+            )
+        })
+        .collect()
+}
+
+/// The model the form will save: a non-blank explicit choice. `None` blocks the
+/// submit and shows the required-model sentence.
+pub(crate) fn required_schedule_model(choice: Option<&str>) -> Option<String> {
+    choice
+        .map(str::trim)
+        .filter(|model_id| !model_id.is_empty())
+        .map(str::to_string)
+}
+
 impl Shell {
     /// The new-schedule form.
     ///
     /// The same fields the route checks, grouped so "重复" and its timing sit together:
     /// periodic shows the crontab editor directly underneath, one-shot shows a local
     /// run time instead. The name stays optional — leaving it empty derives a label
-    /// from the prompt, which is what an operator expects when they skip it.
+    /// from the prompt, which is what an operator expects when they skip it. The model
+    /// is required: the dropdown has no "provider default" row (ADR-331).
     pub(crate) fn schedule_form(
         &self,
         theme: &Theme,
@@ -119,20 +151,9 @@ impl Shell {
         };
 
         // A model or workspace with no name is shown by its id: an unnamed row is a
-        // hand-edited one, and a blank chip would be unclickable in practice.
-        let model_options: Vec<(Option<String>, String)> =
-            std::iter::once((None, tr(self.lang, "scheduleFormModelDefault").to_string()))
-                .chain(self.data.models.iter().map(|model| {
-                    (
-                        Some(model.model_id.clone()),
-                        if model.name.is_empty() {
-                            model.model_id.clone()
-                        } else {
-                            model.name.clone()
-                        },
-                    )
-                }))
-                .collect();
+        // hand-edited one, and a blank chip would be unclickable in practice. The
+        // model list has no "provider default" row: the field is required (ADR-331).
+        let model_options = schedule_model_options(&self.data.models);
         let workspace_options: Vec<(Option<String>, String)> =
             std::iter::once((None, tr(self.lang, "scheduleFormWorkspaceNone").to_string()))
                 .chain(self.data.workspaces.iter().map(|workspace| {
@@ -214,20 +235,44 @@ impl Shell {
                         theme,
                         "schedule-agent",
                         tr(self.lang, "taskFormAgent"),
+                        "",
                         ScheduleChoice::Agent,
                         effective_agent.as_deref(),
                         &agent_options,
                         weak.clone(),
                     )))
-                    .child(div().flex_1().child(schedule_choice_row(
-                        theme,
-                        "schedule-model",
-                        tr(self.lang, "guiModelOptional"),
-                        ScheduleChoice::Model,
-                        self.schedule_model_choice.as_deref(),
-                        &model_options,
-                        weak.clone(),
-                    ))),
+                    .child(div().flex_1().child(
+                        if self.data.models.is_empty()
+                            && self.schedule_model_choice.is_none()
+                        {
+                            v_flex()
+                                .gap_1()
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(theme.muted_foreground)
+                                        .child(tr(self.lang, "guiModelRequired")),
+                                )
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(theme.red)
+                                        .child(tr(self.lang, "guiScheduleNoModels")),
+                                )
+                                .into_any_element()
+                        } else {
+                            schedule_choice_row(
+                                theme,
+                                "schedule-model",
+                                tr(self.lang, "guiModelRequired"),
+                                tr(self.lang, "guiPickModel"),
+                                ScheduleChoice::Model,
+                                self.schedule_model_choice.as_deref(),
+                                &model_options,
+                                weak.clone(),
+                            )
+                        },
+                    )),
             )
             .child(
                 h_flex()
@@ -236,6 +281,7 @@ impl Shell {
                         theme,
                         "schedule-workspace",
                         tr(self.lang, "guiWorkspaceOptional"),
+                        tr(self.lang, "scheduleFormWorkspaceNone"),
                         ScheduleChoice::Workspace,
                         self.schedule_workspace_choice.as_deref(),
                         &workspace_options,
@@ -245,6 +291,7 @@ impl Shell {
                         theme,
                         "schedule-permission",
                         tr(self.lang, "guiPermissionMode"),
+                        tr(self.lang, "scheduleFormPermissionGlobal"),
                         ScheduleChoice::Permission,
                         self.schedule_permission_choice.as_deref(),
                         &permission_options,
@@ -255,6 +302,7 @@ impl Shell {
             theme,
             "schedule-recurring",
             tr(self.lang, "guiRepeat"),
+            tr(self.lang, "guiOnce"),
             ScheduleChoice::Recurring,
             repeat_current,
             &repeat_options,
@@ -367,10 +415,12 @@ impl Shell {
         };
         self.schedule_once_input
             .update(cx, |state, cx| state.set_value(once_at, window, cx));
-        // The three optional bindings are ids, so they are restored as choices rather
-        // than as text: a wrong id would silently fall back to the default on save, and
-        // an empty `permission_mode` means "follow the global setting", not "ask".
-        self.schedule_model_choice = schedule.model_id.clone();
+        // The model and workspace bindings are ids, so they are restored as choices
+        // rather than as text: a wrong id would silently fall back to the default on
+        // save, and an empty `permission_mode` means "follow the global setting", not
+        // "ask". A legacy row with no model stays unselected; the form then asks for
+        // one before it will save (ADR-331).
+        self.schedule_model_choice = required_schedule_model(schedule.model_id.as_deref());
         self.schedule_workspace_choice = schedule.workspace_id.clone();
         self.schedule_permission_choice = if schedule.permission_mode.is_empty() {
             None
@@ -412,6 +462,7 @@ impl Shell {
         self.schedule_name_input
             .update(cx, |state, cx| state.set_value("", window, cx));
         self.schedule_agent_choice = None;
+        // 模型必填，但新建时不替用户预选：让必填占位与提交校验一起把选择交给操作者。
         self.schedule_model_choice = None;
         self.schedule_workspace_choice = None;
         self.schedule_permission_choice = None;
@@ -424,7 +475,8 @@ impl Shell {
     /// checker differs (`check_schedule_create` turns a blank form into a draft,
     /// `check_schedule_update` patches a stored row). The window still re-implements no
     /// rule — an empty prompt, a bad cron and an unknown agent all come back as the
-    /// route's own sentence.
+    /// route's own sentence. The one desktop-only rule is the required model: the
+    /// route still accepts `None`, so the window refuses to send it (ADR-331).
     ///
     /// On success the form closes but keeps its text: reopening it with the last draft is
     /// more useful than an empty form, and the closed panel is the signal that it stored.
@@ -454,7 +506,11 @@ impl Shell {
         // Copied out before the store borrow: `check_schedule_*` needs `&self.store`,
         // and holding `&self.schedule_model_choice` across it would borrow the whole
         // shell twice.
-        let model_id = self.schedule_model_choice.clone();
+        let Some(model_id) = required_schedule_model(self.schedule_model_choice.as_deref()) else {
+            self.schedule_write_error =
+                Some(tr(self.lang, "guiScheduleModelRequired").to_string());
+            return;
+        };
         let workspace_id = self.schedule_workspace_choice.clone();
         let permission_mode = self.schedule_permission_choice.clone();
 
@@ -469,7 +525,7 @@ impl Shell {
                     cron,
                     prompt,
                     agent_id: Some(agent_id),
-                    model_id,
+                    model_id: Some(model_id),
                     workspace_id,
                     permission_mode,
                     enabled: true,

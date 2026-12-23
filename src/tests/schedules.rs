@@ -84,11 +84,11 @@ mod schedule_form {
     /// The edit form covers every field except the pause switch.
     ///
     /// The `Unset` / `Null` / `Value` split is instruction, not spelling: `Null` on
-    /// `enabled` is an error, `Null` on `model_id` unbinds the model, and `Value(None)`
-    /// says "leave it unbound" — which is what the "跟随默认" chip means. Sending
-    /// `Unset` for the widgets the form does show would make "unbind the model" a thing
-    /// the page cannot express, and sending `null` for the pause switch would turn every
-    /// save into a rejection.
+    /// `enabled` is an error, while `Value(None)` on `workspace_id` says "no workspace".
+    /// The model is required (ADR-331), so the form always sends `Value(Some(id))`.
+    /// Sending `Unset` for the widgets the form does show would make clearing a workspace
+    /// impossible, and sending `null` for the pause switch would turn every save into a
+    /// rejection.
     #[test]
     fn only_the_pause_switch_stays_out_of_the_form() {
         let bound = schedule_form_patch(
@@ -96,7 +96,7 @@ mod schedule_form {
             "0 6 * * *".to_string(),
             "看看磁盘".to_string(),
             "build".to_string(),
-            Some("model-a".to_string()),
+            "model-a".to_string(),
             Some("ws-1".to_string()),
             "deny_all".to_string(),
             false,
@@ -121,29 +121,46 @@ mod schedule_form {
         assert_eq!(bound.enabled, dao_rs::Patch::Unset);
     }
 
-    /// The "跟随默认" chip must reach the row as "unbind", not as "unchanged".
-    ///
-    /// This is the one case where `Value(None)` and `Unset` look alike in the UI and
-    /// mean opposite things: the first clears a model the row had, the second leaves it
-    /// alone. A form that could only say `Unset` would leave an operator unable to
-    /// remove a model pin from the desktop, which is exactly what the chip offers.
+    /// 工作区仍可「不指定」，权限仍可用空串表示跟随全局；模型已改成必填，
+    /// 表单 patch 总是带一个具体模型（ADR-331）。
     #[test]
-    fn the_default_chip_clears_the_binding() {
+    fn workspace_can_clear_while_model_is_always_bound() {
         let patch = schedule_form_patch(
             String::new(),
             "0 6 * * *".to_string(),
             "看看磁盘".to_string(),
             "build".to_string(),
-            None,
+            "model-a".to_string(),
             None,
             String::new(),
             true,
         );
-        assert_eq!(patch.model_id, dao_rs::Patch::Value(None));
+        assert_eq!(
+            patch.model_id,
+            dao_rs::Patch::Value(Some("model-a".to_string()))
+        );
         assert_eq!(patch.workspace_id, dao_rs::Patch::Value(None));
         // An empty permission mode is how the row spells "follow the global setting".
         assert_eq!(patch.permission_mode, dao_rs::Patch::Value(String::new()));
         assert_eq!(patch.recurring, dao_rs::Patch::Value(true));
+    }
+
+    fn model(model_id: &str, name: &str) -> Model {
+        Model {
+            model_id: model_id.to_string(),
+            name: name.to_string(),
+            provider_id: "provider-1".to_string(),
+            provider_name: "Local".to_string(),
+            protocol: "openai".to_string(),
+            base_url: "http://127.0.0.1:11434/v1".to_string(),
+            supports_tool_calls: true,
+            supports_image_input: false,
+            thinking_mode: true,
+            max_input_tokens: 0,
+            max_output_tokens: 0,
+            created_at: String::new(),
+            updated_at: String::new(),
+        }
     }
 
     fn agent(agent_id: &str, name: &str, is_builtin: bool) -> Agent {
@@ -188,6 +205,63 @@ mod schedule_form {
             Some("custom".to_string())
         );
         assert_eq!(effective_schedule_agent(None, &[]), None);
+    }
+
+    /// 模型下拉只列已配置的模型，没有「跟随 provider 默认」这一项；空 id 不生成
+    /// 选项，没名字的模型退回 id。
+    #[test]
+    fn model_dropdown_lists_only_configured_models() {
+        let models = vec![
+            model("model-a", "Model A"),
+            model("model-b", ""),
+            model("  ", "blank"),
+        ];
+        assert_eq!(
+            schedule_model_options(&models),
+            vec![
+                (Some("model-a".to_string()), "Model A".to_string()),
+                (Some("model-b".to_string()), "model-b".to_string()),
+            ]
+        );
+        assert!(
+            schedule_model_options(&models)
+                .iter()
+                .all(|(id, _)| id.is_some())
+        );
+        assert!(schedule_model_options(&[]).is_empty());
+    }
+
+    /// 模型是必填项：空选、空串和纯空白都不能提交，显式选择会去掉首尾空白。
+    #[test]
+    fn required_model_rejects_empty_choices() {
+        assert_eq!(required_schedule_model(None), None);
+        assert_eq!(required_schedule_model(Some("")), None);
+        assert_eq!(required_schedule_model(Some("   ")), None);
+        assert_eq!(
+            required_schedule_model(Some(" model-a ")),
+            Some("model-a".to_string())
+        );
+    }
+
+    /// 表单里模型标签改为必填、去掉默认项，提交前拦住空选择；相关文案六语齐全。
+    #[test]
+    fn the_model_field_is_required_in_the_form() {
+        let source = include_str!("../forms/schedule.rs");
+        assert!(source.contains("guiModelRequired"));
+        assert!(source.contains("guiPickModel"));
+        assert!(source.contains("guiScheduleModelRequired"));
+        assert!(!source.contains("scheduleFormModelDefault"));
+        assert!(!source.contains("guiModelOptional"));
+        for lang in i18n::LOCALES {
+            for key in [
+                "guiModelRequired",
+                "guiPickModel",
+                "guiScheduleModelRequired",
+                "guiScheduleNoModels",
+            ] {
+                assert!(i18n::has_key(lang, key), "{:?} missing {key}", lang);
+            }
+        }
     }
 
     /// 表单排布：名称独占一行且在提示词上方；智能体与模型同一行、工作区与权限

@@ -549,10 +549,10 @@ pub(crate) struct Shell {
     /// 打字时让单次运行时间的格式 / 未来时间提示跟着重画。
     pub(crate) _schedule_once_subscription: Subscription,
     pub(crate) schedule_write_error: Option<String>,
-    /// 表单里的五个下拉都持有 id：`None` 表示「不指定 / 跟随默认」。智能体留空时
-    /// 由 `effective_schedule_agent` 回落到列表里的第一个（与源 `effectiveAgentId`
-    /// 一致），模型 / 工作区 / 权限留空分别表示 provider 默认、不指定工作区和跟随
-    /// 全局设置。它们与文本框放在一起，因为表单是一个整体。
+    /// 表单里的五个下拉都持有 id：智能体留空时由 `effective_schedule_agent` 回落到
+    /// 列表里的第一个（与源 `effectiveAgentId` 一致）；工作区 / 权限留空分别表示
+    /// 不指定工作区和跟随全局设置；模型是必填项（ADR-331），`None` 只表示还没选，
+    /// 提交前会被拦住。它们与文本框放在一起，因为表单是一个整体。
     pub(crate) schedule_agent_choice: Option<String>,
     pub(crate) schedule_model_choice: Option<String>,
     pub(crate) schedule_workspace_choice: Option<String>,
