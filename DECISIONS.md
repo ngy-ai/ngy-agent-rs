@@ -10892,7 +10892,7 @@ Deviations:
 Consequences:
 
 - 每次 push / PR 自动得到质量门与完整签名发布冒烟结果，手工可在 Actions 页 `workflow_dispatch`。
-- 验证（2026-12-23）：本地 `cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace --no-fail-fast` 923 项通过（新增 1 项接线测试），并用大小写不同的 `TEMP`（`C:\Users\ADMIN\AppData\Local\Temp`）复跑全工作区 923 项通过；GitHub Actions 首跑结果待补。
+- 验证（2026-12-23）：本地 `cargo fmt --all -- --check` 零差异；`cargo clippy --workspace --all-targets -- -D warnings` 零警告；`cargo test --workspace --no-fail-fast` 923 项通过（新增 1 项接线测试），并用大小写不同的 `TEMP`（`C:\Users\ADMIN\AppData\Local\Temp`）复跑全工作区 923 项通过；GitHub Actions `51280200707`（`d22dc19`）的 `Quality gate` 与 `Signed release smoke` 两个 job 均通过（此前几轮先后暴露并修复了临时路径大小写、Inno Setup 7 中文语言包、CP936 代码页 fixture、`overview.sql` CRLF、3 个源码扫描测试换行假设与 live 浏览器并发超时）。
 
 ## ADR-323 — 任务日志 `Loaded AGENTS.md` 的 Root 文本按钮
 
