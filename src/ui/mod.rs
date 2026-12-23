@@ -9,6 +9,7 @@ pub(crate) mod cards;
 pub(crate) mod event_badges;
 pub(crate) mod markdown;
 pub(crate) mod markdown_math;
+pub(crate) mod overview_cards;
 pub(crate) mod pager;
 pub(crate) mod permissions;
 pub(crate) mod select;
@@ -20,6 +21,7 @@ pub(crate) mod views;
 pub(crate) use cards::*;
 pub(crate) use event_badges::*;
 pub(crate) use markdown::*;
+pub(crate) use overview_cards::*;
 pub(crate) use pager::*;
 pub(crate) use permissions::*;
 pub(crate) use select::*;
@@ -137,7 +139,9 @@ pub(crate) fn clock_of(timestamp: &str) -> String {
     time.to_string()
 }
 
-pub(crate) fn stat_card(theme: &Theme, label: &'static str, value: usize) -> impl IntoElement {
+/// 概览页的统计磁贴。源里每块磁贴都是跳到对应页面的按钮，所以返回 `Div`，
+/// 调用方挂上 id 与点击（ADR-341）。
+pub(crate) fn stat_card(theme: &Theme, label: &'static str, value: usize) -> Div {
     v_flex()
         .w(px(150.))
         .gap_1()

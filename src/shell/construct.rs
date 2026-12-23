@@ -188,6 +188,7 @@ impl Shell {
         let initial_page = std::env::var("NGY_PAGE")
             .ok()
             .and_then(|value| match value.as_str() {
+                "overview" => Some(Page::Overview),
                 "tasks" => Some(Page::Tasks),
                 "workspaces" => Some(Page::Workspaces),
                 "schedules" => Some(Page::Schedules),

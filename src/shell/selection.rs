@@ -181,4 +181,21 @@ impl Shell {
         self.sync_workbench_workspace(window, cx);
         self.remember_open_session();
     }
+
+    /// 概览页的全局会话卡片（源 `openGlobalSession`）：切到任务台、清掉工作区
+    /// 范围，并选中该会话（`select_console_session` 负责清任务选中、同步 composer
+    /// 与停靠面板、记住打开过的会话）。
+    pub(crate) fn open_global_session(
+        &mut self,
+        session_id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.enter_task_workbench();
+        self.workspace_scope = None;
+        self.task_pane.tab = TaskTab::Detail;
+        self.events_scroll = ScrollHandle::default();
+        self.sidebar_open = false;
+        self.select_console_session(session_id, window, cx);
+    }
 }

@@ -1,5 +1,5 @@
 //! The cards and badges: a task's status pill, a schedule's card, a config
-//! panel, and the overview's two small cards.
+//! panel. The overview's two small cards live in `overview_cards.rs`.
 //!
 //! Colour decisions live with them. A badge's hue is a fill and its words are
 //! body-coloured (ADR-052): the token chosen here is what a page inherits, so
@@ -516,94 +516,4 @@ pub(crate) fn permission_mode_label(mode: &str, lang: Lang) -> String {
         "deny_all" => tr(lang, "permissionModeDenyAll").to_string(),
         _ => mode.to_string(),
     }
-}
-
-/// `Div` rather than `impl IntoElement`: the overview attaches a click to it, and
-/// an opaque return type cannot be asked for an id.
-pub(crate) fn workspace_card(theme: &Theme, workspace: &Workspace, lang: Lang) -> Div {
-    v_flex()
-        .w(px(300.))
-        .gap_2()
-        .p_4()
-        .rounded_lg()
-        .border_1()
-        .border_color(theme.border)
-        .child(
-            div()
-                .text_base()
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .pr_4()
-                .child(workspace.name.clone()),
-        )
-        .child(
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .pr_4()
-                .child(workspace.root_path.clone()),
-        )
-        .child(
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(format!(
-                    "{} {}",
-                    workspace.session_count,
-                    tr(lang, "overviewWorkspaceSessions")
-                )),
-        )
-}
-
-pub(crate) fn session_card(
-    theme: &Theme,
-    session: &Session,
-    previews: Option<&Previews>,
-    lang: Lang,
-) -> impl IntoElement {
-    let preview = previews.map(Previews::query).unwrap_or_default();
-    let line = if preview.is_empty() {
-        tr(lang, "sessionCardNoPreview").to_string()
-    } else {
-        shorten(&preview, 90)
-    };
-    v_flex()
-        .w(px(300.))
-        .gap_1()
-        .p_3()
-        .rounded_lg()
-        .border_1()
-        .border_color(theme.border)
-        .child(
-            div()
-                .text_sm()
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .pr_4()
-                .child(session.name.clone()),
-        )
-        .child(
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .pr_4()
-                .child(line),
-        )
-        .child(
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(trf(
-                    lang,
-                    "sessionRounds",
-                    &[
-                        &session.task_count.to_string(),
-                        &date_of(&session.updated_at),
-                    ],
-                )),
-        )
 }

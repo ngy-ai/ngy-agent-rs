@@ -354,3 +354,4 @@ ADR 正文拆分在 [`docs/adr/`](docs/adr/)：每条 ADR 一个文件，文件�
 | [ADR-338](docs/adr/ADR-338.md) | 发布构建改用 opt-level = "s" 压缩 exe 体积 | accepted | 2026-12-23 |
 | [ADR-339](docs/adr/ADR-339.md) | 拆回 700 行规则内并加源码行数守卫测试 | accepted | 2026-12-23 |
 | [ADR-340](docs/adr/ADR-340.md) | glob 扫描顺序与上限对齐源实现，避免 .venv 挤掉项目源码 | accepted | 2026-12-23 |
+| [ADR-341](docs/adr/ADR-341.md) | 概览页对齐源 OverviewPage，并起页面 × 源组件核对表 | accepted | 2026-12-23 |

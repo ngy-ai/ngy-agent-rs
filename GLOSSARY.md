@@ -232,6 +232,7 @@
 | update manifest signature | 更新清单 Ed25519 签名：`latest.json` 的 `signature` 字段为「去掉 `signature` 后规范 JSON（对象键递归排序、无多余空白）」的 64 字节签名（128 位十六进制）；打包设 `NGY_UPDATE_SIGN_KEY`（PKCS#8 私钥文件，`update-sign keygen` 生成），应用设 `NGY_UPDATE_PUBLIC_KEY`（64 位十六进制公钥）固定，清单缺签名 / 格式错 / 被篡改 / 非该钥匙签名都在检查阶段拒绝；可与 `NGY_UPDATE_SIGNER` 同时使用 | `crates/agent-rs/src/update/sign.rs` + `src/bin/update-sign.rs` + `tools/package.ps1` + `tools/release_smoke*.ps1`（ADR-335） |
 | event window tab height | 独立事件窗口切页签的窗口高度策略：普通窗口切到「原始文本」按内容收紧、切回恢复；最大化窗口保持当前高度不调用 `window.resize`（避免 Windows `SetWindowPos` 取消最大化并变成半高） | `layout::event_window_tab_resize_height` + `event_window::EventWindow::select_tab`（ADR-336） |
 | file size guard | 源码行数守卫：`src/tests/file_size.rs` 扫描 `src/`、`crates/`、`dao-rs/`、`usage-rs/` 的 `.rs` 文件（跳过 `target` / `.git`），任一文件超过 700 行即失败并列出文件与行数；扫描为空也失败 | `src/tests/file_size.rs`（ADR-339） |
+| page audit | 页面 × 源组件对照台账：`docs/page-audit.md` 列出每个页面的 Rust 入口、源组件、状态（已对照 / 待对照）与证据；概览页已按 ADR-341 对齐（磁贴可点、区块入口、卡片动作、全局会话可点） | `docs/page-audit.md` + `src/pages/overview.rs` + `src/ui/overview_cards.rs` + `src/tests/overview.rs`（ADR-341） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

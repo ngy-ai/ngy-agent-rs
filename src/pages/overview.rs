@@ -185,51 +185,94 @@ impl Shell {
         let theme = cx.theme();
         let lang = self.lang;
         let data = &self.data;
+        let weak: WeakEntity<Self> = cx.weak_entity();
 
-        // The five tiles are the five things the shell loads beside the session
-        // list. They are readouts, not links, until the pages behind them exist.
-        let stats = h_flex()
-            .gap_3()
-            .child(stat_card(
-                theme,
+        // 五块统计磁贴各自跳到对应页面（源 `StatTile` 是 button，`onOpen` 调
+        // `onNavigate(menu)`；ADR-341）。
+        let mut stats = h_flex().gap_3();
+        for (label, value, page, id) in [
+            (
                 tr(lang, "overviewStatSessions"),
                 data.sessions.len(),
-            ))
-            .child(stat_card(
-                theme,
+                Page::Tasks,
+                "overview-stat-sessions",
+            ),
+            (
                 tr(lang, "overviewStatAgents"),
                 data.agents.len(),
-            ))
-            .child(stat_card(theme, tr(lang, "overviewStatTools"), data.tools))
-            .child(stat_card(
-                theme,
+                Page::Agents,
+                "overview-stat-agents",
+            ),
+            (
+                tr(lang, "overviewStatTools"),
+                data.tools,
+                Page::Tools,
+                "overview-stat-tools",
+            ),
+            (
                 tr(lang, "overviewStatModels"),
                 data.models.len(),
-            ))
-            .child(stat_card(
-                theme,
+                Page::Models,
+                "overview-stat-models",
+            ),
+            (
                 tr(lang, "overviewStatProviders"),
                 data.providers.len(),
-            ));
+                Page::Providers,
+                "overview-stat-providers",
+            ),
+        ] {
+            let target = weak.clone();
+            stats = stats.child(
+                stat_card(theme, label, value)
+                    .id(id)
+                    .cursor_pointer()
+                    .click(theme, move |_, _, app| {
+                        let _ = target.update(app, |this, cx| {
+                            this.navigate_to(page);
+                            cx.notify();
+                        });
+                    }),
+            );
+        }
 
-        let weak: WeakEntity<Self> = cx.weak_entity();
         // 同一行的卡片拉到一样高：一段多行预览会把邻居的下边框留在半空（走查所见）。
         let mut workspace_grid = h_flex().flex_wrap().items_stretch().gap_3();
         if data.workspaces.is_empty() {
-            workspace_grid =
-                workspace_grid.child(empty_note(theme, tr(lang, "guiOverviewWorkspacesEmpty")));
+            let create_target = weak.clone();
+            workspace_grid = workspace_grid.child(
+                h_flex()
+                    .items_center()
+                    .gap_3()
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(theme.muted_foreground)
+                            .child(tr(lang, "overviewWorkspacesEmpty")),
+                    )
+                    .child(
+                        action_button(theme, tr(lang, "overviewWorkspacesCreate"), false)
+                            .id("overview-create-workspace")
+                            .click(theme, move |_, _, app| {
+                                let _ = create_target.update(app, |this, cx| {
+                                    this.navigate_to(Page::Workspaces);
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            );
         } else {
             for workspace in &data.workspaces {
                 let workspace_id = workspace.workspace_id.clone();
                 let target = weak.clone();
                 workspace_grid = workspace_grid.child(
-                    workspace_card(theme, workspace, self.lang)
+                    workspace_card(theme, workspace, self.lang, weak.clone())
                         .id(SharedString::from(format!("card-{workspace_id}")))
                         .cursor_pointer()
                         .click(theme, move |_, window, app| {
                             let workspace_id = workspace_id.clone();
                             let _ = target.update(app, |this, cx| {
-                                this.open_workspace(workspace_id, window, cx);
+                                this.open_code_mode(&workspace_id, window, cx);
                                 cx.notify();
                             });
                         }),
@@ -250,17 +293,49 @@ impl Shell {
         let mut session_list = h_flex().flex_wrap().items_stretch().gap_3();
         if global.is_empty() {
             session_list =
-                session_list.child(empty_note(theme, tr(lang, "guiOverviewGlobalEmpty")));
+                session_list.child(empty_note(theme, tr(lang, "overviewGlobalTasksEmpty")));
         } else {
             for session in &global {
-                session_list = session_list.child(session_card(
-                    theme,
-                    session,
-                    data.previews.get(&session.session_id),
-                    self.lang,
-                ));
+                let session_id = session.session_id.clone();
+                let target = weak.clone();
+                session_list = session_list.child(
+                    session_card(
+                        theme,
+                        session,
+                        data.previews.get(&session.session_id),
+                        self.lang,
+                    )
+                    .id(SharedString::from(format!("session-card-{session_id}")))
+                    .cursor_pointer()
+                    .click(theme, move |_, window, app| {
+                        let session_id = session_id.clone();
+                        let _ = target.update(app, |this, cx| {
+                            this.open_global_session(session_id, window, cx);
+                            cx.notify();
+                        });
+                    }),
+                );
             }
         }
+
+        let manage_target = weak.clone();
+        let manage_action = action_button(theme, tr(lang, "overviewWorkspacesManage"), false)
+            .id("overview-manage-workspaces")
+            .click(theme, move |_, _, app| {
+                let _ = manage_target.update(app, |this, cx| {
+                    this.navigate_to(Page::Workspaces);
+                    cx.notify();
+                });
+            });
+        let view_all_target = weak.clone();
+        let view_all_action = action_button(theme, tr(lang, "overviewGlobalTasksViewAll"), false)
+            .id("overview-view-all-tasks")
+            .click(theme, move |_, _, app| {
+                let _ = view_all_target.update(app, |this, cx| {
+                    this.navigate_to(Page::Tasks);
+                    cx.notify();
+                });
+            });
 
         // Order follows the source page: the workspaces are the entry point, the
         // KPIs and the environment readout sit underneath them
@@ -271,16 +346,18 @@ impl Shell {
             .gap_4()
             .overflow_y_scroll()
             .track_scroll(&self.overview_scroll)
-            .child(section_title(
+            .child(section_title_with_action(
                 theme,
-                tr(lang, "overviewSystemWorkspaces"),
-                tr(lang, "guiOverviewWorkspacesHint"),
+                tr(lang, "menuWorkspaces"),
+                tr(lang, "overviewWorkspacesHint"),
+                manage_action,
             ))
             .child(workspace_grid)
-            .child(section_title(
+            .child(section_title_with_action(
                 theme,
-                tr(lang, "guiGlobalSessions"),
-                tr(lang, "guiOverviewGlobalHint"),
+                tr(lang, "overviewGlobalTasks"),
+                tr(lang, "overviewGlobalTasksHint"),
+                view_all_action,
             ))
             .child(session_list)
             .child(stats)
@@ -292,4 +369,14 @@ impl Shell {
             .child(system_panel(theme, data, self.lang))
             .into_any_element()
     }
+}
+
+/// 带右端动作按钮的区块标题（源 `panel-titlebar`：左边标题 + 说明，右边按钮）。
+fn section_title_with_action(theme: &Theme, title: &str, hint: &str, action: Stateful<Div>) -> Div {
+    h_flex()
+        .items_start()
+        .justify_between()
+        .gap_3()
+        .child(section_title(theme, title, hint).flex_1().min_w_0())
+        .child(action)
 }

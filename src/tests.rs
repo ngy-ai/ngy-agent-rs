@@ -51,6 +51,7 @@ mod mcp_tool_test;
 mod media_player;
 mod memory_view;
 mod models;
+mod overview;
 mod package;
 mod portable;
 mod reasoning_translation;

@@ -142,6 +142,21 @@ impl Shell {
         cx.notify();
     }
 
+    /// 管理页之间的跳转（概览的统计磁贴与区块按钮）：与侧栏点菜单同一落点——
+    /// 进任务台清掉工作区范围并离开管理视图，其它管理页留在管理视图里。
+    pub(crate) fn navigate_to(&mut self, page: Page) {
+        self.page = page;
+        self.task_pane.tab = TaskTab::Detail;
+        self.events_scroll = ScrollHandle::default();
+        self.sidebar_open = false;
+        if page == Page::Tasks {
+            self.workspace_scope = None;
+            self.workbench.management_view = false;
+        } else {
+            self.workbench.management_view = true;
+        }
+    }
+
     /// 状态栏左侧工作台按钮：显示或隐藏任务台的左侧会话列。
     pub(crate) fn toggle_workbench_session_pane(&mut self, cx: &mut Context<Self>) {
         if self.workbench.management_view {
