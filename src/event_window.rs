@@ -65,34 +65,39 @@ impl EventWindow {
     }
 
     /// 切页签。切到「原始文本」时按实际内容行数定编辑框高度，并把窗口收缩到刚好
-    /// 装下它，底部只留一点空白；切走时恢复进入前的高度。
+    /// 装下它，底部只留一点空白；切走时恢复进入前的高度。窗口最大化时保持用户
+    /// 选定的高度不动（ADR-336）。
     fn select_tab(&mut self, tab: EventTab, window: &mut Window, cx: &mut Context<Self>) {
         if self.tab == tab {
             return;
         }
         self.tab = tab;
-        match tab {
-            EventTab::Raw => {
+        let to_raw = tab == EventTab::Raw;
+        let editor_height = raw_editor_fitted_height(
+            &self.payload.raw,
+            cx.theme().mono_font_size.as_f32(),
+            EVENT_RAW_LLM_HEIGHT,
+        );
+        let target_height = event_window_tab_resize_height(
+            window.is_maximized(),
+            to_raw,
+            self.restore_height,
+            editor_height,
+        );
+        if let Some(height) = target_height {
+            if to_raw {
                 if self.restore_height.is_none() {
                     self.restore_height = Some(window.viewport_size().height.as_f32());
                 }
-                let editor_height = raw_editor_fitted_height(
-                    &self.payload.raw,
-                    cx.theme().mono_font_size.as_f32(),
-                    EVENT_RAW_LLM_HEIGHT,
-                );
-                let width = window.viewport_size().width;
-                window.resize(size(
-                    width,
-                    px(event_window_raw_viewport_height(editor_height)),
-                ));
+            } else {
+                self.restore_height = None;
             }
-            EventTab::Reasoning | EventTab::Friendly => {
-                if let Some(height) = self.restore_height.take() {
-                    let width = window.viewport_size().width;
-                    window.resize(size(width, px(height)));
-                }
-            }
+            let width = window.viewport_size().width;
+            window.resize(size(width, px(height)));
+        } else {
+            // 最大化（或切回时没有旧高度）时不调整窗口；丢掉旧的恢复高度，
+            // 避免之后切页签把最大化窗口还原成半高。
+            self.restore_height = None;
         }
         cx.notify();
     }

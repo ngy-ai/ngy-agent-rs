@@ -159,9 +159,32 @@ pub(crate) const EVENT_WINDOW_RAW_CHROME_HEIGHT: f32 =
     32. + 0.75 * 16. * std::f32::consts::GOLDEN_RATIO + 8. + 32. + 8. + 1.;
 
 /// 独立事件窗口切到「原始文本」时，窗口视口高度按「边框外固定部分 + 编辑框」收缩，
-/// 只保留一点底部留白；高度由窗口 `window.resize` 应用到内容区。
+/// 只保留一点底部留白；高度由窗口 `window.resize` 应用到内容区。窗口最大化时不
+/// 调用（ADR-336），保持用户选定的高度。
 pub(crate) fn event_window_raw_viewport_height(editor_height: f32) -> f32 {
     EVENT_WINDOW_RAW_CHROME_HEIGHT + editor_height
+}
+
+/// 独立事件窗口切页签后的目标窗口高度；`None` 表示保持当前高度不变。
+///
+/// 最大化窗口不能调用 `window.resize`：Windows 上它走 `SetWindowPos`，会把
+/// 最大化窗口还原成指定高度，表现为点击「原始文本」后窗口突然只剩半高
+/// （ADR-336）。普通窗口仍沿用 ADR-158-2：切到原始文本按内容收紧，切走时
+/// 恢复进入前的高度。
+pub(crate) fn event_window_tab_resize_height(
+    maximized: bool,
+    to_raw: bool,
+    restore_height: Option<f32>,
+    raw_editor_height: f32,
+) -> Option<f32> {
+    if maximized {
+        return None;
+    }
+    if to_raw {
+        Some(event_window_raw_viewport_height(raw_editor_height))
+    } else {
+        restore_height
+    }
 }
 
 /// Column widths for the memory table, shared by header and rows: the note name is
