@@ -25,7 +25,6 @@ impl Shell {
             cron: schedule_cron_input,
             once_at: schedule_once_input,
             prompt: schedule_prompt_input,
-            agent: schedule_agent_input,
         } = schedule_inputs(window, cx, prefs.lang);
         let schedule_cron_subscription =
             cx.subscribe(&schedule_cron_input, |_, _, _: &InputEvent, cx| cx.notify());
@@ -377,10 +376,10 @@ impl Shell {
             schedule_cron_input,
             schedule_once_input,
             schedule_prompt_input,
-            schedule_agent_input,
             _schedule_cron_subscription: schedule_cron_subscription,
             _schedule_once_subscription: schedule_once_subscription,
             schedule_write_error: None,
+            schedule_agent_choice: None,
             schedule_model_choice: None,
             schedule_workspace_choice: None,
             schedule_permission_choice: None,

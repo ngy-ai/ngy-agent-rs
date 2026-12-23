@@ -533,16 +533,16 @@ pub(crate) struct Shell {
     /// 仅一次时的本地运行时间（`YYYY-MM-DD HH:MM`），提交前换算成一次性 cron。
     pub(crate) schedule_once_input: Entity<InputState>,
     pub(crate) schedule_prompt_input: Entity<TextareaState>,
-    pub(crate) schedule_agent_input: Entity<InputState>,
     /// 打字时让 crontab 的校验 / 接下来三次运行跟着重画。
     pub(crate) _schedule_cron_subscription: Subscription,
     /// 打字时让单次运行时间的格式 / 未来时间提示跟着重画。
     pub(crate) _schedule_once_subscription: Subscription,
     pub(crate) schedule_write_error: Option<String>,
-    /// The editor's three optional bindings, held as ids. `None` means "follow the
-    /// default" in all three: no model override, no workspace, and the global
-    /// confirmation mode. They live beside the text fields because the form is one
-    /// object — a half-restored form would be worse than a stale one.
+    /// 表单里的五个下拉都持有 id：`None` 表示「不指定 / 跟随默认」。智能体留空时
+    /// 由 `effective_schedule_agent` 回落到列表里的第一个（与源 `effectiveAgentId`
+    /// 一致），模型 / 工作区 / 权限留空分别表示 provider 默认、不指定工作区和跟随
+    /// 全局设置。它们与文本框放在一起，因为表单是一个整体。
+    pub(crate) schedule_agent_choice: Option<String>,
     pub(crate) schedule_model_choice: Option<String>,
     pub(crate) schedule_workspace_choice: Option<String>,
     /// `Some("ask")` / `Some("auto_approve")` / `Some("deny_all")` pins this

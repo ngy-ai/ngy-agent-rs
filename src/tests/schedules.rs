@@ -146,6 +146,91 @@ mod schedule_form {
         assert_eq!(patch.recurring, dao_rs::Patch::Value(true));
     }
 
+    fn agent(agent_id: &str, name: &str, is_builtin: bool) -> Agent {
+        Agent {
+            agent_id: agent_id.to_string(),
+            name: name.to_string(),
+            icon: String::new(),
+            description: String::new(),
+            system_prompt: String::new(),
+            tool_names: None,
+            skill_names: Vec::new(),
+            mcp_servers: Vec::new(),
+            is_builtin,
+            created_at: String::new(),
+            updated_at: String::new(),
+        }
+    }
+
+    /// 智能体下拉按源 `agentDisplayName` 的规则写选项：内置走翻译，自定义用名字，
+    /// 没名字的退化到 id；新建没有显式选择时默认取列表第一个（源 `effectiveAgentId`）。
+    #[test]
+    fn agent_dropdown_lists_stored_agents_and_defaults_to_the_first() {
+        let agents = vec![
+            agent("build", "Build", true),
+            agent("custom", "巡检助手", false),
+            agent("nameless", "", false),
+        ];
+        assert_eq!(
+            schedule_agent_options(&agents, Lang::ZhCn),
+            vec![
+                (Some("build".to_string()), "构建".to_string()),
+                (Some("custom".to_string()), "巡检助手".to_string()),
+                (Some("nameless".to_string()), "nameless".to_string()),
+            ]
+        );
+        assert_eq!(
+            effective_schedule_agent(None, &agents),
+            Some("build".to_string())
+        );
+        assert_eq!(
+            effective_schedule_agent(Some("custom"), &agents),
+            Some("custom".to_string())
+        );
+        assert_eq!(effective_schedule_agent(None, &[]), None);
+    }
+
+    /// 表单排布：名称独占一行且在提示词上方；智能体与模型同一行、工作区与权限
+    /// 同一行；重复独占一行。智能体不再是文本框。
+    #[test]
+    fn the_form_rows_follow_the_requested_layout() {
+        let source = include_str!("../forms/schedule.rs");
+        let name = source.find("guiNameOptional").expect("name field");
+        let prompt = source
+            .find("guiSchedulePromptPlaceholderRequired")
+            .expect("prompt field");
+        let agent = source.find("\"schedule-agent\"").expect("agent row");
+        let model = source.find("\"schedule-model\"").expect("model row");
+        let workspace = source
+            .find("\"schedule-workspace\"")
+            .expect("workspace row");
+        let permission = source
+            .find("\"schedule-permission\"")
+            .expect("permission row");
+        let recurring = source
+            .find("\"schedule-recurring\"")
+            .expect("recurring row");
+        assert!(
+            name < prompt && prompt < agent && agent < model && model < workspace,
+            "名称 → 提示词 → 智能体 / 模型 → 工作区 / 权限"
+        );
+        assert!(
+            workspace < permission && permission < recurring,
+            "工作区 / 权限 → 重复"
+        );
+        // 同一行：两枚下拉之间没有新的 h_flex 行。
+        let agent_row = source[..agent].rfind("h_flex()").expect("agent row start");
+        assert!(agent_row < agent);
+        assert!(!source[agent..model].contains("h_flex()"));
+        let pair_row = source[..workspace]
+            .rfind("h_flex()")
+            .expect("pair row start");
+        assert!(pair_row < workspace);
+        assert!(!source[workspace..permission].contains("h_flex()"));
+        assert!(source.contains("ScheduleChoice::Agent"));
+        assert!(!source.contains("schedule_agent_input"));
+    }
+
     /// The three tabs of the scheduled-task page, translated with the same keys the
     /// source's `TABS` array uses (`scheduleRunningTitle` / `schedulesTitle` /
     /// `scheduleRunsTitle`), and the same default: the definitions tab is where a
@@ -265,7 +350,7 @@ mod schedule_cron_editor {
     }
 
     /// 表单源码里 crontab 只能在 `if self.schedule_recurring` 分支出现，且它紧跟在
-    /// 权限 / 重复那一行之后；仅一次走另一支，不会把 crontab 留在屏幕上。
+    /// 「重复」一行之后；仅一次走另一支，不会把 crontab 留在屏幕上。
     #[test]
     fn crontab_editor_is_only_built_for_recurring() {
         let source = include_str!("../forms/schedule.rs");

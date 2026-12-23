@@ -30,6 +30,50 @@ pub(crate) fn schedule_blockers(
     Ok(blockers)
 }
 
+/// `agentDisplayName` from the source form: a built-in agent shows its translated
+/// mode label, a custom agent its name, and a nameless row falls back to its id.
+fn schedule_agent_label(agent: &Agent, lang: Lang) -> String {
+    if agent.is_builtin {
+        match agent.agent_id.as_str() {
+            "build" => return tr(lang, "modeBuild").to_string(),
+            "ask" => return tr(lang, "modeAsk").to_string(),
+            "plan" => return tr(lang, "modePlan").to_string(),
+            _ => {}
+        }
+    }
+    if agent.name.is_empty() {
+        agent.agent_id.clone()
+    } else {
+        agent.name.clone()
+    }
+}
+
+/// The agent dropdown's options: every stored agent in list order, labelled the
+/// same way the task list names agents.
+pub(crate) fn schedule_agent_options(
+    agents: &[Agent],
+    lang: Lang,
+) -> Vec<(Option<String>, String)> {
+    agents
+        .iter()
+        .map(|agent| {
+            (
+                Some(agent.agent_id.clone()),
+                schedule_agent_label(agent, lang),
+            )
+        })
+        .collect()
+}
+
+/// The agent the form will save: an explicit pick, otherwise the first stored
+/// agent (the source's `effectiveAgentId`). `None` leaves the id blank so the
+/// backend applies its own `build` fallback.
+pub(crate) fn effective_schedule_agent(choice: Option<&str>, agents: &[Agent]) -> Option<String> {
+    choice
+        .map(str::to_string)
+        .or_else(|| agents.first().map(|agent| agent.agent_id.clone()))
+}
+
 impl Shell {
     /// The new-schedule form.
     ///
@@ -134,10 +178,24 @@ impl Shell {
         } else {
             None
         };
+        let agent_options = schedule_agent_options(&self.data.agents, self.lang);
+        let effective_agent =
+            effective_schedule_agent(self.schedule_agent_choice.as_deref(), &self.data.agents);
 
         let mut form = v_flex()
             .gap_3()
             .child(div().text_sm().child(title))
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(tr(self.lang, "guiNameOptional")),
+                    )
+                    .child(Input::new(&self.schedule_name_input).cleanable(true)),
+            )
             .child(
                 v_flex()
                     .gap_1()
@@ -152,35 +210,15 @@ impl Shell {
             .child(
                 h_flex()
                     .gap_4()
-                    .items_end()
-                    .child(
-                        v_flex()
-                            .gap_1()
-                            .flex_1()
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(theme.muted_foreground)
-                                    .child(tr(self.lang, "guiScheduleAgentPlaceholder")),
-                            )
-                            .child(Input::new(&self.schedule_agent_input).cleanable(true)),
-                    )
-                    .child(
-                        v_flex()
-                            .gap_1()
-                            .flex_1()
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(theme.muted_foreground)
-                                    .child(tr(self.lang, "guiNameOptional")),
-                            )
-                            .child(Input::new(&self.schedule_name_input).cleanable(true)),
-                    ),
-            )
-            .child(
-                h_flex()
-                    .gap_4()
+                    .child(div().flex_1().child(schedule_choice_row(
+                        theme,
+                        "schedule-agent",
+                        tr(self.lang, "taskFormAgent"),
+                        ScheduleChoice::Agent,
+                        effective_agent.as_deref(),
+                        &agent_options,
+                        weak.clone(),
+                    )))
                     .child(div().flex_1().child(schedule_choice_row(
                         theme,
                         "schedule-model",
@@ -189,7 +227,11 @@ impl Shell {
                         self.schedule_model_choice.as_deref(),
                         &model_options,
                         weak.clone(),
-                    )))
+                    ))),
+            )
+            .child(
+                h_flex()
+                    .gap_4()
                     .child(div().flex_1().child(schedule_choice_row(
                         theme,
                         "schedule-workspace",
@@ -198,30 +240,26 @@ impl Shell {
                         self.schedule_workspace_choice.as_deref(),
                         &workspace_options,
                         weak.clone(),
+                    )))
+                    .child(div().flex_1().child(schedule_choice_row(
+                        theme,
+                        "schedule-permission",
+                        tr(self.lang, "guiPermissionMode"),
+                        ScheduleChoice::Permission,
+                        self.schedule_permission_choice.as_deref(),
+                        &permission_options,
+                        weak.clone(),
                     ))),
             );
-        let mut repeat_group = v_flex().gap_2().child(
-            h_flex()
-                .gap_4()
-                .child(div().flex_1().child(schedule_choice_row(
-                    theme,
-                    "schedule-permission",
-                    tr(self.lang, "guiPermissionMode"),
-                    ScheduleChoice::Permission,
-                    self.schedule_permission_choice.as_deref(),
-                    &permission_options,
-                    weak.clone(),
-                )))
-                .child(div().flex_1().child(schedule_choice_row(
-                    theme,
-                    "schedule-recurring",
-                    tr(self.lang, "guiRepeat"),
-                    ScheduleChoice::Recurring,
-                    repeat_current,
-                    &repeat_options,
-                    weak.clone(),
-                ))),
-        );
+        let mut repeat_group = v_flex().gap_2().child(schedule_choice_row(
+            theme,
+            "schedule-recurring",
+            tr(self.lang, "guiRepeat"),
+            ScheduleChoice::Recurring,
+            repeat_current,
+            &repeat_options,
+            weak.clone(),
+        ));
         if self.schedule_recurring {
             repeat_group = repeat_group.child(cron_editor(
                 theme,
@@ -315,9 +353,11 @@ impl Shell {
         self.schedule_name_input.update(cx, |state, cx| {
             state.set_value(schedule.name.clone(), window, cx)
         });
-        self.schedule_agent_input.update(cx, |state, cx| {
-            state.set_value(schedule.agent_id.clone(), window, cx)
-        });
+        self.schedule_agent_choice = if schedule.agent_id.is_empty() {
+            None
+        } else {
+            Some(schedule.agent_id.clone())
+        };
         // 周期任务把单次输入留空：切到「仅一次」时再从当前 cron 预填；已存的一次性
         // 任务则把它的下一次触发还原成日期时间，编辑时不用重抄 cron。
         let once_at = if schedule.recurring {
@@ -371,8 +411,7 @@ impl Shell {
             .update(cx, |state, cx| state.set_value("", window, cx));
         self.schedule_name_input
             .update(cx, |state, cx| state.set_value("", window, cx));
-        self.schedule_agent_input
-            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.schedule_agent_choice = None;
         self.schedule_model_choice = None;
         self.schedule_workspace_choice = None;
         self.schedule_permission_choice = None;
@@ -407,9 +446,11 @@ impl Shell {
             }
         };
         let name = text(&self.schedule_name_input);
-        // `Some("")` rather than `None`: the checker already treats blank and missing the
-        // same, and the form always has a value for this field.
-        let agent_id = text(&self.schedule_agent_input);
+        // 显式选择优先，否则取列表第一个；列表为空时提交空串，交给后端的
+        // `check_agent` 按 `build` 兜底（与旧文本框留空时一致）。
+        let agent_id =
+            effective_schedule_agent(self.schedule_agent_choice.as_deref(), &self.data.agents)
+                .unwrap_or_default();
         // Copied out before the store borrow: `check_schedule_*` needs `&self.store`,
         // and holding `&self.schedule_model_choice` across it would borrow the whole
         // shell twice.

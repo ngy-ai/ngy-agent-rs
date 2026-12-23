@@ -486,9 +486,10 @@ pub(crate) enum ConfigChoice {
     MemoryAutoExtract,
 }
 
-/// Which shell field a schedule dropdown writes. Four rows, one shape.
+/// Which shell field a schedule dropdown writes. Five rows, one shape.
 #[derive(Clone, Copy)]
 pub(crate) enum ScheduleChoice {
+    Agent,
     Model,
     Workspace,
     Permission,

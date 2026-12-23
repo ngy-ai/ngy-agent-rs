@@ -27,7 +27,7 @@ use std::rc::Rc;
 
 use crate::*;
 
-/// The five fields the new-schedule form collects.
+/// The four text fields the new-schedule form collects.
 ///
 /// `prompt` is a `TextareaState`: a scheduled prompt is a paragraph, and a
 /// single-line field would hide everything after the first screenful. `cron` is
@@ -38,7 +38,6 @@ pub(crate) struct ScheduleInputs {
     pub(crate) cron: Entity<InputState>,
     pub(crate) once_at: Entity<InputState>,
     pub(crate) prompt: Entity<TextareaState>,
-    pub(crate) agent: Entity<InputState>,
 }
 
 pub(crate) fn schedule_inputs(
@@ -54,14 +53,11 @@ pub(crate) fn schedule_inputs(
     let prompt = cx.new(|cx| {
         TextareaState::new(window, cx).placeholder(tr(lang, "guiSchedulePromptPlaceholder"))
     });
-    let agent = cx
-        .new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiScheduleAgentPlaceholder")));
     ScheduleInputs {
         name,
         cron,
         once_at,
         prompt,
-        agent,
     }
 }
 
@@ -374,6 +370,7 @@ pub(crate) fn apply_schedule_choice(
     picked: Option<String>,
 ) {
     match field {
+        ScheduleChoice::Agent => shell.schedule_agent_choice = picked,
         ScheduleChoice::Model => shell.schedule_model_choice = picked,
         ScheduleChoice::Workspace => shell.schedule_workspace_choice = picked,
         ScheduleChoice::Permission => shell.schedule_permission_choice = picked,
@@ -383,8 +380,8 @@ pub(crate) fn apply_schedule_choice(
 
 /// 一枚定时任务下拉：上面一行说明，下面一枚按钮写着**当前选项**。
 ///
-/// 模型、工作区、权限模式、重复四行用同一种控件，收起后「现在是哪一档」一眼看得见，
-/// 选项再多也不会把模态窗口撑高。
+/// 智能体、模型、工作区、权限模式、重复五行用同一种控件，收起后「现在是哪一档」
+/// 一眼看得见，选项再多也不会把模态窗口撑高。
 pub(crate) fn schedule_choice_row(
     theme: &Theme,
     id: &'static str,
