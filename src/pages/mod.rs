@@ -24,6 +24,7 @@ pub(crate) mod policies_deny;
 pub(crate) mod providers;
 pub(crate) mod providers_modal;
 pub(crate) mod schedules;
+pub(crate) mod schedules_modal;
 pub(crate) mod skills;
 pub(crate) mod skills_add;
 pub(crate) mod skills_modal;

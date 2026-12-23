@@ -7,6 +7,7 @@
 
 pub(crate) mod agent;
 pub(crate) mod deny;
+pub(crate) mod mcp;
 pub(crate) mod memory;
 pub(crate) mod memory_config;
 pub(crate) mod models;
