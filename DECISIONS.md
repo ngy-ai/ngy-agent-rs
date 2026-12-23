@@ -352,3 +352,4 @@ ADR 正文拆分在 [`docs/adr/`](docs/adr/)：每条 ADR 一个文件，文件�
 | [ADR-336](docs/adr/ADR-336.md) | 独立事件窗口最大化时切页签保持窗口高度 | accepted | 2026-12-23 |
 | [ADR-337](docs/adr/ADR-337.md) | 工具页行末操作按钮中文文案「详情」改称「查看」 | accepted | 2026-12-23 |
 | [ADR-338](docs/adr/ADR-338.md) | 发布构建改用 opt-level = "s" 压缩 exe 体积 | accepted | 2026-12-23 |
+| [ADR-340](docs/adr/ADR-340.md) | glob 扫描顺序与上限对齐源实现，避免 .venv 挤掉项目源码 | accepted | 2026-12-23 |
