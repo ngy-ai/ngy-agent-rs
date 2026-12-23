@@ -90,6 +90,7 @@ mod layout_budget {
                 SCHEDULE_TIME_WIDTH,
                 SCHEDULE_TRIGGER_WIDTH,
                 SCHEDULE_STATE_WIDTH,
+                SCHEDULE_ACTION_WIDTH,
             ],
             120.,
         );

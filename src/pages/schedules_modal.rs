@@ -10,6 +10,7 @@ impl Shell {
     pub(crate) fn schedule_modal(&self, cx: &mut Context<Self>) -> AnyElement {
         let cron_value = self.schedule_cron_input.read(cx).value().to_string();
         let once_value = self.schedule_once_input.read(cx).value().to_string();
+        let prompt_chars = schedule_prompt_chars(&self.schedule_prompt_input.read(cx).value());
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
         let dismiss_target = weak.clone();
@@ -50,7 +51,13 @@ impl Shell {
                             .border_1()
                             .border_color(theme.border)
                             .bg(theme.background)
-                            .child(self.schedule_form(theme, weak, cron_value, once_value)),
+                            .child(self.schedule_form(
+                                theme,
+                                weak,
+                                cron_value,
+                                once_value,
+                                prompt_chars,
+                            )),
                     ),
             )
             .into_any_element()

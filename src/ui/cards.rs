@@ -10,7 +10,10 @@ use crate::*;
 /// Column widths for the run history, shared by its header and rows.
 pub(crate) const SCHEDULE_TIME_WIDTH: f32 = 190.;
 pub(crate) const SCHEDULE_TRIGGER_WIDTH: f32 = 90.;
-pub(crate) const SCHEDULE_STATE_WIDTH: f32 = 120.;
+/// 190 给俄语 `Не удалось запустить` 留够宽度；120 时徽章会压到任务列。
+pub(crate) const SCHEDULE_STATE_WIDTH: f32 = 190.;
+/// 运行记录最后一列的「打开」按钮；源表头是空列（只带 aria-label），这里留同宽。
+pub(crate) const SCHEDULE_ACTION_WIDTH: f32 = 80.;
 
 /// How deep the history goes. The source's `RUNS_LIMIT`, and the route's default:
 /// enough for a week of an hourly schedule, small enough that the page never waits
@@ -42,8 +45,9 @@ pub(crate) fn runs_table(theme: &Theme, body: Div, lang: Lang) -> AnyElement {
             .flex_1()
             .text_xs()
             .text_color(theme.muted_foreground)
-            .child(tr(lang, "taskGroupTitle")),
+            .child(tr(lang, "scheduleRunsTask")),
     );
+    head = head.child(div().w(px(SCHEDULE_ACTION_WIDTH)).flex_shrink_0());
     table_frame(theme)
         .child(head)
         .child(body)
@@ -81,7 +85,7 @@ pub(crate) fn schedule_card(
             if schedule.enabled {
                 tr(lang, "scheduleEnabledOn")
             } else {
-                tr(lang, "schedulePaused")
+                tr(lang, "scheduleEnabledOff")
             },
             if schedule.enabled {
                 theme.success
@@ -277,6 +281,11 @@ pub(crate) fn trigger_label(trigger: &str, lang: Lang) -> &'static str {
         // is shown as a timed fire rather than as a blank.
         _ => tr(lang, "scheduleTriggerCron"),
     }
+}
+
+/// 运行记录里没有任务摘要时显示任务 id 的前 8 个字符：源 `slice(0, 8)` 不补省略号。
+pub(crate) fn task_id_prefix(task_id: &str) -> String {
+    task_id.chars().take(8).collect()
 }
 
 /// `runState` from `ScheduleRunsPanel.jsx`: the launch outcome, except when a task

@@ -233,6 +233,7 @@
 | event window tab height | 独立事件窗口切页签的窗口高度策略：普通窗口切到「原始文本」按内容收紧、切回恢复；最大化窗口保持当前高度不调用 `window.resize`（避免 Windows `SetWindowPos` 取消最大化并变成半高） | `layout::event_window_tab_resize_height` + `event_window::EventWindow::select_tab`（ADR-336） |
 | file size guard | 源码行数守卫：`src/tests/file_size.rs` 扫描 `src/`、`crates/`、`dao-rs/`、`usage-rs/` 的 `.rs` 文件（跳过 `target` / `.git`），任一文件超过 700 行即失败并列出文件与行数；扫描为空也失败 | `src/tests/file_size.rs`（ADR-339） |
 | page audit | 页面 × 源组件对照台账：`docs/page-audit.md` 列出每个页面的 Rust 入口、源组件、状态（已对照 / 待对照）与证据；概览页已按 ADR-341 对齐（磁贴可点、区块入口、卡片动作、全局会话可点） | `docs/page-audit.md` + `src/pages/overview.rs` + `src/ui/overview_cards.rs` + `src/tests/overview.rs`（ADR-341） |
+| schedule page audit | 定时任务页对照源 `ScheduledTasksPage.jsx` 的收尾：运行中 / 运行记录显式「打开」按钮、运行记录任务列与 80px 操作列、任务 id 前 8 位无省略号、暂停徽章用 `scheduleEnabledOff`、错误条在页签下方、卡片操作顺序、表单空 cron / 空提示词 / 超长提示词前置校验与 8000 字禁用提交、俄语窄窗状态列 190px | `src/pages/schedules.rs` + `schedules_modal.rs` + `forms/schedule*.rs` + `ui/cards.rs` + `shell/selection.rs`（ADR-342） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

@@ -118,25 +118,37 @@ impl Shell {
         self.schedule_recurring = true;
     }
 
-    /// Read the form, let the ported checker decide, then write.
+    /// Read the form, apply the source form's own checks, then write.
     ///
     /// Creating and editing share the fields, so they share this function; only the
     /// checker differs (`check_schedule_create` turns a blank form into a draft,
-    /// `check_schedule_update` patches a stored row). The window still re-implements no
-    /// rule — an empty prompt, a bad cron and an unknown agent all come back as the
-    /// route's own sentence. The one desktop-only rule is the required model: the
-    /// route still accepts `None`, so the window refuses to send it (ADR-331).
+    /// `check_schedule_update` patches a stored row). The blank cron / prompt and
+    /// overlong prompt are rejected here with the same translated sentences the
+    /// source form uses; the rest (bad cron, unknown agent and so on) still comes
+    /// back as the route's own sentence. The one desktop-only rule is the required
+    /// model: the route still accepts `None`, so the window refuses to send it
+    /// (ADR-331).
     ///
     /// On success the form closes but keeps its text: reopening it with the last draft is
     /// more useful than an empty form, and the closed panel is the signal that it stored.
     pub(crate) fn submit_schedule(&mut self, cx: &mut Context<Self>) {
         self.schedule_write_error = None;
         let text = |input: &Entity<InputState>| input.read(cx).value().to_string();
-        let prompt = self.schedule_prompt_input.read(cx).value().to_string();
+        let prompt = self
+            .schedule_prompt_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_string();
         let recurring = self.schedule_recurring;
+        let cron_text = text(&self.schedule_cron_input);
+        if recurring && normalize_cron(&cron_text).is_empty() {
+            self.schedule_write_error = Some(tr(self.lang, "scheduleFormCronRequired").to_string());
+            return;
+        }
         let cron = match submitted_cron(
             recurring,
-            &text(&self.schedule_cron_input),
+            &cron_text,
             &text(&self.schedule_once_input),
             Local::now().naive_local(),
         ) {
@@ -146,6 +158,21 @@ impl Shell {
                 return;
             }
         };
+        if prompt.is_empty() {
+            self.schedule_write_error =
+                Some(tr(self.lang, "scheduleFormPromptRequired").to_string());
+            return;
+        }
+        let prompt_chars = schedule_prompt_chars(&prompt);
+        if schedule_prompt_too_long(&prompt) {
+            self.schedule_write_error = Some(format!(
+                "{} ({}/{})",
+                tr(self.lang, "scheduleFormPromptTooLong"),
+                prompt_chars,
+                dao_rs::MAX_SCHEDULE_PROMPT_CHARS
+            ));
+            return;
+        }
         let name = text(&self.schedule_name_input);
         // 显式选择优先，否则取列表第一个；列表为空时提交空串，交给后端的
         // `check_agent` 按 `build` 兜底（与旧文本框留空时一致）。

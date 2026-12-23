@@ -5,6 +5,8 @@
 //! pausing is a card button. The model is required, so the patch always binds one
 //! (ADR-331).
 
+use gpui_kit::component::Disableable as _;
+
 use crate::*;
 
 /// The refusal each schedule's manual trigger would carry, keyed by id.
@@ -75,6 +77,16 @@ pub(crate) fn effective_schedule_agent(choice: Option<&str>, agents: &[Agent]) -
         .or_else(|| agents.first().map(|agent| agent.agent_id.clone()))
 }
 
+/// 提示词按源表单的口径计数：先 trim，再按 Unicode 字符数算，和后端
+/// `check_prompt` 用同一个长度；只用于界面提前提示与禁用提交。
+pub(crate) fn schedule_prompt_chars(prompt: &str) -> usize {
+    prompt.trim().chars().count()
+}
+
+pub(crate) fn schedule_prompt_too_long(prompt: &str) -> bool {
+    schedule_prompt_chars(prompt) > dao_rs::MAX_SCHEDULE_PROMPT_CHARS
+}
+
 /// The model dropdown's options: every stored model in list order, labelled by
 /// name (falling back to its id when nameless). There is deliberately no
 /// "follow the provider default" entry: a scheduled task must pin a model
@@ -119,9 +131,11 @@ impl Shell {
         weak: WeakEntity<Self>,
         cron_value: String,
         once_value: String,
+        prompt_chars: usize,
     ) -> AnyElement {
         let submit_target = weak.clone();
         let cancel_target = weak.clone();
+        let prompt_too_long = prompt_chars > dao_rs::MAX_SCHEDULE_PROMPT_CHARS;
 
         let editing = self.schedule_editing.as_deref();
         let title = match editing {
@@ -226,7 +240,15 @@ impl Shell {
                             .text_color(theme.muted_foreground)
                             .child(tr(self.lang, "guiSchedulePromptPlaceholderRequired")),
                     )
-                    .child(Textarea::new(&self.schedule_prompt_input).h(px(88.))),
+                    .child(Textarea::new(&self.schedule_prompt_input).h(px(88.)))
+                    .when(prompt_too_long, |this| {
+                        this.child(div().text_xs().text_color(theme.red).child(format!(
+                            "{} ({}/{})",
+                            tr(self.lang, "scheduleFormPromptTooLong"),
+                            prompt_chars,
+                            dao_rs::MAX_SCHEDULE_PROMPT_CHARS
+                        )))
+                    }),
             )
             .child(
                 h_flex()
@@ -331,9 +353,13 @@ impl Shell {
             h_flex()
                 .gap_2()
                 .child(
-                    action_button(theme, submit_label, false)
-                        .id("submit-schedule")
-                        .click(theme, move |_, _, app| {
+                    Button::new("submit-schedule")
+                        .primary()
+                        .compact()
+                        .text_xs()
+                        .label(submit_label)
+                        .disabled(prompt_too_long)
+                        .on_click(move |_, _, app| {
                             let _ = submit_target.update(app, |this, cx| {
                                 this.submit_schedule(cx);
                                 cx.notify();

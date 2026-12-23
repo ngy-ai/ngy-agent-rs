@@ -24,7 +24,6 @@ pub(crate) mod workspace;
 pub(crate) use deny::*;
 pub(crate) use schedule::*;
 pub(crate) use schedule_cron::*;
-pub(crate) use schedule_submit::*;
 
 use std::rc::Rc;
 

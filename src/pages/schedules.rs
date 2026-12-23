@@ -92,10 +92,11 @@ impl Shell {
         }
         // The error line sits above the tabs' content: a failed write is not a
         // property of the one tab that happened to trigger it.
+        page = page.child(strip);
         if let Some(error) = &self.schedule_write_error {
             page = page.child(div().text_xs().text_color(theme.red).child(error.clone()));
         }
-        page.child(strip).child(body).into_any_element()
+        page.child(body).into_any_element()
     }
 
     /// 标题行右端的动作位：刷新与新建，只在「定时任务」这一档出现——源页面
@@ -161,7 +162,7 @@ impl Shell {
                         .find(|schedule| schedule.schedule_id == schedule_id)
                 })
                 .map(|schedule| {
-                    format!("{} — {}", schedule_name(schedule, self.lang), schedule.cron)
+                    format!("{} - {}", schedule_name(schedule, self.lang), schedule.cron)
                 })
                 .unwrap_or_default(),
             ScheduleTab::Definitions => tr(self.lang, "schedulesHint").to_string(),
@@ -265,6 +266,25 @@ impl Shell {
                             }),
                     )
                     .child(
+                        action_button(
+                            theme,
+                            if enabled {
+                                tr(self.lang, "schedulePause")
+                            } else {
+                                tr(self.lang, "scheduleResume")
+                            },
+                            false,
+                        )
+                        .id(SharedString::from(format!("toggle-{toggle_id}")))
+                        .click(theme, move |_, _, app| {
+                            let toggle_id = toggle_id.clone();
+                            let _ = toggle_target.update(app, |this, cx| {
+                                this.set_schedule_enabled(toggle_id, !enabled);
+                                cx.notify();
+                            });
+                        }),
+                    )
+                    .child(
                         action_button(theme, tr(self.lang, "guiView"), false)
                             .id(SharedString::from(format!("view-{view_id}")))
                             .click(theme, move |_, _, app| {
@@ -294,26 +314,7 @@ impl Shell {
                             }),
                     )
                     .child(
-                        action_button(
-                            theme,
-                            if enabled {
-                                tr(self.lang, "schedulePause")
-                            } else {
-                                tr(self.lang, "scheduleResume")
-                            },
-                            false,
-                        )
-                        .id(SharedString::from(format!("toggle-{toggle_id}")))
-                        .click(theme, move |_, _, app| {
-                            let toggle_id = toggle_id.clone();
-                            let _ = toggle_target.update(app, |this, cx| {
-                                this.set_schedule_enabled(toggle_id, !enabled);
-                                cx.notify();
-                            });
-                        }),
-                    )
-                    .child(
-                        action_button(theme, tr(self.lang, "taskDelete"), true)
+                        action_button(theme, tr(self.lang, "scheduleDelete"), true)
                             .id(SharedString::from(format!("delete-{delete_id}")))
                             .click(theme, move |_, _, app| {
                                 let delete_id = delete_id.clone();
@@ -358,13 +359,10 @@ impl Shell {
     ) -> gpui_kit::Stateful<Div> {
         let session_id = run.session_id.clone();
         let task_id = run.task_id.clone();
-        let mut line = v_flex()
-            .id(SharedString::from(format!("running-{}", run.run_id)))
+        let content = v_flex()
+            .flex_1()
+            .min_w(px(0.))
             .gap_1()
-            .px_4()
-            .py_2()
-            .border_b_1()
-            .border_color(theme.border)
             .child(
                 h_flex()
                     .gap_2()
@@ -395,7 +393,33 @@ impl Shell {
                     // keeps the two from looking eight hours apart.
                     .child(format!("{} (UTC)", stamp_of(&run.created_at))),
             );
-        if !session_id.is_empty() && !task_id.is_empty() {
+        let mut line = h_flex()
+            .id(SharedString::from(format!("running-{}", run.run_id)))
+            .items_center()
+            .gap_3()
+            .px_4()
+            .py_2()
+            .border_b_1()
+            .border_color(theme.border)
+            .child(content);
+        if !session_id.is_empty() {
+            let action_target = weak.clone();
+            let action_session = session_id.clone();
+            let action_task = task_id.clone();
+            line = line.child(
+                action_button(theme, tr(self.lang, "scheduleRunsOpen"), false)
+                    .id(SharedString::from(format!("running-open-{}", run.run_id)))
+                    .click(theme, move |_, window, app| {
+                        app.stop_propagation();
+                        let session_id = action_session.clone();
+                        let task_id = action_task.clone();
+                        let _ = action_target.update(app, |this, cx| {
+                            this.open_task(session_id, task_id, window, cx);
+                            this.watch_selected_task(window, cx);
+                            cx.notify();
+                        });
+                    }),
+            );
             let target = weak;
             line = line.cursor_pointer().click(theme, move |_, window, app| {
                 let session_id = session_id.clone();
@@ -428,7 +452,7 @@ impl Shell {
         } else {
             run.task_query
                 .clone()
-                .unwrap_or_else(|| shorten(&run.task_id, 8))
+                .unwrap_or_else(|| task_id_prefix(&run.task_id))
         };
         let mut row = h_flex()
             .id(SharedString::from(format!("run-{}", run.run_id)))
@@ -472,7 +496,33 @@ impl Shell {
                     })
                     .child(task_cell),
             );
-        if !run.session_id.is_empty() && !run.task_id.is_empty() {
+        if run.session_id.is_empty() {
+            row = row.child(div().w(px(SCHEDULE_ACTION_WIDTH)).flex_shrink_0());
+        } else {
+            let button_target = weak.clone();
+            let button_session = run.session_id.clone();
+            let button_task = run.task_id.clone();
+            row = row.child(
+                div()
+                    .w(px(SCHEDULE_ACTION_WIDTH))
+                    .flex_shrink_0()
+                    .flex()
+                    .justify_end()
+                    .child(
+                        action_button(theme, tr(self.lang, "scheduleRunsOpen"), false)
+                            .id(SharedString::from(format!("run-open-{}", run.run_id)))
+                            .click(theme, move |_, window, app| {
+                                app.stop_propagation();
+                                let session_id = button_session.clone();
+                                let task_id = button_task.clone();
+                                let _ = button_target.update(app, |this, cx| {
+                                    this.open_task(session_id, task_id, window, cx);
+                                    this.watch_selected_task(window, cx);
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            );
             let session_id = run.session_id.clone();
             let task_id = run.task_id.clone();
             row = row.cursor_pointer().click(theme, move |_, window, app| {

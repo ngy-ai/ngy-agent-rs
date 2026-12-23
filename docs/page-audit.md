@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | 概览 | `src/pages/overview.rs` + `src/ui/overview_cards.rs` | `pages/OverviewPage.jsx` | **已对照**（2026-12-23） | ADR-341 |
 | 任务台 | `src/pages/tasks/` | `App.jsx`（TaskConsole / TaskDetailPage）+ `components/Task*`、`Event*`、`SessionTabs` | 待对照 | ADR-086/087/088/162 等零散 |
-| 定时任务 | `src/pages/schedules.rs`、`schedules_modal.rs` | `pages/ScheduledTasksPage.jsx` + `components/scheduled/*` | 待对照 | ADR-021/325/327/331/334 |
+| 定时任务 | `src/pages/schedules.rs`、`schedules_modal.rs`、`forms/schedule*.rs` | `pages/ScheduledTasksPage.jsx` + `components/scheduled/*` | **已对照**（2026-12-24） | ADR-342 |
 | 工作区 | `src/pages/workspaces.rs` | `components/admin/WorkspaceManager.jsx` | 待对照 | ADR-018/083/332 |
 | 智能体 | `src/pages/agents.rs` | `components/admin/AgentManager.jsx` + `AgentDetail` / `AgentCheckList` | 待对照 | ADR-036/332 |
 | 工具 | `src/pages/tools.rs` | `components/admin/ToolsPage.jsx` + `ToolManager` / `WebSearchManager` / `WebFetchManager` | 待对照 | ADR-019/025/060/337 |
@@ -33,3 +33,13 @@
 - 全局会话卡片：整卡打开会话；标题 `name || query_preview || 未分组`；摘要 `query_preview || result_preview || 暂无任务摘要`；页脚「N 个任务 + 打开该会话」（已修）。
 - 运行环境：健康 / 工作区数 / MCP 数（已一致）。
 - 保留的偏离：统计磁贴无图标（源有 `NAV_ICONS`）；运行环境副标题沿用 `guiOverviewSystemHint`（源无副标题）；会话摘要先 `shorten(…, 90)` 再省略（源交给 CSS）；`guiGlobalSessions` 等 5 个旧键留在语言包里未删。
+
+## 定时任务页已核对清单（ADR-342）
+
+- 三页签、提示语与默认页：定时任务 → 运行中的任务 → 运行记录（顺序为用户要求，源为运行中 → 定时任务 → 运行记录，已记偏离）；运行记录提示用 `名称 - cron`（已修）。
+- 运行中：名称 / 任务状态徽章 / 提示词 / UTC 时间 + 显式「打开」按钮（已修）；整行仍可点。
+- 定时任务卡片：名称、cron、启用/暂停徽章（`scheduleEnabledOff`，已修）、运行中徽章、仅一次徽章；提示词、下次 / 上次运行、权限模式、最近一次运行；操作顺序立即运行 → 运行记录 → 启停 → 查看 → 编辑 → 删除（已修）。
+- 运行记录：表头 开始时间 / 触发方式 / 状态 / 任务 / 打开列（已修）；任务列 `scheduleRunsTask`（已修）；无摘要时取任务 id 前 8 位不补省略号（已修）；有会话即显示「打开」（已修）；失败运行打开会话、有任务再选任务（已修）。
+- 新建 / 编辑表单：名称 → 提示词 → 智能体 / 模型 → 工作区 / 权限 → 重复 → 时间编辑区（保留 ADR-325/327/331 的桌面布局与模型必填）；提交前拦空 cron / 空提示词 / 超长提示词并显示计数与禁用提交（已修）。
+- 错误条在页签条下方、内容上方（已修）；俄语窄窗状态列 190px 不再压任务列（已修）。
+- 保留的偏离：表单是模态层（源为内联）；表单无启用复选框（启停在卡片，ADR-030）；模型必填（ADR-331）；时间标 `(UTC)`（ADR-021）；卡片多显示最近一次运行；页头为文字按钮。

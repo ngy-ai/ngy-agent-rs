@@ -147,6 +147,23 @@ impl Shell {
     ) {
         self.enter_task_workbench();
         self.workspace_scope = None;
+        // `openScheduleRun` also sets the workspace from the session it just
+        // refreshed, so the sidebar lands on that folder. The session list is
+        // already current here; a scheduled run that just created a session also
+        // reloads the console before this is called.
+        self.session_menu.active_workspace_id = self
+            .data
+            .sessions
+            .iter()
+            .find(|session| session.session_id == session_id)
+            .and_then(|session| session.workspace_id.clone());
+        if task_id.is_empty() {
+            // A failed launch may still have created its session. The source's
+            // `openScheduleRun` selects the session and only selects a task when
+            // one exists.
+            self.select_console_session(session_id, window, cx);
+            return;
+        }
         self.selected_session = Some(session_id);
         self.sync_composer_for_selection(window, cx);
         self.select_task(task_id);

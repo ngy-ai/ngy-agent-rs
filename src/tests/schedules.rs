@@ -246,12 +246,13 @@ mod schedule_form {
     /// 表单里模型标签改为必填、去掉默认项，提交前拦住空选择；相关文案六语齐全。
     #[test]
     fn the_model_field_is_required_in_the_form() {
-        let source = include_str!("../forms/schedule.rs");
-        assert!(source.contains("guiModelRequired"));
-        assert!(source.contains("guiPickModel"));
-        assert!(source.contains("guiScheduleModelRequired"));
-        assert!(!source.contains("scheduleFormModelDefault"));
-        assert!(!source.contains("guiModelOptional"));
+        let form = include_str!("../forms/schedule.rs");
+        let submit = include_str!("../forms/schedule_submit.rs");
+        assert!(form.contains("guiModelRequired"));
+        assert!(form.contains("guiPickModel"));
+        assert!(submit.contains("guiScheduleModelRequired"));
+        assert!(!form.contains("scheduleFormModelDefault"));
+        assert!(!form.contains("guiModelOptional"));
         for lang in i18n::LOCALES {
             for key in [
                 "guiModelRequired",
@@ -447,5 +448,65 @@ mod schedule_cron_editor {
             source[group..branch].contains(".gap_2()"),
             "repeat row and timing editor must share one close vertical group"
         );
+    }
+}
+
+/// 定时任务页对照源 `ScheduledTasksPage.jsx` / `ScheduleList.jsx` /
+/// `ScheduleRunsPanel.jsx` 后补齐的细节（ADR-342）。
+#[cfg(test)]
+mod schedule_page_audit {
+    use super::*;
+
+    #[test]
+    fn run_task_fallback_is_the_first_eight_characters_without_an_ellipsis() {
+        assert_eq!(task_id_prefix("1234567890"), "12345678");
+        assert_eq!(task_id_prefix("short"), "short");
+        assert_eq!(task_id_prefix("任务标识一二三四五六"), "任务标识一二三四");
+    }
+
+    #[test]
+    fn prompt_length_uses_the_trimmed_character_count_and_source_limit() {
+        assert_eq!(schedule_prompt_chars("  你好  "), 2);
+        let at_limit = "字".repeat(dao_rs::MAX_SCHEDULE_PROMPT_CHARS);
+        let over_limit = "字".repeat(dao_rs::MAX_SCHEDULE_PROMPT_CHARS + 1);
+        assert!(!schedule_prompt_too_long(&at_limit));
+        assert!(schedule_prompt_too_long(&over_limit));
+        assert!(schedule_prompt_too_long(&format!("  {over_limit}  ")));
+    }
+
+    #[test]
+    fn running_and_run_rows_have_explicit_open_buttons() {
+        let page = include_str!("../pages/schedules.rs");
+        assert!(page.matches("scheduleRunsOpen").count() >= 2);
+        assert!(page.contains("running-open-"));
+        assert!(page.contains("run-open-"));
+        assert!(page.contains("app.stop_propagation()"));
+        assert!(page.contains("task_id_prefix(&run.task_id)"));
+        let selection = include_str!("../shell/selection.rs");
+        assert!(selection.contains("if task_id.is_empty()"));
+        assert!(selection.contains("select_console_session(session_id, window, cx)"));
+    }
+
+    #[test]
+    fn run_history_header_and_badge_words_match_the_source() {
+        let cards = include_str!("../ui/cards.rs");
+        assert!(cards.contains("tr(lang, \"scheduleRunsTask\")"));
+        assert!(cards.contains("SCHEDULE_ACTION_WIDTH"));
+        assert!(cards.contains("tr(lang, \"scheduleEnabledOff\")"));
+        let page = include_str!("../pages/schedules.rs");
+        assert!(page.contains("tr(self.lang, \"scheduleDelete\")"));
+        assert!(page.contains("format!(\"{} - {}\""));
+    }
+
+    #[test]
+    fn form_checks_prompt_and_cron_before_submitting() {
+        let form = include_str!("../forms/schedule.rs");
+        let submit = include_str!("../forms/schedule_submit.rs");
+        assert!(form.contains("scheduleFormPromptTooLong"));
+        assert!(form.contains(".disabled(prompt_too_long)"));
+        assert!(form.contains("Button::new(\"submit-schedule\")"));
+        assert!(submit.contains("scheduleFormCronRequired"));
+        assert!(submit.contains("scheduleFormPromptRequired"));
+        assert!(submit.contains("schedule_prompt_too_long(&prompt)"));
     }
 }
