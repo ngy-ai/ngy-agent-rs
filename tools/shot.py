@@ -138,7 +138,10 @@ def process_names():
     import subprocess
 
     out = subprocess.run(
-        ["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True
+        ["tasklist", "/FO", "CSV", "/NH"],
+        capture_output=True,
+        text=True,
+        errors="replace",
     ).stdout
     names = {}
     for line in out.splitlines():
