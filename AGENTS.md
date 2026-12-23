@@ -103,8 +103,9 @@ junction，两边看到的是同一批文件（ADR-002）。
   一页一个文件，`src/tests/` 与 `dao-rs/src/tests/` 里一件事一个文件。
 - 一个模块被拆成文件后，父模块用 `pub(crate) use 子模块::*;` 把它放回 `crate::*` 能够到的
   位置；只装 `impl` 块的子模块没有名字可导出，就只 `mod` 不 `use`。
-- 现状（2026-12-20）：全部在 700 行以内，最大的是 `crates/agent-rs/tests/web_network_test.rs`（699）、
-  `src/pages/mcp.rs` 与 `crates/agent-rs/tests/compaction_test.rs`（各 697）——已经在边界上，再往里加东西之前先拆。
+- 现状（2026-12-23）：全部在 700 行以内，最大的是 `src/types.rs`（699）、`crates/agent-rs/tests/web_network_test.rs`（698）、
+  `crates/agent-rs/tests/compaction_test.rs` 与 `crates/agent-rs/src/update.rs`（各 697）——已经在边界上，再往里加东西之前先拆。
+- 行数守卫：`src/tests/file_size.rs` 扫描 `src/`、`crates/`、`dao-rs/`、`usage-rs/` 的 `.rs` 文件，超过 700 行 `cargo test` 直接失败（ADR-339）。
 
 ### 文档与提交
 

@@ -231,6 +231,7 @@
 | mcp / schedule view | MCP 服务与定时任务的只读查看层：行末「查看」打开 640 宽窗口根模态层；MCP 展示名称 / ID / 传输方式 / 命令或 URL / 描述 / 时间，定时任务展示名称 / ID / 状态 / 重复 / Cron / 下次与上次运行 / 智能体 / 模型 / 工作区 / 确认方式 / 提示词 / 时间；遮罩可点、卡片 `occlude`，与表单 / 删除确认互斥；记忆页复用既有查看层并在「编辑」旁补「查看」按钮 | `Shell::{mcp_view, schedule_view}` + `pages::{mcp_modal::mcp_view_modal, schedules_modal::schedule_view_modal}` + `ui::views`（ADR-334） |
 | update manifest signature | 更新清单 Ed25519 签名：`latest.json` 的 `signature` 字段为「去掉 `signature` 后规范 JSON（对象键递归排序、无多余空白）」的 64 字节签名（128 位十六进制）；打包设 `NGY_UPDATE_SIGN_KEY`（PKCS#8 私钥文件，`update-sign keygen` 生成），应用设 `NGY_UPDATE_PUBLIC_KEY`（64 位十六进制公钥）固定，清单缺签名 / 格式错 / 被篡改 / 非该钥匙签名都在检查阶段拒绝；可与 `NGY_UPDATE_SIGNER` 同时使用 | `crates/agent-rs/src/update/sign.rs` + `src/bin/update-sign.rs` + `tools/package.ps1` + `tools/release_smoke*.ps1`（ADR-335） |
 | event window tab height | 独立事件窗口切页签的窗口高度策略：普通窗口切到「原始文本」按内容收紧、切回恢复；最大化窗口保持当前高度不调用 `window.resize`（避免 Windows `SetWindowPos` 取消最大化并变成半高） | `layout::event_window_tab_resize_height` + `event_window::EventWindow::select_tab`（ADR-336） |
+| file size guard | 源码行数守卫：`src/tests/file_size.rs` 扫描 `src/`、`crates/`、`dao-rs/`、`usage-rs/` 的 `.rs` 文件（跳过 `target` / `.git`），任一文件超过 700 行即失败并列出文件与行数；扫描为空也失败 | `src/tests/file_size.rs`（ADR-339） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 
