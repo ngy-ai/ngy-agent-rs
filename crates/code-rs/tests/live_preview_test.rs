@@ -22,6 +22,8 @@ impl TempTree {
                 .unwrap()
                 .as_nanos()
         ));
+        fs::create_dir_all(&base).unwrap();
+        let base = dunce::canonicalize(&base).unwrap();
         let root = base.join("workspace");
         fs::create_dir_all(&root).unwrap();
         Self { base, root }

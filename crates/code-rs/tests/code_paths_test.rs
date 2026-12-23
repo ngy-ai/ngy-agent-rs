@@ -19,7 +19,7 @@ fn temp_dir(label: &str) -> PathBuf {
             .as_nanos()
     ));
     fs::create_dir_all(&base).unwrap();
-    base
+    dunce::canonicalize(&base).unwrap()
 }
 
 #[test]

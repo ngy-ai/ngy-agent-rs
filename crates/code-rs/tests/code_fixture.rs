@@ -66,7 +66,7 @@ fn temp_base(label: &str) -> PathBuf {
             .as_nanos()
     ));
     fs::create_dir_all(&base).unwrap();
-    base
+    dunce::canonicalize(&base).unwrap()
 }
 
 fn error_value(error: &CodeError) -> Value {

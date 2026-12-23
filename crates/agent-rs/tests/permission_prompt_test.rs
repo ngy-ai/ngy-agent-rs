@@ -129,7 +129,9 @@ fn build_case(case: &Value) -> CaseEnv {
     fs::write(dir.path().join(".env"), "SECRET=1").expect("write .env");
     fs::write(dir.path().join("a.txt"), "old").expect("write a.txt");
     let dir_path = dir.path().to_path_buf();
-    let root = dir_path.to_string_lossy().replace('\\', "/");
+    let root = agent_rs::file_access::normalize(&dir_path)
+        .to_string_lossy()
+        .replace('\\', "/");
     let tool = case["tool"].as_str().expect("tool");
     let mode = PermissionMode::parse(case["mode"].as_str().expect("mode"));
     let wait = case["wait_seconds"].as_f64().expect("wait_seconds");

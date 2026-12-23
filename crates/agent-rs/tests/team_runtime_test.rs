@@ -226,7 +226,7 @@ impl Harness {
     ) -> Self {
         let root = TempDir::new().unwrap();
         fs::write(root.path().join("notes.txt"), b"hello teammate\n").unwrap();
-        let canonical = fs::canonicalize(root.path()).unwrap_or_else(|_| root.path().to_path_buf());
+        let canonical = agent_rs::file_access::normalize(root.path());
         let mut env = ToolEnv::new(
             Some(&root.path().to_string_lossy()),
             PermissionMode::AutoApprove,

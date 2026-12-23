@@ -215,10 +215,10 @@ fn record_parsers_and_shapes_match_the_source() {
 fn pathspec_rules_match_the_source() {
     let data = fixture();
     let workspace_dir = TempDir::new().expect("workspace");
-    let workspace = workspace_dir.path();
+    let workspace = dunce::canonicalize(workspace_dir.path()).expect("canonical workspace");
     write_bytes(&workspace.join("app.py"), "v0\n");
-    let repo = GitRepo::new(workspace.join("unused"), workspace.to_path_buf());
-    let writer = SnapshotWriter::new(repo, workspace.to_path_buf());
+    let repo = GitRepo::new(workspace.join("unused"), workspace.clone());
+    let writer = SnapshotWriter::new(repo, workspace.clone());
     for case in data["pathspec"].as_array().unwrap() {
         let tool = case["tool"].as_str().unwrap();
         let raw_args = case["args"].as_object().unwrap().clone();

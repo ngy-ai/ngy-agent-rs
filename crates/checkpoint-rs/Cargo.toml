@@ -10,4 +10,5 @@ sha1 = "0.10"
 pycompat = { path = "../pycompat" }
 
 [dev-dependencies]
+dunce = "1"
 tempfile = "3"

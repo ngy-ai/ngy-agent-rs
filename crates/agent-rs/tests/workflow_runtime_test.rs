@@ -289,9 +289,9 @@ fn build_registry(template: &str, variant: Option<&str>) -> Arc<WorkflowRegistry
 
 fn root_texts(root: &Path) -> Vec<String> {
     let raw = root.to_string_lossy().to_string();
-    let canonical = fs::canonicalize(root)
-        .map(|path| path.to_string_lossy().to_string())
-        .unwrap_or_else(|_| raw.clone());
+    let canonical = agent_rs::file_access::normalize(root)
+        .to_string_lossy()
+        .to_string();
     let mut texts = Vec::new();
     for candidate in [raw, canonical] {
         for variant in [candidate.clone(), candidate.replace('\\', "/")] {

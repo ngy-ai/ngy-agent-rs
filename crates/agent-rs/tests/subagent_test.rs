@@ -400,7 +400,7 @@ fn nested_loop_scenarios_match_the_source() {
         let directory = TempDir::new().unwrap();
         let root = directory.path();
         fs::write(root.join("notes.txt"), b"hello subagent\n").unwrap();
-        let canonical = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+        let canonical = agent_rs::file_access::normalize(root);
 
         let mut env = ToolEnv::new(
             Some(root.to_string_lossy().as_ref()),

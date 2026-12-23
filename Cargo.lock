@@ -1147,6 +1147,7 @@ dependencies = [
 name = "checkpoint-rs"
 version = "0.1.0"
 dependencies = [
+ "dunce",
  "pycompat",
  "serde",
  "serde_json",

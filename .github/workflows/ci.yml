@@ -59,18 +59,34 @@ jobs:
           shared-key: release-smoke
           cache-on-failure: true
 
-      - name: Require Inno Setup compiler
+      - name: Ensure Inno Setup 7
         shell: powershell
         run: |
-          $candidates = @(
-            (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
-            (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 7\ISCC.exe'),
-            (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe'),
-            (Join-Path $env:ProgramFiles 'Inno Setup 7\ISCC.exe')
-          )
-          $iscc = $candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+          $ErrorActionPreference = 'Stop'
+          function Find-Iscc7 {
+            @(
+              (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 7\ISCC.exe'),
+              (Join-Path $env:ProgramFiles 'Inno Setup 7\ISCC.exe'),
+              (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 7\ISCC.exe')
+            ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+          }
+          $iscc = Find-Iscc7
           if (-not $iscc) {
-            throw 'Inno Setup (ISCC.exe) not found; the installer smoke would be skipped'
+            $setup = Join-Path $env:RUNNER_TEMP 'innosetup-7.1.1-x64.exe'
+            $expected = '8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0'
+            Invoke-WebRequest -Uri 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe' -OutFile $setup
+            $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $setup).Hash.ToLowerInvariant()
+            if ($actual -ne $expected) {
+              throw "Inno Setup 7 installer sha256 mismatch: $actual"
+            }
+            $installer = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -PassThru -Wait
+            if ($installer.ExitCode -ne 0) {
+              throw "Inno Setup 7 installer failed with exit code $($installer.ExitCode)"
+            }
+            $iscc = Find-Iscc7
+          }
+          if (-not $iscc) {
+            throw 'Inno Setup 7 (ISCC.exe) not found; the installer smoke would be skipped'
           }
           Write-Host "Inno Setup compiler: $iscc"
 

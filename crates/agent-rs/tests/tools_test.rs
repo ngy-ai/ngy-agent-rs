@@ -146,7 +146,7 @@ fn temp_workspace() -> PathBuf {
         .join(format!("agent-rs-tools-{}", uuid::Uuid::new_v4()))
         .join("ws");
     fs::create_dir_all(&base).expect("create temp workspace");
-    base
+    agent_rs::file_access::normalize(&base)
 }
 
 fn snapshot_tree(root: &Path) -> Value {
