@@ -77,6 +77,20 @@ powershell -ExecutionPolicy Bypass -File tools\check.ps1
 
 ## 打包发布
 
+日常发版直接跑一键脚本（ADR-319）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\release.ps1
+```
+
+它依次做版本一致性检查（`Cargo.toml`、`Cargo.lock` 与 `tools\installer.iss` 的默认 `AppVersion`
+必须一致且为 `MAJOR.MINOR.PATCH`）、质量门 `tools\check.ps1`（fmt / check / clippy `-D warnings` /
+test / build）、`tools\package.ps1` 与 `tools\release_smoke.ps1`；`-NoInstaller`、`-Notes`、`-Dist`
+原样透传。签名仍由 `NGY_SIGN_CERT` 决定：设了就构建签名包并在冒烟里验证签名更新，没设就做未签名
+发布。发布前先关掉正在运行的窗口。
+
+也可以单跑打包脚本：
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\package.ps1
 ```

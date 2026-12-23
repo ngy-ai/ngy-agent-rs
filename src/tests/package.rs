@@ -365,6 +365,42 @@ fn release_smoke_script_is_wired() {
     }
 }
 
+// ADR-319: 一键发布脚本串起版本一致性检查、质量门、打包与发布冒烟。
+#[test]
+fn release_script_is_wired() {
+    let script = include_str!("../../tools/release.ps1");
+    for needle in [
+        "close ngy-rust-agent before releasing",
+        "Cargo.toml",
+        "Cargo.lock",
+        "installer.iss",
+        "MAJOR.MINOR.PATCH",
+        "Get-CargoVersion",
+        "Get-LockVersion",
+        "Get-InstallerVersion",
+        "Get-SignConfig",
+        "unsigned release",
+        "check.ps1",
+        "package.ps1",
+        "release_smoke.ps1",
+        "-NoInstaller",
+        "-Notes",
+        "-Dist",
+        "Invoke-ReleaseStep",
+        "release $version passed (check, package, smoke)",
+    ] {
+        assert!(
+            script.contains(needle),
+            "tools/release.ps1 missing {needle}"
+        );
+    }
+    let readme = include_str!("../../README.md");
+    assert!(
+        readme.contains("tools\\release.ps1"),
+        "README.md missing tools\\release.ps1"
+    );
+}
+
 // ADR-307: 可选 Authenticode 签名。NGY_SIGN_CERT 给证书指纹（CurrentUser/LocalMachine
 // 的 My 存储）或 .pfx 路径，NGY_SIGN_PASS / NGY_SIGN_TIMESTAMP 可选，signtool 从
 // NGY_SIGNTOOL、PATH 或 Windows Kits 查找；exe 在压缩 zip 前签，setup 在编译后、
