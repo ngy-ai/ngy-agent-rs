@@ -63,6 +63,7 @@ mod session_dates;
 mod session_menu;
 mod session_search;
 mod shell;
+mod shell_brand;
 mod skills_add;
 mod task_changes;
 mod task_detail;

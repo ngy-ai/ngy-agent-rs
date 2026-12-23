@@ -346,3 +346,4 @@ ADR 正文拆分在 [`docs/adr/`](docs/adr/)：每条 ADR 一个文件，文件�
 | [ADR-330](docs/adr/ADR-330.md) | 自动更新体验增强：可关闭启动检查与完整更新说明模态层 | accepted | 2026-12-23 |
 | [ADR-331](docs/adr/ADR-331.md) | 定时任务表单：模型改为必填 | accepted | 2026-12-23 |
 | [ADR-332](docs/adr/ADR-332.md) | 提供商 / 技能 / 智能体 / 工作区页增加查看按钮与只读详情模态层 | accepted | 2026-12-23 |
+| [ADR-333](docs/adr/ADR-333.md) | 侧栏品牌副标题「Web 控制台」改称「管理控制台」 | accepted | 2026-12-23 |
