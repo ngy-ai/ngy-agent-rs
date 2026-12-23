@@ -5,8 +5,8 @@
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -45,6 +45,17 @@ const PAGE_HTML: &str = r#"<!DOCTYPE html>
 
 const BINARY_BODY: &[u8] = b"\x00\x01\x02BINARY";
 const PNG_MAGIC: &[u8] = b"\x89PNG\r\n\x1a\n";
+
+/// These live tests each launch a headless Chrome/Edge. Running all four at
+/// once on a small CI runner starves the browsers and makes a navigation time
+/// out (seen on GitHub Actions), so they take turns.
+static LIVE_BROWSER_LOCK: Mutex<()> = Mutex::new(());
+
+fn lock_live_browser() -> std::sync::MutexGuard<'static, ()> {
+    LIVE_BROWSER_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 struct TestServer {
     address: SocketAddr,
@@ -224,7 +235,7 @@ fn arguments(url: &str, action: Option<&str>) -> Map<String, Value> {
 }
 
 fn browse(env: &ToolEnv, url: &str, action: Option<&str>) -> (Value, agent_rs::tools::ToolOutcome) {
-    let outcome = execute_with(env, &arguments(url, action), Some(15.0)).expect("tool outcome");
+    let outcome = execute_with(env, &arguments(url, action), Some(30.0)).expect("tool outcome");
     let payload: Value = serde_json::from_str(&outcome.model_text)
         .unwrap_or_else(|_| panic!("model_text is not JSON: {}", outcome.model_text));
     (payload, outcome)
@@ -244,6 +255,7 @@ fn rendered_page_matches_the_browser_contract() {
     if skip_without_browser() {
         return;
     }
+    let _guard = lock_live_browser();
     let server = TestServer::start();
     let directory = TempDir::new().unwrap();
     let env = env_with(&directory, 25_000);
@@ -295,6 +307,7 @@ fn screenshot_action_saves_a_viewport_png() {
     if skip_without_browser() {
         return;
     }
+    let _guard = lock_live_browser();
     let server = TestServer::start();
     let directory = TempDir::new().unwrap();
     let env = env_with(&directory, 25_000);
@@ -327,6 +340,7 @@ fn redirects_and_http_failures_match_the_contract() {
     if skip_without_browser() {
         return;
     }
+    let _guard = lock_live_browser();
     let server = TestServer::start();
     let directory = TempDir::new().unwrap();
     let env = env_with(&directory, 25_000);
@@ -381,6 +395,7 @@ fn content_cap_and_token_budget_persist_match_the_contract() {
     if skip_without_browser() {
         return;
     }
+    let _guard = lock_live_browser();
     let server = TestServer::start();
     let directory = TempDir::new().unwrap();
     let url = format!("{}/huge.txt", server.base());
