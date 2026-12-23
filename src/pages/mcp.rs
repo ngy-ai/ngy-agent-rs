@@ -661,6 +661,9 @@ fn mcp_row_actions(
     on_edit: impl Fn(&mut Window, &mut App) + 'static,
     on_delete: impl Fn(&mut Window, &mut App) + 'static,
 ) -> AnyElement {
+    let chip = |slot: &'static str, label: &'static str| {
+        row_action_chip(theme, slot, "mcp", row_id, label, false, false)
+    };
     h_flex()
         .w(px(width))
         .flex_shrink_0()
@@ -668,40 +671,16 @@ fn mcp_row_actions(
         .items_center()
         .justify_end()
         .child(
-            row_action_chip(
-                theme,
-                "probe",
-                "mcp",
-                row_id,
-                tr(lang, "mcpProbeRun"),
-                false,
-                false,
-            )
-            .click(theme, move |_, window, app| on_probe(window, app)),
+            chip("probe", tr(lang, "mcpProbeRun"))
+                .click(theme, move |_, window, app| on_probe(window, app)),
         )
         .child(
-            row_action_chip(
-                theme,
-                "edit",
-                "mcp",
-                row_id,
-                tr(lang, "modelEdit"),
-                false,
-                false,
-            )
-            .click(theme, move |_, window, app| on_edit(window, app)),
+            chip("edit", tr(lang, "modelEdit"))
+                .click(theme, move |_, window, app| on_edit(window, app)),
         )
         .child(
-            row_action_chip(
-                theme,
-                "delete",
-                "mcp",
-                row_id,
-                tr(lang, "permissionRulesRemove"),
-                false,
-                false,
-            )
-            .click(theme, move |_, window, app| on_delete(window, app)),
+            chip("delete", tr(lang, "permissionRulesRemove"))
+                .click(theme, move |_, window, app| on_delete(window, app)),
         )
         .into_any_element()
 }
