@@ -135,7 +135,9 @@ powershell -ExecutionPolicy Bypass -File tools\release_smoke.ps1
 `.old` 在新实例启动时清理、`portable.txt` / `monitor_tasks.db` 仍留在 exe 旁、进程重启后不循环。
 若产物带 `signer` 且本机有对应证书，再跑签名段：用同一证书重签合成的下一版本 exe（清单带 `signer`），
 验证正确 `NGY_UPDATE_SIGNER` 经 `WinVerifyTrust` 完成更新，而错 pin、清单缺 `signer`、未签名产物都被
-拒绝且不换 exe；安装版自动更新的合成 setup 同样重签并带 `signer`。安装器部分
+拒绝且不换 exe；安装版自动更新的合成 setup 同样重签并带 `signer`，正向升级后再用错误 pin 启动一次
+安装版，确认不下载、不退出、不启动安装助手、不升级（ADR-317）。脚本失败时也会停掉临时目录下的
+进程与更新助手，并重试删除临时目录。安装器部分
 再对六种 `/LANG=` 逐一静默安装（卸载键里的 `Inno Setup: Language` 必须等于请求语言，开始菜单
 快捷方式必须指向临时安装的 exe）、对 `en` 做一次不带 `/DIR` 的覆盖安装（验证沿用上次目录 /
 语言且只有一个卸载项），最后逐一静默卸载并确认安装目录、卸载键与快捷方式清空。随后（找得到

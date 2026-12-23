@@ -1,5 +1,5 @@
 # Helper functions for tools/release_smoke.ps1 (ADR-302..305 / ADR-307 /
-# ADR-311 / ADR-312 / ADR-314).
+# ADR-311 / ADR-312 / ADR-314 / ADR-317).
 #
 # Dot-sourced by release_smoke.ps1. The functions read the caller's
 # script-scope variables ($root, $languages, $languageFiles, $uninstallKey,
@@ -180,6 +180,44 @@ function Start-PortableSmokeApp {
         # so NGY_DB / NGY_UI must stay unset for this launch.
         Remove-Item -Path "Env:NGY_DB" -ErrorAction SilentlyContinue
         Remove-Item -Path "Env:NGY_UI" -ErrorAction SilentlyContinue
+        if ($Pin) {
+            $env:NGY_UPDATE_SIGNER = $Pin
+        } else {
+            Remove-Item -Path "Env:NGY_UPDATE_SIGNER" -ErrorAction SilentlyContinue
+        }
+        $env:NGY_LANG = "en"
+        $env:NGY_UPDATE_URL = $Manifest
+        $env:NGY_UPDATE_AUTO = "1"
+        $env:LOCALAPPDATA = $LocalAppData
+        $env:APPDATA = $AppData
+        return Start-Process -FilePath $Exe -PassThru
+    } finally {
+        foreach ($name in $names) {
+            if ($null -eq $saved[$name]) {
+                Remove-Item -Path "Env:$name" -ErrorAction SilentlyContinue
+            } else {
+                Set-Item -Path "Env:$name" -Value $saved[$name]
+            }
+        }
+    }
+}
+
+function Start-InstalledSmokeApp {
+    param(
+        [string]$Exe,
+        [string]$Manifest,
+        [string]$Pin,
+        [string]$AppData,
+        [string]$LocalAppData
+    )
+    $names = @("NGY_DB", "NGY_UI", "NGY_LANG", "NGY_UPDATE_URL", "NGY_UPDATE_SIGNER", "NGY_UPDATE_AUTO", "LOCALAPPDATA", "APPDATA")
+    $saved = @{}
+    foreach ($name in $names) {
+        $saved[$name] = [Environment]::GetEnvironmentVariable($name, "Process")
+    }
+    try {
+        $env:NGY_DB = Join-Path $AppData "monitor_tasks.db"
+        $env:NGY_UI = Join-Path $AppData "ui.json"
         if ($Pin) {
             $env:NGY_UPDATE_SIGNER = $Pin
         } else {

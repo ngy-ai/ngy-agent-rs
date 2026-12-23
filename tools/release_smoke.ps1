@@ -1,5 +1,6 @@
 # Release smoke test for the dist/ artifacts (ADR-302..305 / ADR-307 / ADR-311 /
-# ADR-312 / ADR-314). Helpers live in release_smoke_lib.ps1; signing in signing.ps1.
+# ADR-312 / ADR-314 / ADR-317). Helpers live in release_smoke_lib.ps1; signing
+# in signing.ps1.
 #
 # Usage (from anywhere):
 #   powershell -ExecutionPolicy Bypass -File tools/release_smoke.ps1
@@ -44,7 +45,9 @@
 #      Inno upgrade in place, and relaunch a process that stays up (the manifest
 #      is rolled back after verification so the synthetic build does not loop).
 #      On a signed release the synthetic installer is re-signed with the same
-#      certificate and the installed app pins it with NGY_UPDATE_SIGNER.
+#      certificate and the installed app pins it with NGY_UPDATE_SIGNER; a
+#      mismatched pin must be rejected without downloading, exiting or spawning
+#      the helper (ADR-317).
 #
 # Safety: refuses to run while ngy-rust-agent is running. The installer part
 # additionally refuses while an ngy agent uninstall key exists (the AppId is
@@ -450,35 +453,8 @@ try {
             New-Item -ItemType Directory -Path $updateAppData -Force | Out-Null
             New-Item -ItemType Directory -Path $updateLocalAppData -Force | Out-Null
 
-            $updateEnvNames = @("NGY_DB", "NGY_UI", "NGY_LANG", "NGY_UPDATE_URL", "NGY_UPDATE_SIGNER", "NGY_UPDATE_AUTO", "LOCALAPPDATA", "APPDATA")
-            $updateSavedEnv = @{}
-            foreach ($name in $updateEnvNames) {
-                $updateSavedEnv[$name] = [Environment]::GetEnvironmentVariable($name, "Process")
-            }
-            $updateApp = $null
-            try {
-                $env:NGY_DB = Join-Path $updateAppData "monitor_tasks.db"
-                $env:NGY_UI = Join-Path $updateAppData "ui.json"
-                $env:NGY_LANG = "en"
-                $env:NGY_UPDATE_URL = $updateManifest
-                if ($nextSetupSigner) {
-                    $env:NGY_UPDATE_SIGNER = $manifestSigner
-                } else {
-                    Remove-Item -Path "Env:NGY_UPDATE_SIGNER" -ErrorAction SilentlyContinue
-                }
-                $env:NGY_UPDATE_AUTO = "1"
-                $env:LOCALAPPDATA = $updateLocalAppData
-                $env:APPDATA = $updateAppData
-                $updateApp = Start-Process -FilePath $updateExe -PassThru
-            } finally {
-                foreach ($name in $updateEnvNames) {
-                    if ($null -eq $updateSavedEnv[$name]) {
-                        Remove-Item -Path "Env:$name" -ErrorAction SilentlyContinue
-                    } else {
-                        Set-Item -Path "Env:$name" -Value $updateSavedEnv[$name]
-                    }
-                }
-            }
+            $updatePin = if ($nextSetupSigner) { $manifestSigner } else { "" }
+            $updateApp = Start-InstalledSmokeApp -Exe $updateExe -Manifest $updateManifest -Pin $updatePin -AppData $updateAppData -LocalAppData $updateLocalAppData
 
             $stagedSetup = Join-Path $updateLocalAppData "ngy-rust-agent\updates\$updateSetupName"
             Wait-Until -Message "auto-update: the app never downloaded the next installer to $stagedSetup" -Condition {
@@ -547,6 +523,64 @@ try {
             }
             Invoke-Uninstall -Dir $updateDir -Label "auto-update"
             Write-Host "ok uninstall auto-update"
+
+            if ($nextSetupSigner) {
+                # ---- Negative (ADR-317): a mismatched NGY_UPDATE_SIGNER pin must
+                # reject the signed installer manifest at check time — no download,
+                # no helper, no exit, no upgrade. ----
+                $rejectSource = Join-Path $tempRoot "update-reject-source"
+                New-Item -ItemType Directory -Path $rejectSource -Force | Out-Null
+                $rejectSetup = Join-Path $rejectSource $updateSetupName
+                Copy-Item -LiteralPath $nextSetup -Destination $rejectSetup
+                $rejectArtifact = [ordered]@{
+                    url    = $updateSetupName
+                    sha256 = Get-Sha256 -Path $rejectSetup
+                    size   = (Get-Item -LiteralPath $rejectSetup).Length
+                }
+                $rejectManifest = Join-Path $rejectSource "latest.json"
+                Write-JsonFile -Path $rejectManifest -Value ([ordered]@{
+                        version   = $nextVersion
+                        notes     = "release smoke mismatched installer pin"
+                        signer    = $manifestSigner
+                        installer = $rejectArtifact
+                    })
+
+                $rejectDir = Join-Path $tempRoot "install-auto-update-reject"
+                Invoke-Setup -Path $setup -Label "auto-update reject base install ($cargoVersion)" -Arguments @(
+                    "/VERYSILENT", "/CURRENTUSER", "/SUPPRESSMSGBOXES", "/NORESTART",
+                    "/LANG=en", "/DIR=`"$rejectDir`""
+                )
+                $rejectExe = Join-Path $rejectDir "ngy-rust-agent.exe"
+                $rejectAppData = Join-Path $tempRoot "update-reject-appdata"
+                $rejectLocalAppData = Join-Path $tempRoot "update-reject-localappdata"
+                New-Item -ItemType Directory -Path $rejectAppData -Force | Out-Null
+                New-Item -ItemType Directory -Path $rejectLocalAppData -Force | Out-Null
+                $wrongPin = if ($manifestSigner -ne ("0" * 40)) { "0" * 40 } else { "1" * 40 }
+                $rejectApp = Start-InstalledSmokeApp -Exe $rejectExe -Manifest $rejectManifest -Pin $wrongPin -AppData $rejectAppData -LocalAppData $rejectLocalAppData
+
+                Wait-Until -Message "auto-update (mismatched pin): the window never appeared" -Condition {
+                    $current = Get-Process -Id $rejectApp.Id -ErrorAction SilentlyContinue
+                    $null -ne $current -and $current.MainWindowTitle -eq "ngy agent"
+                }
+                Start-Sleep -Seconds 3
+                Assert-True (-not (Test-Path -LiteralPath (Join-Path $rejectLocalAppData "ngy-rust-agent\updates"))) "auto-update (mismatched pin): the app started downloading despite the rejection"
+                Assert-True ((Get-Sha256 -Path $rejectExe) -eq $zipExeSha) "auto-update (mismatched pin): the installed exe changed"
+                $item = Get-ItemProperty -LiteralPath $uninstallKey
+                Assert-True ($item.DisplayVersion -eq $cargoVersion) "auto-update (mismatched pin): DisplayVersion changed to '$($item.DisplayVersion)'"
+                Assert-True (-not $rejectApp.HasExited) "auto-update (mismatched pin): the app exited after a rejected update"
+                Assert-True (@(Get-Process -Name "ngy-rust-agent" -ErrorAction SilentlyContinue).Count -eq 1) "auto-update (mismatched pin): expected exactly one running app"
+                $helpers = @(Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue | Where-Object {
+                        $_.CommandLine -and $_.CommandLine.Contains($tempRoot)
+                    })
+                Assert-True ($helpers.Count -eq 0) "auto-update (mismatched pin): an installer helper was spawned despite the rejection"
+                Stop-Process -Id $rejectApp.Id -Force
+                Wait-Until -Message "auto-update (mismatched pin): the app did not stop" -Condition {
+                    $null -eq (Get-Process -Id $rejectApp.Id -ErrorAction SilentlyContinue)
+                }
+                Write-Host "ok auto-update rejected a mismatched installer pin ($wrongPin)"
+                Invoke-Uninstall -Dir $rejectDir -Label "auto-update (mismatched pin)"
+                Write-Host "ok uninstall auto-update (mismatched pin)"
+            }
         }
 
         Assert-True (-not (Test-Path -LiteralPath $defaultInstallDir)) "default install dir was created by the smoke test"
@@ -559,14 +593,24 @@ try {
     }
     Write-Host "release smoke passed (version $cargoVersion)"
 } finally {
-    # A temp-installed app may still be running after a failed auto-update
-    # step; stop only processes whose exe lives under this smoke's temp root.
+    # A temp-installed app, its update helper or the Inno setup it spawned may
+    # still be running after a failed auto-update step; stop only processes tied
+    # to this smoke's temp root and wait for their file handles to be released.
     if ($tempRoot) {
         $tempPrefix = [System.IO.Path]::GetFullPath($tempRoot).TrimEnd('\') + '\'
-        Get-Process -Name "ngy-rust-agent" -ErrorAction SilentlyContinue | Where-Object {
-            $_.Path -and [System.IO.Path]::GetFullPath($_.Path).StartsWith($tempPrefix, [System.StringComparison]::OrdinalIgnoreCase)
-        } | ForEach-Object {
-            Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
+        $deadline = (Get-Date).AddSeconds(10)
+        while ($true) {
+            $leftover = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
+                    $_.Path -and [System.IO.Path]::GetFullPath($_.Path).StartsWith($tempPrefix, [System.StringComparison]::OrdinalIgnoreCase)
+                })
+            $helpers = @(Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue | Where-Object {
+                    $_.CommandLine -and $_.CommandLine.Contains($tempRoot)
+                })
+            if ($leftover.Count -eq 0 -and $helpers.Count -eq 0) { break }
+            foreach ($process in $leftover) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+            foreach ($helper in $helpers) { Stop-Process -Id $helper.ProcessId -Force -ErrorAction SilentlyContinue }
+            if ((Get-Date) -ge $deadline) { break }
+            Start-Sleep -Milliseconds 200
         }
     }
     # If an install failed halfway, remove its uninstall entry before deleting
@@ -597,7 +641,11 @@ try {
         $tempBase = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath()).TrimEnd('\') + '\'
         $resolved = [System.IO.Path]::GetFullPath($tempRoot)
         if ($resolved.StartsWith($tempBase, [System.StringComparison]::OrdinalIgnoreCase)) {
-            Remove-Item -LiteralPath $resolved -Recurse -Force -ErrorAction SilentlyContinue
+            $deadline = (Get-Date).AddSeconds(10)
+            while ((Test-Path -LiteralPath $resolved) -and ((Get-Date) -lt $deadline)) {
+                Remove-Item -LiteralPath $resolved -Recurse -Force -ErrorAction SilentlyContinue
+                if (Test-Path -LiteralPath $resolved) { Start-Sleep -Milliseconds 250 }
+            }
         }
     }
 }
