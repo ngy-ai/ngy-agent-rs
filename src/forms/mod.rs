@@ -7,7 +7,8 @@
 
 pub(crate) mod agent;
 pub(crate) mod agent_items;
-pub(crate) mod deny;
+mod deny;
+mod deny_choices;
 pub(crate) mod mcp;
 pub(crate) mod memory;
 pub(crate) mod memory_config;
@@ -28,7 +29,7 @@ pub(crate) use providers::provider_form_subscriptions;
 // The blacklist's pickers are read by its own form and by the tests that compare
 // them to the source's three expressions; outside those, nothing needs them.
 #[cfg_attr(not(test), allow(unused_imports))]
-pub(crate) use deny::*;
+pub(crate) use deny_choices::*;
 pub(crate) use schedule::*;
 pub(crate) use schedule_cron::*;
 
