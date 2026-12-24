@@ -23,9 +23,9 @@ fn ctrl_w_belongs_to_the_file_editor_pane_not_the_whole_page() {
     );
 
     // 不能同时在整页根或文件列上重复处理，否则一次按键会连关两个页签。
-    let mod_rs = include_str!("../pages/code/mod.rs");
-    let root_start = mod_rs.find("pub(crate) fn code_page").expect("code_page");
-    let root = &mod_rs[root_start..];
+    let page_rs = include_str!("../pages/code/page.rs");
+    let root_start = page_rs.find("pub(crate) fn code_page").expect("code_page");
+    let root = &page_rs[root_start..];
     let root_key_end = root
         .find(".child(self.code_top_bar")
         .expect("code_page 顶栏");
@@ -35,7 +35,7 @@ fn ctrl_w_belongs_to_the_file_editor_pane_not_the_whole_page() {
         "整页编程模式根节点不再抢 Ctrl+W（终端 / 搜索框里的 Ctrl+W 应留给它们）"
     );
     assert!(
-        mod_rs.contains("code.file_editor_focus = Some(cx.focus_handle())"),
+        page_rs.contains("code.file_editor_focus = Some(cx.focus_handle())"),
         "打开代码上下文时为文件编辑区创建焦点句柄"
     );
 

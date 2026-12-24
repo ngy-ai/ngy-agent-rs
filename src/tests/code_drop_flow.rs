@@ -90,7 +90,7 @@ fn outside_files_are_only_read_after_the_confirmation_modal() {
         outside.contains("if self.open_outside"),
         "记住决定后直接打开，否则先挂确认层"
     );
-    let page = include_str!("../pages/code/mod.rs");
+    let page = include_str!("../pages/code/page.rs");
     assert!(
         page.contains("code_outside_modal"),
         "确认层必须挂在编程模式整页根上"

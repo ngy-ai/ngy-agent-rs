@@ -34,7 +34,7 @@ fn code_top_bar_has_workspace_picker_add_fullscreen_and_side_drag() {
     ] {
         assert!(chrome.contains(needle), "chrome.rs missing {needle}");
     }
-    let page = include_str!("../pages/code/mod.rs");
+    let page = include_str!("../pages/code/page.rs");
     for needle in [
         "code-side-handle",
         "on_drag_move::<CodeSideDrag>",
