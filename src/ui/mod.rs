@@ -5,6 +5,7 @@
 //! belongs on a page instead — the split exists to keep that boundary
 //! visible rather than to file the code by theme.
 
+pub(crate) mod agents;
 pub(crate) mod cards;
 pub(crate) mod event_badges;
 pub(crate) mod markdown;
@@ -18,6 +19,7 @@ pub(crate) mod tool_test;
 pub(crate) mod tools;
 pub(crate) mod views;
 
+pub(crate) use agents::*;
 pub(crate) use cards::*;
 pub(crate) use event_badges::*;
 pub(crate) use markdown::*;

@@ -13,9 +13,9 @@ Both pages filter in the browser with `matchesKeyword` from `admin/shared.jsx`, 
 The agent list is the interesting one: the first argument is not a column but a
 function, so the text a row is found by depends on the locale — a built-in agent's
 `name` in the table is `Build`, while the needle `构建` matches it because
-`agentDisplayName` translates it. The port decided otherwise (ADR-017: the name column
-shows `agent.name`), so this fixture is where that difference is written down instead
-of discovered by a user who cannot find a row they can see.
+`agentDisplayName` translates it. The port followed `agent.name` at first (ADR-045);
+ADR-346 aligned the table and the filter with the source, so each row now records the
+`display_name` the source actually searches and shows.
 
 Two halves, each recorded the way it is actually true:
 
@@ -433,11 +433,20 @@ def generate() -> None:
 
     # The id each row is recorded under is its mask: node answered with the mask, and
     # the Rust side only needs an identity, not the database's own id.
+    locale = json.loads(LOCALE.read_text(encoding="utf-8"))
+    builtin_label_keys = {"build": "modeBuild", "ask": "modeAsk", "plan": "modePlan"}
+
+    def display_name(row: dict) -> str:
+        if row["is_builtin"] and row["agent_id"] in builtin_label_keys:
+            return locale[builtin_label_keys[row["agent_id"]]]
+        return row["name"]
+
     rows_by_page = {
         "agents": [
             {
                 "agent_id": row["mask"],
                 "name": row["name"],
+                "display_name": display_name(row),
                 "description": row["description"],
                 "tool_names": row["tool_names"],
                 "skill_names": row["skill_names"],

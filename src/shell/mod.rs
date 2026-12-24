@@ -98,9 +98,13 @@ pub(crate) struct Shell {
     pub(crate) agent_form_open: bool,
     pub(crate) agent_editing: Option<String>,
     pub(crate) agent_name_input: Entity<InputState>,
-    pub(crate) agent_icon_input: Entity<InputState>,
     pub(crate) agent_description_input: Entity<InputState>,
     pub(crate) agent_prompt_input: Entity<TextareaState>,
+    /// 名称 / 描述框里按回车提交（源表单的 `onSubmit`，ADR-346）。
+    pub(crate) _agent_name_input_subscription: Subscription,
+    pub(crate) _agent_description_input_subscription: Subscription,
+    /// 图标键（源 `AGENT_ICON_KEYS` 之一，空串表示沿用默认 / 内置图标）。
+    pub(crate) agent_icon: String,
     pub(crate) agent_all_tools: bool,
     pub(crate) agent_tools: Vec<String>,
     pub(crate) agent_skills: Vec<String>,
@@ -115,6 +119,8 @@ pub(crate) struct Shell {
     /// 正在查看的智能体（只读详情模态层）。点行末「查看」时抄一份快照，
     /// 之后列表刷新不会换掉层里的内容。
     pub(crate) agent_view: Option<Agent>,
+    /// 表单里某个工具 / 技能 / MCP 的「详情」模态层（源 `detail` 状态，ADR-346）。
+    pub(crate) agent_item_detail: Option<AgentItemDetail>,
     /// 工作区页。一个工作区是两个字段：名称与根路径。表单与移除确认都是**窗口级
     /// 模态层**（ADR-082，形状同 ADR-079）：`render` 按这两个标志决定挂不挂
     /// `workspace_modal` / `workspace_delete_modal`，遮罩点一下就收。

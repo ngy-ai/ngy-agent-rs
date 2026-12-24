@@ -49,7 +49,11 @@ gpui_kit::assets::icon_assets!(
         Columns2,
         Rows2,
         Languages,
-        Clock
+        Clock,
+        Wrench,
+        MessageSquare,
+        Clipboard,
+        Zap
     ]
 );
 

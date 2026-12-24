@@ -81,6 +81,7 @@ impl Shell {
             || self.mcp_view.is_some()
             || self.mcp_probe.is_some()
             || self.agent_form_open
+            || self.agent_item_detail.is_some()
             || self.agent_delete_pending.is_some()
             || self.agent_view.is_some()
             || self.workspace_form_open

@@ -73,6 +73,7 @@
     {
      "agent_id": "<a0>",
      "name": "Build",
+     "display_name": "构建",
      "description": "Implement solutions end-to-end using all available tools.",
      "tool_names": null,
      "skill_names": [
@@ -84,6 +85,7 @@
     {
      "agent_id": "<a1>",
      "name": "Ask",
+     "display_name": "问答",
      "description": "Answer questions clearly using read-only tools when helpful.",
      "tool_names": [
       "code_interpreter",
@@ -104,6 +106,7 @@
     {
      "agent_id": "<a2>",
      "name": "Plan",
+     "display_name": "规划",
      "description": "Produce a concrete plan without performing actions.",
      "tool_names": [],
      "skill_names": [
@@ -114,6 +117,7 @@
     {
      "agent_id": "<a3>",
      "name": "代码审查员",
+     "display_name": "代码审查员",
      "description": "审阅补丁并指出风险",
      "tool_names": [
       "read_file",
@@ -127,6 +131,7 @@
     {
      "agent_id": "<a4>",
      "name": "夜间搬运工",
+     "display_name": "夜间搬运工",
      "description": "整理目录并保持命名一致",
      "tool_names": null,
      "skill_names": [],

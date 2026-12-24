@@ -10,7 +10,7 @@
 | 任务台 | `src/pages/tasks/` | `App.jsx`（TaskConsole / TaskDetailPage）+ `components/Task*`、`Event*`、`SessionTabs` | 待对照 | ADR-086/087/088/162 等零散 |
 | 定时任务 | `src/pages/schedules.rs`、`schedules_modal.rs`、`forms/schedule*.rs` | `pages/ScheduledTasksPage.jsx` + `components/scheduled/*` | **已对照**（2026-12-24） | ADR-342 |
 | 工作区 | `src/pages/workspaces.rs`、`forms/workspace.rs` | `components/admin/WorkspaceManager.jsx` | **已对照**（2026-12-24） | ADR-344 |
-| 智能体 | `src/pages/agents.rs` | `components/admin/AgentManager.jsx` + `AgentDetail` / `AgentCheckList` | 待对照 | ADR-036/332 |
+| 智能体 | `src/pages/agents.rs`、`agents_modal.rs`、`forms/agent*.rs` | `components/admin/AgentManager.jsx` + `AgentDetail` / `AgentCheckList` | **已对照**（2026-12-24） | ADR-346 |
 | 工具 | `src/pages/tools.rs`、`tools_backends.rs`、`tool_detail_modal.rs`、`tool_test.rs` | `components/admin/ToolsPage.jsx` + `ToolManager` / `WebSearchManager` / `WebFetchManager` / `ToolDetailDialog` / `ToolDetailBody` | **已对照**（2026-12-24） | ADR-343 |
 | 技能 | `src/pages/skills.rs` | `components/admin/SkillManager.jsx` + `AddSkillDialog` | 待对照 | ADR-042/105/332 |
 | 记忆 | `src/pages/memories.rs` | `components/admin/MemoryManager.jsx` | 待对照 | ADR-020/032/321/334 |
@@ -60,3 +60,12 @@
 - 新建 / 编辑表单：标题、两个字段、占位符、空值错误、保存 / 更新 / 取消键已一致；打开即聚焦名称框（已修，源 `autoFocus`）；两个输入框回车提交（已修，源 `<form onSubmit>`）；保留桌面新增的「选择文件夹」与根路径自动填名称（ADR-169）。
 - 移除确认：问句 `workspaceDeleteConfirm (name)` 与取消 / 确认已一致；写失败红字留页内。
 - 保留的偏离：页头用壳层标题 + `guiSummaryWorkspaces`（ADR-061）；操作列为「查看 / 编辑 / 移除」（查看为 ADR-332 新增，删除沿用桌面「移除」文案）；无行 `title` 与键盘 `Enter`；空工作区不自动建会话（ADR-018）；无 `busy` 态；名称列非粗体。
+
+## 智能体页已核对清单（ADR-346）
+
+- 标题栏：刷新智能体（`agentListRefresh`）在新建智能体左侧（已修）；刷新重读智能体与技能库，失败写页内红字。
+- 表格：名称列 = 图标 + 译名（构建 / 问答 / 规划，已修；`agentIconKey` 八枚键与内置三档兜底）+ 内置徽章；工具 / 技能 / MCP 三列等宽字（已修）；搜索按译名（已修，ADR-045 的偏离撤掉）；空态仍保留表头（记偏离）。
+- 表单：宽度 920（已修）；标题 `agentFormCreate` / `agentFormEdit`、提交 `agentFormSave` / `agentFormUpdate`、字段 `agentFormName` / `agentFormDescription` 与源占位符、错误 `agentNameRequired`（已修）；图标改八枚按钮（已修）；工具 / 技能 / MCP 改源 `AgentCheckList`（勾选框 + 标题 + 徽章 + 描述 + 详情，已修）；技能清单含技能库（已修）；MCP 清单含缺失旧快照与「MCP 管理」跳转（已修）；名称框聚焦、名称 / 描述回车提交（已修）；「使用全部工具」为标题行勾选框，取消一枚转显式列表（已修）。
+- 详情模态：工具（英文 + 中文描述、参数名 / 类型 / 必填 / 描述、无属性原始 JSON）、技能（标识 + 徽章 + 路径 / 指令）、MCP（传输方式、目标、描述）三种均已补齐（已修）。
+- 查看层与移除确认：名称 / 问句用译名（已修）。
+- 保留的偏离：页头用壳层标题 + `guiSummaryAgents`（ADR-061）；行末多「查看」按钮（ADR-332）；移除按钮文案沿用「移除」；空态保留表头；无行键盘 Enter、无 `busy` 态；图标按钮无 aria / tooltip；勾选框标签文字不代点；名称列非粗体、等宽列沿用 `muted_foreground`；工具参数描述仅英文；既非内置也非技能库的存量技能名不显示但保存保留。

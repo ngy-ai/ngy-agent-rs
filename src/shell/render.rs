@@ -226,6 +226,9 @@ impl Render for Shell {
         if self.agent_form_open {
             frame = frame.child(self.agent_modal(cx));
         }
+        if self.agent_item_detail.is_some() {
+            frame = frame.child(self.agent_item_detail_modal(cx));
+        }
         if self.agent_delete_pending.is_some() {
             frame = frame.child(self.agent_delete_modal(cx));
         }

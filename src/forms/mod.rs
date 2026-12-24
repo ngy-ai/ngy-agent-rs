@@ -6,6 +6,7 @@
 //! this file's patchers exist to keep straight (ADR-029/030).
 
 pub(crate) mod agent;
+pub(crate) mod agent_items;
 pub(crate) mod deny;
 pub(crate) mod mcp;
 pub(crate) mod memory;
@@ -17,6 +18,8 @@ pub(crate) mod schedule;
 pub(crate) mod schedule_cron;
 pub(crate) mod schedule_submit;
 pub(crate) mod workspace;
+
+pub(crate) use agent_items::*;
 
 // The blacklist's pickers are read by its own form and by the tests that compare
 // them to the source's three expressions; outside those, nothing needs them.
@@ -86,12 +89,14 @@ pub(crate) fn memory_inputs(
     (name, description, body)
 }
 
-/// The agent editor's four text fields.
+/// The agent editor's three text fields.
 ///
-/// The tool and skill selections are not inputs: they are chips over a known list
-/// (`agent_tools` / `agent_skills` on the shell), because `tool_names` is matched
-/// against registered names at run time and a typo there is a tool that silently
-/// never runs.
+/// The icon is not a text input: the source editor is a row of icon buttons
+/// (`AGENT_ICON_KEYS` in `agentIcons.jsx`), so the shell keeps the chosen key as
+/// a plain string. Tool and skill selections are not inputs either: they are
+/// check lists over known names (`agent_tools` / `agent_skills` on the shell),
+/// because `tool_names` is matched against registered names at run time and a
+/// typo there is a tool that silently never runs.
 pub(crate) fn agent_inputs(
     window: &mut Window,
     cx: &mut Context<Shell>,
@@ -99,19 +104,42 @@ pub(crate) fn agent_inputs(
 ) -> (
     Entity<InputState>,
     Entity<InputState>,
-    Entity<InputState>,
     Entity<TextareaState>,
 ) {
     let name =
-        cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiAgentNamePlaceholder")));
-    let icon =
-        cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiAgentIconPlaceholder")));
+        cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "agentFormNamePlaceholder")));
     let description = cx.new(|cx| {
-        InputState::new(window, cx).placeholder(tr(lang, "guiAgentDescriptionPlaceholder"))
+        InputState::new(window, cx).placeholder(tr(lang, "agentFormDescriptionPlaceholder"))
     });
     let prompt =
         cx.new(|cx| TextareaState::new(window, cx).placeholder(tr(lang, "agentFormPrompt")));
-    (name, icon, description, prompt)
+    (name, description, prompt)
+}
+
+/// 名称 / 描述框里按回车提交（源 `AgentManager.jsx` 的 `<form onSubmit>`）。
+///
+/// 源表单两个单行输入都包在 `<form>` 里，回车走浏览器默认提交；系统提示词是
+/// `<textarea>`，回车仍换行。这里只订这两个单行框，行为一致。
+pub(crate) fn agent_submit_on_enter(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+    input: &Entity<InputState>,
+) -> Subscription {
+    let weak = cx.weak_entity();
+    window.subscribe(input, cx, move |_, event: &InputEvent, _window, app| {
+        if !matches!(event, InputEvent::PressEnter { .. }) {
+            return;
+        }
+        let Some(shell) = weak.upgrade() else {
+            return;
+        };
+        shell.update(app, |this, cx| {
+            if this.agent_form_open {
+                this.submit_agent(cx);
+                cx.notify();
+            }
+        });
+    })
 }
 
 /// 工作区表单的两个字段：名称与根路径。
@@ -132,16 +160,32 @@ pub(crate) fn workspace_inputs(
     (name, root)
 }
 
-/// The three skills `agent/modes.py::SKILLS` registers, in its order.
+/// The three skills `agent/modes.py::SKILLS` registers, in its order:
+/// `(name, label, instruction)`. The instruction is what the editor's detail
+/// modal prints (`AgentSkillDetail`), so it travels with the label instead of
+/// being duplicated in the page.
 ///
 /// A skill contributes an instruction block to the system prompt, and the runtime
 /// resolves `skill_names` against **this** namespace only (`if name in SKILLS`). The
 /// library folders the skills page lists are not part of it, which is why the editor
-/// offers these three and merely keeps any other stored name visible.
-pub(crate) const BUILTIN_SKILLS: [(&str, &str); 3] = [
-    ("step_by_step", "Step-by-step reasoning"),
-    ("self_reflect", "Self-reflection"),
-    ("cite_sources", "Cite sources"),
+/// shows these three first and the library folders after them; a stored name that
+/// matches neither is kept in `agent_skills` on save but not drawn, as in the source.
+pub(crate) const BUILTIN_SKILLS: [(&str, &str, &str); 3] = [
+    (
+        "step_by_step",
+        "Step-by-step reasoning",
+        "Break complex requests into explicit numbered steps before acting.",
+    ),
+    (
+        "self_reflect",
+        "Self-reflection",
+        "After each tool result, briefly reflect on whether it moves you toward the goal.",
+    ),
+    (
+        "cite_sources",
+        "Cite sources",
+        "When you use information from a tool, cite which tool produced it.",
+    ),
 ];
 
 pub(crate) fn llm_form_inputs(

@@ -86,8 +86,11 @@ impl Shell {
             TextareaState::new(window, cx)
                 .placeholder(tr(prefs.lang, "guiPermissionTargetPlaceholder"))
         });
-        let (agent_name_input, agent_icon_input, agent_description_input, agent_prompt_input) =
+        let (agent_name_input, agent_description_input, agent_prompt_input) =
             agent_inputs(window, cx, prefs.lang);
+        let agent_name_subscription = agent_submit_on_enter(window, cx, &agent_name_input);
+        let agent_description_subscription =
+            agent_submit_on_enter(window, cx, &agent_description_input);
         let (workspace_name_input, workspace_root_input) = workspace_inputs(window, cx, prefs.lang);
         // 与 construct.rs 同一条订阅：根路径改动时带出末段目录名（ADR-169），
         // 两个输入框的回车都照源表单提交（ADR-344）。
@@ -326,9 +329,11 @@ impl Shell {
             agent_form_open: false,
             agent_editing: None,
             agent_name_input,
-            agent_icon_input,
             agent_description_input,
             agent_prompt_input,
+            _agent_name_input_subscription: agent_name_subscription,
+            _agent_description_input_subscription: agent_description_subscription,
+            agent_icon: String::new(),
             agent_all_tools: true,
             agent_tools: Vec::new(),
             agent_skills: Vec::new(),
@@ -337,6 +342,7 @@ impl Shell {
             agent_write_error: None,
             agent_delete_pending: None,
             agent_view: None,
+            agent_item_detail: None,
             workspace_form_open: false,
             workspace_editing: None,
             workspace_name_input,

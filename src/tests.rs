@@ -7,6 +7,7 @@
 mod source;
 
 mod adr_index;
+mod agents_audit;
 mod agents_workspaces;
 mod check;
 mod code_ai_column;

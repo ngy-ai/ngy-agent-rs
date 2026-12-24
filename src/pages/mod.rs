@@ -67,4 +67,5 @@ pub(crate) use skills_modal::skill_view_snapshot;
 pub(crate) use tasks::session_search::SessionSearchState;
 pub(crate) use tasks::workspace_menu::{fill_group_menu, workspace_delete_question};
 pub(crate) use tasks::{TaskChangesState, TaskRowLayout};
+pub(crate) use tool_detail_modal::{tool_param_head, tool_schema_body};
 pub(crate) use tools_backends::*;

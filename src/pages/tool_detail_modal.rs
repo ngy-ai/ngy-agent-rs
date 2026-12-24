@@ -310,7 +310,7 @@ fn tool_param_card(theme: &Theme) -> Div {
 
 /// One parameter's name, type and required badge, printed at the top of both
 /// its schema card and its input card.
-fn tool_param_head(theme: &Theme, param: &ToolParam, lang: Lang) -> AnyElement {
+pub(crate) fn tool_param_head(theme: &Theme, param: &ToolParam, lang: Lang) -> AnyElement {
     let mut head = h_flex()
         .min_w(px(0.))
         .flex_wrap()
@@ -455,7 +455,7 @@ fn tool_detail_main(
 
 /// A tool with no declared properties prints its raw schema JSON, or「该工具没有
 /// 参数」when it has no schema at all (source `ToolParams.jsx`).
-fn tool_schema_body(theme: &Theme, tool: &ToolSpec, lang: Lang) -> AnyElement {
+pub(crate) fn tool_schema_body(theme: &Theme, tool: &ToolSpec, lang: Lang) -> AnyElement {
     match tool.empty_schema_json {
         Some(json) => div()
             .text_xs()

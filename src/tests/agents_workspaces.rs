@@ -1,6 +1,5 @@
-//! The agents and workspaces pages' search. The source's first needle is the
-//! translated display name and ours is the stored one (ADR-045), so this
-//! file holds both answers and the difference.
+//! The agents and workspaces pages' search. Both pages now filter exactly the way
+//! the source does — the agent's first needle is `agentDisplayName` (ADR-346).
 
 use crate::*;
 
@@ -42,9 +41,17 @@ mod agent_workspace_search {
     /// same empty string this row gets, which is why `null` is kept rather than
     /// flattened to `[]`.
     fn agent_from(value: &serde_json::Value) -> Agent {
+        // 夹具把源 `agentDisplayName(agent, translate)` 的结果单独记成 `display_name`：
+        // 内置三档的 id 被掩码成 `<a0>` 后，Rust 侧无法再按 id 翻译，所以用这一列
+        // 还原表格里看见的名字（ADR-346）。
+        let display_name = value["display_name"].as_str().unwrap_or_default();
         Agent {
             agent_id: text(value, "agent_id"),
-            name: text(value, "name"),
+            name: if display_name.is_empty() {
+                text(value, "name")
+            } else {
+                display_name.to_string()
+            },
             icon: String::new(),
             description: text(value, "description"),
             system_prompt: String::new(),
@@ -81,7 +88,7 @@ mod agent_workspace_search {
         match page {
             "agents" => agents
                 .iter()
-                .filter(|agent| agent_matches(keyword, agent))
+                .filter(|agent| agent_matches(keyword, agent, Lang::ZhCn))
                 .map(|agent| agent.agent_id.clone())
                 .collect(),
             _ => workspaces
@@ -119,7 +126,7 @@ mod agent_workspace_search {
                 assert_eq!(
                     recorded.first().map(String::as_str),
                     Some("display_name"),
-                    "源的第一条不是列，是函数——这一处差异不能被抹平"
+                    "源的第一条不是列，是函数——这个标签不能被抹平"
                 );
             }
             let mapped: Vec<&str> = recorded
@@ -143,14 +150,10 @@ mod agent_workspace_search {
             );
             for case in page["cases"].as_array().expect("cases") {
                 let keyword = case["keyword"].as_str().expect("keyword");
-                // 智能体页读的是 `hits_with_name`：源的第一条参数换成 `agent.name`
-                // 之后的结果，也就是本端声明的那一处口径。源自己的答案在 `hits` 里，
-                // 由 `the_translated_name_is_exactly_where_the_two_sides_part` 比对，
-                // 免得「已声明的差异」被当成「可以有一堆差异」。
-                let expected_hits = match case.get("hits_with_name") {
-                    Some(value) => strings(value),
-                    None => strings(&case["hits"]),
-                };
+                // ADR-346 起本端与源一样按 `agentDisplayName` 过滤，所以主比对直接
+                // 读源自己的 `hits`；`hits_with_name` 仍留在夹具里，是 ADR-045 时期
+                // 那一处偏离的历史证据。
+                let expected_hits = strings(&case["hits"]);
                 let hits = hits_of(keyword, &agents, &workspaces, name);
                 assert_eq!(hits, expected_hits, "{name} {keyword:?}");
                 checked_cases += 1;
@@ -211,10 +214,11 @@ mod agent_workspace_search {
                         "agents" => agents
                             .iter()
                             .filter(|agent| {
-                                let kept: Vec<(&'static str, String)> = agent_fields(agent)
-                                    .into_iter()
-                                    .filter(|(label, _)| label != field)
-                                    .collect();
+                                let kept: Vec<(&'static str, String)> =
+                                    agent_fields(agent, Lang::ZhCn)
+                                        .into_iter()
+                                        .filter(|(label, _)| label != field)
+                                        .collect();
                                 keyword_matches(keyword, &field_values(&kept))
                             })
                             .map(|agent| agent.agent_id.clone())
@@ -238,14 +242,14 @@ mod agent_workspace_search {
         }
     }
 
-    /// 译名是两边唯一的实质差异，钉在这里，免得哪天被「修好」。
+    /// 译名在表格与搜索里一致（ADR-346）；夹具的 `hits` 是源答案，本端照它比对。
     ///
     /// 源：`build` 命中 0 行，`构建` 命中内置 build 那一行——因为第一条参数是
-    /// `agentDisplayName`，英文 `name` 根本不参与匹配。本端：`build` 命中，`构建`
-    /// 不命中——因为名称列显示的就是 `agent.name`。两边各自自洽：搜得到的必是看得
-    /// 见的。要改的只有一件事，改之前先看 ADR-017。
+    /// `agentDisplayName`，英文 `name` 根本不参与匹配。ADR-346 起本端也一样：
+    /// 表格显示「构建」，搜「构建」就命中，搜 `build` 不中。夹具里的
+    /// `hits_with_name` 是 ADR-045 时期那一处偏离的历史记录，保留但不再当期望。
     #[test]
-    fn the_translated_name_is_exactly_where_the_two_sides_part() {
+    fn builtin_names_are_translated_in_both_table_and_search() {
         let fixture = fixture();
         let page = fixture["pages"]
             .as_array()
@@ -259,10 +263,11 @@ mod agent_workspace_search {
             .iter()
             .map(agent_from)
             .collect();
-        let builtin = agents
+        let fixture_build = agents
             .iter()
             .find(|agent| agent.is_builtin && agent.agent_id == "<a0>")
             .expect("the first built-in row is build");
+        assert_eq!(fixture_build.name, "构建", "夹具已按源译名还原这一行");
 
         let expected = |keyword: &str| {
             page["cases"]
@@ -273,29 +278,19 @@ mod agent_workspace_search {
                 .map(|case| strings(&case["hits"]))
                 .expect("the fixture carries both needles")
         };
-        let with_name = |keyword: &str| {
-            page["cases"]
-                .as_array()
-                .expect("cases")
-                .iter()
-                .find(|case| case["keyword"] == keyword)
-                .map(|case| strings(&case["hits_with_name"]))
-                .expect("both cases carry the second run")
-        };
-
         assert_eq!(expected("build"), Vec::<String>::new(), "源搜不到英文名");
         assert_eq!(expected("构建"), vec!["<a0>".to_string()], "源搜的是译名");
-        assert_eq!(
-            with_name("build"),
-            vec!["<a0>".to_string()],
-            "换回 name 就搜得到"
+
+        // 真实 id 下（夹具的 id 被掩码，测不到按 id 翻译这条分支）：
+        let mut build = fixture_build.clone();
+        build.agent_id = "build".to_string();
+        build.name = "Build".to_string();
+        assert_eq!(agent_display_name(&build, Lang::ZhCn), "构建");
+        assert_eq!(agent_display_name(&build, Lang::En), "Build");
+        assert!(agent_matches("构建", &build, Lang::ZhCn), "本端认译名");
+        assert!(
+            !agent_matches("build", &build, Lang::ZhCn),
+            "英文 name 不再参与匹配"
         );
-        assert_eq!(
-            with_name("构建"),
-            Vec::<String>::new(),
-            "换回 name 就不认译名"
-        );
-        assert!(agent_matches("build", builtin), "本端搜的是 name");
-        assert!(!agent_matches("构建", builtin), "本端不认译名");
     }
 }

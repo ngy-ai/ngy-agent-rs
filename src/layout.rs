@@ -248,9 +248,10 @@ pub(crate) const AGENT_MCP_WIDTH: f32 = 60.;
 /// 只画前两枚），与模型 / 提供商 / MCP 三按钮列同宽。
 pub(crate) const AGENT_ACTIONS_WIDTH: f32 = 240.;
 
-/// 智能体表单模态层的宽度（ADR-108）：与模型/工作区的 640 同宽，工具 chip 与
-/// MCP 勾选各占一屏宽度；最小窗口 1009 两侧仍留得下边距。
-pub(crate) const AGENT_MODAL_WIDTH: f32 = 640.;
+/// 智能体表单模态层的宽度（ADR-346）：源 `Modal wide` 是 920
+/// （`admin-forms.css` 的 `.modal-dialog-wide`）；表单里三张勾选清单要横向放下
+/// 标题、徽章、描述与「详情」按钮。最小窗口 1009 两侧仍留得下边距。
+pub(crate) const AGENT_MODAL_WIDTH: f32 = 920.;
 /// 智能体查看模态层的宽度：与表单同宽 640，长系统提示词按行折在正文块里。
 pub(crate) const AGENT_VIEW_WIDTH: f32 = 640.;
 /// 智能体移除确认层：与另外几处确认层同一个 480（一句问句 + 两枚按钮）。

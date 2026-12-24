@@ -10,19 +10,42 @@
 use crate::*;
 
 impl Shell {
-    /// 标题行右端的「新建智能体」。位置照模型 / 记忆 / 工作区页（ADR-066/082），
-    /// 按钮挂在壳层画的标题行上，而不是页面内容的第一行。
+    /// 标题行右端的「刷新智能体 / 新建智能体」。位置照模型 / 记忆 / 工作区页
+    /// （ADR-066/082），按钮挂在壳层画的标题行上，而不是页面内容的第一行。
+    ///
+    /// 刷新照源 `AgentManager.jsx` 的 `onRefresh` 重读列表（ADR-346）；技能库也
+    /// 一并重读，因为表单的技能勾选清单读的是 `data.skills`。
     pub(crate) fn agents_header_actions(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
-        action_button(theme, tr(self.lang, "agentFormCreate"), false)
-            .id("new-agent")
-            .click(theme, move |_, window, app| {
-                let _ = weak.update(app, |this, cx| {
-                    this.open_agent_create(window, cx);
-                    cx.notify();
-                });
-            })
+        let refresh_target = weak.clone();
+        let create_target = weak;
+        h_flex()
+            .items_center()
+            .gap_3()
+            .child(
+                action_button(theme, tr(self.lang, "agentListRefresh"), false)
+                    .id("refresh-agents")
+                    .click(theme, move |_, _, app| {
+                        let _ = refresh_target.update(app, |this, cx| {
+                            this.agent_write_error = this
+                                .reload_agents()
+                                .and_then(|()| this.reload_skills())
+                                .err();
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                action_button(theme, tr(self.lang, "agentFormCreate"), false)
+                    .id("new-agent")
+                    .click(theme, move |_, window, app| {
+                        let _ = create_target.update(app, |this, cx| {
+                            this.open_agent_create(window, cx);
+                            cx.notify();
+                        });
+                    }),
+            )
             .into_any_element()
     }
 
@@ -46,7 +69,7 @@ impl Shell {
         let matched: Vec<&Agent> = data
             .agents
             .iter()
-            .filter(|agent| agent_matches(&keyword, agent))
+            .filter(|agent| agent_matches(&keyword, agent, self.lang))
             .collect();
         let total = data.agents.len();
 
@@ -60,14 +83,22 @@ impl Shell {
             rows = rows.child(empty_note(theme, tr(self.lang, "managerSearchNoMatch")));
         }
         for agent in &matched {
-            let mut name_cell = h_flex().gap_2().items_center().child(
-                div()
-                    .text_sm()
-                    .whitespace_nowrap()
-                    .text_ellipsis()
-                    .pr_4()
-                    .child(agent.name.clone()),
-            );
+            let mut name_cell = h_flex()
+                .gap_2()
+                .items_center()
+                .child(agent_icon(
+                    agent_icon_key(agent),
+                    14.,
+                    theme.muted_foreground,
+                ))
+                .child(
+                    div()
+                        .text_sm()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .pr_4()
+                        .child(agent_display_name(agent, self.lang)),
+                );
             if agent.is_builtin {
                 name_cell = name_cell.child(status_badge(
                     theme,
@@ -94,6 +125,7 @@ impl Shell {
                         .min_w(px(0.))
                         .text_xs()
                         .text_color(theme.muted_foreground)
+                        .font_family(theme.mono_font_family.clone())
                         .whitespace_nowrap()
                         .text_ellipsis()
                         .pr_4()
@@ -109,6 +141,7 @@ impl Shell {
                         .min_w(px(0.))
                         .text_xs()
                         .text_color(theme.muted_foreground)
+                        .font_family(theme.mono_font_family.clone())
                         .whitespace_nowrap()
                         .text_ellipsis()
                         .pr_4()
@@ -120,6 +153,7 @@ impl Shell {
                         .flex_shrink_0()
                         .text_xs()
                         .text_color(theme.muted_foreground)
+                        .font_family(theme.mono_font_family.clone())
                         .child(count_or_dash(agent.mcp_servers.len())),
                 );
 
@@ -240,6 +274,7 @@ impl Shell {
         self.agent_view = Some(agent);
         self.agent_form_open = false;
         self.agent_editing = None;
+        self.agent_item_detail = None;
         self.agent_delete_pending = None;
         self.agent_write_error = None;
     }

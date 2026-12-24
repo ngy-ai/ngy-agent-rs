@@ -74,7 +74,7 @@ impl Shell {
             .child(detail_row(
                 theme,
                 tr(self.lang, "agentListName"),
-                view_value(&agent.name),
+                view_value(&agent_display_name(agent, self.lang)),
             ))
             .child(detail_row(
                 theme,
@@ -134,10 +134,11 @@ impl Shell {
                 tr(self.lang, "memoryListUpdated"),
                 view_value(&view_time(&agent.updated_at)),
             ));
-        let title = if agent.name.trim().is_empty() {
-            "-"
+        let display_name = agent_display_name(agent, self.lang);
+        let title = if display_name.trim().is_empty() {
+            "-".to_string()
         } else {
-            agent.name.trim()
+            display_name.trim().to_string()
         };
         let card = v_flex()
             .id("agent-view-card")
@@ -168,7 +169,7 @@ impl Shell {
                                     .text_base()
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .whitespace_normal()
-                                    .child(title.to_string()),
+                                    .child(title),
                             )
                             .child(
                                 div()
@@ -328,4 +329,295 @@ impl Shell {
             )
             .into_any_element()
     }
+
+    /// 表单里点某个工具 / 技能 / MCP 的「详情」（源 `AgentDetail.jsx` 的
+    /// `AgentToolDetail` / `AgentSkillDetail` / `AgentMcpDetail`）。
+    ///
+    /// 这是叠在表单之上的第二层：标题与提示语照 `DETAIL_HINT_KEYS`，遮罩点一下
+    /// 只收这一层，表单保持原样（源里 `detail` 是 `AgentManager` 的状态，点遮罩
+    /// 调 `setDetail(null)`，表单仍在）。
+    pub(crate) fn agent_item_detail_modal(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let Some(detail) = &self.agent_item_detail else {
+            return div().into_any_element();
+        };
+        let weak: WeakEntity<Self> = cx.weak_entity();
+        let dismiss_target = weak.clone();
+        let close_target = weak;
+        let title = detail.title().to_string();
+        let hint = tr(self.lang, detail.hint_key());
+        let body = match detail {
+            AgentItemDetail::Tool { name } => agent_tool_detail(theme, name, self.lang),
+            AgentItemDetail::Skill {
+                builtin,
+                name,
+                description,
+                path,
+                instruction,
+                ..
+            } => agent_skill_detail(
+                theme,
+                *builtin,
+                name,
+                description,
+                path,
+                instruction,
+                self.lang,
+            ),
+            AgentItemDetail::Mcp {
+                transport,
+                target,
+                description,
+                ..
+            } => agent_mcp_detail(theme, transport, target, description, self.lang),
+        };
+        div()
+            .id("agent-item-detail-modal")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .child(
+                div()
+                    .id("agent-item-detail-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .bg(theme.overlay)
+                    .on_any_mouse_down(move |_, _, app| {
+                        let _ = dismiss_target.update(app, |this, cx| {
+                            this.close_agent_item_detail();
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .p_4()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        v_flex()
+                            .id("agent-item-detail-card")
+                            .occlude()
+                            .w(px(AGENT_MODAL_WIDTH))
+                            .max_h_full()
+                            .overflow_y_scroll()
+                            .p_4()
+                            .rounded_lg()
+                            .border_1()
+                            .border_color(theme.border)
+                            .bg(theme.background)
+                            .child(
+                                h_flex()
+                                    .w_full()
+                                    .items_center()
+                                    .justify_between()
+                                    .gap_3()
+                                    .pb_3()
+                                    .border_b_1()
+                                    .border_color(theme.border)
+                                    .child(
+                                        v_flex()
+                                            .gap_1()
+                                            .min_w(px(0.))
+                                            .child(
+                                                div()
+                                                    .text_base()
+                                                    .font_weight(FontWeight::SEMIBOLD)
+                                                    .whitespace_normal()
+                                                    .child(title),
+                                            )
+                                            .child(
+                                                div()
+                                                    .text_xs()
+                                                    .text_color(theme.muted_foreground)
+                                                    .child(hint),
+                                            ),
+                                    )
+                                    .child(
+                                        action_button(theme, tr(self.lang, "dialogClose"), false)
+                                            .id("close-agent-item-detail")
+                                            .click(theme, move |_, _, app| {
+                                                let _ = close_target.update(app, |this, cx| {
+                                                    this.close_agent_item_detail();
+                                                    cx.notify();
+                                                });
+                                            }),
+                                    ),
+                            )
+                            .child(v_flex().w_full().gap_4().pt_4().child(body)),
+                    ),
+            )
+            .into_any_element()
+    }
+}
+
+/// 源 `AgentToolDetail`：英文描述 + 本地化描述（有才画），再按 `ParamSchema`
+/// 列出参数；无属性但声明了 schema 时打印原始 JSON，否则说「没有参数」。
+fn agent_tool_detail(theme: &Theme, name: &str, lang: Lang) -> AnyElement {
+    let Some(tool) = dao_rs::TOOLS.iter().find(|tool| tool.name == name) else {
+        return div().into_any_element();
+    };
+    let mut body = v_flex().w_full().gap_4();
+    body = body.child(
+        div()
+            .text_sm()
+            .whitespace_normal()
+            .child(if tool.description.is_empty() {
+                tr(lang, "agentToolNoDescription").to_string()
+            } else {
+                tool.description.to_string()
+            }),
+    );
+    if !tool.description_zh.is_empty() {
+        body = body.child(
+            div()
+                .text_sm()
+                .text_color(theme.muted_foreground)
+                .whitespace_normal()
+                .child(tool.description_zh.to_string()),
+        );
+    }
+    body = body.child(view_section(theme, tr(lang, "agentToolParams")));
+    if tool.params.is_empty() {
+        body = body.child(tool_schema_body(theme, tool, lang));
+    } else {
+        let mut list = v_flex().w_full().gap_2();
+        for param in tool.params {
+            let description = if param.description.is_empty() {
+                tr(lang, "agentToolNoDescription").to_string()
+            } else {
+                param.description.to_string()
+            };
+            list = list.child(
+                v_flex()
+                    .w_full()
+                    .gap_1()
+                    .p_3()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(theme.border)
+                    .bg(theme.secondary_hover)
+                    .child(tool_param_head(theme, param, lang))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .whitespace_normal()
+                            .child(description),
+                    ),
+            );
+        }
+        body = body.child(list);
+    }
+    body.into_any_element()
+}
+
+/// 源 `AgentSkillDetail`：标识 + 内置 / 技能库徽章；技能库显示路径与描述，
+/// 内置技能显示注入系统提示词的指令正文。
+fn agent_skill_detail(
+    theme: &Theme,
+    builtin: bool,
+    name: &str,
+    description: &str,
+    path: &str,
+    instruction: &str,
+    lang: Lang,
+) -> AnyElement {
+    let mut body = v_flex().w_full().gap_4();
+    let badge = if builtin {
+        status_badge(theme, tr(lang, "agentBuiltin"), theme.primary)
+    } else {
+        status_badge(theme, tr(lang, "agentSkillLibrary"), theme.muted_foreground)
+    };
+    body = body.child(
+        h_flex()
+            .items_center()
+            .gap_2()
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(tr(lang, "agentSkillIdentifier")),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .font_family(theme.mono_font_family.clone())
+                    .child(name.to_string()),
+            )
+            .child(badge),
+    );
+    if !builtin && !path.trim().is_empty() {
+        body = body.child(detail_row(
+            theme,
+            tr(lang, "skillListPath"),
+            view_value(path),
+        ));
+    }
+    if builtin {
+        body = body.child(view_section(theme, tr(lang, "agentSkillInstruction")));
+        if instruction.trim().is_empty() {
+            body = body.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(tr(lang, "agentSkillNoInstruction")),
+            );
+        } else {
+            body = body.child(view_text_block(theme, instruction));
+        }
+    } else {
+        body = body.child(view_section(theme, tr(lang, "skillListDescription")));
+        body = body.child(div().text_sm().whitespace_normal().child(
+            if description.trim().is_empty() {
+                tr(lang, "agentToolNoDescription").to_string()
+            } else {
+                description.to_string()
+            },
+        ));
+    }
+    body.into_any_element()
+}
+
+/// 源 `AgentMcpDetail`：传输方式（`mcpTransportLabel`）、目标、描述。
+fn agent_mcp_detail(
+    theme: &Theme,
+    transport: &str,
+    target: &str,
+    description: &str,
+    lang: Lang,
+) -> AnyElement {
+    let transport_label = if transport.trim().is_empty() {
+        "-".to_string()
+    } else {
+        mcp_transport_label(transport)
+    };
+    v_flex()
+        .w_full()
+        .gap_4()
+        .child(detail_row(
+            theme,
+            tr(lang, "mcpListTransport"),
+            view_value(&transport_label),
+        ))
+        .child(detail_row(
+            theme,
+            tr(lang, "mcpListTarget"),
+            view_value(target),
+        ))
+        .child(view_section(theme, tr(lang, "mcpListDescription")))
+        .child(
+            div()
+                .text_sm()
+                .whitespace_normal()
+                .child(if description.trim().is_empty() {
+                    tr(lang, "agentToolNoDescription").to_string()
+                } else {
+                    description.to_string()
+                }),
+        )
+        .into_any_element()
 }

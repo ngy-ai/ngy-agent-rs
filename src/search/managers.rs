@@ -293,9 +293,8 @@ pub(crate) fn mcp_matches(keyword: &str, server: &McpServer) -> bool {
 /// 唯一的例外是智能体页的第一条。源写的不是 `agent.name`，而是
 /// `agentDisplayName(agent, translate)`：内置的三行（`build` / `ask` / `plan`）在源里
 /// 显示并搜索的是译名（构建 / 问答 / 规划），英文 `name` 反而搜不到——搜 `build`
-/// 在源里一行都不中。本端 ADR-017 已定名称列显示 `agent.name`，搜索跟着显示走：
-/// 搜得到的必是看得见的。夹具里 `display_name` 这个标签就是这一处，ADR-045 记下
-/// 这笔交易，两边的偏差各有用例钉住。
+/// 在源里一行都不中。本端从 ADR-346 起也走译名：表格里看见的是「构建」，搜
+/// 「构建」就能命中；ADR-045 那笔「读 name」的交易撤掉了。
 ///
 /// 后两条也照抄源的写法：`(agent.tool_names || []).join(" ")` 与
 /// `(agent.skill_names || []).join(" ")` 是拼成一个字符串再匹配，不是逐个匹配；
@@ -304,11 +303,11 @@ pub(crate) const AGENT_SEARCH_FIELDS: [&str; 4] =
     ["name", "description", "tool_names", "skill_names"];
 pub(crate) const WORKSPACE_SEARCH_FIELDS: [&str; 2] = ["name", "root_path"];
 
-pub(crate) fn agent_fields(agent: &Agent) -> Vec<(&'static str, String)> {
+pub(crate) fn agent_fields(agent: &Agent, lang: Lang) -> Vec<(&'static str, String)> {
     AGENT_SEARCH_FIELDS
         .iter()
         .map(|field| match *field {
-            "name" => (*field, agent.name.clone()),
+            "name" => (*field, agent_display_name(agent, lang)),
             "description" => (*field, agent.description.clone()),
             "tool_names" => (
                 *field,
@@ -339,8 +338,8 @@ pub(crate) fn field_values<'a>(fields: &'a [(&'static str, String)]) -> Vec<&'a 
     fields.iter().map(|(_, value)| value.as_str()).collect()
 }
 
-pub(crate) fn agent_matches(keyword: &str, agent: &Agent) -> bool {
-    keyword_matches(keyword, &field_values(&agent_fields(agent)))
+pub(crate) fn agent_matches(keyword: &str, agent: &Agent, lang: Lang) -> bool {
+    keyword_matches(keyword, &field_values(&agent_fields(agent, lang)))
 }
 
 pub(crate) fn workspace_matches(keyword: &str, workspace: &Workspace) -> bool {
