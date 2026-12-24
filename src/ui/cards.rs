@@ -370,6 +370,64 @@ pub(crate) fn config_card(
     .into_any_element()
 }
 
+/// One of the five database settings panels from `SettingsPanels.jsx`: the source's
+/// `panel-titlebar` (title + `当前来源: …` on the left, refresh on the right) over the
+/// form and hint.
+///
+/// Kept separate from `config_card`: the window-preference card at the top is a
+/// desktop addition (ADR-139) with a source badge and no refresh, while these five
+/// follow the web panel's titlebar and refresh button one for one.
+pub(crate) fn config_panel(
+    theme: &Theme,
+    title: &'static str,
+    source_line: String,
+    refresh: AnyElement,
+    editor: AnyElement,
+    hint: &'static str,
+) -> AnyElement {
+    v_flex()
+        .flex_shrink_0()
+        .rounded_lg()
+        .border_1()
+        .border_color(theme.border)
+        .child(
+            h_flex()
+                .items_center()
+                .justify_between()
+                .gap_3()
+                .px_4()
+                .py_3()
+                .border_b_1()
+                .border_color(theme.border)
+                .child(
+                    v_flex()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .text_sm()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(title),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.muted_foreground)
+                                .child(source_line),
+                        ),
+                )
+                .child(refresh),
+        )
+        .child(
+            v_flex().gap_3().p_4().child(editor).child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(hint),
+            ),
+        )
+        .into_any_element()
+}
+
 /// `database` / `env` / `default`, said the way the source page says it.
 ///
 /// The three are not decoration: `default` means nobody has chosen, `env` means a

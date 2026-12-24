@@ -34,7 +34,21 @@ impl Shell {
         // without a database still has to show something true, and the empty text
         // would look like "nobody configured this" — which is a different sentence.
         let (config_max_steps_input, config_agents_md_bytes_input, config_retention_days_input) =
-            config_inputs(window, cx, &ConfigView::default(), prefs.lang);
+            config_inputs(window, cx, &ConfigView::default());
+        let config_max_steps_subscription =
+            config_input_subscription(window, cx, &config_max_steps_input, ConfigSection::MaxSteps);
+        let config_agents_md_bytes_subscription = config_input_subscription(
+            window,
+            cx,
+            &config_agents_md_bytes_input,
+            ConfigSection::AgentsMd,
+        );
+        let config_retention_days_subscription = config_input_subscription(
+            window,
+            cx,
+            &config_retention_days_input,
+            ConfigSection::Retention,
+        );
         let (memory_name_input, memory_description_input, memory_body_input) =
             memory_inputs(window, cx, prefs.lang);
         let memory_name_subscription = memory_submit_on_enter(window, cx, &memory_name_input);
@@ -508,6 +522,9 @@ impl Shell {
             config_max_steps_input,
             config_agents_md_bytes_input,
             config_retention_days_input,
+            _config_max_steps_subscription: config_max_steps_subscription,
+            _config_agents_md_bytes_subscription: config_agents_md_bytes_subscription,
+            _config_retention_days_subscription: config_retention_days_subscription,
             // `None` for the model is "不翻译", the same state a fresh install shows;
             // the mode and the toggle come from the defaults above.
             config_translation_choice: None,

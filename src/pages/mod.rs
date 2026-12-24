@@ -59,6 +59,7 @@ pub(crate) use code::{
     CodeMediaInfoTab, CodeMediaPhase, CodeMediaSession, CodeMode, CodePrompt, CodeTab,
     CodeTabContent, CodeTerminalSession, CodeView,
 };
+pub(crate) use config::*;
 pub(crate) use file_editors::FileEditorForm;
 pub(crate) use mcp_tool_test::{McpProbeState, McpToolTestState};
 pub(crate) use overview::*;

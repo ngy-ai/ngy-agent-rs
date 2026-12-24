@@ -54,7 +54,21 @@ impl Shell {
         // before the operator types anything; a placeholder saying "9" would look the
         // same and save nothing.
         let (config_max_steps_input, config_agents_md_bytes_input, config_retention_days_input) =
-            config_inputs(window, cx, &data.config, prefs.lang);
+            config_inputs(window, cx, &data.config);
+        let config_max_steps_subscription =
+            config_input_subscription(window, cx, &config_max_steps_input, ConfigSection::MaxSteps);
+        let config_agents_md_bytes_subscription = config_input_subscription(
+            window,
+            cx,
+            &config_agents_md_bytes_input,
+            ConfigSection::AgentsMd,
+        );
+        let config_retention_days_subscription = config_input_subscription(
+            window,
+            cx,
+            &config_retention_days_input,
+            ConfigSection::Retention,
+        );
         let config_translation_choice = if data.config.translation.model_id.is_empty() {
             None
         } else {
@@ -573,6 +587,9 @@ impl Shell {
             config_max_steps_input,
             config_agents_md_bytes_input,
             config_retention_days_input,
+            _config_max_steps_subscription: config_max_steps_subscription,
+            _config_agents_md_bytes_subscription: config_agents_md_bytes_subscription,
+            _config_retention_days_subscription: config_retention_days_subscription,
             config_translation_choice,
             config_permission_choice,
             config_agents_md_enabled,

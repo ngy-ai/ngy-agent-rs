@@ -1,14 +1,91 @@
-//! The global-config page: the window-preference card plus five database settings
-//! cards, each a source badge and its own editable control and save button.
+//! The global-config page: the window-preference card plus the five database
+//! settings panels from `SettingsPanels.jsx`.
 //!
-//! Every card carries where its answer came from (`database` / `default` /
-//! `env` / `ui`), because the number alone cannot say whether editing it would do
-//! anything (ADR-024/031). The current value lives in the input or dropdown
-//! itself; the card does not repeat it as a read-only summary above the form.
+//! Each panel is the source's `panel-titlebar` shape: title and `当前来源: …` on the
+//! left, a per-panel refresh button on the right, then the editable form, save button
+//! and hint. Every answer carries where it came from (`database` / `default` / `env` /
+//! `ui`), because the number alone cannot say whether editing it would do anything
+//! (ADR-024/031). The current value lives in the input or dropdown itself; the panel
+//! does not repeat it as a read-only summary above the form.
 
 use std::rc::Rc;
 
+use gpui_kit::component::Disableable as _;
+
 use crate::*;
+
+/// 源 `SettingsPanels.jsx` 标题栏的第二行：`当前来源: 数据库 / 默认值 / 环境变量`。
+///
+/// 五个面板各有一组自己的源键：权限模式的兜底来源是环境变量，其余四项是默认值。
+pub(crate) fn config_source_label(section: ConfigSection, lang: Lang, source: &str) -> String {
+    let (current, db, fallback) = match section {
+        ConfigSection::MaxSteps => (
+            "maxStepsCurrentSource",
+            "maxStepsSourceDb",
+            "maxStepsSourceDefault",
+        ),
+        ConfigSection::Translation => (
+            "translationCurrentSource",
+            "translationSourceDb",
+            "translationSourceDefault",
+        ),
+        ConfigSection::AgentsMd => (
+            "agentsMdCurrentSource",
+            "agentsMdSourceDb",
+            "agentsMdSourceDefault",
+        ),
+        ConfigSection::Permission => (
+            "permissionModeCurrentSource",
+            "permissionModeSourceDb",
+            "permissionModeSourceEnv",
+        ),
+        ConfigSection::Retention => (
+            "retentionCurrentSource",
+            "retentionSourceDb",
+            "retentionSourceDefault",
+        ),
+    };
+    let source_key = if source == "database" { db } else { fallback };
+    format!("{}: {}", tr(lang, current), tr(lang, source_key))
+}
+
+/// 配置页数字框的订阅：输入变化让「未变更禁用」跟着重画，回车提交（源 `<form onSubmit>`）。
+pub(crate) fn config_input_subscription(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+    input: &Entity<InputState>,
+    section: ConfigSection,
+) -> Subscription {
+    let weak = cx.weak_entity();
+    window.subscribe(input, cx, move |_, event: &InputEvent, window, app| {
+        let Some(shell) = weak.upgrade() else {
+            return;
+        };
+        match event {
+            InputEvent::Change => shell.update(app, |_, cx| cx.notify()),
+            InputEvent::PressEnter { .. } => shell.update(app, |this, cx| {
+                if this.page == Page::Config && !this.window_modal_open() {
+                    this.save_config(section, window, cx);
+                    cx.notify();
+                }
+            }),
+            _ => {}
+        }
+    })
+}
+
+/// 一个字段：上面一行说明，下面控件；与 `forms::config_dropdown` 同一形状。
+fn config_field(theme: &Theme, label: &str, control: impl IntoElement) -> Div {
+    v_flex()
+        .gap_1()
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(label.to_string()),
+        )
+        .child(control)
+}
 
 impl Shell {
     /// Re-read the five config values after a write.
@@ -44,6 +121,25 @@ impl Shell {
         };
         self.data.config = config;
         Ok(())
+    }
+
+    /// 一个面板标题栏的刷新按钮：重读五项配置，并把被点的这一块写回控件。
+    ///
+    /// 源 `onRefresh` 每块只拉自己那一项；桌面端五次读取都在同一个 SQLite 里，
+    /// 重读整组配置不会多出网络往返，另一块被别处改过也能顺带看到最新值。只有被点的
+    /// 这一块把值写回草稿，别的卡片上没保存的输入不会被冲掉。
+    pub(crate) fn refresh_config_section(
+        &mut self,
+        section: ConfigSection,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.config_write_error = None;
+        match self.reload_config() {
+            Ok(()) => self.sync_config_editor(section, window, cx),
+            Err(error) => self.config_write_error = Some((section, error)),
+        }
+        cx.notify();
     }
 
     /// Save one panel.
@@ -100,7 +196,7 @@ impl Shell {
                         .and_then(|bytes| store.set_agents_md(enabled, bytes))
                         .map(|_| ())
                 }
-                // `None` is not a mode the request schema accepts, and the chip row
+                // `None` is not a mode the request schema accepts, and the dropdown
                 // always has one selected — so reaching `None` is a window bug, not an
                 // operator mistake, and saying so is more useful than sending "ask".
                 ConfigSection::Permission => match permission {
@@ -172,6 +268,44 @@ impl Shell {
         }
     }
 
+    /// 源每个面板的 `changed`：只有草稿与当前配置不同才点亮「保存」。
+    fn config_changed(&self, section: ConfigSection, cx: &Context<Self>) -> bool {
+        match section {
+            ConfigSection::MaxSteps => {
+                let value = self.config_max_steps_input.read(cx).value().to_string();
+                !value.is_empty() && value != self.data.config.max_steps.max_steps.to_string()
+            }
+            ConfigSection::Translation => {
+                self.config_translation_choice.as_deref().unwrap_or("")
+                    != self.data.config.translation.model_id
+            }
+            ConfigSection::AgentsMd => {
+                let value = self
+                    .config_agents_md_bytes_input
+                    .read(cx)
+                    .value()
+                    .to_string();
+                self.config_agents_md_enabled != self.data.config.agents_md.enabled
+                    || value != self.data.config.agents_md.max_bytes.to_string()
+            }
+            ConfigSection::Permission => {
+                self.config_permission_choice
+                    .as_deref()
+                    .is_some_and(|mode| {
+                        !mode.is_empty() && mode != self.data.config.permission_mode.mode
+                    })
+            }
+            ConfigSection::Retention => {
+                let value = self
+                    .config_retention_days_input
+                    .read(cx)
+                    .value()
+                    .to_string();
+                !value.is_empty() && value != self.data.config.retention.retention_days.to_string()
+            }
+        }
+    }
+
     /// 全局配置页顶部的窗口偏好卡：版本控制面板的默认视图（ADR-139）。
     ///
     /// 这一项不写 `settings` 表，写窗口自己的 `ui.json`；下拉选中即生效并落盘，
@@ -230,42 +364,47 @@ impl Shell {
         )
     }
 
-    /// The controls under one config card.
+    /// The controls under one config panel.
     ///
     /// The fields are seeded from the loaders (see `config_inputs`), so an operator
     /// reads the current value in the control itself and confirms or corrects it.
+    /// Labels, hints, options and the save key come from `SettingsPanels.jsx`; the
+    /// save button is disabled until the draft differs from the loaded config.
     pub(crate) fn config_editor(
         &self,
         section: ConfigSection,
         theme: &Theme,
         weak: &WeakEntity<Self>,
+        cx: &Context<Self>,
     ) -> AnyElement {
-        let caption = |text: &'static str| {
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(text)
-        };
         let mut row = h_flex().flex_wrap().items_end().gap_3();
         match section {
             ConfigSection::MaxSteps => {
-                row = row.child(
-                    v_flex()
-                        .gap_1()
-                        .child(caption(tr(self.lang, "guiMaxStepsPlaceholder")))
-                        .child(
-                            div()
-                                .w(px(160.))
-                                .child(Input::new(&self.config_max_steps_input).cleanable(true)),
-                        ),
-                );
+                row = row.child(config_field(
+                    theme,
+                    tr(self.lang, "maxStepsSet"),
+                    div()
+                        .w(px(160.))
+                        .child(Input::new(&self.config_max_steps_input).cleanable(true)),
+                ));
             }
             ConfigSection::Translation => {
                 // The model list is the same one the schedule editor offers, plus
                 // "不翻译" first: an empty id is how the feature is turned off, and
                 // that is a state worth being able to click rather than type.
+                let current_id = self.data.config.translation.model_id.as_str();
+                let known = self
+                    .data
+                    .models
+                    .iter()
+                    .any(|model| model.model_id == current_id);
                 let mut options: Vec<(Option<String>, String)> =
                     vec![(None, tr(self.lang, "translationModelOff").to_string())];
+                // 源 `!known && current ? <option value={current}>{current}</option> : null`：
+                // 库里的模型被删了而列表还没刷新时，至少把当前 id 留在选项里。
+                if !current_id.is_empty() && !known {
+                    options.push((Some(current_id.to_string()), current_id.to_string()));
+                }
                 options.extend(self.data.models.iter().map(|model| {
                     (
                         Some(model.model_id.clone()),
@@ -290,11 +429,11 @@ impl Shell {
                 let options: Vec<(Option<String>, String)> = vec![
                     (
                         Some("on".to_string()),
-                        tr(self.lang, "guiReadOn").to_string(),
+                        tr(self.lang, "agentsMdEnabledOn").to_string(),
                     ),
                     (
                         Some("off".to_string()),
-                        tr(self.lang, "guiReadOff").to_string(),
+                        tr(self.lang, "agentsMdEnabledOff").to_string(),
                     ),
                 ];
                 let current = if self.config_agents_md_enabled {
@@ -305,7 +444,7 @@ impl Shell {
                 row = row.child(config_dropdown(
                     theme,
                     "config-agents-md",
-                    tr(self.lang, "guiReadAgentsMd"),
+                    tr(self.lang, "agentsMdEnabled"),
                     ConfigChoice::AgentsMdToggle,
                     current,
                     &options,
@@ -314,14 +453,13 @@ impl Shell {
                 // 「不读取」时字节上限没有意义：输入框藏起来，只留一行「是否读取」；
                 // 选回「读取」再出现，已填的数仍在 InputState 里（ADR-097）。
                 if self.config_agents_md_enabled {
-                    row = row.child(
-                        v_flex()
-                            .gap_1()
-                            .child(caption(tr(self.lang, "guiAgentsMdBytesPlaceholder")))
-                            .child(div().w(px(180.)).child(
-                                Input::new(&self.config_agents_md_bytes_input).cleanable(true),
-                            )),
-                    );
+                    row = row.child(config_field(
+                        theme,
+                        tr(self.lang, "agentsMdMaxBytes"),
+                        div()
+                            .w(px(180.))
+                            .child(Input::new(&self.config_agents_md_bytes_input).cleanable(true)),
+                    ));
                 }
             }
             ConfigSection::Permission => {
@@ -342,7 +480,7 @@ impl Shell {
                 row = row.child(config_dropdown(
                     theme,
                     "config-permission",
-                    tr(self.lang, "guiGlobalMode"),
+                    tr(self.lang, "permissionModeSet"),
                     ConfigChoice::Permission,
                     self.config_permission_choice.as_deref(),
                     &options,
@@ -350,29 +488,40 @@ impl Shell {
                 ));
             }
             ConfigSection::Retention => {
-                row =
-                    row.child(
-                        v_flex()
-                            .gap_1()
-                            .child(caption(tr(self.lang, "guiRetentionDaysPlaceholder")))
-                            .child(div().w(px(160.)).child(
-                                Input::new(&self.config_retention_days_input).cleanable(true),
-                            )),
-                    );
+                row = row.child(config_field(
+                    theme,
+                    tr(self.lang, "retentionSetDays"),
+                    div()
+                        .w(px(160.))
+                        .child(Input::new(&self.config_retention_days_input).cleanable(true)),
+                ));
             }
         }
 
+        let save_key = match section {
+            ConfigSection::MaxSteps => "maxStepsSave",
+            ConfigSection::Translation => "translationSave",
+            ConfigSection::AgentsMd => "agentsMdSave",
+            ConfigSection::Permission => "permissionModeSave",
+            ConfigSection::Retention => "retentionSave",
+        };
+        let changed = self.config_changed(section, cx);
         let target = weak.clone();
-        row = row.child(
-            action_button(theme, tr(self.lang, "webSearchSave"), false)
-                .id(SharedString::from(format!("save-{section:?}")))
-                .click(theme, move |_, window, app| {
-                    let _ = target.update(app, |this, cx| {
-                        this.save_config(section, window, cx);
-                        cx.notify();
-                    });
-                }),
-        );
+        let mut save = Button::new(SharedString::from(format!("save-{section:?}")))
+            .primary()
+            .compact()
+            .text_xs()
+            .label(tr(self.lang, save_key))
+            .disabled(!changed);
+        if changed {
+            save = save.on_click(move |_, window, app| {
+                let _ = target.update(app, |this, cx| {
+                    this.save_config(section, window, cx);
+                    cx.notify();
+                });
+            });
+        }
+        row = row.child(save);
 
         let mut editor = v_flex().gap_2().child(row);
         if let Some((failed, message)) = &self.config_write_error
@@ -383,66 +532,95 @@ impl Shell {
         editor.into_any_element()
     }
 
+    /// 源面板的标题栏 + 正文：标题、`当前来源`、刷新按钮，下面是表单与提示。
+    #[allow(clippy::too_many_arguments)]
+    fn config_panel_for(
+        &self,
+        section: ConfigSection,
+        title: &'static str,
+        source: &str,
+        refresh_key: &'static str,
+        hint: &'static str,
+        theme: &Theme,
+        weak: &WeakEntity<Self>,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let target = weak.clone();
+        let refresh = action_button(theme, tr(self.lang, refresh_key), false)
+            .id(SharedString::from(format!("refresh-{section:?}")))
+            .click(theme, move |_, window, app| {
+                let _ = target.update(app, |this, cx| {
+                    this.refresh_config_section(section, window, cx);
+                });
+            });
+        config_panel(
+            theme,
+            title,
+            config_source_label(section, self.lang, source),
+            refresh.into_any_element(),
+            self.config_editor(section, theme, weak, cx),
+            tr(self.lang, hint),
+        )
+    }
+
     /// The global settings page: the version-control default view card plus the five
-    /// panels from `SettingsPanels.jsx`.
-    ///
-    /// Each card keeps what the control cannot show on its own: the **source** that
-    /// decided the value, the `settings` key and the hint. The current value lives in
-    /// the editable control, with a save button and the store's refusal under the
-    /// card that produced it.
+    /// panels from `SettingsPanels.jsx`, in the source's order.
     pub(crate) fn config_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
         let config = &self.data.config;
 
-        let editor = |section: ConfigSection| Some(self.config_editor(section, theme, &weak));
-
         let cards = v_flex()
             .gap_4()
-            .child(config_card(
-                theme,
+            .child(self.config_panel_for(
+                ConfigSection::MaxSteps,
                 tr(self.lang, "maxStepsTitle"),
                 &config.max_steps.source,
-                "settings.agent_max_steps",
-                tr(self.lang, "maxStepsHint"),
-                editor(ConfigSection::MaxSteps),
-                self.lang,
-            ))
-            .child(config_card(
+                "sidebarQuickRefreshMaxSteps",
+                "maxStepsHint",
                 theme,
+                &weak,
+                cx,
+            ))
+            .child(self.config_panel_for(
+                ConfigSection::Translation,
                 tr(self.lang, "translationTitle"),
                 &config.translation.source,
-                "settings.translation_model_id",
-                tr(self.lang, "guiTranslationCardHint"),
-                editor(ConfigSection::Translation),
-                self.lang,
-            ))
-            .child(config_card(
+                "sidebarQuickRefreshTranslation",
+                "translationHint",
                 theme,
+                &weak,
+                cx,
+            ))
+            .child(self.config_panel_for(
+                ConfigSection::AgentsMd,
                 tr(self.lang, "agentsMdTitle"),
                 &config.agents_md.source,
-                "settings.agents_md_config",
-                tr(self.lang, "agentsMdHint"),
-                editor(ConfigSection::AgentsMd),
-                self.lang,
-            ))
-            .child(config_card(
+                "sidebarQuickRefreshAgentsMd",
+                "agentsMdHint",
                 theme,
+                &weak,
+                cx,
+            ))
+            .child(self.config_panel_for(
+                ConfigSection::Permission,
                 tr(self.lang, "permissionModeTitle"),
                 &config.permission_mode.source,
-                tr(self.lang, "guiPermissionModeSource"),
-                tr(self.lang, "guiPermissionCardHint"),
-                editor(ConfigSection::Permission),
-                self.lang,
-            ))
-            .child(config_card(
+                "sidebarQuickRefreshPermissionMode",
+                "permissionModeHint",
                 theme,
+                &weak,
+                cx,
+            ))
+            .child(self.config_panel_for(
+                ConfigSection::Retention,
                 tr(self.lang, "retentionTitle"),
                 &config.retention.source,
-                "settings.task_retention_days",
-                tr(self.lang, "guiRetentionCleanupHint"),
-                editor(ConfigSection::Retention),
-                self.lang,
+                "sidebarQuickRefreshRetention",
+                "retentionHint",
+                theme,
+                &weak,
+                cx,
             ));
 
         let git_view_card = self.config_git_view_card(theme, &weak);

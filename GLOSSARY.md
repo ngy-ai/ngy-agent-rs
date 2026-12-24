@@ -243,6 +243,7 @@
 | model page audit | 模型页对照源 `ModelManager.jsx` / `shared.jsx` 的收尾：标题栏刷新与无 Provider 早退、放大镜搜索、表头 `modelListProvider` / `modelListTokens`、提供商 + 等宽协议、`modelDelete` 红字删除、底部「去 Provider 管理」、源式表单顺序与复选框、`TokenLimitField` 预设 / 清空 / 提示、名称聚焦与回车提交 | `src/pages/models.rs` + `models_modal.rs` + `src/forms/models.rs` + `src/ui/tables.rs` + `src/shell/construct*.rs`（ADR-349） |
 | mcp page audit | MCP 页对照源 `McpServerManager.jsx` / `McpProbeDialog.jsx` / `McpToolTestView.jsx` 的收尾：列表 transport 标签与等宽目标、表单顺序 / 源键 / trim 校验 / 下拉 / 聚焦 / 回车、920 宽探测弹窗、失败仍显示服务端 / 协议、空工具不画表头、试调运行中空态；保留 ADR-085 过滤与 ADR-334 查看层 | `src/pages/mcp.rs` + `mcp_modal.rs` + `mcp_probe_modal.rs` + `mcp_tool_test.rs` + `src/forms/mcp.rs`（ADR-350） |
 | providers page audit | 提供商页对照源 `ProviderManager.jsx` / `shared.jsx` 的收尾：搜索放大镜、表头与等宽 / 加粗列、`modelDelete` 红字删除、源式表单顺序与键、协议下拉、API Key 遮挡、名称聚焦与回车提交、`normalize_provider_draft` 校验、模态内错误不重复 | `src/pages/providers.rs` + `providers_modal.rs` + `src/forms/providers.rs` + `src/ui/tables.rs` + `src/shell/construct*.rs`（ADR-351） |
+| config page audit | 全局配置页对照源 `SettingsPanels.jsx` 的收尾：五个面板改 `panel-titlebar`（标题 + 当前来源 + 独立刷新），字段 / 选项 / 提示 / 保存键改用源键，保存按钮主按钮且未变更禁用，数字框回车提交，翻译下拉保留已删模型当前 id；保留 ADR-097 隐藏字节上限与 ADR-031 拒绝不 clamp | `src/pages/config.rs` + `src/ui/cards.rs` + `src/forms/mod.rs` + `src/shell/construct*.rs`（ADR-352） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

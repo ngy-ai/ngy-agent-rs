@@ -17,7 +17,7 @@
 | MCP | `src/pages/mcp.rs`、`mcp_modal.rs`、`mcp_probe_modal.rs`、`mcp_tool_test.rs`、`src/forms/mcp.rs` | `components/admin/McpServerManager.jsx` + `McpProbeDialog` / `McpToolTestView` | **已对照**（2026-12-24） | ADR-350 |
 | 模型 | `src/pages/models.rs`、`models_modal.rs`、`forms/models.rs` | `components/admin/ModelManager.jsx` + `shared.jsx` | **已对照**（2026-12-24） | ADR-349 |
 | 提供商 | `src/pages/providers.rs`、`providers_modal.rs`、`forms/providers.rs` | `components/admin/ProviderManager.jsx` + `shared.jsx` | **已对照**（2026-12-24） | ADR-351 |
-| 全局配置 | `src/pages/config.rs` | `components/admin/SettingsPanels.jsx` | 待对照 | ADR-073 等零散 |
+| 全局配置 | `src/pages/config.rs` | `components/admin/SettingsPanels.jsx` | **已对照**（2026-12-24） | ADR-352 |
 | 白名单 | `src/pages/policies.rs` | `components/admin/PermissionRulesManager.jsx` | 待对照 | ADR-034/075 |
 | 黑名单 | `src/pages/policies_deny.rs` | `components/admin/DenyListManager.jsx` | 待对照 | ADR-034/075/078 |
 | 外观与语言 | `src/pages/appearance.rs` | 桌面端新增（源 `ThemeToggle.jsx` / `i18n.js`） | 桌面端新增，不对照 | ADR-051/054/061/063/330 |
@@ -117,3 +117,15 @@
 - 表单：标题 / 提交 / 字段 / 占位符改用源 `providerForm*` 键（编辑提交用 `modelFormUpdate`）；顺序为 名称 → 协议下拉 → 地址 → API Key（+ 密钥状态 / 清除）→ RPM（独占一行）→ `providerRpmHint` → 错误 → 按钮；协议按 `PROVIDER_PROTOCOL_OPTIONS` 列四项并追加库中已有未列协议；API Key 输入遮挡，编辑不回显存储值；名称框打开聚焦，四个单行框回车提交；`normalize_provider_draft` 先 trim 再按名称 → 必填地址 → RPM 校验，错误只显示在模态内（模态打开时页内不重复绘制，已修）。
 - 删除 / 查看：保留源 `providerDeleteConfirm (名字)` 模态确认与 ADR-332 只读查看层；API Key 查看层只显示配置状态与长度。
 - 保留的偏离：页头用壳层标题 + `guiSummaryProviders`（ADR-061），标题栏按钮不是 `btn-primary`；搜索前范围下拉（ADR-065/068）、输入框 320 px、`Input` cleanable、十行分页与行末「查看」（ADR-332）为桌面扩展；协议 / 地址 / RPM / 模型数等宽字沿用 `muted_foreground` 而非源 `accent-text`，表头不吸顶；表单 / 删除确认是窗口级模态层（ADR-068/071/091），无源 `busy` 态、右上角关闭与 Escape；API Key 不回显已存值、改用状态与清除 chip（ADR-037）；RPM 非法值本地按 DAO 校验句拒绝；刷新 `reload_llm` 同时重读模型并同步限流器；查看层为桌面新增（ADR-332）。
+
+## 全局配置页已核对清单（ADR-352）
+
+- 标题栏 / 刷新：五个面板改源式 `panel-titlebar`（标题 + `当前来源: 数据库 / 默认值 / 环境变量` + 独立 `sidebarQuickRefresh*` 刷新按钮）；刷新重读五项配置并只把被点面板写回控件（已修）。顶部保留桌面新增的版本控制默认视图卡（ADR-139）。
+- 面板齐全与顺序：全局最大步数 → 深度思考翻译 → AGENTS.md 项目指令 → 工具确认 → 保留设置，与源 `App.jsx` 一致；删除源没有的 `settings.*` 键行（已修）。
+- 字段 / 提示 / 保存键：改用源键 `maxStepsSet` / `translationModelLabel` / `agentsMdEnabled` + `agentsMdEnabledOn` / `agentsMdEnabledOff` / `agentsMdMaxBytes` / `permissionModeSet` / `retentionSetDays`；提示改 `translationHint` / `permissionModeHint` / `retentionHint`；保存键改各面板 `*Save`；保存按钮改主按钮 `Button::primary()`（已修）。
+- 未变更禁用：`config_changed` 按源规则比较草稿与当前配置，未变更 / 空数字框禁用保存；数字框去掉自造 placeholder，保留 `Input` cleanable（已修）。
+- 回车提交：三个数字框订阅 `InputEvent::Change`（重画禁用态）与 `PressEnter`（调用 `save_config`，源 `<form onSubmit>`）；源无 `autoFocus`，未加自动聚焦（已修 / 已核对）。
+- 范围与校验：沿用 ADR-031 的 `parse_int_input` + DAO 校验：最大步数 1–10000、AGENTS.md 1024–1048576、保留天数 ≥ 0、权限模式严格三档、翻译模型必须存在；错误显示在出错面板表单下方，不静默 clamp（已核对）。
+- 翻译下拉：当前 `model_id` 不在模型列表时保留该 id 作为选项，照源 `!known && current`（已修）。
+- 空态 / 缺数据：缺行时装载器返回代码默认值 + `default` 来源，与源一致；无 `busy` / 保存中态、无保存回执（源也无回执）。
+- 保留的偏离：页头用壳层标题 + `guiSummaryConfig`（ADR-061）；字段与保存按钮同一行、数字框为桌面 `Input`（源 `.form-grid` 纵向 + 原生 `type="number"`）；越界拒绝而非源 JS clamp，且不强制 `step=1024`；空串 / 小数由 `parse_int_input` 拒绝；无 `busy` / `*Saving` 态；错误在面板内而非全局横幅；三个下拉用桌面 `config_dropdown`（ADR-073）且不接管 Enter；保留 ADR-097 隐藏字节上限框；进入页面不重复拉取、live-updates 不覆盖草稿；模型无名时回退 id；无「恢复默认」入口。

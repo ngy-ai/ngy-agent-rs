@@ -608,11 +608,14 @@ pub(crate) struct Shell {
     pub(crate) config_max_steps_input: Entity<InputState>,
     pub(crate) config_agents_md_bytes_input: Entity<InputState>,
     pub(crate) config_retention_days_input: Entity<InputState>,
+    /// 三个数字框的输入订阅：变化让「未变更禁用」重画，回车提交（源 `<form onSubmit>`）。
+    pub(crate) _config_max_steps_subscription: Subscription,
+    pub(crate) _config_agents_md_bytes_subscription: Subscription,
+    pub(crate) _config_retention_days_subscription: Subscription,
     /// The three choices that are not text: which model translates reasoning (or
     /// none), which permission mode is global, and whether AGENTS.md is read. The
-    /// source's forms use a select and a pair of radios for these; the window uses
-    /// chips, the same control the schedule editor uses, so one page does not have
-    /// two ways to pick a value from five.
+    /// source's forms use a `<select>`; the window uses the shared dropdown (ADR-073),
+    /// so one page does not have two ways to pick a value from five.
     pub(crate) config_translation_choice: Option<String>,
     pub(crate) config_permission_choice: Option<String>,
     pub(crate) config_agents_md_enabled: bool,

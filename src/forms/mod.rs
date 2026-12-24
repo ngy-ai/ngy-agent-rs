@@ -411,28 +411,22 @@ pub(crate) fn composer_inputs(
 ///
 /// `default_value` rather than `placeholder`: a placeholder is grey text that looks
 /// like a hint and saves nothing, while these fields are the actual value an operator
-/// confirms or changes. The bounds are enforced by the setters, so the fields only
-/// carry text — a second copy of the ranges here would be a second place to drift.
+/// confirms or changes. The source inputs have no placeholder either — the range lives
+/// in each panel's hint — and the bounds are enforced by the setters, so the fields
+/// only carry text.
 pub(crate) fn config_inputs(
     window: &mut Window,
     cx: &mut Context<Shell>,
     config: &ConfigView,
-    lang: Lang,
 ) -> (Entity<InputState>, Entity<InputState>, Entity<InputState>) {
     let steps = cx.new(|cx| {
-        InputState::new(window, cx)
-            .default_value(config.max_steps.max_steps.to_string())
-            .placeholder("1–10000")
+        InputState::new(window, cx).default_value(config.max_steps.max_steps.to_string())
     });
     let bytes = cx.new(|cx| {
-        InputState::new(window, cx)
-            .default_value(config.agents_md.max_bytes.to_string())
-            .placeholder("1024–1048576")
+        InputState::new(window, cx).default_value(config.agents_md.max_bytes.to_string())
     });
     let days = cx.new(|cx| {
-        InputState::new(window, cx)
-            .default_value(config.retention.retention_days.to_string())
-            .placeholder(tr(lang, "guiRetentionKeepAll"))
+        InputState::new(window, cx).default_value(config.retention.retention_days.to_string())
     });
     (steps, bytes, days)
 }
