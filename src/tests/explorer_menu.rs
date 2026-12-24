@@ -150,34 +150,35 @@ fn open_with_is_offered_for_text_files_but_not_media_or_archives() {
 
 #[test]
 fn explorer_menu_items_are_built_through_the_entry_list() {
-    let explorer = include_str!("../pages/code/explorer.rs");
+    let menu_source = include_str!("../pages/code/explorer_menu.rs");
     assert!(
-        explorer
+        menu_source
             .contains("for entry in code_explorer_menu_entries(is_dir, is_html, can_open_with)"),
         "菜单填充必须按纯函数给出的顺序遍历"
     );
     assert!(
-        explorer.contains(
+        menu_source.contains(
             "let is_html = !is_dir && code_preview_kind_for_path(path) == Some(CodePreviewKind::Html);"
         ),
         "HTML 判断必须从路径走统一的文档预览分类"
     );
     assert!(
-        explorer.contains("PopupMenuItem::new(tr(lang, entry.locale_key()).to_string())"),
+        menu_source.contains("PopupMenuItem::new(tr(lang, entry.locale_key()).to_string())"),
         "菜单项必须直接从枚举项取文案"
     );
     assert!(
-        explorer.contains(".icon(Icon::new(entry.icon()))"),
+        menu_source.contains(".icon(Icon::new(entry.icon()))"),
         "每个菜单项都必须挂上枚举给出的图标"
     );
     assert!(
-        explorer.contains("entry_item = entry_item.danger()"),
+        menu_source.contains("entry_item = entry_item.danger()"),
         "删除项必须保留危险态"
     );
     assert!(
-        explorer.contains("this.start_code_live_preview_file(&target_path, window, cx)"),
+        menu_source.contains("this.start_code_live_preview_file(&target_path, window, cx)"),
         "「实时预览」菜单项必须打开被点的那个文件，而不是复用「⋯」菜单的入口挑选"
     );
+    let explorer = include_str!("../pages/code/explorer.rs");
     assert!(
         explorer.contains(
             "let menu_can_open_with = !entry.is_dir && code_explorer_can_open_with(&entry.path);"
@@ -185,11 +186,11 @@ fn explorer_menu_items_are_built_through_the_entry_list() {
         "行菜单的「打开方式…」开关必须走统一的文件类型判断"
     );
     assert!(
-        explorer.contains("this.open_code_open_with_palette(&target_path, window, cx)"),
+        menu_source.contains("this.open_code_open_with_palette(&target_path, window, cx)"),
         "「打开方式…」必须打开命令面板并传入被点的文件"
     );
     assert!(
-        explorer.contains("window.defer(cx, move |window, cx|"),
+        menu_source.contains("window.defer(cx, move |window, cx|"),
         "命令面板要等右键菜单收掉后再开，焦点才能还给原处"
     );
 }

@@ -74,7 +74,7 @@ fn focus_returns_to_the_next_editor_or_the_editor_pane_after_ctrl_w() {
         );
     }
 
-    let editor = include_str!("../pages/code/editor.rs");
+    let editor = include_str!("../pages/code/editor_close.rs");
     let close_start = editor
         .find("pub(crate) fn close_active_code_tab")
         .expect("close_active_code_tab");
