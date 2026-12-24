@@ -23,13 +23,17 @@ pub(crate) mod changes;
 pub(crate) mod code_session_picker;
 pub(crate) mod composer;
 pub(crate) mod composer_draft;
+pub(crate) mod composer_mention;
+pub(crate) mod composer_pickers;
 pub(crate) mod composer_rich;
 pub(crate) mod composer_rich_ui;
+pub(crate) mod console_selection;
 pub(crate) mod detail;
 pub(crate) mod event_detail;
 pub(crate) mod event_detail_render;
 pub(crate) mod event_log;
 pub(crate) mod event_text;
+pub(crate) mod event_toolbar;
 mod events;
 pub(crate) mod file_index;
 pub(crate) mod live;
@@ -44,9 +48,9 @@ mod sessions;
 mod task_list;
 mod task_list_title;
 pub(crate) mod translation;
-pub(crate) use actions::workspace_header_child_index;
+pub(crate) use console_selection::workspace_header_child_index;
 #[cfg(test)]
-pub(crate) use actions::{
+pub(crate) use console_selection::{
     folded_workspaces_for, kept_workspace_for_restore, newest_workspace_session,
 };
 pub(crate) use changes::TaskChangesState;

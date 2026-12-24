@@ -378,7 +378,8 @@ fn draft_and_model_memory_are_wired_into_the_composer_lifecycle() {
     assert!(runtime.contains("self.composer_pre_edit_draft = None;"));
 
     let composer = include_str!("../pages/tasks/composer.rs");
-    assert!(composer.contains("this.remember_composer_model(&id);"));
+    let pickers = include_str!("../pages/tasks/composer_pickers.rs");
+    assert!(pickers.contains("this.remember_composer_model(&id);"));
     assert!(composer.contains("resolve_remembered_model(models, picked)"));
 
     let actions = include_str!("../pages/tasks/actions.rs");

@@ -54,7 +54,11 @@ fn event_log_wiring_keeps_paging_filter_and_bulk_controls() {
     ] {
         assert!(log.contains(needle), "event_log.rs missing {needle}");
     }
-    let events = include_str!("../pages/tasks/events.rs");
+    let events = format!(
+        "{}{}",
+        include_str!("../pages/tasks/events.rs"),
+        include_str!("../pages/tasks/event_toolbar.rs")
+    );
     for needle in [
         "eventFilterAllCategories",
         "eventFilterSelectAll",

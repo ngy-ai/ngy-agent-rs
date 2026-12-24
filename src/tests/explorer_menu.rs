@@ -196,7 +196,7 @@ fn explorer_menu_items_are_built_through_the_entry_list() {
 
 #[test]
 fn add_to_composer_uses_the_composer_skill_button_icon() {
-    let composer = include_str!("../pages/tasks/composer.rs");
+    let composer = include_str!("../pages/tasks/composer_pickers.rs");
     assert!(
         composer.contains(".icon(gpui_kit::assets::IconName::Sparkles)"),
         "输入框技能按钮仍是 Sparkles；如果换了图标，右键菜单的「添加到当前对话框」要跟着换"
