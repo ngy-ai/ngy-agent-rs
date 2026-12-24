@@ -5,6 +5,7 @@
 //! 标题栏的控件与后续的编程模式会话切换器都在这里。
 
 use crate::*;
+use gpui_kit::component::Disableable as _;
 
 impl Shell {
     pub(crate) fn task_list_title(
@@ -98,6 +99,7 @@ impl Shell {
                             .compact()
                             .icon(gpui_kit::assets::IconName::Trash)
                             .tooltip(tr(lang, "taskListBatchDelete"))
+                            .disabled(self.selected_task_ids.is_empty())
                             .on_click(move |_, _, cx| {
                                 let target = delete_target.clone();
                                 let _ = target.update(cx, |this, cx| {

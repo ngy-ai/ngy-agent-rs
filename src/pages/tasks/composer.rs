@@ -12,6 +12,7 @@
 //! executor, and while that run is active it swaps to the stop button (ADR-100,
 //! superseding ADR-041 for sending).
 
+use gpui_kit::component::Disableable as _;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::progress::ProgressCircle;
 use gpui_kit::component::tooltip::Tooltip;
@@ -25,6 +26,7 @@ impl Shell {
         let lang = self.lang;
         let weak: WeakEntity<Self> = cx.weak_entity();
         let picked_skills = self.composer_skill_count(cx);
+        let prompt_state = composer_prompt_state(&self.composer_prompt(cx).0);
         let editing = self.composer_editing.is_some();
         let title = if editing {
             tr(lang, "taskComposerEditTitle")
@@ -38,9 +40,7 @@ impl Shell {
         // not per keystroke, and keeping it out of the toolbar leaves the whole
         // bottom row for the pickers and the send button.
         let mut header_right = h_flex().items_center().gap_1().flex_shrink_0();
-        if !self.data.agents.is_empty() || !self.data.models.is_empty() {
-            header_right = header_right.child(self.permission_dropdown(weak.clone()));
-        }
+        header_right = header_right.child(self.permission_dropdown(weak.clone()));
         header_right = header_right.children(editing.then(|| {
             Button::new("composer-cancel-edit")
                 .ghost()
@@ -89,10 +89,8 @@ impl Shell {
             .min_w(px(0.))
             .flex_wrap()
             .child(self.skills_button(weak.clone(), picked_skills))
-            .child(self.attach_button(weak.clone()));
-        if !self.data.agents.is_empty() {
-            left = left.child(self.agent_dropdown(weak.clone()));
-        }
+            .child(self.attach_button(weak.clone()))
+            .child(self.agent_dropdown(weak.clone()));
         if !self.data.models.is_empty() {
             left = left.child(self.model_dropdown(weak.clone()));
         }
@@ -101,7 +99,7 @@ impl Shell {
             .gap_1()
             .flex_shrink_0()
             .child(self.context_meter(theme))
-            .child(self.send_button(weak.clone()));
+            .child(self.send_button(weak.clone(), prompt_state.send_disabled));
 
         // The pane's height budget is tight at the default window size (the turn
         // list's `flex_1` gives the composer what is left), so every vertical
@@ -142,7 +140,16 @@ impl Shell {
         if self.composer_mention.is_some() {
             composer = composer.child(self.composer_mention_panel(theme, weak.clone()));
         }
-        composer = composer.child(textarea).child(
+        composer = composer.child(textarea);
+        if prompt_state.too_long {
+            composer = composer.child(div().text_xs().text_color(theme.red).child(format!(
+                "{} ({}/{})",
+                tr(lang, "taskFormQueryTooLong"),
+                prompt_state.chars,
+                agent_rs::history::MAX_MESSAGE_CHARS
+            )));
+        }
+        composer = composer.child(
             h_flex()
                 .items_center()
                 .justify_between()
@@ -170,7 +177,7 @@ impl Shell {
     /// flight — the source composer swaps the same two icons on `composerRunning`.
     /// Sending launches through `agent-rs`; stopping asks the run to stop and settles
     /// the row at the click (ADR-100).
-    fn send_button(&self, weak: WeakEntity<Self>) -> AnyElement {
+    fn send_button(&self, weak: WeakEntity<Self>, disabled: bool) -> AnyElement {
         let lang = self.lang;
         if self.task_runtime.active.is_some() {
             return Button::new("composer-stop")
@@ -192,6 +199,7 @@ impl Shell {
             .compact()
             .icon(gpui_kit::assets::IconName::SendHorizontal)
             .tooltip(tr(lang, "taskFormCreate"))
+            .disabled(disabled)
             .on_click(move |_, window, cx| {
                 let target = weak.clone();
                 let _ = target.update(cx, |this, cx| {
@@ -208,7 +216,6 @@ impl Shell {
     pub(crate) fn context_meter(&self, theme: &Theme) -> AnyElement {
         context_meter_view(theme, self.lang, self.context_usage.as_ref())
     }
-
 }
 
 /// 上下文徽章本体与悬停明细。抽成自由函数，测试可以直接钉住文案，窗口只负责
@@ -360,6 +367,26 @@ pub(crate) fn context_meter_tip(usage: &dao_rs::ContextUsage, lang: Lang) -> Con
 /// still exists, otherwise fall back to the first model the picker shows.
 pub(crate) fn effective_model_id(models: &[Model], picked: Option<&str>) -> Option<String> {
     super::composer_draft::resolve_remembered_model(models, picked)
+}
+
+/// The composer's send gate, shared by the rendered button and `send_composer` so
+/// the two can never disagree: blank prompts and prompts over the message limit
+/// stay unsent, and the live error can show the same count the server checks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ComposerPromptState {
+    pub(crate) chars: usize,
+    pub(crate) too_long: bool,
+    pub(crate) send_disabled: bool,
+}
+
+pub(crate) fn composer_prompt_state(prompt: &str) -> ComposerPromptState {
+    let chars = prompt.chars().count();
+    let too_long = chars > agent_rs::history::MAX_MESSAGE_CHARS;
+    ComposerPromptState {
+        chars,
+        too_long,
+        send_disabled: prompt.trim().is_empty() || too_long,
+    }
 }
 
 /// `formatContextPercent` from `utils/contextUsage.js`: always one decimal, and

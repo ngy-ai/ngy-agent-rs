@@ -60,35 +60,68 @@ impl Shell {
     /// the first one when nothing was picked — the source's `effectiveAgentId`.
     pub(crate) fn agent_dropdown(&self, weak: WeakEntity<Self>) -> AnyElement {
         let lang = self.lang;
-        let options: Vec<SelectOption> = self
-            .data
-            .agents
-            .iter()
-            .map(|agent| {
-                let target = weak.clone();
-                let id = agent.agent_id.clone();
-                let label = if agent.name.is_empty() {
-                    agent.agent_id.clone()
-                } else {
-                    agent.name.clone()
-                };
-                SelectOption {
-                    label: label.clone(),
-                    active: self.composer_agent.as_deref() == Some(id.as_str()),
-                    pick: Rc::new(move |_, _, cx| {
-                        let id = id.clone();
-                        let _ = target.update(cx, |this, cx| {
-                            this.composer_agent = Some(id);
-                            cx.notify();
-                        });
-                    }),
-                }
-            })
-            .collect();
+        let agents = Rc::new(self.data.agents.clone());
+        let weak = Rc::new(weak);
+        let selected = self
+            .composer_agent
+            .clone()
+            .or_else(|| self.data.agents.first().map(|agent| agent.agent_id.clone()));
         let label = self
             .effective_agent_name()
             .unwrap_or_else(|| tr(lang, "taskFormAgent").to_string());
-        dropdown_button("composer-agent", label, options, Anchor::TopLeft)
+        let current_icon = selected
+            .as_deref()
+            .and_then(|id| self.data.agents.iter().find(|agent| agent.agent_id == id))
+            .map(|agent| agent_icon_name(agent_icon_key(agent)));
+        let mut button = Button::new("composer-agent")
+            .outline()
+            .compact()
+            .text_xs()
+            .label(label)
+            .tooltip(tr(lang, "taskFormAgent"));
+        if let Some(icon) = current_icon {
+            button = button.icon(icon);
+        }
+        button
+            .dropdown_caret(true)
+            .dropdown_menu_with_anchor(Anchor::TopLeft, move |menu, _, _| {
+                let agents = agents.clone();
+                let weak = weak.clone();
+                let selected = selected.clone();
+                let mut menu = menu.min_w(px(220.)).max_h(px(320.)).scrollable(true);
+                for agent in agents.iter() {
+                    let target = weak.clone();
+                    let id = agent.agent_id.clone();
+                    let active = selected.as_deref() == Some(id.as_str());
+                    let icon = agent_icon_name(agent_icon_key(agent));
+                    menu = menu.item(
+                        PopupMenuItem::new(agent_display_name(agent, lang))
+                            .icon(Icon::new(icon))
+                            .checked(active)
+                            .on_click(move |_, _, cx| {
+                                let id = id.clone();
+                                let _ = target.update(cx, |this, cx| {
+                                    this.composer_agent = Some(id);
+                                    cx.notify();
+                                });
+                            }),
+                    );
+                }
+                let create_target = weak.clone();
+                menu.item(
+                    PopupMenuItem::new(tr(lang, "agentCreateOption").to_string()).on_click(
+                        move |_, window, cx| {
+                            let target = create_target.clone();
+                            let _ = target.update(cx, |this, cx| {
+                                this.navigate_to(Page::Agents);
+                                this.open_agent_create(window, cx);
+                                cx.notify();
+                            });
+                        },
+                    ),
+                )
+            })
+            .into_any_element()
     }
 
     /// The composer's model picker, same shape: the selected model or the first.
@@ -178,13 +211,7 @@ impl Shell {
             .agents
             .iter()
             .find(|agent| agent.agent_id == id)
-            .map(|agent| {
-                if agent.name.is_empty() {
-                    agent.agent_id.clone()
-                } else {
-                    agent.name.clone()
-                }
-            })
+            .map(|agent| agent_display_name(agent, self.lang))
     }
 
     /// The model the picker shows, same rule as `effective_agent_name`.

@@ -5,8 +5,8 @@
 use gpui_kit::Focusable as _;
 use gpui_kit::assets::IconName;
 
-use super::composer_rich_ui::composer_spans;
 use super::composer_rich::*;
+use super::composer_rich_ui::composer_spans;
 use super::file_index::{MAX_INDEXED_FILES, list_workspace_files};
 use crate::*;
 
@@ -228,14 +228,33 @@ impl Shell {
         panel.into_any_element()
     }
 
-    /// 面板开着时的键盘路径。返回 `true` 表示这个键已经被面板消费，调用方
-    /// 负责 `stop_propagation`，输入框不会同时移动光标或换行。
-    pub(crate) fn handle_composer_mention_key(
+    /// 输入区的键盘路径：Ctrl/Cmd+Enter 提交（源 `onQueryKeyDown`），候选面板
+    /// 开着时再处理 Esc / ↑↓ / Enter / Tab。返回 `true` 表示调用方要
+    /// `stop_propagation`，输入框不会同时移动光标或换行。
+    pub(crate) fn handle_composer_key(
         &mut self,
         keystroke: &Keystroke,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        let modifiers = keystroke.modifiers;
+        let key = keystroke.key.to_ascii_lowercase();
+        if (modifiers.control || modifiers.platform)
+            && !modifiers.alt
+            && !modifiers.shift
+            && key == "enter"
+        {
+            if !self
+                .composer_query
+                .read(cx)
+                .focus_handle(cx)
+                .is_focused(window)
+            {
+                return false;
+            }
+            self.send_composer(window, cx);
+            return true;
+        }
         let Some(mention) = self.composer_mention.as_mut() else {
             return false;
         };
@@ -247,11 +266,9 @@ impl Shell {
         {
             return false;
         }
-        let modifiers = keystroke.modifiers;
         if modifiers.control || modifiers.alt || modifiers.platform {
             return false;
         }
-        let key = keystroke.key.to_ascii_lowercase();
         match key.as_str() {
             "escape" => {
                 self.composer_mention = None;

@@ -7,7 +7,7 @@
 | 页面 | Rust 入口 | 源组件 | 状态 | 证据 |
 |---|---|---|---|---|
 | 概览 | `src/pages/overview.rs` + `src/ui/overview_cards.rs` | `pages/OverviewPage.jsx` | **已对照**（2026-12-23） | ADR-341 |
-| 任务台 | `src/pages/tasks/` | `App.jsx`（TaskConsole / TaskDetailPage）+ `components/Task*`、`Event*`、`SessionTabs` | 待对照 | ADR-086/087/088/162 等零散 |
+| 任务台 | `src/pages/tasks/`、`src/event_window.rs`、`src/task_window.rs` | `App.jsx`（TaskConsole / TaskDetailPage / TaskList / TaskDetail）+ `components/Task*`、`Event*`、`SessionTabs`、`TodoPanel`、`TaskComposer`、`AgentPicker`、`SkillPicker`、`ContextMeter` | **已对照**（2026-12-24） | ADR-355（承接 ADR-086/087/088/114/121/162/222/273 等） |
 | 定时任务 | `src/pages/schedules.rs`、`schedules_modal.rs`、`forms/schedule*.rs` | `pages/ScheduledTasksPage.jsx` + `components/scheduled/*` | **已对照**（2026-12-24） | ADR-342 |
 | 工作区 | `src/pages/workspaces.rs`、`forms/workspace.rs` | `components/admin/WorkspaceManager.jsx` | **已对照**（2026-12-24） | ADR-344 |
 | 智能体 | `src/pages/agents.rs`、`agents_modal.rs`、`forms/agent*.rs` | `components/admin/AgentManager.jsx` + `AgentDetail` / `AgentCheckList` | **已对照**（2026-12-24） | ADR-346 |
@@ -151,3 +151,14 @@
 - 参数行与回车：参数移除按钮常显 `×`、只剩一行时禁用；工具 / 理由 / 参数单行框回车都提交（源 `<form onSubmit>`）（已修）。
 - 源核对：`DenyListManager.jsx` 只 import React，没有引用 `shared.jsx` / `permissionOptions.js`；源没有搜索框、工具 / 参数筛选、分页、批量、导入或查看层；源只有 `onCreate` / `onDelete`，没有编辑。
 - 保留的偏离：页头用壳层标题 `menuDenyList` + `guiSummaryDenylist`（ADR-061），SQLite 迁移后无 `denyListPath`（ADR-205/263）；表单 / 删除确认是窗口级模态层（ADR-075），编辑是桌面扩展；规则是 ADR-102 五列表格（多出匹配方式徽标、`field =`、理由 `-`、编辑按钮）；表单字段顺序沿用 ADR-076、参数行是块布局；两个选择器与匹配方式用 `dropdown_button`（ADR-078/095/096）；参数行无 `denyListArgMatch` aria-label；保留桌面工具提示 `guiDenyToolHint` / `guiDenyToolRegexHint`，不再显示 `guiDenyArgsHint` 补充句；有取消、清空按钮与模态内错误；无 `busy` / `denyListSubmitting` 态；无法解析条目用红色（源 warning）、空态用 `empty_note`；刷新重读两表，进入页面不重读而靠启动加载 + live updates + 手动刷新；删除失败红字留页内；源无搜索 / 过滤 / 分页。
+
+## 任务台页已核对清单（ADR-355）
+
+- 入口与状态来源：源 `App.jsx` 的 `TaskConsole` / `TaskDetailPage` / `TaskList` / `TaskDetail` 持有会话、任务、事件、选中任务、页签、搜索、分页、批量勾选与 composer；分拆组件 `SessionTabs`、`TaskToolbarActions`、`TaskRowActions`、`TaskPromptPanel`、`TaskResultPanel`、`TaskChangesDialog`、`TaskBoardPanel`、`TodoPanel`、`TaskComposer`、`AgentPicker`、`SkillPicker`、`ContextMeter`、`EventTimeline`、`EventFilterBar`、`EventDetail`、`EventFriendlyView`、`EventTextBlock`。Rust 对应 `Shell` + `TaskPaneState` + `pages/tasks/`（含并行拆分后的 `composer_mention` / `composer_pickers` / `event_toolbar` / `console_selection`）、`event_window.rs`、`task_window.rs`、`forms/mod.rs` 与 `shell/construct*.rs`。
+- 标题栏 / 任务列表：批量删除在未勾选时禁用（源 `disabled={selectedCount === 0}`，已修）；刷新 / 批量删除 / 桌面「折叠全部」保留；搜索、每页 12 条、页尾全选与已选计数、行首勾选、行内「⋯」六项菜单、运行中禁用编辑 / 重跑 / 分支 / 撤销、删除确认与批量删除确认均已对齐；单页隐藏 pager、行内无事件数（ADR-148）、无智能体图标、标题截断 / tooltip 与源不同，记为偏离。
+- 任务详情 / 结果 / 计划 / 任务板：基础 / 运行时事实、可折叠提示词、结果渲染 / 源码、Tokens 与耗时、复制 / 全屏 / 新窗口 / 查看变更、待办完成数与清空、任务板排序与阻塞 / 负责人均已核对；结果复制态保持、结构化结果统一文本化、Monaco 换 `code_block` / Markdown 子集、待办折叠只存窗口内存、待办 / 任务板紧凑标记与缺少源 tooltip、UTC 原文时间，记为偏离。
+- 输入区：空提示词 / 超长时禁用发送并实时显示 `taskFormQueryTooLong (len/8000)`（已修，渲染与 `send_composer` 共用 `composer_prompt_state`）；`Ctrl/Cmd+Enter` 提交（已修，两处构造入口同步）；智能体选择器显示图标、内置译名与「+ 创建智能体」入口（已修），权限选择器始终显示；技能选择器仍为普通菜单（无源搜索 / 描述 / 导入）、引用 chip 替代源内联展开块、取消编辑为图标按钮、无读数时显示空上下文环，记为偏离。
+- 事件日志 / 事件详情：无事件用 `taskEventsNoRecords`（已修）；页脚始终画「加载更多」按钮，无下一页时禁用并附「没有更多」（已修）；事件全屏标题栏补分类徽章与时间（已修）；友好展示在无字段 / 分区时显示 `noDetails`、空字符串字段显示 `—`（已修）；类别菜单内联、批量按钮仅图标、翻译按钮在面板标题栏、折叠卡片不显示全屏按钮、原始文本按视口定高、友好展示纯文本，记为偏离。
+- 会话列：工作区分组 / 作用域条 / 排序 / 10 行「查看更多」/ 右键五项菜单 / 重命名与删除模态 / 复制根路径回执 / 任务组 / 两个搜索框均已核对；源当前行是名称 + 数量徽标、无日期，Rust 按 ADR-088/090 显示日期并去掉徽标；源「工作空间 N」可点进管理页，Rust 按 ADR-166 改为新建入口；组头菜单合并 / 悬停显示（ADR-150/177/179）、复制回执位置（ADR-112）、搜索为桌面新增（ADR-248/254），均记偏离。
+- 保留的桌面形态：合并单面板 + Accordion（ADR-121/122/149/151）、会话列 / 停靠 / 文件列可拖宽、任务面板全屏 / 新窗口、事件 / 任务独立快照窗口（ADR-121/157/336）、检查点变更内联列表 + diff 页签（ADR-222）、`ContextMeter` 空环（ADR-259）、源时间戳本地化而桌面显示 UTC 原文（ADR-020/021）等。
+- 验证：`cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace --no-fail-fast` 全绿（根包 550 项，全工作区 1087 项）；新增 `tests/tasks_audit.rs` 6 项并完成三处变红验证；release + 临时库副本实拍中文默认窗与 1009×600 俄语窄窗，覆盖任务列表 / 详情 / 结果 / 计划 / 任务板 / 事件 / 无详情 / 禁用页脚 / 智能体创建入口；临时实例与目录已清理，真实库未写。

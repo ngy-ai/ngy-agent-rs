@@ -269,7 +269,7 @@ impl TaskWindow {
         let lang = payload.lang;
         let mut body = v_flex().w_full().min_w(px(0.)).gap_2();
         if payload.events.is_empty() {
-            body = body.child(empty_note(theme, tr(lang, "guiRoundNoEvents")));
+            body = body.child(empty_note(theme, tr(lang, "taskEventsNoRecords")));
         }
         for event in &payload.events {
             body = body.child(

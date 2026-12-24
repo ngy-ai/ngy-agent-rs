@@ -133,7 +133,7 @@ impl Shell {
             TaskTab::Events => {
                 let mut body = v_flex().w_full().min_w(px(0.)).gap_1().pt_2();
                 if self.events.is_empty() {
-                    body = body.child(empty_note(theme, tr(self.lang, "guiRoundNoEvents")));
+                    body = body.child(empty_note(theme, tr(self.lang, "taskEventsNoRecords")));
                     return body.into_any_element();
                 }
                 body = body.child(self.event_log_toolbar(theme, weak.clone()));

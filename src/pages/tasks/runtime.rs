@@ -15,6 +15,7 @@
 use std::time::Duration;
 
 use super::TASK_PAGE_SIZE;
+use super::composer::composer_prompt_state;
 use crate::*;
 
 /// 运行中安全节拍：源 `_live_task_updates` 的 `TICK_SECONDS`，每秒只读一次状态列。
@@ -64,11 +65,7 @@ impl Shell {
             return;
         }
         let (query, images) = self.composer_prompt(cx);
-        if query.trim().is_empty() {
-            return;
-        }
-        if query.chars().count() > agent_rs::history::MAX_MESSAGE_CHARS {
-            self.composer_error = Some(tr(self.lang, "taskFormQueryTooLong").to_string());
+        if composer_prompt_state(&query).send_disabled {
             return;
         }
         if let Some(edit_task_id) = self.composer_editing.clone() {

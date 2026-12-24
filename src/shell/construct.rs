@@ -291,7 +291,7 @@ impl Shell {
             };
             let mut handled = false;
             target.update(cx, |this, cx| {
-                handled = this.handle_composer_mention_key(&event.keystroke, window, cx);
+                handled = this.handle_composer_key(&event.keystroke, window, cx);
             });
             if handled {
                 cx.stop_propagation();

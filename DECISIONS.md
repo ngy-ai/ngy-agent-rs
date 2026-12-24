@@ -368,3 +368,4 @@ ADR 正文拆分在 [`docs/adr/`](docs/adr/)：每条 ADR 一个文件，文件�
 | [ADR-352](docs/adr/ADR-352.md) | 全局配置页对齐源 SettingsPanels：面板标题栏、刷新、字段与未变更禁用 | accepted | 2026-12-24 |
 | [ADR-353](docs/adr/ADR-353.md) | 白名单页对齐源 PermissionRulesManager：刷新、搜索与工具下拉、行样式与表单收口 | accepted | 2026-12-24 |
 | [ADR-354](docs/adr/ADR-354.md) | 黑名单页对齐源 DenyListManager：刷新、源键与占位、行样式、回车与移除按钮收口 | accepted | 2026-12-24 |
+| [ADR-355](docs/adr/ADR-355.md) | 任务台页对齐源 TaskConsole / TaskDetailPage：批量删除禁用、输入区限制与快捷键、智能体选择器、事件空态与页脚、友好展示空详情 | accepted | 2026-12-24 |

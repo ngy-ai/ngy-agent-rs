@@ -251,3 +251,4 @@
 - `provider_protocol` 与 `provider_name` 不得互换；事件与 API 里既有的键名 `provider` 保持原样。
 - 一个工具一个包，包名 = 模型可见工具名；实现细节不跨包暴露。
 - 代码与注释用英文。
+| task console page audit | 任务台页对照源 `App.jsx`（`TaskConsole` / `TaskDetailPage` / `TaskList` / `TaskDetail`）与 `SessionTabs` / `Task*` / `Event*` / `TodoPanel` / `TaskComposer` / `AgentPicker` / `SkillPicker` / `ContextMeter` 的收尾：批量删除空选禁用、输入区空 / 超长禁用与实时计数、`Ctrl/Cmd+Enter`、智能体选择器译名 / 图标 / 创建入口、事件无记录文案与禁用加载更多页脚、事件全屏分类 / 时间、友好展示空详情与空值；其余桌面形态偏离记在 ADR-355 | `src/pages/tasks/{composer,composer_pickers,composer_mention,event_toolbar,event_detail,event_detail_render,task_list_title,events,runtime}.rs` + `src/events/describe.rs` + `src/task_window.rs` + `src/shell/construct*.rs`（ADR-355） |

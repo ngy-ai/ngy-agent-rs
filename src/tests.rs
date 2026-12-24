@@ -82,6 +82,7 @@ mod task_changes;
 mod task_detail;
 mod task_prompt;
 mod task_row_menu;
+mod tasks_audit;
 mod tasks_runtime;
 mod text_transforms;
 mod tool_test;

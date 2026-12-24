@@ -48,12 +48,12 @@ mod sessions;
 mod task_list;
 mod task_list_title;
 pub(crate) mod translation;
+pub(crate) use changes::TaskChangesState;
 pub(crate) use console_selection::workspace_header_child_index;
 #[cfg(test)]
 pub(crate) use console_selection::{
     folded_workspaces_for, kept_workspace_for_restore, newest_workspace_session,
 };
-pub(crate) use changes::TaskChangesState;
 pub(crate) use task_list::TaskRowLayout;
 pub(crate) mod workspace_menu;
 

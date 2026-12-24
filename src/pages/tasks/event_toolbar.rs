@@ -2,6 +2,7 @@
 //! collapse, and the load-more footer (`EventFilterBar` / `EventTimeline`).
 
 use crate::*;
+use gpui_kit::component::Disableable as _;
 
 impl Shell {
     /// 任务日志工具栏（ADR-273）：类别多选下拉、内容搜索框、匹配计数与
@@ -197,39 +198,43 @@ impl Shell {
         menu.into_any_element()
     }
 
-    /// 日志页脚：还有更多时给「加载更多」按钮，否则给「没有更多」。
+    /// 日志页脚：源在末尾总是画「加载更多」按钮（没有下一页时禁用），
+    /// 再在按钮右侧补「没有更多」提示。
     pub(crate) fn event_log_footer(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
-        if self.events_has_more {
-            let target = weak.clone();
-            return h_flex()
-                .w_full()
-                .justify_center()
-                .pt_1()
-                .child(
-                    Button::new("events-load-more")
-                        .outline()
-                        .compact()
-                        .label(tr(self.lang, "eventsLoadMore").to_string())
-                        .on_click(move |_, _, cx| {
-                            let target = target.clone();
-                            let _ = target.update(cx, |this, cx| {
-                                this.load_more_events();
-                                cx.notify();
-                            });
-                        }),
-                )
-                .into_any_element();
-        }
-        h_flex()
+        let lang = self.lang;
+        let has_more = self.events_has_more;
+        let target = weak;
+        let mut footer = h_flex()
             .w_full()
+            .items_center()
             .justify_center()
+            .gap_2()
             .pt_1()
             .child(
+                Button::new("events-load-more")
+                    .outline()
+                    .compact()
+                    .label(tr(lang, "eventsLoadMore").to_string())
+                    .disabled(!has_more)
+                    .on_click(move |_, _, cx| {
+                        if !has_more {
+                            return;
+                        }
+                        let target = target.clone();
+                        let _ = target.update(cx, |this, cx| {
+                            this.load_more_events();
+                            cx.notify();
+                        });
+                    }),
+            );
+        if !has_more {
+            footer = footer.child(
                 div()
                     .text_xs()
                     .text_color(theme.muted_foreground)
-                    .child(tr(self.lang, "eventsNoMore")),
-            )
-            .into_any_element()
+                    .child(tr(lang, "eventsNoMore")),
+            );
+        }
+        footer.into_any_element()
     }
 }

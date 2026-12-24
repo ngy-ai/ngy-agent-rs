@@ -156,6 +156,9 @@ impl Ctx<'_> {
                 &[("count", map.len().to_string())],
             ),
             Value::String(text) => {
+                if text.is_empty() {
+                    return self.text("empty");
+                }
                 if let Some(mapped) = self.value_label(key, text) {
                     return mapped;
                 }

@@ -387,14 +387,23 @@ impl Shell {
                             .child(
                                 h_flex()
                                     .items_center()
-                                    .justify_between()
+                                    .gap_2()
                                     .min_w(px(0.))
+                                    .child(event_category_badge(theme, &event.category))
                                     .child(
                                         div()
+                                            .flex_1()
                                             .text_sm()
                                             .text_ellipsis_middle()
                                             .min_w(px(0.))
                                             .child(event.title.clone()),
+                                    )
+                                    .child(
+                                        div()
+                                            .flex_shrink_0()
+                                            .text_xs()
+                                            .text_color(theme.muted_foreground)
+                                            .child(clock_of(&event.timestamp)),
                                     )
                                     .child(
                                         Button::new("event-fullscreen-close")

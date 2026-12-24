@@ -178,6 +178,14 @@ pub(crate) fn raw_json_editor_filling(
 /// The friendly view, laid out: a headline, a short table of facts, then the
 /// sections. Plain text throughout — the source renders Markdown for prose,
 /// which this window's renderer does not carry yet; the words are the same.
+pub(crate) fn friendly_has_body(view: &FriendlyEvent) -> bool {
+    !view.fields.is_empty()
+        || view
+            .sections
+            .iter()
+            .any(|section| section.kind != SectionKind::Thinking)
+}
+
 pub(crate) fn render_friendly(theme: &Theme, view: &FriendlyEvent, lang: Lang) -> Div {
     render_friendly_with(theme, view, lang, None)
 }
@@ -210,7 +218,17 @@ pub(crate) fn render_friendly_with(
     if !view.fields.is_empty() {
         block = block.child(render_rows(theme, &view.fields, lang, context));
     }
-    block.child(render_sections(theme, &view.sections, true, lang, context))
+    if friendly_has_body(view) {
+        block = block.child(render_sections(theme, &view.sections, true, lang, context));
+    } else if !view.empty_text.is_empty() {
+        block = block.child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(view.empty_text.clone()),
+        );
+    }
+    block
 }
 
 fn render_rows(
@@ -258,6 +276,11 @@ fn render_rows(
         if index > 0 {
             line = line.border_t_1().border_color(theme.border);
         }
+        let display = if row.value.is_empty() {
+            "—".to_string()
+        } else {
+            row.value.clone()
+        };
         let value = if let Some((context, names)) = context.and_then(|context| {
             context
                 .recalled_memory_names
@@ -271,7 +294,7 @@ fn render_rows(
                 .filter(|_| row.label == root_label)
                 .map(|root| (context, root))
         }) {
-            render_loaded_agents_md_link(root, &row.value, lang, context)
+            render_loaded_agents_md_link(root, &display, lang, context)
         } else if row.mono {
             // Ids、路径、命令这类值没有可断的词，正常折行而不是省略——
             // 省略会把路径里最有信息量的中段藏掉。
@@ -280,7 +303,7 @@ fn render_rows(
                 .text_xs()
                 .min_w(px(0.))
                 .whitespace_normal()
-                .child(row.value.clone())
+                .child(display)
                 .into_any_element()
         } else {
             div()
@@ -289,7 +312,7 @@ fn render_rows(
                 .min_w(px(0.))
                 .whitespace_nowrap()
                 .text_ellipsis()
-                .child(row.value.clone())
+                .child(display)
                 .into_any_element()
         };
         line = line
