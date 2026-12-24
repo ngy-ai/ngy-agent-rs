@@ -249,6 +249,7 @@ impl Shell {
                     .compact()
                     .icon(IconName::Trash)
                     .tooltip(tr(lang, "codeTerminalClear"))
+                    .accessibility_label(tr(lang, "codeTerminalClear"))
                     .on_click(move |_, _, cx| {
                         let target = clear_target.clone();
                         let _ = target.update(cx, |this, cx| {
@@ -262,6 +263,7 @@ impl Shell {
                     .compact()
                     .icon(IconName::RefreshCw)
                     .tooltip(tr(lang, "codeTerminalRestart"))
+                    .accessibility_label(tr(lang, "codeTerminalRestart"))
                     .on_click(move |_, _, cx| {
                         let target = restart_target.clone();
                         let _ = target.update(cx, |this, cx| {
@@ -275,6 +277,7 @@ impl Shell {
                     .compact()
                     .icon(IconName::X)
                     .tooltip(tr(lang, "codeTerminalHide"))
+                    .accessibility_label(tr(lang, "codeTerminalHide"))
                     .on_click(move |_, _, cx| {
                         let target = hide_target.clone();
                         let _ = target.update(cx, |this, cx| {

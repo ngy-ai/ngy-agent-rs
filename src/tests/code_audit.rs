@@ -170,6 +170,10 @@ fn search_results_open_at_the_matching_line() {
             && search.contains(".disabled(self.code.search_busy || query_empty)"),
         "搜索标题显示命中总数，空查询 / 搜索中禁用按钮"
     );
+    assert!(
+        search.contains("hits.into_iter().filter(|hit| hit.line > 0)"),
+        "文件名命中（line == 0）只用于分组跳转，不单独画命中行"
+    );
     let editor = include_str!("../pages/code/editor.rs");
     assert!(
         editor.contains("pub(crate) fn open_code_file_at_line")

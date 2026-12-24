@@ -119,17 +119,9 @@ impl Shell {
                     .child(button),
             );
         }
-        let body: AnyElement = if self.code.search_busy {
-            v_flex()
-                .p_2()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(tr(lang, "codeSearching")),
-                )
-                .into_any_element()
-        } else if let Some(error) = &self.code.search_error {
+        // 源 `CodeSearchPanel` 在搜索中保留上一次结果（只有按钮改成
+        // `codeSearching` 并禁用），不清空结果区。
+        let body: AnyElement = if let Some(error) = &self.code.search_error {
             v_flex()
                 .p_2()
                 .child(div().text_xs().text_color(theme.red).child(error.clone()))
@@ -231,7 +223,9 @@ impl Shell {
                         });
                     }),
             );
-            for hit in hits {
+            // 源只在命中行里画 `match.line > 0` 的内容命中；`line == 0` 是
+            // 文件名命中，只用于文件分组按钮的跳转，不单独画一行。
+            for hit in hits.into_iter().filter(|hit| hit.line > 0) {
                 let weak = cx.weak_entity();
                 let hit_target = weak;
                 let hit_path = hit.path.clone();

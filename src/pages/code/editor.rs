@@ -224,7 +224,15 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         self.open_code_file(path, window, cx);
-        if line > 0 {
+        // 打开失败（错误条显示在上一页签上方）时不能把上一页签的光标也跳到
+        // 命中行；只有目标页签真的成为当前页签才定位。
+        let opened = match &self.code.root {
+            Some(root) => self
+                .active_tab_ref()
+                .is_some_and(|tab| code_tab_matches_path(root, &tab.path, path)),
+            None => self.active_tab_ref().is_some_and(|tab| tab.path == path),
+        };
+        if opened && line > 0 {
             self.reveal_code_editor_line(line, window, cx);
         }
     }
@@ -451,6 +459,7 @@ impl Shell {
                             .compact()
                             .icon(IconName::X)
                             .tooltip(tr(lang, "dialogClose"))
+                            .accessibility_label(tr(lang, "dialogClose"))
                             .on_click(move |_, _, cx| {
                                 let target = dismiss_target.clone();
                                 let _ = target.update(cx, |this, cx| {
