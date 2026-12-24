@@ -14,5 +14,14 @@
 # Walkthrough screenshots (`tools/shot.py`) are working copies, not sources.
 /.workbuddy/
 
+# Walkthrough screenshots and probe copies live beside the tree; keep them local.
+/shots/
+
+# Local run data (checkpoints, etc.) created while exercising the app.
+/data/
+
+# Python bytecode from the `tools/*.py` helpers.
+__pycache__/
+
 # Release packages produced by `tools/package.ps1` (ADR-283).
 /dist/
