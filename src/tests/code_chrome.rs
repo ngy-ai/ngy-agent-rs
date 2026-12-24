@@ -28,7 +28,7 @@ fn code_top_bar_has_workspace_picker_add_fullscreen_and_side_drag() {
         "codeWorkspaceAdd",
         "codeFullscreenEnter",
         "codeFullscreenExit",
-        "open_code_mode",
+        "request_switch_code_workspace",
         "open_workspace_create",
         "toggle_fullscreen",
     ] {
@@ -36,13 +36,14 @@ fn code_top_bar_has_workspace_picker_add_fullscreen_and_side_drag() {
     }
     let page = include_str!("../pages/code/page.rs");
     for needle in [
+        "open_code_mode",
         "code-side-handle",
         "on_drag_move::<CodeSideDrag>",
         "clamp_code_side_width",
         "side_width: CODE_SIDE_WIDTH",
         "self.workspace_modal(cx)",
     ] {
-        assert!(page.contains(needle), "code/mod.rs missing {needle}");
+        assert!(page.contains(needle), "code/page.rs missing {needle}");
     }
     let pane = include_str!("../pages/code/agent_pane.rs");
     assert!(pane.contains("pub(crate) fn clamp_code_side_width"));

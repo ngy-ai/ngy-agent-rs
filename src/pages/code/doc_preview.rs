@@ -64,7 +64,8 @@ impl Shell {
     pub(crate) fn window_modal_open(&self) -> bool {
         self.code.prompt.is_some()
             || self.code.delete_pending.is_some()
-            || self.code.confirm_leave
+            || self.code.leave_action.is_some()
+            || self.code.pending_close.is_some()
             || self.code.outside_prompt.is_some()
             || self.provider_form_open
             || self.provider_delete_pending.is_some()

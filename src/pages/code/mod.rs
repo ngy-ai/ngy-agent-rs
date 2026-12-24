@@ -118,8 +118,23 @@ pub(crate) struct CodeExplorer {
     /// 相对路径 -> 该文件夹的直接子项；根文件夹记在 `""` 下。
     pub(crate) children: BTreeMap<String, Vec<code_rs::CodeEntry>>,
     pub(crate) expanded: BTreeSet<String>,
-    pub(crate) active: Option<String>,
     pub(crate) error: Option<String>,
+}
+
+/// 带着未保存页签离开编程模式时，确认后要做什么（源 `handleExit` /
+/// `handleSwitchWorkspace` / `createWorkspace` 共用同一句确认）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum CodeLeaveAction {
+    Exit,
+    SwitchWorkspace(String),
+}
+
+/// 关闭未保存页签前的确认：待关闭的页签键，以及确认后是否把焦点交回编辑区
+/// （Ctrl+W 与页签关闭按钮需要，批量关闭不需要）。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct CodeClosePrompt {
+    pub(crate) keys: Vec<String>,
+    pub(crate) focus: bool,
 }
 
 /// 媒体页签的加载阶段：ffprobe 探测中 / 就绪 / 失败。
@@ -273,8 +288,16 @@ pub(crate) struct CodeMode {
     pub(crate) ai_width: f32,
     pub(crate) terminal_open: bool,
     pub(crate) notice: Option<String>,
-    pub(crate) confirm_leave: bool,
+    pub(crate) leave_action: Option<CodeLeaveAction>,
+    /// 关闭未保存页签的确认层（源 `useCodeFiles.js::closePaths` 的
+    /// `window.confirm(codeDiscardChanges)`）。
+    pub(crate) pending_close: Option<CodeClosePrompt>,
     pub(crate) explorer: CodeExplorer,
+    /// 资源管理器列表的滚动句柄：定位文件时把对应行滚进视野。
+    pub(crate) explorer_scroll: ScrollHandle,
+    /// 「在资源管理器中定位」后短暂高亮的行（源 `HIGHLIGHT_MS = 2600`）。
+    pub(crate) explorer_highlight: Option<String>,
+    pub(crate) explorer_highlight_gen: u64,
     pub(crate) search_input: Option<Entity<InputState>>,
     pub(crate) search_subscription: Option<Subscription>,
     pub(crate) search: Option<code_rs::CodeSearchResponse>,

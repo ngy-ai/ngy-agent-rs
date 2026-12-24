@@ -5,6 +5,7 @@
 //! `editor.rs`，这里只负责把页签画出来并把点击送回 `Shell`（ADR-222）。
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::Disableable as _;
 use gpui_kit::component::Selectable as _;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::diff::DiffMode;
@@ -93,6 +94,7 @@ impl Shell {
                     .small()
                     .icon(IconName::Save)
                     .tooltip(tr(lang, "codeSaveShortcut"))
+                    .disabled(!dirty)
                     .when(dirty, |button| button.primary())
                     .on_click(move |_, window, cx| {
                         let target = save_target.clone();
@@ -271,11 +273,7 @@ impl Shell {
                                 let _ = target.update(cx, |this, cx| {
                                     let was_active =
                                         this.code.active_tab.as_deref() == Some(key.as_str());
-                                    this.close_code_tab_path(&key, cx);
-                                    if was_active {
-                                        this.focus_active_code_editor(window, cx);
-                                    }
-                                    cx.notify();
+                                    this.request_close_code_tabs(vec![key], was_active, window, cx);
                                 });
                             }),
                     ),

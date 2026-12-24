@@ -1,46 +1,150 @@
 //! 页签关闭、批量关闭、焦点归还与固定（从 `editor.rs` 拆出，守住单文件行数
 //! 上限）。文件打开 / 保存状态与编辑区绘制仍住在 `editor.rs`。
 
+use super::CodeClosePrompt;
 use crate::*;
+use gpui_kit::Focusable as _;
 
 impl Shell {
     pub(crate) fn close_code_tab_path(&mut self, key: &str, cx: &mut Context<Self>) {
-        let Some(index) = self.code.tabs.iter().position(|tab| tab.key == key) else {
+        if !self.code.tabs.iter().any(|tab| tab.key == key) {
+            return;
+        }
+        self.close_code_tabs_now(&[key.to_string()], cx);
+        self.code.file_error = None;
+        eprintln!("[code] close tab {key}");
+    }
+
+    /// 用户关闭页签（关闭按钮 / Ctrl+W / 页签菜单 / 批量关闭）的统一入口：
+    /// 目标里有未保存的文本页签时先弹 `codeDiscardChanges` 确认层，否则直接关。
+    pub(crate) fn request_close_code_tabs(
+        &mut self,
+        keys: Vec<String>,
+        focus: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let targets: Vec<String> = self
+            .code
+            .tabs
+            .iter()
+            .filter(|tab| keys.iter().any(|key| key == &tab.key))
+            .map(|tab| tab.key.clone())
+            .collect();
+        if targets.is_empty() {
+            return;
+        }
+        if targets
+            .iter()
+            .any(|key| self.code_tab_dirty_by_key(key, cx))
+        {
+            self.code.pending_close = Some(CodeClosePrompt {
+                keys: targets,
+                focus,
+            });
+            cx.notify();
+            return;
+        }
+        self.close_code_tabs_now(&targets, cx);
+        if focus {
+            self.focus_active_code_editor(window, cx);
+        }
+        cx.notify();
+    }
+
+    fn code_tab_dirty_by_key(&self, key: &str, cx: &Context<Self>) -> bool {
+        self.code
+            .tabs
+            .iter()
+            .find(|tab| tab.key == key)
+            .is_some_and(|tab| match &tab.content {
+                CodeTabContent::Text { editor } => {
+                    !tab.read_only && code_tab_dirty(editor.read(cx).value().as_ref(), &tab.saved)
+                }
+                _ => false,
+            })
+    }
+
+    /// 关闭确认层点「确认」：一次关掉待决页签，需要时把焦点交回编辑区。
+    pub(crate) fn confirm_code_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(prompt) = self.code.pending_close.take() else {
             return;
         };
-        let removed = self.code.tabs.remove(index);
-        if matches!(removed.content, CodeTabContent::Text { .. }) && !code_tab_is_untitled(&removed)
-        {
-            self.code.live_preview_shared.remove_buffer(&removed.path);
+        self.close_code_tabs_now(&prompt.keys, cx);
+        if prompt.focus {
+            self.focus_active_code_editor(window, cx);
         }
-        if let CodeTabContent::Web(web) = &removed.content
-            && let Some(view) = &web.view
-        {
-            view.hide();
+        cx.notify();
+    }
+
+    pub(crate) fn cancel_code_close(&mut self, cx: &mut Context<Self>) {
+        self.code.pending_close = None;
+        cx.notify();
+    }
+
+    /// 真正移除页签并清理实时预览缓冲区 / 网页子窗口；单项关闭回落到前一个
+    /// 页签（ADR-137），批量关闭回落到剩余最后一个（对齐源 `closePaths`）。
+    fn close_code_tabs_now(&mut self, keys: &[String], cx: &mut Context<Self>) {
+        if keys.is_empty() {
+            return;
         }
-        if self.code.active_tab.as_deref() == Some(key) {
-            let next = self
-                .code
-                .tabs
-                .get(index.saturating_sub(1))
-                .or_else(|| self.code.tabs.first())
-                .map(|tab| tab.key.clone());
-            self.code.active_tab = next;
+        let active_removed = self
+            .code
+            .active_tab
+            .as_deref()
+            .is_some_and(|active| keys.iter().any(|key| key == active));
+        let single_index = if keys.len() == 1 {
+            self.code.tabs.iter().position(|tab| tab.key == keys[0])
+        } else {
+            None
+        };
+        let mut removed_buffers = Vec::new();
+        for tab in &self.code.tabs {
+            if !keys.iter().any(|key| key == &tab.key) {
+                continue;
+            }
+            if matches!(tab.content, CodeTabContent::Text { .. }) && !code_tab_is_untitled(tab) {
+                removed_buffers.push(tab.path.clone());
+            }
+            if let CodeTabContent::Web(web) = &tab.content
+                && let Some(view) = &web.view
+            {
+                view.hide();
+            }
+        }
+        for path in removed_buffers {
+            self.code.live_preview_shared.remove_buffer(&path);
+        }
+        self.code
+            .tabs
+            .retain(|tab| !keys.iter().any(|key| key == &tab.key));
+        if active_removed {
+            self.code.active_tab = if let Some(index) = single_index {
+                self.code
+                    .tabs
+                    .get(index.saturating_sub(1))
+                    .or_else(|| self.code.tabs.first())
+                    .map(|tab| tab.key.clone())
+            } else {
+                self.code.tabs.last().map(|tab| tab.key.clone())
+            };
         }
         self.code.file_error = None;
         self.reveal_active_code_tab();
         self.sync_code_media_for_active_tab(cx);
         self.stop_code_live_preview_if_unused();
-        eprintln!("[code] close tab {key}");
+        eprintln!(
+            "[code] closed {} tab(s), remaining={}",
+            keys.len(),
+            self.code.tabs.len()
+        );
     }
 
     pub(crate) fn close_active_code_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(path) = self.code.active_tab.clone() else {
             return;
         };
-        self.close_code_tab_path(&path, cx);
-        self.focus_active_code_editor(window, cx);
-        cx.notify();
+        self.request_close_code_tabs(vec![path], true, window, cx);
     }
 
     /// 关闭当前页签后把焦点交回文件编辑器：文本页签直接聚焦正文编辑器，
@@ -90,6 +194,7 @@ impl Shell {
         &mut self,
         key: &str,
         scope: CodeTabCloseScope,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let tabs: Vec<(String, bool)> = self
@@ -102,42 +207,6 @@ impl Shell {
             return;
         };
         let targets = code_tab_close_targets(&tabs, index, scope);
-        if targets.is_empty() {
-            return;
-        }
-        let active_closed = self
-            .code
-            .active_tab
-            .as_deref()
-            .is_some_and(|active| targets.iter().any(|target| target.as_str() == active));
-        let closed_buffers: Vec<String> = self
-            .code
-            .tabs
-            .iter()
-            .filter(|tab| {
-                targets.iter().any(|target| target == &tab.key)
-                    && matches!(tab.content, CodeTabContent::Text { .. })
-                    && !code_tab_is_untitled(tab)
-            })
-            .map(|tab| tab.path.clone())
-            .collect();
-        for path in closed_buffers {
-            self.code.live_preview_shared.remove_buffer(&path);
-        }
-        self.code
-            .tabs
-            .retain(|tab| !targets.iter().any(|target| target == &tab.key));
-        if active_closed {
-            self.code.active_tab = self.code.tabs.last().map(|tab| tab.key.clone());
-            self.code.file_error = None;
-        }
-        self.reveal_active_code_tab();
-        self.sync_code_media_for_active_tab(cx);
-        self.stop_code_live_preview_if_unused();
-        eprintln!(
-            "[code] close tabs scope={scope:?} by={key} remaining={}",
-            self.code.tabs.len()
-        );
-        cx.notify();
+        self.request_close_code_tabs(targets, false, window, cx);
     }
 }

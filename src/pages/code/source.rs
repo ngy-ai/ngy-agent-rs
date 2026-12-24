@@ -3,6 +3,7 @@
 
 use gpui_kit::assets::IconName;
 
+use super::model::code_git_change_badge;
 use crate::*;
 
 impl Shell {
@@ -105,7 +106,9 @@ impl Shell {
                     }),
             );
         let panel = v_flex().size_full().min_h(px(0.)).child(header);
-        let body = if self.code.git_busy {
+        // 源 `CodeSourceControl` 只在还没有任何结果时显示加载提示；点刷新时
+        // 保留旧分支与改动列表，避免面板闪空。
+        let body = if self.code.git_busy && self.code.git.is_none() {
             self.code_source_note(theme, tr(lang, "codeLoading"))
         } else if let Some(error) = &self.code.git_error {
             v_flex()
@@ -203,7 +206,9 @@ impl Shell {
     ) -> AnyElement {
         let mut list = v_flex().gap(px(1.)).w_full();
         for (index, change) in changes.iter().enumerate() {
-            list = list.child(self.code_git_change_row(cx, theme, index, 0, change));
+            // 源列表视图显示完整路径（树形视图才只显示文件名）。
+            let label = change.path.clone();
+            list = list.child(self.code_git_change_row(cx, theme, index, 0, &label, change));
         }
         list.into_any_element()
     }
@@ -282,7 +287,14 @@ impl Shell {
                     );
                 }
                 GitTreeRow::File { depth, change } => {
-                    list = list.child(self.code_git_change_row(cx, theme, index, depth, &change));
+                    let label = change
+                        .path
+                        .rsplit('/')
+                        .next()
+                        .unwrap_or(&change.path)
+                        .to_string();
+                    list = list
+                        .child(self.code_git_change_row(cx, theme, index, depth, &label, &change));
                     index += 1;
                 }
             }
@@ -296,6 +308,7 @@ impl Shell {
         theme: &Theme,
         index: usize,
         depth: usize,
+        label: &str,
         change: &code_rs::CodeGitChange,
     ) -> Stateful<Div> {
         let weak = cx.weak_entity();
@@ -308,11 +321,10 @@ impl Shell {
             GitChangeTone::Added => theme.primary,
             GitChangeTone::Modified => theme.foreground,
         };
-        let badge = status
-            .chars()
-            .find(|ch| ch.is_ascii_alphabetic())
-            .unwrap_or('?');
+        // 源徽标直接显示 `file.status`（可能是 `??`、`MM` 两个字符）。
+        let badge = code_git_change_badge(&status);
         let name = path.rsplit('/').next().unwrap_or(&path).to_string();
+        let label = label.to_string();
         h_flex()
             .id(SharedString::from(format!(
                 "code-git-change-{path}-{index}"
@@ -327,11 +339,17 @@ impl Shell {
             .child(
                 div()
                     .flex_shrink_0()
-                    .w(px(14.))
+                    .w(px(22.))
+                    .py(px(1.))
+                    .rounded_sm()
+                    .bg(theme.muted)
+                    .flex()
+                    .items_center()
+                    .justify_center()
                     .text_xs()
-                    .font_weight(FontWeight::SEMIBOLD)
+                    .font_weight(FontWeight::BOLD)
                     .text_color(color)
-                    .child(badge.to_string()),
+                    .child(badge),
             )
             .child(
                 // 文件名取路径末段再选图标，`web/package.json` 才能命中 npm 图标。
@@ -348,7 +366,7 @@ impl Shell {
                     .text_xs()
                     .whitespace_nowrap()
                     .text_ellipsis()
-                    .child(name),
+                    .child(label),
             )
             .click(theme, move |_, window, app| {
                 let target = weak.clone();

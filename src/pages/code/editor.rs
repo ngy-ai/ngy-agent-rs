@@ -1,9 +1,11 @@
 //! 编辑区：页签条、当前文件的编辑器和空态。支持 Ctrl+S 保存、Ctrl+W 关页签，
 //! 未保存的页签在标题上带一个点、状态栏写「未保存」。
 
+use gpui_kit::assets::IconName;
+use gpui_kit::component::input::Position;
+
 use super::open_with::code_open_modes_for_path_with;
 use crate::*;
-use gpui_kit::Focusable as _;
 
 impl Shell {
     pub(crate) fn active_tab_ref(&self) -> Option<&CodeTab> {
@@ -36,8 +38,7 @@ impl Shell {
             return;
         };
         if !outside {
-            self.code.explorer.active = Some(path.to_string());
-            self.reveal_code_in_explorer(path, cx);
+            self.expand_code_ancestors(path, cx);
         }
         // 切换工作区后旧页签是绝对路径（ADR-185）：按解析后的绝对路径判重，
         // 切回旧工作区再点同名文件时激活原页签，而不是再开一份。
@@ -213,6 +214,47 @@ impl Shell {
         cx.notify();
     }
 
+    /// 搜索命中打开文件并跳到对应行（源 `CodeSearchPanel` 的
+    /// `onOpenFile(path, line)` + `CodeEditorPane` 的 `revealLineInCenter`）。
+    pub(crate) fn open_code_file_at_line(
+        &mut self,
+        path: &str,
+        line: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_code_file(path, window, cx);
+        if line > 0 {
+            self.reveal_code_editor_line(line, window, cx);
+        }
+    }
+
+    /// 把文本编辑器的光标移到 1 起始的行并尽量滚到视口中间。非文本页签
+    /// （媒体 / 归档 / 二进制 / 网页 / diff）没有可定位的文本行，直接跳过。
+    fn reveal_code_editor_line(&self, line: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(tab) = self.active_tab_ref() else {
+            return;
+        };
+        let CodeTabContent::Text { editor } = &tab.content else {
+            return;
+        };
+        let row = line.saturating_sub(1).min(u32::MAX as usize) as u32;
+        editor.update(cx, |state, cx| {
+            state.set_cursor_position(Position::new(row, 0), window, cx);
+            // 源是 `revealLineInCenter`；`set_cursor_position` 只保证行可见，
+            // 有上次布局的行高与可见行数时再把目标行放到视口中间。
+            if let Some(line_height) = state.line_height() {
+                let visible = state
+                    .visible_row_range()
+                    .map(|range| range.len())
+                    .unwrap_or(1)
+                    .max(1) as f64;
+                let target = (f64::from(row) - visible / 2.0).max(0.0);
+                state.set_scroll_y_f64(-(target * line_height.as_f32() as f64), cx);
+            }
+        });
+    }
+
     /// 从系统资源管理器拖进编辑区的文件（ADR-180）：目录跳过；工作区内文件按
     /// 相对路径立即打开；工作区外文件交给确认层（ADR-181）——用户点「打开」前
     /// 不读、不放页签。
@@ -386,14 +428,37 @@ impl Shell {
             }
         }
         if let Some(error) = &self.code.file_error {
+            let dismiss_target = cx.weak_entity();
             pane = pane.child(
-                div()
+                h_flex()
+                    .items_center()
+                    .gap_2()
                     .px_2()
                     .py_1()
                     .flex_shrink_0()
                     .text_xs()
                     .text_color(theme.red)
-                    .child(error.clone()),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .whitespace_normal()
+                            .child(error.clone()),
+                    )
+                    .child(
+                        Button::new("code-editor-error-dismiss")
+                            .ghost()
+                            .compact()
+                            .icon(IconName::X)
+                            .tooltip(tr(lang, "dialogClose"))
+                            .on_click(move |_, _, cx| {
+                                let target = dismiss_target.clone();
+                                let _ = target.update(cx, |this, cx| {
+                                    this.code.file_error = None;
+                                    cx.notify();
+                                });
+                            }),
+                    ),
             );
         }
         let body = match self.active_tab_ref() {
@@ -407,26 +472,40 @@ impl Shell {
                     self.code_task_diff_view(cx, theme, state, notice.as_deref())
                 }
             },
-            None => v_flex()
-                .flex_1()
-                .min_h(px(0.))
-                .w_full()
-                .items_center()
-                .justify_center()
-                .gap_1()
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(theme.muted_foreground)
-                        .child(tr(lang, "codeEditorEmptyTitle")),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(tr(lang, "codeEditorEmptyHint")),
-                )
-                .into_any_element(),
+            None => {
+                let mut empty = v_flex()
+                    .flex_1()
+                    .min_h(px(0.))
+                    .w_full()
+                    .items_center()
+                    .justify_center()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(theme.muted_foreground)
+                            .child(tr(lang, "codeEditorEmptyTitle")),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(tr(lang, "codeEditorEmptyHint")),
+                    );
+                // 源 `CodeEditorPane` 空态在提示下显示工作区根路径，方便确认
+                // 当前打开的是哪个目录。
+                if !self.code.root_path.is_empty() {
+                    empty = empty.child(
+                        div()
+                            .mt_1()
+                            .text_xs()
+                            .font_family(theme.mono_font_family.clone())
+                            .text_color(theme.muted_foreground)
+                            .child(self.code.root_path.clone()),
+                    );
+                }
+                empty.into_any_element()
+            }
         };
         pane.child(body).into_any_element()
     }

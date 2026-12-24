@@ -2,6 +2,7 @@
 //! 点一条命中打开那个文件。
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::Disableable as _;
 
 use crate::*;
 
@@ -12,10 +13,7 @@ impl Shell {
         };
         let query = input.read(cx).value().trim().to_string();
         if query.is_empty() {
-            self.code.search = None;
-            self.code.search_error = None;
-            self.code.search_busy = false;
-            cx.notify();
+            // 源 `CodeSearchPanel`：空查询直接返回，保留上一次结果。
             return;
         }
         let Some(root) = self.code.root.clone() else {
@@ -65,6 +63,12 @@ impl Shell {
         let lang = self.lang;
         let weak = cx.weak_entity();
         let search_target = weak;
+        let query_empty = self
+            .code
+            .search_input
+            .as_ref()
+            .map(|input| input.read(cx).value().trim().is_empty())
+            .unwrap_or(true);
         let mut header = h_flex()
             .items_center()
             .justify_between()
@@ -77,30 +81,42 @@ impl Shell {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(tr(lang, "codeViewSearch")),
             );
-        if let Some(input) = &self.code.search_input {
+        // 源面板标题右侧是命中总数（不是分组数）；没有结果时不画。
+        if let Some(response) = &self.code.search {
             header = header.child(
-                Button::new("code-search-action")
-                    .ghost()
-                    .compact()
-                    .icon(IconName::Search)
-                    .label(tr(lang, "codeSearchAction"))
-                    .on_click(move |_, _, cx| {
-                        let target = search_target.clone();
-                        let _ = target.update(cx, |this, cx| {
-                            this.run_code_search(cx);
-                        });
-                    }),
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(response.matches.len().to_string()),
             );
-            let _ = input;
         }
         let mut panel = v_flex().size_full().min_h(px(0.)).child(header);
         if let Some(input) = &self.code.search_input {
+            let button = Button::new("code-search-action")
+                .ghost()
+                .compact()
+                .icon(IconName::Search)
+                .label(if self.code.search_busy {
+                    tr(lang, "codeSearching")
+                } else {
+                    tr(lang, "codeSearchAction")
+                })
+                .disabled(self.code.search_busy || query_empty)
+                .on_click(move |_, _, cx| {
+                    let target = search_target.clone();
+                    let _ = target.update(cx, |this, cx| {
+                        this.run_code_search(cx);
+                    });
+                });
             panel = panel.child(
-                div()
+                h_flex()
+                    .items_center()
+                    .gap_2()
                     .px_2()
                     .pb_2()
                     .flex_shrink_0()
-                    .child(Input::new(input).w_full()),
+                    .child(Input::new(input).flex_1().min_w(px(0.)))
+                    .child(button),
             );
         }
         let body: AnyElement = if self.code.search_busy {
@@ -164,11 +180,25 @@ impl Shell {
         let lang = self.lang;
         let groups = code_search_groups(response);
         let mut list = v_flex().p_1().gap_2().w_full();
+        // 源把截断提示放在分组列表前面。
+        if response.truncated {
+            list = list.child(
+                div()
+                    .px_1()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(tr(lang, "codeSearchTruncated")),
+            );
+        }
         for (path, hits) in groups {
             let weak = cx.weak_entity();
-            let name = path.rsplit('/').next().unwrap_or(&path).to_string();
             let file_target = weak;
             let file_path = path.clone();
+            let first_line = hits
+                .iter()
+                .find(|hit| hit.line > 0)
+                .map(|hit| hit.line)
+                .unwrap_or(0);
             let mut group = v_flex().gap(px(1.)).w_full().child(
                 h_flex()
                     .id(SharedString::from(format!("code-search-file-{path}")))
@@ -190,13 +220,13 @@ impl Shell {
                             .font_weight(FontWeight::SEMIBOLD)
                             .whitespace_nowrap()
                             .text_ellipsis()
-                            .child(name),
+                            .child(path.clone()),
                     )
                     .click(theme, move |_, window, app| {
                         let target = file_target.clone();
                         let path = file_path.clone();
                         let _ = target.update(app, |this, cx| {
-                            this.open_code_file(&path, window, cx);
+                            this.open_code_file_at_line(&path, first_line, window, cx);
                             cx.notify();
                         });
                     }),
@@ -235,23 +265,15 @@ impl Shell {
                         .click(theme, move |_, window, app| {
                             let target = hit_target.clone();
                             let path = hit_path.clone();
+                            let line = hit.line;
                             let _ = target.update(app, |this, cx| {
-                                this.open_code_file(&path, window, cx);
+                                this.open_code_file_at_line(&path, line, window, cx);
                                 cx.notify();
                             });
                         }),
                 );
             }
             list = list.child(group);
-        }
-        if response.truncated {
-            list = list.child(
-                div()
-                    .px_1()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(tr(lang, "codeSearchTruncated")),
-            );
         }
         list.into_any_element()
     }

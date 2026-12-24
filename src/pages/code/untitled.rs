@@ -199,7 +199,6 @@ impl Shell {
                         .map(|(head, _)| head)
                         .unwrap_or("");
                     self.reload_code_folder(parent, cx);
-                    self.code.explorer.active = Some(new_path.clone());
                 }
                 eprintln!(
                     "[code] saved untitled as {new_path} ({} bytes)",

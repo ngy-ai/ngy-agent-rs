@@ -174,7 +174,7 @@ fn open_with_palette_uses_gpui_command_inside_a_dialog() {
 fn open_with_palette_hides_native_webview_while_open() {
     let palette = include_str!("../pages/code/open_with/palette.rs");
     let doc_preview = include_str!("../pages/code/doc_preview.rs");
-    let explorer = include_str!("../pages/code/explorer.rs");
+    let explorer_menu = include_str!("../pages/code/explorer_menu.rs");
     assert!(
         palette.contains("self.code.open_with_palette_open = true;"),
         "打开命令面板时要把原生子窗口让位标记置位"
@@ -184,7 +184,7 @@ fn open_with_palette_hides_native_webview_while_open() {
         "窗口级模态判断要包含命令面板，HTML / 实时预览的 WebView2 才会让位"
     );
     assert!(
-        explorer.contains("this.open_code_open_with_palette(&target_path, window, cx)"),
+        explorer_menu.contains("this.open_code_open_with_palette(&target_path, window, cx)"),
         "资源管理器右键菜单要打开同一个命令面板"
     );
 }

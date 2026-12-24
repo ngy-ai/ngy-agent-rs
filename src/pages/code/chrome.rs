@@ -36,8 +36,7 @@ impl Shell {
                         let target = target.clone();
                         let workspace_id = workspace_id.clone();
                         let _ = target.update(app, |this, cx| {
-                            this.open_code_mode(&workspace_id, window, cx);
-                            cx.notify();
+                            this.request_switch_code_workspace(&workspace_id, window, cx);
                         });
                     }),
                 }
@@ -111,19 +110,6 @@ impl Shell {
             )
             .child(div().w(px(1.)).h(px(16.)).bg(theme.border))
             .child(
-                Button::new("code-fullscreen-toggle")
-                    .ghost()
-                    .compact()
-                    .text_xs()
-                    .label(fullscreen_label)
-                    .tooltip(fullscreen_label)
-                    .on_click(move |_, window, _cx| {
-                        window.toggle_fullscreen();
-                        window.refresh();
-                    }),
-            )
-            .child(div().w(px(1.)).h(px(16.)).bg(theme.border))
-            .child(
                 div()
                     .text_xs()
                     .text_color(theme.muted_foreground)
@@ -132,8 +118,9 @@ impl Shell {
             )
             .child(
                 Button::new("code-ai-toggle")
-                    .ghost()
                     .compact()
+                    .when(self.code.ai_open, |button| button.primary())
+                    .when(!self.code.ai_open, |button| button.ghost())
                     .label(tr(
                         lang,
                         if self.code.ai_open {
@@ -153,9 +140,9 @@ impl Shell {
             .child(div().w(px(1.)).h(px(16.)).bg(theme.border))
             .child(
                 Button::new("code-terminal-toggle")
-                    .ghost()
                     .compact()
-                    .icon(IconName::SquareTerminal)
+                    .when(self.code.terminal_open, |button| button.primary())
+                    .when(!self.code.terminal_open, |button| button.ghost())
                     .label(tr(lang, "codeViewTerminal"))
                     .on_click(move |_, window, cx| {
                         let target = terminal_target.clone();
@@ -163,6 +150,20 @@ impl Shell {
                             this.toggle_code_terminal(window, cx);
                             cx.notify();
                         });
+                    }),
+            )
+            .child(div().w(px(1.)).h(px(16.)).bg(theme.border))
+            .child(
+                Button::new("code-fullscreen-toggle")
+                    .compact()
+                    .when(window.is_fullscreen(), |button| button.primary())
+                    .when(!window.is_fullscreen(), |button| button.ghost())
+                    .text_xs()
+                    .label(fullscreen_label)
+                    .tooltip(fullscreen_label)
+                    .on_click(move |_, window, _cx| {
+                        window.toggle_fullscreen();
+                        window.refresh();
                     }),
             )
             .into_any_element()
@@ -265,7 +266,21 @@ impl Shell {
                     .child(self.code.workspace_name.clone()),
             );
         if let Some(tab) = self.active_tab_ref() {
-            let title = code_tab_file_name(tab, lang);
+            // 源状态栏第二段是当前页签的完整路径（未命名 / 网页页签没有磁盘
+            // 路径，退回显示名）；面包屑里已有分段，这里保留完整路径便于复制核对。
+            let path = if code_tab_is_untitled(tab) || code_tab_is_web(tab) {
+                code_tab_file_name(tab, lang)
+            } else {
+                tab.path.clone()
+            };
+            bar = bar.child(
+                div()
+                    .min_w(px(0.))
+                    .max_w(px(420.))
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(path),
+            );
             let detail = match &tab.content {
                 CodeTabContent::Text { editor } => {
                     if code_tab_is_untitled(tab) {
@@ -298,13 +313,7 @@ impl Shell {
                     tr(lang, "codeFileReadOnly")
                 ),
             };
-            bar = bar.child(
-                div()
-                    .min_w(px(0.))
-                    .whitespace_nowrap()
-                    .text_ellipsis()
-                    .child(format!("{} \u{00b7} {}", title, detail)),
-            );
+            bar = bar.child(div().flex_shrink_0().whitespace_nowrap().child(detail));
         }
         if let Some(notice) = &self.code.notice {
             bar = bar.child(
@@ -317,6 +326,13 @@ impl Shell {
                     .child(notice.clone()),
             );
         }
+        // 源状态栏右端是「Ctrl+S 保存」快捷键提示，左侧用弹性空白推开。
+        bar = bar.child(div().flex_1()).child(
+            div()
+                .flex_shrink_0()
+                .whitespace_nowrap()
+                .child(tr(lang, "codeSaveShortcut")),
+        );
         bar.into_any_element()
     }
 }

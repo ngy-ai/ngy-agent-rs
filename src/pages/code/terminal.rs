@@ -191,13 +191,23 @@ impl Shell {
     pub(crate) fn code_terminal_pane(&self, cx: &mut Context<Self>, theme: &Theme) -> AnyElement {
         let lang = self.lang;
         let weak = cx.weak_entity();
-        let menu_target = weak.clone();
+        let clear_target = weak.clone();
+        let restart_target = weak.clone();
+        let hide_target = weak.clone();
         let title = self
             .code
             .terminal
             .as_ref()
             .map(|session| session.shell.clone())
             .unwrap_or_default();
+        // 源 `CodeTerminal` 头部状态：启动中 / 已退出 / 启动失败；活着时不显示。
+        let status = if self.code.terminal_error.is_some() {
+            Some((tr(lang, "codeTerminalFailed"), theme.red))
+        } else if let Some(session) = &self.code.terminal {
+            (!session.alive).then(|| (tr(lang, "codeTerminalClosed"), theme.yellow))
+        } else {
+            Some((tr(lang, "codeTerminalStarting"), theme.muted_foreground))
+        };
         let header = h_flex()
             .items_center()
             .gap_2()
@@ -221,62 +231,75 @@ impl Shell {
                         .child(title),
                 )
             })
+            .when_some(status, |el, (text, color)| {
+                el.child(
+                    h_flex()
+                        .items_center()
+                        .gap_1()
+                        .text_xs()
+                        .text_color(color)
+                        .child(div().size(px(6.)).rounded_full().bg(color))
+                        .child(text),
+                )
+            })
             .child(div().flex_1())
             .child(
-                Button::new("code-terminal-more")
+                Button::new("code-terminal-clear")
                     .ghost()
                     .compact()
-                    .icon(IconName::Ellipsis)
-                    .tooltip(tr(lang, "codeTerminalMore"))
-                    .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
-                        let mut menu = menu.min_w(px(180.));
-                        let w = menu_target.clone();
-                        menu = menu.item(
-                            PopupMenuItem::new(tr(lang, "codeTerminalClear").to_string())
-                                .icon(Icon::new(IconName::Trash))
-                                .on_click(move |_, _, cx| {
-                                    let target = w.clone();
-                                    let _ = target.update(cx, |this, cx| {
-                                        this.code_terminal_clear(cx);
-                                    });
-                                }),
-                        );
-                        let w = menu_target.clone();
-                        menu = menu.item(
-                            PopupMenuItem::new(tr(lang, "codeTerminalRestart").to_string())
-                                .icon(Icon::new(IconName::RefreshCw))
-                                .on_click(move |_, _, cx| {
-                                    let target = w.clone();
-                                    let _ = target.update(cx, |this, cx| {
-                                        this.start_code_terminal(cx);
-                                    });
-                                }),
-                        );
-                        let w = menu_target.clone();
-                        menu = menu.item(
-                            PopupMenuItem::new(tr(lang, "codeTerminalHide").to_string())
-                                .icon(Icon::new(IconName::X))
-                                .on_click(move |_, _, cx| {
-                                    let target = w.clone();
-                                    let _ = target.update(cx, |this, cx| {
-                                        if this.code.open {
-                                            this.code.terminal_open = false;
-                                        } else {
-                                            this.workbench.right_panel = None;
-                                        }
-                                        cx.notify();
-                                    });
-                                }),
-                        );
-                        menu
+                    .icon(IconName::Trash)
+                    .tooltip(tr(lang, "codeTerminalClear"))
+                    .on_click(move |_, _, cx| {
+                        let target = clear_target.clone();
+                        let _ = target.update(cx, |this, cx| {
+                            this.code_terminal_clear(cx);
+                        });
+                    }),
+            )
+            .child(
+                Button::new("code-terminal-restart")
+                    .ghost()
+                    .compact()
+                    .icon(IconName::RefreshCw)
+                    .tooltip(tr(lang, "codeTerminalRestart"))
+                    .on_click(move |_, _, cx| {
+                        let target = restart_target.clone();
+                        let _ = target.update(cx, |this, cx| {
+                            this.start_code_terminal(cx);
+                        });
+                    }),
+            )
+            .child(
+                Button::new("code-terminal-hide")
+                    .ghost()
+                    .compact()
+                    .icon(IconName::X)
+                    .tooltip(tr(lang, "codeTerminalHide"))
+                    .on_click(move |_, _, cx| {
+                        let target = hide_target.clone();
+                        let _ = target.update(cx, |this, cx| {
+                            if this.code.open {
+                                this.code.terminal_open = false;
+                            } else {
+                                this.workbench.right_panel = None;
+                            }
+                            cx.notify();
+                        });
                     }),
             );
-        let body = if let Some(error) = &self.code.terminal_error {
-            v_flex()
-                .p_2()
-                .child(div().text_xs().text_color(theme.red).child(error.clone()))
-                .into_any_element()
-        } else if let Some(session) = &self.code.terminal {
+        let mut body = v_flex().flex_1().min_h(px(0.)).w_full();
+        if let Some(error) = &self.code.terminal_error {
+            body = body.child(
+                div()
+                    .px_2()
+                    .py_1()
+                    .flex_shrink_0()
+                    .text_xs()
+                    .text_color(theme.red)
+                    .child(error.clone()),
+            );
+        }
+        if let Some(session) = &self.code.terminal {
             let display = terminal_display(&session.screen, session.alive, theme);
             let mut lines = v_flex().px_2().py_1().whitespace_nowrap().child(
                 SelectableText::new("code-terminal-text", display.text)
@@ -325,18 +348,17 @@ impl Shell {
                         window.focus(&click_handle, app);
                     });
             }
-            host.into_any_element()
-        } else {
-            v_flex()
-                .p_2()
-                .child(
+            body = body.child(host);
+        } else if self.code.terminal_error.is_none() {
+            body = body.child(
+                v_flex().p_2().child(
                     div()
                         .text_xs()
                         .text_color(theme.muted_foreground)
                         .child(tr(lang, "codeTerminalStarting")),
-                )
-                .into_any_element()
-        };
+                ),
+            );
+        }
         v_flex()
             .w_full()
             .min_h(px(0.))
@@ -346,7 +368,7 @@ impl Shell {
             })
             .when(!self.code.open, |pane| pane.flex_1().h_full())
             .child(header)
-            .child(div().flex_1().min_h(px(0.)).w_full().flex().child(body))
+            .child(body)
             .into_any_element()
     }
 }

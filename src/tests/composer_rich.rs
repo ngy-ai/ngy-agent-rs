@@ -235,13 +235,13 @@ fn the_explorer_menu_and_the_at_picker_build_the_same_file_chip() {
 
 #[test]
 fn explorer_menu_adds_the_file_and_a_chip_click_opens_it() {
-    let explorer = include_str!("../pages/code/explorer.rs");
+    let explorer_menu = include_str!("../pages/code/explorer_menu.rs");
     assert!(
-        explorer.contains("codeMenuAddToComposer"),
+        explorer_menu.contains("codeMenuAddToComposer"),
         "资源管理器文件右键菜单要有「添加到当前对话框」"
     );
     assert!(
-        explorer.contains("add_code_file_to_composer"),
+        explorer_menu.contains("add_code_file_to_composer"),
         "菜单项要走和 @ 相同的 chip 插入路径"
     );
     let composer = include_str!("../pages/tasks/composer.rs");

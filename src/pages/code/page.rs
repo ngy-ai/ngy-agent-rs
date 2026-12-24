@@ -131,9 +131,40 @@ impl Shell {
     /// 离开编程模式前先看有没有未保存页签；有则弹确认层。
     pub(crate) fn request_close_code_mode(&mut self, cx: &mut Context<Self>) {
         if self.code_has_dirty_tabs(cx) {
-            self.code.confirm_leave = true;
+            self.code.leave_action = Some(CodeLeaveAction::Exit);
         } else {
             self.close_code_mode(cx);
+        }
+    }
+
+    /// 顶栏工作区下拉切换（源 `handleSwitchWorkspace`）：选中的就是当前工作区
+    /// 时什么也不做；有未保存页签先问 `codeLeaveWithChanges`，确认后才换上下文。
+    pub(crate) fn request_switch_code_workspace(
+        &mut self,
+        workspace_id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if workspace_id.is_empty() || workspace_id == self.code.workspace_id {
+            return;
+        }
+        if self.code_has_dirty_tabs(cx) {
+            self.code.leave_action =
+                Some(CodeLeaveAction::SwitchWorkspace(workspace_id.to_string()));
+            cx.notify();
+            return;
+        }
+        self.open_code_mode(workspace_id, window, cx);
+    }
+
+    /// 离开确认层点「确认」后的落点：退出编程模式，或换到刚才选中的工作区。
+    pub(crate) fn confirm_code_leave(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.code.leave_action.take() {
+            Some(CodeLeaveAction::Exit) => self.close_code_mode(cx),
+            Some(CodeLeaveAction::SwitchWorkspace(workspace_id)) => {
+                self.open_code_mode(&workspace_id, window, cx);
+            }
+            None => {}
         }
     }
 
@@ -153,9 +184,13 @@ impl Shell {
     }
 
     pub(crate) fn select_code_view(&mut self, view: CodeView, cx: &mut Context<Self>) {
-        self.code.view = view;
-        self.code.side_open = true;
-        if view == CodeView::Source {
+        // 源 `changeView`：再点一次已展开的当前视图就把侧栏折回活动栏宽度；
+        // 侧栏收起时点同一视图重新展开。终端是独立开关，不经过这里。
+        let (next_view, side_open) =
+            code_select_view_target(self.code.view, self.code.side_open, view);
+        self.code.view = next_view;
+        self.code.side_open = side_open;
+        if side_open && next_view == CodeView::Source {
             self.refresh_code_git(cx);
         }
         cx.notify();
@@ -273,7 +308,10 @@ impl Shell {
         if self.code.delete_pending.is_some() {
             root = root.child(self.code_delete_modal(cx));
         }
-        if self.code.confirm_leave {
+        if self.code.pending_close.is_some() {
+            root = root.child(self.code_close_modal(cx));
+        }
+        if self.code.leave_action.is_some() {
             root = root.child(self.code_leave_modal(cx));
         }
         if self.workspace_form_open {

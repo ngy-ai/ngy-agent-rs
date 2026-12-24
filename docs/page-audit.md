@@ -22,7 +22,7 @@
 | 黑名单 | `src/pages/policies_deny.rs`、`forms/deny.rs`、`forms/deny_choices.rs` | `components/admin/DenyListManager.jsx` | **已对照**（2026-12-24） | ADR-354 |
 | 外观与语言 | `src/pages/appearance.rs` | 桌面端新增（源 `ThemeToggle.jsx` / `i18n.js`） | 桌面端新增，不对照 | ADR-051/054/061/063/330 |
 | 文件编辑器配置 | `src/pages/file_editors.rs` | 桌面端新增 | 桌面端新增，不对照 | ADR-218 |
-| 编程模式 | `src/pages/code/` | `pages/CodeModePage.jsx` + `components/code/*` | 待对照 | ADR-111 起 |
+| 编程模式 | `src/pages/code/` | `pages/CodeModePage.jsx` + `components/code/*` | **已对照**（2026-12-24） | ADR-356（承接 ADR-111/124/134/137/149/175/184/193/199/219/224/231/232/238/245/275/277/278/289 等） |
 
 ## 概览页已核对清单（ADR-341）
 
@@ -162,3 +162,17 @@
 - 会话列：工作区分组 / 作用域条 / 排序 / 10 行「查看更多」/ 右键五项菜单 / 重命名与删除模态 / 复制根路径回执 / 任务组 / 两个搜索框均已核对；源当前行是名称 + 数量徽标、无日期，Rust 按 ADR-088/090 显示日期并去掉徽标；源「工作空间 N」可点进管理页，Rust 按 ADR-166 改为新建入口；组头菜单合并 / 悬停显示（ADR-150/177/179）、复制回执位置（ADR-112）、搜索为桌面新增（ADR-248/254），均记偏离。
 - 保留的桌面形态：合并单面板 + Accordion（ADR-121/122/149/151）、会话列 / 停靠 / 文件列可拖宽、任务面板全屏 / 新窗口、事件 / 任务独立快照窗口（ADR-121/157/336）、检查点变更内联列表 + diff 页签（ADR-222）、`ContextMeter` 空环（ADR-259）、源时间戳本地化而桌面显示 UTC 原文（ADR-020/021）等。
 - 验证：`cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace --no-fail-fast` 全绿（根包 550 项，全工作区 1087 项）；新增 `tests/tasks_audit.rs` 6 项并完成三处变红验证；release + 临时库副本实拍中文默认窗与 1009×600 俄语窄窗，覆盖任务列表 / 详情 / 结果 / 计划 / 任务板 / 事件 / 无详情 / 禁用页脚 / 智能体创建入口；临时实例与目录已清理，真实库未写。
+
+## 编程模式页已核对清单（ADR-356）
+
+- 入口与状态来源：源 `CodeModePage.jsx` 持有 `view` / `sideOpen` / `aiOpen` / `terminalOpen` / 宽度 / `tabMenu` / `revealRequest` / `treeReload` / 工作区表单，`useCodeFiles` 持页签与未保存态，`useCodeTerminal` 持真实 shell；Rust 对应 `Shell` + `CodeMode`（`pages/code/mod.rs`）+ `page.rs`（整页装配）+ `explorer` / `explorer_menu` / `search` / `source` / `editor` / `editor_close` / `editor_tabs` / `tab_menu` / `terminal` / `agent_pane` / `preview` / `image_view` / `media_player` / `archive` / `web` / `live_preview` / `untitled` / `open_with` / `task_diff` / `modals`，以及 `crates/code-rs` / `terminal-rs` / `media-rs` / `archive-rs`。
+- 活动栏与侧栏：资源管理 / 搜索 / 版本控制 / 终端四项；点已展开的当前视图折叠侧栏、侧栏收起时再点重新展开（已修）；终端是独立开关（已一致）；侧栏 300（200–480 可拖）、AI 列 340（280–640 可拖）、编辑器保底 320、活动栏 44（源 42，记偏离）。
+- 顶栏：返回（未保存先确认）、工作区标签 + 下拉 + `+` + 根路径、全屏；右侧顺序改回 AI 标签 + 开关 → 终端开关 → 全屏，三个开关打开时高亮（已修）；同工作区不重建、切区 / 新建工作区先问 `codeLeaveWithChanges`（已修）；工作区下拉沿用共享 `dropdown_button`（无根路径副标题，记偏离）；全屏映射窗口全屏（ADR-275）。
+- 资源管理器：懒加载树、页头 `⋯`（刷新 / 实时预览，ADR-219）、行右键（新建文件 / 文件夹、打开、打开方式…、实时预览、添加到当前对话、系统定位、复制相对 / 绝对路径、重命名、删除）；当前行高亮跟随当前页签、目录 `▾` / `▸` 箭头、定位滚动 + 2.6s 高亮、目录双击忽略第二次 click、新建文件即打开（已修）；普通打开自动展开祖先、刷新保留展开目录（记偏离）。
+- 搜索：标题 + 命中总数、输入框 + 按钮、空查询 / 搜索中禁用、搜索中标签、完整路径分组、截断提示在分组前（已修）；点文件分组打开第一条带行号命中、点命中行跳到对应行并尽量居中（已修）；空查询保留上次结果（已修）。
+- 版本控制：树形 / 列表 / 刷新收在 `⋯` 菜单（记偏离）；刷新保留旧状态只在首次加载显示加载（已修）；树形目录先于文件、目录带子树改动数（ADR-118），同层排序沿用 git 输出顺序（记偏离）；列表显示完整路径、徽标原样显示 `status`（已修）；点改动打开文件（已一致）。
+- 编辑区：页签条（folder 样式、文件图标、固定图钉、未保存圆点、关闭按钮、横向滚动、右键菜单）、面包屑（路径段 + 打开方式下拉 + 语言 / 类型）、正文（文本编辑器 / 媒体 / 归档 / 二进制信息卡 / 网页 / diff）、错误条、空态、保存按钮；错误条关闭按钮、空态根路径、保存按钮未修改禁用、状态栏完整路径与 `Ctrl+S 保存` 提示（已修）；搜索命中跳行（已修）。
+- 终端：真实 shell、隐藏保留会话、清屏 / 重启 / 隐藏三按钮、头部启动中 / 已退出 / 失败状态点与文案、错误单独一行（已修）；高度固定 200 不可拖、退出码不写缓冲（记偏离）。
+- 智能体列：标题 + 任务列表（会话切换器 ADR-277）+ 任务详情 / 日志 + composer，拖动列宽；与源 `CodeModePage` 传入的 `aiTaskList` / `aiDetail` / `aiComposer` 同构，保留桌面「智能体」标题行（记偏离）。
+- 保留的偏离：工作区下拉无根路径 / 勾选、顶栏多一条分隔线、AI 列标题行；资源管理器刷新 / 打开自动展开、定位高亮无描边、上下文菜单桌面扩展；版本控制 `⋯` 菜单、树形顺序、文件夹计数、非仓库文案布局；页签条 folder 样式与图标、无目录后缀、面包屑与打开方式下拉、二进制信息卡、`Ctrl+W` 仅编辑区、Monaco 换 `EditorState`、整文件加入聊天；终端高度固定与 VT 屏幕 / 主题 token；媒体 / 图片原生 ffmpeg 与像素变换；未命名页签、网页页签、实时预览、archive、任务 diff、工作区外确认、拖放、检查点等桌面新增均保留。
+- 验证：`cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets --offline -- -D warnings`、`cargo test --workspace --no-fail-fast --offline` 全绿（根包 568 项，全工作区 1105 项）；新增 `tests/code_audit.rs` 9 项并完成三处变红验证；`cargo build --release --offline` 通过；release + 临时库副本实拍中文默认窗与 1009×600 俄语窄窗，覆盖资源管理器 / 打开文件 / 搜索计数与跳行 / 版本控制 / 脏页签关闭确认 / 切工作区确认 / 侧栏折叠 / 终端头部，截图存 `shots/code_356_*.png`（未提交）；真实库未写，临时实例 / 临时库副本 / worktree 已清理。

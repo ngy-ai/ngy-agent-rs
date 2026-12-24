@@ -74,19 +74,27 @@ fn focus_returns_to_the_next_editor_or_the_editor_pane_after_ctrl_w() {
         );
     }
 
-    let editor = include_str!("../pages/code/editor_close.rs");
-    let close_start = editor
+    let close_source = include_str!("../pages/code/editor_close.rs");
+    let close_start = close_source
         .find("pub(crate) fn close_active_code_tab")
         .expect("close_active_code_tab");
-    let close = &editor[close_start..];
+    let close = &close_source[close_start..];
     assert!(
-        close.contains("self.focus_active_code_editor(window, cx)"),
-        "Ctrl+W 关掉当前页签后要恢复文件编辑器的焦点"
+        close.contains("self.request_close_code_tabs(vec![path], true, window, cx)"),
+        "Ctrl+W 关闭当前页签要走带未保存确认的关闭入口，并标记关闭后归还焦点"
     );
-    let focus_start = editor
+    let confirm_start = close_source
+        .find("pub(crate) fn confirm_code_close")
+        .expect("confirm_code_close");
+    let confirm = &close_source[confirm_start..];
+    assert!(
+        confirm.contains("self.focus_active_code_editor(window, cx)"),
+        "确认关闭后要恢复文件编辑器的焦点"
+    );
+    let focus_start = close_source
         .find("pub(crate) fn focus_active_code_editor")
         .expect("focus_active_code_editor");
-    let focus = &editor[focus_start..];
+    let focus = &close_source[focus_start..];
     assert!(
         focus.contains("code_open_mode_uses_text_editor(tab.open_mode)")
             && focus.contains("editor.focus_handle(cx)")
@@ -100,7 +108,7 @@ fn focus_returns_to_the_next_editor_or_the_editor_pane_after_ctrl_w() {
 
     let tabs = include_str!("../pages/code/editor_tabs.rs");
     assert!(
-        tabs.contains("this.focus_active_code_editor(window, cx)"),
-        "点页签关闭按钮关掉当前页签后同样恢复焦点"
+        tabs.contains("this.request_close_code_tabs("),
+        "点页签关闭按钮走带未保存确认的关闭入口（确认后同样恢复焦点）"
     );
 }

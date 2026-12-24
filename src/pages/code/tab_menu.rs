@@ -4,7 +4,7 @@
 //! 菜单挂在页签行上（`ContextMenuExt::context_menu`），打开时按渲染时算好的
 //! 快照填项，动作经 `WeakEntity` 回到 `Shell`：
 //! - 批量关闭（其他 / 左侧 / 右侧 / 全部）跳过固定页签，与源 `useCodeFiles.js`
-//!   的关闭范围同口径，但窗口沿用 `close_code_tab_path` 的直接关闭（不弹确认）；
+//!   的关闭范围同口径；目标里有未保存页签时与源一样先弹 `codeDiscardChanges`；
 //! - 重新打开方式只列窗口真实有的四条路（文本编辑器 / 图片查看器 / 媒体播放器 /
 //!   系统默认应用，ADR-136）；
 //! - 添加到聊天把当前编辑器页签追加成任务窗口里的文件 chip（ADR-194）。
@@ -100,14 +100,15 @@ pub(crate) fn fill_code_tab_menu(
         let target = weak.clone();
         let target_key = key.clone();
         menu = menu.item(
-            PopupMenuItem::new(tr(lang, "codeTabClose").to_string()).on_click(move |_, _, cx| {
-                let target = target.clone();
-                let target_key = target_key.clone();
-                let _ = target.update(cx, |this, cx| {
-                    this.close_code_tab_path(&target_key, cx);
-                    cx.notify();
-                });
-            }),
+            PopupMenuItem::new(tr(lang, "codeTabClose").to_string()).on_click(
+                move |_, window, cx| {
+                    let target = target.clone();
+                    let target_key = target_key.clone();
+                    let _ = target.update(cx, |this, cx| {
+                        this.request_close_code_tabs(vec![target_key], false, window, cx);
+                    });
+                },
+            ),
         );
     }
     for (scope, key_id) in [
@@ -122,11 +123,11 @@ pub(crate) fn fill_code_tab_menu(
         menu = menu.item(
             PopupMenuItem::new(tr(lang, key_id).to_string())
                 .disabled(targets.is_empty())
-                .on_click(move |_, _, cx| {
+                .on_click(move |_, window, cx| {
                     let target = target.clone();
                     let target_key = target_key.clone();
                     let _ = target.update(cx, |this, cx| {
-                        this.close_code_tabs_with(&target_key, scope, cx);
+                        this.close_code_tabs_with(&target_key, scope, window, cx);
                     });
                 }),
         );
@@ -566,7 +567,6 @@ impl Shell {
             self.workbench.right_panel = Some(WorkbenchPanel::Explorer);
             self.workbench.dock_note = None;
         }
-        self.code.explorer.active = Some(path.to_string());
         self.reveal_code_in_explorer(path, cx);
         cx.notify();
     }

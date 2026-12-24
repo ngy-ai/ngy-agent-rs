@@ -299,6 +299,10 @@ impl Shell {
             None => {}
             Some(Err(error)) => self.workspace_write_error = Some(error.detail()),
             Some(Ok(workspace_id)) => {
+                // 源 `CodeModePage.createWorkspace`：编程模式顶栏的「+」建完工作区
+                // 后直接切过去（有未保存页签先问 `codeLeaveWithChanges`）；工作区
+                // 管理页的同名表单不切。
+                let switch_code_mode = editing.is_none() && self.code.open;
                 self.workspace_form_open = false;
                 self.workspace_editing = None;
                 if let Err(error) = self.reload_workspaces() {
@@ -325,6 +329,9 @@ impl Shell {
                     {
                         self.session_scroll.scroll_to_item(index);
                     }
+                }
+                if switch_code_mode {
+                    self.request_switch_code_workspace(&workspace_id, window, cx);
                 }
             }
         }

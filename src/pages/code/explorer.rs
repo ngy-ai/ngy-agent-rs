@@ -2,10 +2,16 @@
 //! 重命名、删除、复制路径、在系统文件管理器中打开；HTML 文件另有实时预览，
 //! ADR-224；文件另有「打开方式…」命令面板，ADR-289）。
 
+use std::time::Duration;
+
 use gpui_kit::assets::IconName;
 
 pub(crate) use super::explorer_menu::*;
+use super::model::code_tree_row_index;
 use crate::*;
+
+/// 源 `CodeExplorer.jsx` 的 `HIGHLIGHT_MS`：定位后行高亮保留 2.6 秒。
+const CODE_EXPLORER_HIGHLIGHT_MS: u64 = 2600;
 
 /// 把一个相对目录与名字拼成新的相对路径（空目录 = 根）。
 pub(crate) fn join_code_path(parent: &str, name: &str) -> String {
@@ -84,20 +90,31 @@ impl Shell {
                     }),
             );
         let rows = self.code_tree_rows_now();
-        let body = if rows.is_empty() {
-            v_flex().p_2().child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(tr(lang, "codeExplorerEmpty")),
-            )
+        // 行必须是滚动容器的直接子项，`ScrollHandle::scroll_to_item` 才能按
+        // 行下标把定位目标滚进视野（源 `row.scrollIntoView`）。
+        let mut scroll = v_flex()
+            .id("code-explorer-scroll")
+            .flex_1()
+            .min_h(px(0.))
+            .overflow_y_scroll()
+            .track_scroll(&self.code.explorer_scroll)
+            .p_1()
+            .gap(px(1.))
+            .w_full();
+        if rows.is_empty() {
+            scroll = scroll.child(
+                v_flex().p_1().child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(tr(lang, "codeExplorerEmpty")),
+                ),
+            );
         } else {
-            let mut list = v_flex().p_1().gap(px(1.)).w_full();
             for (depth, entry) in rows {
-                list = list.child(self.code_explorer_row(cx, theme, depth, entry));
+                scroll = scroll.child(self.code_explorer_row(cx, theme, depth, entry));
             }
-            list
-        };
+        }
         let mut panel = v_flex().size_full().min_h(px(0.)).child(header);
         if let Some(error) = &self.code.explorer.error {
             panel = panel.child(
@@ -110,14 +127,7 @@ impl Shell {
             );
         }
         panel
-            .child(
-                div()
-                    .id("code-explorer-scroll")
-                    .flex_1()
-                    .min_h(px(0.))
-                    .overflow_y_scroll()
-                    .child(body),
-            )
+            .child(scroll)
             // 拖到面板空白处 = 复制到工作区根目录（ADR-182）；文件夹行上的落点
             // 会先接管并停止冒泡。
             .on_drop::<ExternalPaths>(move |paths, _, cx| {
@@ -139,7 +149,17 @@ impl Shell {
     ) -> impl IntoElement {
         let weak = cx.weak_entity();
         let expanded = entry.is_dir && self.code.explorer.expanded.contains(&entry.path);
-        let active = self.code.explorer.active.as_deref() == Some(entry.path.as_str());
+        // 源 `CodeExplorer` 的 `activePath` 就是当前页签路径：切页签、关闭页签
+        // 后高亮跟着走，而不是停在最后一次打开 / 展开的那一项。
+        let active = self
+            .code
+            .active_tab
+            .as_deref()
+            .and_then(|active| self.code.tabs.iter().find(|tab| tab.key == active))
+            .is_some_and(|tab| {
+                !code_tab_is_untitled(tab) && !code_tab_is_web(tab) && tab.path == entry.path
+            });
+        let revealed = self.code.explorer_highlight.as_deref() == Some(entry.path.as_str());
         // Material Icon Theme（ADR-132）：文件与文件夹各自按名字选 SVG，颜色写在
         // SVG 里，所以不挂 `text_color`；尺寸照原网页的 15px。
         let icon_id = if entry.is_dir {
@@ -169,6 +189,27 @@ impl Shell {
             .py(px(3.))
             .rounded_md()
             .when(active, |el| el.bg(theme.accent))
+            .when(revealed, |el| el.bg(theme.primary.opacity(0.14)))
+            .child(
+                // 源行首是 10px 的 ▾ / ▸ 折叠箭头（文件行留同宽空位对齐）。
+                div()
+                    .w(px(10.))
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .when(entry.is_dir, |el| {
+                        el.child(
+                            Icon::new(if expanded {
+                                IconName::ChevronDown
+                            } else {
+                                IconName::ChevronRight
+                            })
+                            .size(px(10.))
+                            .text_color(theme.muted_foreground),
+                        )
+                    }),
+            )
             .child(
                 // 走 `img` 而不是 `Icon`/`svg()`：GPUI 的 `svg()` 把整张图涂成单一字色，
                 // Material 图标的多色填充（Python 蓝黄、Rust 橙、文件夹灰）会全黑。
@@ -185,7 +226,18 @@ impl Shell {
                     .text_ellipsis()
                     .child(entry.name.clone()),
             )
-            .click(theme, move |_, window, app| {
+            .click(theme, move |event, window, app| {
+                // 源 `activateRow`：双击是两次 click，目录只认第一次，否则会
+                // 「展开又立刻折回」；文件行保持每次点击都打开当前页签。
+                if is_dir
+                    && matches!(
+                        event,
+                        ClickEvent::Mouse(mouse)
+                            if mouse.down.click_count > 1 || mouse.up.click_count > 1
+                    )
+                {
+                    return;
+                }
                 let target = click_target.clone();
                 let path = click_path.clone();
                 let _ = target.update(app, |this, cx| {
@@ -309,7 +361,6 @@ impl Shell {
         } else {
             self.code.explorer.expanded.insert(path.to_string());
             self.reload_code_folder(path, cx);
-            self.code.explorer.active = Some(path.to_string());
         }
         cx.notify();
     }
@@ -336,12 +387,11 @@ impl Shell {
     fn reload_code_parent(&mut self, path: &str, cx: &mut Context<Self>) {
         let parent = path.rsplit_once('/').map(|(head, _)| head).unwrap_or("");
         self.reload_code_folder(parent, cx);
-        self.code.explorer.active = Some(path.to_string());
     }
 
     /// 打开搜索 / 版本控制里的文件时把它的祖先目录都展开并补齐列表，让资源
     /// 管理器能看到当前文件（源里 `CodeModePage` 的定位逻辑同一件事）。
-    pub(crate) fn reveal_code_in_explorer(&mut self, path: &str, cx: &mut Context<Self>) {
+    pub(crate) fn expand_code_ancestors(&mut self, path: &str, cx: &mut Context<Self>) {
         // 工作区外的绝对路径不在资源管理器这棵树里（ADR-181）：没有可展开的祖先。
         if code_path_is_outside(path) {
             return;
@@ -352,6 +402,35 @@ impl Shell {
                 self.reload_code_folder(&folder, cx);
             }
         }
+    }
+
+    /// 「在资源管理器中定位」：展开祖先、把目标行滚进视野并短暂高亮
+    /// （源 `revealRequest` + `HIGHLIGHT_MS`）。普通打开文件只展开祖先，不抢高亮。
+    pub(crate) fn reveal_code_in_explorer(&mut self, path: &str, cx: &mut Context<Self>) {
+        if code_path_is_outside(path) {
+            return;
+        }
+        self.expand_code_ancestors(path, cx);
+        self.code.explorer_highlight_gen = self.code.explorer_highlight_gen.wrapping_add(1);
+        let generation = self.code.explorer_highlight_gen;
+        self.code.explorer_highlight = Some(path.to_string());
+        let rows = self.code_tree_rows_now();
+        if let Some(index) = code_tree_row_index(&rows, path) {
+            self.code.explorer_scroll.scroll_to_item(index);
+        }
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(CODE_EXPLORER_HIGHLIGHT_MS))
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                if this.code.explorer_highlight_gen == generation {
+                    this.code.explorer_highlight = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+        cx.notify();
     }
 
     pub(crate) fn reveal_code_path(&mut self, path: &str) {
@@ -365,7 +444,7 @@ impl Shell {
     }
 
     /// 资源管理器输入层的提交：按 `CodePrompt` 发出创建 / 重命名请求。
-    pub(crate) fn submit_code_prompt(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn submit_code_prompt(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(prompt) = self.code.prompt.clone() else {
             return;
         };
@@ -388,6 +467,8 @@ impl Shell {
                     Ok(created) => {
                         self.finish_code_prompt();
                         self.reload_code_parent(&created.path, cx);
+                        // 源 `CodeEntryMenu`：新建文件就是用来写的，建完直接打开。
+                        self.open_code_file(&created.path, window, cx);
                     }
                     Err(error) => {
                         self.code.prompt_error = Some(error.detail);
@@ -419,7 +500,6 @@ impl Shell {
                         .unwrap_or("")
                         .to_string();
                     self.reload_code_folder(&parent, cx);
-                    self.code.explorer.active = Some(renamed.path);
                 }
                 Err(error) => {
                     self.code.prompt_error = Some(error.detail);

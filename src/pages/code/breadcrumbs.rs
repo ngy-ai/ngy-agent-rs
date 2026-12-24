@@ -352,7 +352,6 @@ impl Shell {
                 self.reload_code_folder(path, cx);
             }
         }
-        self.code.explorer.active = Some(path.to_string());
         cx.notify();
     }
 }

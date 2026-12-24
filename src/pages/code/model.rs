@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 use code_rs::{CodeEntry, CodeSearchMatch};
 
+use super::CodeView;
 use super::open_with::CodeOpenMode;
 
 pub(crate) use super::file_kind::{code_format_bytes, code_is_archive_path, code_mime_for_path};
@@ -59,6 +60,26 @@ pub(crate) fn code_tree_rows(
     let mut rows = Vec::new();
     collect_code_rows(root, 0, children, expanded, &mut rows);
     rows
+}
+
+/// 目标路径在当前可见树行里的下标（源 `querySelector('[data-path]')` 后
+/// `scrollIntoView`）；路径不存在或不在已展开的树里返回 `None`。
+pub(crate) fn code_tree_row_index(rows: &[(usize, CodeEntry)], path: &str) -> Option<usize> {
+    rows.iter().position(|(_, entry)| entry.path == path)
+}
+
+/// 源 `CodeModePage.jsx::changeView`：点已展开的当前视图把侧栏折回活动栏，
+/// 点别的视图切换并展开；侧栏已收起时点当前视图重新展开。
+pub(crate) fn code_select_view_target(
+    current_view: CodeView,
+    side_open: bool,
+    clicked: CodeView,
+) -> (CodeView, bool) {
+    if clicked == current_view && side_open {
+        (current_view, false)
+    } else {
+        (clicked, true)
+    }
 }
 
 fn collect_code_rows(
@@ -218,6 +239,18 @@ pub(crate) fn git_change_tone(status: &str) -> GitChangeTone {
         GitChangeTone::Added
     } else {
         GitChangeTone::Modified
+    }
+}
+
+/// 版本控制行左侧的状态徽标（源 `CodeSourceControl.jsx` 直接显示
+/// `file.status`）：去掉两端空白后原样显示，可能是 `??` / `MM` 两个字符；
+/// 空状态退回 `?`。
+pub(crate) fn code_git_change_badge(status: &str) -> String {
+    let trimmed = status.trim();
+    if trimmed.is_empty() {
+        "?".to_string()
+    } else {
+        trimmed.to_string()
     }
 }
 
