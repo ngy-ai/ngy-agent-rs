@@ -360,3 +360,150 @@ fn skill_picker_has_search_description_import_and_source_toolbar_order() {
         assert!(crate::i18n::has_key(lang, "skillImport"));
     }
 }
+
+#[test]
+fn todo_panel_persists_fold_and_carries_source_a11y() {
+    let closed = UiPrefs {
+        todo_panel_open: false,
+        ..UiPrefs::fallback()
+    };
+    let text = ui_prefs_state(&closed);
+    assert!(text.contains("\"todoPanelOpen\":false"), "{text:?}");
+    assert!(!ui_prefs_from_state(&text).todo_panel_open);
+    assert!(ui_prefs_from_state(r#"{"theme":"dark"}"#).todo_panel_open);
+    assert!(UiPrefs::fallback().todo_panel_open);
+
+    let construct = include_str!("../shell/construct.rs");
+    assert!(construct.contains("shell.task_pane.todo_panel_open = prefs.todo_panel_open;"));
+    let panels = include_str!("../pages/tasks/panels.rs");
+    let todo = function_source(panels, "pub(crate) fn todo_panel(");
+    for needle in [
+        ".aria_label(tr(lang, \"todoPanelTitle\"))",
+        ".aria_expanded(open)",
+        "detailSectionCollapse",
+        "detailSectionExpand",
+        ".tab_index(0)",
+        "save_ui_prefs(&this.ui_prefs())",
+        "todoStatusCompleted",
+        "todo-item-",
+    ] {
+        assert!(todo.contains(needle), "todo_panel missing {needle}");
+    }
+    let board = function_source(panels, "pub(crate) fn task_board_panel(");
+    for needle in [
+        ".aria_label(tr(lang, \"taskBoardTitle\"))",
+        "taskBoardHint",
+        "board-item-",
+        "tip.push_str(status_label)",
+    ] {
+        assert!(board.contains(needle), "task_board_panel missing {needle}");
+    }
+}
+
+#[test]
+fn task_detail_shows_agent_icon_and_event_count_fallback() {
+    let detail = include_str!("../pages/tasks/detail.rs");
+    let body = function_source(detail, "pub(crate) fn task_detail_body(");
+    assert!(body.contains("task_agent_icon_key(self, task)"));
+    assert!(body.contains("agent_icon("));
+    assert!(body.contains("self.events_total as i64"));
+}
+
+#[test]
+fn fullscreen_layers_close_on_escape_and_empty_results_are_disabled() {
+    let detail = include_str!("../pages/tasks/event_detail.rs");
+    let event_overlay = function_source(detail, "pub(crate) fn event_fullscreen_modal(");
+    for needle in [
+        "focus_trap(\"event-fullscreen\", &self.overlay_focus)",
+        "eq_ignore_ascii_case(\"escape\")",
+        "this.close_event_fullscreen();",
+    ] {
+        assert!(
+            event_overlay.contains(needle),
+            "event fullscreen missing {needle}"
+        );
+    }
+    let result = include_str!("../pages/tasks/result.rs");
+    let result_overlay = function_source(result, "pub(crate) fn task_result_fullscreen_modal(");
+    for needle in [
+        "focus_trap(\"task-result-fullscreen\", &self.overlay_focus)",
+        "eq_ignore_ascii_case(\"escape\")",
+        "this.close_task_result_fullscreen();",
+    ] {
+        assert!(
+            result_overlay.contains(needle),
+            "result fullscreen missing {needle}"
+        );
+    }
+    let panel = result
+        .split("pub(crate) fn task_result_fullscreen_modal(")
+        .next()
+        .unwrap();
+    assert!(panel.contains(".disabled(true)"));
+    assert!(!panel.contains(".opacity(0.4)"));
+
+    let events = include_str!("../pages/tasks/events.rs");
+    let panel_overlay = function_source(events, "pub(crate) fn task_panel_fullscreen_modal(");
+    for needle in [
+        "focus_trap(\"task-panel-fullscreen\", &self.overlay_focus)",
+        "eq_ignore_ascii_case(\"escape\")",
+        "this.close_task_panel_fullscreen();",
+    ] {
+        assert!(
+            panel_overlay.contains(needle),
+            "task panel fullscreen missing {needle}"
+        );
+    }
+    let card = events
+        .split("pub(crate) fn event_card(")
+        .nth(1)
+        .and_then(|tail| tail.split("fn event_card_buttons").next())
+        .expect("event_card");
+    assert!(
+        card.contains("self.event_card_buttons(weak.clone(), event_id.clone(), open)"),
+        "全屏入口要在折叠状态下也留在标题行"
+    );
+    let buttons = events
+        .split("fn event_card_buttons(")
+        .nth(1)
+        .expect("event_card_buttons");
+    assert!(buttons.contains("include_window"));
+
+    let toolbar = include_str!("../pages/tasks/event_toolbar.rs");
+    let menu = function_source(toolbar, "fn event_category_menu(");
+    assert!(menu.contains(".disabled(selected.is_empty())"));
+}
+
+#[test]
+fn permission_and_question_prompts_match_source_details() {
+    use crate::pages::tasks::prompt_parts::{permission_scope_offered, prompt_target};
+
+    assert!(permission_scope_offered(&[], "session"));
+    assert!(permission_scope_offered(&[], "always"));
+    assert!(!permission_scope_offered(&["once".to_string()], "session"));
+    assert!(permission_scope_offered(
+        &["once".to_string(), "session".to_string()],
+        "session"
+    ));
+    let _ = prompt_target(&Theme::default(), "E:/tmp/file.txt");
+
+    let prompt = include_str!("../pages/tasks/prompt.rs");
+    assert!(prompt.contains("permission_scope_offered(&request.scopes, \"session\")"));
+    assert!(prompt.contains("permission_scope_offered(&request.scopes, \"always\")"));
+    assert!(prompt.contains("prompt_target(theme, &request.target)"));
+    assert!(prompt.contains("font_weight(FontWeight::SEMIBOLD)"));
+    assert!(prompt.contains("prompt.notes.get(&question.id)"));
+    assert!(!prompt.contains("other_header"));
+
+    let parts = include_str!("../pages/tasks/prompt_parts.rs");
+    let target = function_source(parts, "pub(crate) fn prompt_target(");
+    assert!(target.contains("theme.mono_font_family.clone()"));
+    assert!(target.contains("theme.primary"));
+    assert!(!target.contains("bg(theme.muted)"));
+
+    let layout = include_str!("../layout.rs");
+    assert!(layout.contains("TASK_PROMPT_WIDTH: f32 = 920."));
+    assert!(layout.contains("EVENT_CLEAN_WIDTH: f32 = 920."));
+    let event_text = include_str!("../pages/tasks/event_text.rs");
+    assert!(event_text.contains("EVENT_CLEAN_WIDTH"));
+}

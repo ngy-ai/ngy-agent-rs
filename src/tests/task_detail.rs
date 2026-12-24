@@ -439,8 +439,8 @@ fn only_the_event_card_header_toggles_the_detail() {
         "整张卡片不能挂点击切换，否则正文点击会误收起"
     );
     assert!(
-        card.contains("header = header.child(self.event_card_buttons"),
-        "展开后的全屏 / 新窗口按钮仍要在标题行内"
+        card.contains("header.child(self.event_card_buttons"),
+        "全屏 / 新窗口按钮仍要在标题行内"
     );
     assert!(
         card.contains("card = card.child(self.event_detail"),

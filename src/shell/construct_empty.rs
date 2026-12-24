@@ -277,6 +277,7 @@ impl Shell {
             code: CodeMode::default(),
             overview_scroll: ScrollHandle::default(),
             markdown_focus: cx.focus_handle(),
+            overlay_focus: cx.focus_handle(),
             selected_session: None,
             selected_task: None,
             events: Vec::new(),

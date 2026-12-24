@@ -13,6 +13,7 @@ use super::payload_block;
 use crate::events::FriendlyEvent;
 use crate::*;
 use gpui_kit::assets::IconName;
+use gpui_kit::component::FocusTrapElement as _;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::tab::{Tab, TabBar};
 
@@ -357,6 +358,7 @@ impl Shell {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
         let close_target = weak.clone();
+        let key_target = weak.clone();
         let Some(event) = self
             .event_fullscreen
             .as_deref()
@@ -366,11 +368,20 @@ impl Shell {
             return div().into_any_element();
         };
         div()
-            .id("event-fullscreen")
             .absolute()
             .inset_0()
             .occlude()
             .bg(theme.background)
+            .focus_trap("event-fullscreen", &self.overlay_focus)
+            .on_key_down(move |event, _, app| {
+                if event.keystroke.key.eq_ignore_ascii_case("escape") {
+                    let target = key_target.clone();
+                    let _ = target.update(app, |this, cx| {
+                        this.close_event_fullscreen();
+                        cx.notify();
+                    });
+                }
+            })
             .child(
                 v_flex()
                     .size_full()

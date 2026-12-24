@@ -457,6 +457,7 @@ impl Shell {
             agents_scroll: ScrollHandle::default(),
             overview_scroll: ScrollHandle::default(),
             markdown_focus: cx.focus_handle(),
+            overlay_focus: cx.focus_handle(),
             selected_session,
             selected_task: None,
             events: Vec::new(),
@@ -631,6 +632,7 @@ impl Shell {
         // 该展开哪一组工作区（ADR-170）。放在构造之后是为了让这条恢复路径和点击会话
         // 走同一批字段，不会多出第二套只启动时生效的逻辑。
         shell.restore_open_session(prefs.open_session.as_deref(), prefs.open_task.as_deref());
+        shell.task_pane.todo_panel_open = prefs.todo_panel_open;
         if shell.selected_task.is_none() {
             shell.select_latest_task_for_session();
         }
@@ -655,6 +657,7 @@ impl Shell {
             shell.open_task(task.session_id.unwrap_or_default(), task_id, window, cx);
             if std::env::var("NGY_FULLSCREEN").is_ok() {
                 shell.task_pane.result_fullscreen = true;
+                window.focus(&shell.overlay_focus, cx);
             }
             // 走查用：`NGY_TAB=events` 直接落在任务日志页签（与 NGY_TASK 同形）。
             if std::env::var("NGY_TAB").ok().as_deref() == Some("events") {

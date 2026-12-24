@@ -78,9 +78,11 @@ pub(crate) const TASK_PANE_WIDTH: f32 = 320.;
 /// 原任务台日志列在预算里保的下限（ADR-121）。
 #[cfg(test)]
 pub(crate) const TASK_LOG_PANE_WIDTH_MIN: f32 = 240.;
-/// 运行中任务的确认 / 提问弹窗宽度：与源 `modal-dialog-wide` 的一栏正文同宽，
-/// 最小窗口 1009 两侧仍有余量。
-pub(crate) const TASK_PROMPT_WIDTH: f32 = 640.;
+/// 运行中任务的确认 / 提问弹窗宽度：源 `PermissionPrompt` / `QuestionPrompt`
+/// 都使用 `Modal wide`（920）；最小窗口 1009 两侧仍有余量。
+pub(crate) const TASK_PROMPT_WIDTH: f32 = 920.;
+/// 事件文本清洗模态（源 `EventTextCleanDialog`）同样使用 `Modal wide`（920）。
+pub(crate) const EVENT_CLEAN_WIDTH: f32 = 920.;
 /// 合并后的任务面板（任务列表 + 内联任务详情 / 任务日志）在设计预算里保的下限：
 /// 原列表列 320 + 日志列下限 240（ADR-121），只由 `layout_budget` 的
 /// `fits("任务台", …)` 使用；拖动分隔线的夹取下限另见

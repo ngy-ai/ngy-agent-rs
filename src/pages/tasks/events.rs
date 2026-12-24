@@ -8,6 +8,7 @@
 //! the port of `friendlyEvent.js`.
 
 use crate::*;
+use gpui_kit::component::FocusTrapElement as _;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::tab::{Tab, TabBar};
 
@@ -64,11 +65,12 @@ impl Shell {
                     .compact()
                     .icon(gpui_kit::assets::IconName::Maximize)
                     .tooltip(tr(lang, "eventFullscreen"))
-                    .on_click(move |_, _, cx| {
+                    .on_click(move |_, window, cx| {
                         cx.stop_propagation();
                         let target = target.clone();
                         let _ = target.update(cx, |this, cx| {
                             this.task_pane.panel_fullscreen = true;
+                            window.focus(&this.overlay_focus, cx);
                             cx.notify();
                         });
                     }),
@@ -197,6 +199,7 @@ impl Shell {
     pub(crate) fn task_panel_fullscreen_modal(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
+        let key_target = weak.clone();
         let Some(task) = self
             .selected_task
             .as_deref()
@@ -246,6 +249,16 @@ impl Shell {
             .inset_0()
             .occlude()
             .bg(theme.background)
+            .focus_trap("task-panel-fullscreen", &self.overlay_focus)
+            .on_key_down(move |event, _, app| {
+                if event.keystroke.key.eq_ignore_ascii_case("escape") {
+                    let target = key_target.clone();
+                    let _ = target.update(app, |this, cx| {
+                        this.close_task_panel_fullscreen();
+                        cx.notify();
+                    });
+                }
+            })
             .child(overlay)
             .into_any_element()
     }
@@ -302,9 +315,8 @@ impl Shell {
                             .text_ellipsis_middle()
                             .child(event.title.clone()),
                     );
-                if open {
-                    header = header.child(self.event_card_buttons(weak.clone(), event_id.clone()));
-                }
+                header =
+                    header.child(self.event_card_buttons(weak.clone(), event_id.clone(), open));
                 // 行内的全屏 / 新窗口按钮各自 stop_propagation，点它们不会折叠；
                 // 标题行其余位置才切换明细。
                 header.click(theme, move |_, _, app| {
@@ -327,32 +339,35 @@ impl Shell {
     /// there (`eventFullscreen` / `eventOpenInNewTab`). They sit on the card's
     /// title row, past the middle-ellipsis title, and stop the click so opening
     /// them does not also collapse the card.
-    fn event_card_buttons(&self, weak: WeakEntity<Shell>, event_id: String) -> AnyElement {
+    fn event_card_buttons(
+        &self,
+        weak: WeakEntity<Shell>,
+        event_id: String,
+        include_window: bool,
+    ) -> AnyElement {
         let lang = self.lang;
         let full_target = weak.clone();
-        let window_target = weak;
         let full_id = event_id.clone();
-        let window_id = event_id;
-        h_flex()
-            .gap_1()
-            .flex_shrink_0()
-            .child(
-                Button::new(SharedString::from(format!("event-fullscreen-{full_id}")))
-                    .ghost()
-                    .compact()
-                    .icon(gpui_kit::assets::IconName::Maximize)
-                    .tooltip(tr(lang, "eventFullscreen"))
-                    .on_click(move |_, _, cx| {
-                        cx.stop_propagation();
-                        let target = full_target.clone();
-                        let full_id = full_id.clone();
-                        let _ = target.update(cx, |this, cx| {
-                            this.open_event_fullscreen(full_id);
-                            cx.notify();
-                        });
-                    }),
-            )
-            .child(
+        let mut buttons = h_flex().gap_1().flex_shrink_0().child(
+            Button::new(SharedString::from(format!("event-fullscreen-{full_id}")))
+                .ghost()
+                .compact()
+                .icon(gpui_kit::assets::IconName::Maximize)
+                .tooltip(tr(lang, "eventFullscreen"))
+                .on_click(move |_, window, cx| {
+                    cx.stop_propagation();
+                    let target = full_target.clone();
+                    let full_id = full_id.clone();
+                    let _ = target.update(cx, |this, cx| {
+                        this.open_event_fullscreen(full_id, window, cx);
+                        cx.notify();
+                    });
+                }),
+        );
+        if include_window {
+            let window_target = weak;
+            let window_id = event_id;
+            buttons = buttons.child(
                 Button::new(SharedString::from(format!("event-window-{window_id}")))
                     .ghost()
                     .compact()
@@ -367,7 +382,8 @@ impl Shell {
                             cx.notify();
                         });
                     }),
-            )
-            .into_any_element()
+            );
+        }
+        buttons.into_any_element()
     }
 }

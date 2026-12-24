@@ -42,6 +42,31 @@ pub(crate) fn prompt_primary_button(theme: &Theme, label: &str) -> Div {
         .text_color(theme.primary_foreground)
 }
 
+/// 源 `PermissionPrompt` 的 `offered` 规则：`scopes` 缺失或为空时退回完整三档
+/// `once / session / always`，避免旧载荷只留下「允许一次 / 拒绝」。
+pub(crate) fn permission_scope_offered(scopes: &[String], scope: &str) -> bool {
+    scopes.is_empty() || scopes.iter().any(|offered| offered == scope)
+}
+
+/// 权限确认的目标：源 `<code className="permission-target">`，等宽强调色、
+/// 允许任意位置折行，不套灰色代码块底。
+pub(crate) fn prompt_target(theme: &Theme, text: &str) -> Div {
+    let mut block = v_flex().w_full().min_w(px(0.)).gap_0();
+    for line in text.split('\n') {
+        let shown = if line.is_empty() { " " } else { line };
+        block = block.child(
+            div()
+                .text_sm()
+                .min_w(px(0.))
+                .font_family(theme.mono_font_family.clone())
+                .text_color(theme.primary)
+                .whitespace_normal()
+                .child(shown.to_string()),
+        );
+    }
+    block
+}
+
 pub(crate) fn prompt_text(theme: &Theme, text: &str) -> Div {
     let mut block = v_flex()
         .w_full()

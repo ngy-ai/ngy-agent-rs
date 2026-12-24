@@ -138,6 +138,8 @@ pub(crate) struct UiPrefs {
     /// 关闭时任务台里展开着的任务 id（ADR-170）。有它就把所有工作区折起——
     /// 「如果是任务」按字面也管这条：那一份注意力在任务详情上，不在会话树上。
     pub(crate) open_task: Option<String>,
+    /// 任务台计划面板是否展开（源 `TodoPanel` 的 localStorage 偏好）；默认展开。
+    pub(crate) todo_panel_open: bool,
     /// 用户曾在工作区外文件的确认层勾选「记住我对所有工作区的决定」并点了打开
     /// （ADR-181）：之后拖入的工作区外文件直接打开，不再询问。
     pub(crate) open_outside: bool,
@@ -157,6 +159,7 @@ impl UiPrefs {
             open_with_suffixes: BTreeMap::new(),
             open_session: None,
             open_task: None,
+            todo_panel_open: true,
             open_outside: false,
             update_check: true,
         }
@@ -218,12 +221,13 @@ fn json_open_with_suffixes_field(suffixes: &BTreeMap<String, CodeOpenRule>) -> S
 
 pub(crate) fn ui_prefs_state(prefs: &UiPrefs) -> String {
     format!(
-        "{{\"theme\":\"{}\",\"lang\":\"{}\",\"gitView\":\"{}\",\"openSession\":{},\"openTask\":{},\"openOutside\":{},\"openWith\":{},\"openWithSuffixes\":{},\"updateCheck\":{}}}\n",
+        "{{\"theme\":\"{}\",\"lang\":\"{}\",\"gitView\":\"{}\",\"openSession\":{},\"openTask\":{},\"todoPanelOpen\":{},\"openOutside\":{},\"openWith\":{},\"openWithSuffixes\":{},\"updateCheck\":{}}}\n",
         prefs.theme.saved(),
         prefs.lang.code(),
         prefs.git_view.saved(),
         json_string_field(&prefs.open_session),
         json_string_field(&prefs.open_task),
+        prefs.todo_panel_open,
         prefs.open_outside,
         json_open_with_field(&prefs.open_with),
         json_open_with_suffixes_field(&prefs.open_with_suffixes),
@@ -304,6 +308,10 @@ pub(crate) fn ui_prefs_from_state(text: &str) -> UiPrefs {
         open_task: field("openTask")
             .filter(|id| !id.is_empty())
             .map(str::to_string),
+        todo_panel_open: value
+            .get("todoPanelOpen")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(true),
         open_outside: value
             .get("openOutside")
             .and_then(serde_json::Value::as_bool)
@@ -456,6 +464,7 @@ impl Shell {
             open_with_suffixes: self.open_with_suffixes.clone(),
             open_session: self.selected_session.clone(),
             open_task: self.selected_task.clone(),
+            todo_panel_open: self.task_pane.todo_panel_open,
             open_outside: self.open_outside,
             update_check: self.update_check,
         }

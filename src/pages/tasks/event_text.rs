@@ -364,7 +364,7 @@ impl Shell {
         let mut card = v_flex()
             .id("event-clean-card")
             .occlude()
-            .w(px(680.))
+            .w(px(EVENT_CLEAN_WIDTH))
             .max_h(px(560.))
             .gap_2()
             .p_4()

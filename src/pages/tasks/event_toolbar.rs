@@ -29,6 +29,9 @@ impl Shell {
             .text_xs()
             .label(category_label)
             .dropdown_caret(true)
+            .tooltip(tr(lang, "eventFilterCategoryAria"))
+            .accessibility_label(tr(lang, "eventFilterCategoryAria"))
+            .aria_expanded(self.event_filter_menu_open)
             .on_click(move |_, _, cx| {
                 cx.stop_propagation();
                 let target = toggle_target.clone();
@@ -45,9 +48,15 @@ impl Shell {
             .flex_wrap()
             .child(toggle)
             .child(
-                div()
-                    .w(px(200.))
-                    .child(Input::new(&self.event_filter_search).cleanable(true)),
+                div().w(px(200.)).child(
+                    Input::new(&self.event_filter_search)
+                        .cleanable(true)
+                        .prefix(
+                            Icon::new(gpui_kit::assets::IconName::Search)
+                                .size(px(14.))
+                                .text_color(theme.muted_foreground),
+                        ),
+                ),
             );
         let visible_count = self.visible_events().len();
         if visible_count != self.events.len() {
@@ -144,6 +153,7 @@ impl Shell {
                             .compact()
                             .text_xs()
                             .label(tr(lang, "eventFilterClear").to_string())
+                            .disabled(selected.is_empty())
                             .on_click(move |_, _, cx| {
                                 let target = clear_target.clone();
                                 let _ = target.update(cx, |this, cx| {

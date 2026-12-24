@@ -24,6 +24,7 @@ mod ui_state {
                             open_with_suffixes: Default::default(),
                             open_session: None,
                             open_task: None,
+                            todo_panel_open: true,
                             open_outside: false,
                             update_check,
                         };
@@ -188,6 +189,7 @@ mod ui_state {
                 open_with_suffixes: Default::default(),
                 open_session: None,
                 open_task: None,
+                todo_panel_open: true,
                 open_outside: false,
                 update_check: true,
             }
@@ -222,6 +224,7 @@ mod ui_state {
             open_with_suffixes: Default::default(),
             open_session: Some("s-42".to_string()),
             open_task: Some("t-9".to_string()),
+            todo_panel_open: false,
             open_outside: true,
             update_check: false,
         };

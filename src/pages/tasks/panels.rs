@@ -6,6 +6,7 @@
 //! / `owner_name` were resolved by `dao-rs` when the pane was refreshed.
 
 use crate::*;
+use gpui_kit::component::tooltip::Tooltip;
 
 const PANEL_LIST_MAX_HEIGHT: f32 = 200.0;
 
@@ -30,6 +31,8 @@ impl Shell {
         let clear_target = weak;
 
         let mut panel = v_flex()
+            .id("todo-panel")
+            .aria_label(tr(lang, "todoPanelTitle"))
             .w_full()
             .min_w(px(0.))
             .gap_1()
@@ -45,6 +48,18 @@ impl Shell {
                 .gap_2()
                 .w_full()
                 .cursor_pointer()
+                .aria_expanded(open)
+                .tooltip(move |window, cx| {
+                    let label = tr(
+                        lang,
+                        if open {
+                            "detailSectionCollapse"
+                        } else {
+                            "detailSectionExpand"
+                        },
+                    );
+                    Tooltip::element(move |_, _| div().child(label)).build(window, cx)
+                })
                 .rounded_md()
                 .px_1()
                 .py_1()
@@ -79,6 +94,7 @@ impl Shell {
                 .click(theme, move |_, _, app| {
                     let _ = toggle_target.update(app, |this, cx| {
                         this.task_pane.todo_panel_open = !this.task_pane.todo_panel_open;
+                        save_ui_prefs(&this.ui_prefs());
                         cx.notify();
                     });
                 }),
@@ -118,14 +134,27 @@ impl Shell {
                 .min_w(px(0.))
                 .gap_1()
                 .max_h(px(PANEL_LIST_MAX_HEIGHT))
+                .tab_index(0)
                 .overflow_y_scroll();
-            for item in todos {
+            for (index, item) in todos.iter().enumerate() {
                 let content = json_string(item, "content");
                 let status = json_field(item, "status");
                 let completed = status == "completed";
                 let in_progress = status == "in_progress";
+                let status_label = if completed {
+                    tr(lang, "todoStatusCompleted")
+                } else if in_progress {
+                    tr(lang, "todoStatusInProgress")
+                } else {
+                    tr(lang, "todoStatusPending")
+                };
                 list = list.child(
                     h_flex()
+                        .id(SharedString::from(format!("todo-item-{index}")))
+                        .tooltip(move |window, cx| {
+                            Tooltip::element(move |_, _| div().child(status_label))
+                                .build(window, cx)
+                        })
                         .items_start()
                         .gap_2()
                         .min_w(px(0.))
@@ -191,6 +220,12 @@ impl Shell {
         ordered.sort_by_key(|item| board_rank(item));
 
         let panel = v_flex()
+            .id("task-board-panel")
+            .aria_label(tr(lang, "taskBoardTitle"))
+            .tooltip(move |window, cx| {
+                let hint = tr(lang, "taskBoardHint");
+                Tooltip::element(move |_, _| div().child(hint)).build(window, cx)
+            })
             .w_full()
             .min_w(px(0.))
             .gap_1()
@@ -234,13 +269,30 @@ impl Shell {
             .gap_1()
             .max_h(px(PANEL_LIST_MAX_HEIGHT))
             .overflow_y_scroll();
-        for item in ordered {
+        for (index, item) in ordered.into_iter().enumerate() {
             let completed = item.status == "completed";
             let in_progress = item.status == "in_progress";
             let blocked = item.status == "pending" && !item.ready;
             let ready = item.status == "pending" && item.ready;
+            let status_label = if completed {
+                tr(lang, "todoStatusCompleted")
+            } else if in_progress {
+                tr(lang, "todoStatusInProgress")
+            } else {
+                tr(lang, "todoStatusPending")
+            };
+            let mut tip = item.description.clone();
+            if !tip.is_empty() {
+                tip.push_str("\n\n");
+            }
+            tip.push_str(status_label);
 
             let mut row = h_flex()
+                .id(SharedString::from(format!("board-item-{index}")))
+                .tooltip(move |window, cx| {
+                    let tip = tip.clone();
+                    Tooltip::element(move |_, _| div().child(tip.clone())).build(window, cx)
+                })
                 .items_start()
                 .gap_2()
                 .w_full()

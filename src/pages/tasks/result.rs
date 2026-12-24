@@ -12,6 +12,8 @@ use super::detail::{
 };
 use crate::*;
 use gpui_kit::FocusHandle;
+use gpui_kit::component::Disableable as _;
+use gpui_kit::component::FocusTrapElement as _;
 use gpui_kit::component::Selectable as _;
 use gpui_kit::component::button::ButtonGroup;
 use gpui_kit::component::collapsible::Collapsible;
@@ -82,7 +84,7 @@ impl Shell {
                     },
                 ));
             if is_empty {
-                copy = copy.opacity(0.4);
+                copy = copy.disabled(true);
             } else {
                 copy = copy.on_click(move |_, _, cx| {
                     cx.stop_propagation();
@@ -103,13 +105,14 @@ impl Shell {
                 .icon(gpui_kit::assets::IconName::Maximize)
                 .tooltip(tr(lang, "detailResultFullscreen"));
             if is_empty {
-                expand = expand.opacity(0.4);
+                expand = expand.disabled(true);
             } else {
-                expand = expand.on_click(move |_, _, cx| {
+                expand = expand.on_click(move |_, window, cx| {
                     cx.stop_propagation();
                     let target = fullscreen_target.clone();
                     let _ = target.update(cx, |this, cx| {
                         this.task_pane.result_fullscreen = true;
+                        window.focus(&this.overlay_focus, cx);
                         cx.notify();
                     });
                 });
@@ -322,12 +325,22 @@ impl Shell {
         let weak = cx.weak_entity();
         let close_target = weak.clone();
         let open_window_target = weak.clone();
+        let key_target = weak.clone();
         div()
-            .id("task-result-fullscreen")
             .absolute()
             .inset_0()
             .occlude()
             .bg(theme.background)
+            .focus_trap("task-result-fullscreen", &self.overlay_focus)
+            .on_key_down(move |event, _, app| {
+                if event.keystroke.key.eq_ignore_ascii_case("escape") {
+                    let target = key_target.clone();
+                    let _ = target.update(app, |this, cx| {
+                        this.close_task_result_fullscreen();
+                        cx.notify();
+                    });
+                }
+            })
             .child(
                 v_flex()
                     .size_full()
@@ -472,7 +485,7 @@ fn result_open_window_button(
         .icon(gpui_kit::assets::IconName::ExternalLink)
         .tooltip(tr(lang, "eventOpenInNewTab"));
     if empty {
-        button = button.opacity(0.4);
+        button = button.disabled(true);
     } else {
         button = button.on_click(move |_, _, cx| {
             cx.stop_propagation();

@@ -149,7 +149,7 @@ impl Shell {
                             .text_color(theme.muted_foreground)
                             .child(tr(lang, "permissionTarget")),
                     )
-                    .child(prompt_text(theme, &request.target)),
+                    .child(prompt_target(theme, &request.target)),
             );
 
         let detail_entries: Vec<(String, String)> = request
@@ -204,7 +204,7 @@ impl Shell {
                     });
                 }),
         );
-        if request.scopes.iter().any(|scope| scope == "session") {
+        if permission_scope_offered(&request.scopes, "session") {
             let target = weak.clone();
             let request_id = request.request_id.clone();
             actions = actions.child(
@@ -220,7 +220,7 @@ impl Shell {
                     }),
             );
         }
-        if request.scopes.iter().any(|scope| scope == "always") {
+        if permission_scope_offered(&request.scopes, "always") {
             let target = weak.clone();
             let request_id = request.request_id.clone();
             actions = actions.child(
@@ -376,7 +376,12 @@ impl Shell {
                             .flex_1()
                             .min_w(px(0.))
                             .gap_1()
-                            .child(div().text_sm().child(option.label.clone()))
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(option.label.clone()),
+                            )
                             .when(!option.description.trim().is_empty(), |el| {
                                 el.child(
                                     div()
@@ -408,14 +413,36 @@ impl Shell {
             let other_target = weak.clone();
             let other_qid = question.id.clone();
             let watched_request = prompt_request_id.clone();
-            let other_header = h_flex()
+            let other = h_flex()
                 .id(SharedString::from(format!(
                     "task-question-{question_index}-other"
                 )))
-                .items_center()
+                .items_start()
                 .gap_2()
+                .p_2()
+                .rounded_md()
+                .border_1()
+                .border_color(if other_selected {
+                    theme.primary
+                } else {
+                    theme.border
+                })
                 .child(radio_circle(theme, other_selected))
-                .child(div().text_sm().child(tr(lang, "questionOther")))
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .gap_1()
+                        .child(
+                            div()
+                                .text_sm()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(tr(lang, "questionOther")),
+                        )
+                        .when_some(prompt.notes.get(&question.id), |el, input| {
+                            el.child(div().w_full().child(Input::new(input)))
+                        }),
+                )
                 .click(theme, move |_, _, app| {
                     let target = other_target.clone();
                     let qid = other_qid.clone();
@@ -431,20 +458,6 @@ impl Shell {
                         }
                     });
                 });
-            let mut other = v_flex()
-                .gap_2()
-                .p_2()
-                .rounded_md()
-                .border_1()
-                .border_color(if other_selected {
-                    theme.primary
-                } else {
-                    theme.border
-                })
-                .child(other_header);
-            if let Some(input) = prompt.notes.get(&question.id) {
-                other = other.child(div().w_full().child(Input::new(input)));
-            }
             options = options.child(other);
             block = block.child(options);
             card = card.child(block);

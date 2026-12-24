@@ -300,6 +300,9 @@ pub(crate) struct Shell {
     /// 按键沿焦点链冒泡到窗口根（`Root` 上下文）才会触发「复制」绑定，所以
     /// 在阅读面上按下鼠标要先把焦点放到这里。
     pub(crate) markdown_focus: FocusHandle,
+    /// 窗口级全屏层（任务面板 / 结果 / 事件明细）的焦点：打开时取得焦点，
+    /// Esc 才能沿焦点路径冒泡到各层自己的关闭处理。
+    pub(crate) overlay_focus: FocusHandle,
     /// The console's selection: a session, then one of its tasks, then that
     /// task's log. `events` is loaded on selection rather than up front — 7,681
     /// rows is 2 MB of metadata for a page that shows one task at a time.

@@ -159,10 +159,20 @@ impl Shell {
             .child(detail_row(
                 theme,
                 tr(lang, "detailAgent"),
-                div()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .whitespace_normal()
-                    .child(agent_name)
+                h_flex()
+                    .items_center()
+                    .gap_1()
+                    .child(agent_icon(
+                        super::task_list::task_agent_icon_key(self, task),
+                        14.,
+                        theme.foreground,
+                    ))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .whitespace_normal()
+                            .child(agent_name),
+                    )
                     .into_any_element(),
             ))
             .child(detail_row(
@@ -219,7 +229,14 @@ impl Shell {
                 tr(lang, "detailEventsCount"),
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(task.event_count.to_string())
+                    .child(
+                        if task.event_count > 0 {
+                            task.event_count
+                        } else {
+                            self.events_total as i64
+                        }
+                        .to_string(),
+                    )
                     .into_any_element(),
             ));
 

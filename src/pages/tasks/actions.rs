@@ -578,7 +578,12 @@ impl Shell {
 
     /// 全屏查看: the same detail, as a window-level overlay. Opening reads the
     /// payload too, so a card can be blown up without expanding it first.
-    pub(crate) fn open_event_fullscreen(&mut self, event_id: String) {
+    pub(crate) fn open_event_fullscreen(
+        &mut self,
+        event_id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let expanded = self
             .events
             .iter()
@@ -588,6 +593,7 @@ impl Shell {
             self.toggle_event_detail(event_id.clone());
         }
         self.event_fullscreen = Some(event_id);
+        window.focus(&self.overlay_focus, cx);
     }
 
     pub(crate) fn close_event_fullscreen(&mut self) {
