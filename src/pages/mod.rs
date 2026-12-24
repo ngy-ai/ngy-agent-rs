@@ -66,6 +66,7 @@ pub(crate) use overview::*;
 pub(crate) use providers_modal::provider_view_snapshot;
 pub(crate) use skills::*;
 pub(crate) use skills_modal::skill_view_snapshot;
+pub(crate) use tasks::composer_pickers::{ComposerSkillPickerState, composer_skill_picker_state};
 pub(crate) use tasks::session_search::SessionSearchState;
 pub(crate) use tasks::workspace_menu::{fill_group_menu, workspace_delete_question};
 pub(crate) use tasks::{TaskChangesState, TaskRowLayout};

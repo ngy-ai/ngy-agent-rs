@@ -340,6 +340,7 @@ impl Shell {
             composer_draft_session: None,
             composer_model_scope: None,
             composer_pre_edit_draft: None,
+            composer_skill_picker: composer_skill_picker_state(window, cx, prefs.lang),
             composer_mention: None,
             composer_mention_root: None,
             composer_mention_files: Vec::new(),

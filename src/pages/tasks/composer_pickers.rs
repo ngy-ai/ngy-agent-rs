@@ -4,20 +4,53 @@
 
 use std::rc::Rc;
 
+use gpui_kit::component::popover::Popover;
+
 use super::composer::{effective_model_id, skill_label};
 use crate::*;
+
+/// The skill picker's retained search input and open flag.
+pub(crate) struct ComposerSkillPickerState {
+    pub(crate) open: bool,
+    pub(crate) search: Entity<InputState>,
+    pub(crate) _subscription: Subscription,
+}
+
+pub(crate) fn composer_skill_picker_state(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+    lang: Lang,
+) -> ComposerSkillPickerState {
+    let search =
+        cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "skillSearchPlaceholder")));
+    let subscription = cx.subscribe(&search, |_, _, _: &InputEvent, cx| cx.notify());
+    ComposerSkillPickerState {
+        open: false,
+        search,
+        _subscription: subscription,
+    }
+}
 
 impl Shell {
     /// The 技能 button (the source's `composer-skills`): a sparkle that opens the
     /// skill library; picking one appends a 「使用技能 …」 line to the query, which
     /// is what the model sees — the picked names themselves are only the badge
     /// count and a dedupe set, exactly `pickedSkills` in the source.
-    pub(crate) fn skills_button(&self, weak: WeakEntity<Self>, picked: usize) -> AnyElement {
+    pub(crate) fn skills_button(
+        &self,
+        weak: WeakEntity<Self>,
+        picked: usize,
+        theme: &Theme,
+    ) -> AnyElement {
         let lang = self.lang;
         let skills = Rc::new(self.data.skills.clone());
-        // The menu builder runs again on every open and is an `Fn`, so the entity
-        // handle travels in an `Rc` like the skill rows do.
+        let input = self.composer_skill_picker.search.clone();
+        let open = self.composer_skill_picker.open;
+        let theme = theme.clone();
+        // The content builder runs again on every render and is an `Fn`, so the
+        // entity handle travels in an `Rc` like the skill rows do.
         let weak = Rc::new(weak);
+        let open_target = weak.clone();
 
         let mut button = Button::new("composer-skills")
             .ghost()
@@ -29,29 +62,142 @@ impl Shell {
             // `composer-skill-count` badge does.
             button = button.label(picked.to_string());
         }
-        button
-            .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
-                let skills = skills.clone();
-                // `max_h` 要配 `scrollable(true)` 才生效（PopupMenu 渲染处按它
-                // 决定是否套 `overflow_y_scroll` 与滚动条），否则同样溢出窗口。
-                let mut menu = menu.min_w(px(240.)).max_h(px(320.)).scrollable(true);
-                if skills.is_empty() {
-                    menu = menu.item(PopupMenuItem::new(tr(lang, "skillPickerEmpty").to_string()));
+        Popover::new("composer-skills-picker")
+            .anchor(Anchor::BottomLeft)
+            .offset(px(6.))
+            .open(open)
+            .w(px(340.))
+            .p_2()
+            .on_open_change(move |next, window, app| {
+                let next = *next;
+                let target = open_target.clone();
+                let _ = target.update(app, |this, cx| {
+                    this.composer_skill_picker.open = next;
+                    if next {
+                        this.composer_skill_picker.search.update(cx, |state, cx| {
+                            state.set_value("", window, cx);
+                            state.focus(window, cx);
+                        });
+                    }
+                    cx.notify();
+                });
+            })
+            .trigger(button)
+            .content(move |_, _, cx| {
+                let query = input.read(cx).value().trim().to_lowercase();
+                let filtered: Vec<Skill> = skills
+                    .iter()
+                    .filter(|skill| {
+                        query.is_empty()
+                            || format!(
+                                "{} {} {}",
+                                skill.display_name, skill.name, skill.description
+                            )
+                            .to_lowercase()
+                            .contains(&query)
+                    })
+                    .cloned()
+                    .collect();
+                let mut panel = v_flex()
+                    .w_full()
+                    .min_w(px(0.))
+                    .gap_2()
+                    .child(Input::new(&input).w_full().cleanable(true));
+                if filtered.is_empty() {
+                    panel = panel.child(
+                        div()
+                            .px_2()
+                            .py_2()
+                            .text_sm()
+                            .text_color(theme.muted_foreground)
+                            .child(tr(lang, "skillPickerEmpty")),
+                    );
+                } else {
+                    let mut list = v_flex()
+                        .id("composer-skill-list")
+                        .w_full()
+                        .min_w(px(0.))
+                        .gap_1()
+                        .max_h(px(240.))
+                        .overflow_y_scroll();
+                    for skill in filtered {
+                        let target = weak.clone();
+                        let label = skill_label(&skill);
+                        let initial = label
+                            .chars()
+                            .next()
+                            .map(|ch| ch.to_uppercase().to_string())
+                            .unwrap_or_else(|| "?".to_string());
+                        let description = if skill.description.trim().is_empty() {
+                            skill.name.clone()
+                        } else {
+                            skill.description.clone()
+                        };
+                        let row = h_flex()
+                            .id(SharedString::from(format!("composer-skill-{}", skill.path)))
+                            .w_full()
+                            .min_w(px(0.))
+                            .items_center()
+                            .gap_2()
+                            .px_2()
+                            .py_1p5()
+                            .rounded_md()
+                            .child(
+                                div()
+                                    .size(px(24.))
+                                    .flex_shrink_0()
+                                    .rounded_full()
+                                    .bg(theme.muted)
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .text_xs()
+                                    .child(initial),
+                            )
+                            .child(
+                                v_flex()
+                                    .flex_1()
+                                    .min_w(px(0.))
+                                    .gap_0()
+                                    .child(
+                                        div().text_sm().min_w(px(0.)).text_ellipsis().child(label),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .min_w(px(0.))
+                                            .text_ellipsis()
+                                            .text_color(theme.muted_foreground)
+                                            .child(description),
+                                    ),
+                            )
+                            .click(&theme, move |_, window, cx| {
+                                let skill = skill.clone();
+                                let _ = target.update(cx, |this, cx| {
+                                    this.apply_composer_skill(skill, window, cx);
+                                    this.composer_skill_picker.open = false;
+                                    cx.notify();
+                                });
+                            });
+                        list = list.child(row);
+                    }
+                    panel = panel.child(list);
                 }
-                for skill in skills.iter() {
-                    let skill = skill.clone();
-                    let weak = weak.clone();
-                    menu = menu.item(PopupMenuItem::new(skill_label(&skill)).on_click(
-                        move |_, window, cx| {
-                            let skill = skill.clone();
-                            let _ = weak.update(cx, |this, cx| {
-                                this.apply_composer_skill(skill, window, cx);
+                let import_target = weak.clone();
+                panel.child(
+                    Button::new("composer-skill-import")
+                        .ghost()
+                        .compact()
+                        .text_xs()
+                        .label(tr(lang, "skillImport").to_string())
+                        .on_click(move |_, window, cx| {
+                            let target = import_target.clone();
+                            let _ = target.update(cx, |this, cx| {
+                                this.open_skill_add(window, cx);
                                 cx.notify();
                             });
-                        },
-                    ));
-                }
-                menu
+                        }),
+                )
             })
             .into_any_element()
     }

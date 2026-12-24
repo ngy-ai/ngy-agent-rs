@@ -319,3 +319,44 @@ fn friendly_headline_uses_foreground_and_tone_only_on_border() {
     assert!(body.contains("Tone::Success => theme.success"));
     assert!(body.contains(".border_l_2()"));
 }
+
+#[test]
+fn skill_picker_has_search_description_import_and_source_toolbar_order() {
+    let pickers = include_str!("../pages/tasks/composer_pickers.rs");
+    let skills = function_source(pickers, "pub(crate) fn skills_button(");
+    for needle in [
+        "Popover::new(\"composer-skills-picker\")",
+        "Input::new(&input)",
+        "skillPickerEmpty",
+        "skillImport",
+        "skill_label(&skill)",
+        "skill.description",
+        "to_uppercase()",
+        "this.open_skill_add(window, cx)",
+    ] {
+        assert!(skills.contains(needle), "skills_button missing {needle}");
+    }
+    let construct = include_str!("../shell/construct.rs");
+    assert!(construct.contains("skillSearchPlaceholder"));
+    let composer = include_str!("../pages/tasks/composer.rs");
+    let body = function_source(composer, "pub(crate) fn composer(");
+    let agent = body.find("self.agent_dropdown(").expect("agent picker");
+    let model = body.find("self.model_dropdown(").expect("model picker");
+    let skill = body.find("self.skills_button(").expect("skill picker");
+    let attach = body.find("self.attach_button(").expect("attach button");
+    assert!(
+        agent < model && model < skill && skill < attach,
+        "工具栏顺序应为智能体 → 模型 → 技能 → 桌面附件"
+    );
+    for lang in [
+        Lang::En,
+        Lang::ZhCn,
+        Lang::ZhTw,
+        Lang::Fr,
+        Lang::De,
+        Lang::Ru,
+    ] {
+        assert!(crate::i18n::has_key(lang, "skillSearchPlaceholder"));
+        assert!(crate::i18n::has_key(lang, "skillImport"));
+    }
+}

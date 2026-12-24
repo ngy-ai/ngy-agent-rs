@@ -436,6 +436,8 @@ pub(crate) struct Shell {
     pub(crate) composer_draft_session: Option<Option<String>>,
     pub(crate) composer_model_scope: Option<(Option<String>, Option<String>)>,
     pub(crate) composer_pre_edit_draft: Option<ComposerDraft>,
+    /// 技能选择器的搜索框与弹出层开关（源 `SkillPicker` 的搜索 / 导入入口）。
+    pub(crate) composer_skill_picker: ComposerSkillPickerState,
     /// 光标前正在输入的 `@` / `/` 面板；`None` 就是没有面板。
     pub(crate) composer_mention: Option<ComposerMention>,
     /// `@` 候选的工作区文件索引缓存：同一根目录只走一次盘。

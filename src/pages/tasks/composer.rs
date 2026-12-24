@@ -88,12 +88,13 @@ impl Shell {
             .gap_1()
             .min_w(px(0.))
             .flex_wrap()
-            .child(self.skills_button(weak.clone(), picked_skills))
-            .child(self.attach_button(weak.clone()))
             .child(self.agent_dropdown(weak.clone()));
         if !self.data.models.is_empty() {
             left = left.child(self.model_dropdown(weak.clone()));
         }
+        left = left
+            .child(self.skills_button(weak.clone(), picked_skills, theme))
+            .child(self.attach_button(weak.clone()));
         let right = h_flex()
             .items_center()
             .gap_1()
