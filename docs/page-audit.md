@@ -16,7 +16,7 @@
 | 记忆 | `src/pages/memories.rs`、`memories_modal.rs`、`forms/memory*.rs` | `components/admin/MemoryManager.jsx` | **已对照**（2026-12-24） | ADR-348 |
 | MCP | `src/pages/mcp.rs`、`mcp_modal.rs`、`mcp_probe_modal.rs`、`mcp_tool_test.rs`、`src/forms/mcp.rs` | `components/admin/McpServerManager.jsx` + `McpProbeDialog` / `McpToolTestView` | **已对照**（2026-12-24） | ADR-350 |
 | 模型 | `src/pages/models.rs`、`models_modal.rs`、`forms/models.rs` | `components/admin/ModelManager.jsx` + `shared.jsx` | **已对照**（2026-12-24） | ADR-349 |
-| 提供商 | `src/pages/providers.rs` | `components/admin/ProviderManager.jsx` | 待对照 | ADR-065/067/071/332 |
+| 提供商 | `src/pages/providers.rs`、`providers_modal.rs`、`forms/providers.rs` | `components/admin/ProviderManager.jsx` + `shared.jsx` | **已对照**（2026-12-24） | ADR-351 |
 | 全局配置 | `src/pages/config.rs` | `components/admin/SettingsPanels.jsx` | 待对照 | ADR-073 等零散 |
 | 白名单 | `src/pages/policies.rs` | `components/admin/PermissionRulesManager.jsx` | 待对照 | ADR-034/075 |
 | 黑名单 | `src/pages/policies_deny.rs` | `components/admin/DenyListManager.jsx` | 待对照 | ADR-034/075/078 |
@@ -109,3 +109,11 @@
 - 工具试调：运行中结果框显示 `toolTestEmpty`（「运行中…」只在按钮上），结果框 120–320 高；参数归一、错误 / 成功 / 截断继续沿用 ADR-267（已修）。
 - 查看 / 移除：保留 ADR-334 查看层（传输方式按 `mcpTransportLabel`）与模态确认 `mcpDeleteConfirm (名字)`（记偏离）。
 - 保留的偏离：页头用壳层标题 + `guiSummaryMcp`（ADR-061）；搜索前两枚过滤下拉（ADR-085）与行末「查看」（ADR-334）为桌面扩展；空态保留表头；表单 / 移除确认是窗口级模态层（ADR-079/085/108），无源 `busy` 态、右上角关闭与 Escape；工具行无源 `title` 提示与键盘 Enter；表格次要列沿用 `muted_foreground`；工具参数卡 / 下拉沿用桌面组件；写失败显示在模态内 / 页内；工具试调沿用探测时保存的 transport / target 与 ADR-267 的截断 / 超时。
+
+## 提供商页已核对清单（ADR-351）
+
+- 标题栏：刷新 Provider → 新建 Provider（已一致；刷新重读提供商与模型并清待确认删除）；`NGY_PAGE=providers` 可直达（已具备）。
+- 搜索与列表：搜索补 `SearchIcon`，保留 `providerSearchPlaceholder` 与 `匹配 m/n`；保留 ADR-065/068 的范围下拉与十行分页（记偏离）；表头名称改 `providerListName`，名称列加粗，协议 / 地址 / RPM / 模型数等宽；行末「查看 / 编辑 / 删除」，删除改用源 `modelDelete` 红字红框；空态保留表头（记偏离）。
+- 表单：标题 / 提交 / 字段 / 占位符改用源 `providerForm*` 键（编辑提交用 `modelFormUpdate`）；顺序为 名称 → 协议下拉 → 地址 → API Key（+ 密钥状态 / 清除）→ RPM（独占一行）→ `providerRpmHint` → 错误 → 按钮；协议按 `PROVIDER_PROTOCOL_OPTIONS` 列四项并追加库中已有未列协议；API Key 输入遮挡，编辑不回显存储值；名称框打开聚焦，四个单行框回车提交；`normalize_provider_draft` 先 trim 再按名称 → 必填地址 → RPM 校验，错误只显示在模态内（模态打开时页内不重复绘制，已修）。
+- 删除 / 查看：保留源 `providerDeleteConfirm (名字)` 模态确认与 ADR-332 只读查看层；API Key 查看层只显示配置状态与长度。
+- 保留的偏离：页头用壳层标题 + `guiSummaryProviders`（ADR-061），标题栏按钮不是 `btn-primary`；搜索前范围下拉（ADR-065/068）、输入框 320 px、`Input` cleanable、十行分页与行末「查看」（ADR-332）为桌面扩展；协议 / 地址 / RPM / 模型数等宽字沿用 `muted_foreground` 而非源 `accent-text`，表头不吸顶；表单 / 删除确认是窗口级模态层（ADR-068/071/091），无源 `busy` 态、右上角关闭与 Escape；API Key 不回显已存值、改用状态与清除 chip（ADR-037）；RPM 非法值本地按 DAO 校验句拒绝；刷新 `reload_llm` 同时重读模型并同步限流器；查看层为桌面新增（ADR-332）。

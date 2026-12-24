@@ -5,31 +5,132 @@
 //!
 //! 这一块只画内容：边框、底色与遮罩由 `Shell::provider_modal` 的卡片给。
 
+use std::rc::Rc;
+
 use crate::*;
 
+/// 源 `ProviderManager.jsx::submit` 的草稿：名称与地址 trim，API Key 原样。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ProviderDraft {
+    pub(crate) name: String,
+    pub(crate) protocol: String,
+    pub(crate) base_url: String,
+    pub(crate) api_key: String,
+    pub(crate) rpm_limit: i64,
+}
+
+/// 源提交前的本地检查：名称 → `anthropic_compatible` 的必填地址 → RPM。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ProviderDraftError {
+    NameRequired,
+    BaseUrlRequired,
+    RpmInvalid,
+}
+
+/// 源 RPM 输入框是 `<input type="number" min="0" step="1">`，提交时走
+/// `Number(value) || 0`。桌面端是文本输入：空串按 0，整数与整数形式的浮点
+/// （`25.0` / `1e2`）照收；小数、非数字与溢出返回 `None`，由调用方按 DAO 的
+/// RPM 校验句拒绝，不静默存成 0（ADR-351）。
+pub(crate) fn parse_rpm_limit(raw: &str) -> Option<i64> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Some(0);
+    }
+    if let Ok(value) = trimmed.parse::<i64>() {
+        return Some(value);
+    }
+    let value = trimmed.parse::<f64>().ok()?;
+    if !value.is_finite()
+        || value.fract() != 0.0
+        || value < i64::MIN as f64
+        || value >= 9_223_372_036_854_775_808.0
+    {
+        return None;
+    }
+    Some(value as i64)
+}
+
+/// 源 `ProviderManager.jsx::submit` 的本地校验顺序：名称 trim → 必填地址 → RPM。
+pub(crate) fn normalize_provider_draft(
+    name: &str,
+    protocol: &str,
+    base_url: &str,
+    api_key: &str,
+    rpm_limit: &str,
+) -> Result<ProviderDraft, ProviderDraftError> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(ProviderDraftError::NameRequired);
+    }
+    let base_url = base_url.trim();
+    if protocol == "anthropic_compatible" && base_url.is_empty() {
+        return Err(ProviderDraftError::BaseUrlRequired);
+    }
+    let rpm_limit = parse_rpm_limit(rpm_limit).ok_or(ProviderDraftError::RpmInvalid)?;
+    Ok(ProviderDraft {
+        name: name.to_string(),
+        protocol: protocol.to_string(),
+        base_url: base_url.to_string(),
+        api_key: api_key.to_string(),
+        rpm_limit,
+    })
+}
+
+/// 源 `<form onSubmit>`：四个单行输入按回车提交。
+fn provider_submit_on_enter(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+    input: &Entity<InputState>,
+) -> Subscription {
+    let weak = cx.weak_entity();
+    window.subscribe(input, cx, move |_, event: &InputEvent, _window, app| {
+        if !matches!(event, InputEvent::PressEnter { .. }) {
+            return;
+        }
+        let Some(shell) = weak.upgrade() else {
+            return;
+        };
+        shell.update(app, |this, cx| {
+            if this.provider_form_open {
+                this.submit_provider(cx);
+                cx.notify();
+            }
+        });
+    })
+}
+
+/// 提供商表单的名称 / 地址 / 密钥 / RPM 四个单行框：回车提交。
+pub(crate) fn provider_form_subscriptions(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+    inputs: &LlmFormInputs,
+) -> [Subscription; 4] {
+    [
+        provider_submit_on_enter(window, cx, &inputs.provider_name),
+        provider_submit_on_enter(window, cx, &inputs.provider_base_url),
+        provider_submit_on_enter(window, cx, &inputs.provider_key),
+        provider_submit_on_enter(window, cx, &inputs.provider_rpm),
+    ]
+}
+
 impl Shell {
-    /// 提供商的表单。协议是四个 chip（源面板的 `PROVIDER_PROTOCOL_OPTIONS`），
-    /// 加上一个「库里已有的、不在选项里的值」的 chip——`bedrock` 能建出来但源面板
-    /// 没列它，把它藏起来会让一次保存静默换掉协议。
+    /// 提供商的表单。协议下拉照源 `PROVIDER_PROTOCOL_OPTIONS`，并在库里已有
+    /// 未列协议（例如 `bedrock`）时追加那一项——源面板的 select 没列它，但把它
+    /// 藏起来会让一次保存静默换掉协议（ADR-037）。
     ///
     /// 这里只画内容，边框与底色由模态层的卡片给（ADR-068）；名称与 RPM 各占一整行。
     pub(crate) fn provider_form(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
         let submit_target = weak.clone();
         let cancel_target = weak.clone();
-        let title = match &self.provider_editing {
-            None => tr(self.lang, "providerFormCreate").to_string(),
-            Some(provider_id) => self
-                .data
-                .providers
-                .iter()
-                .find(|provider| &provider.provider_id == provider_id)
-                .map(|provider| trf(self.lang, "guiEditingName", &[&provider.name]))
-                .unwrap_or_else(|| tr(self.lang, "providerFormEdit").to_string()),
+        let title = if self.provider_editing.is_some() {
+            tr(self.lang, "providerFormEdit")
+        } else {
+            tr(self.lang, "providerFormCreate")
         };
         let submit_label = if self.provider_editing.is_some() {
-            tr(self.lang, "providerFormSave")
+            tr(self.lang, "modelFormUpdate")
         } else {
-            tr(self.lang, "guiCreate")
+            tr(self.lang, "providerFormSave")
         };
         let caption = |text: &'static str| {
             div()
@@ -45,40 +146,30 @@ impl Shell {
         if !protocols.iter().any(|name| name == &self.provider_protocol) {
             protocols.push(self.provider_protocol.clone());
         }
-        let mut protocol_chips = h_flex().flex_wrap().gap_1();
-        for protocol in protocols {
-            let selected = protocol == self.provider_protocol;
-            let target = weak.clone();
-            let clicked = protocol.clone();
-            protocol_chips = protocol_chips.child(
-                div()
-                    .id(SharedString::from(format!("provider-protocol-{protocol}")))
-                    .px_2()
-                    .py_1()
-                    .rounded_md()
-                    .border_1()
-                    .border_color(if selected {
-                        theme.primary
-                    } else {
-                        theme.border
-                    })
-                    .text_color(if selected {
-                        theme.primary
-                    } else {
-                        theme.muted_foreground
-                    })
-                    .text_xs()
-                    .cursor_pointer()
-                    .child(protocol)
-                    .click(theme, move |_, _, app| {
-                        let clicked = clicked.clone();
-                        let _ = target.update(app, |this, cx| {
-                            this.provider_protocol = clicked;
+        let protocol_options: Vec<SelectOption> = protocols
+            .into_iter()
+            .map(|protocol| {
+                let target = weak.clone();
+                let active = protocol == self.provider_protocol;
+                SelectOption {
+                    label: protocol.clone(),
+                    active,
+                    pick: Rc::new(move |_, _, cx| {
+                        let choice = protocol.clone();
+                        let _ = target.update(cx, |this, cx| {
+                            this.provider_protocol = choice;
                             cx.notify();
                         });
                     }),
-            );
-        }
+                }
+            })
+            .collect();
+        let protocol_control = dropdown_button(
+            "provider-protocol",
+            self.provider_protocol.clone(),
+            protocol_options,
+            Anchor::TopLeft,
+        );
 
         // The stored key is never read back. On an edit the field starts empty and
         // means "leave it"; the chip is the only way to say "empty it" (ADR-037).
@@ -135,40 +226,24 @@ impl Shell {
         }
 
         let mut form = v_flex().gap_3().child(div().text_base().child(title));
-        // 写失败的红字也画在模态层里：遮罩把页面那句盖住了，提交一次失败却看不见
-        // 原因，比不提交更让人困惑（ADR-068）。
-        if let Some(error) = &self.provider_write_error {
-            form = form.child(div().text_xs().text_color(theme.red).child(error.clone()));
-        }
-        form
-            // 名称一整行（这是表单里最长的一格，句子里还带着字数上限）。
+        form = form
+            // 名称一整行（这是表单里最长的一格）。
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption(tr(self.lang, "guiAgentNamePlaceholder")))
+                    .child(caption(tr(self.lang, "providerFormName")))
                     .child(Input::new(&self.llm_form_inputs.provider_name).cleanable(true)),
-            )
-            // RPM **独占一行**（用户指定）：它与名称原先并排，可这一格要写清
-            // 「0 = 不限」，挤在 220 里提示句被截断，读的人就以为必须填个数。
-            .child(
-                v_flex()
-                    .gap_1()
-                    .child(caption(tr(self.lang, "guiRpmPlaceholderShort")))
-                    .child(Input::new(&self.llm_form_inputs.provider_rpm).cleanable(true)),
             )
             .child(
                 v_flex()
                     .gap_1()
                     .child(caption(tr(self.lang, "providerFormProtocol")))
-                    .child(protocol_chips),
+                    .child(protocol_control),
             )
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption(tr(
-                        self.lang,
-                        "guiProviderBaseUrlRequiredPlaceholder",
-                    )))
+                    .child(caption(tr(self.lang, "providerFormBaseUrl")))
                     .child(Input::new(&self.llm_form_inputs.provider_base_url).cleanable(true)),
             )
             .child(
@@ -178,31 +253,49 @@ impl Shell {
                     .child(Input::new(&self.llm_form_inputs.provider_key).cleanable(true)),
             )
             .child(key_line)
+            // RPM **独占一行**（用户指定），位置仍照源：API Key 之后、提交之前。
             .child(
-                h_flex()
-                    .gap_2()
-                    .child(
-                        action_button(theme, submit_label, false)
-                            .id("submit-provider")
-                            .click(theme, move |_, _, app| {
-                                let _ = submit_target.update(app, |this, cx| {
-                                    this.submit_provider(cx);
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .child(
-                        action_button(theme, tr(self.lang, "modelFormCancel"), false)
-                            .id("cancel-provider")
-                            .click(theme, move |_, _, app| {
-                                let _ = cancel_target.update(app, |this, cx| {
-                                    // 与点遮罩同一条路（ADR-091）。
-                                    this.cancel_provider_form();
-                                    cx.notify();
-                                });
-                            }),
-                    ),
+                v_flex()
+                    .gap_1()
+                    .child(caption(tr(self.lang, "providerFormRpm")))
+                    .child(Input::new(&self.llm_form_inputs.provider_rpm).cleanable(true)),
             )
-            .into_any_element()
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(tr(self.lang, "providerRpmHint")),
+            );
+        // 写失败的红字也画在模态层里：遮罩把页面那句盖住了，提交一次失败却看不见
+        // 原因，比不提交更让人困惑（ADR-068）。位置照源：RPM 提示之后、按钮之前。
+        if let Some(error) = &self.provider_write_error {
+            form = form.child(div().text_xs().text_color(theme.red).child(error.clone()));
+        }
+        form.child(
+            h_flex()
+                .gap_2()
+                .child(
+                    action_button(theme, submit_label, false)
+                        .id("submit-provider")
+                        .click(theme, move |_, _, app| {
+                            let _ = submit_target.update(app, |this, cx| {
+                                this.submit_provider(cx);
+                                cx.notify();
+                            });
+                        }),
+                )
+                .child(
+                    action_button(theme, tr(self.lang, "modelFormCancel"), false)
+                        .id("cancel-provider")
+                        .click(theme, move |_, _, app| {
+                            let _ = cancel_target.update(app, |this, cx| {
+                                // 与点遮罩同一条路（ADR-091）。
+                                this.cancel_provider_form();
+                                cx.notify();
+                            });
+                        }),
+                ),
+        )
+        .into_any_element()
     }
 }

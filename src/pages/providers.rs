@@ -14,6 +14,7 @@
 
 use std::rc::Rc;
 
+use crate::forms::providers::{ProviderDraft, ProviderDraftError, normalize_provider_draft};
 use crate::*;
 
 impl Shell {
@@ -96,6 +97,7 @@ impl Shell {
                         .min_w(px(0.))
                         .flex_shrink_0()
                         .text_sm()
+                        .font_weight(FontWeight::SEMIBOLD)
                         .whitespace_nowrap()
                         .text_ellipsis()
                         .pr_4()
@@ -107,6 +109,7 @@ impl Shell {
                         .flex_shrink_0()
                         .text_xs()
                         .text_color(theme.muted_foreground)
+                        .font_family(theme.mono_font_family.clone())
                         .child(provider.protocol.clone()),
                 )
                 .child(
@@ -115,6 +118,7 @@ impl Shell {
                         .min_w(px(0.))
                         .text_xs()
                         .text_color(theme.muted_foreground)
+                        .font_family(theme.mono_font_family.clone())
                         .whitespace_nowrap()
                         .text_ellipsis()
                         .pr_4()
@@ -125,6 +129,8 @@ impl Shell {
                         .w(px(PROVIDER_RPM_WIDTH))
                         .flex_shrink_0()
                         .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .font_family(theme.mono_font_family.clone())
                         .child(if provider.rpm_limit > 0 {
                             provider.rpm_limit.to_string()
                         } else {
@@ -136,6 +142,8 @@ impl Shell {
                         .w(px(PROVIDER_MODELS_WIDTH))
                         .flex_shrink_0()
                         .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .font_family(theme.mono_font_family.clone())
                         .child(provider.model_count.to_string()),
                 );
 
@@ -146,11 +154,11 @@ impl Shell {
             let view_target = weak.clone();
             let edit_target = weak.clone();
             let delete_target = weak.clone();
-            // 删除不再在行内二次点亮：确认交给模态层（ADR-070），所以这里恒为 false。
-            row = row.child(row_actions_with_view(
+            // 源行末是「编辑 / 删除」两枚按钮；桌面端按 ADR-332 多一枚只读
+            // 「查看」，删除仍走模态层（ADR-071）并使用源 `modelDelete` 的危险色。
+            row = row.child(provider_row_actions(
                 theme,
                 self.lang,
-                "provider",
                 &provider_id,
                 PROVIDER_ACTIONS_WIDTH,
                 move |_, app| {
@@ -184,7 +192,9 @@ impl Shell {
             .track_scroll(&self.providers_scroll);
         // 写失败的提示留在页内第一行：按钮已经挪到标题行右侧，红字跟着上去会把
         // 标题挤走，而且那句话说的是「这一次保存怎么了」，挨着表格读才顺。
-        if let Some(error) = &self.provider_write_error {
+        if !self.window_modal_open()
+            && let Some(error) = &self.provider_write_error
+        {
             page = page.child(div().text_xs().text_color(theme.red).child(error.clone()));
         }
         page = page.child(self.provider_search_bar(theme, view.matched, view.total, weak.clone()));
@@ -254,9 +264,13 @@ impl Shell {
                 Anchor::TopLeft,
             ))
             .child(
-                div()
-                    .w(px(320.))
-                    .child(Input::new(&self.provider_search).cleanable(true)),
+                div().w(px(320.)).child(
+                    Input::new(&self.provider_search).cleanable(true).prefix(
+                        Icon::new(gpui_kit::assets::IconName::Search)
+                            .size(px(14.))
+                            .text_color(theme.muted_foreground),
+                    ),
+                ),
             )
             .child(
                 div()
@@ -295,11 +309,15 @@ impl Shell {
         self.provider_delete_pending = None;
         self.provider_view = None;
         self.provider_view_key_length = None;
-        self.provider_protocol = "openai".to_string();
+        self.provider_protocol = dao_rs::PROVIDER_PROTOCOL_OPTIONS[0].to_string();
         self.provider_clear_key = false;
         self.provider_key_length = None;
+        self.llm_form_inputs.provider_name.update(cx, |state, cx| {
+            state.set_value("", window, cx);
+            // 源名称框带 `autoFocus`（ADR-351）。
+            state.focus(window, cx);
+        });
         for input in [
-            &self.llm_form_inputs.provider_name,
             &self.llm_form_inputs.provider_base_url,
             &self.llm_form_inputs.provider_key,
             &self.llm_form_inputs.provider_rpm,
@@ -342,7 +360,9 @@ impl Shell {
                 .flatten()
         });
         self.llm_form_inputs.provider_name.update(cx, |state, cx| {
-            state.set_value(provider.name.clone(), window, cx)
+            state.set_value(provider.name.clone(), window, cx);
+            // 源名称框带 `autoFocus`，编辑同样先落在名称上（ADR-351）。
+            state.focus(window, cx);
         });
         self.llm_form_inputs
             .provider_base_url
@@ -374,14 +394,12 @@ impl Shell {
             .provider_name
             .read(cx)
             .value()
-            .trim()
             .to_string();
         let base_url = self
             .llm_form_inputs
             .provider_base_url
             .read(cx)
             .value()
-            .trim()
             .to_string();
         let key = self
             .llm_form_inputs
@@ -396,19 +414,30 @@ impl Shell {
             .value()
             .to_string();
         let protocol = self.provider_protocol.clone();
-        if name.is_empty() {
-            self.provider_write_error = Some(tr(self.lang, "memoryNameRequired").to_string());
-            return;
-        }
-        // `providerBaseUrlRequired`: the source dialog refuses this before posting,
-        // and the route would answer 400 with the same sentence.
-        if protocol == "anthropic_compatible" && base_url.is_empty() {
-            self.provider_write_error = Some(tr(self.lang, "guiBaseUrlRequired").to_string());
-            return;
-        }
-        // `Number(form.rpm_limit) || 0`: anything unparsable is 0, i.e. unlimited.
-        // A negative or over-large number is left for the route to refuse.
-        let rpm_limit = rpm_text.trim().parse::<i64>().unwrap_or(0);
+        let draft = match normalize_provider_draft(&name, &protocol, &base_url, &key, &rpm_text) {
+            Ok(draft) => draft,
+            Err(ProviderDraftError::NameRequired) => {
+                self.provider_write_error = Some(tr(self.lang, "providerNameRequired").to_string());
+                return;
+            }
+            Err(ProviderDraftError::BaseUrlRequired) => {
+                self.provider_write_error =
+                    Some(tr(self.lang, "providerBaseUrlRequired").to_string());
+                return;
+            }
+            Err(ProviderDraftError::RpmInvalid) => {
+                self.provider_write_error =
+                    Some(dao_rs::LlmWriteError::Invalid("rpm_limit").detail());
+                return;
+            }
+        };
+        let ProviderDraft {
+            name,
+            protocol,
+            base_url,
+            api_key: key,
+            rpm_limit,
+        } = draft;
         let editing = self.provider_editing.clone();
         let clear_key = self.provider_clear_key;
 
@@ -544,4 +573,65 @@ impl Shell {
             }
         }
     }
+}
+
+/// 提供商行末的三枚按钮：查看（ADR-332）/ 编辑 / 删除。
+///
+/// 源行是「编辑 + `btn-danger` 删除」；桌面端按其它管理页的顺序把只读「查看」
+/// 放在最前，删除沿用源 `modelDelete` 与红字红框。
+#[allow(clippy::too_many_arguments)]
+fn provider_row_actions(
+    theme: &Theme,
+    lang: Lang,
+    row_id: &str,
+    width: f32,
+    on_view: impl Fn(&mut Window, &mut App) + 'static,
+    on_edit: impl Fn(&mut Window, &mut App) + 'static,
+    on_delete: impl Fn(&mut Window, &mut App) + 'static,
+) -> AnyElement {
+    h_flex()
+        .w(px(width))
+        .flex_shrink_0()
+        .gap_2()
+        .items_center()
+        .justify_end()
+        .child(
+            row_action_chip(
+                theme,
+                "view",
+                "provider",
+                row_id,
+                tr(lang, "guiView"),
+                false,
+                false,
+            )
+            .click(theme, move |_, window, app| on_view(window, app)),
+        )
+        .child(
+            row_action_chip(
+                theme,
+                "edit",
+                "provider",
+                row_id,
+                tr(lang, "modelEdit"),
+                false,
+                false,
+            )
+            .click(theme, move |_, window, app| on_edit(window, app)),
+        )
+        .child(
+            div()
+                .id(SharedString::from(format!("delete-provider-{row_id}")))
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .border_1()
+                .border_color(theme.danger)
+                .text_xs()
+                .text_color(theme.red)
+                .cursor_pointer()
+                .child(tr(lang, "modelDelete"))
+                .click(theme, move |_, window, app| on_delete(window, app)),
+        )
+        .into_any_element()
 }

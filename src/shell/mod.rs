@@ -248,6 +248,8 @@ pub(crate) struct Shell {
     pub(crate) mcp_probe_epoch: u64,
     pub(crate) _provider_search_subscription: Subscription,
     pub(crate) _model_search_subscription: Subscription,
+    /// 提供商表单四个单行框的回车提交订阅（源 `<form onSubmit>`，ADR-351）。
+    pub(crate) _provider_form_subscriptions: [Subscription; 4],
     /// 模型表单的名称 / Token 输入订阅：回车提交与 Token 只留数字（ADR-349）。
     pub(crate) _model_form_subscriptions: [Subscription; 3],
     pub(crate) _mcp_search_subscription: Subscription,

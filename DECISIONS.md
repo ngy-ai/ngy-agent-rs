@@ -364,3 +364,4 @@ ADR 正文拆分在 [`docs/adr/`](docs/adr/)：每条 ADR 一个文件，文件�
 | [ADR-348](docs/adr/ADR-348.md) | 记忆页对齐源 MemoryManager：刷新、表单语义、配置回执与文案 | accepted | 2026-12-24 |
 | [ADR-349](docs/adr/ADR-349.md) | 模型页对齐源 ModelManager：表单、Token 预设、行操作与无 Provider 状态 | accepted | 2026-12-24 |
 | [ADR-350](docs/adr/ADR-350.md) | MCP 页对齐源 McpServerManager / McpProbeDialog / McpToolTestView：表单语义、探测结果与试调空态 | accepted | 2026-12-24 |
+| [ADR-351](docs/adr/ADR-351.md) | 提供商页对齐源 ProviderManager：表单、校验、搜索表格与错误交互 | accepted | 2026-12-24 |

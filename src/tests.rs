@@ -59,6 +59,7 @@ mod navigation;
 mod overview;
 mod package;
 mod portable;
+mod providers_audit;
 mod reasoning_translation;
 mod result_window;
 mod runtime_services;

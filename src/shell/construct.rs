@@ -222,6 +222,7 @@ impl Shell {
             },
         );
         let llm_form_inputs = llm_form_inputs(window, cx, prefs.lang);
+        let provider_form_subscriptions = provider_form_subscriptions(window, cx, &llm_form_inputs);
         let model_form_subscriptions = model_form_subscriptions(window, cx, &llm_form_inputs);
         let mcp_form_subscriptions = [
             mcp_submit_on_enter(window, cx, &llm_form_inputs.mcp_name),
@@ -407,6 +408,7 @@ impl Shell {
             mcp_probe_epoch: 0,
             _provider_search_subscription: provider_search_sub,
             _model_search_subscription: model_search_sub,
+            _provider_form_subscriptions: provider_form_subscriptions,
             _model_form_subscriptions: model_form_subscriptions,
             _mcp_search_subscription: mcp_search_sub,
             _mcp_form_subscriptions: mcp_form_subscriptions,

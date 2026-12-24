@@ -22,6 +22,7 @@ pub(crate) mod workspace;
 pub(crate) use agent_items::*;
 pub(crate) use mcp::mcp_submit_on_enter;
 pub(crate) use models::model_form_subscriptions;
+pub(crate) use providers::provider_form_subscriptions;
 
 // The blacklist's pickers are read by its own form and by the tests that compare
 // them to the source's three expressions; outside those, nothing needs them.
@@ -220,20 +221,23 @@ pub(crate) fn llm_form_inputs(
     cx: &mut Context<Shell>,
     lang: Lang,
 ) -> LlmFormInputs {
+    let provider_key = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(tr(lang, "providerFormApiKeyPlaceholder"))
+    });
+    // 源 `type="password"`：新输入的密钥也遮挡；存进库的密钥仍不回显（ADR-037）。
+    provider_key.update(cx, |state, cx| state.set_masked(true, window, cx));
     LlmFormInputs {
         provider_name: cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(lang, "guiProviderNamePlaceholder"))
+            InputState::new(window, cx).placeholder(tr(lang, "providerFormNamePlaceholder"))
         }),
         provider_base_url: cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(lang, "guiProviderBaseUrlPlaceholder"))
+            InputState::new(window, cx).placeholder(tr(lang, "providerFormBaseUrlPlaceholder"))
         }),
         // The key is never read back — an edit that leaves this empty keeps the
         // stored one, and the clear chip is the only way to empty it (ADR-037).
-        provider_key: cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(lang, "guiProviderKeyPlaceholder"))
-        }),
+        provider_key,
         provider_rpm: cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(lang, "guiProviderRpmPlaceholder"))
+            InputState::new(window, cx).placeholder(tr(lang, "providerFormRpmPlaceholder"))
         }),
         model_name: cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr(lang, "modelFormNamePlaceholder"))

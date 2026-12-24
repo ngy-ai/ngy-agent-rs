@@ -97,8 +97,9 @@ pub(crate) fn row_actions(
 
 /// 行尾三枚按钮：查看 / 编辑 / 移除（ADR-326）。
 ///
-/// 顺序与 MCP 行的「测试连接 / 编辑 / 移除」一致，查看放在最前；与 `row_actions`
-/// 共用 `row_action_chip`，避免两张表的三按钮形状各自漂移。
+/// 工作区行使用这一形状（提供商行已按源改用 `modelDelete` 的危险色，见
+/// `pages/providers.rs::provider_row_actions`）；与 `row_actions` 共用
+/// `row_action_chip`，避免两张表的三按钮形状各自漂移。
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn row_actions_with_view(
     theme: &Theme,
@@ -188,7 +189,7 @@ pub(crate) fn provider_header(theme: &Theme, lang: Lang) -> Div {
         .child(
             div()
                 .w(px(PROVIDER_NAME_WIDTH))
-                .child(caption(tr(lang, "modelListName"))),
+                .child(caption(tr(lang, "providerListName"))),
         )
         .child(
             div()
