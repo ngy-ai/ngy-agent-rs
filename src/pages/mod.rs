@@ -7,6 +7,7 @@
 //! is what puts them in reach of `use crate::*`.
 
 pub(crate) mod agents;
+pub(crate) mod agents_modal;
 pub(crate) mod appearance;
 pub(crate) mod code;
 pub(crate) mod config;
@@ -35,6 +36,7 @@ pub(crate) mod tools;
 pub(crate) mod tools_backends;
 pub(crate) mod workspaces;
 
+pub(crate) use agents::*;
 pub(crate) use code::model::{
     CodeMediaKind, CodeOpenWith, CodePreviewKind, CodeTabCloseScope, GitChangeTone, GitTreeRow,
     absolute_code_path, code_ancestor_folders, code_drop_plan, code_editor_profile,
