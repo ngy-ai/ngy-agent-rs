@@ -282,7 +282,7 @@ pub(crate) fn mcp_header(theme: &Theme, lang: Lang) -> Div {
         .child(
             div()
                 .w(px(MCP_NAME_WIDTH))
-                .child(caption(tr(lang, "modelListName"))),
+                .child(caption(tr(lang, "mcpListName"))),
         )
         .child(
             div()

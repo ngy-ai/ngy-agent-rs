@@ -1,6 +1,6 @@
 //! The MCP page's create/edit form, remove confirm, and read-only view layers.
 //!
-//! The probe result lives in `mcp_probe.rs` so this file stays comfortably under
+//! The probe result lives in `mcp_probe_modal.rs` so this file stays comfortably under
 //! the 700-line limit.
 //!
 //! The shape is the models page's (ADR-079), which is the one the user asked the
@@ -174,13 +174,14 @@ impl Shell {
         let weak: WeakEntity<Self> = cx.weak_entity();
         let dismiss_target = weak.clone();
         let close_target = weak;
+        let transport = mcp_transport_label(&server.transport);
         let basic = v_flex()
             .w_full()
             .gap_2()
             .child(view_section(theme, tr(self.lang, "taskDetailBasic")))
             .child(detail_row(
                 theme,
-                tr(self.lang, "modelListName"),
+                tr(self.lang, "mcpListName"),
                 view_value(&server.name),
             ))
             .child(detail_row(
@@ -191,7 +192,7 @@ impl Shell {
             .child(detail_row(
                 theme,
                 tr(self.lang, "mcpListTransport"),
-                view_value(&server.transport),
+                view_value(&transport),
             ))
             .child(detail_row(
                 theme,

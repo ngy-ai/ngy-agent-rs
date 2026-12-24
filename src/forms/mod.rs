@@ -20,6 +20,7 @@ pub(crate) mod schedule_submit;
 pub(crate) mod workspace;
 
 pub(crate) use agent_items::*;
+pub(crate) use mcp::mcp_submit_on_enter;
 pub(crate) use models::model_form_subscriptions;
 
 // The blacklist's pickers are read by its own form and by the tests that compare
@@ -242,12 +243,13 @@ pub(crate) fn llm_form_inputs(
         model_output_tokens: cx
             .new(|cx| InputState::new(window, cx).placeholder(tr(lang, "modelFormTokensDefault"))),
         mcp_name: cx
-            .new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiMcpNamePlaceholder"))),
+            .new(|cx| InputState::new(window, cx).placeholder(tr(lang, "mcpFormNamePlaceholder"))),
         mcp_description: cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(lang, "guiMcpDescriptionPlaceholder"))
+            InputState::new(window, cx).placeholder(tr(lang, "mcpFormDescriptionPlaceholder"))
         }),
-        mcp_target: cx
-            .new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiMcpTargetPlaceholder"))),
+        mcp_target: cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(lang, "mcpFormTargetPlaceholder"))
+        }),
     }
 }
 

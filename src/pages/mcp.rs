@@ -1,5 +1,5 @@
-//! The MCP services page: the list, the two filter dropdowns in front of the
-//! search box, and the row's three actions (测试连接 / 编辑 / 移除).
+//! The MCP services page: the list, the two desktop filter dropdowns in front of
+//! the search box, and the row's four actions (查看 / 测试连接 / 编辑 / 删除).
 //!
 //! The row mirrors the source's `McpServerManager.jsx`: the web page probes a
 //! server (`POST /{id}/probe`), edits it, removes it with a confirm dialog. The
@@ -13,6 +13,7 @@
 
 use std::rc::Rc;
 
+use crate::forms::mcp::{McpDraftError, mcp_target_placeholder, normalize_mcp_draft};
 use crate::*;
 
 impl Shell {
@@ -88,6 +89,7 @@ impl Shell {
                         .min_w(px(0.))
                         .flex_shrink_0()
                         .text_sm()
+                        .font_weight(FontWeight::SEMIBOLD)
                         .whitespace_nowrap()
                         .text_ellipsis()
                         .pr_4()
@@ -99,7 +101,11 @@ impl Shell {
                         .flex_shrink_0()
                         .text_xs()
                         .text_color(theme.muted_foreground)
-                        .child(server.transport.clone()),
+                        .font_family(theme.mono_font_family.clone())
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .pr_2()
+                        .child(mcp_transport_label(&server.transport)),
                 )
                 .child(
                     div()
@@ -107,6 +113,7 @@ impl Shell {
                         .min_w(px(0.))
                         .text_xs()
                         .text_color(theme.muted_foreground)
+                        .font_family(theme.mono_font_family.clone())
                         .whitespace_nowrap()
                         .text_ellipsis()
                         .pr_4()
@@ -176,7 +183,9 @@ impl Shell {
             .track_scroll(&self.mcp_scroll);
         // 写失败的提示留在页内第一行：按钮已经挪到标题行右侧，理由同提供商页
         // （ADR-066）——红字跟着上去会把标题挤走。
-        if let Some(error) = &self.mcp_write_error {
+        if !self.window_modal_open()
+            && let Some(error) = &self.mcp_write_error
+        {
             page = page.child(div().text_xs().text_color(theme.red).child(error.clone()));
         }
         page = page.child(self.mcp_filter_bar(
@@ -282,9 +291,13 @@ impl Shell {
                 Anchor::TopLeft,
             ))
             .child(
-                div()
-                    .w(px(320.))
-                    .child(Input::new(&self.mcp_search).cleanable(true)),
+                div().w(px(320.)).child(
+                    Input::new(&self.mcp_search).cleanable(true).prefix(
+                        Icon::new(gpui_kit::assets::IconName::Search)
+                            .size(px(14.))
+                            .text_color(theme.muted_foreground),
+                    ),
+                ),
             )
             .child(
                 div()
@@ -310,19 +323,30 @@ impl Shell {
     }
 
     pub(crate) fn open_mcp_create(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let lang = self.lang;
         self.mcp_form_open = true;
         self.mcp_editing = None;
         self.mcp_write_error = None;
         self.mcp_delete_pending = None;
         self.mcp_view = None;
+        self.mcp_probe = None;
         self.mcp_transport = "stdio".to_string();
-        for input in [
-            &self.llm_form_inputs.mcp_name,
-            &self.llm_form_inputs.mcp_description,
-            &self.llm_form_inputs.mcp_target,
-        ] {
-            input.update(cx, |state, cx| state.set_value("", window, cx));
-        }
+        let target_placeholder = mcp_target_placeholder("stdio", lang);
+        self.llm_form_inputs.mcp_name.update(cx, |state, cx| {
+            state.set_placeholder(tr(lang, "mcpFormNamePlaceholder"), window, cx);
+            state.set_value("", window, cx);
+            state.focus(window, cx);
+        });
+        self.llm_form_inputs
+            .mcp_description
+            .update(cx, |state, cx| {
+                state.set_placeholder(tr(lang, "mcpFormDescriptionPlaceholder"), window, cx);
+                state.set_value("", window, cx);
+            });
+        self.llm_form_inputs.mcp_target.update(cx, |state, cx| {
+            state.set_placeholder(target_placeholder, window, cx);
+            state.set_value("", window, cx);
+        });
     }
 
     pub(crate) fn open_mcp_editor(
@@ -341,41 +365,39 @@ impl Shell {
             self.mcp_write_error = Some("MCP server not found.".to_string());
             return;
         };
+        let lang = self.lang;
         self.mcp_form_open = true;
         self.mcp_editing = Some(server.mcp_id.clone());
         self.mcp_write_error = None;
         self.mcp_delete_pending = None;
         self.mcp_view = None;
-        self.mcp_transport = server.transport.clone();
+        self.mcp_probe = None;
+        self.mcp_transport = if server.transport.is_empty() {
+            "stdio".to_string()
+        } else {
+            server.transport.clone()
+        };
+        let target_placeholder = mcp_target_placeholder(&self.mcp_transport, lang);
         self.llm_form_inputs.mcp_name.update(cx, |state, cx| {
-            state.set_value(server.name.clone(), window, cx)
+            state.set_placeholder(tr(lang, "mcpFormNamePlaceholder"), window, cx);
+            state.set_value(server.name.clone(), window, cx);
+            state.focus(window, cx);
         });
         self.llm_form_inputs
             .mcp_description
             .update(cx, |state, cx| {
-                state.set_value(server.description.clone(), window, cx)
+                state.set_placeholder(tr(lang, "mcpFormDescriptionPlaceholder"), window, cx);
+                state.set_value(server.description.clone(), window, cx);
             });
         self.llm_form_inputs.mcp_target.update(cx, |state, cx| {
-            state.set_value(server.target.clone(), window, cx)
+            state.set_placeholder(target_placeholder, window, cx);
+            state.set_value(server.target.clone(), window, cx);
         });
     }
 
     pub(crate) fn submit_mcp(&mut self, cx: &mut Context<Self>) {
         self.mcp_write_error = None;
-        // `McpServerManager.jsx` refuses a blank name before posting; the create
-        // route has `min_length=1` too (the update route does not, but the form is
-        // the same one, so an edit cannot clear it either).
-        let name = self
-            .llm_form_inputs
-            .mcp_name
-            .read(cx)
-            .value()
-            .trim()
-            .to_string();
-        if name.is_empty() {
-            self.mcp_write_error = Some(tr(self.lang, "memoryNameRequired").to_string());
-            return;
-        }
+        let name = self.llm_form_inputs.mcp_name.read(cx).value().to_string();
         let description = self
             .llm_form_inputs
             .mcp_description
@@ -385,24 +407,28 @@ impl Shell {
         let target = self.llm_form_inputs.mcp_target.read(cx).value().to_string();
         let transport = self.mcp_transport.clone();
         let editing = self.mcp_editing.clone();
+        let draft = match normalize_mcp_draft(&name, &description, &transport, &target) {
+            Ok(draft) => draft,
+            Err(error) => {
+                let key = match error {
+                    McpDraftError::NameRequired => "mcpNameRequired",
+                    McpDraftError::TargetRequired => "mcpTargetRequired",
+                };
+                self.mcp_write_error = Some(tr(self.lang, key).to_string());
+                return;
+            }
+        };
 
         let written = self.store.as_ref().map(|store| match &editing {
-            None => store
-                .create_mcp_server(dao_rs::McpServerInput {
-                    name,
-                    description,
-                    transport,
-                    target,
-                })
-                .map(|_| ()),
+            None => store.create_mcp_server(draft).map(|_| ()),
             Some(mcp_id) => store
                 .update_mcp_server(
                     mcp_id,
                     dao_rs::McpServerPatch {
-                        name: Some(name),
-                        description: Some(description),
-                        transport: Some(transport),
-                        target: Some(target),
+                        name: Some(draft.name),
+                        description: Some(draft.description),
+                        transport: Some(draft.transport),
+                        target: Some(draft.target),
                     },
                 )
                 .map(|_| ()),
@@ -491,6 +517,9 @@ impl Shell {
     /// 名字跟着存，是为了问句能指着用户点的那一行——列表被别的进程改过时也一样。
     pub(crate) fn open_mcp_delete(&mut self, mcp_id: String) {
         self.mcp_write_error = None;
+        self.mcp_form_open = false;
+        self.mcp_editing = None;
+        self.mcp_probe = None;
         self.mcp_view = None;
         let name = self
             .data
@@ -548,7 +577,7 @@ impl Shell {
     }
 }
 
-/// The MCP row's four chips: 查看 / 测试连接 / 编辑 / 移除.
+/// The MCP row's four chips: 查看 / 测试连接 / 编辑 / 删除.
 ///
 /// 查看放在最前，与其它管理表一致；测试连接保留在源 Web 端的前排位置。四枚都走
 /// `row_action_chip`，与模型 / 提供商 / 智能体 / 工作区行的按钮形状一致。
@@ -585,7 +614,7 @@ fn mcp_row_actions(
                 .click(theme, move |_, window, app| on_edit(window, app)),
         )
         .child(
-            chip("delete", tr(lang, "permissionRulesRemove"))
+            chip("delete", tr(lang, "modelDelete"))
                 .click(theme, move |_, window, app| on_delete(window, app)),
         )
         .into_any_element()

@@ -14,7 +14,7 @@
 | 工具 | `src/pages/tools.rs`、`tools_backends.rs`、`tool_detail_modal.rs`、`tool_test.rs` | `components/admin/ToolsPage.jsx` + `ToolManager` / `WebSearchManager` / `WebFetchManager` / `ToolDetailDialog` / `ToolDetailBody` | **已对照**（2026-12-24） | ADR-343 |
 | 技能 | `src/pages/skills.rs`、`skills_add.rs`、`skills_modal.rs` | `components/admin/SkillManager.jsx` + `AddSkillDialog` | **已对照**（2026-12-24） | ADR-347 |
 | 记忆 | `src/pages/memories.rs`、`memories_modal.rs`、`forms/memory*.rs` | `components/admin/MemoryManager.jsx` | **已对照**（2026-12-24） | ADR-348 |
-| MCP | `src/pages/mcp.rs` | `components/admin/McpServerManager.jsx` + `McpProbeDialog` / `McpToolTestView` | 待对照 | ADR-221/266/267/334 |
+| MCP | `src/pages/mcp.rs`、`mcp_modal.rs`、`mcp_probe_modal.rs`、`mcp_tool_test.rs`、`src/forms/mcp.rs` | `components/admin/McpServerManager.jsx` + `McpProbeDialog` / `McpToolTestView` | **已对照**（2026-12-24） | ADR-350 |
 | 模型 | `src/pages/models.rs`、`models_modal.rs`、`forms/models.rs` | `components/admin/ModelManager.jsx` + `shared.jsx` | **已对照**（2026-12-24） | ADR-349 |
 | 提供商 | `src/pages/providers.rs` | `components/admin/ProviderManager.jsx` | 待对照 | ADR-065/067/071/332 |
 | 全局配置 | `src/pages/config.rs` | `components/admin/SettingsPanels.jsx` | 待对照 | ADR-073 等零散 |
@@ -99,3 +99,13 @@
 - TokenLimitField：输入 32K/64K/128K/256K、输出 8K/16K/32K/64K 预设，当前值点亮、再点清空、「默认」按钮禁用态、`N tokens` / 默认提示、只留数字（已修）。
 - 校验：`validate_model_draft` 按名称 trim → Provider → 输入 Token → 输出 Token 顺序；报 `modelNameRequired` / `modelProviderRequired`；超 `i64` 的 Token 按 DAO 校验句拒绝（已修）。
 - 保留的偏离：页头用壳层标题 + `guiSummaryModels`（ADR-061）；搜索保留四档属性过滤与 `Input` cleanable（源是文字清空按钮）；空态保留表头；提供商下拉沿用 `名字 · 协议`（ADR-080）；表单 / 删除确认是窗口级模态层（ADR-079），无源 `busy` 态与右上角关闭；服务器错误显示在表单内；名称非粗体、是/否沿用正文 / 次要灰、表头不吸顶；行末多「查看」（ADR-326）；无 Provider 早退的 `modelProviderRequired` 显示在页内错误行（源只设状态但未渲染）。
+
+## MCP 页已核对清单（ADR-350）
+
+- 标题栏：刷新 MCP → 新增 MCP（已一致；刷新重读列表并清待确认删除）；`NGY_PAGE=mcp` 可直达（已具备）。
+- 搜索与列表：保留源 `ManagerSearch` 的占位符 `mcpSearchPlaceholder` 与 `managerSearchResult` 计数并补放大镜；保留 ADR-085 传输方式 / 搜索范围两枚过滤下拉（记偏离）；名称列加粗、传输方式用 `mcpTransportLabel` 并等宽、目标列等宽、删除键用 `modelDelete`；列宽 160 / 160 / 340 + 弹性下限 285 = 977（已修）。
+- 表单：顺序 名称 → 描述 → 传输方式 → 命令或 URL；标题 / 字段 / 占位符 / 保存 / 更新改用源 `mcpForm*` 键；传输方式改下拉并显示 `mcpTransportLabel`，目标占位符随传输方式切换；打开新建 / 编辑即聚焦名称框，三个单行框回车提交；`normalize_mcp_draft` 先 trim 再按名称 → 目标校验，错误只显示在模态内（模态打开时页内不重复绘制，已修）。
+- 探测弹窗：`Modal wide` 920 宽；hint 用 `name · transportLabel · target` 与 `mcpProbeHint`；右上关闭键 `dialogClose`；状态徽标 + 耗时、服务端 `name version` / 协议缺省 `-`、失败错误块缺省 `mcpProbeFailed`；工具为空只显示 `mcpProbeToolsEmpty`，非空才画三列表头，工具行可点且「测试」阻止冒泡（已修）。
+- 工具试调：运行中结果框显示 `toolTestEmpty`（「运行中…」只在按钮上），结果框 120–320 高；参数归一、错误 / 成功 / 截断继续沿用 ADR-267（已修）。
+- 查看 / 移除：保留 ADR-334 查看层（传输方式按 `mcpTransportLabel`）与模态确认 `mcpDeleteConfirm (名字)`（记偏离）。
+- 保留的偏离：页头用壳层标题 + `guiSummaryMcp`（ADR-061）；搜索前两枚过滤下拉（ADR-085）与行末「查看」（ADR-334）为桌面扩展；空态保留表头；表单 / 移除确认是窗口级模态层（ADR-079/085/108），无源 `busy` 态、右上角关闭与 Escape；工具行无源 `title` 提示与键盘 Enter；表格次要列沿用 `muted_foreground`；工具参数卡 / 下拉沿用桌面组件；写失败显示在模态内 / 页内；工具试调沿用探测时保存的 transport / target 与 ADR-267 的截断 / 超时。

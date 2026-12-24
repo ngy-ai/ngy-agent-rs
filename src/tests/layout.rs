@@ -125,12 +125,13 @@ mod layout_budget {
             ],
             160.,
         );
-        // MCP：target 与描述各占一个弹性列，所以下限是两列之和；操作列四枚
-        // 按钮（查看 / 测试连接 / 编辑 / 移除）宽 340，总和 962 ≤ 977。
+        // MCP：target 与描述各占一个弹性列，所以下限是两列之和；transport
+        // 160 要容下 `http (Streamable HTTP)`，名称让出 40，操作列四枚按钮
+        // 宽 340，总和正好 977。
         fits(
             "MCP",
             &[MCP_NAME_WIDTH, MCP_TRANSPORT_WIDTH, MCP_ACTIONS_WIDTH],
-            300.,
+            285.,
         );
         // 工作区：根路径是唯一的弹性列，操作列三枚按钮（查看 / 编辑 / 移除）宽 240。
         fits(

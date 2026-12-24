@@ -3,26 +3,85 @@
 //! 从 `pages/mcp.rs` 搬来：那一页已接近 700 行，而表单是其中能整块搬走的部分。
 //! 这一块只画内容：边框、底色与遮罩由 `Shell::mcp_modal` 的卡片给。
 
+use std::rc::Rc;
+
 use crate::*;
+
+/// 源 `McpServerManager.jsx::submit` 在发请求前的两步：先校验名称、再校验目标，
+/// 名称 / 描述 / 目标都 trim 后才发给路由。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum McpDraftError {
+    NameRequired,
+    TargetRequired,
+}
+
+pub(crate) fn normalize_mcp_draft(
+    name: &str,
+    description: &str,
+    transport: &str,
+    target: &str,
+) -> Result<dao_rs::McpServerInput, McpDraftError> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(McpDraftError::NameRequired);
+    }
+    let target = target.trim();
+    if target.is_empty() {
+        return Err(McpDraftError::TargetRequired);
+    }
+    Ok(dao_rs::McpServerInput {
+        name: name.to_string(),
+        description: description.trim().to_string(),
+        transport: transport.to_string(),
+        target: target.to_string(),
+    })
+}
+
+/// 源目标框占位符：stdio 用命令示例，sse / http 用 URL 示例。
+pub(crate) fn mcp_target_placeholder(transport: &str, lang: Lang) -> String {
+    if transport == "stdio" {
+        tr(lang, "mcpFormTargetPlaceholder").to_string()
+    } else {
+        "https://example.com/mcp".to_string()
+    }
+}
+
+/// MCP 表单三个单行框里按回车提交（源 `McpServerManager.jsx` 的 `<form onSubmit>`）。
+pub(crate) fn mcp_submit_on_enter(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+    input: &Entity<InputState>,
+) -> Subscription {
+    let weak = cx.weak_entity();
+    window.subscribe(input, cx, move |_, event: &InputEvent, _window, app| {
+        if !matches!(event, InputEvent::PressEnter { .. }) {
+            return;
+        }
+        let Some(shell) = weak.upgrade() else {
+            return;
+        };
+        shell.update(app, |this, cx| {
+            if this.mcp_form_open {
+                this.submit_mcp(cx);
+                cx.notify();
+            }
+        });
+    })
+}
 
 impl Shell {
     pub(crate) fn mcp_form(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
         let submit_target = weak.clone();
         let cancel_target = weak.clone();
-        let title = match &self.mcp_editing {
-            None => tr(self.lang, "mcpFormCreate").to_string(),
-            Some(mcp_id) => self
-                .data
-                .mcp_servers
-                .iter()
-                .find(|server| &server.mcp_id == mcp_id)
-                .map(|server| trf(self.lang, "guiEditingName", &[&server.name]))
-                .unwrap_or_else(|| tr(self.lang, "mcpFormEdit").to_string()),
+        let title = if self.mcp_editing.is_some() {
+            tr(self.lang, "mcpFormEdit")
+        } else {
+            tr(self.lang, "mcpFormCreate")
         };
         let submit_label = if self.mcp_editing.is_some() {
-            tr(self.lang, "mcpFormSave")
+            tr(self.lang, "mcpFormUpdate")
         } else {
-            tr(self.lang, "guiCreate")
+            tr(self.lang, "mcpFormSave")
         };
         let caption = |text: &'static str| {
             div()
@@ -31,40 +90,30 @@ impl Shell {
                 .child(text)
         };
 
-        let mut transport_chips = h_flex().flex_wrap().gap_1();
-        for transport in dao_rs::MCP_TRANSPORTS {
-            let selected = transport == self.mcp_transport;
-            let target = weak.clone();
-            let clicked = transport.to_string();
-            transport_chips = transport_chips.child(
-                div()
-                    .id(SharedString::from(format!("mcp-transport-{transport}")))
-                    .px_2()
-                    .py_1()
-                    .rounded_md()
-                    .border_1()
-                    .border_color(if selected {
-                        theme.primary
-                    } else {
-                        theme.border
-                    })
-                    .text_color(if selected {
-                        theme.primary
-                    } else {
-                        theme.muted_foreground
-                    })
-                    .text_xs()
-                    .cursor_pointer()
-                    .child(transport)
-                    .click(theme, move |_, _, app| {
-                        let clicked = clicked.clone();
-                        let _ = target.update(app, |this, cx| {
-                            this.mcp_transport = clicked;
+        let transport_label = mcp_transport_label(&self.mcp_transport);
+        let transport_options: Vec<SelectOption> = dao_rs::MCP_TRANSPORTS
+            .into_iter()
+            .map(|transport| {
+                let target = weak.clone();
+                let picked = transport.to_string();
+                let placeholder = mcp_target_placeholder(transport, self.lang);
+                SelectOption {
+                    label: mcp_transport_label(transport),
+                    active: self.mcp_transport == transport,
+                    pick: Rc::new(move |_, window, cx| {
+                        let picked = picked.clone();
+                        let placeholder = placeholder.clone();
+                        let _ = target.update(cx, |this, cx| {
+                            this.mcp_transport = picked;
+                            this.llm_form_inputs.mcp_target.update(cx, |state, cx| {
+                                state.set_placeholder(placeholder, window, cx);
+                            });
                             cx.notify();
                         });
                     }),
-            );
-        }
+                }
+            })
+            .collect();
 
         let mut form = v_flex()
             .gap_3()
@@ -72,26 +121,31 @@ impl Shell {
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption(tr(self.lang, "guiMcpNamePlaceholder")))
+                    .child(caption(tr(self.lang, "mcpFormName")))
                     .child(Input::new(&self.llm_form_inputs.mcp_name).cleanable(true)),
             )
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption(tr(self.lang, "mcpFormTransport")))
-                    .child(transport_chips),
-            )
-            .child(
-                v_flex()
-                    .gap_1()
-                    .child(caption(tr(self.lang, "guiMcpTargetLongPlaceholder")))
-                    .child(Input::new(&self.llm_form_inputs.mcp_target).cleanable(true)),
-            )
-            .child(
-                v_flex()
-                    .gap_1()
-                    .child(caption(tr(self.lang, "guiMcpDescriptionLongPlaceholder")))
+                    .child(caption(tr(self.lang, "mcpFormDescription")))
                     .child(Input::new(&self.llm_form_inputs.mcp_description).cleanable(true)),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(caption(tr(self.lang, "mcpFormTransport")))
+                    .child(dropdown_button(
+                        "mcp-transport",
+                        transport_label,
+                        transport_options,
+                        Anchor::TopLeft,
+                    )),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(caption(tr(self.lang, "mcpFormTarget")))
+                    .child(Input::new(&self.llm_form_inputs.mcp_target).cleanable(true)),
             );
         // 提交被拒时遮罩还盖着整页，红字必须画在卡片里。
         if let Some(error) = &self.mcp_write_error {

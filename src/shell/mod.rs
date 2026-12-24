@@ -200,7 +200,7 @@ pub(crate) struct Shell {
     /// 正在查看的模型（只读详情模态层，ADR-326）。点行末「查看」时抄一份快照，
     /// 之后列表刷新不会换掉层里的内容（同 `workspace_menu.root_view`）。
     pub(crate) model_view: Option<Model>,
-    /// MCP 页。transport 是三个 chip，其余是输入框。
+    /// MCP 页。transport 是一个下拉，其余是输入框。
     ///
     /// 表单与移除确认都是**窗口级模态层**，遮罩可以点（与模型页 ADR-079 同一形状，
     /// 用户指定）：`render` 按这两个标志决定挂不挂 `mcp_modal` / `mcp_delete_modal`。
@@ -251,6 +251,8 @@ pub(crate) struct Shell {
     /// 模型表单的名称 / Token 输入订阅：回车提交与 Token 只留数字（ADR-349）。
     pub(crate) _model_form_subscriptions: [Subscription; 3],
     pub(crate) _mcp_search_subscription: Subscription,
+    /// MCP 表单三个单行框的回车提交订阅（源 `<form onSubmit>`，ADR-350）。
+    pub(crate) _mcp_form_subscriptions: [Subscription; 3],
     /// 智能体页与工作区页的搜索框。源里同样是 `ManagerSearch`，但这两页的桩不在
     /// fixture 里，而在 `agentDisplayName` 里——见 ADR-045。
     pub(crate) agent_search: Entity<InputState>,

@@ -376,14 +376,7 @@ pub(crate) fn mcp_tool_test_body(
     }
 
     let mut result_body = v_flex().w_full().gap_2();
-    if test.running {
-        result_body = result_body.child(
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(tr(lang, "toolTestRunning")),
-        );
-    } else if let Some(result) = &test.result {
+    if let Some(result) = &test.result {
         if !result.ok {
             let error = if result.error.is_empty() {
                 tr(lang, "toolTestFailed").to_string()
@@ -420,7 +413,8 @@ pub(crate) fn mcp_tool_test_body(
             v_flex()
                 .id("mcp-tool-test-result-box")
                 .w_full()
-                .h(px(210.))
+                .min_h(px(120.))
+                .max_h(px(320.))
                 .gap_2()
                 .p_3()
                 .rounded_md()

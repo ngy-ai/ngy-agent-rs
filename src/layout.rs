@@ -331,10 +331,11 @@ pub(crate) const MODEL_ACTIONS_WIDTH: f32 = 240.;
 /// MCP 表：名称与 transport 是固定列，target 与描述共享剩下的宽度。
 ///
 /// 操作列是**四枚**按钮（查看 / 测试连接 / 编辑 / 移除）：俄语 / 德语四枚并排
-/// 约 300–320，340 留出余量；预算测试按 `name + transport + actions + 300 +
-/// 行内边距 ≤ 977` 守着，340 仍放得下（962）。
-pub(crate) const MCP_NAME_WIDTH: f32 = 200.;
-pub(crate) const MCP_TRANSPORT_WIDTH: f32 = 90.;
+/// 约 300–320，340 留出余量；transport 要容下源 `mcpTransportLabel` 的
+/// `http (Streamable HTTP)`，所以从名称列让出 40px 给它。预算测试按
+/// `name + transport + actions + 285 + 行内边距 ≤ 977` 守着（正好 977）。
+pub(crate) const MCP_NAME_WIDTH: f32 = 160.;
+pub(crate) const MCP_TRANSPORT_WIDTH: f32 = 160.;
 pub(crate) const MCP_ACTIONS_WIDTH: f32 = 340.;
 
 /// MCP 表单模态层的宽度（用户指定模态交互）：与提供商、模型的 640 同宽。
@@ -343,8 +344,9 @@ pub(crate) const MCP_MODAL_WIDTH: f32 = 640.;
 pub(crate) const MCP_VIEW_WIDTH: f32 = 640.;
 /// MCP 移除确认层：与另外五处确认层同一个 480。
 pub(crate) const MCP_CONFIRM_WIDTH: f32 = 480.;
-/// 连接测试结果层的宽度：与表单同宽，工具清单里一行「名字 + 说明」读得完整。
-pub(crate) const MCP_PROBE_WIDTH: f32 = 640.;
+/// 连接测试结果层的宽度：源 `McpProbeDialog` 用 `Modal wide`，即 920；
+/// 最小窗口 1009 扣掉两侧 16 仍放得下，工具清单里一行「名字 + 说明」也读得完整。
+pub(crate) const MCP_PROBE_WIDTH: f32 = 920.;
 
 /// 工作区表：名称与根路径（弹性，路径可以很长）、会话数，以及写模式才有的
 /// 「编辑 / 移除」列（ADR-082）。操作列与另外三张管理表同宽：两枚按钮并排在
