@@ -4,6 +4,8 @@
 //! page's filtering is the only query here. Keys are described, never printed:
 //! a screenshot would otherwise capture them (ADR-025).
 
+use gpui_kit::assets::IconName;
+
 use crate::*;
 
 impl Shell {
@@ -40,23 +42,47 @@ impl Shell {
                     .text_sm()
                     .cursor_pointer()
                     .child(tab.label(self.lang))
-                    .click(theme, move |_, _, app| {
+                    .click(theme, move |_, window, app| {
                         let _ = target.update(app, |this, cx| {
                             // A tab switch starts at the top: keeping the catalog's
                             // offset would drop the reader halfway into the list.
                             this.tools_tab = tab;
                             this.tools_scroll = ScrollHandle::default();
+                            this.tools_write_error = None;
+                            // The source remounts the manager on a tab switch, so the
+                            // backend form re-seeds from the saved config (ADR-343).
+                            this.sync_web_backend_form(tab, window, cx);
                             cx.notify();
                         });
                     }),
             );
         }
 
+        // 标题栏右侧：源 `ToolsPage.jsx` 的刷新按钮（每档自己的提示语）在前，
+        // 清单档的语言开关在后。
+        let refresh_label = tr(
+            self.lang,
+            match self.tools_tab {
+                ToolsTab::Catalog => "toolListRefresh",
+                ToolsTab::WebSearch => "webSearchRefresh",
+                ToolsTab::WebFetch => "webFetchRefresh",
+            },
+        );
+        let refresh_tab = self.tools_tab;
+        strip = strip.child(div().flex_1()).child(toolbar_icon_button(
+            theme,
+            SharedString::from("tools-refresh"),
+            refresh_label,
+            IconName::RefreshCw,
+            weak.clone(),
+            move |this, window, cx| this.refresh_tools_tab(refresh_tab, window, cx),
+        ));
+
         // 语言开关照源放在标题栏，且只在清单这一档出现：网络两档没有描述可切
         // （`canToggleLanguage = tab.key === "tools" && locale !== "en"`）。它只
         // 改**显示**哪种语言，不改搜索——行下方的注释与 ADR-046 说的是同一件事。
         if self.tools_tab == ToolsTab::Catalog {
-            strip = strip.child(div().flex_1()).children(description_toggle(
+            strip = strip.children(description_toggle(
                 theme,
                 self.lang,
                 self.show_english,
@@ -67,33 +93,16 @@ impl Shell {
 
         let body = match self.tools_tab {
             ToolsTab::Catalog => self.tool_catalog(theme, &keyword, weak.clone()),
-            ToolsTab::WebSearch => web_backend_panel(
-                theme,
-                "tools-websearch-scroll",
-                tr(self.lang, "menuWebSearch"),
-                &self.data.network.search,
-                &dao_rs::SEARCH_PROVIDERS,
-                "WEB_SEARCH_*",
-                self.lang,
-            ),
-            ToolsTab::WebFetch => web_backend_panel(
-                theme,
-                "tools-webfetch-scroll",
-                tr(self.lang, "menuWebFetch"),
-                &self.data.network.fetch,
-                &dao_rs::FETCH_PROVIDERS,
-                "WEB_FETCH_*",
-                self.lang,
-            ),
+            ToolsTab::WebSearch | ToolsTab::WebFetch => {
+                self.web_backend_form(self.tools_tab, theme, weak.clone(), cx)
+            }
         };
 
-        v_flex()
-            .flex_1()
-            .min_h(px(0.))
-            .gap_4()
-            .child(strip)
-            .child(body)
-            .into_any_element()
+        let mut page = v_flex().flex_1().min_h(px(0.)).gap_4().child(strip);
+        if let Some(error) = &self.tools_write_error {
+            page = page.child(div().text_xs().text_color(theme.red).child(error.clone()));
+        }
+        page.child(body).into_any_element()
     }
 
     /// The inventory tab. It is code, not rows (`dao_rs::TOOLS`), and the admin
@@ -135,7 +144,7 @@ impl Shell {
             }
             let mut rows = v_flex();
             for tool in &tools {
-                let agents = agent_names(tool, &self.data.agents);
+                let agents = agent_names(tool, &self.data.agents, self.lang);
                 rows = rows.child(tool_row(
                     theme,
                     tool,

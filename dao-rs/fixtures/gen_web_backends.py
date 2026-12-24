@@ -244,6 +244,68 @@ CASES: list[dict[str, Any]] = [
     },
 ]
 
+# The write route (`PUT /api/admin/web-search` / `web-fetch`): what the helpers
+# accept, canonicalise, store and reject. One fresh database per case, because
+# "the rejected write stored nothing" is half of the contract.
+WRITE_CASES: list[dict[str, str]] = [
+    {
+        "label": "search save canonicalises the alias and trims",
+        "kind": "search",
+        "provider": " DeepSearch ",
+        "api_key": "  sk-1  ",
+        "base_url": " https://gateway.example/search ",
+    },
+    {
+        "label": "search save rejects an unknown provider",
+        "kind": "search",
+        "provider": "google",
+        "api_key": "",
+        "base_url": "",
+    },
+    {
+        "label": "search save rejects a non-http endpoint",
+        "kind": "search",
+        "provider": "tavily",
+        "api_key": "k",
+        "base_url": "ftp://example.com",
+    },
+    {
+        "label": "search save accepts an empty endpoint",
+        "kind": "search",
+        "provider": "duckduckgo",
+        "api_key": "   ",
+        "base_url": "   ",
+    },
+    {
+        "label": "fetch save canonicalises the alias and trims",
+        "kind": "fetch",
+        "provider": "DeepSearch",
+        "api_key": "  sk-2  ",
+        "base_url": " https://gateway.example/fetch ",
+    },
+    {
+        "label": "fetch save rejects an unknown provider",
+        "kind": "fetch",
+        "provider": "tavily",
+        "api_key": "",
+        "base_url": "",
+    },
+    {
+        "label": "fetch save rejects a non-http endpoint",
+        "kind": "fetch",
+        "provider": "deepseek",
+        "api_key": "k",
+        "base_url": "ftp://example.com",
+    },
+    {
+        "label": "fetch save accepts an empty endpoint",
+        "kind": "fetch",
+        "provider": "builtin",
+        "api_key": "   ",
+        "base_url": "   ",
+    },
+]
+
 
 def provider_table(module: Any) -> dict[str, Any]:
     """The provider table, in the order the dropdown shows it."""
@@ -279,6 +341,45 @@ def answer(admin_api: Any) -> dict[str, Any]:
             "source": fetch_source,
         },
     }
+
+
+def write_answer(
+    admin_api: Any, state_module: Any, store: Any, case: dict[str, str]
+) -> dict[str, Any]:
+    """Run one `PUT` through the route's own validation helpers and store."""
+    kind = case["kind"]
+    try:
+        if kind == "search":
+            provider = admin_api._checked_web_search_provider(case["provider"])
+            base_url = admin_api._checked_http_endpoint(
+                case["base_url"], "Search endpoint"
+            )
+            api_key = case["api_key"].strip()
+            store.set_web_search_config(provider, api_key, base_url)
+            backend, source = admin_api._load_web_search_config()
+        else:
+            provider = admin_api._checked_web_fetch_provider(case["provider"])
+            base_url = admin_api._checked_http_endpoint(
+                case["base_url"], "Fetch endpoint"
+            )
+            api_key = case["api_key"].strip()
+            store.set_web_fetch_config(provider, api_key, base_url)
+            backend, source = admin_api._load_web_fetch_config()
+        return {
+            "ok": True,
+            "expected": {
+                "provider": backend.provider,
+                "api_key": backend.api_key,
+                "base_url": backend.base_url,
+                "source": source,
+            },
+        }
+    except Exception as exc:  # HTTPException from the route helpers
+        return {
+            "ok": False,
+            "status": getattr(exc, "status_code", None),
+            "detail": getattr(exc, "detail", str(exc)),
+        }
 
 
 def with_env(values: dict[str, str]) -> dict[str, str | None]:
@@ -342,16 +443,39 @@ def main() -> int:
                 }
             )
 
+        write_cases: list[dict[str, Any]] = []
+        for index, case in enumerate(WRITE_CASES):
+            path = Path(tmp) / f"write{index}.db"
+            store = _SqliteTaskStore(path)
+            state_module.monitor_store = store
+            saved = with_env({})
+            try:
+                result = write_answer(admin_api, state_module, store, case)
+            finally:
+                restore_env(saved)
+                store.close()
+            write_cases.append(
+                {
+                    "label": case["label"],
+                    "kind": case["kind"],
+                    "provider": case["provider"],
+                    "api_key": case["api_key"],
+                    "base_url": case["base_url"],
+                    "expected": result,
+                }
+            )
+
         payload = {
             "search": provider_table(search_providers)
             | {"default_provider": search_limits.DEFAULT_PROVIDER},
             "fetch": provider_table(fetch_providers)
             | {"default_provider": fetch_limits.DEFAULT_PROVIDER},
             "cases": cases,
+            "write_cases": write_cases,
         }
         out = ROOT / "rust" / "dao-rs" / "fixtures" / "web_backends.json"
         out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        print(f"wrote {out} ({len(cases)} cases)")
+        print(f"wrote {out} ({len(cases)} cases, {len(write_cases)} write cases)")
         return 0
 
 

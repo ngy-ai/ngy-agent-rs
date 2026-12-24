@@ -32,6 +32,7 @@ pub(crate) mod tasks;
 pub(crate) mod tool_detail_modal;
 pub(crate) mod tool_test;
 pub(crate) mod tools;
+pub(crate) mod tools_backends;
 pub(crate) mod workspaces;
 
 pub(crate) use code::model::{
@@ -64,3 +65,4 @@ pub(crate) use skills_modal::skill_view_snapshot;
 pub(crate) use tasks::session_search::SessionSearchState;
 pub(crate) use tasks::workspace_menu::{fill_group_menu, workspace_delete_question};
 pub(crate) use tasks::{TaskChangesState, TaskRowLayout};
+pub(crate) use tools_backends::*;

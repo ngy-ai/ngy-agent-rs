@@ -239,7 +239,7 @@ impl Store {
     /// `updated_at` moves on every write, including one that stores the same value:
     /// the source's `ON CONFLICT ... DO UPDATE` does not compare, and "when did
     /// somebody last confirm this" is a fact about the operator, not the value.
-    fn set_setting(&self, key: &str, value: &str) -> rusqlite::Result<()> {
+    pub(crate) fn set_setting(&self, key: &str, value: &str) -> rusqlite::Result<()> {
         self.conn.execute(
             "INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
              ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",

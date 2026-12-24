@@ -586,5 +586,119 @@
         }
       }
     }
+  ],
+  "write_cases": [
+    {
+      "label": "search save canonicalises the alias and trims",
+      "kind": "search",
+      "provider": " DeepSearch ",
+      "api_key": "  sk-1  ",
+      "base_url": " https://gateway.example/search ",
+      "expected": {
+        "ok": true,
+        "expected": {
+          "provider": "deepseek",
+          "api_key": "sk-1",
+          "base_url": "https://gateway.example/search",
+          "source": "database"
+        }
+      }
+    },
+    {
+      "label": "search save rejects an unknown provider",
+      "kind": "search",
+      "provider": "google",
+      "api_key": "",
+      "base_url": "",
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "detail": "Unknown search provider 'google'; use one of: duckduckgo, deepseek, tavily, serper, bing."
+      }
+    },
+    {
+      "label": "search save rejects a non-http endpoint",
+      "kind": "search",
+      "provider": "tavily",
+      "api_key": "k",
+      "base_url": "ftp://example.com",
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "detail": "Search endpoint 'ftp://example.com' is not an http(s) URL."
+      }
+    },
+    {
+      "label": "search save accepts an empty endpoint",
+      "kind": "search",
+      "provider": "duckduckgo",
+      "api_key": "   ",
+      "base_url": "   ",
+      "expected": {
+        "ok": true,
+        "expected": {
+          "provider": "duckduckgo",
+          "api_key": "",
+          "base_url": "",
+          "source": "database"
+        }
+      }
+    },
+    {
+      "label": "fetch save canonicalises the alias and trims",
+      "kind": "fetch",
+      "provider": "DeepSearch",
+      "api_key": "  sk-2  ",
+      "base_url": " https://gateway.example/fetch ",
+      "expected": {
+        "ok": true,
+        "expected": {
+          "provider": "deepseek",
+          "api_key": "sk-2",
+          "base_url": "https://gateway.example/fetch",
+          "source": "database"
+        }
+      }
+    },
+    {
+      "label": "fetch save rejects an unknown provider",
+      "kind": "fetch",
+      "provider": "tavily",
+      "api_key": "",
+      "base_url": "",
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "detail": "Unknown fetch provider 'tavily'; use one of: builtin, deepseek."
+      }
+    },
+    {
+      "label": "fetch save rejects a non-http endpoint",
+      "kind": "fetch",
+      "provider": "deepseek",
+      "api_key": "k",
+      "base_url": "ftp://example.com",
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "detail": "Fetch endpoint 'ftp://example.com' is not an http(s) URL."
+      }
+    },
+    {
+      "label": "fetch save accepts an empty endpoint",
+      "kind": "fetch",
+      "provider": "builtin",
+      "api_key": "   ",
+      "base_url": "   ",
+      "expected": {
+        "ok": true,
+        "expected": {
+          "provider": "builtin",
+          "api_key": "",
+          "base_url": "",
+          "source": "database"
+        }
+      }
+    }
   ]
 }

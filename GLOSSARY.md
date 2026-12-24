@@ -234,6 +234,7 @@
 | file size guard | 源码行数守卫：`src/tests/file_size.rs` 扫描 `src/`、`crates/`、`dao-rs/`、`usage-rs/` 的 `.rs` 文件（跳过 `target` / `.git`），任一文件超过 700 行即失败并列出文件与行数；扫描为空也失败 | `src/tests/file_size.rs`（ADR-339） |
 | page audit | 页面 × 源组件对照台账：`docs/page-audit.md` 列出每个页面的 Rust 入口、源组件、状态（已对照 / 待对照）与证据；概览页已按 ADR-341 对齐（磁贴可点、区块入口、卡片动作、全局会话可点） | `docs/page-audit.md` + `src/pages/overview.rs` + `src/ui/overview_cards.rs` + `src/tests/overview.rs`（ADR-341） |
 | schedule page audit | 定时任务页对照源 `ScheduledTasksPage.jsx` 的收尾：运行中 / 运行记录显式「打开」按钮、运行记录任务列与 80px 操作列、任务 id 前 8 位无省略号、暂停徽章用 `scheduleEnabledOff`、错误条在页签下方、卡片操作顺序、表单空 cron / 空提示词 / 超长提示词前置校验与 8000 字禁用提交、俄语窄窗状态列 190px | `src/pages/schedules.rs` + `schedules_modal.rs` + `forms/schedule*.rs` + `ui/cards.rs` + `shell/selection.rs`（ADR-342） |
+| tools page backend form | 工具页联网搜索 / 网页抓取两档的编辑表单：当前来源、provider 下拉（源英文固定选项）、默认遮挡的 API 密钥（眼睛切换）、端点覆盖、字段未变即禁用的保存、缺密钥 / 无需密钥 / DeepSeek 提示；保存经 `Store::set_web_search_config` / `set_web_fetch_config` 写 `settings` 单行并 `reload_network` 回填，校验文案照 `PUT /api/admin/web-search` / `web-fetch` | `dao-rs/src/web_settings.rs` + `src/pages/tools_backends.rs` + `src/pages/tools.rs`（ADR-343） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

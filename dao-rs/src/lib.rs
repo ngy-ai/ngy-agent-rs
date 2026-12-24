@@ -95,7 +95,8 @@ pub use task_detail::{TaskUsage, elapsed_ms, elapsed_since_now};
 pub use translations::Translation;
 pub use web_settings::{
     DEFAULT_FETCH_PROVIDER, DEFAULT_SEARCH_PROVIDER, FETCH_PROVIDERS, ProviderSpec,
-    SEARCH_PROVIDERS, WebBackendConfig, WebEnv, canonical_provider, provider_spec,
+    SEARCH_PROVIDERS, WEB_FETCH_CONFIG_KEY, WEB_SEARCH_CONFIG_KEY, WebBackendConfig, WebEnv,
+    canonical_provider, provider_spec,
 };
 pub use workspaces::{
     MAX_WORKSPACE_NAME_CHARS, MAX_WORKSPACE_ROOT_CHARS, Workspace, WorkspaceInput, WorkspacePatch,

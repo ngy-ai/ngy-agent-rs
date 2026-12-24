@@ -348,36 +348,37 @@ fn tool_detail_main(
     weak: WeakEntity<Shell>,
     lang: Lang,
 ) -> AnyElement {
-    let gate_color = if tool.permission == "none" {
-        theme.muted_foreground
-    } else {
-        theme.warning
-    };
-    let names = agent_names(tool, agents);
+    let names = agent_names(tool, agents, lang);
     let mut who = h_flex().flex_wrap().gap_1();
     if names.is_empty() {
         who = who.child(
             div()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child(tr(lang, "toolNoAgents")),
+                .child(tr(lang, "toolDetailNoAgents")),
         );
     } else {
         for name in names {
-            who = who.child(status_badge(theme, name, theme.primary));
+            who = who.child(status_badge(theme, &name, theme.primary));
         }
     }
+    let gate: AnyElement = if tool.permission == "none" {
+        div()
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            .child(permission_label(tool.permission, lang))
+            .into_any_element()
+    } else {
+        status_badge(
+            theme,
+            permission_label(tool.permission, lang),
+            theme.warning,
+        )
+        .into_any_element()
+    };
     let meta = v_flex()
         .gap_1()
-        .child(detail_row(
-            theme,
-            tr(lang, "toolDetailPermission"),
-            div()
-                .text_xs()
-                .text_color(gate_color)
-                .child(permission_label(tool.permission, lang))
-                .into_any_element(),
-        ))
+        .child(detail_row(theme, tr(lang, "toolDetailPermission"), gate))
         .child(detail_row(
             theme,
             tr(lang, "toolDetailScopes"),
@@ -392,22 +393,20 @@ fn tool_detail_main(
             div()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child(tool.source.to_string())
+                .child(if tool.source.is_empty() {
+                    "-".to_string()
+                } else {
+                    tool.source.to_string()
+                })
                 .into_any_element(),
         ))
         .child(detail_row(
             theme,
             tr(lang, "toolDetailPreview"),
-            status_badge(
-                theme,
-                preview_label(tool.has_preview, lang),
-                if tool.has_preview {
-                    theme.green
-                } else {
-                    theme.muted_foreground
-                },
-            )
-            .into_any_element(),
+            div()
+                .text_xs()
+                .child(preview_label(tool.has_preview, lang))
+                .into_any_element(),
         ))
         .child(detail_row(
             theme,
@@ -427,13 +426,18 @@ fn tool_detail_main(
                         .child(tr(lang, "toolDetailDescription")),
                 )
                 .child(div().flex_1())
-                .children(description_toggle(
-                    theme,
-                    lang,
-                    show_english,
-                    SharedString::from(format!("tool-detail-language-{}", tool.name)),
-                    weak,
-                )),
+                // 源 `ToolDescription`：只有这条工具有译名时才给开关。
+                .children(if tool.description_zh.is_empty() {
+                    None
+                } else {
+                    description_toggle(
+                        theme,
+                        lang,
+                        show_english,
+                        SharedString::from(format!("tool-detail-language-{}", tool.name)),
+                        weak,
+                    )
+                }),
         )
         .child(
             div()

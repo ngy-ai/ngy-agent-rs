@@ -253,6 +253,17 @@ pub(crate) struct Shell {
     pub(crate) tool_search: Entity<InputState>,
     pub(crate) _tool_search_subscription: Subscription,
     pub(crate) show_english: bool,
+    /// 联网搜索 / 网页抓取两档的表单状态（ADR-343）。provider 是下拉当前选中的
+    /// id；两个输入框各一个，API 密钥默认遮挡（源 `type=password`）。
+    pub(crate) web_search_provider: String,
+    pub(crate) web_fetch_provider: String,
+    pub(crate) web_search_key_input: Entity<InputState>,
+    pub(crate) web_search_base_input: Entity<InputState>,
+    pub(crate) web_fetch_key_input: Entity<InputState>,
+    pub(crate) web_fetch_base_input: Entity<InputState>,
+    pub(crate) _web_backend_subscriptions: [Subscription; 4],
+    /// 工具页写失败的那一句（源放在全局错误条，桌面端落在表单下方）。
+    pub(crate) tools_write_error: Option<String>,
     /// 哪一条工具的详情模态层是打开的（按名字，不按行对象：目录是常量，名字才是键）。
     /// 源 `ToolDetailDialog` 记 `detailName`；本端照源做成带遮罩的模态层（ADR-110），
     /// 行末「查看」按钮打开，遮罩或关闭按钮收起。

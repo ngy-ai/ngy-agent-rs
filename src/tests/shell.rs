@@ -8,15 +8,13 @@ use crate::*;
 /// backends claim to need no key.
 #[cfg(test)]
 mod network_panels {
-    use super::*;
-
+    /// 密钥输入框默认遮挡（源 `type=password`）：`web_backend_inputs` 给两个密钥框
+    /// 都调 `set_masked(true)`，渲染时带 `mask_toggle` 的眼睛按钮（ADR-343）。
     #[test]
-    fn keys_are_described_not_printed() {
-        assert_eq!(masked_key("", Lang::ZhCn), "未配置");
-        assert_eq!(masked_key("sk-1", Lang::ZhCn), "已配置（4 字符）");
-        // Code points, not bytes: a key is ASCII, but the count is shown to a person
-        // and a byte count would say 6 for two characters.
-        assert_eq!(masked_key("密钥", Lang::ZhCn), "已配置（2 字符）");
+    fn the_api_key_inputs_are_masked() {
+        let source = include_str!("../pages/tools_backends.rs");
+        assert!(source.contains("state.set_masked(true, window, cx)"));
+        assert!(source.contains("Input::new(key_input).mask_toggle()"));
     }
 
     /// The tables are also the loader's allow-list, and the panel prints labels from

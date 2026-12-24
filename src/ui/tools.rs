@@ -6,6 +6,8 @@
 //! registry's English and `description_zh` its translation, and the toggle
 //! changes what is shown, never what a search can find (ADR-046).
 
+use gpui_kit::assets::IconName;
+
 use crate::*;
 
 /// `CATEGORY_ORDER` and `CATEGORY_LABEL_KEYS` from
@@ -60,6 +62,19 @@ pub(crate) const TOOL_PARAMS_WIDTH: f32 = 80.;
 /// 打开模态层的入口，整行不再是点击目标。
 pub(crate) const TOOL_ACTIONS_WIDTH: f32 = 96.;
 
+/// 表头五列，顺序照源 `ToolManager.jsx::ToolGroup`：工具 / 权限门禁 / 参数数 /
+/// 使用智能体 / 操作（ADR-343）。行里也是同一顺序——此前操作列被排在智能体前面，
+/// 表头与行错位了一列。
+pub(crate) fn tool_header_labels(lang: Lang) -> [&'static str; 5] {
+    [
+        tr(lang, "toolListName"),
+        tr(lang, "toolListPermission"),
+        tr(lang, "toolListParams"),
+        tr(lang, "toolListAgents"),
+        tr(lang, "modelListActions"),
+    ]
+}
+
 pub(crate) fn tool_header(theme: &Theme, lang: Lang) -> AnyElement {
     let mut head = h_flex()
         .flex_shrink_0()
@@ -67,11 +82,11 @@ pub(crate) fn tool_header(theme: &Theme, lang: Lang) -> AnyElement {
         .py_2()
         .border_b_1()
         .border_color(theme.border);
+    let labels = tool_header_labels(lang);
     for (label, width) in [
-        (tr(lang, "toolListName"), TOOL_NAME_WIDTH),
-        (tr(lang, "toolListPermission"), TOOL_PERMISSION_WIDTH),
-        (tr(lang, "toolListParams"), TOOL_PARAMS_WIDTH),
-        (tr(lang, "modelListActions"), TOOL_ACTIONS_WIDTH),
+        (labels[0], TOOL_NAME_WIDTH),
+        (labels[1], TOOL_PERMISSION_WIDTH),
+        (labels[2], TOOL_PARAMS_WIDTH),
     ] {
         head = head.child(
             div()
@@ -87,7 +102,15 @@ pub(crate) fn tool_header(theme: &Theme, lang: Lang) -> AnyElement {
             .min_w(px(0.))
             .text_xs()
             .text_color(theme.muted_foreground)
-            .child(tr(lang, "toolListAgents")),
+            .child(labels[3]),
+    )
+    .child(
+        div()
+            .w(px(TOOL_ACTIONS_WIDTH))
+            .flex_shrink_0()
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            .child(labels[4]),
     )
     .into_any_element()
 }
@@ -97,7 +120,7 @@ pub(crate) fn tool_header(theme: &Theme, lang: Lang) -> AnyElement {
 pub(crate) fn tool_row(
     theme: &Theme,
     tool: &ToolSpec,
-    agents: &[&str],
+    agents: &[String],
     show_english: bool,
     weak: WeakEntity<Shell>,
     lang: Lang,
@@ -338,19 +361,63 @@ pub(crate) fn param_description(param: &ToolParam, lang: Lang) -> &str {
     }
 }
 
-/// Who may call this tool, by name: the same list the row's last column shows.
+/// Who may call this tool, by display name: the same list the row's last column
+/// shows.
 ///
 /// The source derives it from `tool.agent_ids` and falls back to the id when the
 /// agent page has not loaded that row (`resolveAgentNames`). Here both sides come
 /// from one read of the store, so an id without a row cannot happen — but the ids in
 /// the catalog are a compile-time snapshot, and printing a since-deleted agent's id
 /// as if it were one would be the stale answer, so the live rows win.
-pub(crate) fn agent_names<'a>(tool: &ToolSpec, agents: &'a [Agent]) -> Vec<&'a str> {
+///
+/// 内置智能体照源 `agentDisplayName` 走翻译（`modeBuild` / `modeAsk` /
+/// `modePlan`），自定义智能体用名字（ADR-343）。
+pub(crate) fn agent_names(tool: &ToolSpec, agents: &[Agent], lang: Lang) -> Vec<String> {
     agents
         .iter()
         .filter(|agent| tool.enabled_by(agent))
-        .map(|agent| agent.name.as_str())
+        .map(|agent| agent_display_label(agent, lang))
         .collect()
+}
+
+fn agent_display_label(agent: &Agent, lang: Lang) -> String {
+    if agent.is_builtin {
+        match agent.agent_id.as_str() {
+            "build" => return tr(lang, "modeBuild").to_string(),
+            "ask" => return tr(lang, "modeAsk").to_string(),
+            "plan" => return tr(lang, "modePlan").to_string(),
+            _ => {}
+        }
+    }
+    agent.name.clone()
+}
+
+/// 标题栏上的图标按钮（刷新）：与描述语言开关同尺寸、同边框，只在悬停 / 按下时
+/// 由 `ClickTo::click` 给状态。
+pub(crate) fn toolbar_icon_button(
+    theme: &Theme,
+    id: SharedString,
+    label: &'static str,
+    icon: IconName,
+    weak: WeakEntity<Shell>,
+    action: impl Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static,
+) -> AnyElement {
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .justify_center()
+        .size(px(28.))
+        .rounded_md()
+        .border_1()
+        .border_color(theme.border)
+        .text_color(theme.muted_foreground)
+        .aria_label(label)
+        .child(Icon::new(icon).size(px(16.)))
+        .click(theme, move |_, window, app| {
+            let _ = weak.update(app, |this, cx| action(this, window, cx));
+        })
+        .into_any_element()
 }
 
 /// One label/value line of the detail's metadata block.

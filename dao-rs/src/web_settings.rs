@@ -5,9 +5,86 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::Store;
+use crate::{ConfigWriteError, Store};
 
 impl Store {
+    /// `PUT /api/admin/web-search`, minus the request decoding: canonicalise the
+    /// provider, trim the key, accept an empty or http(s) endpoint, then store all
+    /// three fields as one row.
+    pub fn set_web_search_config(
+        &self,
+        provider: &str,
+        api_key: &str,
+        base_url: &str,
+    ) -> Result<WebBackendConfig, ConfigWriteError> {
+        self.set_web_backend_config(
+            WEB_SEARCH_CONFIG_KEY,
+            &SEARCH_PROVIDERS,
+            "search",
+            "Search endpoint",
+            provider,
+            api_key,
+            base_url,
+        )
+    }
+
+    /// `PUT /api/admin/web-fetch`, the same rules against the fetch table.
+    pub fn set_web_fetch_config(
+        &self,
+        provider: &str,
+        api_key: &str,
+        base_url: &str,
+    ) -> Result<WebBackendConfig, ConfigWriteError> {
+        self.set_web_backend_config(
+            WEB_FETCH_CONFIG_KEY,
+            &FETCH_PROVIDERS,
+            "fetch",
+            "Fetch endpoint",
+            provider,
+            api_key,
+            base_url,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn set_web_backend_config(
+        &self,
+        key: &str,
+        table: &[ProviderSpec],
+        kind: &str,
+        endpoint_label: &str,
+        provider: &str,
+        api_key: &str,
+        base_url: &str,
+    ) -> Result<WebBackendConfig, ConfigWriteError> {
+        let canonical = canonical_provider(provider);
+        if !is_supported(table, &canonical) {
+            let offered = table
+                .iter()
+                .map(|spec| spec.name)
+                .collect::<Vec<_>>()
+                .join(", ");
+            return Err(ConfigWriteError::Rejected(format!(
+                "Unknown {kind} provider '{provider}'; use one of: {offered}."
+            )));
+        }
+        let api_key = api_key.trim();
+        let base_url = checked_http_endpoint(base_url, endpoint_label)?;
+        let payload = serde_json::json!({
+            "provider": canonical,
+            "api_key": api_key,
+            "base_url": base_url,
+        });
+        self.set_setting(key, &payload.to_string())
+            .map_err(|error| ConfigWriteError::Store(error.to_string()))?;
+        Ok(WebBackendConfig {
+            provider: canonical,
+            api_key: api_key.to_string(),
+            base_url,
+            source: "database".to_string(),
+        })
+    }
+
     /// `_load_web_search_config`: which backend `web_search` calls.
     pub fn web_search_config(&self, env: &WebEnv<'_>) -> rusqlite::Result<WebBackendConfig> {
         self.web_backend_config(
@@ -82,6 +159,37 @@ impl Store {
     }
 }
 
+/// `_checked_http_endpoint`: empty stays empty; anything else must be an http(s)
+/// URL with a host. The Pydantic schema's 1024-character bound is checked here
+/// too, with `ConfigWriteError::Invalid` (the source answers 422 before the route).
+fn checked_http_endpoint(raw: &str, what: &str) -> Result<String, ConfigWriteError> {
+    let url = raw.trim();
+    if url.is_empty() {
+        return Ok(String::new());
+    }
+    if url.chars().count() > 1024 {
+        return Err(ConfigWriteError::Invalid(format!(
+            "{what} is longer than 1024 characters."
+        )));
+    }
+    let parsed = url.split_once("://").is_some_and(|(scheme, rest)| {
+        let scheme_ok = matches!(scheme.to_ascii_lowercase().as_str(), "http" | "https");
+        let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+        // Python's urlsplit rejects an unterminated IPv6 literal outright.
+        let brackets_ok = match authority.starts_with('[') {
+            true => authority.contains(']'),
+            false => true,
+        };
+        scheme_ok && !authority.is_empty() && brackets_ok
+    });
+    if !parsed {
+        return Err(ConfigWriteError::Rejected(format!(
+            "{what} '{url}' is not an http(s) URL."
+        )));
+    }
+    Ok(url.to_string())
+}
+
 /// Which backend `web_search` calls, and who decided it.
 ///
 /// `api_key` carries the key the loader produced, trimmed; the page masks it rather
@@ -125,7 +233,7 @@ pub struct ProviderSpec {
 pub const SEARCH_PROVIDERS: [ProviderSpec; 5] = [
     ProviderSpec {
         name: "duckduckgo",
-        label: "DuckDuckGo（无需密钥）",
+        label: "DuckDuckGo (keyless)",
         endpoint: "https://html.duckduckgo.com/html/",
         needs_key: false,
     },
@@ -143,7 +251,7 @@ pub const SEARCH_PROVIDERS: [ProviderSpec; 5] = [
     },
     ProviderSpec {
         name: "serper",
-        label: "Serper（Google）",
+        label: "Serper (Google)",
         endpoint: "https://google.serper.dev/search",
         needs_key: true,
     },
@@ -160,7 +268,7 @@ pub const SEARCH_PROVIDERS: [ProviderSpec; 5] = [
 pub const FETCH_PROVIDERS: [ProviderSpec; 2] = [
     ProviderSpec {
         name: "builtin",
-        label: "内置（本地 HTTP + Markdown）",
+        label: "Built-in (local HTTP + Markdown)",
         endpoint: "",
         needs_key: false,
     },

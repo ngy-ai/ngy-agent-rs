@@ -173,14 +173,9 @@ pub(crate) fn tool_test_result_cell(theme: &Theme, test: &ToolTestState, lang: L
     }
 
     let mut body = v_flex().w_full().gap_2();
-    if test.running {
-        body = body.child(
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(tr(lang, "toolTestRunning")),
-        );
-    } else if let Some(result) = &test.result {
+    // 源 `TestResultBody`：运行中 `result` 为 null，结果框仍显示空态；「运行中...」
+    // 只出现在测试按钮上（ADR-343）。
+    if let Some(result) = &test.result {
         if !result.ok {
             body = body.child(output_block(theme, &result.error, theme.red));
         } else {

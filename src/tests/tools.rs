@@ -462,10 +462,16 @@ mod tool_detail {
             agent("reader", Some(vec!["grep".to_string()])),
             agent("idle", Some(Vec::new())),
         ];
-        assert_eq!(agent_names(tool("grep"), &agents), vec!["build", "reader"]);
-        assert_eq!(agent_names(tool("todo_write"), &agents), vec!["build"]);
+        assert_eq!(
+            agent_names(tool("grep"), &agents, Lang::ZhCn),
+            vec!["build", "reader"]
+        );
+        assert_eq!(
+            agent_names(tool("todo_write"), &agents, Lang::ZhCn),
+            vec!["build"]
+        );
         assert!(
-            agent_names(tool("grep"), &[]).is_empty(),
+            agent_names(tool("grep"), &[], Lang::ZhCn).is_empty(),
             "没有行就没有名字，不拿 id 充数"
         );
     }

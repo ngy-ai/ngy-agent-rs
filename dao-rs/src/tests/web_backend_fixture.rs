@@ -130,3 +130,92 @@ fn aliases_resolve_to_one_id() {
     assert_eq!(canonical_provider("serpapi"), "serpapi");
     assert_eq!(canonical_provider("   "), "");
 }
+
+/// The write route: validation messages, canonicalisation, trimming and the row
+/// the next loader read returns. One fresh store per case, so a rejected write
+/// can be checked for having stored nothing.
+#[test]
+fn writes_match_python() {
+    let fixture = fixture();
+    for case in fixture["write_cases"].as_array().expect("write_cases") {
+        let label = case["label"].as_str().unwrap_or("");
+        let kind = case["kind"].as_str().expect("kind");
+        let provider = case["provider"].as_str().expect("provider");
+        let api_key = case["api_key"].as_str().expect("api_key");
+        let base_url = case["base_url"].as_str().expect("base_url");
+        let expected = &case["expected"];
+        let store = store_with(&serde_json::Map::new());
+        let key = if kind == "search" {
+            WEB_SEARCH_CONFIG_KEY
+        } else {
+            WEB_FETCH_CONFIG_KEY
+        };
+        let result = if kind == "search" {
+            store.set_web_search_config(provider, api_key, base_url)
+        } else {
+            store.set_web_fetch_config(provider, api_key, base_url)
+        };
+        if expected["ok"].as_bool().expect("ok") {
+            let config = result.unwrap_or_else(|error| panic!("{label}: {error}"));
+            assert_eq!(
+                serde_json::to_value(&config).expect("serialises"),
+                expected["expected"],
+                "{label}"
+            );
+            let loaded = if kind == "search" {
+                serde_json::to_value(
+                    store
+                        .web_search_config(&WebEnv::default())
+                        .expect("web_search_config"),
+                )
+                .expect("serialises")
+            } else {
+                serde_json::to_value(
+                    store
+                        .web_fetch_config(&WebEnv::default())
+                        .expect("web_fetch_config"),
+                )
+                .expect("serialises")
+            };
+            assert_eq!(loaded, expected["expected"], "{label}: loader read back");
+        } else {
+            let error = result.expect_err(label);
+            assert_eq!(
+                error.status(),
+                expected["status"].as_u64().expect("status") as u16,
+                "{label}: status"
+            );
+            assert_eq!(
+                error.detail(),
+                expected["detail"].as_str().expect("detail"),
+                "{label}: detail"
+            );
+            assert!(
+                store.json_setting(key).expect("settings read").is_none(),
+                "{label}: a rejected write must not store a row"
+            );
+        }
+    }
+}
+
+/// The Pydantic schema's `max_length=1024` answers 422 before the route; the port
+/// carries the same bound. A rejected write must also leave an earlier row alone.
+#[test]
+fn overlong_endpoint_is_invalid_and_keeps_the_previous_row() {
+    let store = store_with(&serde_json::Map::new());
+    let saved = store
+        .set_web_search_config("tavily", "k", "https://gateway.example/search")
+        .expect("first write");
+    assert_eq!(saved.provider, "tavily");
+
+    let long = format!("https://gateway.example/{}", "a".repeat(1024));
+    let error = store
+        .set_web_search_config("tavily", "k", &long)
+        .expect_err("overlong endpoint");
+    assert_eq!(error.status(), 422);
+    let loaded = store
+        .web_search_config(&WebEnv::default())
+        .expect("web_search_config");
+    assert_eq!(loaded.provider, "tavily");
+    assert_eq!(loaded.base_url, "https://gateway.example/search");
+}

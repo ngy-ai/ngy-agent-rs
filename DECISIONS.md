@@ -356,3 +356,4 @@ ADR 正文拆分在 [`docs/adr/`](docs/adr/)：每条 ADR 一个文件，文件�
 | [ADR-340](docs/adr/ADR-340.md) | glob 扫描顺序与上限对齐源实现，避免 .venv 挤掉项目源码 | accepted | 2026-12-23 |
 | [ADR-341](docs/adr/ADR-341.md) | 概览页对齐源 OverviewPage，并起页面 × 源组件核对表 | accepted | 2026-12-23 |
 | [ADR-342](docs/adr/ADR-342.md) | 定时任务页对齐源 ScheduledTasksPage 并补运行打开入口 | accepted | 2026-12-24 |
+| [ADR-343](docs/adr/ADR-343.md) | 工具页对齐源 ToolsPage：可编辑的后端表单、刷新按钮与列表/详情细节 | accepted | 2026-12-24 |

@@ -114,6 +114,15 @@ impl Shell {
         let (agent_search, workspace_search, [agent_search_sub, workspace_search_sub]) =
             agent_workspace_search_inputs(window, cx, prefs.lang);
         let (tool_search, tool_search_sub) = tool_search_input(window, cx, prefs.lang);
+        let WebBackendInputs {
+            search_provider: web_search_provider,
+            fetch_provider: web_fetch_provider,
+            search_key: web_search_key_input,
+            search_base: web_search_base_input,
+            fetch_key: web_fetch_key_input,
+            fetch_base: web_fetch_base_input,
+            subscriptions: web_backend_subscriptions,
+        } = web_backend_inputs(window, cx, &NetworkBackends::default(), prefs.lang);
         let (task_search, task_search_sub) = task_search_input(window, cx, prefs.lang);
         let (session_search, session_search_sub) = session_search_input(window, cx, prefs.lang);
         let (task_group_search, task_group_search_sub) =
@@ -360,6 +369,14 @@ impl Shell {
             tool_search,
             _tool_search_subscription: tool_search_sub,
             show_english: false,
+            web_search_provider,
+            web_fetch_provider,
+            web_search_key_input,
+            web_search_base_input,
+            web_fetch_key_input,
+            web_fetch_base_input,
+            _web_backend_subscriptions: web_backend_subscriptions,
+            tools_write_error: None,
             tool_detail: None,
             tool_test: ToolTestState::default(),
             llm_form_inputs,

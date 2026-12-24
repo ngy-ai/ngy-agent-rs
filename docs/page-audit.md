@@ -11,7 +11,7 @@
 | 定时任务 | `src/pages/schedules.rs`、`schedules_modal.rs`、`forms/schedule*.rs` | `pages/ScheduledTasksPage.jsx` + `components/scheduled/*` | **已对照**（2026-12-24） | ADR-342 |
 | 工作区 | `src/pages/workspaces.rs` | `components/admin/WorkspaceManager.jsx` | 待对照 | ADR-018/083/332 |
 | 智能体 | `src/pages/agents.rs` | `components/admin/AgentManager.jsx` + `AgentDetail` / `AgentCheckList` | 待对照 | ADR-036/332 |
-| 工具 | `src/pages/tools.rs` | `components/admin/ToolsPage.jsx` + `ToolManager` / `WebSearchManager` / `WebFetchManager` | 待对照 | ADR-019/025/060/337 |
+| 工具 | `src/pages/tools.rs`、`tools_backends.rs`、`tool_detail_modal.rs`、`tool_test.rs` | `components/admin/ToolsPage.jsx` + `ToolManager` / `WebSearchManager` / `WebFetchManager` / `ToolDetailDialog` / `ToolDetailBody` | **已对照**（2026-12-24） | ADR-343 |
 | 技能 | `src/pages/skills.rs` | `components/admin/SkillManager.jsx` + `AddSkillDialog` | 待对照 | ADR-042/105/332 |
 | 记忆 | `src/pages/memories.rs` | `components/admin/MemoryManager.jsx` | 待对照 | ADR-020/032/321/334 |
 | MCP | `src/pages/mcp.rs` | `components/admin/McpServerManager.jsx` + `McpProbeDialog` / `McpToolTestView` | 待对照 | ADR-221/266/267/334 |
@@ -43,3 +43,11 @@
 - 新建 / 编辑表单：名称 → 提示词 → 智能体 / 模型 → 工作区 / 权限 → 重复 → 时间编辑区（保留 ADR-325/327/331 的桌面布局与模型必填）；提交前拦空 cron / 空提示词 / 超长提示词并显示计数与禁用提交（已修）。
 - 错误条在页签条下方、内容上方（已修）；俄语窄窗状态列 190px 不再压任务列（已修）。
 - 保留的偏离：表单是模态层（源为内联）；表单无启用复选框（启停在卡片，ADR-030）；模型必填（ADR-331）；时间标 `(UTC)`（ADR-021）；卡片多显示最近一次运行；页头为文字按钮。
+
+## 工具页已核对清单（ADR-343）
+
+- 三页签（工具管理 / 联网搜索 / 网页抓取）与标题栏：每档刷新按钮（清单重读智能体，网络两档重读配置）在语言开关前；语言开关仅清单档且简繁两档出现（ADR-046）。
+- 工具清单：表头 工具 / 权限门禁 / 参数数 / 使用智能体 / 操作 与数据列对齐（已修）；内置智能体显示翻译名（构建 / 问答 / 规划，已修）；描述 140 码点摘要、搜索栏与 `匹配 N/32` 已一致。
+- 工具详情模态层：权限门禁徽章（`none` 灰字，与行一致）、确认前预演纯文本、实现文件、使用智能体徽章（翻译名）、描述语言开关仅在工具带译名时出现（已修）；测试结果运行中显示空态（已修）；参数 schema 与测试输入两栏（ADR-110）。
+- 联网搜索 / 网页抓取：可编辑表单（provider 下拉、遮挡的 API 密钥 + 眼睛切换、端点覆盖、保存按钮字段未变即禁用、当前来源、缺密钥 / 无需密钥 / DeepSeek 提示，已修）；保存走 `set_web_search_config` / `set_web_fetch_config`，校验文案与状态码照源路由；失败红字在页签下方且不覆盖原行。
+- 保留的偏离：保存无 `busy` 态；摘要 `…` 与源 `...` 的截断细节；`none` 权限不加徽章；分类数量在标题里；工具名非 `<code>`；参数语言开关不画；`webBackend*` 旧文案键未删。
