@@ -11,10 +11,20 @@ impl Shell {
     pub(crate) fn skill_delete_modal(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
-        let Some((_, name)) = &self.skill_delete_pending else {
+        let Some((root, name)) = &self.skill_delete_pending else {
             // `render` 只在 `Some` 时挂这一层；这里留一个空元素而不是 panic。
             return div().into_any_element();
         };
+        // 源 `handleDelete` 用的是 `skill.display_name || skill.name`，不是文件夹名。
+        // 列表可能在打开确认层后没有重扫，但仍按 `(root, name)` 查一次，查不到才
+        // 退回文件夹名。
+        let label = self
+            .data
+            .skills
+            .iter()
+            .find(|skill| skill.root == *root && skill.name == *name)
+            .map(skill_confirm_label)
+            .unwrap_or(name.as_str());
         let dismiss_target = weak.clone();
         let cancel_target = weak.clone();
         let confirm_target = weak;
@@ -54,12 +64,10 @@ impl Shell {
                             .border_1()
                             .border_color(theme.border)
                             .bg(theme.background)
-                            .child(
-                                div().text_sm().child(format!(
-                                    "{} ({name})",
-                                    tr(self.lang, "skillDeleteConfirm")
-                                )),
-                            )
+                            .child(div().text_sm().child(format!(
+                                "{} ({label})",
+                                tr(self.lang, "skillDeleteConfirm"),
+                            )))
                             .child(
                                 h_flex()
                                     .gap_2()
@@ -241,4 +249,13 @@ pub(crate) fn skill_view_snapshot(skills: &[Skill], root: &str, name: &str) -> O
         .iter()
         .find(|skill| skill.root == root && skill.name == name)
         .cloned()
+}
+
+/// 源 `handleDelete` 的 `const label = skill.display_name || skill.name`。
+pub(crate) fn skill_confirm_label(skill: &Skill) -> &str {
+    if skill.display_name.is_empty() {
+        &skill.name
+    } else {
+        &skill.display_name
+    }
 }

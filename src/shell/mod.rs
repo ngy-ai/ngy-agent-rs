@@ -497,6 +497,7 @@ pub(crate) struct Shell {
     /// 添加 / 移除 / 设为默认 each save immediately, so the stored list is what the
     /// panel shows (ADR-105).
     pub(crate) skill_root_input: Entity<InputState>,
+    pub(crate) _skill_root_input_subscription: Subscription,
     pub(crate) skill_roots_error: Option<String>,
     /// The add-skill dialog (`AddSkillDialog.jsx`): whether it is open, which step
     /// it shows, the two step inputs, its error/busy line, and the epoch that
@@ -506,6 +507,7 @@ pub(crate) struct Shell {
     pub(crate) skill_add_error: Option<String>,
     pub(crate) skill_add_busy: bool,
     pub(crate) skill_add_brief_input: Entity<TextareaState>,
+    pub(crate) _skill_add_brief_subscription: Subscription,
     pub(crate) skill_add_github_input: Entity<InputState>,
     pub(crate) _skill_add_github_subscription: Subscription,
     pub(crate) skill_add_epoch: u64,

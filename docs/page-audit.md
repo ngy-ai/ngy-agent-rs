@@ -12,7 +12,7 @@
 | 工作区 | `src/pages/workspaces.rs`、`forms/workspace.rs` | `components/admin/WorkspaceManager.jsx` | **已对照**（2026-12-24） | ADR-344 |
 | 智能体 | `src/pages/agents.rs`、`agents_modal.rs`、`forms/agent*.rs` | `components/admin/AgentManager.jsx` + `AgentDetail` / `AgentCheckList` | **已对照**（2026-12-24） | ADR-346 |
 | 工具 | `src/pages/tools.rs`、`tools_backends.rs`、`tool_detail_modal.rs`、`tool_test.rs` | `components/admin/ToolsPage.jsx` + `ToolManager` / `WebSearchManager` / `WebFetchManager` / `ToolDetailDialog` / `ToolDetailBody` | **已对照**（2026-12-24） | ADR-343 |
-| 技能 | `src/pages/skills.rs` | `components/admin/SkillManager.jsx` + `AddSkillDialog` | 待对照 | ADR-042/105/332 |
+| 技能 | `src/pages/skills.rs`、`skills_add.rs`、`skills_modal.rs` | `components/admin/SkillManager.jsx` + `AddSkillDialog` | **已对照**（2026-12-24） | ADR-347 |
 | 记忆 | `src/pages/memories.rs` | `components/admin/MemoryManager.jsx` | 待对照 | ADR-020/032/321/334 |
 | MCP | `src/pages/mcp.rs` | `components/admin/McpServerManager.jsx` + `McpProbeDialog` / `McpToolTestView` | 待对照 | ADR-221/266/267/334 |
 | 模型 | `src/pages/models.rs` | `components/admin/ModelManager.jsx` | 待对照 | ADR-072/079/080/326 |
@@ -69,3 +69,12 @@
 - 详情模态：工具（英文 + 中文描述、参数名 / 类型 / 必填 / 描述、无属性原始 JSON）、技能（标识 + 徽章 + 路径 / 指令）、MCP（传输方式、目标、描述）三种均已补齐（已修）。
 - 查看层与移除确认：名称 / 问句用译名（已修）。
 - 保留的偏离：页头用壳层标题 + `guiSummaryAgents`（ADR-061）；行末多「查看」按钮（ADR-332）；移除按钮文案沿用「移除」；空态保留表头；无行键盘 Enter、无 `busy` 态；图标按钮无 aria / tooltip；勾选框标签文字不代点；名称列非粗体、等宽列沿用 `muted_foreground`；工具参数描述仅英文；既非内置也非技能库的存量技能名不显示但保存保留。
+
+## 技能页已核对清单（ADR-347）
+
+- 标题栏：刷新技能 + 添加技能，刷新在左、添加在右（已对齐；按钮挂在壳层页头）。
+- 根面板：路径行单行省略 + 底色；空输入时「添加」禁用、回车提交；根操作即时写库并重扫（已修）。源行的 `title` 悬浮提示未做。
+- 搜索与列表：范围下拉 + 输入框，无「匹配 / 总数」计数（已修）；筛选无命中用 `managerSearchNoMatch`（已修）；路径列等宽（已修）；空态保留表头（记偏离）。
+- 删除确认：显示名优先（`display_name || name`，已修）；确认层保留桌面模态形状（ADR-104）。
+- 添加技能对话框：三张选择卡带图标与粗体标题（已修）；返回键在左、主按钮在右（已修）；Agent 文本框与 GitHub 输入框自动聚焦（已修）；GitHub 回车提交、文本框变化刷新禁用态（已修）；本地文件夹 / ZIP 选择器移到前台 executor（已修）；窄窗卡片可滚动（已修）；关闭后迟到的导入失败写回技能页错误行（已修）。
+- 保留的偏离：页头用壳层标题 + `guiSummarySkills`（ADR-061）；行末多「查看」（ADR-332）；根操作无 `busy` 态；空态保留表头；搜索框无放大镜图标；选择卡用 Lucide 图标替代字符图标；`busy` 时选择卡不降透明度。

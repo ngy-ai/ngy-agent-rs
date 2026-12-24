@@ -360,3 +360,4 @@ ADR 正文拆分在 [`docs/adr/`](docs/adr/)：每条 ADR 一个文件，文件�
 | [ADR-344](docs/adr/ADR-344.md) | 工作区页对齐源 WorkspaceManager：刷新按钮、自动聚焦、回车提交与任务搜索清理 | accepted | 2026-12-24 |
 | [ADR-345](docs/adr/ADR-345.md) | Windows 系统托盘：关闭主窗口隐藏到托盘，托盘菜单显示 / 隐藏 / 退出 | accepted | 2026-12-24 |
 | [ADR-346](docs/adr/ADR-346.md) | 智能体页对齐源 AgentManager：图标选择器、勾选清单、详情层与译名搜索 | accepted | 2026-12-24 |
+| [ADR-347](docs/adr/ADR-347.md) | 技能页对齐源 SkillManager / AddSkillDialog：根表单、搜索、删除名与三步对话框 | accepted | 2026-12-24 |

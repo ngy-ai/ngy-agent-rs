@@ -192,12 +192,12 @@ impl Shell {
             .iter()
             .map(|root| (root.path.clone(), root.is_default))
             .collect();
+        let root_ready = !self.skill_root_input.read(cx).value().trim().is_empty();
 
         // The source panel's `.skill-search-bar`: a scope and a box, filtering the list
         // already loaded. Read, not stored — the input owns the text, and copying it
         // into a field is how a search box ends up one keystroke behind the list.
         let query = self.skill_search.read(cx).value().to_string();
-        let needle = query.trim().to_string();
         let visible: Vec<&Skill> = data
             .skills
             .iter()
@@ -234,12 +234,16 @@ impl Shell {
                     .rounded_md()
                     .border_1()
                     .border_color(theme.border)
+                    .bg(theme.muted)
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
                             .text_xs()
                             .font_family(theme.mono_font_family.clone())
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .pr_2()
                             .child(path.clone()),
                     );
                 if *is_default {
@@ -296,7 +300,32 @@ impl Shell {
             roots_panel = roots_panel.child(list);
         }
 
-        let add_target = weak.clone();
+        let add_root_button = if root_ready {
+            let add_target = weak.clone();
+            action_button(theme, tr(self.lang, "skillRootAdd"), false)
+                .id("skill-add")
+                .click(theme, move |_, window, app| {
+                    let _ = add_target.update(app, |this, cx| {
+                        this.add_skill_root(window, cx);
+                        cx.notify();
+                    });
+                })
+                .into_any_element()
+        } else {
+            // 源按钮在输入为空时 `disabled`；桌面端的根操作是同步写，没有
+            // 单独的 `busy`，但空输入这一档仍然要让按钮看起来不可用。
+            div()
+                .flex_shrink_0()
+                .px_3()
+                .py_1()
+                .rounded_md()
+                .border_1()
+                .border_color(theme.border)
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(tr(self.lang, "skillRootAdd"))
+                .into_any_element()
+        };
         roots_panel = roots_panel.child(
             h_flex()
                 .gap_2()
@@ -306,16 +335,7 @@ impl Shell {
                         .flex_1()
                         .child(Input::new(&self.skill_root_input).cleanable(true)),
                 )
-                .child(
-                    action_button(theme, tr(self.lang, "skillRootAdd"), false)
-                        .id("skill-add")
-                        .click(theme, move |_, window, app| {
-                            let _ = add_target.update(app, |this, cx| {
-                                this.add_skill_root(window, cx);
-                                cx.notify();
-                            });
-                        }),
-                ),
+                .child(add_root_button),
         );
         if let Some(error) = &self.skill_roots_error {
             roots_panel =
@@ -331,9 +351,8 @@ impl Shell {
         // Scope is a dropdown ahead of the box (ADR-104), the same move the memories
         // page made (ADR-081): closed it names the active scope, so "which field is
         // being searched" is visible without opening it, and the row stays on one
-        // line in the longer languages. Both numbers because "3" alone cannot say
-        // whether 3 is all of them — the source prints `matched/total` for the same
-        // reason.
+        // line in the longer languages. The source `SkillManager.jsx` has only the
+        // scope select and the keyword field here — no match counter.
         let current_scope = self.skill_scope;
         let scope_options: Vec<SelectOption> = SkillScope::OPTIONS
             .into_iter()
@@ -366,12 +385,6 @@ impl Shell {
                     div()
                         .w(px(300.))
                         .child(Input::new(&self.skill_search).cleanable(true)),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(format!("{} / {}", visible.len(), data.skills.len())),
                 ),
         );
 
@@ -381,10 +394,7 @@ impl Shell {
         if data.skills.is_empty() {
             rows = rows.child(empty_note(theme, tr(self.lang, "skillListEmpty")));
         } else if visible.is_empty() {
-            rows = rows.child(empty_note(
-                theme,
-                trf(self.lang, "guiSkillNoMatchFor", &[&needle]),
-            ));
+            rows = rows.child(empty_note(theme, tr(self.lang, "managerSearchNoMatch")));
         }
         for skill in &visible {
             // Armed by the pair, so a rescan between the clicks cannot move the

@@ -238,6 +238,7 @@
 | workspace page audit | 工作区页对照源 `WorkspaceManager.jsx` 的收尾：标题栏「刷新工作空间 + 新建工作空间」、刷新重读工作区与会话并清待确认 id、行点击打开任务台时清空任务搜索、根路径列等宽、表单打开聚焦名称框、两个输入框回车提交 | `src/pages/workspaces.rs` + `src/forms/workspace.rs` + `src/shell/selection.rs` + `src/shell/construct*.rs`（ADR-344） |
 | system tray | Windows 任务栏通知区域的托盘图标：左键显示 / 恢复主窗口，右键菜单「显示主窗口 / 隐藏到托盘 / 退出」；关闭主窗口在托盘已安装时改为隐藏，退出经 `on_app_quit` 清理图标 | `src/tray.rs` + `src/main.rs`（ADR-345） |
 | agents page audit | 智能体页对照源 `AgentManager.jsx` / `AgentCheckList.jsx` / `AgentDetail.jsx` 的收尾：标题栏刷新、名称列图标 + 译名、三列等宽、搜索按译名、920 宽表单、八枚图标按钮、工具 / 技能 / MCP 勾选清单（技能库与 MCP 缺失快照、MCP 管理入口）、名称框聚焦与回车提交、三种详情模态 | `src/pages/agents.rs` + `agents_modal.rs` + `src/forms/agent*.rs` + `src/ui/agents.rs` + `src/search/managers.rs`（ADR-346） |
+| skills page audit | 技能页对照源 `SkillManager.jsx` / `AddSkillDialog.jsx` 的收尾：根路径禁用态与回车提交、搜索无计数、无命中用 `managerSearchNoMatch`、路径列等宽、删除确认用显示名、添加对话框图标卡 / 左返回 / 自动聚焦 / GitHub 回车 / 原生选择器前台执行 / 卡片滚动 | `src/pages/skills.rs` + `skills_add.rs` + `skills_modal.rs` + `src/shell/construct*.rs`（ADR-347） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

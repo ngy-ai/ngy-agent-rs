@@ -452,6 +452,7 @@ pub(crate) fn skill_row(theme: &Theme, skill: &Skill, action: Option<AnyElement>
                 .min_w(px(0.))
                 .text_xs()
                 .text_color(theme.muted_foreground)
+                .font_family(theme.mono_font_family.clone())
                 .whitespace_nowrap()
                 .text_ellipsis()
                 .pr_4()

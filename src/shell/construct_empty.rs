@@ -45,6 +45,29 @@ impl Shell {
         let skill_root_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr(prefs.lang, "skillRootPlaceholder"))
         });
+        let skill_root_weak = cx.weak_entity();
+        let skill_root_subscription = window.subscribe(
+            &skill_root_input,
+            cx,
+            move |_, event: &InputEvent, window, app| {
+                let Some(shell) = skill_root_weak.upgrade() else {
+                    return;
+                };
+                match event {
+                    InputEvent::Change => shell.update(app, |_, cx| cx.notify()),
+                    InputEvent::PressEnter { .. } => shell.update(app, |this, cx| {
+                        if this.page == Page::Skills
+                            && !this.window_modal_open()
+                            && !this.skill_root_input.read(cx).value().trim().is_empty()
+                        {
+                            this.add_skill_root(window, cx);
+                            cx.notify();
+                        }
+                    }),
+                    _ => {}
+                }
+            },
+        );
         let skill_search = cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr(prefs.lang, "skillSearchPlaceholder"))
         });
@@ -53,13 +76,33 @@ impl Shell {
         let skill_add_brief_input = cx.new(|cx| {
             TextareaState::new(window, cx).placeholder(tr(prefs.lang, "skillAddAgentPlaceholder"))
         });
+        let skill_add_brief_subscription = cx
+            .subscribe(&skill_add_brief_input, |_, _, _: &InputEvent, cx| {
+                cx.notify()
+            });
         let skill_add_github_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr(prefs.lang, "skillAddGithubPlaceholder"))
         });
-        let skill_add_github_subscription = cx
-            .subscribe(&skill_add_github_input, |_, _, _: &InputEvent, cx| {
-                cx.notify()
-            });
+        let skill_add_github_weak = cx.weak_entity();
+        let skill_add_github_subscription = window.subscribe(
+            &skill_add_github_input,
+            cx,
+            move |_, event: &InputEvent, _window, app| {
+                let Some(shell) = skill_add_github_weak.upgrade() else {
+                    return;
+                };
+                match event {
+                    InputEvent::Change => shell.update(app, |_, cx| cx.notify()),
+                    InputEvent::PressEnter { .. } => shell.update(app, |this, cx| {
+                        if this.skill_add_open && this.skill_add_step == SkillAddStep::Github {
+                            this.submit_skill_add_github(cx);
+                            cx.notify();
+                        }
+                    }),
+                    _ => {}
+                }
+            },
+        );
         let deny_tool_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr(prefs.lang, "guiDenyToolPlaceholder"))
         });
@@ -291,12 +334,14 @@ impl Shell {
             memory_config_open: false,
             memory_notice: None,
             skill_root_input,
+            _skill_root_input_subscription: skill_root_subscription,
             skill_roots_error: None,
             skill_add_open: false,
             skill_add_step: SkillAddStep::Choose,
             skill_add_error: None,
             skill_add_busy: false,
             skill_add_brief_input,
+            _skill_add_brief_subscription: skill_add_brief_subscription,
             skill_add_github_input,
             _skill_add_github_subscription: skill_add_github_subscription,
             skill_add_epoch: 0,

@@ -69,6 +69,7 @@ mod shell;
 mod shell_brand;
 mod shell_ui_state;
 mod skills_add;
+mod skills_audit;
 mod task_changes;
 mod task_detail;
 mod task_prompt;
