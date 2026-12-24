@@ -240,6 +240,7 @@
 | agents page audit | 智能体页对照源 `AgentManager.jsx` / `AgentCheckList.jsx` / `AgentDetail.jsx` 的收尾：标题栏刷新、名称列图标 + 译名、三列等宽、搜索按译名、920 宽表单、八枚图标按钮、工具 / 技能 / MCP 勾选清单（技能库与 MCP 缺失快照、MCP 管理入口）、名称框聚焦与回车提交、三种详情模态 | `src/pages/agents.rs` + `agents_modal.rs` + `src/forms/agent*.rs` + `src/ui/agents.rs` + `src/search/managers.rs`（ADR-346） |
 | skills page audit | 技能页对照源 `SkillManager.jsx` / `AddSkillDialog.jsx` 的收尾：根路径禁用态与回车提交、搜索无计数、无命中用 `managerSearchNoMatch`、路径列等宽、删除确认用显示名、添加对话框图标卡 / 左返回 / 自动聚焦 / GitHub 回车 / 原生选择器前台执行 / 卡片滚动 | `src/pages/skills.rs` + `skills_add.rs` + `skills_modal.rs` + `src/shell/construct*.rs`（ADR-347） |
 | memory page audit | 记忆页对照源 `MemoryManager.jsx` 的收尾：标题栏补刷新、搜索去计数并补放大镜与源占位符、表格行居中 / 名称等宽 / 列宽适配俄语、表单按源顺序与文案并 trim 校验、配置保存回执与重读同步、批量文案与确认句、底部提示 | `src/pages/memories.rs` + `memories_modal.rs` + `src/forms/memory*.rs` + `src/ui/tables.rs` + `src/shell/construct*.rs`（ADR-348） |
+| model page audit | 模型页对照源 `ModelManager.jsx` / `shared.jsx` 的收尾：标题栏刷新与无 Provider 早退、放大镜搜索、表头 `modelListProvider` / `modelListTokens`、提供商 + 等宽协议、`modelDelete` 红字删除、底部「去 Provider 管理」、源式表单顺序与复选框、`TokenLimitField` 预设 / 清空 / 提示、名称聚焦与回车提交 | `src/pages/models.rs` + `models_modal.rs` + `src/forms/models.rs` + `src/ui/tables.rs` + `src/shell/construct*.rs`（ADR-349） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

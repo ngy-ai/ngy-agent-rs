@@ -20,6 +20,7 @@ pub(crate) mod schedule_submit;
 pub(crate) mod workspace;
 
 pub(crate) use agent_items::*;
+pub(crate) use models::model_form_subscriptions;
 
 // The blacklist's pickers are read by its own form and by the tests that compare
 // them to the source's three expressions; outside those, nothing needs them.
@@ -233,14 +234,13 @@ pub(crate) fn llm_form_inputs(
         provider_rpm: cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr(lang, "guiProviderRpmPlaceholder"))
         }),
-        model_name: cx
-            .new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiModelNamePlaceholder"))),
-        model_input_tokens: cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(lang, "guiModelInputTokensPlaceholder"))
+        model_name: cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(lang, "modelFormNamePlaceholder"))
         }),
-        model_output_tokens: cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(lang, "guiModelOutputTokensPlaceholder"))
-        }),
+        model_input_tokens: cx
+            .new(|cx| InputState::new(window, cx).placeholder(tr(lang, "modelFormTokensDefault"))),
+        model_output_tokens: cx
+            .new(|cx| InputState::new(window, cx).placeholder(tr(lang, "modelFormTokensDefault"))),
         mcp_name: cx
             .new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiMcpNamePlaceholder"))),
         mcp_description: cx.new(|cx| {

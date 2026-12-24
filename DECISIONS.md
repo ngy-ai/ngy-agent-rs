@@ -362,3 +362,4 @@ ADR 正文拆分在 [`docs/adr/`](docs/adr/)：每条 ADR 一个文件，文件�
 | [ADR-346](docs/adr/ADR-346.md) | 智能体页对齐源 AgentManager：图标选择器、勾选清单、详情层与译名搜索 | accepted | 2026-12-24 |
 | [ADR-347](docs/adr/ADR-347.md) | 技能页对齐源 SkillManager / AddSkillDialog：根表单、搜索、删除名与三步对话框 | accepted | 2026-12-24 |
 | [ADR-348](docs/adr/ADR-348.md) | 记忆页对齐源 MemoryManager：刷新、表单语义、配置回执与文案 | accepted | 2026-12-24 |
+| [ADR-349](docs/adr/ADR-349.md) | 模型页对齐源 ModelManager：表单、Token 预设、行操作与无 Provider 状态 | accepted | 2026-12-24 |

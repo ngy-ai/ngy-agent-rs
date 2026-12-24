@@ -182,6 +182,7 @@ impl Shell {
             },
         );
         let llm_form_inputs = llm_form_inputs(window, cx, prefs.lang);
+        let model_form_subscriptions = model_form_subscriptions(window, cx, &llm_form_inputs);
         let (
             provider_search,
             model_search,
@@ -447,6 +448,7 @@ impl Shell {
             mcp_probe_epoch: 0,
             _provider_search_subscription: provider_search_sub,
             _model_search_subscription: model_search_sub,
+            _model_form_subscriptions: model_form_subscriptions,
             _mcp_search_subscription: mcp_search_sub,
             agent_search,
             workspace_search,

@@ -53,6 +53,7 @@ mod media_player;
 mod memories_audit;
 mod memory_view;
 mod models;
+mod models_audit;
 mod navigation;
 mod overview;
 mod package;

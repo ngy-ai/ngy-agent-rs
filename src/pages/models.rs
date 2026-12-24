@@ -76,13 +76,36 @@ impl Shell {
             rows = rows.child(empty_note(theme, tr(self.lang, "managerSearchNoMatch")));
         }
         for model in &visible {
-            let provider = if model.provider_name.is_empty() {
+            let provider_name = if model.provider_name.is_empty() {
                 "-".to_string()
-            } else if model.protocol.is_empty() {
-                model.provider_name.clone()
             } else {
-                format!("{} · {}", model.provider_name, model.protocol)
+                model.provider_name.clone()
             };
+            let mut provider_cell = h_flex()
+                .flex_1()
+                .min_w(px(0.))
+                .items_center()
+                .gap_2()
+                .pr_4()
+                .child(
+                    div()
+                        .min_w(px(0.))
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(provider_name),
+                );
+            if !model.protocol.is_empty() {
+                provider_cell = provider_cell.child(
+                    div()
+                        .flex_shrink_0()
+                        .text_xs()
+                        .font_family(theme.mono_font_family.clone())
+                        .text_color(theme.muted_foreground)
+                        .child(model.protocol.clone()),
+                );
+            }
             let mut row = h_flex()
                 .items_center()
                 .px_4()
@@ -100,17 +123,7 @@ impl Shell {
                         .pr_4()
                         .child(model.name.clone()),
                 )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w(px(0.))
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .whitespace_nowrap()
-                        .text_ellipsis()
-                        .pr_4()
-                        .child(provider),
-                )
+                .child(provider_cell)
                 .child(flag_cell(
                     theme,
                     MODEL_FLAG_WIDTH,
@@ -142,40 +155,79 @@ impl Shell {
                         )),
                 );
 
-            let model_id = model.model_id.clone();
             let view_id = model.model_id.clone();
             let edit_id = model.model_id.clone();
             let delete_id = model.model_id.clone();
             let view_target = weak.clone();
             let edit_target = weak.clone();
             let delete_target = weak.clone();
-            // 移除不再在行内二次点亮：确认交给模态层（ADR-079），所以这里恒为 false。
-            row = row.child(row_actions_with_view(
-                theme,
-                self.lang,
-                "model",
-                &model_id,
-                MODEL_ACTIONS_WIDTH,
-                move |_, app| {
-                    let _ = view_target.update(app, |this, cx| {
-                        this.open_model_view(&view_id);
-                        cx.notify();
-                    });
-                },
-                move |window, app| {
-                    let _ = edit_target.update(app, |this, cx| {
-                        this.open_model_editor(edit_id.clone(), window, cx);
-                        cx.notify();
-                    });
-                },
-                move |_, app| {
-                    let model_id = delete_id.clone();
-                    let _ = delete_target.update(app, |this, cx| {
-                        this.open_model_delete(model_id);
-                        cx.notify();
-                    });
-                },
-            ));
+            // 源行末是「编辑 / 删除」两枚红字删除按钮；桌面端按 ADR-326 多一枚只读
+            // 「查看」，顺序与其它管理表一致（查看 / 编辑 / 删除）。删除仍走确认层
+            // （ADR-079），但文案回到源 `modelDelete`（「删除」），不用通用的「移除」。
+            row = row.child(
+                h_flex()
+                    .w(px(MODEL_ACTIONS_WIDTH))
+                    .flex_shrink_0()
+                    .gap_2()
+                    .items_center()
+                    .justify_end()
+                    .child(
+                        row_action_chip(
+                            theme,
+                            "view",
+                            "model",
+                            &model.model_id,
+                            tr(self.lang, "guiView"),
+                            false,
+                            false,
+                        )
+                        .click(theme, move |_, _, app| {
+                            let view_id = view_id.clone();
+                            let _ = view_target.update(app, |this, cx| {
+                                this.open_model_view(&view_id);
+                                cx.notify();
+                            });
+                        }),
+                    )
+                    .child(
+                        row_action_chip(
+                            theme,
+                            "edit",
+                            "model",
+                            &model.model_id,
+                            tr(self.lang, "modelEdit"),
+                            false,
+                            false,
+                        )
+                        .click(theme, move |_, window, app| {
+                            let edit_id = edit_id.clone();
+                            let _ = edit_target.update(app, |this, cx| {
+                                this.open_model_editor(edit_id, window, cx);
+                                cx.notify();
+                            });
+                        }),
+                    )
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("delete-model-{delete_id}")))
+                            .px_2()
+                            .py_1()
+                            .rounded_md()
+                            .border_1()
+                            .border_color(theme.danger)
+                            .text_xs()
+                            .text_color(theme.red)
+                            .cursor_pointer()
+                            .child(tr(self.lang, "modelDelete"))
+                            .click(theme, move |_, _, app| {
+                                let delete_id = delete_id.clone();
+                                let _ = delete_target.update(app, |this, cx| {
+                                    this.open_model_delete(delete_id);
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            );
             rows = rows.child(row);
         }
 
@@ -196,12 +248,37 @@ impl Shell {
             data.models.len(),
             weak.clone(),
         ));
-        page.child(
+        page = page.child(
             table_frame(theme)
                 .child(model_header(theme, self.lang))
                 .child(rows),
-        )
-        .into_any_element()
+        );
+        if data.providers.is_empty() {
+            let manage_target = weak.clone();
+            page = page.child(
+                h_flex()
+                    .items_center()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(tr(self.lang, "modelProviderRequired")),
+                    )
+                    .child(
+                        action_button(theme, tr(self.lang, "modelManageProviders"), false)
+                            .id("manage-model-providers")
+                            .click(theme, move |_, _, app| {
+                                let _ = manage_target.update(app, |this, cx| {
+                                    this.navigate_to(Page::Providers);
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            );
+        }
+        page.into_any_element()
     }
 
     /// 搜索行：四档属性下拉在输入框**前边**（用户指定）。Provider 一档列出当前
@@ -332,9 +409,13 @@ impl Shell {
             ))
             .child(flag_dropdowns)
             .child(
-                div()
-                    .w(px(320.))
-                    .child(Input::new(&self.model_search).cleanable(true)),
+                div().w(px(320.)).child(
+                    Input::new(&self.model_search).cleanable(true).prefix(
+                        Icon::new(gpui_kit::assets::IconName::Search)
+                            .size(px(14.))
+                            .text_color(theme.muted_foreground),
+                    ),
+                ),
             )
             .child(
                 div()

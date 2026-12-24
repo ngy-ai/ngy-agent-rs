@@ -15,7 +15,7 @@
 | 技能 | `src/pages/skills.rs`、`skills_add.rs`、`skills_modal.rs` | `components/admin/SkillManager.jsx` + `AddSkillDialog` | **已对照**（2026-12-24） | ADR-347 |
 | 记忆 | `src/pages/memories.rs`、`memories_modal.rs`、`forms/memory*.rs` | `components/admin/MemoryManager.jsx` | **已对照**（2026-12-24） | ADR-348 |
 | MCP | `src/pages/mcp.rs` | `components/admin/McpServerManager.jsx` + `McpProbeDialog` / `McpToolTestView` | 待对照 | ADR-221/266/267/334 |
-| 模型 | `src/pages/models.rs` | `components/admin/ModelManager.jsx` | 待对照 | ADR-072/079/080/326 |
+| 模型 | `src/pages/models.rs`、`models_modal.rs`、`forms/models.rs` | `components/admin/ModelManager.jsx` + `shared.jsx` | **已对照**（2026-12-24） | ADR-349 |
 | 提供商 | `src/pages/providers.rs` | `components/admin/ProviderManager.jsx` | 待对照 | ADR-065/067/071/332 |
 | 全局配置 | `src/pages/config.rs` | `components/admin/SettingsPanels.jsx` | 待对照 | ADR-073 等零散 |
 | 白名单 | `src/pages/policies.rs` | `components/admin/PermissionRulesManager.jsx` | 待对照 | ADR-034/075 |
@@ -89,3 +89,13 @@
 - 批量与确认：批量栏用 `memorySelectedCount` / `memoryDeleteSelected`，批量确认用 `memoryDeleteManyConfirm` 填 `{count}`；保留清除选择与隐藏选中数（已修 / 记偏离）。
 - 查看层：时间统一标 `(UTC)`；行点击与显式「查看」沿用 ADR-321/334（已修 / 记偏离）。
 - 保留的偏离：页头用壳层标题 + `guiSummaryMemories`（ADR-061）；表单 / 确认 / 设置仍为模态层（ADR-084），配置开关用 chip 而非 checkbox；数字输入严格解析；无 `busy` 态；搜索范围为下拉且无 `title`/aria；无匹配文案与空表头保留；批量栏在表格上方；时间显示 UTC 原文；进入页面不重复拉取而用 live-updates + 手动刷新；源当前已含批量删除（ADR-040 的旧描述已过时）。
+
+## 模型页已核对清单（ADR-349）
+
+- 标题栏：「刷新模型 → 新建模型」顺序；刷新调 `reload_llm` 重读提供商与模型并清掉待确认删除；无 Provider 时点「新建模型」只报 `modelProviderRequired` 并返回，不打开空表单（已修）。
+- 搜索与空态：补放大镜前缀，占位符 `modelSearchPlaceholder`、计数 `managerSearchResult {matched}/{total}`；保留桌面四档属性过滤下拉（记偏离）；空态 `modelListEmpty` / `managerSearchNoMatch` 保留表头（记偏离）。
+- 表头与行：提供商 / Token 列改回 `modelListProvider` / `modelListTokens`；提供商列 `provider_name || "-"` + 等宽协议（`provider_name` 为空仍显示协议）；行末「查看 / 编辑 / 删除」，删除改用源 `modelDelete` 红字红框；无 Provider 时底部显示 `modelProviderRequired` + 「去 Provider 管理」并跳转提供商页（已修）。
+- 表单：标题 / 提交 / 字段 / 占位符改用源键；顺序 名称 → 提供商（含 `modelFormProviderHint`）→ 三个能力复选框 → 输入 / 输出 Token；错误显示在模态表单内；新建 / 编辑打开即聚焦名称框，名称 / Token 回车提交（已修）。
+- TokenLimitField：输入 32K/64K/128K/256K、输出 8K/16K/32K/64K 预设，当前值点亮、再点清空、「默认」按钮禁用态、`N tokens` / 默认提示、只留数字（已修）。
+- 校验：`validate_model_draft` 按名称 trim → Provider → 输入 Token → 输出 Token 顺序；报 `modelNameRequired` / `modelProviderRequired`；超 `i64` 的 Token 按 DAO 校验句拒绝（已修）。
+- 保留的偏离：页头用壳层标题 + `guiSummaryModels`（ADR-061）；搜索保留四档属性过滤与 `Input` cleanable（源是文字清空按钮）；空态保留表头；提供商下拉沿用 `名字 · 协议`（ADR-080）；表单 / 删除确认是窗口级模态层（ADR-079），无源 `busy` 态与右上角关闭；服务器错误显示在表单内；名称非粗体、是/否沿用正文 / 次要灰、表头不吸顶；行末多「查看」（ADR-326）；无 Provider 早退的 `modelProviderRequired` 显示在页内错误行（源只设状态但未渲染）。

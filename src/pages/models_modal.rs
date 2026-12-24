@@ -1,5 +1,6 @@
 //! 模型页的表单、删除确认与查看模态层（从 `models.rs` 拆出，保持原行为）。
 
+use crate::forms::models::{ModelDraftError, validate_model_draft};
 use crate::*;
 
 impl Shell {
@@ -17,6 +18,20 @@ impl Shell {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
         let dismiss_target = weak.clone();
+        let input_tokens = self
+            .llm_form_inputs
+            .model_input_tokens
+            .read(cx)
+            .value()
+            .trim()
+            .to_string();
+        let output_tokens = self
+            .llm_form_inputs
+            .model_output_tokens
+            .read(cx)
+            .value()
+            .trim()
+            .to_string();
         div()
             .id("model-modal")
             .absolute()
@@ -54,7 +69,7 @@ impl Shell {
                             .border_1()
                             .border_color(theme.border)
                             .bg(theme.background)
-                            .child(self.model_form(theme, weak)),
+                            .child(self.model_form(theme, weak, &input_tokens, &output_tokens)),
                     ),
             )
             .into_any_element()
@@ -338,9 +353,15 @@ impl Shell {
     }
 
     pub(crate) fn open_model_create(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.model_write_error = None;
+        // 源 `openCreate` 在没有端点时只报 `modelProviderRequired`，不打开空下拉表单；
+        // 页面底部同时常驻「去 Provider 管理」提示（ADR-349）。
+        if self.data.providers.is_empty() {
+            self.model_write_error = Some(tr(self.lang, "modelProviderRequired").to_string());
+            return;
+        }
         self.model_form_open = true;
         self.model_editing = None;
-        self.model_write_error = None;
         self.model_delete_pending = None;
         self.model_view = None;
         self.model_provider_choice = self
@@ -352,12 +373,16 @@ impl Shell {
         self.model_image = false;
         self.model_thinking = false;
         for input in [
-            &self.llm_form_inputs.model_name,
             &self.llm_form_inputs.model_input_tokens,
             &self.llm_form_inputs.model_output_tokens,
         ] {
             input.update(cx, |state, cx| state.set_value("", window, cx));
         }
+        self.llm_form_inputs.model_name.update(cx, |state, cx| {
+            state.set_value("", window, cx);
+            // 源名称框带 `autoFocus`（ADR-349）。
+            state.focus(window, cx);
+        });
     }
 
     pub(crate) fn open_model_editor(
@@ -389,7 +414,9 @@ impl Shell {
         self.model_image = model.supports_image_input;
         self.model_thinking = model.thinking_mode;
         self.llm_form_inputs.model_name.update(cx, |state, cx| {
-            state.set_value(model.name.clone(), window, cx)
+            state.set_value(model.name.clone(), window, cx);
+            // 源名称框带 `autoFocus`，编辑同样先落在名称上（ADR-349）。
+            state.focus(window, cx);
         });
         self.llm_form_inputs
             .model_input_tokens
@@ -438,37 +465,45 @@ impl Shell {
 
     pub(crate) fn submit_model(&mut self, cx: &mut Context<Self>) {
         self.model_write_error = None;
-        let name = self
-            .llm_form_inputs
-            .model_name
-            .read(cx)
-            .value()
-            .trim()
-            .to_string();
-        if name.is_empty() {
-            self.model_write_error = Some(tr(self.lang, "memoryNameRequired").to_string());
-            return;
-        }
-        let Some(provider_id) = self.model_provider_choice.clone() else {
-            self.model_write_error = Some(tr(self.lang, "guiProviderRequired").to_string());
-            return;
-        };
-        let input_tokens = self
+        let name_raw = self.llm_form_inputs.model_name.read(cx).value().to_string();
+        let input_raw = self
             .llm_form_inputs
             .model_input_tokens
             .read(cx)
             .value()
-            .trim()
-            .parse::<i64>()
-            .unwrap_or(0);
-        let output_tokens = self
+            .to_string();
+        let output_raw = self
             .llm_form_inputs
             .model_output_tokens
             .read(cx)
             .value()
-            .trim()
-            .parse::<i64>()
-            .unwrap_or(0);
+            .to_string();
+        let (name, provider_id, input_tokens, output_tokens) = match validate_model_draft(
+            &name_raw,
+            self.model_provider_choice.as_deref(),
+            &input_raw,
+            &output_raw,
+        ) {
+            Ok(values) => values,
+            Err(ModelDraftError::NameRequired) => {
+                self.model_write_error = Some(tr(self.lang, "modelNameRequired").to_string());
+                return;
+            }
+            Err(ModelDraftError::ProviderRequired) => {
+                self.model_write_error = Some(tr(self.lang, "modelProviderRequired").to_string());
+                return;
+            }
+            Err(ModelDraftError::InputTokens) => {
+                self.model_write_error =
+                    Some(dao_rs::LlmWriteError::Invalid("max_input_tokens").detail());
+                return;
+            }
+            Err(ModelDraftError::OutputTokens) => {
+                self.model_write_error =
+                    Some(dao_rs::LlmWriteError::Invalid("max_output_tokens").detail());
+                return;
+            }
+        };
         let tools = self.model_tools;
         let images = self.model_image;
         let thinking = self.model_thinking;

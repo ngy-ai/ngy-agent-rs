@@ -237,7 +237,7 @@ pub(crate) fn model_header(theme: &Theme, lang: Lang) -> Div {
                 .w(px(MODEL_NAME_WIDTH))
                 .child(caption(tr(lang, "modelListName"))),
         )
-        .child(div().flex_1().child(caption(tr(lang, "menuProviders"))))
+        .child(div().flex_1().child(caption(tr(lang, "modelListProvider"))))
         .child(
             div()
                 .w(px(MODEL_FLAG_WIDTH))
@@ -256,7 +256,7 @@ pub(crate) fn model_header(theme: &Theme, lang: Lang) -> Div {
         .child(
             div()
                 .w(px(MODEL_CONTEXT_WIDTH))
-                .child(caption(tr(lang, "modelListContext"))),
+                .child(caption(tr(lang, "modelListTokens"))),
         )
         .child(
             div()
