@@ -312,6 +312,7 @@ fn editor_uses_source_copy_primary_save_and_disabled_when_unchanged() {
 }
 
 /// 源每个面板的 `<form onSubmit>` 用回车提交；数字框订阅同时负责重画保存按钮。
+/// 保存按钮禁用时浏览器不会隐式提交，所以回车也必须先过 `changed` 守卫。
 /// 源没有 autoFocus，这里也不加。
 #[test]
 fn numeric_inputs_wire_change_and_enter_submit() {
@@ -322,6 +323,7 @@ fn numeric_inputs_wire_change_and_enter_submit() {
         "cx.notify()",
         "InputEvent::PressEnter",
         "this.page == Page::Config",
+        "this.config_changed(section, cx)",
         "this.save_config(section, window, cx)",
     ] {
         assert!(
@@ -329,6 +331,19 @@ fn numeric_inputs_wire_change_and_enter_submit() {
             "config_input_subscription missing {needle}"
         );
     }
+    let enter = subscription
+        .find("InputEvent::PressEnter")
+        .expect("PressEnter branch");
+    let guard = subscription[enter..]
+        .find("this.config_changed(section, cx)")
+        .expect("PressEnter must check changed before saving");
+    let save = subscription[enter..]
+        .find("this.save_config(section, window, cx)")
+        .expect("PressEnter saves");
+    assert!(
+        guard < save,
+        "回车必须先确认草稿已变更，再写库（源禁用提交按钮时不会隐式提交）"
+    );
     for source in [
         include_str!("../shell/construct.rs"),
         include_str!("../shell/construct_empty.rs"),

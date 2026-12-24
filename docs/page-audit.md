@@ -124,7 +124,7 @@
 - 面板齐全与顺序：全局最大步数 → 深度思考翻译 → AGENTS.md 项目指令 → 工具确认 → 保留设置，与源 `App.jsx` 一致；删除源没有的 `settings.*` 键行（已修）。
 - 字段 / 提示 / 保存键：改用源键 `maxStepsSet` / `translationModelLabel` / `agentsMdEnabled` + `agentsMdEnabledOn` / `agentsMdEnabledOff` / `agentsMdMaxBytes` / `permissionModeSet` / `retentionSetDays`；提示改 `translationHint` / `permissionModeHint` / `retentionHint`；保存键改各面板 `*Save`；保存按钮改主按钮 `Button::primary()`（已修）。
 - 未变更禁用：`config_changed` 按源规则比较草稿与当前配置，未变更 / 空数字框禁用保存；数字框去掉自造 placeholder，保留 `Input` cleanable（已修）。
-- 回车提交：三个数字框订阅 `InputEvent::Change`（重画禁用态）与 `PressEnter`（调用 `save_config`，源 `<form onSubmit>`）；源无 `autoFocus`，未加自动聚焦（已修 / 已核对）。
+- 回车提交：三个数字框订阅 `InputEvent::Change`（重画禁用态）与 `PressEnter`（仅在 `changed` 时调用 `save_config`，源禁用提交按钮时不会隐式提交）；源无 `autoFocus`，未加自动聚焦（已修 / 已核对）。
 - 范围与校验：沿用 ADR-031 的 `parse_int_input` + DAO 校验：最大步数 1–10000、AGENTS.md 1024–1048576、保留天数 ≥ 0、权限模式严格三档、翻译模型必须存在；错误显示在出错面板表单下方，不静默 clamp（已核对）。
 - 翻译下拉：当前 `model_id` 不在模型列表时保留该 id 作为选项，照源 `!known && current`（已修）。
 - 空态 / 缺数据：缺行时装载器返回代码默认值 + `default` 来源，与源一致；无 `busy` / 保存中态、无保存回执（源也无回执）。

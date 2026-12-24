@@ -49,7 +49,8 @@ pub(crate) fn config_source_label(section: ConfigSection, lang: Lang, source: &s
     format!("{}: {}", tr(lang, current), tr(lang, source_key))
 }
 
-/// 配置页数字框的订阅：输入变化让「未变更禁用」跟着重画，回车提交（源 `<form onSubmit>`）。
+/// 配置页数字框的订阅：输入变化让「未变更禁用」跟着重画；回车只在 `changed` 时提交
+/// （源 `<form onSubmit>` 的隐式提交遇到禁用的提交按钮不会触发）。
 pub(crate) fn config_input_subscription(
     window: &mut Window,
     cx: &mut Context<Shell>,
@@ -64,7 +65,10 @@ pub(crate) fn config_input_subscription(
         match event {
             InputEvent::Change => shell.update(app, |_, cx| cx.notify()),
             InputEvent::PressEnter { .. } => shell.update(app, |this, cx| {
-                if this.page == Page::Config && !this.window_modal_open() {
+                if this.page == Page::Config
+                    && !this.window_modal_open()
+                    && this.config_changed(section, cx)
+                {
                     this.save_config(section, window, cx);
                     cx.notify();
                 }
@@ -450,8 +454,8 @@ impl Shell {
                     &options,
                     weak.clone(),
                 ));
-                // 「不读取」时字节上限没有意义：输入框藏起来，只留一行「是否读取」；
-                // 选回「读取」再出现，已填的数仍在 InputState 里（ADR-097）。
+                // 选「关闭」时字节上限没有意义：输入框藏起来，只留一行「读取工作区
+                // AGENTS.md」；选回「开启」再出现，已填的数仍在 InputState 里（ADR-097）。
                 if self.config_agents_md_enabled {
                     row = row.child(config_field(
                         theme,
