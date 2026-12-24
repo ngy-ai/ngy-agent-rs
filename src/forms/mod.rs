@@ -22,6 +22,7 @@ pub(crate) mod workspace;
 pub(crate) use agent_items::*;
 pub(crate) use mcp::mcp_submit_on_enter;
 pub(crate) use models::model_form_subscriptions;
+pub(crate) use permission::permission_form_subscriptions;
 pub(crate) use providers::provider_form_subscriptions;
 
 // The blacklist's pickers are read by its own form and by the tests that compare

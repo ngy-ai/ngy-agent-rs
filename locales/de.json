@@ -1250,7 +1250,7 @@
   "guiDenyToolPlaceholder": "Werkzeugname; ein Muster, wenn der Treffer ein Regex ist",
   "guiLoadEventsFailed": "Ereignisse konnten nicht gelesen werden: {}",
   "guiLoadPoliciesFailed": "Whitelist und Blacklist konnten nicht gelesen werden: {}",
-  "guiPermissionRulesHintLong": "Eine Regel merkt sich ein Werkzeug plus ein exaktes Ziel und kann daher nie stillschweigend einen anderen Befehl oder eine andere Datei abdecken. Regeln stehen in der Datenbank und sind in der Sicherung enthalten. Wird sie entfernt, fragt der Agent erneut. Das Ziel wird genau wie aufgezeichnet angezeigt, samt Leerraum.",
+  "guiPermissionRulesHintLong": "Regeln stehen in der Datenbank und sind in der Sicherung enthalten. Das Ziel wird genau wie aufgezeichnet angezeigt, samt Leerraum.",
   "providerSearchScopeAll": "Alle",
   "providerSearchScopeName": "Name",
   "providerSearchScopeProtocol": "Protokoll",

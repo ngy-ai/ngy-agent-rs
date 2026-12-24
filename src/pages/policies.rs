@@ -6,19 +6,18 @@
 //! that backup (ADR-034), and since ADR-077 the question is a modal layer rather
 //! than a second click on the row.
 
+use std::rc::Rc;
+
 use crate::*;
 
 impl Shell {
     /// The whitelist: approvals the permission gate remembers, one tool plus one
     /// exact target each.
     ///
-    /// The source page is one table with a search box, a tool dropdown and ten rules
-    /// per page; this view keeps all three. It used to group the rules by tool instead
-    /// — that is what the dropdown offered — but a page of a grouped list is either a
-    /// page per section (which no one asked for) or a page over a list that is not
-    /// rendered in that order, and the counting chips say what the section headers
-    /// said. The timestamp is shown although the source table omits it: a remembered
-    /// approval has no other way of looking stale.
+    /// The source page is a list with a search box, a tool `<select>` and ten rules
+    /// per page; this view keeps the search, the dropdown and the pager. The table
+    /// header, kind badge, timestamp, edit button and modal delete confirmation are
+    /// desktop additions (ADR-077/103) and are recorded as deviations in ADR-353.
     ///
     /// 写操作按路由补（ADR-077）：标题行右端「新增批准」开表单模态层，行尾
     /// 「编辑 / 移除」分别开同一张表单（填回那一对）与确认层。
@@ -38,68 +37,15 @@ impl Shell {
             self.permission_page,
         );
 
-        let panel = v_flex()
-            .flex_shrink_0()
-            .gap_2()
-            .p_4()
-            .rounded_lg()
-            .border_1()
-            .border_color(theme.border)
-            .child(
-                h_flex()
-                    .flex_wrap()
-                    .gap_6()
-                    .child(fact(
-                        theme,
-                        tr(self.lang, "guiRememberedPermissions"),
-                        trf(self.lang, "guiItemCount", &[&view.total.to_string()]),
-                    ))
-                    .child(fact(
-                        theme,
-                        tr(self.lang, "overviewStatTools"),
-                        trf(
-                            self.lang,
-                            "guiToolCount",
-                            &[&view.options.len().to_string()],
-                        ),
-                    )),
-            );
-
-        let mut content = v_flex().gap_4().child(panel);
-        if let Some(error) = &self.permission_write_error {
+        let mut content = v_flex().gap_4();
+        // 模态开着时错误画在模态里；页内再画一遍只会隔着遮罩露出半句（ADR-349/351）。
+        if !self.window_modal_open()
+            && let Some(error) = &self.permission_write_error
+        {
             content = content.child(div().text_xs().text_color(theme.red).child(error.clone()));
         }
 
-        // The search box and the tool chips: the source's `ManagerSearch` here, its
-        // `<select>` of tools-and-counts there. The chips read from `view.options`,
-        // which counts the whole list — a tool whose rules the needle just hid still
-        // says how many it has, and that number is how the page answers "did I hide
-        // everything, or is this tool empty?".
-        content = content.child(manager_search_bar(
-            theme,
-            &self.permission_search,
-            view.matched,
-            view.total,
-            self.lang,
-        ));
-        let mut chips = h_flex().gap_1().flex_wrap();
-        chips = chips.child(permission_tool_chip(
-            theme,
-            weak.clone(),
-            None,
-            trf(self.lang, "guiAllCommands", &[&view.total.to_string()]),
-            self.permission_tool.is_none(),
-        ));
-        for (tool, count) in &view.options {
-            chips = chips.child(permission_tool_chip(
-                theme,
-                weak.clone(),
-                Some((*tool).to_string()),
-                format!("{tool} ({count})"),
-                self.permission_tool.as_deref() == Some(*tool),
-            ));
-        }
-        content = content.child(chips);
+        content = content.child(self.permission_toolbar(theme, &view, weak.clone()));
 
         if view.total == 0 {
             content = content.child(empty_note(theme, tr(self.lang, "permissionRulesEmpty")));
@@ -122,12 +68,10 @@ impl Shell {
                 // 同一页上两行可能同名同目标（手改过的文件里重复的批准），所以 id 里带上
                 // 位置：`row_actions` 只拿它拼 id，不影响任何写。
                 let row_id = format!("{index}-{}", rule.tool);
-                let action = Some(row_actions(
+                let action = Some(permission_row_actions(
                     theme,
                     self.lang,
-                    "permission",
                     &row_id,
-                    false,
                     PERMISSION_ACTIONS_WIDTH,
                     move |window, app| {
                         let _ = edit_weak.update(app, |this, cx| {
@@ -166,10 +110,20 @@ impl Shell {
             ));
         }
         content = content.child(
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(tr(self.lang, "guiPermissionRulesHintLong")),
+            v_flex()
+                .gap_1()
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(tr(self.lang, "permissionRulesHint")),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(tr(self.lang, "guiPermissionRulesHintLong")),
+                ),
         );
 
         v_flex()
@@ -182,20 +136,130 @@ impl Shell {
             .into_any_element()
     }
 
-    /// 标题行右端的「新增批准」。
+    /// 白名单工具栏：源 `ManagerSearch` + 工具 `<select>`。
+    ///
+    /// 搜索框照 `shared.jsx` 带放大镜与 `匹配 m/n`；工具筛选是源页面的下拉，选项
+    /// 由整份列表计数并按工具名排序，切换回第 1 页。这里不再使用旧版 chip 行：
+    /// 源里没有它，且长语言下 chips 会折成多行。
+    fn permission_toolbar(
+        &self,
+        theme: &Theme,
+        view: &PermissionView<'_>,
+        weak: WeakEntity<Self>,
+    ) -> AnyElement {
+        let count = format!(
+            "{} {}/{}",
+            tr(self.lang, "managerSearchResult"),
+            view.matched,
+            view.total
+        );
+        let search = h_flex()
+            .flex_1()
+            .min_w(px(280.))
+            .items_center()
+            .gap_2()
+            .child(
+                div().flex_1().min_w(px(0.)).child(
+                    Input::new(&self.permission_search).cleanable(true).prefix(
+                        Icon::new(gpui_kit::assets::IconName::Search)
+                            .size(px(14.))
+                            .text_color(theme.muted_foreground),
+                    ),
+                ),
+            )
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(count),
+            );
+
+        let label = permission_filter_label(
+            self.lang,
+            self.permission_tool.as_deref(),
+            &view.options,
+            view.total,
+        );
+        let mut options = Vec::with_capacity(view.options.len() + 1);
+        let all_target = weak.clone();
+        options.push(SelectOption {
+            label: format!(
+                "{} ({})",
+                tr(self.lang, "permissionRulesFilterAll"),
+                view.total
+            ),
+            active: self.permission_tool.is_none(),
+            pick: Rc::new(move |_, _, cx| {
+                let _ = all_target.update(cx, |this, cx| {
+                    this.permission_tool = None;
+                    this.permission_page = 1;
+                    cx.notify();
+                });
+            }),
+        });
+        for (tool, count) in &view.options {
+            let target = weak.clone();
+            let tool_name = (*tool).to_string();
+            options.push(SelectOption {
+                label: format!("{tool} ({count})"),
+                active: self.permission_tool.as_deref() == Some(*tool),
+                pick: Rc::new(move |_, _, cx| {
+                    let tool_name = tool_name.clone();
+                    let _ = target.update(cx, |this, cx| {
+                        this.permission_tool = Some(tool_name);
+                        this.permission_page = 1;
+                        cx.notify();
+                    });
+                }),
+            });
+        }
+
+        h_flex()
+            .flex_wrap()
+            .items_center()
+            .gap_2()
+            .w_full()
+            .child(search)
+            .child(div().flex_shrink_0().max_w(px(220.)).child(dropdown_button(
+                "permission-tool-filter",
+                label,
+                options,
+                Anchor::TopLeft,
+            )))
+            .into_any_element()
+    }
+
+    /// 标题行右端的「刷新 → 新增批准」。
     ///
     /// 与黑名单的「新增规则」同一处、同一个理由（ADR-066/074）：动作按钮挂标题行右端，
     /// 表单开着时先收起来——遮罩盖着按钮，收起来是为了防叠出第二张。
     pub(crate) fn permissions_header_actions(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
-        let mut actions = h_flex().items_center().gap_3();
+        let refresh_target = weak.clone();
+        let create_target = weak;
+        let mut actions = h_flex().items_center().gap_3().child(
+            action_button(
+                theme,
+                tr(self.lang, "sidebarQuickRefreshPermissionRules"),
+                false,
+            )
+            .id("refresh-permission-rules")
+            .click(theme, move |_, _, app| {
+                let _ = refresh_target.update(app, |this, cx| {
+                    this.permission_write_error = this.reload_policies().err();
+                    this.permission_delete_pending = None;
+                    cx.notify();
+                });
+            }),
+        );
         if !self.permission_form_open {
             actions = actions.child(
                 action_button(theme, tr(self.lang, "guiPermissionAddTitle"), false)
                     .id("new-permission-rule")
                     .click(theme, move |_, window, app| {
-                        let _ = weak.update(app, |this, cx| {
+                        let _ = create_target.update(app, |this, cx| {
                             this.open_permission_form(window, cx);
                             cx.notify();
                         });
@@ -252,7 +316,7 @@ impl Shell {
                             .border_1()
                             .border_color(theme.border)
                             .bg(theme.background)
-                            .child(self.permission_form(theme, weak)),
+                            .child(self.permission_form(theme, weak, cx)),
                     ),
             )
             .into_any_element()
@@ -392,4 +456,49 @@ impl Shell {
         self.data.deny_problems = deny_problems;
         Ok(())
     }
+}
+
+/// 白名单行末的「编辑 / 移除」：源删除按钮是 `btn-danger` 红字红框；编辑是桌面
+/// 扩展（ADR-077），保留在左，删除在右并继续走确认层。
+fn permission_row_actions(
+    theme: &Theme,
+    lang: Lang,
+    row_id: &str,
+    width: f32,
+    on_edit: impl Fn(&mut Window, &mut App) + 'static,
+    on_delete: impl Fn(&mut Window, &mut App) + 'static,
+) -> AnyElement {
+    h_flex()
+        .w(px(width))
+        .flex_shrink_0()
+        .gap_2()
+        .items_center()
+        .justify_end()
+        .child(
+            row_action_chip(
+                theme,
+                "edit",
+                "permission",
+                row_id,
+                tr(lang, "modelEdit"),
+                false,
+                false,
+            )
+            .click(theme, move |_, window, app| on_edit(window, app)),
+        )
+        .child(
+            div()
+                .id(SharedString::from(format!("delete-permission-{row_id}")))
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .border_1()
+                .border_color(theme.danger)
+                .text_xs()
+                .text_color(theme.red)
+                .cursor_pointer()
+                .child(tr(lang, "permissionRulesRemove"))
+                .click(theme, move |_, window, app| on_delete(window, app)),
+        )
+        .into_any_element()
 }

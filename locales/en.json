@@ -1250,7 +1250,7 @@
   "guiDenyToolPlaceholder": "Tool name; a pattern when the match is a regex",
   "guiLoadEventsFailed": "Could not read the events: {}",
   "guiLoadPoliciesFailed": "Could not read the whitelist and blacklist: {}",
-  "guiPermissionRulesHintLong": "A rule remembers one tool plus one exact target, so it can never silently cover a different command or file. Rules live in the database and are included in the backup. Removing a rule makes the agent ask again. The target is shown exactly as it was recorded, whitespace and all.",
+  "guiPermissionRulesHintLong": "Rules live in the database and are included in the backup. The target is shown exactly as it was recorded, whitespace and all.",
   "providerSearchScopeAll": "All",
   "providerSearchScopeName": "Name",
   "providerSearchScopeProtocol": "Protocol",

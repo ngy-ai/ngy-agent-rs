@@ -355,8 +355,9 @@ mod permission_paging {
         assert_eq!(permission_rule_label("t", &sixty), format!("t · {sixty}"));
     }
 
-    /// The one place the port answers differently, and the chip toggle that is the
-    /// only way out of a filter.
+    /// The one place the port answers differently: a filter that lost its tool is
+    /// dropped instead of leaving the source's `<select>` displaying "all" while
+    /// still filtering by a tool that no longer exists.
     ///
     /// The source keeps `toolFilter` after a refresh removes the last rule of a tool;
     /// a `<select>` whose value has no option then *displays* the first option, so the
@@ -376,21 +377,6 @@ mod permission_paging {
         );
         assert_eq!(prune_permission_tool(gone.as_ref(), &rules), None);
         assert_eq!(prune_permission_tool(None, &rules), None);
-
-        // Clicking the active chip is what clears it; the "全部命令" chip is the other
-        // way out, and both land on `None`.
-        assert_eq!(
-            toggle_permission_tool(Some("write_file"), "write_file"),
-            None
-        );
-        assert_eq!(
-            toggle_permission_tool(Some("write_file"), "edit_file"),
-            Some("edit_file".to_string())
-        );
-        assert_eq!(
-            toggle_permission_tool(None, "edit_file"),
-            Some("edit_file".to_string())
-        );
 
         // A filter that names a tool with no rules left matches nothing but is still a
         // one-page list, not an empty one: the page has rows, they just all failed.

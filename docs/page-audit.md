@@ -18,7 +18,7 @@
 | 模型 | `src/pages/models.rs`、`models_modal.rs`、`forms/models.rs` | `components/admin/ModelManager.jsx` + `shared.jsx` | **已对照**（2026-12-24） | ADR-349 |
 | 提供商 | `src/pages/providers.rs`、`providers_modal.rs`、`forms/providers.rs` | `components/admin/ProviderManager.jsx` + `shared.jsx` | **已对照**（2026-12-24） | ADR-351 |
 | 全局配置 | `src/pages/config.rs` | `components/admin/SettingsPanels.jsx` | **已对照**（2026-12-24） | ADR-352 |
-| 白名单 | `src/pages/policies.rs` | `components/admin/PermissionRulesManager.jsx` | 待对照 | ADR-034/075 |
+| 白名单 | `src/pages/policies.rs`、`forms/permission.rs` | `components/admin/PermissionRulesManager.jsx` + `shared.jsx` | **已对照**（2026-12-24） | ADR-353 |
 | 黑名单 | `src/pages/policies_deny.rs` | `components/admin/DenyListManager.jsx` | 待对照 | ADR-034/075/078 |
 | 外观与语言 | `src/pages/appearance.rs` | 桌面端新增（源 `ThemeToggle.jsx` / `i18n.js`） | 桌面端新增，不对照 | ADR-051/054/061/063/330 |
 | 文件编辑器配置 | `src/pages/file_editors.rs` | 桌面端新增 | 桌面端新增，不对照 | ADR-218 |
@@ -129,3 +129,15 @@
 - 翻译下拉：当前 `model_id` 不在模型列表时保留该 id 作为选项，照源 `!known && current`（已修）。
 - 空态 / 缺数据：缺行时装载器返回代码默认值 + `default` 来源，与源一致；无 `busy` / 保存中态、无保存回执（源也无回执）。
 - 保留的偏离：页头用壳层标题 + `guiSummaryConfig`（ADR-061）；字段与保存按钮同一行、数字框为桌面 `Input`（源 `.form-grid` 纵向 + 原生 `type="number"`）；越界拒绝而非源 JS clamp，且不强制 `step=1024`；空串 / 小数由 `parse_int_input` 拒绝；无 `busy` / `*Saving` 态；错误在面板内而非全局横幅；三个下拉用桌面 `config_dropdown`（ADR-073）且不接管 Enter；保留 ADR-097 隐藏字节上限框；进入页面不重复拉取、live-updates 不覆盖草稿；模型无名时回退 id；无「恢复默认」入口。
+
+## 白名单页已核对清单（ADR-353）
+
+- 标题栏：刷新 `sidebarQuickRefreshPermissionRules` 在桌面扩展「新增批准」左侧；刷新调 `reload_policies` 重读白 / 黑名单并清待确认删除（已修）。
+- 搜索：补源 `ManagerSearch` 的放大镜前缀，沿用 `permissionRulesSearchPlaceholder`、`managerSearchResult` 的 `匹配 m/n` 与 `managerSearchNoMatch`；搜索订阅只在 `InputEvent::Change` 时回第 1 页（已修）。
+- 工具筛选：从 chip 行改回源式下拉，首项 `全部命令 (总数)`，其余为按整份列表计数的 `tool (n)`，切换回第 1 页；新增 `permission_filter_label`（已修）。
+- 列表与行：删掉源没有的顶部统计磁贴；保留 ADR-103 桌面表格，工具名 `SEMIBOLD`、目标等宽 + `theme.primary`；行末「编辑 / 移除」中移除改红字红框（已修）。
+- 空态与提示：`permissionRulesEmpty` / `managerSearchNoMatch` 两分支；底部先源 `permissionRulesHint` 再桌面数据库备份说明；模态打开时页内错误不重复绘制（已修）。
+- 分页：10 条 / 页、两端禁用、`>1` 页才画、页码夹紧；俄语 `guiPageOf` 改回 `Страница {} / {}`（已修）。
+- 表单：标签改源 `permissionTool` / `permissionTarget`，打开聚焦工具框，工具框回车提交（目标多行回车换行）；保存主按钮在必填为空 / 编辑未改时禁用，输入变化清旧错误（已修）。
+- 源核对：`PermissionRulesManager.jsx` 没有表头、编辑 / 新建表单、删除确认、批量 / 导入，也没有 effect / priority / note；后端只有 GET / POST / DELETE，无 update 路由；`permissionOptions.js` 是权限模式标签，本页不引用。
+- 保留的偏离：页头用壳层标题 + `guiSummaryPermissions`（ADR-061），数据库迁移后不显示源 `规则文件` 路径（ADR-205）；保留桌面表格、编辑按钮、表单与删除确认（ADR-077/103）；工具是自由文本而非下拉；搜索清空用 `Input` cleanable X，工具下拉用桌面 `dropdown_button`，空态用 `empty_note`；无 `busy` 态；失效工具筛选丢弃、页码下界夹 1（ADR-044）；纯空白工具本地拒绝（源路由会 500）。

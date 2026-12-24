@@ -1,5 +1,5 @@
-//! The whitelist and blacklist drawing: their table headers and rows, the tool
-//! chips and the pager.
+//! The whitelist and blacklist drawing: their table headers and rows, and the
+//! whitelist pager.
 //!
 //! The whitelist is the only panel in the source that pages (ADR-044), so its
 //! pager is here with the rows it pages; a `>1` page footer hides nothing but
@@ -62,6 +62,9 @@ pub(crate) fn permission_header(theme: &Theme, lang: Lang) -> Div {
 /// code, so it is drawn line by line instead of being run through
 /// `whitespace_nowrap` — a rule the user cannot read is a rule they cannot judge.
 ///
+/// 源 `PermissionRulesManager.jsx` 的行是 `strong` 工具名 + `code` 目标，这里保留
+/// 桌面表格的类型 / 时间列，但把这两处字重与等宽、强调色对齐源。
+///
 /// The action is passed in rather than built here: the row draws what it is given.
 pub(crate) fn permission_rule_row(
     theme: &Theme,
@@ -70,11 +73,17 @@ pub(crate) fn permission_rule_row(
 ) -> Div {
     let mut target = v_flex().flex_1().min_w(px(0.)).gap_1().pr_4();
     for line in rule.target.split('\n') {
-        target = target.child(div().text_sm().child(if line.is_empty() {
-            " ".to_string()
-        } else {
-            line.to_string()
-        }));
+        target = target.child(
+            div()
+                .text_xs()
+                .font_family(theme.mono_font_family.clone())
+                .text_color(theme.primary)
+                .child(if line.is_empty() {
+                    " ".to_string()
+                } else {
+                    line.to_string()
+                }),
+        );
     }
 
     // The empty kind still occupies its column so every later column stays aligned.
@@ -98,6 +107,7 @@ pub(crate) fn permission_rule_row(
                 .min_w(px(0.))
                 .flex_shrink_0()
                 .text_sm()
+                .font_weight(FontWeight::SEMIBOLD)
                 .whitespace_nowrap()
                 .text_ellipsis()
                 .pr_4()
@@ -320,52 +330,6 @@ pub(crate) fn deny_matcher_row(
         })
         .collect();
     dropdown_button(prefix, label, items, Anchor::TopLeft)
-}
-
-/// One chip of the whitelist's tool filter. `tool: None` is the "all" chip, which is
-/// drawn for the same reason the dropdown's empty option exists: it is the only way
-/// back out of a filter.
-pub(crate) fn permission_tool_chip(
-    theme: &Theme,
-    weak: WeakEntity<Shell>,
-    tool: Option<String>,
-    label: String,
-    active: bool,
-) -> AnyElement {
-    div()
-        .id(SharedString::from(match &tool {
-            Some(name) => format!("permission-tool-{name}"),
-            None => "permission-tool-all".to_string(),
-        }))
-        .px_2()
-        .py_1()
-        .rounded_md()
-        .border_1()
-        .border_color(if active { theme.primary } else { theme.border })
-        .text_color(if active {
-            theme.primary
-        } else {
-            theme.muted_foreground
-        })
-        .text_xs()
-        .px_2()
-        .cursor_pointer()
-        .child(label)
-        .click(theme, move |_, _, app| {
-            let tool = tool.clone();
-            let _ = weak.update(app, |this, cx| {
-                let next = match &tool {
-                    Some(name) => toggle_permission_tool(this.permission_tool.as_deref(), name),
-                    None => None,
-                };
-                this.permission_tool = next;
-                // A different filter is a different list, so it starts where the source
-                // starts it: `changeToolFilter` sets page 1.
-                this.permission_page = 1;
-                cx.notify();
-            });
-        })
-        .into_any_element()
 }
 
 /// `permissionRulesPrev` / `permissionRulesPage` / `permissionRulesNext`, and the row

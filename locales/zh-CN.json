@@ -1250,7 +1250,7 @@
   "guiDenyToolPlaceholder": "工具名；填正则时是一段模式",
   "guiLoadEventsFailed": "读取事件失败：{}",
   "guiLoadPoliciesFailed": "读取白名单和黑名单失败：{}",
-  "guiPermissionRulesHintLong": "一条规则只记住「一个工具 + 一个精确目标」，因此不会悄悄覆盖到别的命令或文件。规则保存在数据库中，随数据库一起备份。移除后 Agent 会重新询问。目标按记录时的原文显示，不裁剪空白。",
+  "guiPermissionRulesHintLong": "规则保存在数据库中，随数据库一起备份。目标按记录时的原文显示，不裁剪空白。",
   "providerSearchScopeAll": "全部",
   "providerSearchScopeName": "名称",
   "providerSearchScopeProtocol": "协议",

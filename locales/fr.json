@@ -1250,7 +1250,7 @@
   "guiDenyToolPlaceholder": "Nom d'outil ; un motif si la correspondance est une regex",
   "guiLoadEventsFailed": "Impossible de lire les événements : {}",
   "guiLoadPoliciesFailed": "Impossible de lire la liste blanche et la liste noire : {}",
-  "guiPermissionRulesHintLong": "Une règle retient un outil et une cible exacte, elle ne peut donc jamais couvrir en silence une autre commande ou un autre fichier. Les règles vivent dans la base de données, incluse dans la sauvegarde. Retirer une règle fait redemander l'agent. La cible s'affiche telle qu'elle a été enregistrée, espaces compris.",
+  "guiPermissionRulesHintLong": "Les règles vivent dans la base de données, incluse dans la sauvegarde. La cible s'affiche telle qu'elle a été enregistrée, espaces compris.",
   "providerSearchScopeAll": "Tout",
   "providerSearchScopeName": "Nom",
   "providerSearchScopeProtocol": "Protocole",

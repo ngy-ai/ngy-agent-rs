@@ -59,6 +59,7 @@ mod models_audit;
 mod navigation;
 mod overview;
 mod package;
+mod permissions_audit;
 mod portable;
 mod providers_audit;
 mod reasoning_translation;

@@ -18,16 +18,26 @@ pub(crate) fn permission_matches(keyword: &str, rule: &PermissionRule) -> bool {
     keyword_matches(keyword, &[&rule.tool, &rule.target])
 }
 
-/// The tool filter's chips, and which one a click lands on.
+/// The collapsed label of the source `<select>`: `全部命令 (n)` for the empty
+/// option, or `tool (n)` for the selected tool. The counts always come from the
+/// whole list, never from the rows the keyword left behind.
 ///
-/// Clicking the active tool again goes back to "all", because the alternative — a
-/// filter you can only leave by finding the "all" chip among twenty — is the reason
-/// the source spends a whole `<select>` on this.
-pub(crate) fn toggle_permission_tool(current: Option<&str>, clicked: &str) -> Option<String> {
-    if current == Some(clicked) {
-        None
-    } else {
-        Some(clicked.to_string())
+/// A filter naming a tool that no longer exists is normally pruned by
+/// [`prune_permission_tool`]; the fallback keeps a hand-set value readable instead
+/// of turning it into an empty dropdown label.
+pub(crate) fn permission_filter_label(
+    lang: Lang,
+    selected: Option<&str>,
+    options: &[(&str, usize)],
+    total: usize,
+) -> String {
+    match selected {
+        None => format!("{} ({total})", tr(lang, "permissionRulesFilterAll")),
+        Some(tool) => options
+            .iter()
+            .find(|(name, _)| *name == tool)
+            .map(|(name, count)| format!("{name} ({count})"))
+            .unwrap_or_else(|| tool.to_string()),
     }
 }
 

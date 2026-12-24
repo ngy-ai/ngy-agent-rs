@@ -135,9 +135,11 @@ impl Shell {
         // Typing is a new question, so it starts at page one — the same reset the
         // source does in `changeSearch`, which is the only place it is observable.
         let permission_search_subscription =
-            cx.subscribe(&permission_search, |this, _, _: &InputEvent, cx| {
-                this.permission_page = 1;
-                cx.notify();
+            cx.subscribe(&permission_search, |this, _, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.permission_page = 1;
+                    cx.notify();
+                }
             });
         let permission_tool_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr(prefs.lang, "guiPermissionToolPlaceholder"))
@@ -146,6 +148,12 @@ impl Shell {
             TextareaState::new(window, cx)
                 .placeholder(tr(prefs.lang, "guiPermissionTargetPlaceholder"))
         });
+        let permission_form_subscriptions = permission_form_subscriptions(
+            window,
+            cx,
+            &permission_tool_input,
+            &permission_target_input,
+        );
         let (agent_name_input, agent_description_input, agent_prompt_input) =
             agent_inputs(window, cx, prefs.lang);
         let agent_name_subscription = agent_submit_on_enter(window, cx, &agent_name_input);
@@ -387,6 +395,7 @@ impl Shell {
             permission_delete_pending: None,
             permission_search,
             _permission_search_subscription: permission_search_subscription,
+            _permission_form_subscriptions: permission_form_subscriptions,
             permission_tool: None,
             permission_page: 1,
             deny_form_open: false,

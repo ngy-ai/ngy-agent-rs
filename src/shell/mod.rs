@@ -61,6 +61,9 @@ pub(crate) struct Shell {
     /// Load-bearing like the memories page's: dropping it stops the repaint a
     /// keystroke needs, and the list would lag one character behind.
     pub(crate) _permission_search_subscription: Subscription,
+    /// 白名单表单两个输入框的订阅：工具框回车提交，两个框变化都重画保存按钮
+    /// （源页面没有表单，见 ADR-353 的桌面扩展说明）。
+    pub(crate) _permission_form_subscriptions: [Subscription; 2],
     /// `None` is the source's empty option — every tool.
     pub(crate) permission_tool: Option<String>,
     /// 1-based, like `page` in the .jsx, and *not* clamped here: the list can shrink
