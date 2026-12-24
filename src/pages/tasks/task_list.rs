@@ -11,6 +11,7 @@ use crate::*;
 use gpui_kit::StyleRefinement;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::accordion::Accordion;
+use gpui_kit::component::tooltip::Tooltip;
 
 /// Statuses whose turn is still being written: the source disables edit, rerun,
 /// fork and revert for them (copy and delete stay available).
@@ -71,9 +72,13 @@ impl Shell {
             .track_scroll(&self.tasks_scroll)
             .child(self.task_list_title(theme, weak.clone(), tasks.len(), code_mode))
             .child(
-                div()
-                    .w_full()
-                    .child(Input::new(&self.task_search).cleanable(true)),
+                div().w_full().child(
+                    Input::new(&self.task_search).cleanable(true).prefix(
+                        Icon::new(gpui_kit::assets::IconName::Search)
+                            .size(px(14.))
+                            .text_color(theme.muted_foreground),
+                    ),
+                ),
             );
 
         if let Some(notice) = &self.task_notice {
@@ -93,7 +98,7 @@ impl Shell {
                 column.child(self.task_accordion(theme, weak.clone(), visible, &page_ids, layout));
         }
         if total_pages > 1 {
-            column = column.child(pager(
+            column = column.child(task_pager(
                 theme,
                 weak.clone(),
                 "task",
@@ -246,6 +251,7 @@ impl Shell {
             task.name.as_str()
         };
         let agent_label = task_agent_label(self, task);
+        let agent_icon_key = task_agent_icon_key(self, task);
         let toggle_target = weak.clone();
         let toggle_id = id.clone();
         let menu = self.task_row_menu(weak, task);
@@ -263,13 +269,21 @@ impl Shell {
                 });
             })
             .child(checkbox_box(theme, checked));
-        let title_el = div()
+        let mut title_el = div()
+            .id(SharedString::from(format!("task-title-{id}")))
             .flex_1()
             .min_w(px(0.))
             .text_sm()
             .whitespace_nowrap()
             .text_ellipsis()
             .child(shorten(title, 90));
+        if !task.query.is_empty() {
+            let tip = task.query.clone();
+            title_el = title_el.tooltip(move |window, cx| {
+                let tip = tip.clone();
+                Tooltip::element(move |_, _| div().child(tip.clone())).build(window, cx)
+            });
+        }
         let body = match layout {
             TaskRowLayout::Compact => v_flex()
                 .w_full()
@@ -285,10 +299,17 @@ impl Shell {
                         .child(title_el),
                 )
                 .child(
-                    task_row_meta_fields(theme, self.lang, task, &model, &agent_label)
-                        .child(menu)
-                        .flex_wrap()
-                        .min_w(px(0.)),
+                    task_row_meta_fields(
+                        theme,
+                        self.lang,
+                        task,
+                        &model,
+                        &agent_label,
+                        agent_icon_key,
+                    )
+                    .child(menu)
+                    .flex_wrap()
+                    .min_w(px(0.)),
                 ),
             TaskRowLayout::Narrow => {
                 let mut row = v_flex().w_full().min_w(px(0.)).gap_1().child(
@@ -303,9 +324,16 @@ impl Shell {
                 );
                 if expanded {
                     row = row.child(
-                        task_row_meta_fields(theme, self.lang, task, &model, &agent_label)
-                            .flex_wrap()
-                            .min_w(px(0.)),
+                        task_row_meta_fields(
+                            theme,
+                            self.lang,
+                            task,
+                            &model,
+                            &agent_label,
+                            agent_icon_key,
+                        )
+                        .flex_wrap()
+                        .min_w(px(0.)),
                     );
                 }
                 row
@@ -318,9 +346,16 @@ impl Shell {
                 .child(check)
                 .child(title_el)
                 .child(
-                    task_row_meta_fields(theme, self.lang, task, &model, &agent_label)
-                        .child(menu)
-                        .flex_shrink_0(),
+                    task_row_meta_fields(
+                        theme,
+                        self.lang,
+                        task,
+                        &model,
+                        &agent_label,
+                        agent_icon_key,
+                    )
+                    .child(menu)
+                    .flex_shrink_0(),
                 ),
         };
         body.into_any_element()
@@ -336,12 +371,14 @@ impl Shell {
         let lang = self.lang;
         let task_id = task.task_id.clone();
         let frozen = in_flight(&task.status);
+        let copy_done = self.task_copy_feedback.as_deref() == Some(task_id.as_str());
+        let copy_disabled = task.query.is_empty();
 
         // The menu builder runs again on every open, and the menu builder's
         // closure is an `Fn`: it cannot hand its captures out by value. So each
         // entry's payload travels in an `Rc`, cloned once per open and once per
         // click — the same shape `ui::select` uses for its options.
-        let copy = Rc::new((weak.clone(), task.query.clone()));
+        let copy = Rc::new((weak.clone(), task_id.clone(), task.query.clone()));
         let edit = Rc::new((weak.clone(), task_id.clone(), frozen));
         let rerun = Rc::new((weak.clone(), task_id.clone(), frozen));
         let fork = Rc::new((weak.clone(), task_id.clone(), frozen));
@@ -363,16 +400,23 @@ impl Shell {
                 let delete = delete.clone();
                 menu.min_w(px(220.))
                     .item(
-                        PopupMenuItem::new(tr(lang, "taskCopyPrompt").to_string()).on_click(
-                            move |_, _, cx| {
-                                let (target, prompt) = copy.as_ref().clone();
-                                cx.write_to_clipboard(ClipboardItem::new_string(prompt));
-                                let _ = target.update(cx, |this, cx| {
-                                    this.copy_task_prompt();
-                                    cx.notify();
-                                });
-                            },
-                        ),
+                        PopupMenuItem::new(
+                            if copy_done {
+                                tr(lang, "taskCopyPromptDone")
+                            } else {
+                                tr(lang, "taskCopyPrompt")
+                            }
+                            .to_string(),
+                        )
+                        .disabled(copy_disabled)
+                        .on_click(move |_, _, cx| {
+                            let (target, task_id, prompt) = copy.as_ref().clone();
+                            cx.write_to_clipboard(ClipboardItem::new_string(prompt));
+                            let _ = target.update(cx, |this, cx| {
+                                this.copy_task_prompt(&task_id, cx);
+                                cx.notify();
+                            });
+                        }),
                     )
                     .item(
                         PopupMenuItem::new(tr(lang, "taskEdit").to_string())
@@ -434,7 +478,6 @@ impl Shell {
                                 });
                             }),
                     )
-                    .separator()
                     .item(
                         PopupMenuItem::new(tr(lang, "taskDelete").to_string()).on_click(
                             move |_, _, cx| {
@@ -459,6 +502,7 @@ fn task_row_meta_fields(
     task: &Task,
     model: &str,
     agent_label: &str,
+    agent_icon_key: &str,
 ) -> Div {
     h_flex()
         .items_center()
@@ -485,13 +529,19 @@ fn task_row_meta_fields(
                 }),
         )
         .child(
-            div()
+            h_flex()
+                .items_center()
+                .gap_1()
                 .rounded_full()
                 .px_1()
                 .bg(theme.muted)
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(agent_label.to_string()),
+                .child(agent_icon(agent_icon_key, 12., theme.muted_foreground))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(agent_label.to_string()),
+                ),
         )
 }
 
@@ -561,6 +611,25 @@ fn task_agent_label(shell: &Shell, task: &Task) -> String {
         "ask" => tr(shell.lang, "modeAsk").to_string(),
         "plan" => tr(shell.lang, "modePlan").to_string(),
         other => other.to_string(),
+    }
+}
+
+/// 任务行 / 详情里的智能体图标键：认得出的记录走 `agent_icon_key`，没有记录时
+/// 按内置三档兜底（源 `agentIconName`）。
+pub(crate) fn task_agent_icon_key(shell: &Shell, task: &Task) -> &'static str {
+    if let Some(agent) = shell
+        .data
+        .agents
+        .iter()
+        .find(|agent| agent.agent_id == task.agent_id)
+    {
+        return agent_icon_key(agent);
+    }
+    match task.agent_id.as_str() {
+        "build" => "wrench",
+        "ask" => "message",
+        "plan" => "clipboard",
+        _ => "bot",
     }
 }
 

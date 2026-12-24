@@ -472,7 +472,10 @@ impl Shell {
             task_batch_delete_pending: false,
             task_search,
             _task_search_subscription: task_search_sub,
+            task_search_query: String::new(),
             task_page: 1,
+            task_copy_feedback: None,
+            task_copy_generation: 0,
             session_search,
             _session_search_subscription: session_search_sub,
             session_search_state: SessionSearchState::default(),
@@ -627,6 +630,9 @@ impl Shell {
         // 该展开哪一组工作区（ADR-170）。放在构造之后是为了让这条恢复路径和点击会话
         // 走同一批字段，不会多出第二套只启动时生效的逻辑。
         shell.restore_open_session(prefs.open_session.as_deref(), prefs.open_task.as_deref());
+        if shell.selected_task.is_none() {
+            shell.select_latest_task_for_session();
+        }
         shell.sync_composer_for_selection(window, cx);
         shell.refresh_context_usage();
         Self::start_clock(cx);

@@ -3,6 +3,24 @@
 
 use crate::*;
 
+/// 源 `latestTaskId(list)`：任务列表按创建顺序排，最后一条就是最新的一轮。
+pub(crate) fn latest_task_id<'a>(tasks: &'a [Task], session_id: Option<&str>) -> Option<&'a str> {
+    let session_id = session_id?;
+    tasks
+        .iter()
+        .rev()
+        .find(|task| task.session_id.as_deref() == Some(session_id))
+        .map(|task| task.task_id.as_str())
+}
+
+/// 任务在已排序列表里的页码（1-based）；搜索把选中项过滤掉时返回 `None`。
+pub(crate) fn page_of_task(tasks: &[&Task], task_id: &str, page_size: usize) -> Option<usize> {
+    tasks
+        .iter()
+        .position(|task| task.task_id == task_id)
+        .map(|index| index / page_size + 1)
+}
+
 /// 工作区要绑定的会话：源 `ensureWorkspaceSession` 取该工作区 `updated_at`
 /// 最新的那条；一条都没有时返回 `None`，由调用方写一条空会话。时间戳照库里的
 /// 原文比（ADR-014），不经过时间解析。

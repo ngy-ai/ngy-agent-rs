@@ -32,6 +32,7 @@ impl Shell {
         self.events_scroll = ScrollHandle::default();
         self.task_panel_scroll = ScrollHandle::default();
         self.refresh_task_detail();
+        self.follow_selected_task_page();
         // 任务详情展开着这件事也要记住：下次启动时「如果是任务，就折叠所有工作区」。
         self.remember_open_session();
     }
@@ -188,7 +189,6 @@ impl Shell {
             .filter(|session| session.workspace_id.as_deref() == Some(workspace_id.as_str()))
             .max_by(|left, right| left.updated_at.cmp(&right.updated_at))
             .map(|session| session.session_id.clone());
-        self.refresh_context_usage();
         self.session_menu.active_workspace_id = Some(workspace_id.clone());
         self.workspace_scope = Some(workspace_id);
         self.enter_task_workbench();
@@ -197,6 +197,10 @@ impl Shell {
         // 刚点开的工作区可能一行任务都不显示（ADR-344）。
         self.task_search
             .update(cx, |state, cx| state.set_value("", window, cx));
+        self.task_search_query.clear();
+        self.task_page = 1;
+        self.select_latest_task_for_session();
+        self.refresh_context_usage();
         self.sync_composer_for_selection(window, cx);
         // 右侧停靠面板（资源管理等）跟着打开的工作区走。
         self.sync_workbench_workspace(window, cx);

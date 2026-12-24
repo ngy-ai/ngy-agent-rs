@@ -4,9 +4,11 @@
 
 use crate::*;
 
+use super::TASK_PAGE_SIZE;
 use super::composer::effective_model_id;
 use super::console_selection::{
-    folded_workspaces_for, kept_workspace_for_restore, newest_workspace_session,
+    folded_workspaces_for, kept_workspace_for_restore, latest_task_id, newest_workspace_session,
+    page_of_task,
 };
 
 impl Shell {
@@ -193,6 +195,7 @@ impl Shell {
         self.selected_session = Some(session_id);
         self.task_page = 1;
         clear_task_selection(self);
+        self.select_latest_task_for_session();
         self.refresh_context_usage();
         // 点会话就是要在智能体栏里看它的任务（ADR-162）：面板收起时自动展开。
         self.workbench.show_console_pane();
@@ -201,6 +204,35 @@ impl Shell {
         self.remember_open_session();
         self.sync_composer_for_selection(window, cx);
         cx.notify();
+    }
+
+    /// 源 `selectSession` / `refreshTasks`：没有显式选中任务时落到该会话最新的一轮。
+    pub(crate) fn select_latest_task_for_session(&mut self) -> bool {
+        let Some(task_id) =
+            latest_task_id(&self.data.tasks, self.selected_session.as_deref()).map(str::to_string)
+        else {
+            return false;
+        };
+        self.select_task(task_id);
+        true
+    }
+
+    /// 源 `TaskList` 的跟随效果：选中任务所在的那一页必须可见；搜索词把选中项
+    /// 过滤掉时不强行改页，保留用户正在看的那一页。
+    pub(crate) fn follow_selected_task_page(&mut self) {
+        let Some(selected) = self.selected_task.as_deref() else {
+            return;
+        };
+        let needle = self.task_search_query.as_str();
+        let mut tasks: Vec<&Task> = self
+            .session_tasks()
+            .into_iter()
+            .filter(|task| task_matches(needle, task))
+            .collect();
+        tasks.sort_by(|left, right| left.created_at.cmp(&right.created_at));
+        if let Some(page) = page_of_task(&tasks, selected, TASK_PAGE_SIZE) {
+            self.task_page = page;
+        }
     }
 
     /// Re-read what a console write changed: the sessions (task counts, the
@@ -240,12 +272,16 @@ impl Shell {
         if close_changes {
             self.task_changes = None;
         }
+        let selected_missing = self
+            .selected_task
+            .as_deref()
+            .is_none_or(|task_id| !known.contains(task_id));
         drop(known);
-        if let Some(task_id) = self.selected_task.clone()
-            && !self.data.tasks.iter().any(|task| task.task_id == task_id)
-        {
+        if selected_missing {
             clear_task_selection(self);
+            self.select_latest_task_for_session();
         }
+        self.follow_selected_task_page();
         self.refresh_context_usage();
         Ok(())
     }
@@ -372,11 +408,25 @@ impl Shell {
         let _ = self.reload_console();
     }
 
-    /// 复制提示词: the list says the copy happened — the source's in-place
-    /// 「已复制」, one line lower. The clipboard write itself happens in the
-    /// menu's click closure, where the app context is at hand.
-    pub(crate) fn copy_task_prompt(&mut self) {
+    /// 复制提示词：菜单项保留源里 1600ms 的「已复制」状态；GPUI 的 `PopupMenu`
+    /// 点击后会自动收起，所以列表下方同时留一行回执，避免反馈只在重新打开菜单时才可见。
+    pub(crate) fn copy_task_prompt(&mut self, task_id: &str, cx: &mut Context<Self>) {
         self.task_notice = Some(tr(self.lang, "taskCopyPromptDone").to_string());
+        self.task_copy_feedback = Some(task_id.to_string());
+        self.task_copy_generation = self.task_copy_generation.wrapping_add(1);
+        let generation = self.task_copy_generation;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(1600))
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                if this.task_copy_generation == generation {
+                    this.task_copy_feedback = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     /// The frozen turn's refusal: edit, rerun, fork and revert stay closed

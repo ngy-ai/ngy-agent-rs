@@ -19,6 +19,60 @@ pub(crate) fn pager(
     lang: Lang,
     apply: fn(&mut Shell, usize),
 ) -> AnyElement {
+    pager_with(
+        theme,
+        weak,
+        prefix,
+        page,
+        total_pages,
+        tr(lang, "permissionRulesPrev"),
+        trf(
+            lang,
+            "guiPageOf",
+            &[&page.to_string(), &total_pages.to_string()],
+        ),
+        tr(lang, "permissionRulesNext"),
+        apply,
+    )
+}
+
+/// 任务列表的分页行：源 `TaskList` 用 `taskListPrev` / `taskListPage` /
+/// `taskListNext`，与白名单 / 提供商的 `permissionRules*` 措辞不同。
+pub(crate) fn task_pager(
+    theme: &Theme,
+    weak: WeakEntity<Shell>,
+    prefix: &'static str,
+    page: usize,
+    total_pages: usize,
+    lang: Lang,
+    apply: fn(&mut Shell, usize),
+) -> AnyElement {
+    let page_text = format!("{} {page} / {total_pages}", tr(lang, "taskListPage"));
+    pager_with(
+        theme,
+        weak,
+        prefix,
+        page,
+        total_pages,
+        tr(lang, "taskListPrev"),
+        page_text,
+        tr(lang, "taskListNext"),
+        apply,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn pager_with(
+    theme: &Theme,
+    weak: WeakEntity<Shell>,
+    prefix: &'static str,
+    page: usize,
+    total_pages: usize,
+    prev_label: &'static str,
+    page_text: String,
+    next_label: &'static str,
+    apply: fn(&mut Shell, usize),
+) -> AnyElement {
     // 目标页在这里算好、夹在两端之内；按钮本身只负责「能不能点」。
     let previous = page.saturating_sub(1).max(1);
     let next = page.saturating_add(1).min(total_pages);
@@ -30,7 +84,7 @@ pub(crate) fn pager(
             weak.clone(),
             prefix,
             "-prev",
-            tr(lang, "permissionRulesPrev"),
+            prev_label,
             page > 1,
             previous,
             apply,
@@ -39,18 +93,14 @@ pub(crate) fn pager(
             div()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child(trf(
-                    lang,
-                    "guiPageOf",
-                    &[&page.to_string(), &total_pages.to_string()],
-                )),
+                .child(page_text),
         )
         .child(pager_button(
             theme,
             weak,
             prefix,
             "-next",
-            tr(lang, "permissionRulesNext"),
+            next_label,
             page < total_pages,
             next,
             apply,

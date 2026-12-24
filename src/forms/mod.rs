@@ -341,9 +341,13 @@ pub(crate) fn task_search_input(
 ) -> (Entity<InputState>, Subscription) {
     let search =
         cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "taskSearchPlaceholder")));
-    let subscription = cx.subscribe(&search, |this, _, _: &InputEvent, cx| {
-        this.task_page = 1;
-        cx.notify();
+    let subscription = cx.subscribe(&search, |this, search, event: &InputEvent, cx| {
+        if matches!(event, InputEvent::Change) {
+            this.task_page = 1;
+            this.task_search_query = search.read(cx).value().to_string();
+            this.follow_selected_task_page();
+            cx.notify();
+        }
     });
     (search, subscription)
 }

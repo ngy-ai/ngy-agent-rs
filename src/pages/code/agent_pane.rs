@@ -103,6 +103,9 @@ impl Shell {
         self.session_menu.active_workspace_id = Some(workspace_id.to_string());
         self.task_search
             .update(cx, |state, cx| state.set_value("", window, cx));
+        self.task_search_query.clear();
+        self.task_page = 1;
+        self.follow_selected_task_page();
         self.task_pane.tab = TaskTab::Detail;
     }
 

@@ -52,7 +52,8 @@ pub(crate) use changes::TaskChangesState;
 pub(crate) use console_selection::workspace_header_child_index;
 #[cfg(test)]
 pub(crate) use console_selection::{
-    folded_workspaces_for, kept_workspace_for_restore, newest_workspace_session,
+    folded_workspaces_for, kept_workspace_for_restore, latest_task_id, newest_workspace_session,
+    page_of_task,
 };
 pub(crate) use task_list::TaskRowLayout;
 pub(crate) mod workspace_menu;

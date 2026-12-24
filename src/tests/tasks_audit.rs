@@ -207,3 +207,115 @@ fn event_fullscreen_header_keeps_category_and_time() {
         );
     }
 }
+
+fn task_row(task_id: &str, session_id: Option<&str>, created_at: &str) -> dao_rs::Task {
+    dao_rs::Task {
+        task_id: task_id.to_string(),
+        query: format!("query {task_id}"),
+        name: String::new(),
+        status: "completed".to_string(),
+        provider: "provider".to_string(),
+        created_at: created_at.to_string(),
+        updated_at: created_at.to_string(),
+        session_id: session_id.map(str::to_string),
+        model_id: None,
+        agent_id: "build".to_string(),
+        model_name: None,
+        result: String::new(),
+        event_count: 0,
+    }
+}
+
+#[test]
+fn session_selection_and_refresh_fall_back_to_latest_task_and_follow_page() {
+    use crate::pages::tasks::{latest_task_id, page_of_task};
+
+    let tasks = vec![
+        task_row("t-old", Some("s1"), "2026-01-01T00:00:00"),
+        task_row("other", Some("s2"), "2026-01-02T00:00:00"),
+        task_row("t-new", Some("s1"), "2026-01-03T00:00:00"),
+    ];
+    assert_eq!(latest_task_id(&tasks, Some("s1")), Some("t-new"));
+    assert_eq!(latest_task_id(&tasks, Some("missing")), None);
+    assert_eq!(latest_task_id(&tasks, None), None);
+
+    let ordered: Vec<&dao_rs::Task> = tasks.iter().collect();
+    assert_eq!(page_of_task(&ordered, "t-old", 12), Some(1));
+    assert_eq!(page_of_task(&ordered, "missing", 12), None);
+    let many: Vec<dao_rs::Task> = (0..13)
+        .map(|index| task_row(&format!("t{index}"), Some("s1"), "2026-01-01"))
+        .collect();
+    let many_refs: Vec<&dao_rs::Task> = many.iter().collect();
+    assert_eq!(page_of_task(&many_refs, "t12", 12), Some(2));
+
+    let actions = include_str!("../pages/tasks/actions.rs");
+    assert!(actions.contains("self.select_latest_task_for_session();"));
+    assert!(actions.contains("self.follow_selected_task_page();"));
+    let selection = include_str!("../shell/selection.rs");
+    assert!(selection.contains("self.follow_selected_task_page();"));
+    let construct = include_str!("../shell/construct.rs");
+    assert!(
+        construct.contains("shell.select_latest_task_for_session();"),
+        "启动后的默认会话也要选中最新任务"
+    );
+    let open_workspace = function_source(selection, "pub(crate) fn open_workspace(");
+    assert!(open_workspace.contains("self.select_latest_task_for_session();"));
+}
+
+#[test]
+fn task_search_and_pager_match_source_controls() {
+    let forms = include_str!("../forms/mod.rs");
+    let search = function_source(forms, "pub(crate) fn task_search_input(");
+    assert!(search.contains("matches!(event, InputEvent::Change)"));
+    assert!(search.contains("this.task_search_query = search.read(cx).value().to_string();"));
+    assert!(search.contains("this.follow_selected_task_page();"));
+
+    let list = include_str!("../pages/tasks/task_list.rs");
+    assert!(list.contains("IconName::Search"));
+    assert!(list.contains("task_pager("));
+    let pager = include_str!("../ui/pager.rs");
+    for needle in ["taskListPrev", "taskListPage", "taskListNext"] {
+        assert!(pager.contains(needle), "task pager missing {needle}");
+    }
+}
+
+#[test]
+fn task_row_shows_query_tooltip_agent_icon_and_copy_feedback() {
+    let list = include_str!("../pages/tasks/task_list.rs");
+    for needle in [
+        "task-title-",
+        ".tooltip(move |window, cx|",
+        "agent_icon(agent_icon_key, 12., theme.muted_foreground)",
+        "taskCopyPromptDone",
+        ".disabled(copy_disabled)",
+    ] {
+        assert!(list.contains(needle), "task row missing {needle}");
+    }
+    assert!(
+        !list.contains(".separator()"),
+        "源 TaskRowActions 六项之间没有分隔线"
+    );
+    let actions = include_str!("../pages/tasks/actions.rs");
+    let copy = function_source(actions, "pub(crate) fn copy_task_prompt(");
+    assert!(copy.contains("from_millis(1600)"));
+    assert!(copy.contains("self.task_copy_feedback = Some(task_id.to_string());"));
+}
+
+#[test]
+fn friendly_headline_uses_foreground_and_tone_only_on_border() {
+    let render = include_str!("../pages/tasks/event_detail_render.rs");
+    let body = function_source(render, "pub(crate) fn render_friendly_with(");
+    assert!(body.contains(".text_color(theme.foreground)"));
+    for forbidden in [
+        ".text_color(theme.success)",
+        ".text_color(theme.yellow)",
+        ".text_color(theme.red)",
+    ] {
+        assert!(
+            !body.contains(forbidden),
+            "填色 token 不能当友好展示标题字色：{forbidden}"
+        );
+    }
+    assert!(body.contains("Tone::Success => theme.success"));
+    assert!(body.contains(".border_l_2()"));
+}

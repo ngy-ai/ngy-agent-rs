@@ -198,19 +198,25 @@ pub(crate) fn render_friendly_with(
     lang: Lang,
     context: Option<&EventTextContext<'_>>,
 ) -> Div {
-    let mut block = v_flex().w_full().min_w(px(0.)).gap_2();
+    let tone_border = match view.tone {
+        Tone::Success => theme.success,
+        Tone::Danger => theme.danger,
+        Tone::Warning => theme.warning,
+        Tone::Info => theme.primary,
+    };
+    let mut block = v_flex()
+        .w_full()
+        .min_w(px(0.))
+        .gap_2()
+        .border_l_2()
+        .border_color(tone_border)
+        .pl_2();
     if !view.headline.is_empty() {
-        let color = match view.tone {
-            Tone::Success => theme.success,
-            Tone::Danger => theme.red,
-            Tone::Warning => theme.yellow,
-            Tone::Info => theme.foreground,
-        };
         block = block.child(
             div()
                 .text_sm()
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(color)
+                .text_color(theme.foreground)
                 .min_w(px(0.))
                 .child(view.headline.clone()),
         );

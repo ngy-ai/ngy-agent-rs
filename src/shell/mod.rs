@@ -333,7 +333,12 @@ pub(crate) struct Shell {
     /// source does in its `changeSearch` effect.
     pub(crate) task_search: Entity<InputState>,
     pub(crate) _task_search_subscription: Subscription,
+    /// 任务搜索框文本的副本：`select_task` / 刷新没有 `cx`，页码跟随要用它。
+    pub(crate) task_search_query: String,
     pub(crate) task_page: usize,
+    /// 复制提示词后的 1600ms 菜单回执（源 `TaskRowActions` 的 `copyState`）。
+    pub(crate) task_copy_feedback: Option<String>,
+    pub(crate) task_copy_generation: u64,
     /// 会话列「工作空间」分区的关键词搜索框与后台事件日志检索状态（ADR-248）：
     /// 会话名与任务文本在内存里即时过滤，事件日志由只读连接补查后合并；查询代次
     /// 用来丢弃过期结果。
