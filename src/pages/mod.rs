@@ -14,6 +14,7 @@ pub(crate) mod config;
 pub(crate) mod file_editors;
 pub(crate) mod mcp;
 pub(crate) mod mcp_modal;
+pub(crate) mod mcp_probe_modal;
 pub(crate) mod mcp_tool_test;
 pub(crate) mod memories;
 pub(crate) mod memories_modal;

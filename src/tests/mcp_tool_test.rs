@@ -200,10 +200,10 @@ fn mcp_tool_test_result_clips_like_the_route() {
 
 #[test]
 fn probe_dialog_wires_the_tool_test_view() {
-    let modal = include_str!("../pages/mcp_modal.rs");
+    let probe = include_str!("../pages/mcp_probe_modal.rs");
     let view = include_str!("../pages/mcp_tool_test.rs");
-    assert!(modal.contains("mcp_tool_test_body"));
-    assert!(modal.contains("pick_mcp_tool"));
+    assert!(probe.contains("mcp_tool_test_body"));
+    assert!(probe.contains("pick_mcp_tool"));
     assert!(view.contains("run_mcp_tool_test"));
     assert!(view.contains("mcp_probe::call_server_tool"));
     assert!(view.contains("build_mcp_arguments"));
