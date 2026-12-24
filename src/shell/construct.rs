@@ -285,6 +285,12 @@ impl Shell {
                 "tools" => Some(Page::Tools),
                 "skills" => Some(Page::Skills),
                 "memories" => Some(Page::Memories),
+                "mcp" => Some(Page::Mcp),
+                "models" => Some(Page::Models),
+                "providers" => Some(Page::Providers),
+                "config" => Some(Page::Config),
+                "policies" => Some(Page::Permissions),
+                "deny" => Some(Page::Denylist),
                 "appearance" => Some(Page::Appearance),
                 _ => None,
             })
