@@ -30,6 +30,7 @@ mod search;
 mod shell;
 mod task_window;
 mod tool_test;
+mod tray;
 mod types;
 mod ui;
 mod update;
@@ -66,6 +67,13 @@ fn main() {
         .with_assets(assets::AppAssets)
         .run(|cx| {
             gpui_kit::init(cx);
+            // 托盘在退出时统一摘掉；应用走 `cx.quit()`（自动更新）或托盘菜单的
+            // 「退出」都会经过这里（ADR-345）。
+            cx.on_app_quit(|_| {
+                tray::cleanup();
+                async {}
+            })
+            .detach();
             let bounds = Bounds::centered(None, size(px(WINDOW_SIZE.0), px(WINDOW_SIZE.1)), cx);
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
@@ -81,7 +89,19 @@ fn main() {
                 ..Default::default()
             };
             gpui_kit::open_window(options, cx, |window, cx| {
-                cx.new(|cx| Shell::new(window, cx))
+                let shell = cx.new(|cx| Shell::new(window, cx));
+                tray::install(window);
+                // 关闭主窗口只隐藏到托盘，进程继续跑定时任务；托盘没装上时保留
+                // 原来的关闭即退出，不能把窗口藏到用户找不回来的地方。
+                window.on_window_should_close(cx, |window, _cx| {
+                    if tray::should_hide_on_close() {
+                        tray::hide_window(window);
+                        false
+                    } else {
+                        true
+                    }
+                });
+                shell
             })
             .detach_and_log_err(cx);
         });

@@ -1452,5 +1452,8 @@
   "guiMcpViewHint": "Детали MCP-сервера",
   "guiScheduleId": "ID расписания",
   "guiScheduleViewHint": "Детали запланированной задачи",
-  "guiScheduleConfig": "Настройки задачи"
+  "guiScheduleConfig": "Настройки задачи",
+  "guiTrayShow": "Показать главное окно",
+  "guiTrayHide": "Скрыть в трей",
+  "guiTrayQuit": "Выход"
 }

@@ -1452,5 +1452,8 @@
   "guiMcpViewHint": "MCP 服務詳情",
   "guiScheduleId": "定時任務 ID",
   "guiScheduleViewHint": "定時任務詳情",
-  "guiScheduleConfig": "任務設定"
+  "guiScheduleConfig": "任務設定",
+  "guiTrayShow": "顯示主視窗",
+  "guiTrayHide": "隱藏至系統匣",
+  "guiTrayQuit": "結束"
 }

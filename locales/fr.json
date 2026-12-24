@@ -1452,5 +1452,8 @@
   "guiMcpViewHint": "Détails du serveur MCP",
   "guiScheduleId": "ID de la tâche planifiée",
   "guiScheduleViewHint": "Détails de la tâche planifiée",
-  "guiScheduleConfig": "Configuration de la tâche"
+  "guiScheduleConfig": "Configuration de la tâche",
+  "guiTrayShow": "Afficher la fenêtre principale",
+  "guiTrayHide": "Masquer dans la barre d'état système",
+  "guiTrayQuit": "Quitter"
 }

@@ -1452,5 +1452,8 @@
   "guiMcpViewHint": "MCP-Serverdetails",
   "guiScheduleId": "Zeitplan-ID",
   "guiScheduleViewHint": "Details der geplanten Aufgabe",
-  "guiScheduleConfig": "Aufgabenkonfiguration"
+  "guiScheduleConfig": "Aufgabenkonfiguration",
+  "guiTrayShow": "Hauptfenster anzeigen",
+  "guiTrayHide": "In den Infobereich ausblenden",
+  "guiTrayQuit": "Beenden"
 }

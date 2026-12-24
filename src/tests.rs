@@ -77,6 +77,7 @@ mod text_transforms;
 mod tool_test;
 mod tools;
 mod tools_audit;
+mod tray;
 mod update;
 mod workbench;
 mod workbench_file_pane;

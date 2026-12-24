@@ -236,6 +236,7 @@
 | schedule page audit | 定时任务页对照源 `ScheduledTasksPage.jsx` 的收尾：运行中 / 运行记录显式「打开」按钮、运行记录任务列与 80px 操作列、任务 id 前 8 位无省略号、暂停徽章用 `scheduleEnabledOff`、错误条在页签下方、卡片操作顺序、表单空 cron / 空提示词 / 超长提示词前置校验与 8000 字禁用提交、俄语窄窗状态列 190px | `src/pages/schedules.rs` + `schedules_modal.rs` + `forms/schedule*.rs` + `ui/cards.rs` + `shell/selection.rs`（ADR-342） |
 | tools page backend form | 工具页联网搜索 / 网页抓取两档的编辑表单：当前来源、provider 下拉（源英文固定选项）、默认遮挡的 API 密钥（眼睛切换）、端点覆盖、字段未变即禁用的保存、缺密钥 / 无需密钥 / DeepSeek 提示；保存经 `Store::set_web_search_config` / `set_web_fetch_config` 写 `settings` 单行并 `reload_network` 回填，校验文案照 `PUT /api/admin/web-search` / `web-fetch` | `dao-rs/src/web_settings.rs` + `src/pages/tools_backends.rs` + `src/pages/tools.rs`（ADR-343） |
 | workspace page audit | 工作区页对照源 `WorkspaceManager.jsx` 的收尾：标题栏「刷新工作空间 + 新建工作空间」、刷新重读工作区与会话并清待确认 id、行点击打开任务台时清空任务搜索、根路径列等宽、表单打开聚焦名称框、两个输入框回车提交 | `src/pages/workspaces.rs` + `src/forms/workspace.rs` + `src/shell/selection.rs` + `src/shell/construct*.rs`（ADR-344） |
+| system tray | Windows 任务栏通知区域的托盘图标：左键显示 / 恢复主窗口，右键菜单「显示主窗口 / 隐藏到托盘 / 退出」；关闭主窗口在托盘已安装时改为隐藏，退出经 `on_app_quit` 清理图标 | `src/tray.rs` + `src/main.rs`（ADR-345） |
 
 ## 命名硬约束（来自原仓库 AGENTS.md）
 

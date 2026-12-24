@@ -74,7 +74,10 @@ raw-window-handle = "0.6"
 # dialog (`IFileOpenDialog`). `Win32_Globalization` reads the user's preferred UI
 # language for the first launch (ADR-262). Same version as gpui's dependency, so it
 # adds no second build of the crate.
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Globalization", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common"] }
+# 系统托盘（ADR-345）要 Shell_NotifyIconW + 一个隐藏的消息窗口：后者用
+# WindowsAndMessaging 建窗口 / 收 TaskbarCreated / 弹 TrackPopupMenuEx，图标资源
+# 用 LibraryLoader 取模块句柄，WNDCLASSEXW 的 HBRUSH 需要 Graphics_Gdi。
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }
 # 编辑区的 HTML 预览把 WebView2 子窗口嵌进 gpui 窗口（ADR-147）：`lb-wry` 是
 # gpui-wry 同作者的 wry fork（Windows 走系统自带的 Edge WebView2 运行时），
 # 不依赖 gpui，只做子窗口的创建 / 定位 / 装载 HTML。

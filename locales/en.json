@@ -1452,5 +1452,8 @@
   "guiMcpViewHint": "MCP server details",
   "guiScheduleId": "Schedule ID",
   "guiScheduleViewHint": "Scheduled task details",
-  "guiScheduleConfig": "Task configuration"
+  "guiScheduleConfig": "Task configuration",
+  "guiTrayShow": "Show main window",
+  "guiTrayHide": "Hide to tray",
+  "guiTrayQuit": "Quit"
 }

@@ -1452,5 +1452,8 @@
   "guiMcpViewHint": "MCP 服务详情",
   "guiScheduleId": "定时任务 ID",
   "guiScheduleViewHint": "定时任务详情",
-  "guiScheduleConfig": "任务配置"
+  "guiScheduleConfig": "任务配置",
+  "guiTrayShow": "显示主窗口",
+  "guiTrayHide": "隐藏到托盘",
+  "guiTrayQuit": "退出"
 }
