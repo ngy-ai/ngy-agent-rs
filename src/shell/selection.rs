@@ -193,6 +193,10 @@ impl Shell {
         self.workspace_scope = Some(workspace_id);
         self.enter_task_workbench();
         clear_task_selection(self);
+        // 源 `openWorkspaceConsole` 进任务台时清空任务搜索：留着上一次的关键词，
+        // 刚点开的工作区可能一行任务都不显示（ADR-344）。
+        self.task_search
+            .update(cx, |state, cx| state.set_value("", window, cx));
         self.sync_composer_for_selection(window, cx);
         // 右侧停靠面板（资源管理等）跟着打开的工作区走。
         self.sync_workbench_workspace(window, cx);

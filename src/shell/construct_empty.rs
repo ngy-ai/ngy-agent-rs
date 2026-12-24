@@ -89,19 +89,47 @@ impl Shell {
         let (agent_name_input, agent_icon_input, agent_description_input, agent_prompt_input) =
             agent_inputs(window, cx, prefs.lang);
         let (workspace_name_input, workspace_root_input) = workspace_inputs(window, cx, prefs.lang);
-        // 与 construct.rs 同一条订阅：根路径改动时带出末段目录名（ADR-169）。
+        // 与 construct.rs 同一条订阅：根路径改动时带出末段目录名（ADR-169），
+        // 两个输入框的回车都照源表单提交（ADR-344）。
         let workspace_weak = cx.weak_entity();
         let workspace_root_subscription = window.subscribe(
             &workspace_root_input,
             cx,
             move |_, event: &InputEvent, window, app| {
-                if matches!(event, InputEvent::Change)
-                    && let Some(shell) = workspace_weak.upgrade()
-                {
-                    shell.update(app, |this, cx| {
+                let Some(shell) = workspace_weak.upgrade() else {
+                    return;
+                };
+                match event {
+                    InputEvent::Change => shell.update(app, |this, cx| {
                         this.fill_workspace_name_from_root(window, cx)
-                    });
+                    }),
+                    InputEvent::PressEnter { .. } => shell.update(app, |this, cx| {
+                        if this.workspace_form_open {
+                            this.submit_workspace(window, cx);
+                            cx.notify();
+                        }
+                    }),
+                    _ => {}
                 }
+            },
+        );
+        let workspace_name_weak = cx.weak_entity();
+        let workspace_name_subscription = window.subscribe(
+            &workspace_name_input,
+            cx,
+            move |_, event: &InputEvent, window, app| {
+                if !matches!(event, InputEvent::PressEnter { .. }) {
+                    return;
+                }
+                let Some(shell) = workspace_name_weak.upgrade() else {
+                    return;
+                };
+                shell.update(app, |this, cx| {
+                    if this.workspace_form_open {
+                        this.submit_workspace(window, cx);
+                        cx.notify();
+                    }
+                });
             },
         );
         let llm_form_inputs = llm_form_inputs(window, cx, prefs.lang);
@@ -317,6 +345,7 @@ impl Shell {
             workspace_create_binds_session: false,
             workspace_auto_name: None,
             _workspace_root_input_subscription: workspace_root_subscription,
+            _workspace_name_input_subscription: workspace_name_subscription,
             workspace_delete_pending: None,
             workspace_view: None,
             provider_form_open: false,

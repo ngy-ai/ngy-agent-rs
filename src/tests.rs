@@ -83,3 +83,4 @@ mod workbench_file_pane;
 mod workbench_layout;
 mod workspace_form;
 mod workspace_menu;
+mod workspaces_audit;

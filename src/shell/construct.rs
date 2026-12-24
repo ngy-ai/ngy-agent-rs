@@ -127,18 +127,46 @@ impl Shell {
         let (workspace_name_input, workspace_root_input) = workspace_inputs(window, cx, prefs.lang);
         // 根路径打字 / 选文件夹都走 `InputEvent::Change`；`set_value` 不发事件，
         // 选文件夹那条路径在 forms/workspace.rs 里显式调同一个方法（ADR-169）。
+        // 两个输入框里的回车都照源表单的 `onSubmit` 提交（ADR-344）。
         let workspace_weak = cx.weak_entity();
         let workspace_root_subscription = window.subscribe(
             &workspace_root_input,
             cx,
             move |_, event: &InputEvent, window, app| {
-                if matches!(event, InputEvent::Change)
-                    && let Some(shell) = workspace_weak.upgrade()
-                {
-                    shell.update(app, |this, cx| {
+                let Some(shell) = workspace_weak.upgrade() else {
+                    return;
+                };
+                match event {
+                    InputEvent::Change => shell.update(app, |this, cx| {
                         this.fill_workspace_name_from_root(window, cx)
-                    });
+                    }),
+                    InputEvent::PressEnter { .. } => shell.update(app, |this, cx| {
+                        if this.workspace_form_open {
+                            this.submit_workspace(window, cx);
+                            cx.notify();
+                        }
+                    }),
+                    _ => {}
                 }
+            },
+        );
+        let workspace_name_weak = cx.weak_entity();
+        let workspace_name_subscription = window.subscribe(
+            &workspace_name_input,
+            cx,
+            move |_, event: &InputEvent, window, app| {
+                if !matches!(event, InputEvent::PressEnter { .. }) {
+                    return;
+                }
+                let Some(shell) = workspace_name_weak.upgrade() else {
+                    return;
+                };
+                shell.update(app, |this, cx| {
+                    if this.workspace_form_open {
+                        this.submit_workspace(window, cx);
+                        cx.notify();
+                    }
+                });
             },
         );
         let llm_form_inputs = llm_form_inputs(window, cx, prefs.lang);
@@ -264,6 +292,7 @@ impl Shell {
             workspace_create_binds_session: false,
             workspace_auto_name: None,
             _workspace_root_input_subscription: workspace_root_subscription,
+            _workspace_name_input_subscription: workspace_name_subscription,
             workspace_delete_pending: None,
             workspace_view: None,
             provider_form_open: false,

@@ -134,6 +134,8 @@ pub(crate) struct Shell {
     pub(crate) workspace_auto_name: Option<String>,
     /// 根路径输入变化接到 `fill_workspace_name_from_root`（ADR-169）。
     pub(crate) _workspace_root_input_subscription: Subscription,
+    /// 名称框的回车提交（源表单的 `onSubmit`，ADR-344）。
+    pub(crate) _workspace_name_input_subscription: Subscription,
     /// 待确认删除的工作区：`(workspace_id, name)`。
     ///
     /// 移除走**模态层**而不是行内两击（ADR-070/075/077/079 的同一个理由）。源有两

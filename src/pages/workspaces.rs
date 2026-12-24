@@ -10,22 +10,43 @@
 use crate::*;
 
 impl Shell {
-    /// 标题行右端的「新建工作区」。位置照模型页 / 记忆页（ADR-066/082）：按钮挂在
-    /// 标题行上，而不是页面内容的第一行——后者会把它从左边排起、还随滚动跑掉。
+    /// 标题行右端的「刷新工作空间 / 新建工作空间」。位置照模型页 / 提供商页
+    /// （ADR-066/082）：按钮挂在标题行上，而不是页面内容的第一行——后者会把它从
+    /// 左边排起、还随滚动跑掉。
     ///
-    /// 源面板标题行还有一枚「刷新工作区」；本页的列表在每次写之后自己重读，用户要的
-    /// 是增删改，所以先不凑这一枚（ADR-083）。
+    /// 刷新照源 `WorkspaceManager.jsx` 的 `onRefresh` 重读列表（ADR-344）；本端
+    /// `reload_workspaces` 同时重读会话，删工作区会解绑会话，只重读一边会让任务台
+    /// 的 scope 指向已经解绑的目录（ADR-083）。重读之后待确认的 id 可能已经不在了，
+    /// 清掉它，免得确认层指着一行已经消失的工作区。
     pub(crate) fn workspaces_header_actions(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
-        action_button(theme, tr(self.lang, "workspaceFormCreate"), false)
-            .id("new-workspace")
-            .click(theme, move |_, window, app| {
-                let _ = weak.update(app, |this, cx| {
-                    this.open_workspace_create(window, cx);
-                    cx.notify();
-                });
-            })
+        let refresh_target = weak.clone();
+        let create_target = weak;
+        h_flex()
+            .items_center()
+            .gap_3()
+            .child(
+                action_button(theme, tr(self.lang, "workspaceListRefresh"), false)
+                    .id("refresh-workspaces")
+                    .click(theme, move |_, _, app| {
+                        let _ = refresh_target.update(app, |this, cx| {
+                            this.workspace_write_error = this.reload_workspaces().err();
+                            this.workspace_delete_pending = None;
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                action_button(theme, tr(self.lang, "workspaceFormCreate"), false)
+                    .id("new-workspace")
+                    .click(theme, move |_, window, app| {
+                        let _ = create_target.update(app, |this, cx| {
+                            this.open_workspace_create(window, cx);
+                            cx.notify();
+                        });
+                    }),
+            )
             .into_any_element()
     }
 
@@ -91,6 +112,7 @@ impl Shell {
                         .flex_1()
                         .min_w(px(0.))
                         .text_xs()
+                        .font_family(theme.mono_font_family.clone())
                         .text_color(theme.muted_foreground)
                         .whitespace_nowrap()
                         .text_ellipsis()

@@ -202,6 +202,9 @@ impl Shell {
         for input in [&self.workspace_name_input, &self.workspace_root_input] {
             input.update(cx, |state, cx| state.set_value("", window, cx));
         }
+        // 源 `openCreate` 给名称框 `autoFocus`（ADR-344）。
+        self.workspace_name_input
+            .update(cx, |state, cx| state.focus(window, cx));
     }
 
     /// 工作台会话列「工作空间」右端的「+」：同一张表单，但保存后要落一条空会话并
@@ -246,6 +249,9 @@ impl Shell {
         self.workspace_root_input.update(cx, |state, cx| {
             state.set_value(workspace.root_path.clone(), window, cx)
         });
+        // 源名称框带 `autoFocus`，编辑同样先落在名称上（ADR-344）。
+        self.workspace_name_input
+            .update(cx, |state, cx| state.focus(window, cx));
     }
 
     /// 存表单：编辑态决定是新建还是改哪一行，两个字段都发（表单都看得见）。

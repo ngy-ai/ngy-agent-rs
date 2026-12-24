@@ -9,7 +9,7 @@
 | 概览 | `src/pages/overview.rs` + `src/ui/overview_cards.rs` | `pages/OverviewPage.jsx` | **已对照**（2026-12-23） | ADR-341 |
 | 任务台 | `src/pages/tasks/` | `App.jsx`（TaskConsole / TaskDetailPage）+ `components/Task*`、`Event*`、`SessionTabs` | 待对照 | ADR-086/087/088/162 等零散 |
 | 定时任务 | `src/pages/schedules.rs`、`schedules_modal.rs`、`forms/schedule*.rs` | `pages/ScheduledTasksPage.jsx` + `components/scheduled/*` | **已对照**（2026-12-24） | ADR-342 |
-| 工作区 | `src/pages/workspaces.rs` | `components/admin/WorkspaceManager.jsx` | 待对照 | ADR-018/083/332 |
+| 工作区 | `src/pages/workspaces.rs`、`forms/workspace.rs` | `components/admin/WorkspaceManager.jsx` | **已对照**（2026-12-24） | ADR-344 |
 | 智能体 | `src/pages/agents.rs` | `components/admin/AgentManager.jsx` + `AgentDetail` / `AgentCheckList` | 待对照 | ADR-036/332 |
 | 工具 | `src/pages/tools.rs`、`tools_backends.rs`、`tool_detail_modal.rs`、`tool_test.rs` | `components/admin/ToolsPage.jsx` + `ToolManager` / `WebSearchManager` / `WebFetchManager` / `ToolDetailDialog` / `ToolDetailBody` | **已对照**（2026-12-24） | ADR-343 |
 | 技能 | `src/pages/skills.rs` | `components/admin/SkillManager.jsx` + `AddSkillDialog` | 待对照 | ADR-042/105/332 |
@@ -51,3 +51,12 @@
 - 工具详情模态层：权限门禁徽章（`none` 灰字，与行一致）、确认前预演纯文本、实现文件、使用智能体徽章（翻译名）、描述语言开关仅在工具带译名时出现（已修）；测试结果运行中显示空态（已修）；参数 schema 与测试输入两栏（ADR-110）。
 - 联网搜索 / 网页抓取：可编辑表单（provider 下拉、遮挡的 API 密钥 + 眼睛切换、端点覆盖、保存按钮字段未变即禁用、当前来源、缺密钥 / 无需密钥 / DeepSeek 提示，已修）；保存走 `set_web_search_config` / `set_web_fetch_config`，校验文案与状态码照源路由；失败红字在页签下方且不覆盖原行。
 - 保留的偏离：保存无 `busy` 态；摘要 `…` 与源 `...` 的截断细节；`none` 权限不加徽章；分类数量在标题里；工具名非 `<code>`；参数语言开关不画；`webBackend*` 旧文案键未删。
+
+## 工作区页已核对清单（ADR-344）
+
+- 标题栏：刷新工作空间（`workspaceListRefresh`）+ 新建工作空间，刷新在左（已修）；刷新重读工作区与会话，清掉待确认删除的 id。
+- 搜索与空态：名称 / 根路径匹配、清空按钮、`匹配 m/n`、`workspaceListEmpty` / `managerSearchNoMatch` 已一致；空态保留表头（记偏离）。
+- 表格行：名称、等宽根路径（已修）、会话数、操作列；整行点击打开任务台（源 `onOpenTasks`）；行点击会清空任务搜索（已修，源 `setTaskSearchQuery("")`）。
+- 新建 / 编辑表单：标题、两个字段、占位符、空值错误、保存 / 更新 / 取消键已一致；打开即聚焦名称框（已修，源 `autoFocus`）；两个输入框回车提交（已修，源 `<form onSubmit>`）；保留桌面新增的「选择文件夹」与根路径自动填名称（ADR-169）。
+- 移除确认：问句 `workspaceDeleteConfirm (name)` 与取消 / 确认已一致；写失败红字留页内。
+- 保留的偏离：页头用壳层标题 + `guiSummaryWorkspaces`（ADR-061）；操作列为「查看 / 编辑 / 移除」（查看为 ADR-332 新增，删除沿用桌面「移除」文案）；无行 `title` 与键盘 `Enter`；空工作区不自动建会话（ADR-018）；无 `busy` 态；名称列非粗体。
