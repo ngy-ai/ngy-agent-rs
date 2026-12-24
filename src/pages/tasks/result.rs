@@ -327,10 +327,12 @@ impl Shell {
         let open_window_target = weak.clone();
         let key_target = weak.clone();
         div()
+            .id("task-result-fullscreen")
             .absolute()
             .inset_0()
             .occlude()
             .bg(theme.background)
+            .aria_label(tr(lang, "detailResult"))
             .focus_trap("task-result-fullscreen", &self.overlay_focus)
             .on_key_down(move |event, _, app| {
                 if event.keystroke.key.eq_ignore_ascii_case("escape") {

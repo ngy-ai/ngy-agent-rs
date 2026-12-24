@@ -249,6 +249,7 @@ impl Shell {
             .inset_0()
             .occlude()
             .bg(theme.background)
+            .aria_label(tr(self.lang, "taskDetailTitle"))
             .focus_trap("task-panel-fullscreen", &self.overlay_focus)
             .on_key_down(move |event, _, app| {
                 if event.keystroke.key.eq_ignore_ascii_case("escape") {

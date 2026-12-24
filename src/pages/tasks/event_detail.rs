@@ -368,10 +368,12 @@ impl Shell {
             return div().into_any_element();
         };
         div()
+            .id("event-fullscreen")
             .absolute()
             .inset_0()
             .occlude()
             .bg(theme.background)
+            .aria_label(event.title.clone())
             .focus_trap("event-fullscreen", &self.overlay_focus)
             .on_key_down(move |event, _, app| {
                 if event.keystroke.key.eq_ignore_ascii_case("escape") {
