@@ -34,6 +34,7 @@ mod composer_context;
 mod composer_draft;
 mod config_audit;
 mod deny_and_paging;
+mod deny_audit;
 mod env_file;
 mod event_badges;
 mod event_filter;

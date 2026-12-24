@@ -207,7 +207,7 @@ pub(crate) fn deny_rule_row(
             div()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child(tr(lang, "guiDenyAllCalls")),
+                .child(tr(lang, "denyListWholeTool")),
         );
     } else {
         for arg in &rule.args {
@@ -219,7 +219,9 @@ pub(crate) fn deny_rule_row(
                     .child(
                         div()
                             .flex_shrink_0()
+                            .font_family(theme.mono_font_family.clone())
                             .text_sm()
+                            .text_color(theme.primary)
                             .child(format!("{} =", arg.field)),
                     )
                     .child(

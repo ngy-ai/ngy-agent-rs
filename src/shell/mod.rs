@@ -80,13 +80,15 @@ pub(crate) struct Shell {
     /// 替换」，所以编辑不需要第二条写路径，只需要把 id 带上（ADR-075）。
     pub(crate) deny_editing: Option<String>,
     pub(crate) deny_tool_input: Entity<InputState>,
-    /// The tool box's keystrokes repaint the page: the argument pickers and the tool
-    /// picker both read its value, and a name typed in regex mode still selects a
-    /// schema (`deny_parameter_names`).
-    pub(crate) _deny_tool_input_subscription: Subscription,
+    /// The tool and reason boxes: typing repaints the form, and Enter submits it
+    /// (the source wraps both in `<form onSubmit>`).
+    pub(crate) _deny_form_subscriptions: [Subscription; 2],
     pub(crate) deny_tool_match: String,
     pub(crate) deny_reason_input: Entity<InputState>,
     pub(crate) deny_args: Vec<DenyArgRow>,
+    /// One `[field, value]` subscription per argument row: Enter in either single-line
+    /// input submits the form, like the source's `<form onSubmit>`.
+    pub(crate) deny_arg_subscriptions: Vec<[Subscription; 2]>,
     pub(crate) deny_write_error: Option<String>,
     /// 待确认删除的规则：`(id, 工具匹配器的显示文字)`。
     ///

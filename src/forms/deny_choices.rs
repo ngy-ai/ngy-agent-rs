@@ -99,3 +99,16 @@ pub(crate) fn deny_prune_fields(fields: &[String], declared: &[ToolParam]) -> Ve
         })
         .collect()
 }
+
+/// The source form posts `tool.trim()`; argument values stay as typed (only a blank
+/// value is refused). `build_rule` trims the field and the reason itself, so the tool
+/// is the one value the form has to normalise before the draft reaches it.
+pub(crate) fn deny_tool_text(raw: &str) -> String {
+    raw.trim().to_string()
+}
+
+/// The source's `disabled={args.length === 1}`: the last argument row cannot be
+/// removed, because the form keeps one row as the place to start typing.
+pub(crate) fn deny_arg_removable(count: usize) -> bool {
+    count > 1
+}

@@ -16,7 +16,7 @@ fn ngy_page_hook_reaches_every_management_page() {
         "\"providers\" => Some(Page::Providers)",
         "\"config\" => Some(Page::Config)",
         "\"policies\" => Some(Page::Permissions)",
-        "\"deny\" => Some(Page::Denylist)",
+        "\"deny\" | \"denylist\" => Some(Page::Denylist)",
         "\"appearance\" => Some(Page::Appearance)",
     ] {
         assert!(construct.contains(needle), "missing NGY_PAGE arm: {needle}");

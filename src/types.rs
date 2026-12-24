@@ -403,8 +403,8 @@ impl Previews {
 /// value — the same three boxes the source's form shows per row.
 ///
 /// Two `InputState`s rather than strings because a row is an input while it is being
-/// typed; a `String` copy would be one notify behind the caret. The kind is a chip
-/// pair, so it stays a `String`.
+/// typed; a `String` copy would be one notify behind the caret. The kind is one of
+/// the two matcher values, so it stays a `String`.
 pub(crate) struct DenyArgRow {
     pub(crate) field: Entity<InputState>,
     pub(crate) match_kind: String,
@@ -414,18 +414,16 @@ pub(crate) struct DenyArgRow {
 impl DenyArgRow {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Shell>, lang: Lang) -> Self {
         Self {
-            field: cx.new(|cx| {
-                InputState::new(window, cx).placeholder(tr(lang, "denyArgFieldPlaceholder"))
-            }),
+            field: cx
+                .new(|cx| InputState::new(window, cx).placeholder(tr(lang, "denyListArgField"))),
             match_kind: policy_rs::deny::MATCH_FIXED.to_string(),
-            value: cx.new(|cx| {
-                InputState::new(window, cx).placeholder(tr(lang, "denyArgValuePlaceholder"))
-            }),
+            value: cx
+                .new(|cx| InputState::new(window, cx).placeholder(tr(lang, "denyListArgValue"))),
         }
     }
 }
 
-/// Which chip row a matcher kind click belongs to: the tool's, or one argument's.
+/// Which dropdown a matcher kind click belongs to: the tool's, or one argument's.
 ///
 /// A single handler with a slot, instead of two closures per chip row, because the
 /// two rows differ only in where the answer lands.

@@ -13,7 +13,83 @@
 
 use std::rc::Rc;
 
+use gpui_kit::component::Disableable as _;
+
 use crate::*;
+
+/// 源 `DenyListManager.jsx` 把整张表单包在 `<form onSubmit>` 里：任一单行输入框
+/// 回车都会提交。桌面端没有原生 form，这里给每个单行输入框订同一条回车。
+fn deny_submit_on_enter(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+    input: &Entity<InputState>,
+) -> Subscription {
+    let weak = cx.weak_entity();
+    window.subscribe(input, cx, move |_, event: &InputEvent, _window, app| {
+        if !matches!(event, InputEvent::PressEnter { .. }) {
+            return;
+        }
+        let Some(shell) = weak.upgrade() else {
+            return;
+        };
+        shell.update(app, |this, cx| {
+            if this.deny_form_open {
+                this.submit_deny_rule(cx);
+                cx.notify();
+            }
+        });
+    })
+}
+
+/// 工具框与理由框：工具变化重画（选择器与参数名都读它），两框回车都提交。
+pub(crate) fn deny_form_subscriptions(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+    tool: &Entity<InputState>,
+    reason: &Entity<InputState>,
+) -> [Subscription; 2] {
+    let weak = cx.weak_entity();
+    let tool_subscription =
+        window.subscribe(tool, cx, move |_, event: &InputEvent, _window, app| {
+            let Some(shell) = weak.upgrade() else {
+                return;
+            };
+            match event {
+                InputEvent::Change => shell.update(app, |_, cx| cx.notify()),
+                InputEvent::PressEnter { .. } => shell.update(app, |this, cx| {
+                    if this.deny_form_open {
+                        this.submit_deny_rule(cx);
+                        cx.notify();
+                    }
+                }),
+                _ => {}
+            }
+        });
+    let reason_subscription = deny_submit_on_enter(window, cx, reason);
+    [tool_subscription, reason_subscription]
+}
+
+/// One argument row plus the two Enter subscriptions its single-line boxes need.
+fn new_deny_arg_row(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+    lang: Lang,
+) -> (DenyArgRow, [Subscription; 2]) {
+    let row = DenyArgRow::new(window, cx, lang);
+    let field = deny_submit_on_enter(window, cx, &row.field);
+    let value = deny_submit_on_enter(window, cx, &row.value);
+    (row, [field, value])
+}
+
+/// The initial one-row draft and its subscriptions, built before `Shell` exists.
+pub(crate) fn initial_deny_args(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+    lang: Lang,
+) -> (Vec<DenyArgRow>, Vec<[Subscription; 2]>) {
+    let (row, subscriptions) = new_deny_arg_row(window, cx, lang);
+    (vec![row], vec![subscriptions])
+}
 
 impl Shell {
     /// Open the blacklist form on an empty draft.
@@ -27,7 +103,9 @@ impl Shell {
             .update(cx, |state, cx| state.set_value("", window, cx));
         self.deny_reason_input
             .update(cx, |state, cx| state.set_value("", window, cx));
-        self.deny_args = vec![DenyArgRow::new(window, cx, self.lang)];
+        let (row, subscriptions) = new_deny_arg_row(window, cx, self.lang);
+        self.deny_args = vec![row];
+        self.deny_arg_subscriptions = vec![subscriptions];
     }
 
     /// 打开表单并填入一条已有规则（ADR-075）。
@@ -71,13 +149,17 @@ impl Shell {
             state.set_value(rule.reason.clone(), window, cx)
         });
         let lang = self.lang;
-        let mut rows: Vec<DenyArgRow> = rule
-            .args
-            .iter()
-            .map(|_| DenyArgRow::new(window, cx, lang))
-            .collect();
+        let mut rows: Vec<DenyArgRow> = Vec::new();
+        let mut subscriptions: Vec<[Subscription; 2]> = Vec::new();
+        for _ in &rule.args {
+            let (row, subs) = new_deny_arg_row(window, cx, lang);
+            rows.push(row);
+            subscriptions.push(subs);
+        }
         if rows.is_empty() {
-            rows.push(DenyArgRow::new(window, cx, lang));
+            let (row, subs) = new_deny_arg_row(window, cx, lang);
+            rows.push(row);
+            subscriptions.push(subs);
         }
         for (row, arg) in rows.iter_mut().zip(rule.args.iter()) {
             row.field.update(cx, |state, cx| {
@@ -92,19 +174,25 @@ impl Shell {
             };
         }
         self.deny_args = rows;
+        self.deny_arg_subscriptions = subscriptions;
     }
 
     /// Add one argument condition box. A row cannot be added without a window: its
     /// inputs are entities.
     pub(crate) fn add_deny_arg(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.deny_write_error = None;
-        self.deny_args.push(DenyArgRow::new(window, cx, self.lang));
+        let (row, subscriptions) = new_deny_arg_row(window, cx, self.lang);
+        self.deny_args.push(row);
+        self.deny_arg_subscriptions.push(subscriptions);
     }
 
     pub(crate) fn remove_deny_arg(&mut self, index: usize) {
         self.deny_write_error = None;
-        if index < self.deny_args.len() && self.deny_args.len() > 1 {
+        if index < self.deny_args.len() && deny_arg_removable(self.deny_args.len()) {
             self.deny_args.remove(index);
+            if index < self.deny_arg_subscriptions.len() {
+                let _ = self.deny_arg_subscriptions.remove(index);
+            }
         }
     }
 
@@ -162,9 +250,9 @@ impl Shell {
     /// would then block every call of that tool.
     pub(crate) fn submit_deny_rule(&mut self, cx: &mut Context<Self>) {
         self.deny_write_error = None;
-        let tool = self.deny_tool_input.read(cx).value().to_string();
+        let tool = deny_tool_text(&self.deny_tool_input.read(cx).value());
         if tool.trim().is_empty() {
-            self.deny_write_error = Some(tr(self.lang, "guiToolNameRequired").to_string());
+            self.deny_write_error = Some(tr(self.lang, "denyListToolRequired").to_string());
             return;
         }
 
@@ -318,7 +406,7 @@ impl Shell {
         // and it is still the only way back to "no tool picked".
         let tool_field: AnyElement = if pick_tool {
             let value = if tool.is_empty() {
-                tr(self.lang, "guiPickTool").to_string()
+                tr(self.lang, "denyListToolSelect").to_string()
             } else {
                 tool.clone()
             };
@@ -329,7 +417,7 @@ impl Shell {
                     let active = tool == name;
                     SelectOption {
                         label: if name.is_empty() {
-                            tr(self.lang, "guiPickTool").to_string()
+                            tr(self.lang, "denyListToolSelect").to_string()
                         } else {
                             name.clone()
                         },
@@ -368,7 +456,7 @@ impl Shell {
             } else {
                 let value = row.field.read(cx).value().to_string();
                 let label = if value.is_empty() {
-                    tr(self.lang, "guiPickArgument").to_string()
+                    tr(self.lang, "denyListArgFieldSelect").to_string()
                 } else {
                     value.clone()
                 };
@@ -379,7 +467,7 @@ impl Shell {
                         let active = value == name;
                         SelectOption {
                             label: if name.is_empty() {
-                                tr(self.lang, "guiPickArgument").to_string()
+                                tr(self.lang, "denyListArgFieldSelect").to_string()
                             } else {
                                 name.clone()
                             },
@@ -406,7 +494,24 @@ impl Shell {
                 )
             };
 
-            let mut block = v_flex()
+            let removable = deny_arg_removable(self.deny_args.len());
+            let mut remove = Button::new(SharedString::from(format!("remove-deny-arg-{index}")))
+                .compact()
+                .text_xs()
+                .label("×")
+                .tooltip(tr(self.lang, "denyListArgRemove"))
+                .accessibility_label(tr(self.lang, "denyListArgRemove"))
+                .disabled(!removable);
+            if removable {
+                let target = weak.clone();
+                remove = remove.on_click(move |_, _, app| {
+                    let _ = target.update(app, |this, cx| {
+                        this.remove_deny_arg(index);
+                        cx.notify();
+                    });
+                });
+            }
+            let block = v_flex()
                 .gap_2()
                 .p_3()
                 .rounded_md()
@@ -430,31 +535,9 @@ impl Shell {
                             weak.clone(),
                             self.lang,
                         ))
-                        .child(div().flex_1().child(Input::new(&row.value).cleanable(true))),
+                        .child(div().flex_1().child(Input::new(&row.value).cleanable(true)))
+                        .child(remove),
                 );
-            if self.deny_args.len() > 1 {
-                let target = weak.clone();
-                block = block.child(
-                    h_flex().child(
-                        div()
-                            .id(SharedString::from(format!("remove-deny-arg-{index}")))
-                            .px_2()
-                            .py_1()
-                            .rounded_md()
-                            .border_1()
-                            .border_color(theme.border)
-                            .text_xs()
-                            .cursor_pointer()
-                            .child(tr(self.lang, "denyListArgRemove"))
-                            .click(theme, move |_, _, app| {
-                                let _ = target.update(app, |this, cx| {
-                                    this.remove_deny_arg(index);
-                                    cx.notify();
-                                });
-                            }),
-                    ),
-                );
-            }
             rows = rows.child(block);
         }
 
@@ -506,24 +589,28 @@ impl Shell {
         form = form.child(
             v_flex()
                 .gap_1()
-                .child(caption(if pick_tool {
-                    tr(self.lang, "guiDenyToolHint")
-                } else {
-                    tr(self.lang, "guiDenyToolRegexHint")
-                }))
-                .child(tool_field),
+                .child(caption(tr(self.lang, "denyListTool")))
+                .child(tool_field)
+                .child(div().text_xs().text_color(theme.muted_foreground).child(tr(
+                    self.lang,
+                    if pick_tool {
+                        "guiDenyToolHint"
+                    } else {
+                        "guiDenyToolRegexHint"
+                    },
+                ))),
         );
         // 理由自己一行：与匹配方式拆开后它有了整行宽度，长句子不再被 360 px 切掉。
         form = form.child(
             v_flex()
                 .gap_1()
-                .child(caption(tr(self.lang, "guiDenyReasonPlaceholder")))
+                .child(caption(tr(self.lang, "denyListReason")))
                 .child(Input::new(&self.deny_reason_input).cleanable(true)),
         );
         form = form.child(
             v_flex()
                 .gap_2()
-                .child(caption(tr(self.lang, "guiDenyArgsHint")))
+                .child(caption(tr(self.lang, "denyListArgs")))
                 .child(rows)
                 .child(add_arg),
         );
@@ -536,9 +623,12 @@ impl Shell {
             h_flex()
                 .gap_2()
                 .child(
-                    action_button(theme, submit_label, false)
-                        .id("submit-deny-rule")
-                        .click(theme, move |_, _, app| {
+                    Button::new("submit-deny-rule")
+                        .primary()
+                        .compact()
+                        .text_xs()
+                        .label(submit_label)
+                        .on_click(move |_, _, app| {
                             let _ = submit_target.update(app, |this, cx| {
                                 this.submit_deny_rule(cx);
                                 cx.notify();

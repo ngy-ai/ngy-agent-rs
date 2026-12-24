@@ -3,21 +3,33 @@
 use crate::*;
 
 impl Shell {
-    /// 标题行右端的「新增规则」。
+    /// 标题行右端的「刷新 → 新增规则」。
     ///
     /// 形状照提供商页与模型页（ADR-066）：标题与说明由壳层画，动作按钮挂标题行右端；
-    /// 留在页面内容里会掉到标题下方、并且从左边排起。表单开着时按钮被遮罩挡着本来
-    /// 也点不到，这里再收起来一次，免得叠出第二张表单。
+    /// 留在页面内容里会掉到标题下方、并且从左边排起。刷新是源 `panel-titlebar`
+    /// 本来就有的按钮；新增是桌面扩展，表单开着时收起来，免得叠出第二张表单。
     pub(crate) fn denylist_header_actions(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
-        let mut actions = h_flex().items_center().gap_3();
+        let refresh_target = weak.clone();
+        let create_target = weak;
+        let mut actions = h_flex().items_center().gap_3().child(
+            action_button(theme, tr(self.lang, "sidebarQuickRefreshDenyList"), false)
+                .id("refresh-deny-list")
+                .click(theme, move |_, _, app| {
+                    let _ = refresh_target.update(app, |this, cx| {
+                        this.deny_write_error = this.reload_policies().err();
+                        this.deny_delete_pending = None;
+                        cx.notify();
+                    });
+                }),
+        );
         if !self.deny_form_open {
             actions = actions.child(
                 action_button(theme, tr(self.lang, "denyListAddTitle"), false)
                     .id("new-deny-rule")
                     .click(theme, move |_, window, app| {
-                        let _ = weak.update(app, |this, cx| {
+                        let _ = create_target.update(app, |this, cx| {
                             this.open_deny_form(window, cx);
                             cx.notify();
                         });
@@ -31,61 +43,25 @@ impl Shell {
     /// leads with the entries that failed to parse, and so does this one — those
     /// are the rules the user thinks are enforced but which the tasks ignore.
     ///
-    /// In write mode the page gains the add form and a remove button per rule. The
-    /// form is the source's, minus two pickers: the tool is typed instead of chosen
-    /// from a `select` of registered names, and an argument's field is typed instead
-    /// of chosen from that tool's schema. Both are free text on the route anyway, and
-    /// a dropdown of one entry ("no tool selected") teaches nothing.
-    ///
-    /// 开表单的按钮不在这一页里，而在标题行（`denylist_header_actions`）。
+    /// 表单是窗口级模态层（ADR-075），由标题行打开；规则是 ADR-102 的五列表格。
+    /// 两个选择器（工具、参数名）是下拉（ADR-078/095），读的是与源相同的注册表
+    /// 与工具 schema。
     pub(crate) fn denylist_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let data = &self.data;
         let weak: WeakEntity<Self> = cx.weak_entity();
 
-        let mut content = v_flex().gap_4().child(
-            v_flex()
-                .flex_shrink_0()
-                .gap_2()
-                .p_4()
-                .rounded_lg()
-                .border_1()
-                .border_color(theme.border)
-                .child(
-                    h_flex()
-                        .flex_wrap()
-                        .gap_6()
-                        .child(fact(
-                            theme,
-                            tr(self.lang, "guiRules"),
-                            trf(
-                                self.lang,
-                                "guiItemCount",
-                                &[&data.deny_rules.len().to_string()],
-                            ),
-                        ))
-                        .child(fact(
-                            theme,
-                            tr(self.lang, "guiUnparsable"),
-                            trf(
-                                self.lang,
-                                "guiItemCount",
-                                &[&data.deny_problems.len().to_string()],
-                            ),
-                        )),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(tr(self.lang, "denyListHint")),
-                ),
-        );
+        let mut content = v_flex().gap_4();
 
         if !data.deny_problems.is_empty() {
             let mut list = v_flex().gap_1();
             for problem in &data.deny_problems {
-                list = list.child(div().text_xs().child(problem.clone()));
+                list = list.child(
+                    div()
+                        .text_xs()
+                        .font_family(theme.mono_font_family.clone())
+                        .child(problem.clone()),
+                );
             }
             content = content.child(
                 v_flex()
@@ -105,8 +81,11 @@ impl Shell {
         }
 
         // 表单与删除确认都是窗口级模态层（ADR-075），页内只剩拒绝的那句话——删除
-        // 失败时对话框已经收起，消息要留在页面上。
-        if let Some(error) = &self.deny_write_error {
+        // 失败时对话框已经收起，消息要留在页面上；模态开着时错误画在模态里，
+        // 页内再画一遍只会隔着遮罩重复（ADR-353）。
+        if !self.window_modal_open()
+            && let Some(error) = &self.deny_write_error
+        {
             content = content.child(div().text_xs().text_color(theme.red).child(error.clone()));
         }
 
@@ -119,14 +98,13 @@ impl Shell {
                 let delete_id = rule.id.clone();
                 let edit_target = weak.clone();
                 let delete_target = weak.clone();
-                // 编辑与移除并排，形状照三张管理表（`row_actions`）。删除不再行内两击：
-                // 确认是另一层，带工具匹配器一句话（ADR-075）。
-                let action = Some(row_actions(
+                // 编辑与移除并排，形状照白名单（`permission_row_actions`）：删除是
+                // 源 `btn-danger` 的红字红框，不再行内两击，确认是另一层并带工具
+                // 匹配器一句话（ADR-075）。
+                let action = Some(deny_row_actions(
                     theme,
                     self.lang,
-                    "deny",
                     &rule.id,
-                    false,
                     DENY_ACTIONS_WIDTH,
                     move |window, app| {
                         let _ = edit_target.update(app, |this, cx| {
@@ -151,10 +129,20 @@ impl Shell {
         }
 
         content = content.child(
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(tr(self.lang, "guiDenyListWriteHint")),
+            v_flex()
+                .gap_1()
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(tr(self.lang, "denyListHint")),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(tr(self.lang, "guiDenyListWriteHint")),
+                ),
         );
 
         v_flex()
@@ -170,8 +158,9 @@ impl Shell {
     /// 新建 / 编辑黑名单规则的模态层（ADR-075）。
     ///
     /// 与提供商表单同一个形状（ADR-068/091）：挂在窗口根上、整窗遮罩、遮罩点一下就收；
-    /// 遮罩是卡片的兄弟节点，卡片自己 `occlude`。表单里 32 枚工具 chip 会折好几行，
-    /// 所以卡片比提供商的 640 宽一些，并且自己可滚——最小窗口 1009 下也要能滚到「保存」。
+    /// 遮罩是卡片的兄弟节点，卡片自己 `occlude`。参数条件是逐块编辑的，所以卡片
+    /// 比提供商的 640 宽一些（720），并且自己可滚——最小窗口 1009×600 下也要能滚到
+    /// 「保存」。
     pub(crate) fn deny_modal(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
@@ -319,4 +308,49 @@ impl Shell {
             )
             .into_any_element()
     }
+}
+
+/// 黑名单行末的「编辑 / 移除」：源删除按钮是 `btn-danger` 红字红框；编辑是桌面
+/// 扩展（ADR-075），保留在左，删除在右并继续走确认层。
+fn deny_row_actions(
+    theme: &Theme,
+    lang: Lang,
+    row_id: &str,
+    width: f32,
+    on_edit: impl Fn(&mut Window, &mut App) + 'static,
+    on_delete: impl Fn(&mut Window, &mut App) + 'static,
+) -> AnyElement {
+    h_flex()
+        .w(px(width))
+        .flex_shrink_0()
+        .gap_2()
+        .items_center()
+        .justify_end()
+        .child(
+            row_action_chip(
+                theme,
+                "edit",
+                "deny",
+                row_id,
+                tr(lang, "modelEdit"),
+                false,
+                false,
+            )
+            .click(theme, move |_, window, app| on_edit(window, app)),
+        )
+        .child(
+            div()
+                .id(SharedString::from(format!("delete-deny-{row_id}")))
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .border_1()
+                .border_color(theme.danger)
+                .text_xs()
+                .text_color(theme.red)
+                .cursor_pointer()
+                .child(tr(lang, "denyListRemove"))
+                .click(theme, move |_, window, app| on_delete(window, app)),
+        )
+        .into_any_element()
 }

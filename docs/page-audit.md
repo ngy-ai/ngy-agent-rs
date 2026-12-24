@@ -19,7 +19,7 @@
 | 提供商 | `src/pages/providers.rs`、`providers_modal.rs`、`forms/providers.rs` | `components/admin/ProviderManager.jsx` + `shared.jsx` | **已对照**（2026-12-24） | ADR-351 |
 | 全局配置 | `src/pages/config.rs` | `components/admin/SettingsPanels.jsx` | **已对照**（2026-12-24） | ADR-352 |
 | 白名单 | `src/pages/policies.rs`、`forms/permission.rs` | `components/admin/PermissionRulesManager.jsx` + `shared.jsx` | **已对照**（2026-12-24） | ADR-353 |
-| 黑名单 | `src/pages/policies_deny.rs` | `components/admin/DenyListManager.jsx` | 待对照 | ADR-034/075/078 |
+| 黑名单 | `src/pages/policies_deny.rs`、`forms/deny.rs`、`forms/deny_choices.rs` | `components/admin/DenyListManager.jsx` | **已对照**（2026-12-24） | ADR-354 |
 | 外观与语言 | `src/pages/appearance.rs` | 桌面端新增（源 `ThemeToggle.jsx` / `i18n.js`） | 桌面端新增，不对照 | ADR-051/054/061/063/330 |
 | 文件编辑器配置 | `src/pages/file_editors.rs` | 桌面端新增 | 桌面端新增，不对照 | ADR-218 |
 | 编程模式 | `src/pages/code/` | `pages/CodeModePage.jsx` + `components/code/*` | 待对照 | ADR-111 起 |
@@ -141,3 +141,13 @@
 - 表单：标签改源 `permissionTool` / `permissionTarget`，打开聚焦工具框，工具框回车提交（目标多行回车换行）；保存主按钮在必填为空 / 编辑未改时禁用，输入变化清旧错误（已修）。
 - 源核对：`PermissionRulesManager.jsx` 没有表头、编辑 / 新建表单、删除确认、批量 / 导入，也没有 effect / priority / note；后端只有 GET / POST / DELETE，无 update 路由；`permissionOptions.js` 是权限模式标签，本页不引用。
 - 保留的偏离：页头用壳层标题 + `guiSummaryPermissions`（ADR-061），数据库迁移后不显示源 `规则文件` 路径（ADR-205）；保留桌面表格、编辑按钮、表单与删除确认（ADR-077/103）；工具是自由文本而非下拉；搜索清空用 `Input` cleanable X，工具下拉用桌面 `dropdown_button`，空态用 `empty_note`；无 `busy` 态；失效工具筛选丢弃、页码下界夹 1（ADR-044）；纯空白工具本地拒绝（源路由会 500）。
+
+## 黑名单页已核对清单（ADR-354）
+
+- 标题栏：刷新 `sidebarQuickRefreshDenyList` 在桌面扩展「新增规则」左侧；刷新调 `reload_policies` 重读两张策略表并清待确认删除（已修）。`NGY_PAGE=denylist` 与旧 `deny` 均可直达（已修）。
+- 页面主体：删掉源没有的「规则 / 无法解析」统计磁贴，`denyListHint` 回到列表下方并后接桌面 `guiDenyListWriteHint`；无法解析条目用红色边框 + 等宽正文；模态打开时页内错误不重复（已修）。
+- 表格行：无参数条件用源 `denyListWholeTool`；参数名等宽强调；行末「编辑 / 移除」保留编辑、移除改回源 `denyListRemove` 红字红框（已修）。
+- 表单：工具 / 理由 / 参数条件标签与空选项 / 占位改回源 `denyListTool` / `denyListReason` / `denyListArgs` / `denyListToolSelect` / `denyListArgFieldSelect` / `denyListToolPlaceholder` / `denyListArgField` / `denyListArgValue` / `denyListReasonPlaceholder`；空工具错误改 `denyListToolRequired`；提交改主按钮；工具提交前按源 trim（已修）。
+- 参数行与回车：参数移除按钮常显 `×`、只剩一行时禁用；工具 / 理由 / 参数单行框回车都提交（源 `<form onSubmit>`）（已修）。
+- 源核对：`DenyListManager.jsx` 只 import React，没有引用 `shared.jsx` / `permissionOptions.js`；源没有搜索框、工具 / 参数筛选、分页、批量、导入或查看层；源只有 `onCreate` / `onDelete`，没有编辑。
+- 保留的偏离：页头用壳层标题 `menuDenyList` + `guiSummaryDenylist`（ADR-061），SQLite 迁移后无 `denyListPath`（ADR-205/263）；表单 / 删除确认是窗口级模态层（ADR-075），编辑是桌面扩展；规则是 ADR-102 五列表格（多出匹配方式徽标、`field =`、理由 `-`、编辑按钮）；表单字段顺序沿用 ADR-076、参数行是块布局；两个选择器与匹配方式用 `dropdown_button`（ADR-078/095/096）；参数行无 `denyListArgMatch` aria-label；保留桌面工具提示 `guiDenyToolHint` / `guiDenyToolRegexHint`，不再显示 `guiDenyArgsHint` 补充句；有取消、清空按钮与模态内错误；无 `busy` / `denyListSubmitting` 态；无法解析条目用红色（源 warning）、空态用 `empty_note`；刷新重读两表，进入页面不重读而靠启动加载 + live updates + 手动刷新；删除失败红字留页内；源无搜索 / 过滤 / 分页。

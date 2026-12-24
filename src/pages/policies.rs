@@ -66,7 +66,7 @@ impl Shell {
                 let edit_weak = weak.clone();
                 let delete_weak = weak.clone();
                 // 同一页上两行可能同名同目标（手改过的文件里重复的批准），所以 id 里带上
-                // 位置：`row_actions` 只拿它拼 id，不影响任何写。
+                // 位置：`permission_row_actions` 只拿它拼 id，不影响任何写。
                 let row_id = format!("{index}-{}", rule.tool);
                 let action = Some(permission_row_actions(
                     theme,

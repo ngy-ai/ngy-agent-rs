@@ -156,13 +156,13 @@ impl Shell {
         // form starts: a rule with no arguments blocks the whole tool, and an empty
         // row is how the page says "no condition".
         let deny_tool_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiDenyToolPlaceholder"))
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "denyListToolPlaceholder"))
         });
         let deny_reason_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiDenyReasonPlaceholder"))
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "denyListReasonPlaceholder"))
         });
-        let deny_tool_input_subscription =
-            cx.subscribe(&deny_tool_input, |_, _, _: &InputEvent, cx| cx.notify());
+        let deny_form_subscriptions =
+            deny_form_subscriptions(window, cx, &deny_tool_input, &deny_reason_input);
         let permission_search = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(tr(prefs.lang, "permissionRulesSearchPlaceholder"))
@@ -192,7 +192,7 @@ impl Shell {
             &permission_tool_input,
             &permission_target_input,
         );
-        let deny_args = vec![DenyArgRow::new(window, cx, prefs.lang)];
+        let (deny_args, deny_arg_subscriptions) = initial_deny_args(window, cx, prefs.lang);
         let (agent_name_input, agent_description_input, agent_prompt_input) =
             agent_inputs(window, cx, prefs.lang);
         let agent_name_subscription = agent_submit_on_enter(window, cx, &agent_name_input);
@@ -319,7 +319,7 @@ impl Shell {
                 "providers" => Some(Page::Providers),
                 "config" => Some(Page::Config),
                 "policies" => Some(Page::Permissions),
-                "deny" => Some(Page::Denylist),
+                "deny" | "denylist" => Some(Page::Denylist),
                 "appearance" => Some(Page::Appearance),
                 _ => None,
             })
@@ -355,10 +355,11 @@ impl Shell {
             deny_form_open: false,
             deny_editing: None,
             deny_tool_input,
-            _deny_tool_input_subscription: deny_tool_input_subscription,
+            _deny_form_subscriptions: deny_form_subscriptions,
             deny_tool_match: policy_rs::deny::MATCH_FIXED.to_string(),
             deny_reason_input,
             deny_args,
+            deny_arg_subscriptions,
             deny_write_error: None,
             deny_delete_pending: None,
             agent_form_open: false,

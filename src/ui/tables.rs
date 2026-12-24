@@ -39,67 +39,11 @@ pub(crate) fn row_action_chip(
         .child(label.into())
 }
 
-/// The 编辑 / 两击 移除 pair every editable row carries.
-///
-/// The ids carry the page's `prefix` so three pages can use the same helper without
-/// colliding, and the two handlers are the page's own — they need its `WeakEntity`
-/// and the row's id.
-///
-/// 行尾的「编辑 / 删除」。窗口只有写模式之后这两枚按钮不再有「灰着」这一档
-/// （ADR-069），列常数照旧由 `layout_budget` 守着。
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn row_actions(
-    theme: &Theme,
-    lang: Lang,
-    prefix: &'static str,
-    row_id: &str,
-    armed: bool,
-    width: f32,
-    on_edit: impl Fn(&mut Window, &mut App) + 'static,
-    on_delete: impl Fn(&mut Window, &mut App) + 'static,
-) -> AnyElement {
-    h_flex()
-        .w(px(width))
-        .flex_shrink_0()
-        .gap_2()
-        .items_center()
-        .justify_end()
-        .child(
-            row_action_chip(
-                theme,
-                "edit",
-                prefix,
-                row_id,
-                tr(lang, "modelEdit"),
-                false,
-                false,
-            )
-            .click(theme, move |_, window, app| on_edit(window, app)),
-        )
-        .child(
-            row_action_chip(
-                theme,
-                "delete",
-                prefix,
-                row_id,
-                if armed {
-                    tr(lang, "guiConfirmDelete")
-                } else {
-                    tr(lang, "permissionRulesRemove")
-                },
-                armed,
-                !armed,
-            )
-            .click(theme, move |_, window, app| on_delete(window, app)),
-        )
-        .into_any_element()
-}
-
 /// 行尾三枚按钮：查看 / 编辑 / 移除（ADR-326）。
 ///
 /// 工作区行使用这一形状（提供商行已按源改用 `modelDelete` 的危险色，见
-/// `pages/providers.rs::provider_row_actions`）；与 `row_actions` 共用
-/// `row_action_chip`，避免两张表的三按钮形状各自漂移。
+/// `pages/providers.rs::provider_row_actions`）；与其它行操作共用
+/// `row_action_chip`，避免几张表的按钮形状各自漂移。
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn row_actions_with_view(
     theme: &Theme,
