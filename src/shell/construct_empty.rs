@@ -17,7 +17,7 @@ impl Shell {
         // 同 `new`：输入框的占位符要按当前语言写（ADR-064）。
         let prefs = UiPrefs::load();
         let memory_search = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiMemorySearchPlaceholder"))
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "memorySearchPlaceholder"))
         });
         let subscription = cx.subscribe(&memory_search, |_, _, _: &InputEvent, cx| cx.notify());
         let ScheduleInputs {
@@ -37,6 +37,9 @@ impl Shell {
             config_inputs(window, cx, &ConfigView::default(), prefs.lang);
         let (memory_name_input, memory_description_input, memory_body_input) =
             memory_inputs(window, cx, prefs.lang);
+        let memory_name_subscription = memory_submit_on_enter(window, cx, &memory_name_input);
+        let memory_description_subscription =
+            memory_submit_on_enter(window, cx, &memory_description_input);
         let memory_chars_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .default_value(dao_rs::DEFAULT_MAX_PROMPT_CHARS.to_string())
@@ -321,11 +324,14 @@ impl Shell {
             memory_enabled,
             memory_auto_extract,
             memory_config_error: None,
+            memory_config_saved: false,
             memory_form_open: false,
             memory_editing: None,
             memory_name_input,
             memory_description_input,
             memory_body_input,
+            _memory_name_input_subscription: memory_name_subscription,
+            _memory_description_input_subscription: memory_description_subscription,
             memory_kind: "user".to_string(),
             memory_write_error: None,
             memory_delete_pending: None,

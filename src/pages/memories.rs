@@ -21,28 +21,47 @@ use std::rc::Rc;
 use crate::*;
 
 impl Shell {
-    /// 标题行右端的「记忆设置 / 新建记忆」。
+    /// 标题行右端的「刷新记忆 / 记忆设置 / 新建记忆」。
     ///
     /// 形状照模型页与提供商页（ADR-066）：标题与说明由壳层画，按钮挂在
-    /// `chrome.rs::header_actions` 给的同一行右端。批量删除仍留在页面里——它随选中
-    /// 数出现与消失，标题行不该跟着一块跳。
+    /// `chrome.rs::header_actions` 给的同一行右端。刷新照源 `MemoryManager.jsx`
+    /// 的 `onRefresh` 重读记忆与设置；批量删除仍留在页面里——它随选中数出现与
+    /// 消失，标题行不该跟着一块跳。
     ///
     /// 「记忆设置」在左、「新建记忆」在右：后者是这一页最常按的那一枚，留在最右端
     /// 与另外几页的「新建」同一个位置（ADR-082 定下的那个点）。
     pub(crate) fn memories_header_actions(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
+        let refresh_target = weak.clone();
         let config_target = weak.clone();
         let create_target = weak;
         h_flex()
             .items_center()
             .gap_3()
             .child(
+                action_button(theme, tr(self.lang, "memoryListRefresh"), false)
+                    .id("refresh-memories")
+                    .click(theme, move |_, window, app| {
+                        let _ = refresh_target.update(app, |this, cx| {
+                            this.memory_write_error = this.reload_memories().err();
+                            this.memory_delete_pending = None;
+                            this.confirm_memory_batch = false;
+                            this.memory_notice = None;
+                            this.memory_config_saved = false;
+                            if this.memory_write_error.is_none() {
+                                this.sync_memory_config_editor(window, cx);
+                            }
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
                 action_button(theme, tr(self.lang, "memoryConfigTitle"), false)
                     .id("memory-config")
-                    .click(theme, move |_, _, app| {
+                    .click(theme, move |_, window, app| {
                         let _ = config_target.update(app, |this, cx| {
-                            this.open_memory_config();
+                            this.open_memory_config(window, cx);
                             cx.notify();
                         });
                     }),
@@ -100,8 +119,8 @@ impl Shell {
                 .all(|id| self.memory_selected.contains(id));
 
         // 搜索行：范围下拉在输入框**前边**（ADR-081）。收起时写的是当前范围，
-        // 所以「我现在在搜哪一列」不用点开就知道；五枚 chip 与输入框、计数挤在
-        // 同一行，长语言（俄/德）下必然折行。
+        // 所以「我现在在搜哪一列」不用点开就知道；源 `MemoryManager.jsx` 这里只有
+        // 范围与输入框，没有「匹配 / 总数」计数。
         let current = self.memory_scope;
         let options: Vec<SelectOption> = MemoryScope::OPTIONS
             .into_iter()
@@ -132,17 +151,13 @@ impl Shell {
                 Anchor::TopLeft,
             ))
             .child(
-                div()
-                    .w(px(300.))
-                    .child(Input::new(&self.memory_search).cleanable(true)),
-            )
-            // Both numbers, because "3" alone cannot say whether 3 is all of them:
-            // the source prints `matched/total` for the same reason.
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(format!("{} / {}", visible.len(), self.data.memories.len())),
+                div().w(px(300.)).child(
+                    Input::new(&self.memory_search).cleanable(true).prefix(
+                        Icon::new(gpui_kit::assets::IconName::Search)
+                            .size(px(14.))
+                            .text_color(theme.muted_foreground),
+                    ),
+                ),
             );
 
         let mut rows = v_flex();
@@ -166,7 +181,7 @@ impl Shell {
 
             let mut row = h_flex()
                 .id(SharedString::from(format!("memory-{memory_id}")))
-                .items_start()
+                .items_center()
                 .px_4()
                 .py_2()
                 .border_b_1()
@@ -192,6 +207,7 @@ impl Shell {
                 div().w(px(MEMORY_SELECT_WIDTH)).flex_shrink_0().child(
                     Checkbox::new(SharedString::from(format!("pick-memory-{tick}")))
                         .checked(ticked)
+                        .accessibility_label(tr(self.lang, "memorySelectRow"))
                         // 复选框是组件，自己不管指针：给它一个手型，点击仍走 `on_click`
                         // （选中态由组件自己画，`ClickTo` 的底色会盖住那个方框）。
                         .cursor_pointer()
@@ -209,8 +225,10 @@ impl Shell {
                 .child(
                     div()
                         .w(px(MEMORY_NAME_WIDTH))
+                        .flex_shrink_0()
                         .min_w(px(0.))
                         .text_sm()
+                        .font_family(theme.mono_font_family.clone())
                         .whitespace_nowrap()
                         .text_ellipsis()
                         .pr_4()
@@ -219,6 +237,7 @@ impl Shell {
                 .child(
                     div()
                         .w(px(MEMORY_TYPE_WIDTH))
+                        .flex_shrink_0()
                         .text_xs()
                         .text_color(theme.muted_foreground)
                         .child(memory_type_label(&memory.kind, self.lang)),
@@ -237,6 +256,7 @@ impl Shell {
                 .child(
                     div()
                         .w(px(MEMORY_UPDATED_WIDTH))
+                        .flex_shrink_0()
                         .text_xs()
                         .text_color(theme.muted_foreground)
                         .child(stamp_of(&memory.updated_at)),
@@ -251,6 +271,7 @@ impl Shell {
             row = row.child(
                 h_flex()
                     .w(px(MEMORY_ACTIONS_WIDTH))
+                    .flex_shrink_0()
                     .gap_2()
                     .items_center()
                     .justify_end()
@@ -283,7 +304,7 @@ impl Shell {
                             .border_color(theme.border)
                             .text_xs()
                             .cursor_pointer()
-                            .child(tr(self.lang, "scheduleEdit"))
+                            .child(tr(self.lang, "memoryEditAction"))
                             .click(theme, move |_, window, app| {
                                 app.stop_propagation();
                                 let edit_id = edit_id.clone();
@@ -306,7 +327,7 @@ impl Shell {
                             .cursor_pointer()
                             // 删除不是行内两击了（ADR-084）：点一下就开确认层，问句
                             // 带名字。行内那圈红边框在截图里被误读成「已经在确认」。
-                            .child(tr(self.lang, "taskDelete"))
+                            .child(tr(self.lang, "modelDelete"))
                             .click(theme, move |_, _, app| {
                                 app.stop_propagation();
                                 let delete_id = delete_id.clone();
@@ -339,32 +360,24 @@ impl Shell {
         let mut strip: Vec<AnyElement> = Vec::new();
         // Bulk delete. It appears only once something is ticked, because a button
         // that does nothing is a button that teaches the wrong thing; the count is
-        // in the label so the number being confirmed is visible at both clicks.
+        // written beside it (source `memorySelectedCount`) and repeated in the
+        // confirmation layer.
         let ticked = self.memory_selected.len();
         if ticked > 0 {
             let bulk_target = weak.clone();
             strip.push(
-                action_button(
-                    theme,
-                    &trf(self.lang, "guiDeleteSelected", &[&ticked.to_string()]),
-                    true,
-                )
-                .id("delete-selected-memories")
-                .click(theme, move |_, _, app| {
-                    let _ = bulk_target.update(app, |this, cx| {
-                        this.open_memory_batch_delete();
-                        cx.notify();
-                    });
-                })
-                .into_any_element(),
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(replace_count(tr(self.lang, "memorySelectedCount"), ticked))
+                    .into_any_element(),
             );
-            let clear_target = weak.clone();
             strip.push(
-                action_button(theme, tr(self.lang, "guiClearSelection"), false)
-                    .id("clear-memory-selection")
+                action_button(theme, tr(self.lang, "memoryDeleteSelected"), true)
+                    .id("delete-selected-memories")
                     .click(theme, move |_, _, app| {
-                        let _ = clear_target.update(app, |this, cx| {
-                            this.clear_memory_selection();
+                        let _ = bulk_target.update(app, |this, cx| {
+                            this.open_memory_batch_delete();
                             cx.notify();
                         });
                     })
@@ -386,8 +399,23 @@ impl Shell {
                         .into_any_element(),
                 );
             }
+            let clear_target = weak.clone();
+            strip.push(
+                action_button(theme, tr(self.lang, "guiClearSelection"), false)
+                    .id("clear-memory-selection")
+                    .click(theme, move |_, _, app| {
+                        let _ = clear_target.update(app, |this, cx| {
+                            this.clear_memory_selection();
+                            cx.notify();
+                        });
+                    })
+                    .into_any_element(),
+            );
         }
-        if let Some(error) = &self.memory_write_error {
+        // 表单开着时错误显示在表单里（源 `formError`），不要同时藏在遮罩后面。
+        if !self.memory_form_open
+            && let Some(error) = &self.memory_write_error
+        {
             strip.push(
                 div()
                     .text_xs()
@@ -415,6 +443,14 @@ impl Shell {
         if !strip.is_empty() {
             page = page.child(h_flex().items_center().gap_3().children(strip));
         }
-        page.child(search_bar).child(table).into_any_element()
+        page.child(search_bar)
+            .child(table)
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(tr(self.lang, "memoryHint")),
+            )
+            .into_any_element()
     }
 }

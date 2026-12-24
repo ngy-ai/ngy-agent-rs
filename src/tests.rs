@@ -50,6 +50,7 @@ mod markdown;
 mod material_icons;
 mod mcp_tool_test;
 mod media_player;
+mod memories_audit;
 mod memory_view;
 mod models;
 mod overview;

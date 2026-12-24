@@ -411,6 +411,12 @@ pub(crate) fn dash_if_empty(text: &str) -> String {
     }
 }
 
+/// 源语言包里少数句子用 `{count}` 作占位符（`memorySelectedCount` /
+/// `memoryDeleteManyConfirm`）；`trf` 只认 `{}`，所以这两处用同一个替换入口。
+pub(crate) fn replace_count(text: &str, count: usize) -> String {
+    text.replace("{count}", &count.to_string())
+}
+
 pub(crate) fn yes_no(flag: bool, lang: Lang) -> String {
     tr(lang, if flag { "yes" } else { "no" }).to_string()
 }

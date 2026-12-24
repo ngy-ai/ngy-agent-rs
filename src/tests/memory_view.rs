@@ -120,24 +120,34 @@ fn memory_lookup_by_name_uses_the_loaded_library() {
 }
 
 #[test]
-fn memory_form_puts_name_and_description_on_two_lines() {
+fn memory_form_orders_fields_like_the_source() {
     let source = include_str!("../forms/memory.rs");
     let form = between(
         source,
         "pub(crate) fn memory_form(",
         "pub(crate) fn reload_memories(",
     );
-    let fields = between(form, "div().text_sm().child(title))", "memory_kind_row(");
-    assert!(fields.contains("memory_name_input"));
-    assert!(fields.contains("memory_description_input"));
+    let name = form.find("memory_name_input").expect("name field");
+    let kind = form.find("\"memory-kind\"").expect("type dropdown");
+    let description = form
+        .find("memory_description_input")
+        .expect("description field");
+    let body = form.find("memory_body_input").expect("body field");
     assert!(
-        !fields.contains("h_flex()"),
-        "名称与描述不能再并排放在同一个 h_flex 里"
+        name < kind && kind < description && description < body,
+        "字段顺序应与源一致：名称 → 类型 → 描述 → 正文"
     );
-    assert_eq!(
-        fields.matches("v_flex()").count(),
-        2,
-        "名称与描述各占一行 v_flex"
+    for label in [
+        "memoryName",
+        "memoryType",
+        "memoryDescription",
+        "memoryBody",
+    ] {
+        assert!(form.contains(label), "form missing label {label}");
+    }
+    assert!(
+        !between(form, "memoryName", "memoryType").contains("h_flex()"),
+        "名称独占一行，不能与类型或描述并排"
     );
 }
 

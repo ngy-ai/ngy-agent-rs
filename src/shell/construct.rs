@@ -36,7 +36,7 @@ impl Shell {
             .max_by(|left, right| left.updated_at.cmp(&right.updated_at))
             .map(|session| session.session_id.clone());
         let memory_search = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr(prefs.lang, "guiMemorySearchPlaceholder"))
+            InputState::new(window, cx).placeholder(tr(prefs.lang, "memorySearchPlaceholder"))
         });
         let subscription = cx.subscribe(&memory_search, |_, _, _: &InputEvent, cx| cx.notify());
         let ScheduleInputs {
@@ -64,6 +64,9 @@ impl Shell {
         let config_agents_md_enabled = data.config.agents_md.enabled;
         let (memory_name_input, memory_description_input, memory_body_input) =
             memory_inputs(window, cx, prefs.lang);
+        let memory_name_subscription = memory_submit_on_enter(window, cx, &memory_name_input);
+        let memory_description_subscription =
+            memory_submit_on_enter(window, cx, &memory_description_input);
         let memory_chars_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .default_value(data.memory_config.max_prompt_chars.to_string())
@@ -281,6 +284,7 @@ impl Shell {
                 "schedules" => Some(Page::Schedules),
                 "tools" => Some(Page::Tools),
                 "skills" => Some(Page::Skills),
+                "memories" => Some(Page::Memories),
                 "appearance" => Some(Page::Appearance),
                 _ => None,
             })
@@ -489,11 +493,14 @@ impl Shell {
             memory_enabled,
             memory_auto_extract,
             memory_config_error: None,
+            memory_config_saved: false,
             memory_form_open: false,
             memory_editing: None,
             memory_name_input,
             memory_description_input,
             memory_body_input,
+            _memory_name_input_subscription: memory_name_subscription,
+            _memory_description_input_subscription: memory_description_subscription,
             memory_kind: "user".to_string(),
             memory_write_error: None,
             memory_delete_pending: None,

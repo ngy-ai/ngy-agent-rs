@@ -9,7 +9,46 @@
 //! 这一块只画内容：边框、底色与遮罩由 `Shell::memories_modal` 的卡片给（ADR-084，
 //! 与 `forms/workspace.rs` 同一形状）。
 
+use std::rc::Rc;
+
 use crate::*;
+
+/// 记忆表单里先校验名称、再校验正文；空白按源端 `.trim()` 处理后才算空。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MemoryDraftError {
+    NameRequired,
+    BodyRequired,
+}
+
+/// `MemoryManager.jsx::submit` 在发请求前的三步：name / body 必填，三项文本都 trim。
+pub(crate) fn normalize_memory_draft(
+    name: &str,
+    description: &str,
+    body: &str,
+) -> Result<(String, String, String), MemoryDraftError> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(MemoryDraftError::NameRequired);
+    }
+    let body = body.trim();
+    if body.is_empty() {
+        return Err(MemoryDraftError::BodyRequired);
+    }
+    Ok((
+        name.to_string(),
+        description.trim().to_string(),
+        body.to_string(),
+    ))
+}
+
+/// 源端 `draftFrom` 对空类型的兜底：`memory.type || "user"`。
+pub(crate) fn memory_kind_or_default(kind: &str) -> String {
+    if kind.is_empty() {
+        "user".to_string()
+    } else {
+        kind.to_string()
+    }
+}
 
 impl Shell {
     /// The note form: name, kind, one-line description, body.
@@ -20,20 +59,10 @@ impl Shell {
     pub(crate) fn memory_form(&self, theme: &Theme, weak: WeakEntity<Self>) -> AnyElement {
         let submit_target = weak.clone();
         let cancel_target = weak.clone();
-        let title = match &self.memory_editing {
-            None => tr(self.lang, "memoryNew").to_string(),
-            Some(memory_id) => self
-                .data
-                .memories
-                .iter()
-                .find(|memory| &memory.memory_id == memory_id)
-                .map(|memory| trf(self.lang, "guiEditingName", &[&memory.name]))
-                .unwrap_or_else(|| tr(self.lang, "memoryEdit").to_string()),
-        };
-        let submit_label = if self.memory_editing.is_some() {
-            tr(self.lang, "webSearchSave")
+        let title = if self.memory_editing.is_some() {
+            tr(self.lang, "memoryEdit")
         } else {
-            tr(self.lang, "guiCreate")
+            tr(self.lang, "memoryNew")
         };
         let caption = |text: &'static str| {
             div()
@@ -41,62 +70,86 @@ impl Shell {
                 .text_color(theme.muted_foreground)
                 .child(text)
         };
+        let kind_label = memory_type_label(&self.memory_kind, self.lang).to_string();
+        let kind_options: Vec<SelectOption> = dao_rs::MEMORY_TYPES
+            .into_iter()
+            .map(|kind| {
+                let target = weak.clone();
+                let picked = kind.to_string();
+                SelectOption {
+                    label: memory_type_label(kind, self.lang).to_string(),
+                    active: self.memory_kind.as_str() == kind,
+                    pick: Rc::new(move |_, _, cx| {
+                        let picked = picked.clone();
+                        let _ = target.update(cx, |this, cx| {
+                            this.memory_kind = picked;
+                            cx.notify();
+                        });
+                    }),
+                }
+            })
+            .collect();
 
-        v_flex()
+        let mut form = v_flex()
             .gap_3()
             .child(div().text_sm().child(title))
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption(tr(self.lang, "guiMemoryNameLongPlaceholder")))
+                    .child(caption(tr(self.lang, "memoryName")))
                     .child(Input::new(&self.memory_name_input).cleanable(true)),
             )
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption(tr(
-                        self.lang,
-                        "guiMemoryDescriptionShortPlaceholder",
-                    )))
-                    .child(Input::new(&self.memory_description_input).cleanable(true)),
+                    .child(caption(tr(self.lang, "memoryType")))
+                    .child(dropdown_button(
+                        "memory-kind",
+                        kind_label,
+                        kind_options,
+                        Anchor::TopLeft,
+                    )),
             )
-            .child(memory_kind_row(
-                theme,
-                &self.memory_kind,
-                weak.clone(),
-                self.lang,
-            ))
             .child(
                 v_flex()
                     .gap_1()
-                    .child(caption(tr(self.lang, "guiMemoryBodyLongPlaceholder")))
-                    .child(Textarea::new(&self.memory_body_input).h(px(120.))),
+                    .child(caption(tr(self.lang, "memoryDescription")))
+                    .child(Input::new(&self.memory_description_input).cleanable(true)),
             )
             .child(
-                h_flex()
-                    .gap_2()
-                    .child(
-                        action_button(theme, submit_label, false)
-                            .id("submit-memory")
-                            .click(theme, move |_, _, app| {
-                                let _ = submit_target.update(app, |this, cx| {
-                                    this.submit_memory(cx);
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .child(
-                        action_button(theme, tr(self.lang, "modelFormCancel"), false)
-                            .id("cancel-memory")
-                            .click(theme, move |_, _, app| {
-                                let _ = cancel_target.update(app, |this, cx| {
-                                    this.cancel_memory_form();
-                                    cx.notify();
-                                });
-                            }),
-                    ),
-            )
-            .into_any_element()
+                v_flex()
+                    .gap_1()
+                    .child(caption(tr(self.lang, "memoryBody")))
+                    .child(Textarea::new(&self.memory_body_input).h(px(120.))),
+            );
+        if let Some(error) = &self.memory_write_error {
+            form = form.child(div().text_xs().text_color(theme.red).child(error.clone()));
+        }
+        form.child(
+            h_flex()
+                .gap_2()
+                .child(
+                    action_button(theme, tr(self.lang, "memorySave"), false)
+                        .id("submit-memory")
+                        .click(theme, move |_, _, app| {
+                            let _ = submit_target.update(app, |this, cx| {
+                                this.submit_memory(cx);
+                                cx.notify();
+                            });
+                        }),
+                )
+                .child(
+                    action_button(theme, tr(self.lang, "memoryCancel"), false)
+                        .id("cancel-memory")
+                        .click(theme, move |_, _, app| {
+                            let _ = cancel_target.update(app, |this, cx| {
+                                this.cancel_memory_form();
+                                cx.notify();
+                            });
+                        }),
+                ),
+        )
+        .into_any_element()
     }
 
     /// Re-read the library and its three switches after a write.
@@ -116,6 +169,9 @@ impl Shell {
             .map_err(|error| trf(lang, "guiLoadMemoryConfigFailed", &[&error.to_string()]))?;
         self.data.memories = memories;
         self.data.memory_config = config;
+        self.memory_enabled = self.data.memory_config.enabled;
+        self.memory_auto_extract = self.data.memory_config.auto_extract;
+        self.memory_config_saved = false;
         // A tick names a row that has to exist: dropping the ones that do not is what
         // keeps the toolbar's count equal to the number of boxes actually drawn.
         self.memory_selected.retain(|id| {
@@ -124,6 +180,16 @@ impl Shell {
                 .iter()
                 .any(|memory| &memory.memory_id == id)
         });
+        if let Some((pending, _)) = &self.memory_delete_pending {
+            let still_there = self
+                .data
+                .memories
+                .iter()
+                .any(|memory| &memory.memory_id == pending);
+            if !still_there {
+                self.memory_delete_pending = None;
+            }
+        }
         // A view modal names a row that has to exist: a reload after an external
         // delete should not leave it pointing at a memory that is gone.
         if let Some(open) = self.open_memory.clone() {
@@ -185,7 +251,7 @@ impl Shell {
         self.confirm_memory_batch = false;
         self.memory_config_open = false;
         self.open_memory = None;
-        self.memory_kind = memory.kind.clone();
+        self.memory_kind = memory_kind_or_default(&memory.kind);
         self.memory_name_input.update(cx, |state, cx| {
             state.set_value(memory.name.clone(), window, cx)
         });
@@ -205,9 +271,21 @@ impl Shell {
     pub(crate) fn submit_memory(&mut self, cx: &mut Context<Self>) {
         self.memory_write_error = None;
         self.memory_notice = None;
-        let name = self.memory_name_input.read(cx).value().to_string();
-        let description = self.memory_description_input.read(cx).value().to_string();
-        let body = self.memory_body_input.read(cx).value().to_string();
+        let raw_name = self.memory_name_input.read(cx).value().to_string();
+        let raw_description = self.memory_description_input.read(cx).value().to_string();
+        let raw_body = self.memory_body_input.read(cx).value().to_string();
+        let (name, description, body) =
+            match normalize_memory_draft(&raw_name, &raw_description, &raw_body) {
+                Ok(fields) => fields,
+                Err(MemoryDraftError::NameRequired) => {
+                    self.memory_write_error = Some(tr(self.lang, "memoryNameRequired").to_string());
+                    return;
+                }
+                Err(MemoryDraftError::BodyRequired) => {
+                    self.memory_write_error = Some(tr(self.lang, "memoryBodyRequired").to_string());
+                    return;
+                }
+            };
         let kind = self.memory_kind.clone();
         let editing = self.memory_editing.clone();
 

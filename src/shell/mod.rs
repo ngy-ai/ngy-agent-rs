@@ -456,6 +456,8 @@ pub(crate) struct Shell {
     pub(crate) memory_enabled: bool,
     pub(crate) memory_auto_extract: bool,
     pub(crate) memory_config_error: Option<String>,
+    /// 源 `configSaved`：保存成功后显示「已保存，下一个任务生效。」。
+    pub(crate) memory_config_saved: bool,
     /// The note form. One form for both modes, like the schedule editor: `None` in
     /// `memory_editing` creates, `Some(id)` patches that row.
     ///
@@ -466,7 +468,10 @@ pub(crate) struct Shell {
     pub(crate) memory_name_input: Entity<InputState>,
     pub(crate) memory_description_input: Entity<InputState>,
     pub(crate) memory_body_input: Entity<TextareaState>,
-    /// The kind chip row's selection. A `String` rather than an enum: the column is
+    /// 名称 / 描述框的回车提交（源 `<form onSubmit>`，ADR-348）。
+    pub(crate) _memory_name_input_subscription: Subscription,
+    pub(crate) _memory_description_input_subscription: Subscription,
+    /// The kind dropdown's selection. A `String` rather than an enum: the column is
     /// plain text and the four values are the tool's vocabulary, not this page's.
     pub(crate) memory_kind: String,
     pub(crate) memory_write_error: Option<String>,

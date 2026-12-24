@@ -189,12 +189,14 @@ pub(crate) fn event_window_tab_resize_height(
 
 /// Column widths for the memory table, shared by header and rows: the note name is
 /// the longest stable field, `description` absorbs the rest because it is prose.
-pub(crate) const MEMORY_NAME_WIDTH: f32 = 220.;
-pub(crate) const MEMORY_TYPE_WIDTH: f32 = 96.;
-pub(crate) const MEMORY_UPDATED_WIDTH: f32 = 150.;
+/// 俄语类型名（如「Предпочтение пользователя」）在 96 px 下会折成两行，156 可单行；
+/// 更新时间 140 仍放得下完整 UTC 时间，名称让出 20 px。
+pub(crate) const MEMORY_NAME_WIDTH: f32 = 200.;
+pub(crate) const MEMORY_TYPE_WIDTH: f32 = 156.;
+pub(crate) const MEMORY_UPDATED_WIDTH: f32 = 140.;
 /// 操作列 240：记忆行现有「查看 / 编辑 / 删除」三枚按钮，俄语 / 德语并排约 230。
-/// 选择 36 + 名称 220 + 类型 96 + 更新时间 150 + 操作 240 + 行内边距 32 +
-/// 描述下限 200 = 974 ≤ 977。
+/// 选择 36 + 名称 200 + 类型 156 + 更新时间 140 + 操作 240 + 行内边距 32 +
+/// 描述下限 160 = 964 ≤ 977。
 pub(crate) const MEMORY_ACTIONS_WIDTH: f32 = 240.;
 /// The tick column, also write mode only: one 16 px box and the gap before the name.
 pub(crate) const MEMORY_SELECT_WIDTH: f32 = 36.;

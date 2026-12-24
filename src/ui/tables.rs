@@ -469,57 +469,6 @@ pub(crate) fn skill_row(theme: &Theme, skill: &Skill, action: Option<AnyElement>
     row
 }
 
-/// The four kind chips, written straight into the shell's `memory_kind`.
-///
-/// A `String` and not an enum: the set is the tool's vocabulary and a fifth kind would
-/// be a prompt change, not a migration — so the row draws whatever `MEMORY_TYPES` says
-/// and the route validates it again.
-pub(crate) fn memory_kind_row(
-    theme: &Theme,
-    current: &str,
-    weak: WeakEntity<Shell>,
-    lang: Lang,
-) -> AnyElement {
-    let mut chips = h_flex().flex_wrap().gap_1();
-    for kind in dao_rs::MEMORY_TYPES {
-        let target = weak.clone();
-        let active = current == kind;
-        chips = chips.child(
-            div()
-                .id(SharedString::from(format!("memory-kind-{kind}")))
-                .px_2()
-                .py_1()
-                .rounded_md()
-                .border_1()
-                .border_color(if active { theme.primary } else { theme.border })
-                .text_color(if active {
-                    theme.primary
-                } else {
-                    theme.muted_foreground
-                })
-                .text_xs()
-                .cursor_pointer()
-                .child(memory_type_label(kind, lang))
-                .click(theme, move |_, _, app| {
-                    let _ = target.update(app, |this, cx| {
-                        this.memory_kind = kind.to_string();
-                        cx.notify();
-                    });
-                }),
-        );
-    }
-    v_flex()
-        .gap_1()
-        .child(
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(tr(lang, "memorySearchScopeType")),
-        )
-        .child(chips)
-        .into_any_element()
-}
-
 pub(crate) fn memory_header(
     theme: &Theme,
     visible_ids: Vec<String>,
@@ -541,6 +490,7 @@ pub(crate) fn memory_header(
             div().w(px(MEMORY_SELECT_WIDTH)).flex_shrink_0().child(
                 Checkbox::new("pick-all-memories")
                     .checked(all_ticked)
+                    .accessibility_label(tr(lang, "memorySelectAll"))
                     .cursor_pointer()
                     .on_click(move |_, _, app| {
                         let visible_ids = visible_ids.clone();
@@ -554,6 +504,7 @@ pub(crate) fn memory_header(
         .child(
             div()
                 .w(px(MEMORY_NAME_WIDTH))
+                .flex_shrink_0()
                 .text_xs()
                 .text_color(theme.muted_foreground)
                 .child(tr(lang, "memoryListName")),
@@ -561,6 +512,7 @@ pub(crate) fn memory_header(
         .child(
             div()
                 .w(px(MEMORY_TYPE_WIDTH))
+                .flex_shrink_0()
                 .text_xs()
                 .text_color(theme.muted_foreground)
                 .child(tr(lang, "memoryListType")),
@@ -568,6 +520,7 @@ pub(crate) fn memory_header(
         .child(
             div()
                 .flex_1()
+                .min_w(px(0.))
                 .text_xs()
                 .text_color(theme.muted_foreground)
                 .child(tr(lang, "memoryListDescription")),
@@ -575,6 +528,7 @@ pub(crate) fn memory_header(
         .child(
             div()
                 .w(px(MEMORY_UPDATED_WIDTH))
+                .flex_shrink_0()
                 .text_xs()
                 .text_color(theme.muted_foreground)
                 // The stored value is UTC and is shown unshifted; the web page runs it
@@ -585,6 +539,7 @@ pub(crate) fn memory_header(
         .child(
             div()
                 .w(px(MEMORY_ACTIONS_WIDTH))
+                .flex_shrink_0()
                 .text_xs()
                 .text_color(theme.muted_foreground)
                 .child(tr(lang, "modelListActions")),

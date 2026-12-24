@@ -13,7 +13,7 @@
 | 智能体 | `src/pages/agents.rs`、`agents_modal.rs`、`forms/agent*.rs` | `components/admin/AgentManager.jsx` + `AgentDetail` / `AgentCheckList` | **已对照**（2026-12-24） | ADR-346 |
 | 工具 | `src/pages/tools.rs`、`tools_backends.rs`、`tool_detail_modal.rs`、`tool_test.rs` | `components/admin/ToolsPage.jsx` + `ToolManager` / `WebSearchManager` / `WebFetchManager` / `ToolDetailDialog` / `ToolDetailBody` | **已对照**（2026-12-24） | ADR-343 |
 | 技能 | `src/pages/skills.rs`、`skills_add.rs`、`skills_modal.rs` | `components/admin/SkillManager.jsx` + `AddSkillDialog` | **已对照**（2026-12-24） | ADR-347 |
-| 记忆 | `src/pages/memories.rs` | `components/admin/MemoryManager.jsx` | 待对照 | ADR-020/032/321/334 |
+| 记忆 | `src/pages/memories.rs`、`memories_modal.rs`、`forms/memory*.rs` | `components/admin/MemoryManager.jsx` | **已对照**（2026-12-24） | ADR-348 |
 | MCP | `src/pages/mcp.rs` | `components/admin/McpServerManager.jsx` + `McpProbeDialog` / `McpToolTestView` | 待对照 | ADR-221/266/267/334 |
 | 模型 | `src/pages/models.rs` | `components/admin/ModelManager.jsx` | 待对照 | ADR-072/079/080/326 |
 | 提供商 | `src/pages/providers.rs` | `components/admin/ProviderManager.jsx` | 待对照 | ADR-065/067/071/332 |
@@ -78,3 +78,14 @@
 - 删除确认：显示名优先（`display_name || name`，已修）；确认层保留桌面模态形状（ADR-104）。
 - 添加技能对话框：三张选择卡带图标与粗体标题（已修）；返回键在左、主按钮在右（已修）；Agent 文本框与 GitHub 输入框自动聚焦（已修）；GitHub 回车提交、文本框变化刷新禁用态（已修）；本地文件夹 / ZIP 选择器移到前台 executor（已修）；窄窗卡片可滚动（已修）；关闭后迟到的导入失败写回技能页错误行（已修）。
 - 保留的偏离：页头用壳层标题 + `guiSummarySkills`（ADR-061）；行末多「查看」（ADR-332）；根操作无 `busy` 态；空态保留表头；搜索框无放大镜图标；选择卡用 Lucide 图标替代字符图标；`busy` 时选择卡不降透明度。
+
+## 记忆页已核对清单（ADR-348）
+
+- 标题栏：刷新记忆 → 记忆设置 → 新建记忆；刷新重读列表与配置、清待确认状态并同步配置控件；`NGY_PAGE=memories` 可直达（已修）。
+- 搜索与空态：范围下拉 + 带放大镜输入框，去掉「匹配 / 总数」计数；占位符改用 `memorySearchPlaceholder`；无命中保留 `guiMemoryNoMatchFor`，空态保留表头（已修 / 记偏离）。
+- 表格：行垂直居中，名称列等宽，固定列 `flex_shrink_0`，列宽 200 / 156 / 140 / 240、描述下限 160 适配俄语；行操作「查看 / 编辑 / 删除」用 `memoryEditAction` / `modelDelete`；底部补 `memoryHint`（已修）。
+- 新建 / 编辑表单：名称 → 类型 → 描述 → 正文；源标签 / 占位符 / 标题 / 保存 / 取消；类型改下拉；提交前 trim 并报 `memoryNameRequired` / `memoryBodyRequired`，错误显示在模态内；空类型回落 `user`；名称 / 描述回车提交（已修）。
+- 记忆设置：源三项标签、保存键与 `memoryConfigSaved` / `memoryConfigSource` 回执；保存后重读并同步三个控件（0 回读 4000）；配置模态保留桌面 chip（已修 / 记偏离）。
+- 批量与确认：批量栏用 `memorySelectedCount` / `memoryDeleteSelected`，批量确认用 `memoryDeleteManyConfirm` 填 `{count}`；保留清除选择与隐藏选中数（已修 / 记偏离）。
+- 查看层：时间统一标 `(UTC)`；行点击与显式「查看」沿用 ADR-321/334（已修 / 记偏离）。
+- 保留的偏离：页头用壳层标题 + `guiSummaryMemories`（ADR-061）；表单 / 确认 / 设置仍为模态层（ADR-084），配置开关用 chip 而非 checkbox；数字输入严格解析；无 `busy` 态；搜索范围为下拉且无 `title`/aria；无匹配文案与空表头保留；批量栏在表格上方；时间显示 UTC 原文；进入页面不重复拉取而用 live-updates + 手动刷新；源当前已含批量删除（ADR-040 的旧描述已过时）。

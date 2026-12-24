@@ -290,7 +290,7 @@ fn mcp_memory_and_schedule_pages_have_view_entries_and_windows() {
     let memories = include_str!("../pages/memories.rs");
     let view = memories.find("guiView").expect("memory view button");
     let edit = memories
-        .find("\"scheduleEdit\"")
+        .find("\"memoryEditAction\"")
         .expect("memory edit button");
     assert!(view < edit, "查看按钮应紧挨在编辑按钮前");
     assert!(memories.contains("open_memory_view(view_id)"));

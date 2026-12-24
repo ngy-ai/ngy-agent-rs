@@ -46,7 +46,7 @@ mod layout_budget {
                 MEMORY_UPDATED_WIDTH,
                 MEMORY_ACTIONS_WIDTH,
             ],
-            200.,
+            160.,
         );
         // Two elastic columns (tools and skills) share what is left, so the floor is
         // per table rather than per column.

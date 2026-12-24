@@ -63,18 +63,17 @@ impl Shell {
     /// 移除确认的模态层：一个问句、两枚按钮。
     ///
     /// 单条与批量共用这一层，两层状态互斥，所以问句只会是其中之一：单条问「（名字）」，
-    /// 批量念条数（`guiConfirmDeleteCount`）。单条那句带名字，是源 `window.confirm` 的
-    /// 写法，也让「删的是哪一行」不必回头看。
+    /// 批量念条数与「不可撤销」（`memoryDeleteManyConfirm`，源 `removeSelected` 的
+    /// `window.confirm` 文案）。单条那句带名字，也让「删的是哪一行」不必回头看。
     pub(crate) fn memories_delete_modal(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let weak: WeakEntity<Self> = cx.weak_entity();
         let question = if let Some((_, name)) = &self.memory_delete_pending {
             format!("{} ({name})", tr(self.lang, "memoryDeleteConfirm"))
         } else if self.confirm_memory_batch {
-            trf(
-                self.lang,
-                "guiConfirmDeleteCount",
-                &[&self.memory_selected.len().to_string()],
+            replace_count(
+                tr(self.lang, "memoryDeleteManyConfirm"),
+                self.memory_selected.len(),
             )
         } else {
             // `render` 只在两种状态之一为真时挂这一层；这里留一个空元素而不是 panic。
@@ -125,21 +124,14 @@ impl Shell {
                                     .gap_2()
                                     .justify_end()
                                     .child(
-                                        action_button(
-                                            theme,
-                                            tr(self.lang, "modelFormCancel"),
-                                            false,
-                                        )
-                                        .id("cancel-memory-delete")
-                                        .click(
-                                            theme,
-                                            move |_, _, app| {
+                                        action_button(theme, tr(self.lang, "memoryCancel"), false)
+                                            .id("cancel-memory-delete")
+                                            .click(theme, move |_, _, app| {
                                                 let _ = cancel_target.update(app, |this, cx| {
                                                     this.cancel_memory_delete();
                                                     cx.notify();
                                                 });
-                                            },
-                                        ),
+                                            }),
                                     )
                                     .child(
                                         action_button(
@@ -217,7 +209,7 @@ impl Shell {
                             .child(self.memory_config_form(theme, weak))
                             .child(
                                 h_flex().justify_end().child(
-                                    action_button(theme, tr(self.lang, "modelFormCancel"), false)
+                                    action_button(theme, tr(self.lang, "memoryCancel"), false)
                                         .id("close-memory-config")
                                         .click(theme, move |_, _, app| {
                                             let _ = close_target.update(app, |this, cx| {
@@ -333,7 +325,7 @@ impl Shell {
                 div()
                     .min_w(px(0.))
                     .text_xs()
-                    .child(stamp_of(&memory.updated_at))
+                    .child(view_time(&memory.updated_at))
                     .into_any_element(),
             ))
             .child(
@@ -345,7 +337,7 @@ impl Shell {
                         "guiSavedAt",
                         &[
                             memory_type_label(&memory.kind, self.lang),
-                            &stamp_of(&memory.created_at),
+                            &view_time(&memory.created_at),
                         ],
                     )),
             )

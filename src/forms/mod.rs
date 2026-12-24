@@ -80,13 +80,38 @@ pub(crate) fn memory_inputs(
     Entity<TextareaState>,
 ) {
     let name =
-        cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "guiMemoryNamePlaceholder")));
+        cx.new(|cx| InputState::new(window, cx).placeholder(tr(lang, "memoryNamePlaceholder")));
     let description = cx.new(|cx| {
-        InputState::new(window, cx).placeholder(tr(lang, "guiMemoryDescriptionPlaceholder"))
+        InputState::new(window, cx).placeholder(tr(lang, "memoryDescriptionPlaceholder"))
     });
-    let body = cx
-        .new(|cx| TextareaState::new(window, cx).placeholder(tr(lang, "guiMemoryBodyPlaceholder")));
+    let body =
+        cx.new(|cx| TextareaState::new(window, cx).placeholder(tr(lang, "memoryBodyPlaceholder")));
     (name, description, body)
+}
+
+/// 记忆表单的名称 / 描述框里按回车提交（源 `MemoryManager.jsx` 的 `<form onSubmit>`）。
+///
+/// 正文是 `<textarea>`，回车仍换行；这里只订两个单行框。
+pub(crate) fn memory_submit_on_enter(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+    input: &Entity<InputState>,
+) -> Subscription {
+    let weak = cx.weak_entity();
+    window.subscribe(input, cx, move |_, event: &InputEvent, _window, app| {
+        if !matches!(event, InputEvent::PressEnter { .. }) {
+            return;
+        }
+        let Some(shell) = weak.upgrade() else {
+            return;
+        };
+        shell.update(app, |this, cx| {
+            if this.memory_form_open {
+                this.submit_memory(cx);
+                cx.notify();
+            }
+        });
+    })
 }
 
 /// The agent editor's three text fields.
